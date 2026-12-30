@@ -6,14 +6,12 @@ import {
   mentionedRootOf,
   ShownMentionRefSchema,
   type MentionRef,
+  threadPath,
+  trackerTaskPath,
 } from '@overture-os/contracts';
 import { z } from 'zod';
 import type { MessageMention } from '@overture-os/client';
-import {
-  isConversationShown,
-  threadPath,
-  trackerTaskPath,
-} from '@overture-os/client';
+import { isConversationShown } from '@overture-os/client';
 import { MessagePillsView } from '../../../mention-pill';
 import { ShellLink } from '../../../shell-link';
 import { useBesideTab } from '../../../lib/shell/beside-tab';

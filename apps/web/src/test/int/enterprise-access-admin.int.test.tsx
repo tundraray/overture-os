@@ -1007,7 +1007,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const unknownNav = screen.getByRole('navigation', { name: 'Admin panel' });
     expect(
       unknownNav.querySelectorAll('[data-slot="sidebar-menu-skeleton"]'),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
     expect(
       within(unknownNav)
         .getAllByRole('link')
@@ -1129,6 +1129,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       'Library',
       'Agent instructions',
       'Appearance',
+      'External actions',
     ]);
     expect(
       within(panelNav).getByRole('link', { name: 'Users' }),

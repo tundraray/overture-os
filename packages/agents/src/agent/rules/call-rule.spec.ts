@@ -5,6 +5,7 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
+  type ScheduleAccess,
 } from '@overture-os/contracts';
 
 import {
@@ -29,12 +30,17 @@ function facts(overrides: Partial<CallRuleFacts>): CallRuleFacts {
   return {
     pair: CREATE_ISSUE,
     cardKind: AGENTS_TOOL_CONFIRMATION,
-    scheduleId: null,
-    scheduleAccess: 'read',
+    attendance: { kind: 'user' },
     conversationPairs: [],
     ...overrides,
   };
 }
+
+const run = (access: ScheduleAccess): CallRuleFacts['attendance'] => ({
+  kind: 'schedule',
+  scheduleId: SCHEDULE,
+  access,
+});
 
 const bySchedule: CallRuling = {
   kind: 'send',
@@ -59,14 +65,19 @@ describe('the call rule of a call that needs a card', () => {
       { kind: 'card' },
     ],
     [
-      'a human turn shows the card of a full schedule’s changing call',
-      facts({ scheduleAccess: 'full' }),
+      'a human turn shows the card of a call no permission covers',
+      facts({}),
       { kind: 'card' },
+    ],
+    [
+      'a run nobody attends refuses the call',
+      facts({ attendance: { kind: 'nobody' } }),
+      unattended,
     ],
     [
       "a read schedule's run sends a deep agent's brief",
       facts({
-        scheduleId: SCHEDULE,
+        attendance: run('read'),
         pair: null,
         cardKind: AGENTS_BRIEF_CONFIRMATION,
       }),
@@ -75,7 +86,7 @@ describe('the call rule of a call that needs a card', () => {
     [
       "a read schedule's run sends a question nobody can answer",
       facts({
-        scheduleId: SCHEDULE,
+        attendance: run('read'),
         pair: null,
         cardKind: AGENTS_QUESTION_CONFIRMATION,
       }),
@@ -83,14 +94,13 @@ describe('the call rule of a call that needs a card', () => {
     ],
     [
       "a full schedule's run sends a changing MCP call",
-      facts({ scheduleId: SCHEDULE, scheduleAccess: 'full' }),
+      facts({ attendance: run('full') }),
       bySchedule,
     ],
     [
       "a full schedule's run sends a library write",
       facts({
-        scheduleId: SCHEDULE,
-        scheduleAccess: 'full',
+        attendance: run('full'),
         pair: null,
         cardKind: LIBRARY_RECORD_CONFIRMATION,
       }),
@@ -98,13 +108,13 @@ describe('the call rule of a call that needs a card', () => {
     ],
     [
       "a read schedule's run refuses a changing MCP call even when the conversation granted it",
-      facts({ scheduleId: SCHEDULE, conversationPairs: [CREATE_ISSUE] }),
+      facts({ attendance: run('read'), conversationPairs: [CREATE_ISSUE] }),
       unattended,
     ],
     [
       "a read schedule's run refuses a library write",
       facts({
-        scheduleId: SCHEDULE,
+        attendance: run('read'),
         pair: null,
         cardKind: LIBRARY_RECORD_CONFIRMATION,
       }),
@@ -113,8 +123,7 @@ describe('the call rule of a call that needs a card', () => {
     [
       "a full schedule's run refuses a card that is not a changing kind",
       facts({
-        scheduleId: SCHEDULE,
-        scheduleAccess: 'full',
+        attendance: run('full'),
         pair: null,
         cardKind: IDENTITY_INSTRUCTIONS_CONFIRMATION,
       }),
@@ -125,8 +134,7 @@ describe('the call rule of a call that needs a card', () => {
       (scheduleAccess): [string, CallRuleFacts, CallRuling] => [
         `a ${scheduleAccess} schedule's run refuses a connection card`,
         facts({
-          scheduleId: SCHEDULE,
-          scheduleAccess,
+          attendance: run(scheduleAccess),
           pair: null,
           cardKind: AGENTS_CONNECT_CONFIRMATION,
         }),

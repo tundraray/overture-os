@@ -83,7 +83,7 @@ describe('plan mode of a step', () => {
       false,
       true,
       ROOT,
-      { scheduleId: null, planMode: true, awaitsTrainer: false, written: null },
+      { planMode: true, awaitsTrainer: false, written: null },
       [DELIVERED],
     ],
     [
@@ -92,7 +92,6 @@ describe('plan mode of a step', () => {
       false,
       ROOT,
       {
-        scheduleId: null,
         planMode: true,
         awaitsTrainer: false,
         written: writtenMessage(true),
@@ -104,7 +103,6 @@ describe('plan mode of a step', () => {
       true,
       ROOT,
       {
-        scheduleId: null,
         planMode: false,
         awaitsTrainer: false,
         written: writtenMessage(true),
@@ -116,7 +114,6 @@ describe('plan mode of a step', () => {
       false,
       SUBAGENT,
       {
-        scheduleId: null,
         planMode: false,
         awaitsTrainer: false,
         written: null,
@@ -128,7 +125,6 @@ describe('plan mode of a step', () => {
       false,
       ROOT,
       {
-        scheduleId: null,
         planMode: false,
         awaitsTrainer: false,
         written: writtenMessage(false),

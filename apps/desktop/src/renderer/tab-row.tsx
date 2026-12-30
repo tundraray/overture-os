@@ -25,6 +25,7 @@ import {
   TabsList,
   TabsTrigger,
   TooltipIconButton,
+  useConversationName,
   useShellServices,
   useThreadTitles,
 } from '@overture-os/ui';
@@ -43,6 +44,7 @@ function useTabNames(): (tab: WindowTab) => string {
   const t = useTranslations('shell');
   const tCentre = useTranslations('notificationCentre');
   const titles = useThreadTitles();
+  const conversationName = useConversationName();
   const { status } = useShellServices();
   const shown = useStore(status);
   const [known, setKnown] = useState(titles);
@@ -61,7 +63,7 @@ function useTabNames(): (tab: WindowTab) => string {
     if (path === NOTIFICATIONS_PATH) return tCentre('title');
     const threadId = threadIdOf(path) ?? '';
     return isConversationShown(shown, threadId)
-      ? known.get(threadId) || t('thread.untitled')
+      ? conversationName({ id: threadId, title: known.get(threadId) })
       : t('notice.notFound.title');
   };
 }

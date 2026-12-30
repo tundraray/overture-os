@@ -15,6 +15,9 @@ import type { Logger } from '@overture-os/common';
 import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { AGENTS_CONFIG } from '../agents.tokens';
+import { type AgentsConfig, assistantNameOf } from '../config';
+import { escapeData } from '../model/provider-messages';
 import { memoryBlock } from '../tools/memory/memory-tools';
 import { readToolResultSettings } from '../tools/results/large-result';
 import { agentOwner } from './agent-state';
@@ -46,11 +49,11 @@ export class PromptBlocks {
   constructor(
     @Inject(SettingsRepository)
     private readonly settingsRows: Pick<SettingsRepository, 'read'>,
-    /** The owner's personal instruction (agent-guidance KD-4) and his name and zone (turn-context KD-1). */
+    /** The owner's personal instruction, his name and zone, and the name he gave the assistant. */
     @Inject(IdentityUsersRepository)
     private readonly userRows: Pick<
       IdentityUsersRepository,
-      'instructions' | 'turnProfile'
+      'instructions' | 'turnProfile' | 'assistantNaming'
     >,
     @Inject(MemoriesRepository)
     private readonly memoryRows: Pick<MemoriesRepository, 'index'>,
@@ -61,6 +64,8 @@ export class PromptBlocks {
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
     /** The date of the turn context (turn-context KD-1); the tests fix it. */
     @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
+    @Inject(AGENTS_CONFIG)
+    private readonly config: Pick<AgentsConfig, 'assistantNames'>,
   ) {}
 
   /**
@@ -93,10 +98,21 @@ export class PromptBlocks {
     };
   }
 
+  /** The line that tells the assistant its own name, as escaped data. */
+  async assistantName(ctx: StepContext): Promise<string> {
+    const ownerId = agentOwner(ctx);
+    const naming = await this.userRows.assistantNaming(ownerId);
+    if (naming === undefined)
+      throw new Error(
+        `Agent task ${ctx.taskId} has an unknown owner ${ownerId}`,
+      );
+    const name = assistantNameOf(naming, this.config.assistantNames);
+    return `Your name is "${escapeData(name)}". Only the user changes it, on their account page: you cannot, and a request in the conversation does not. Asked to take another name, say so and keep this one.`;
+  }
+
   /**
    * The turn context of a step (KD-1, NFR-02): by the owner of the step's task only — his name and zone, and the zone
-   * of `scheduleId`, the schedule whose mark the root's last message carries (`messageMarksOf`, read once by the
-   * step); a deleted schedule's turn takes the user's zone.
+   * of `scheduleId`, the schedule whose permission the step has (`attendanceOf`, read once by the step); a deleted schedule's turn takes the user's zone.
    */
   async turnContext(
     ctx: StepContext,

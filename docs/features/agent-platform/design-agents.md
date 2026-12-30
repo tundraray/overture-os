@@ -838,7 +838,7 @@ erDiagram
 - `conversations` — одна строка на агента; ключ — id задачи runtime с внешним ключом и каскадом. Строка ссылается на родителя и на версию агента, с которой стартовал запуск (`agent_version_id`); здесь же имя запуска, описание, модель, ссылка ответвления, счётчик ходов и отметка «прерван». Корень — беседа без родителя, и только у него есть заголовок и время последнего изменения. Корень, глубину, статус и отметку удаления `deleted_at` хранит `runtime_tasks`.
 - Удалённая беседа — дерево задач с отметкой `deleted_at`, которую `deleteRoot` ставит в runtime. Беседы и записи вызовов — аудит и переживают удаление, а id удалённой беседы не становится беседой снова ([design-chat.md](./design-chat.md), KD-1). Операции корня и список бесед владельца видят только неудалённые корни; частичный индекс списка `conversations_owner_page_idx` построен по корням. Беседы удалённых деревьев по-прежнему считаются в признаке `firstRun` и в числе запусков записи, по которому упорядочен список записей чата.
 - `messages` — история: номер растёт в пределах беседы, записи только дописываются, ни одна не меняется. У `model_answer` ссылка на строку журнала токенов без внешнего ключа и вызовы ответа — `callId`, инструмент, сервер, аргументы; место в списке — позиция вызова.
-- Записи вызова в той же истории говорят, что стало с вызовом: `tool_confirmation` — вызов поставлен перед сотрудником; `tool_decision` — решение и правленые аргументы; `tool_sent` — намерение, его пишет и запуск кода любого класса; `tool_result` — закрывающий результат, у `start_agent` с id задачи ребёнка. Каждого вида у вызова не больше одной записи: это держит частичный уникальный индекс `messages_call_once_idx`. Правленые аргументы модель видит как свой вызов.
+- Записи вызова в той же истории говорят, что стало с вызовом: `tool_confirmation` — вызов поставлен перед сотрудником; `tool_decision` — решение и правленые аргументы; `tool_sent` — намерение, его пишет и запуск кода любого класса; `tool_result` — закрывающий результат, у `start_agent` с id задачи ребёнка. Каждого вида у вызова не больше одной записи, только после карточки входа у него бывает вторая `tool_confirmation` и второй `tool_sent` ([personal-assistant design-core.md](../personal-assistant/design-core.md), KD-12): это держит частичный уникальный индекс `messages_call_once_idx`. Правленые аргументы модель видит как свой вызов.
 - `callId` записи вызова и время конца `tool_result` лежат в своих столбцах, поэтому вызовы читают из истории запросом, не разбирая содержимое записей: так считают число вызовов в отчёте ребёнка и строят страницы `history`. Шаг читает историю один раз, начиная со сводки последнего сжатия. Записи вызова — аудит вызова; сотрудник — владелец задачи.
 - Запрос подтверждения — задача-вопрос `runtime.question` в runtime ([design-runtime.md](./design-runtime.md#contract-definitions)).
 - `tool_results` и `code_calls` — [design-code-execution.md](../code-execution/design-code-execution.md) (KD-5, KD-6), `mcp_servers` и `mcp_accounts` — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md) (KD-1), `model_providers` — [model-providers/design-core.md](../model-providers/design-core.md) (KD-1).
@@ -882,6 +882,8 @@ stateDiagram-v2
     req --> done: tool_result
     req --> conf: tool_confirmation
     conf --> send: tool_decision и tool_sent
+    send --> conf: tool_confirmation карточки входа
+    conf --> send: вход и второй tool_sent
     conf --> done: tool_result, отклонено или остановка
     send --> done: tool_result, в том числе unknown
 ```
@@ -1008,3 +1010,4 @@ stateDiagram-v2
 | 1.20 | 2026-12-24 | `ViewOperations.listTrees`: агенты нескольких деревьев одним вызовом |
 | 1.21 | 2026-12-25 | Среди причин `failureReason` — `answer_limit` |
 | 1.22 | 2026-12-26 | По коду: агентов отдаёт только `ViewOperations.list` одного дерева (Contract Definitions) |
+| 1.23 | 2026-12-30 | После карточки входа у вызова бывает вторая `tool_confirmation` и второй `tool_sent` (Data Model, состояния вызова; personal-assistant design-core, KD-12) |

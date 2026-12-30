@@ -71,8 +71,11 @@ const DueDateSchema = z.iso.date();
 /** Who wrote a feed entry: the user, or the chat of a task's conversation. */
 export const TrackerAuthorSchema = z.enum(['user', 'agent']);
 
-/** The kind of a stored feed entry; `created` and `delegated` are built from the task and its links. */
-export const TrackerEventKindSchema = z.enum(['comment', 'status']);
+/**
+ * The kind of a stored feed entry; `created` and `delegated` are built from the task and its links. `progress` is an
+ * entry of an activity of the assistant, never of a user's task.
+ */
+export const TrackerEventKindSchema = z.enum(['comment', 'status', 'progress']);
 
 /** A task's title: it becomes the title of the conversations its delegations open. */
 const TitleSchema = z.string().trim().min(1).max(THREAD_TITLE_MAX_LENGTH);

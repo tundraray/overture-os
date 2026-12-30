@@ -29,13 +29,15 @@ import {
 } from '../../../documents/conversation-documents';
 import { useReadErrors } from '../../../read-errors';
 import { useConversationFeed } from '../../../lib/shell/main-view-state';
+import { useIsUnstarted } from '../thread/use-is-unstarted';
 
 export function useThreadDocuments(
   threadId: string | null,
 ): Resource<ThreadDocumentsView> {
   const { apiClient } = useShellServices();
+  const unstarted = useIsUnstarted(threadId);
   return useConversationDocuments(
-    threadId,
+    unstarted ? null : threadId,
     apiClient.getThreadDocuments,
     useReadErrors(),
   );

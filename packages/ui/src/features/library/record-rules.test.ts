@@ -115,8 +115,8 @@ describe('web rules (design-web.md)', () => {
   it.each<[string, () => unknown, unknown]>([
     // «Use in chat» — AC-26.2, RV-01
     [
-      'in chat: the main chat record → no',
-      () => inChat({ builtinKey: 'chat', mine: true, offerInChat: true }),
+      'in chat: a record only the platform starts → no',
+      () => inChat({ builtinKey: 'assistant', mine: true, offerInChat: true }),
       false,
     ],
     ['in chat: own record → yes', () => inChat({ mine: true }), true],

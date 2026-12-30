@@ -91,7 +91,7 @@ export class Tasks {
 
   /**
    * Inserts a question to a human (KD-3) as a child of `asker`, `waiting` for its answer; no handler ever claims it.
-   * `awaitedStep` — the asker's step that waits for it (a step commit's `ask`); `null` for a question asked in the
+   * `awaitedStep` — the step number the asking commit writes to the asker (a step commit's `ask`); `null` for a question asked in the
    * middle of a step, whose end tells the asker nothing (step-handler.md, chat-forms KD-4).
    */
   async insertQuestion(

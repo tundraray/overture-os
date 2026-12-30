@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -24,7 +25,10 @@ import {
 } from '../../lib/shell/shell-services';
 import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
 import { syncUrlWithThread } from './url-sync';
-import { welcomeSuggestions } from './welcome-suggestions';
+import {
+  assistantSuggestions,
+  welcomeSuggestions,
+} from './welcome-suggestions';
 import { ShellActionsProvider } from './shell-actions-provider';
 
 type ChatRuntimeProviderProps = {
@@ -42,14 +46,20 @@ export function ChatRuntimeProvider({
   const route = parseShellRoute(useAppPath());
   const threadId = route.kind === 'chat' ? route.threadId : undefined;
   const t = useTranslations('chat');
+  const onAssistant = useStore(
+    services.currentUser,
+    ({ user }) => user !== null && user.assistant.threadId === threadId,
+  );
   // TH-03 starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
   const config = useMemo(
     () =>
       AuiConfig({
         ...services.auiConfig,
-        suggestions: Suggestions(welcomeSuggestions(t)),
+        suggestions: Suggestions(
+          onAssistant ? assistantSuggestions(t) : welcomeSuggestions(t),
+        ),
       }),
-    [services, t],
+    [services, t, onAssistant],
   );
 
   // Runs inside assistant-ui tap resources, once per hosted thread.

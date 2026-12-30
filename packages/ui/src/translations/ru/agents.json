@@ -52,6 +52,7 @@
   },
   "taskCard": {
     "delete": "Удалить задачу",
+    "deleteActivity": "Удалить дело",
     "delegate": "Поручить задачу",
     "subtasks": "Удалятся подзадачи",
     "chatAgent": "агент чата"
@@ -77,7 +78,8 @@
     }
   },
   "decision": {
-    "byChat": "Чат хочет выполнить:",
+    "byChat": "{who, select, assistant {{name} хочет выполнить:} other {Чат хочет выполнить:}}",
+    "matter": "Дело: „{matter}“",
     "byAgent": "Агент «<link>{description}</link>» хочет выполнить:",
     "groupAction": "Нужно решение: {tool}",
     "groupBrief": "Задание: {question}",
@@ -111,12 +113,12 @@
     "systemAudience": "Запись увидят все пользователи."
   },
   "actionPlan": {
-    "source": "{who, select, chat {Чат предлагает:} other {Агент «<link>{description}</link>» предлагает:}}",
+    "source": "{who, select, assistant {{name} предлагает:} chat {Чат предлагает:} other {Агент «<link>{description}</link>» предлагает:}}",
     "hint": "Каждое изменение агент всё равно спросит отдельно, если вы не разрешили его в беседе. Чтобы поменять порядок, отклоните его и напишите, что поправить.",
     "approve": "Одобрить"
   },
   "connect": {
-    "source": "{who, select, chat {Чат просит подключить:} other {Агент «<link>{description}</link>» просит подключить:}}",
+    "source": "{who, select, assistant {{name} просит подключить:} chat {Чат просит подключить:} other {Агент «<link>{description}</link>» просит подключить:}}",
     "title": "Подключить {server}",
     "explainToken": "Агенту нужны инструменты {server}. Создайте личный токен в профиле {server} и вставьте его сюда.",
     "explainOauth": "Агенту нужны инструменты {server}. Войдите в {server} своим аккаунтом — потом вы вернётесь в эту беседу.",
@@ -134,8 +136,8 @@
     "connected": "{server} подключён"
   },
   "question": {
-    "source": "{who, select, chat {Чат спрашивает:} other {Агент «<link>{description}</link>» спрашивает:}}",
-    "group": "{who, select, chat {Вопрос от чата} other {Вопрос от агента «{description}»}}",
+    "source": "{who, select, assistant {{name} спрашивает:} chat {Чат спрашивает:} other {Агент «<link>{description}</link>» спрашивает:}}",
+    "group": "{who, select, assistant {{name} задаёт вопрос} chat {Вопрос от чата} other {Вопрос от агента «{description}»}}",
     "multiSelect": "можно несколько",
     "other": "Другое",
     "otherPlaceholder": "Свой ответ…",
@@ -230,6 +232,11 @@
     "compacted": "История сжата для модели",
     "compaction_failed": "Сжать историю для модели не удалось",
     "reportMissing": "Ответ не принят: нужен отчёт «{name}»"
+  },
+  "news": {
+    "finished": "<link>{name}</link>: готов ответ",
+    "failed": "<link>{name}</link>: сбой",
+    "needs_decision": "<link>{name}</link>: нужно ваше решение"
   },
   "queue": {
     "region": "Ждут доставки",

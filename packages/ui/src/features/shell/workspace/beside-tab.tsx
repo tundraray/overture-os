@@ -1,12 +1,13 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import {
+  conversationName,
   isConversationShown,
-  threadPath,
   type FeedStore,
 } from '@overture-os/client';
 import { BesideHeading } from '../../../beside-chat';
@@ -41,6 +42,7 @@ import {
 import { THREAD_COMPONENTS } from '../main-view';
 import { BranchFromAnswerButton } from './branch-from-here';
 import { useChatTasks } from './schema-panel';
+import { useAssistant } from '../../../lib/shell/use-assistant';
 
 /**
  * The beside conversation's tab (feed-widgets design-beside.md, KD-1 – KD-3, KD-5; UXRD FW-11): another conversation of
@@ -74,6 +76,7 @@ function useBesideFeed(threadId: string): FeedStore {
  */
 function useBesideTitle(threadId: string): string {
   const t = useTranslations('shell.panel.beside');
+  const assistant = useAssistant();
   const feed = useBesideFeed(threadId);
   const readTitle = useStore(feed, (state) =>
     state.view?.kind === 'thread' ? (state.view.thread.title ?? '') : null,
@@ -84,8 +87,13 @@ function useBesideTitle(threadId: string): string {
       '',
   );
   const shown = useShellStatus((state) => isConversationShown(state, threadId));
-  const title = shown ? (readTitle ?? listTitle).trim() : '';
-  return title === '' ? t('untitled') : title;
+  return shown
+    ? conversationName(
+        { id: threadId, title: readTitle ?? listTitle },
+        assistant,
+        t('untitled'),
+      )
+    : t('untitled');
 }
 
 /** The pill's name (FW-11, MC-13). */

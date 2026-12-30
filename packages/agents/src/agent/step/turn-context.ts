@@ -18,6 +18,19 @@ const WEEKDAYS = [
   'Sunday',
 ] as const;
 
+/** The zone of a turn: the schedule's on a schedule's turn, else the user's, else the server's. */
+export function turnZoneOf(input: {
+  readonly scheduleZone: string | null;
+  readonly userZone: string | null;
+  readonly systemZone: string;
+}): { readonly timeZone: string; readonly zoneSource: ZoneSource } {
+  if (input.scheduleZone !== null)
+    return { timeZone: input.scheduleZone, zoneSource: 'schedule' };
+  if (input.userZone !== null)
+    return { timeZone: input.userZone, zoneSource: 'user' };
+  return { timeZone: input.systemZone, zoneSource: 'system' };
+}
+
 /**
  * The section of the state with the date, the zone and the user's name (KD-1, step-prompt-block.md):
  * no time of day, so it changes at midnight in the zone or with the zone or the name, never between the steps of
@@ -31,12 +44,7 @@ export function turnContextOf(input: {
   readonly systemZone: string;
   readonly name: string;
 }): TurnContext {
-  const [timeZone, zoneSource]: [string, ZoneSource] =
-    input.scheduleZone !== null
-      ? [input.scheduleZone, 'schedule']
-      : input.userZone !== null
-        ? [input.userZone, 'user']
-        : [input.systemZone, 'system'];
+  const { timeZone, zoneSource } = turnZoneOf(input);
   const today = Temporal.Instant.fromEpochMilliseconds(input.now.getTime())
     .toZonedDateTimeISO(timeZone)
     .startOfDay();

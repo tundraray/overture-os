@@ -34,6 +34,8 @@ export function ErrorLine({ children }: { children: ReactNode }) {
  */
 export type WaitingFrame = {
   head: ReactNode;
+  /** The line under the head that says what the assistant asks about; `null` for any other card. */
+  matter: string | null;
   expanded: boolean;
   bodyId: string;
   fold: () => void;
@@ -107,6 +109,11 @@ export function WaitingCard({
             narrow === 'form' && 'max-[30rem]:pt-2 max-[30rem]:pb-0.75',
           )}
         >
+          {frame.matter !== null && (
+            <p className="text-muted-foreground text-caption break-words">
+              {frame.matter}
+            </p>
+          )}
           {body}
         </div>
         <div

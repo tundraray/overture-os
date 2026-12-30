@@ -1,6 +1,8 @@
 import { TRACKER_REPORT_TOOL } from '@overture-os/contracts';
 
 export const en = {
+  /** The assistant's name while its user gave it none; it repeats the web's text. */
+  assistant: 'Assistant',
   /** The text of a tracker task. */
   task: {
     task: 'Task from the tracker',

@@ -44,6 +44,7 @@ export {
   type DataTableRow,
   type DataTableState,
   LoadError,
+  resourceTableMore,
   resourceTableState,
 } from './data-table';
 export {
@@ -94,6 +95,7 @@ export {
 export { useOpenPath } from './features/shell/notifications/use-open-path';
 export { shellDocument } from './features/shell/shell-document';
 export { useThreadTitles } from './features/shell/use-thread-titles';
+export { useConversationName } from './lib/shell/use-assistant';
 export { UserMenu } from './features/shell/user-menu';
 export {
   Field,
@@ -253,6 +255,8 @@ export {
   TooltipProvider,
   TooltipTrigger,
 } from './tooltip';
+export { toolCallLabels } from './tool-labels';
+export { refusalText } from './tool-reason';
 export { uiMessages } from './translations';
 export type {
   LibraryTranslator,

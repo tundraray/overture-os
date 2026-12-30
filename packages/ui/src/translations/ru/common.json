@@ -28,6 +28,7 @@
   },
   "builtinNames": {
     "chat": "Главный чат",
+    "assistant": "Ассистент",
     "deep_agent": "Глубокий агент",
     "trainer": "Тренер",
     "judge": "Судья",

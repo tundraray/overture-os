@@ -8,11 +8,13 @@ import { useAppPath } from '../../app-platform';
 import { selectMainItem } from '../../lib/shell/main-thread';
 import { useMainViewState } from '../../lib/shell/main-view-state';
 import { useDocumentTitle } from '../../use-document-title';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 /**
  * UX-04: the browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS";
  * TH-06 → "Chat not found — Overture OS"; TH-07 → "Overture OS"; the open thread → "{Title} — Overture OS"
- * or "New chat — Overture OS". `/account` →
+ * or "New chat — Overture OS";
+ * the assistant's conversation → "{Its name} — Overture OS". `/account` →
  * "My access — Overture OS" (enterprise-access MC-7). `/notifications` → "Notifications — Overture OS" (attention-push
  * MC-12). A panel, library or schedules address is titled by its own screen
  * (`PageHeader`, `AdminGate`), which knows the record's name (custom-agents MC-1, MC-7, MC-18). While the URL thread is still
@@ -21,6 +23,7 @@ import { useDocumentTitle } from '../../use-document-title';
 export function DocumentTitle() {
   const t = useTranslations('shell');
   const tCentre = useTranslations('notificationCentre');
+  const conversationName = useConversationName();
   const route = parseShellRoute(useAppPath());
   const { view, routeThreadId, mainRemoteId } = useMainViewState();
   const mainTitle = useAuiState((s) => selectMainItem(s)?.title);
@@ -35,8 +38,7 @@ export function DocumentTitle() {
     if (view.kind === 'load-error') return APP_NAME;
     if (view.kind === 'switching' || mainRemoteId !== routeThreadId)
       return undefined;
-    const text = mainTitle?.trim() ?? '';
-    return pageTitle(text === '' ? t('thread.untitled') : text);
+    return pageTitle(conversationName({ id: routeThreadId, title: mainTitle }));
   })();
 
   useDocumentTitle(title);

@@ -180,6 +180,7 @@ const openCard = (card: ReactNode) => (
   <WaitingFrameContext.Provider
     value={{
       head: null,
+      matter: null,
       expanded: true,
       bodyId: 'body',
       fold: () => undefined,

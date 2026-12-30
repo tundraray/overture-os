@@ -43,6 +43,7 @@ const sentLines = (
     timeZone: 'UTC',
     startSeq: 0,
     startTools: [],
+    reportPathOf: () => null,
   }).flatMap((message) =>
     message.role === 'user' &&
     typeof message.content === 'string' &&

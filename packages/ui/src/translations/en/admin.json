@@ -9,7 +9,29 @@
     "models": "Models",
     "library": "Library",
     "instructions": "Agent instructions",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "actions": "External actions"
+  },
+  "actions": {
+    "time": "Time",
+    "user": "User",
+    "conversation": "Conversation",
+    "tool": "Tool",
+    "target": "Target",
+    "ground": "Permission",
+    "outcome": "Outcome",
+    "conversationKind": {
+      "chat": "Chat",
+      "assistant": "Assistant"
+    },
+    "grounds": {
+      "card": "approved on a card",
+      "conversation": "allowed in the conversation",
+      "schedule": "schedule with full access"
+    },
+    "argSize": "{name} ({count, plural, one {# character} other {# characters}})",
+    "empty": "No external actions yet",
+    "loadFailed": "Couldn't load external actions"
   },
   "appearance": {
     "heading": "Organization theme",

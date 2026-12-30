@@ -36,7 +36,7 @@ With the fixture running and the API started, register the fixture servers (`log
 printf '%s' "$PW" | pnpm --filter api seed:mcp --login ui-check
 ```
 
-`seed:mcp` registers `backoffice` in personal OAuth mode at `http://localhost:4100/backoffice/oauth/mcp`. A name already taken is skipped. Its changing tools (`create_incident_note`) are what the decision card and «Без вас» need. To register it by hand at `http://localhost:4100/backoffice/mcp` instead, use the rail button «Панель администратора» (shown only to an administrator) → «MCP-серверы» → «Зарегистрировать сервер», name `backoffice`, mode «Общая учётная запись», «Токен доступа» = `FIXTURE_SHARED_TOKEN` from `packages/mcp-fixture/src/http/http-server.ts`.
+`seed:mcp` registers `backoffice` in personal OAuth mode at `http://localhost:4100/backoffice/oauth/mcp`. A name already taken is skipped. Its changing tools (`create_incident_note`, `send_mail`) are what the decision card and «Без вас» need. To register it by hand at `http://localhost:4100/backoffice/mcp` instead, use the rail button «Панель администратора» (shown only to an administrator) → «MCP-серверы» → «Зарегистрировать сервер», name `backoffice`, mode «Общая учётная запись», «Токен доступа» = `FIXTURE_SHARED_TOKEN` from `packages/mcp-fixture/src/http/http-server.ts`.
 
 ## Browser
 

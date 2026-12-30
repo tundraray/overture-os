@@ -78,6 +78,7 @@ const EMPTY_CENTRE = {
   sections: null,
   nextCursor: null,
   counts: { waitingForYou: 0, newAnswer: 0, failed: 0 },
+  assistant: null,
 } satisfies ThreadListResponse;
 
 /**

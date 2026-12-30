@@ -52,6 +52,7 @@ describe('ConnectCard (CC-01, KD-14)', () => {
         <WaitingFrameContext.Provider
           value={{
             head: null,
+            matter: null,
             expanded: true,
             bodyId: 'body',
             fold: () => undefined,
@@ -127,6 +128,7 @@ describe('ConnectCard (CC-01, KD-14)', () => {
         <WaitingFrameContext.Provider
           value={{
             head: null,
+            matter: null,
             expanded: true,
             bodyId: 'body',
             fold: () => undefined,

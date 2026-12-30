@@ -187,6 +187,23 @@
       "timeZone": "Часовой пояс"
     }
   },
+  "list_work": { "title": "Обзор дел", "args": {} },
+  "read_work": {
+    "title": "Дело",
+    "args": { "link": "Дело" }
+  },
+  "message_conversation": {
+    "title": "Сообщение в беседу",
+    "args": { "link": "Беседа", "message": "Сообщение" }
+  },
+  "stop_conversation": {
+    "title": "Остановка беседы",
+    "args": { "link": "Беседа" }
+  },
+  "follow_conversation": {
+    "title": "Слежение за беседой",
+    "args": { "link": "Беседа", "follow": "Следить" }
+  },
   "list_tasks": {
     "title": "Список задач",
     "args": { "status": "Статус", "label": "Метка" }
@@ -208,6 +225,18 @@
       "forward": "Передать агенту",
       "agentId": "Агент",
       "note": "Уточнение"
+    }
+  },
+  "manage_activity": {
+    "title": "Дело ассистента",
+    "args": {
+      "action": "Действие",
+      "activity": "Дело",
+      "title": "Название",
+      "goal": "Цель",
+      "entry": "Запись",
+      "status": "Статус",
+      "links": "Ссылки"
     }
   },
   "read_file": {

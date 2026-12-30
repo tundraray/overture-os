@@ -11,17 +11,13 @@ import {
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import {
-  trackerApi,
-  describeApiError,
-  threadPath,
-  startTimer,
-} from '@overture-os/client';
+import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
 import {
   LanguageSchema,
   TRACKER_COMMENT_MAX_LENGTH,
   type ChipRecord,
   type TrackerTaskView,
+  threadPath,
 } from '@overture-os/contracts';
 import { Button } from '../../button';
 import {
@@ -41,6 +37,7 @@ import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { AgentField } from '../library/agent-field';
 import { describeTrackerError } from './tracker-errors';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 export type DelegateDialogProps = {
   task: TrackerTaskView;
@@ -97,7 +94,7 @@ function DelegateForm({
   const t = useTranslations('tracker');
   const tCommon = useTranslations('common');
   const tAgent = useTranslations('common.agentField');
-  const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const tErrors = useTranslations('errors');
   const logger = useLogger();
   const locale = LanguageSchema.parse(useLocale());
@@ -222,10 +219,7 @@ function DelegateForm({
             <FormWarning>
               <p>
                 {t('dialog.working', {
-                  title:
-                    working.title.trim() === ''
-                      ? tThread('untitled')
-                      : working.title,
+                  title: conversationName(working),
                 })}
               </p>
             </FormWarning>

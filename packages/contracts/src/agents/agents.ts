@@ -9,10 +9,12 @@ import { ProviderRefusalReasonSchema } from '../access/model-providers';
 
 /**
  * Runtime task types of the agents, one per class the runtime launches: an ordinary agent (an agent's record,
- * a deep agent's subagent), a conversation's root and a deep agent.
+ * a deep agent's subagent), a conversation's root, the root of a user's permanent assistant conversation and a deep
+ * agent.
  */
 export const AGENT_TASK_TYPE = 'agent';
 export const CHAT_TASK_TYPE = 'chat';
+export const ASSISTANT_TASK_TYPE = 'assistant';
 export const DEEP_AGENT_TASK_TYPE = 'deep_agent';
 /** Task type of the trainer of one agent: a training's root, or the chat's sub-agent in a test run (self-learning design-training.md, KD-1). */
 export const TRAINER_TASK_TYPE = 'trainer';
@@ -28,12 +30,22 @@ export const CLI_AGENT_TASK_TYPE = 'cli_agent';
 export const AGENT_TASK_TYPES: readonly string[] = [
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
+  ASSISTANT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   TRAINER_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
   CLI_AGENT_TASK_TYPE,
 ];
 
+/** The roots that are a user's own live conversations: his schedules, files and documents belong to them. */
+export const CONVERSATION_TASK_TYPES: readonly string[] = [
+  CHAT_TASK_TYPE,
+  ASSISTANT_TASK_TYPE,
+];
+
+/** The agent types the owner's limit of running agents counts and makes wait: all but the assistant, whose subagents are counted. */
+export const LIMITED_AGENT_TASK_TYPES: readonly string[] =
+  AGENT_TASK_TYPES.filter((type) => type !== ASSISTANT_TASK_TYPE);
 /** What answers in a conversation of an agent: a model the platform calls, or a CLI on the user's computer. */
 export const ExecutorSchema = z.enum(['model', 'codex', 'claude_code']);
 export type Executor = z.infer<typeof ExecutorSchema>;
@@ -54,6 +66,16 @@ export const ASK_USER_TOOL = 'ask_user';
 export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
 /** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
 export const PROPOSE_STEPS_TOOL = 'propose_steps';
+/** The assistant's tool that reads everything the user has in progress. */
+export const LIST_WORK_TOOL = 'list_work';
+/** The assistant's tool that reads one item of that work: how far it is and what it cost. */
+export const READ_WORK_TOOL = 'read_work';
+/** The assistant's tool that passes the user's words to another conversation of theirs. */
+export const MESSAGE_CONVERSATION_TOOL = 'message_conversation';
+/** The assistant's tool that stops the work of another conversation of the user. */
+export const STOP_CONVERSATION_TOOL = 'stop_conversation';
+/** The assistant's tool that follows another conversation of the user until its work ends. */
+export const FOLLOW_CONVERSATION_TOOL = 'follow_conversation';
 
 /** Kind of a history entry; `platform_message` is read by the model only and never shown to a person. */
 export const HistoryEntryKindSchema = z.enum([
@@ -206,6 +228,8 @@ export const ToolRefusalReasonSchema = z.enum([
   'unattended',
   /** A changing call of the root before the user approved its order of steps (turn-context KD-4, FR-03). */
   'plan_not_approved',
+  /** The user's words to the assistant wait unread in the agent's queue. */
+  'unread_message',
   /** The plugin of the action is off for the user, or deleted. */
   'plugin_off',
   /** An agent of the user's computer starts only on a message from the desktop app. */
@@ -482,4 +506,6 @@ export const AgentMessageKindSchema = z.enum([
    * `notice` (turn-context KD-6).
    */
   'child_waiting',
+  /** A followed conversation tells the assistant's root what happened in it; written there as a `notice`. */
+  'conversation_news',
 ]);

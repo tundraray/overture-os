@@ -198,7 +198,7 @@ export class ViewOperations {
     // A task without a session — not an agent's, or a defect (KD-8) — is not shown.
     const session = await this.sessions.get(agentId);
     if (session === undefined) throw agentNotFound(agentId);
-    // Only an agent waiting for its children can have an open question, which the tree holds.
+    // An open question, which the tree holds, changes the status only of an agent waiting for its children.
     const tree =
       task.status === waiting && task.waitReason === children
         ? await this.tasks.listTree(task.rootId, ownerId)
@@ -708,9 +708,8 @@ export interface StopEntriesInput {
 }
 
 /**
- * The stop records of a stopped agent that `history` shows derived (Flow 7): the runtime stops an
- * agent without a write of `agents`, so its open calls are shown closed — «interrupted», a call in
- * `sending` «unknown» — followed by the `stopped` event, or `stopped_with_parent` when the same command
+ * The stop records of a stopped agent that `history` shows derived (Flow 7): the end hook has closed the calls it had
+ * sent, and the calls that never went out are shown closed «interrupted» — followed by the `stopped` event, or `stopped_with_parent` when the same command
  * stopped its parent (`stoppedTogether`). The records are the ones the first step after a continuation
  * writes for real, with the numbers after the last stored one and the time of the stop.
  */
@@ -724,7 +723,7 @@ async function stopEntries(
   const { task, parent } = input;
   const stoppedAt = task.finishedAt ?? task.updatedAt;
 
-  // An open call never stands before the last compaction, so the entries a step works on hold them all.
+  // Only a parked call may stand open before the last compaction, where the history shows no call of its own.
   const visible = await deps.history.visible(task.taskId);
   const lastSeq = await deps.messageRows.lastSeq(task.taskId);
   const open = openCalls(visible);

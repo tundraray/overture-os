@@ -24,13 +24,94 @@ describe('valueRows value formatting', () => {
       value: '',
       shown: { kind: 'text', text: '—' },
     },
-    {
-      name: 'a nested object is compact JSON',
-      value: { id: 1, tags: ['a'] },
-      shown: { kind: 'json', text: '{"id":1,"tags":["a"]}' },
-    },
   ])('$name', ({ value, shown }) => {
     expect(valueRows({ key: value })?.[0]?.value).toEqual(shown);
+  });
+
+  it('shows every item of a list and every nested field in full, under its title', () => {
+    const body = 'Long line. '.repeat(100);
+
+    expect(
+      valueRows(
+        {
+          recipients: [{ email: 'a@x.com' }, { email: 'b@x.com' }],
+          message: { subject: 'Hi', body, tags: ['one', 'two'] },
+        },
+        { recipients: 'To', 'recipients.email': 'Address' },
+      ),
+    ).toEqual([
+      {
+        key: 'recipients',
+        label: 'To',
+        value: {
+          kind: 'rows',
+          rows: [
+            {
+              key: '0',
+              label: '1',
+              value: {
+                kind: 'rows',
+                rows: [
+                  {
+                    key: 'email',
+                    label: 'Address',
+                    value: { kind: 'text', text: 'a@x.com' },
+                  },
+                ],
+              },
+            },
+            {
+              key: '1',
+              label: '2',
+              value: {
+                kind: 'rows',
+                rows: [
+                  {
+                    key: 'email',
+                    label: 'Address',
+                    value: { kind: 'text', text: 'b@x.com' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      {
+        key: 'message',
+        label: 'message',
+        value: {
+          kind: 'rows',
+          rows: [
+            {
+              key: 'subject',
+              label: 'subject',
+              value: { kind: 'text', text: 'Hi' },
+            },
+            { key: 'body', label: 'body', value: { kind: 'text', text: body } },
+            {
+              key: 'tags',
+              label: 'tags',
+              value: {
+                kind: 'rows',
+                rows: [
+                  {
+                    key: '0',
+                    label: '1',
+                    value: { kind: 'text', text: 'one' },
+                  },
+                  {
+                    key: '1',
+                    label: '2',
+                    value: { kind: 'text', text: 'two' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ]);
   });
 
   it('an argument named as a member of every object is labelled by its name', () => {

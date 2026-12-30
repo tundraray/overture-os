@@ -1,14 +1,11 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import type { ThreadSummary } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import {
-  describeApiError,
-  isApiRequestError,
-  threadPath,
-} from '@overture-os/client';
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import { ArchiveView, useArchiveRows } from '../../archive-view';
 import { ArchiveMenu } from '../../thread-history-row';
 import { PageContainer } from '../../page-container';

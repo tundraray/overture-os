@@ -1,5 +1,6 @@
 'use client';
 
+import { trackerTaskPath } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import { ListChecksIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
@@ -7,7 +8,6 @@ import type {
   TrackerTaskStatus,
   TrackerTaskSummary,
 } from '@overture-os/contracts';
-import { trackerTaskPath } from '@overture-os/client';
 import { cn } from '../../utils';
 import { Skeleton } from '../../skeleton';
 import { formatListTime } from '../../formats';

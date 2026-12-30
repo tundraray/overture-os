@@ -50,10 +50,12 @@ import {
 import { readToolResultSettings } from './results/large-result';
 import {
   callTarget,
+  isAction,
   isMcp,
   type SessionTool,
   ToolRegistry,
 } from './tool-registry';
+import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from './unread-messages';
 
 /** What `planInCommit` gives the step: run inside `commit(effects)`. */
 export type InCommitPlan = (effects: StepEffects) => Promise<ToolExecution>;
@@ -102,7 +104,8 @@ export type ConfirmationCard =
  * The step context the runner needs for an outside call; the tool gets the signal, logger and guard in its input. An
  * MCP call waits for the user no later than `deadline`, and its card carries the caller's session `description`.
  * `authRequiredServers` — the servers an earlier direct call of the step ended `auth_required` on:
- * the user is not asked to sign in to them again in this step.
+ * the user is not asked to sign in to them again in this step. `signInHolds` — a direct call the server refused for want
+ * of a sign-in waits for it inside the call; otherwise it ends, and the agent asks the user to connect the server.
  */
 export type OutsideContext = Pick<
   StepContext,
@@ -111,6 +114,7 @@ export type OutsideContext = Pick<
   Pick<OutsideToolInput<unknown>, 'toEnd' | 'installationId' | 'placeId'> & {
     readonly description: string;
     readonly authRequiredServers: ReadonlySet<string>;
+    readonly signInHolds: boolean;
   };
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */
@@ -162,6 +166,9 @@ export class ToolRunner {
     @Inject(McpSignIn) signIn: Pick<McpSignIn, 'request'>,
     /** The tools of the caller's servers, read for every call a script makes. */
     @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
+    /** Asked before a changing MCP call or plugin action leaves. */
+    @Inject(UnreadMessages)
+    private readonly unread: Pick<UnreadMessages, 'holdChangeOf'>,
   ) {
     this.mcpCalls = createMcpCalls({
       client,
@@ -171,6 +178,7 @@ export class ToolRunner {
       maskSecrets: mask,
       elicitations,
       signIn,
+      unread,
     });
     this.codeCall = createCodeCall({
       access,
@@ -212,7 +220,7 @@ export class ToolRunner {
             kind: 'card',
             content:
               confirmation === undefined
-                ? { toolDescription: call.tool.description }
+                ? {}
                 : confirmation.content(call.args, tools),
           }
         : await confirmation.review(call.args, call.caller);
@@ -316,7 +324,8 @@ export class ToolRunner {
 
   /**
    * Sends a confirmed call once (Flow 5): first the `tool_sent` intent through `ctx.guard`; `fenced`, or a
-   * call no longer awaiting confirmation, is not sent (Invariant 2). `editedArgs` are the arguments the
+   * call no longer awaiting confirmation, is not sent (Invariant 2). A changing MCP call or plugin action that unread messages hold is
+   * refused in the same transaction, without an intent. `editedArgs` are the arguments the
    * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
    * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
    * user's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
@@ -402,8 +411,15 @@ export class ToolRunner {
     }
     const startedAt = Date.now();
     // Committed before the request leaves: a step lost from here on finds the intent and never resends.
-    const intent = await ctx.guard(() => mark(key));
-    if (intent.outcome === 'fenced' || !intent.value) {
+    const intent = await ctx.guard(async () => {
+      if (
+        (isMcp(sent.tool) || isAction(sent.tool)) &&
+        (await this.unread.holdChangeOf(sent.caller))
+      )
+        return 'unread';
+      return (await mark(key)) ? 'sent' : 'not_awaiting';
+    });
+    if (intent.outcome === 'fenced' || intent.value === 'not_awaiting') {
       const notSent: NotSent = {
         kind: 'not_sent',
         reason: intent.outcome === 'fenced' ? 'fenced' : 'not_awaiting',
@@ -416,7 +432,10 @@ export class ToolRunner {
       ctx.logger[level](message, fields);
       return notSent;
     }
-    const execution = await this.execute(sent, ctx, confirmed, answers);
+    const execution =
+      intent.value === 'unread'
+        ? UNREAD_MESSAGE_REFUSAL
+        : await this.execute(sent, ctx, confirmed, answers);
     const { level, message, fields } = callLog(
       loggedCall(sent),
       execution,

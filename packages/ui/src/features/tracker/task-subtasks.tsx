@@ -1,15 +1,11 @@
 'use client';
 
+import { trackerTaskPath } from '@overture-os/contracts';
 import { useId, useRef, useState } from 'react';
 import { BotIcon, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import {
-  trackerApi,
-  describeApiError,
-  trackerTaskPath,
-  startTimer,
-} from '@overture-os/client';
+import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
 import type {
   ChipRecord,
   TrackerTaskSummary,

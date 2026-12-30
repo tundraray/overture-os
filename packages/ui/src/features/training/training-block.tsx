@@ -3,8 +3,12 @@
 import { useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { libraryApi, describeApiError, threadPath } from '@overture-os/client';
-import { LanguageSchema, TRAINING_GOAL_MAX } from '@overture-os/contracts';
+import { libraryApi, describeApiError } from '@overture-os/client';
+import {
+  LanguageSchema,
+  TRAINING_GOAL_MAX,
+  threadPath,
+} from '@overture-os/contracts';
 import { Button } from '../../button';
 import {
   Dialog,

@@ -171,7 +171,8 @@ const TURN_ROW = {
   taskId: 'agent-1',
   model: 'anthropic/claude-turn',
   price: VERDICT_PRICE,
-};
+  purpose: 'turn',
+} as const;
 
 describe('ModelClient streams text parts with running offsets, records a failed answer by its estimate, and survives a failing hook', () => {
   it.each<[string, Row]>([
@@ -292,6 +293,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
             model: 'anthropic/claude-default',
             price: VERDICT_PRICE,
             usage: LEDGER_USAGE,
+            purpose: 'turn',
           },
         ],
         hookWarnings: 0,
@@ -341,6 +343,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
               streamsText: true,
               reasoning: 'off',
               payerId: row.platformSpend === true ? null : 'owner-1',
+              purpose: 'turn',
               verdict: ALLOWED,
               signal: new AbortController().signal,
               logger,
@@ -550,6 +553,7 @@ describe('the model verdict comes before the request: a refusal makes no call, a
               streamsText: false,
               reasoning: 'off',
               payerId: 'owner-1',
+              purpose: 'turn',
               verdict: row.verdict,
               signal: cancel.signal,
               logger,
@@ -633,6 +637,7 @@ it('an answer the model declined to give is an error with its own reason', async
     streamsText: false,
     reasoning: 'off',
     payerId: 'owner-1',
+    purpose: 'turn',
     verdict: ALLOWED,
     signal: new AbortController().signal,
     logger,
@@ -723,6 +728,7 @@ it('an answer whose whole limit went to reasoning is an error with its own reaso
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      purpose: 'turn',
       verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,
@@ -783,6 +789,7 @@ describe('ModelClient sends the system text as it is and marks a cut-off answer'
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      purpose: 'turn',
       verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,
@@ -853,6 +860,7 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      purpose: 'turn',
       verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,

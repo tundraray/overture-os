@@ -1,5 +1,17 @@
 import { ScheduleStateSchema } from '@overture-os/contracts';
-import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { union } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
   conversations,
@@ -47,6 +59,8 @@ export type OwnedScheduleRow = {
   readonly schedule: ScheduleRow;
   /** Null without a conversation and for one of a project the owner does not see; empty while it has no title. */
   readonly conversationTitle: string | null;
+  /** The type of the root's task of that conversation; null without one and for a deleted one. */
+  readonly conversationType: string | null;
   /** The conversation is not deleted and its project does not hide it from the owner; false without one. */
   readonly conversationOpen: boolean;
 };
@@ -55,6 +69,21 @@ export type OwnedScheduleRow = {
 export type ScheduleRunListRow = {
   readonly run: ScheduleRunRow;
   readonly conversationOpen: boolean;
+};
+
+/** An active schedule with its latest run and why its send was refused; `null` — no run yet. */
+export type ActiveScheduleRow = Pick<
+  ScheduleRow,
+  'id' | 'name' | 'nextRunAt' | 'createdAt'
+> & {
+  readonly lastRunAt: Date | null;
+  readonly lastRunRefusal: string | null;
+};
+
+/** A schedule of any state that answers in the conversation or answered there in a past run. */
+export type ConversationScheduleRow = Pick<ScheduleRow, 'state'> & {
+  readonly conversationId: string;
+  readonly scheduleId: string;
 };
 
 const { active, paused } = ScheduleStateSchema.enum;
@@ -187,6 +216,78 @@ export class SchedulesRepository {
     return inserted;
   }
 
+  /** The owner's active schedules, each with its latest run, the nearest term first. */
+  listActive(ownerId: string): Promise<ActiveScheduleRow[]> {
+    const last = this.db.client
+      .select({
+        dueAt: scheduleRuns.dueAt,
+        refusal: scheduleRuns.refusal,
+      })
+      .from(scheduleRuns)
+      .where(eq(scheduleRuns.scheduleId, schedules.id))
+      .orderBy(desc(scheduleRuns.dueAt), desc(scheduleRuns.id))
+      .limit(1)
+      .as('last_run');
+    return this.db.client
+      .select({
+        id: schedules.id,
+        name: schedules.name,
+        nextRunAt: schedules.nextRunAt,
+        createdAt: schedules.createdAt,
+        lastRunAt: last.dueAt,
+        lastRunRefusal: last.refusal,
+      })
+      .from(schedules)
+      .leftJoinLateral(last, sql`true`)
+      .where(and(eq(schedules.ownerId, ownerId), eq(schedules.state, active)))
+      .orderBy(asc(schedules.nextRunAt), asc(schedules.id));
+  }
+
+  /** The owner's schedules of any state linked with these conversations, by their target or by any run. */
+  listOfConversations(
+    conversationIds: readonly string[],
+    ownerId: string,
+  ): Promise<ConversationScheduleRow[]> {
+    if (conversationIds.length === 0) return Promise.resolve([]);
+    const linked = {
+      conversationId: conversations.id,
+      scheduleId: schedules.id,
+      state: schedules.state,
+    };
+    const ownedLink = and(
+      inArray(conversations.id, [...conversationIds]),
+      eq(schedules.ownerId, ownerId),
+    );
+    return union(
+      this.db.client
+        .select(linked)
+        .from(schedules)
+        .innerJoin(
+          conversations,
+          eq(conversations.id, schedules.conversationId),
+        )
+        .where(ownedLink),
+      this.db.client
+        .select(linked)
+        .from(scheduleRuns)
+        .innerJoin(
+          conversations,
+          eq(conversations.id, scheduleRuns.conversationId),
+        )
+        .innerJoin(schedules, eq(schedules.id, scheduleRuns.scheduleId))
+        .where(ownedLink),
+    );
+  }
+
+  /** The conversations the runs of the schedule went to, each once. */
+  async runConversations(scheduleId: string): Promise<string[]> {
+    const rows = await this.db.client
+      .selectDistinct({ id: scheduleRuns.conversationId })
+      .from(scheduleRuns)
+      .where(eq(scheduleRuns.scheduleId, scheduleId));
+    return rows.flatMap(({ id }) => id ?? []);
+  }
+
   /** A page of the schedule's history after `after`, latest terms first (`due_at` DESC, `id` DESC). */
   runsPage(
     scheduleId: string,
@@ -223,6 +324,7 @@ export class SchedulesRepository {
       .select({
         schedule: schedules,
         conversationTitle: conversations.title,
+        conversationType: runtimeTasks.type,
         conversationOpen,
       })
       .from(schedules)

@@ -23,6 +23,8 @@ type NotFoundWatchDeps = {
   feedOf: (threadId: string) => FeedStore | undefined;
   /** The conversations on screen: the main one and the one beside it. */
   openThreadIds: () => readonly string[];
+  /** The assistant's conversation before its first message is unknown to the server and stays open. */
+  isAssistant: (threadId: string) => Promise<boolean>;
   refreshProjects: () => void;
 };
 
@@ -35,9 +37,11 @@ export function watchNotFound({
   status,
   feedOf,
   openThreadIds,
+  isAssistant,
   refreshProjects,
 }: NotFoundWatchDeps): () => void {
-  const closeThread = (threadId: string): void => {
+  const closeThread = async (threadId: string): Promise<void> => {
+    if (await isAssistant(threadId)) return;
     const state = status.getState();
     const view = feedOf(threadId)?.getState().view ?? null;
     // A conversation created here is `ready` and unknown to the server until its first message.
@@ -50,7 +54,7 @@ export function watchNotFound({
   const listener: NotFoundListener = ({ path, code }) => {
     if (code === 'THREAD_NOT_FOUND') {
       const threadId = THREAD_API_PATH.exec(path)?.[1];
-      if (threadId !== undefined) closeThread(threadId);
+      if (threadId !== undefined) void closeThread(threadId);
       return;
     }
     if (code === 'PROJECT_NOT_FOUND') {

@@ -1,9 +1,10 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import type { ForkRequest, ThreadSummary } from '@overture-os/contracts';
-import { describeApiError, threadPath } from '@overture-os/client';
+import { describeApiError } from '@overture-os/client';
 import { useThreadTransferErrors } from '../../../thread-transfer-errors';
 import { isMaterialClosed } from '../../../send-refusal';
 import { useAppPlatform, useLogger } from '../../../app-platform';

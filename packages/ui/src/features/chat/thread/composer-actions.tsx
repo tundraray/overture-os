@@ -23,6 +23,7 @@ import {
 } from '../../../composer-records';
 import { focusShellTarget, shellTargetElement } from '../../../focus';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { ShellLink } from '../../../shell-link';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useFeedSelector } from '../feed/feed-context';
@@ -50,7 +51,7 @@ export function ComposerActions({
 }) {
   const t = useTranslations('chat.composer');
   const { composerSeed } = useShellServices();
-  const { agents, skills } = useChatRecords();
+  const { agents, skills } = useChatRecords(target);
   const commands = useAgentCommands(target);
   const { currentUser } = useShellServices();
   // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
@@ -180,15 +181,23 @@ export function useAgentCommands(target: SeedTarget) {
   );
 }
 
-export function useChatRecords() {
+function useLibraryRecords() {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
   return useComposerRecords(records?.values() ?? [], useCliUnavailable());
 }
 
+/** The records the target's composer offers; the assistant works without skills, so there `skills` is `null`, and in no project, so a CLI cannot start. */
+export function useChatRecords(target: SeedTarget) {
+  const { agents, skills } = useLibraryRecords();
+  return useIsAssistant(target)
+    ? { agents: agents.filter((agent) => agent.cli === null), skills: null }
+    : { agents, skills };
+}
+
 /** The agents a task or a schedule may be given to: a CLI works only in a conversation. */
 export function useChatAgents() {
-  return useChatRecords().agents.filter((agent) => agent.cli === null);
+  return useLibraryRecords().agents.filter((agent) => agent.cli === null);
 }
 
 /** What a chosen row puts in the field: in a new chat a CLI becomes its agent, elsewhere it is a record like any other. */

@@ -7,8 +7,10 @@ import {
   ViewOperations,
   ConversationOperations,
   toRootSession,
+  assistantNameOf,
 } from '@overture-os/agents';
 import {
+  ASSISTANT_TASK_TYPE,
   type FileSummary,
   HISTORY_PAGE_SIZE,
   MEGABYTE,
@@ -24,9 +26,11 @@ import {
 import {
   ConversationsRepository,
   DocumentsRepository,
+  IdentityUsersRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
 
+import { ASSISTANT_NAMES } from '../../i18n/texts';
 import { lastTaskComments, taskText } from '../task-text';
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';
@@ -63,6 +67,7 @@ export class MentionsService {
     private readonly documents: DocumentsRepository,
     @Inject(TrackerTasksRepository)
     private readonly trackerTasks: TrackerTasksRepository,
+    private readonly users: IdentityUsersRepository,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -117,7 +122,7 @@ export class MentionsService {
   /**
    * The mention options of the owner (DC-6): his live conversations but `threadId`, the documents of their trees and
    * his tasks of any status, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
-   * group, recently changed first.
+   * group, recently changed first. The assistant's conversation is found by the assistant's name.
    */
   async options(
     ownerId: string,
@@ -129,7 +134,14 @@ export class MentionsService {
       // One more: the current conversation may be among them.
       this.conversations.roots(ownerId, {
         limit: MENTION_OPTIONS_MAX + 1,
-        ...filter,
+        ...(titleFragment === undefined
+          ? {}
+          : {
+              named: {
+                fragment: titleFragment,
+                assistantName: await this.assistantName(ownerId),
+              },
+            }),
       }),
       this.documents.listOwned({
         ownerId,
@@ -231,7 +243,19 @@ export class MentionsService {
       entries.push(...page);
       if (page.length < HISTORY_PAGE_SIZE) break;
     }
-    return { title: root.title, text: conversationSnapshot(entries) };
+    return {
+      title:
+        root.type === ASSISTANT_TASK_TYPE
+          ? await this.assistantName(ownerId)
+          : root.title,
+      text: conversationSnapshot(entries),
+    };
+  }
+
+  private async assistantName(ownerId: string): Promise<string> {
+    const user = await this.users.findById(ownerId);
+    if (user === undefined) throw new Error(`User ${ownerId} has no row`);
+    return assistantNameOf(user, ASSISTANT_NAMES);
   }
 
   private async document(

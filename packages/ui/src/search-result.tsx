@@ -8,6 +8,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { formatListTime } from './formats';
 import { useProjectName } from './lib/shell/use-project-name';
 import { MarkedTextView } from './marked-text';
+import { useConversationName } from './lib/shell/use-assistant';
 
 /** Marks a match link: ↑/↓ of the match list and ↓ from the search field move focus between these. */
 export const SEARCH_RESULT_ATTRIBUTE = 'data-search-result';
@@ -89,10 +90,14 @@ export function useProjectOfMatch(match: ConversationMatch | null): {
  */
 export function useMatchText(match: ConversationMatch, now: Date) {
   const t = useTranslations('shell');
+  const conversationName = useConversationName();
   const format = useFormatter();
   const where = useWhere(match);
   const { project, mark } = useProjectOfMatch(match);
-  const title = match.title ?? t('thread.untitled');
+  const title = conversationName({
+    id: match.threadId,
+    title: match.title,
+  });
   const listTime = formatListTime(format, match.at, now);
   const archived = match.archivedAt !== null;
   const date = archived

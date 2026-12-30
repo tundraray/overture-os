@@ -10,6 +10,7 @@ import {
 import {
   DocumentsRepository,
   type NotepadDocumentRow,
+  SharesRepository,
   type StoredDocumentRow,
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
@@ -32,9 +33,8 @@ export type NewDocument = {
 };
 
 /**
- * The outcome of an agent's write: the new saved text; the new text of the pending proposal (the user edited the
- * document, KD-3); the edit is refused (nothing written); the row was written since the agent read it (nothing
- * written).
+ * The outcome of an agent's write: the new saved text; the new text of the pending proposal; the edit is refused
+ * (nothing written); the row was written since the agent read it (nothing written).
  */
 export type AgentWrite =
   | { readonly kind: 'written'; readonly text: string }
@@ -101,8 +101,9 @@ type NextVersion = {
  * (KD-4) and locks the row. Only then the version is inserted and the pointer moved, so a refusal leaves nothing:
  * the step's savepoint is rolled back only when a tool throws, never on a refusal it returns.
  *
- * After the user's first edit — a version without an author (KD-2) — an agent's write lands in the pending
- * proposal on the row instead (KD-3), after the same check; the saved text and the pointer stay.
+ * An agent's write lands in the pending proposal on the row instead, after the same check, when a person has edited
+ * the document (a version without an author), when it is open to anyone but its owner, or while a proposal waits; the
+ * saved text and the pointer stay.
  *
  * The user's save, revert and accept first move `updated_at` only while the current version is the one the
  * user saw (KD-4): that one conditional update checks and locks the row, so a version taken meanwhile is
@@ -116,6 +117,8 @@ export class NotepadDocuments {
 
   constructor(
     @Inject(DocumentsRepository) private readonly rows: DocumentsRepository,
+    @Inject(SharesRepository)
+    private readonly shares: Pick<SharesRepository, 'holders'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.documents' });
@@ -148,8 +151,8 @@ export class NotepadDocuments {
 
   /**
    * An agent's edit of the document it read, applied over the proposal when there is one, only when the row is
-   * unchanged since the read (Flow 2): a new version `changed` with the agent as its author, or — once the user
-   * edited the document — the proposal's new text with the agent as its last author.
+   * unchanged since the read (Flow 2): a new version `changed` with the agent as its author, or — when the change
+   * waits for a decision — the proposal's new text with the agent as its last author.
    */
   async writeByAgent(
     read: NotepadDocumentRow,
@@ -181,7 +184,7 @@ export class NotepadDocuments {
       });
       return { kind: 'stale' };
     }
-    if (await this.rows.userEdited(read.id)) {
+    if (await this.waitsForDecision(read)) {
       await this.rows.propose({
         id: read.id,
         text: decision.text,
@@ -210,6 +213,15 @@ export class NotepadDocuments {
       outcome: 'written',
     });
     return { kind: 'written', text: decision.text };
+  }
+
+  /** Whether an agent's change of the document waits as a proposal: people already see or edited its text, or a proposal waits. */
+  private async waitsForDecision(read: NotepadDocumentRow): Promise<boolean> {
+    return (
+      read.proposalText !== null ||
+      (await this.rows.userEdited(read.id)) ||
+      (await this.shares.holders({ documentId: read.id })).length > 0
+    );
   }
 
   /**

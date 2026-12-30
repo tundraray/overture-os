@@ -2,6 +2,7 @@
   "placeholder": "Ask anything…",
   "historyLoading": "Loading chat…",
   "caption": {
+    "fromAssistant": "<link>{name}</link> · at your request",
     "assignment": "Assignment",
     "fromChat": "From chat",
     "fromAgent": "From agent “{sender}”",
@@ -107,6 +108,21 @@
       "title": "Suggest ideas",
       "label": "for a team-building event for 15 people",
       "prompt": "Suggest ideas for a team-building event for 15 people"
+    },
+    "everyMorning": {
+      "title": "Every morning",
+      "label": "send me…",
+      "prompt": "Every morning send me…"
+    },
+    "studyFile": {
+      "title": "Study a file",
+      "label": "and prepare a short summary",
+      "prompt": "Study a file and prepare a short summary"
+    },
+    "compareOptions": {
+      "title": "Compare several options",
+      "label": "and suggest the best one",
+      "prompt": "Compare several options and suggest the best one"
     }
   },
   "sendFailed": "Couldn't send the message. Try again.",

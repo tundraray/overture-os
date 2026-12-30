@@ -74,6 +74,7 @@ function conversation(options: {
       },
     },
     { notify: async () => {} },
+    { needsDecision: async () => {} },
   );
   const signIn = new McpSignIn(
     questions,

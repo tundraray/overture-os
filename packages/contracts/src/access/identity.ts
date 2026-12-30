@@ -7,6 +7,8 @@ export const ADMIN_USER_PAGE_SIZE = 50;
 export const ROLE_NAME_MAX_LENGTH = 80;
 /** Max length of a sign-in provider name (the button label). */
 export const PROVIDER_NAME_MAX_LENGTH = 60;
+/** Max length of the name a user gives the assistant, after trimming. */
+export const ASSISTANT_NAME_MAX_LENGTH = 40;
 
 /** Error codes of the identity part (`errorCode` of ApiErrorSchema). */
 export const IdentityErrorCode = {
@@ -70,7 +72,8 @@ const ProviderNameSchema = z
   .trim()
   .min(1)
   .max(PROVIDER_NAME_MAX_LENGTH);
-const CursorSchema = z.string().min(1).max(512);
+/** An opaque page cursor of a request. */
+export const CursorSchema = z.string().min(1).max(512);
 
 // ---------- Sign-in and session ----------
 
@@ -194,6 +197,8 @@ export const CurrentUserSchema = z.object({
   newsSeenId: z.string().nullable(),
   /** Whether the user finished or skipped the first-run tour. */
   tourDone: z.boolean(),
+  /** The permanent assistant conversation; `name: null` — the default name in the page's language. */
+  assistant: z.object({ threadId: IdSchema, name: z.string().nullable() }),
 });
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;
 
@@ -222,6 +227,12 @@ export const NewsSeenBodySchema = z.object({
   newsSeenId: z.string().min(1).max(100),
 });
 export type NewsSeenBody = z.infer<typeof NewsSeenBodySchema>;
+
+/** Body of PUT /api/auth/me/assistant-name; an empty name after trimming resets it to the default one. */
+export const AssistantNameBodySchema = z.object({
+  name: z.string().trim().max(ASSISTANT_NAME_MAX_LENGTH),
+});
+export type AssistantNameBody = z.infer<typeof AssistantNameBodySchema>;
 
 /** Body of PUT /api/auth/me/language. */
 export const LanguageBodySchema = z.object({ language: LanguageSchema });

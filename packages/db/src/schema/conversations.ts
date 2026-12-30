@@ -180,6 +180,10 @@ export const conversations = app.table(
     projectId: uuid('project_id').references(() => projects.id, {
       onDelete: 'restrict',
     }),
+    /** Has a meaning only on a root: it tells the owner's assistant how its work ends and when it waits for the owner. */
+    followedByAssistant: boolean('followed_by_assistant')
+      .notNull()
+      .default(false),
     /** Set only on a root: when the owner archived it; the place stays, so a return puts it back. */
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),

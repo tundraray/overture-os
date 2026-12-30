@@ -37,6 +37,7 @@ import { cutText, maskValue, resultForModel } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
 import type { OutsideContext } from './tool-runner';
 import { recordedMcpCall } from '../training/training-tree';
+import { UNREAD_MESSAGE_REFUSAL, type UnreadMessages } from './unread-messages';
 
 /** How a tool call the runner ran ended; a refusal reached no external system. */
 export type ToolExecution =
@@ -191,6 +192,8 @@ export interface McpCallOptions {
   readonly elicitations: Pick<McpElicitations, 'answer'>;
   /** Asks the user to sign in when a direct call of his turn ended for want of an account. */
   readonly signIn: Pick<McpSignIn, 'request'>;
+  /** Asked before a changing call goes out again after a sign-in. */
+  readonly unread: Pick<UnreadMessages, 'holdChangeOf'>;
 }
 
 /**
@@ -225,18 +228,25 @@ interface CallWay {
 
 /**
  * Sends a call and, only when it ended `auth_required`, so the server did not run it, sends it once more after the
- * owner's sign-in. No other end is ever sent again: a changing call may have run.
+ * owner's sign-in, unless unread messages hold it. No other end is ever sent again: a changing call may have run.
  */
 async function sendWithSignIn(
   send: () => ReturnType<typeof sendToMcp<CallToolResult>>,
   signIn: () => ReturnType<CallWay['signIn']>,
-): Promise<McpCallEnd | { readonly kind: 'server_gone' } | AbortedExecution> {
+  isHeld: () => Promise<boolean>,
+): Promise<
+  | McpCallEnd
+  | { readonly kind: 'server_gone' }
+  | AbortedExecution
+  | typeof UNREAD_MESSAGE_REFUSAL
+> {
   const first = await send();
   if (first.kind !== 'auth_required') return first;
   const outcome = await signIn();
   if (outcome === 'aborted') return { kind: 'aborted' };
   if (outcome !== 'signed_in')
     return { kind: 'auth_required', reason: outcome };
+  if (await isHeld()) return UNREAD_MESSAGE_REFUSAL;
   const second = await send();
   return second.kind === 'auth_required'
     ? { kind: 'auth_required', reason: 'rejected_again' }
@@ -266,6 +276,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     maskSecrets,
     elicitations,
     signIn,
+    unread,
   } = options;
 
   /**
@@ -283,7 +294,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     const args = MCP_ARGS_SCHEMA.parse(call.args);
     const recorded = recordedMcpCall(call, step.logger);
     if (recorded !== null) return recorded;
-    const { server, tool } = call.tool.mcp;
+    const { server, tool, readOnly } = call.tool.mcp;
     try {
       const end = await sendWithSignIn(
         () =>
@@ -303,8 +314,10 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
               }),
           ),
         () => way.signIn(args),
+        async () => !readOnly && (await unread.holdChangeOf(call.caller)),
       );
       if (signal.aborted || end.kind === 'aborted') return { kind: 'aborted' };
+      if (end.kind === 'refused') return end;
       if (end.kind === 'server_gone')
         return { kind: 'refused', reason: 'tool_not_in_definition' };
       if (end.kind === 'auth_required')
@@ -436,6 +449,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
         finish: (end) => directExecution(call, end, step.logger),
         signIn: (args) => {
           if (!attended) return 'nobody_attends';
+          if (!step.signInHolds) return 'ask_to_connect';
           if (step.authRequiredServers.has(call.tool.mcp.server))
             return 'already_asked';
           return signIn.request(scopeOf(call, step, args));

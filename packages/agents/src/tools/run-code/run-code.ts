@@ -42,17 +42,19 @@ import {
   readToolResultSettings,
   resultForModel,
 } from '../results/large-result';
-import type {
-  AgentTool,
-  BackgroundExecution,
-  OutsideAgentTool,
-  OutsideToolInput,
-  ToolCaller,
-  ToolRunResult,
+import {
+  inheritedSchedule,
+  type AgentTool,
+  type BackgroundExecution,
+  type OutsideAgentTool,
+  type OutsideToolInput,
+  type ToolCaller,
+  type ToolRunResult,
 } from '../tool';
 import { searchTools } from '../search-tools';
 import { isMcp, targetOfName, ToolRegistry } from '../tool-registry';
 import { failureTextOf, ToolRunner } from '../tool-runner';
+import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from '../unread-messages';
 import {
   BackgroundRuns,
   createRunHold,
@@ -162,6 +164,8 @@ export interface RunCodeDeps {
   /** The tools the owner has now: what a script's search looks through. */
   readonly registry: Pick<ToolRegistry, 'toolsFor'>;
   readonly runner: Pick<ToolRunner, 'callFromCode'>;
+  /** Asked before every call of a `write` run. */
+  readonly unread: Pick<UnreadMessages, 'holdChangeOf'>;
   readonly codeRun: CodeRunConfig;
   /**
    * The logger's redaction by value over the settings' secrets (FR-11): applied to a run's output and
@@ -332,15 +336,29 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       runCallId: run.callId,
       seq,
     };
-    const opened = await run.hold.guard(() =>
-      deps.codeCallRows.open({ ...key, ...target, args: request.args }),
-    );
+    const opened = await run.hold.guard(async () => {
+      await deps.codeCallRows.open({ ...key, ...target, args: request.args });
+      return (
+        run.codeScope.runClass === 'write' &&
+        (await deps.unread.holdChangeOf(run.caller))
+      );
+    });
     if (opened.outcome === 'fenced') {
       run.logger.warn('code call not sent: its audit row was fenced', {
         seq,
         ...target,
       });
       return 'fenced';
+    }
+    if (opened.value) {
+      const { kind: outcome, reason, text } = UNREAD_MESSAGE_REFUSAL;
+      run.logger.info('code call refused', { seq, ...target, outcome, reason });
+      await deps.codeCallRows.close(key, {
+        outcome,
+        refusalReason: reason,
+        finishedAt: new Date(),
+      });
+      return { kind: 'error', error: { outcome, reason, text } };
     }
 
     const signal = AbortSignal.any([run.codeScope.signal, runSignal]);
@@ -725,6 +743,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
         title: scriptName ?? request.description,
         script: scriptName,
         startedAt,
+        ...inheritedSchedule(caller.attendance),
       },
     };
   };
@@ -853,6 +872,7 @@ export class RunCodeTool {
     @Inject(MASK_SECRETS) maskSecrets: (text: string) => string,
     @Inject(ConversationFiles) files: ConversationFiles,
     @Inject(BackgroundRuns) backgroundRuns: BackgroundRuns,
+    @Inject(UnreadMessages) unread: Pick<UnreadMessages, 'holdChangeOf'>,
   ) {
     this.codeRun = createCodeRun({
       codeRunner,
@@ -862,6 +882,7 @@ export class RunCodeTool {
       settingsRows,
       registry,
       runner,
+      unread,
       backgroundRuns,
       codeRun: config.codeRun,
       maskSecrets,

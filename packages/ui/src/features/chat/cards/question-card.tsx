@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  useAgentDescription,
-  useWaitingTitle,
-} from '../../../use-waiting-title';
+import { useWaitingAsker, useWaitingTitle } from '../../../use-waiting-title';
 import { useIsMobile } from '../../../sidebar';
 import { Button } from '../../../button';
 import { cn } from '../../../utils';
@@ -121,7 +118,7 @@ export function QuestionCard({
   onDecide,
 }: WaitingCardProps) {
   const t = useTranslations('agents.question');
-  const description = useAgentDescription(confirmation);
+  const asker = useWaitingAsker(confirmation, byChat);
   const executor = useFeedSelector(
     ({ view }) => cliExecutorOf(view, confirmation.agentId),
     null,
@@ -137,7 +134,7 @@ export function QuestionCard({
         kind: 'question',
         label:
           executor === null
-            ? t('group', { who: byChat ? 'chat' : 'agent', description })
+            ? t('group', asker)
             : tCli('question', { cli: cliNameOf(executor) }),
         pinned: null,
         intro: <OriginLabel confirmation={confirmation} byChat={byChat} />,

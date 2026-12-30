@@ -119,12 +119,13 @@ export function turnTimes(
     if (
       entry.kind === 'task' ||
       entry.kind === 'user_message' ||
-      entry.kind === 'agent_message'
+      entry.kind === 'agent_message' ||
+      (entry.kind === 'notice' && entry.content.news !== undefined)
     ) {
       start = Date.parse(
-        entry.kind === 'agent_message'
-          ? entry.createdAt
-          : (entry.content.sentAt ?? entry.createdAt),
+        entry.kind === 'task' || entry.kind === 'user_message'
+          ? (entry.content.sentAt ?? entry.createdAt)
+          : entry.createdAt,
       );
       firstToken = undefined;
       last = undefined;
@@ -203,6 +204,7 @@ export const FEED_PART = {
   document: 'document',
   event: 'event',
   answerRefused: 'answer-refused',
+  news: 'news',
   testRunCard: 'test-run-card',
   trainingCard: 'training-card',
   trainingRound: 'training-round',

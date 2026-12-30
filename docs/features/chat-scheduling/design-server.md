@@ -31,7 +31,7 @@
 
 #### KD-4: Ход расписания узнаёт сам инструмент по отметке, которую шаг кладёт в `ToolCaller`
 
-У `manage_schedule` нет карточки, поэтому `callRule` его не видит. Шаг инструментов читает отметку расписания последнего сообщения корня и кладёт её id в `ToolCaller.scheduleId`, а `ruleOn` и `manage_schedule` читают её оттуда. В ходе расписания инструмент отказывает `unattended` с текстом «менять расписания может только сотрудник — словами в беседе или в форме» и ничего не пишет. Чтение отметки в `apps/api` повторило бы правило «что такое ход расписания» во втором месте. Модель о ходе расписания узнаёт из раздела `mode:schedule` начала запроса, а инструменты остаются в списке запроса и в этом ходе ([design-append-only-tools.md](../context-compaction/design-append-only-tools.md#contract-definitions)).
+У `manage_schedule` нет карточки, поэтому `callRule` его не видит. Шаг инструментов кладёт в `ToolCaller.attendance` расписание, чьё разрешение действует в этом вызове ([personal-assistant design-core.md](../personal-assistant/design-core.md), KD-13), а `ruleOn` и `manage_schedule` читают его оттуда. В ходе расписания инструмент отказывает `unattended` с текстом «менять расписания может только сотрудник — словами в беседе или в форме» и ничего не пишет. Чтение отметки в `apps/api` повторило бы правило «что такое ход расписания» во втором месте. Модель о ходе расписания узнаёт из раздела `mode:schedule` начала запроса, а инструменты остаются в списке запроса и в этом ходе ([design-append-only-tools.md](../context-compaction/design-append-only-tools.md#contract-definitions)).
 
 #### KD-5: Пояс и язык — последнего расписания сотрудника, иначе системные
 
@@ -43,7 +43,7 @@
 
 ## Terms
 
-- **Ход расписания** — шаги агентов беседы, пока последнее сообщение корня несёт отметку расписания ([improvements design-server.md](../improvements/design-server.md), KD-1).
+- **Ход расписания** — шаги агентов беседы, на которых действует разрешение расписания ([personal-assistant design-core.md](../personal-assistant/design-core.md), KD-13).
 - **Изменяющий вид карточки** — `agents.tool_confirmation` или `library.record`.
 
 ## Part
@@ -200,7 +200,7 @@ flowchart TB
     class e6 r2
 ```
 
-- **Шаг инструментов** кладёт в `ToolCaller` id отметки расписания последнего сообщения корня (KD-4); права роли, схема аргументов и правило повтора — как сейчас. Для вызовов с карточкой он, как и сейчас, спрашивает `callRule` ([How the call rule works](#how-the-call-rule-works)).
+- **Шаг инструментов** кладёт в `ToolCaller.attendance` расписание, чьё разрешение действует в вызове (KD-4); права роли, схема аргументов и правило повтора — как сейчас. Для вызовов с карточкой он, как и сейчас, спрашивает `callRule` ([How the call rule works](#how-the-call-rule-works)).
 - **`manage_schedule`** отказывает в ходе расписания, дополняет изменение сохранёнными значениями, у создания выбирает пояс и язык по KD-5 и зовёт метод сервиса в транзакции шага; ошибку сервиса возвращает модели причиной отказа.
 - **`SchedulesService`** держит все проверки — правило, агент по правилу чипа «+» (`checkAgent`), беседа, уровень и согласие — для маршрутов формы и для инструмента.
 - **`list_schedules`** — инструмент чтения: `SchedulesService.list` по владельцу и текущее время в поясе по KD-5.
@@ -211,7 +211,7 @@ flowchart TB
 
 | Ход | Вид карточки | Уровень расписания | Решение |
 |---|---|---|---|
-| обычный — последнее сообщение написал сотрудник | MCP-пара есть в `granted_tools` беседы | — | отправить по разрешению беседы |
+| обычный — не ход расписания | MCP-пара есть в `granted_tools` беседы | — | отправить по разрешению беседы |
 | обычный | любой другой | — | карточка |
 | расписания | `agents.brief` | любой | отправить по разрешению расписания |
 | расписания | `agents.tool_confirmation`, `library.record` | `full` | отправить по разрешению расписания |
@@ -303,7 +303,7 @@ sequenceDiagram
         participant DB@{ "type": "database" } as Postgres
     end
     participant S as MCP-источник
-    Note over A,DB: последнее сообщение корня несёт отметку расписания
+    Note over A,DB: вызов идёт в ходе расписания
     A->>DB: права роли, уровень access расписания
     alt нет права по роли
         A->>DB: результат refused no_access
@@ -316,7 +316,7 @@ sequenceDiagram
     end
 ```
 
-Исход вызова в ходе расписания — его записи в истории беседы: `tool_decision` с разрешением расписания и его id и одна `tool_result`; отказ — `tool_result` с причиной. Таблица `audit_events` этот путь не пишет, как и сейчас ([improvements design-server.md](../improvements/design-server.md), «Аудит вызова»). Как только сотрудник сам написал в беседу, отметки на последнем сообщении нет, и вызов получает карточку.
+Исход вызова в ходе расписания — его записи в истории беседы: `tool_decision` с разрешением расписания и его id и одна `tool_result`; отказ — `tool_result` с причиной. Таблица `audit_events` этот путь не пишет, как и сейчас ([improvements design-server.md](../improvements/design-server.md), «Аудит вызова»). Как только сотрудник сам написал в беседу или агенту на пути от корня до вызывающего, разрешение расписания не действует, и вызов получает карточку ([personal-assistant design-core.md](../personal-assistant/design-core.md), KD-13).
 
 ### Contract Definitions
 
@@ -371,7 +371,7 @@ sequenceDiagram
 |---|---|
 | `packages/contracts/src/conversations/schedules.ts` | `ScheduleAccessSchema`, `ScheduleToolArgs`, имена инструментов; `access`, `consent` в `ScheduleBody`, `access` в `ScheduleView` |
 | `packages/db/src/schema/schedules.ts`, `src/repositories/schedules.repository.ts`, миграции `0000`/`0001` | `access`; последнее расписание сотрудника |
-| `packages/agents/src/tools/tool.ts`, `agent/rules/call-rule.ts`, `agent/step/tool-step.ts` | `ToolCaller.scheduleId`; `scheduleAccess` и правило по виду (KD-3, KD-4) |
+| `packages/agents/src/tools/tool.ts`, `agent/rules/call-rule.ts`, `agent/step/tool-step.ts` | `ToolCaller.attendance`; `scheduleAccess` и правило по виду (KD-3, KD-4) |
 | `apps/api/src/schedules/` — новый модуль инструментов, `schedules.service.ts`, `schedules.module.ts`, `schedules.controller.ts` | инструменты и их регистрация; одни методы для формы и инструмента, `access` и согласие, пояс и язык по KD-5, перенос беседы, запись аудита формы |
 | `packages/agents/src/agent/rules/call-rule.spec.ts`, `apps/api/test/schedules-search-memory-schedules.int.e2e-spec.ts` | строки таблицы и сценарии по Test Plan |
 | Потребители в части `web` | `schedule-dialog.tsx` (форма страницы, `access` и согласие), `composer-actions.tsx`, `schedule-screen.tsx`, `schedules-api.ts`, `tool-fallback.aui.tsx`, `test/msw-server.ts`, `schedules-search-memory-schedules.int.test.tsx` |
@@ -409,3 +409,5 @@ sequenceDiagram
 | 1.3 | 2026-11-30 | Чистый репозиторий: из Overview и истории убрана ссылка на сторонний продукт |
 | 1.4 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.5 | 2026-12-24 | Ход расписания модель узнаёт из раздела `mode:schedule`, инструменты остаются в списке (KD-4); дата хода стоит в разделе `turn` (KD-5) |
+| 1.6 | 2026-12-30 | Ход расписания определяет разрешение по ходу (personal-assistant design-core, KD-13), а не последнее сообщение корня (KD-4, Flow 2) |
+| 1.7 | 2026-12-30 | Разрешение расписания снимает и сообщение сотрудника агенту на пути от корня до вызывающего (Flow 2) |

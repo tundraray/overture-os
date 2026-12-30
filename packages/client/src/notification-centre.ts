@@ -1,5 +1,6 @@
 import type {
   AttentionCounts,
+  ConversationState,
   ThreadListItem,
   ThreadListResponse,
 } from '@overture-os/contracts';
@@ -20,6 +21,8 @@ export type NotificationCentreState = {
   threads: ThreadListItem[];
   /** The groups' counts of the last read; `null` until one succeeded. */
   counts: AttentionCounts | null;
+  /** The state of the assistant's conversation of the last read; `null` — read, idle, not begun or not read yet. */
+  assistant: ConversationState | null;
   nextCursor: string | null;
   /** How many pages are loaded: a re-read reads as many from the start. */
   pages: number;
@@ -66,6 +69,7 @@ export function attentionTotal(counts: AttentionCounts | null): number | null {
 function centrePage(page: ThreadListResponse): {
   threads: ThreadListItem[];
   counts: AttentionCounts;
+  assistant: ConversationState | null;
   nextCursor: string | null;
 } {
   if (page.counts === null)
@@ -73,6 +77,7 @@ function centrePage(page: ThreadListResponse): {
   return {
     threads: page.threads,
     counts: page.counts,
+    assistant: page.assistant,
     nextCursor: page.nextCursor,
   };
 }
@@ -90,6 +95,7 @@ export function createNotificationCentreStore({
     status: 'loading',
     threads: [],
     counts: null,
+    assistant: null,
     nextCursor: null,
     pages: 1,
     loadingMore: false,
@@ -123,6 +129,7 @@ export function createNotificationCentreStore({
         status: 'ready',
         threads,
         counts: page.counts,
+        assistant: page.assistant,
         nextCursor: page.nextCursor,
         pages,
         loadMoreFailed: false,
@@ -175,6 +182,7 @@ export function createNotificationCentreStore({
       store.setState({
         threads: [...threads, ...page.threads],
         counts: page.counts,
+        assistant: page.assistant,
         nextCursor: page.nextCursor,
         pages: pages + 1,
         loadingMore: false,

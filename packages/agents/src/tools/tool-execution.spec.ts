@@ -56,6 +56,7 @@ async function directCall(options: {
   readonly signIn: SignInOutcome;
   readonly attendance: Attendance;
   readonly authRequiredServers: readonly string[];
+  readonly signInHolds: boolean;
 }) {
   let sent = 0;
   let asked = 0;
@@ -83,6 +84,7 @@ async function directCall(options: {
       readMaxTokens: 25_000,
     }),
     maskSecrets: (text) => text,
+    unread: { holdChangeOf: async () => false },
     elicitations: {
       answer: async () => {
         throw new Error('no server asks for data here');
@@ -103,6 +105,7 @@ async function directCall(options: {
     yieldSlot: () => {},
     toEnd: false,
     authRequiredServers: new Set(options.authRequiredServers),
+    signInHolds: options.signInHolds,
   });
   return {
     outcome: execution.kind === 'done' ? execution.outcome : execution.kind,
@@ -164,6 +167,12 @@ describe('a direct MCP call the server refused for want of a sign-in', () => {
       attendance: { kind: 'nobody' } as const,
       end: { outcome: 'auth_required', sent: 1, asked: 0 },
     },
+    {
+      name: 'ends without a wait where a card does not hold the agent',
+      answers: [NEEDS_SIGN_IN],
+      signInHolds: false,
+      end: { outcome: 'auth_required', sent: 1, asked: 0 },
+    },
   ])(
     '$name',
     async ({
@@ -171,10 +180,17 @@ describe('a direct MCP call the server refused for want of a sign-in', () => {
       signIn = SIGNED_IN,
       attendance = USER,
       authRequiredServers = [],
+      signInHolds = true,
       end,
     }) => {
       expect(
-        await directCall({ answers, signIn, attendance, authRequiredServers }),
+        await directCall({
+          answers,
+          signIn,
+          attendance,
+          authRequiredServers,
+          signInHolds,
+        }),
       ).toEqual(end);
     },
   );

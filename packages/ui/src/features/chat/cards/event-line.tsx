@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useEffect, useState } from 'react';
 import {
   CliInterruptionSchema,
@@ -9,6 +10,7 @@ import {
 import { useFormatter, useTranslations } from 'use-intl';
 import {
   BanIcon,
+  BellIcon,
   FileTextIcon,
   FileUpIcon,
   GitBranchIcon,
@@ -20,9 +22,9 @@ import {
   formatModel,
   STOP_EVENTS,
   type ModelNames,
-  threadPath,
   type EventPartData,
   type AnswerRefusedPartData,
+  type NewsPartData,
 } from '@overture-os/client';
 import { useAuiState } from '@assistant-ui/react';
 import { Button } from '../../../button';
@@ -38,6 +40,7 @@ import {
 import { formatListTime } from '../../../formats';
 import { ShellLink } from '../../../shell-link';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useConversationName } from '../../../lib/shell/use-assistant';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useResource } from '../../../use-resource';
@@ -271,6 +274,25 @@ export function AnswerRefusedLine({ data }: { data: AnswerRefusedPartData }) {
   const tAgents = useTranslations('agents');
   const text = tAgents('event.reportMissing', { name: data.missingReport });
   return <MarkLine Icon={FileTextIcon} text={text} at={data.createdAt} />;
+}
+
+/** What a conversation the assistant follows told it: "{conversation}: answer ready", the name a link to it. */
+export function NewsLine({ data }: { data: NewsPartData }) {
+  const t = useTranslations('agents.news');
+  const nameOf = useConversationName();
+  const { conversationId, title, event, createdAt } = data;
+  const text = t.rich(event, {
+    name: nameOf({ id: conversationId, title }),
+    link: (chunks) => (
+      <ShellLink
+        href={threadPath(conversationId)}
+        className="hover:text-foreground underline underline-offset-2"
+      >
+        {chunks}
+      </ShellLink>
+    ),
+  });
+  return <MarkLine Icon={BellIcon} text={text} at={createdAt} />;
 }
 
 /**

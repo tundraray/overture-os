@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import { useThreadTransferErrors } from '../../thread-transfer-errors';
 import { useShellServices } from './shell-services';
+import { useConversationName } from './use-assistant';
 import { useLogger } from '../../app-platform';
 /**
  * HO-09: the conversation's export file, saved by the browser under the name MC-10 — the menus and the palette. A
@@ -15,6 +16,7 @@ export function useExportThread(): (
   title: string | null | undefined,
 ) => Promise<void> {
   const logger = useLogger();
+  const conversationName = useConversationName();
   const t = useTranslations('shell.export');
   const { exportFailure } = useThreadTransferErrors();
   const { apiClient } = useShellServices();
@@ -22,7 +24,10 @@ export function useExportThread(): (
     try {
       await apiClient.exportThread(
         threadId,
-        exportFileName(title, t('untitled')),
+        exportFileName(
+          conversationName({ id: threadId, title }),
+          t('untitled'),
+        ),
       );
     } catch (error) {
       logger.error('conversation export failed', {

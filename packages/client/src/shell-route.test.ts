@@ -1,4 +1,4 @@
-import { schedulePath } from '@overture-os/contracts';
+import { schedulePath, threadPath } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   adminMemoryPath,
@@ -10,7 +10,7 @@ import {
   parseShellRoute,
   schedulesPath,
 } from './shell-route';
-import { recordPath, threadPath } from './message-path';
+import { recordPath } from './message-path';
 
 describe('lib/shell-route', () => {
   it.each([

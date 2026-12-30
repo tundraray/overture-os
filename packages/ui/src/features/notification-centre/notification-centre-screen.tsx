@@ -1,6 +1,7 @@
 'use client';
 
-import { isRowShown, threadPath } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+import { isRowShown } from '@overture-os/client';
 import { NotificationCentreView } from '../../notification-centre';
 import { PageContainer } from '../../page-container';
 import { ShellLink } from '../../shell-link';

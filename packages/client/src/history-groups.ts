@@ -25,6 +25,13 @@ export type ListPlaces = {
   sections: readonly PlacedSection[];
 };
 
+/** The rows of one date group. */
+export type DateGroup<Entry> = {
+  kind: 'date';
+  key: DateGroupKey;
+  entries: Entry[];
+};
+
 /** A group of the list: the pinned ones, a section of the user's or a date group; the list titles each its way. */
 export type HistoryGroup<Entry> =
   | { kind: 'pinned'; entries: Entry[] }
@@ -33,7 +40,7 @@ export type HistoryGroup<Entry> =
       section: Pick<PlacedSection, 'id' | 'name'>;
       entries: Entry[];
     }
-  | { kind: 'date'; key: DateGroupKey; entries: Entry[] };
+  | DateGroup<Entry>;
 
 const DATE_GROUP_ORDER: readonly DateGroupKey[] = [
   'today',
@@ -59,7 +66,9 @@ export function listPlaces(
   };
 }
 
-type HistoryRow = { remoteId: string | undefined; activityAt: number };
+type DatedRow = { activityAt: number };
+
+type HistoryRow = DatedRow & { remoteId: string | undefined };
 
 function startOfDay(time: number): number {
   const date = new Date(time);
@@ -76,15 +85,18 @@ function dateKeyFor(days: number): DateGroupKey {
 }
 
 // Array.prototype.sort is stable, so equal activity times keep their original order.
-const byActivity = <Entry extends HistoryRow>(
+const byActivity = <Entry extends DatedRow>(
   entries: readonly Entry[],
 ): Entry[] => [...entries].sort((a, b) => b.activityAt - a.activityAt);
 
-/** Calendar-day difference in the browser time zone; DST-safe via rounding (days of 23 or 25 hours). */
-function dateGroups<Entry extends HistoryRow>(
+/**
+ * Rows by the day of their last change, the latest first. Calendar-day difference in the browser time zone; DST-safe
+ * via rounding (days of 23 or 25 hours).
+ */
+export function dateGroups<Entry extends DatedRow>(
   entries: readonly Entry[],
   now: Date,
-): HistoryGroup<Entry>[] {
+): DateGroup<Entry>[] {
   const today = startOfDay(now.getTime());
   const buckets = new Map<DateGroupKey, Entry[]>();
   for (const entry of byActivity(entries)) {

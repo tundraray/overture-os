@@ -99,6 +99,10 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     createdAt: '2100-01-01T00:00:00.000Z',
     newsSeenId: null,
     tourDone: true,
+    assistant: {
+      threadId: '00000000-0000-4000-8000-0000000000a5',
+      name: null,
+    },
     ...overrides,
   });
 }
@@ -432,6 +436,7 @@ export function threadList(
     sections: [],
     nextCursor,
     counts: null,
+    assistant: null,
   });
 }
 

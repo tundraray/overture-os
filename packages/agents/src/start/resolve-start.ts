@@ -1,7 +1,7 @@
 import {
   type AgentVersion,
   type BuiltinKey,
-  CHAT_BUILTIN_KEY,
+  isPlatformStarted,
   type ChipRecord,
   isStartable,
   nameWinner,
@@ -27,7 +27,6 @@ import {
 } from './record-library';
 import { cliExecutorOf, cliRun } from './cli-start';
 import type { RunStart } from './run-definition';
-import { isTrainerRecord } from '../training/training-tree';
 
 /**
  * Where a start takes its version (data-model design-agents.md). Only
@@ -232,7 +231,7 @@ async function pickNamed(
  * owner may see under that name, so a call of its name — without case, as the name rule compares — starts that
  * record of the step's list; the first that passes when several chosen records share the name. `null` — the name
  * rule decides, exactly as without a choice: the call names another name, or the list does not hold the record
- * (deleted, hidden from the owner), it is of another kind than the call starts, the chat or the trainer.
+ * (deleted, hidden from the owner), it is of another kind than the call starts, only the platform starts it.
  */
 function chosenHeader({
   name,
@@ -247,10 +246,7 @@ function chosenHeader({
     );
   return (
     headers.find(
-      (header) =>
-        header.kind === kind &&
-        header.builtinKey !== CHAT_BUILTIN_KEY &&
-        !isTrainerRecord(header),
+      (header) => header.kind === kind && !isPlatformStarted(header.builtinKey),
     ) ?? null
   );
 }

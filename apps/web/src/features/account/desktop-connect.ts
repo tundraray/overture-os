@@ -2,13 +2,13 @@ import {
   ACCOUNT_PATH,
   AGENTS_CONNECT_CONFIRMATION,
   McpConnectCardSchema,
+  threadPath,
 } from '@overture-os/contracts';
 import {
   describeApiError,
   DesktopMcpReturnSchema,
   desktopMcpCallback,
   mcpConnectUrl,
-  threadPath,
   threadsApiClient,
   userApi,
   type DesktopMcpReturn,

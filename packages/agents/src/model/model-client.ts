@@ -5,6 +5,7 @@ import {
   type AgentFailureReason,
   type DeltaKind,
   type FileSummary,
+  type ModelCallPurpose,
   modelProvider,
   type ProviderRefusalReason,
   type ReasoningLevel,
@@ -147,6 +148,8 @@ export interface ModelCallRequest {
    * user's rights are checked, his quota is not, and the ledger row has no owner.
    */
   readonly payerId: string | null;
+  /** What the ledger row says the call was spent on. */
+  readonly purpose: ModelCallPurpose;
   /** The gate's verdict on `model` for this call, asked once by the step: a refusal starts no call. */
   readonly verdict: ModelVerdict;
 }
@@ -682,6 +685,7 @@ export class ModelClient {
             model: request.model,
             price: verdict.price,
             usage,
+            purpose: request.purpose,
           }),
       }),
     );
@@ -790,6 +794,7 @@ export class ModelClient {
           model,
           price: verdict.price,
           usage,
+          purpose: 'turn',
         }),
     });
     if (result.kind === 'model_error')

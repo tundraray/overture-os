@@ -44,7 +44,7 @@ import {
   hasVisibleText,
   useActionBarVisibility,
 } from './message.aui';
-import { useSourceCaption } from './source-caption';
+import { AssistantSource, useSourceCaption } from './source-caption';
 
 function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
@@ -70,13 +70,22 @@ export const UserMessage: FC = () => {
     (s): unknown => s.message.metadata.custom['schedule'],
   );
   const schedule = isScheduleMark(sentBy) ? sentBy : null;
+  const fromAssistant = useAuiState(
+    (s) => s.message.metadata.custom['fromAssistant'] === true,
+  );
   // create-and-test CT-03: a message for the trainer carries the action chip, without «✕».
   const testRun = choosesTrainer(tools);
   // AV-03: a deep agent's task reads as its brief.
   const Brief = isTask ? TaskBrief : undefined;
   const t = useTranslations('chat');
   const sourceCaptionText = useSourceCaption();
-  const caption = Brief ? t('caption.brief') : sourceCaptionText;
+  const caption = Brief ? (
+    t('caption.brief')
+  ) : fromAssistant ? (
+    <AssistantSource />
+  ) : (
+    sourceCaptionText
+  );
   const markProps = useMessageMarkProps();
   const files = useMessageFiles();
   const mentions = useMessageMentions();

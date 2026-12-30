@@ -129,6 +129,7 @@ function startCall(
     streamsText: options.streamsText,
     reasoning: 'off',
     payerId: 'owner-1',
+    purpose: 'turn',
     verdict: ALLOWED,
     signal: options.signal,
     logger: loggerDouble(),

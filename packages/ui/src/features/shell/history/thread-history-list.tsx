@@ -508,6 +508,10 @@ export function ThreadHistoryList() {
     services.currentUser,
     (s) => s.user?.notificationLevel ?? null,
   );
+  const assistantThreadId = useStore(
+    services.currentUser,
+    (s) => s.user?.assistant.threadId ?? null,
+  );
   const permission = useStore(services.notifications, (s) => s.permission);
   const t = useTranslations('shell.thread');
   const enableNotifications = useEnableNotifications();
@@ -520,10 +524,19 @@ export function ThreadHistoryList() {
         activityAt,
         savedLevels,
         shown: access,
+        assistantThreadId,
         createdCustom: services.listAdapter.createdCustom,
         now,
       }),
-    [threadItems, activityAt, now, services, savedLevels, access],
+    [
+      threadItems,
+      activityAt,
+      now,
+      services,
+      savedLevels,
+      access,
+      assistantThreadId,
+    ],
   );
   const pinned = useStore(services.places, (s) => s.pinned);
   const placedSections = useStore(services.places, (s) => s.sections);

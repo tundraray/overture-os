@@ -19,6 +19,7 @@ import {
   ArrowLeftIcon,
   BoxIcon,
   FileTextIcon,
+  HistoryIcon,
   KeyRoundIcon,
   LibraryBigIcon,
   PaletteIcon,
@@ -51,11 +52,12 @@ const ICON: Readonly<Record<AdminSection, LucideIcon>> = {
   library: LibraryBigIcon,
   instructions: FileTextIcon,
   appearance: PaletteIcon,
+  actions: HistoryIcon,
 };
 
 /**
  * The panel's sections in sidebar order (AD-01, MC-18; the agents and deep agents section — AL-01; the organisation's
- * instruction — agent-guidance OI-01; "Appearance" — theming TP-03).
+ * instruction — agent-guidance OI-01; "Appearance" — theming TP-03; the journal of external actions).
  */
 const ADMIN_SECTIONS: readonly AdminSectionEntry[] = ADMIN_SECTION_IDS.map(
   (section) => ({

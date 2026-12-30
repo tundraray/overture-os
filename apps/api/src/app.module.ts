@@ -7,10 +7,12 @@ import { ApiRuntimeModule } from './runtime/api-runtime.module';
 import { readRuntimeSettings } from './runtime/runtime-settings';
 import { LoggingModule } from './logging/logging.module';
 import { AgentsModule } from './agents/agents.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { ChatModule } from './chat/chat.module';
 import { IdentityModule } from './identity/identity.module';
 import { AccessModule } from './access/access.module';
 import { AccessAdminModule } from './access/access-admin.module';
+import { ActionsModule } from './actions/actions.module';
 import { AppsModule } from './apps/apps.module';
 import { LibraryApiModule } from './library/library-api.module';
 import { MemoryApiModule } from './memory/memory-api.module';
@@ -40,6 +42,7 @@ import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
     AccessModule,
     AgentsModule,
     AccessAdminModule,
+    ActionsModule,
     LibraryApiModule,
     AppsModule,
     SpaceModule,
@@ -49,6 +52,7 @@ import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
     ChatModule,
     SchedulesModule,
     TrackerModule,
+    AssistantModule,
     PushModule,
   ],
   // One log record per request of every controller (logging.md).

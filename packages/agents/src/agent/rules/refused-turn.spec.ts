@@ -156,7 +156,13 @@ describe('what the model declined to answer is not sent again', () => {
         lastSeq: 2,
       },
       [said(3, 'next')],
-      { timeZone: 'UTC', startSeq: 0, startTools: [], throughSeq: 1 },
+      {
+        timeZone: 'UTC',
+        startSeq: 0,
+        startTools: [],
+        reportPathOf: () => null,
+        throughSeq: 1,
+      },
     );
 
     expect(messages).toEqual([{ role: 'user', content: LEFT_OUT_TEXT }]);

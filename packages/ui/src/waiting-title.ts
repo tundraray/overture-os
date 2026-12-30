@@ -22,6 +22,13 @@ type WaitingKey = MessageKeys<
   NestedKeyOf<typeof uiMessages.en>
 >;
 
+/** Who asks: the assistant under its name, an ordinary chat, or an agent under it by its description. */
+export type WaitingAsker = {
+  who: 'assistant' | 'chat' | 'agent';
+  name: string;
+  description: string;
+};
+
 type WaitingSource = { key: WaitingKey; values?: TranslationValues };
 
 /**
@@ -29,9 +36,9 @@ type WaitingSource = { key: WaitingKey; values?: TranslationValues };
  * work to.
  */
 function cliSource(
+  { description }: WaitingAsker,
   decision: Confirmation,
   view: FeedView | null,
-  description: string,
 ): WaitingSource | null {
   const executor = cliExecutorOf(view, decision.agentId);
   if (executor === null) return null;
@@ -51,58 +58,37 @@ function cliSource(
 
 /** Who asks, over the card's title; null — the title says it. `view` — the feed the decision waits in. */
 export function waitingSource(
+  asker: WaitingAsker,
   decision: Confirmation,
   view: FeedView | null,
-  description: string,
 ): WaitingSource | null {
-  const byChat = askedByChat(decision, view);
-  const who = byChat ? 'chat' : 'agent';
   switch (decision.kind) {
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
     case AGENTS_QUESTION_CONFIRMATION: {
-      const cli = cliSource(decision, view, description);
+      const cli = cliSource(asker, decision, view);
       if (cli !== null) return cli;
     }
   }
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:
-      return byChat
-        ? { key: 'agents.decision.byChat' }
-        : {
-            key: 'agents.decision.byAgent',
-            values: { description },
-          };
-    // MC-5: "Chat proposes:", "Agent “{name}” proposes:".
+      return {
+        key:
+          asker.who === 'agent'
+            ? 'agents.decision.byAgent'
+            : 'agents.decision.byChat',
+        values: asker,
+      };
     case AGENTS_ACTION_PLAN_CONFIRMATION:
-      return {
-        key: 'agents.actionPlan.source',
-        values: {
-          who,
-          description,
-        },
-      };
-    // MC-44: "The chat asks you to connect:", "Agent “{description}” asks you to connect:".
+      return { key: 'agents.actionPlan.source', values: asker };
     case AGENTS_CONNECT_CONFIRMATION:
-      return {
-        key: 'agents.connect.source',
-        values: {
-          who,
-          description,
-        },
-      };
-    // The trainer asks as the chat's sub-agent does (create-and-test KD-3).
+      return { key: 'agents.connect.source', values: asker };
+    // The trainer asks as the chat's sub-agent does.
     case AGENTS_QUESTION_CONFIRMATION:
     case TRAINER_PLAN_CONFIRMATION:
     case TRAINER_OFFER_CONFIRMATION:
-      return {
-        key: 'agents.question.source',
-        values: {
-          who,
-          description,
-        },
-      };
-    // question-card.md, part 3: the server asks, not the agent — "Server {name} asks for data:".
+      return { key: 'agents.question.source', values: asker };
+    // The server asks, not the agent — "Server {name} asks for data:".
     case AGENTS_ELICITATION_CONFIRMATION:
       return decision.server === null
         ? null

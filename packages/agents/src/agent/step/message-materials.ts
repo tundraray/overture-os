@@ -1,4 +1,8 @@
-import type { FileSummary, Mention } from '@overture-os/contracts';
+import {
+  type FileSummary,
+  type Mention,
+  threadPath,
+} from '@overture-os/contracts';
 
 import {
   envelope,
@@ -33,16 +37,20 @@ function snapshotText(
   return `[${named}; ${what} is the file "${escapeData(file?.name ?? '')}" (id ${snapshot.fileId ?? ''}): read it with read_file before answering]`;
 }
 
-/** What the model reads of a message's mention: its kind, title and snapshot, or that it is unavailable. */
+/** What the model reads of a message's mention: its kind, title, the address of a conversation and the snapshot, or that it is unavailable. */
 export function mentionText(
   mention: Mention,
   files: readonly FileSummary[],
 ): string {
   if (mention.title === null)
     return `[The user mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
+  const address =
+    mention.kind === 'conversation' && mention.id !== null
+      ? ` (${threadPath(mention.id)})`
+      : '';
   return snapshotText(
     {
-      named: `The user mentioned the ${mention.kind} "${escapeData(mention.title)}"`,
+      named: `The user mentioned the ${mention.kind} "${escapeData(mention.title)}"${address}`,
       what: 'its text when the message was sent',
       source: `mentioned ${mention.kind} "${mention.title}"`,
     },

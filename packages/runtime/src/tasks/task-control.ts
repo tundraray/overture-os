@@ -39,6 +39,7 @@ import {
   endTask,
   taskEndLog,
   type StoppedTree,
+  stopQuestions,
   stopTree,
   type TaskEndDeps,
   type TaskEndRecord,
@@ -271,7 +272,7 @@ export class TaskControl {
    */
   async waitingForSlot(
     ownerId: string,
-    tasks: readonly Task[],
+    tasks: readonly Pick<Task, 'taskId' | 'type' | 'status' | 'ownerId'>[],
   ): Promise<Set<string>> {
     if (!tasks.some((task) => task.status === queued)) return new Set();
     const [ownerRunning, perOwner] = await Promise.all([
@@ -288,7 +289,9 @@ export class TaskControl {
   /**
    * Interrupts a `queued`, `running` or `waiting(messages)` task: it becomes `queued` with
    * `attempt + 1` and `recoveries = 0`, the message goes into its queue, and then the interrupt hook
-   * runs in the same transaction (runtime-fixes KD-1). The step in flight is cut off after the commit,
+   * runs in the same transaction (runtime-fixes KD-1). A task that waited for messages also has its own open
+   * questions stopped there, before the message; a task at work keeps them, and other children go on either way. The
+   * step in flight is cut off after the commit,
    * without waiting for it. A finished task or one
    * waiting for its children or a human gives `not_active` and changes nothing. `TASK_NOT_FOUND` for a missing or
    * another owner's task, `PAYLOAD_TOO_LARGE` for a message over `INBOX_PAYLOAD_MAX_BYTES`.
@@ -320,6 +323,8 @@ export class TaskControl {
         return 'not_active';
       }
       cutOff(this.deps, [interrupted.task], 'interrupted');
+      for (const record of interrupted.ends.map(taskEndLog))
+        logger[record.level]('task ended', record.fields);
       logger.info('task interrupted', {
         ...fields,
         ...taskLogFields(interrupted.task),
@@ -642,7 +647,13 @@ export class TaskControl {
     ownerId: string,
     message: InterruptMessage,
   ): Promise<
-    { task: RuntimeTaskRow; from: string; messageId: string } | undefined
+    | {
+        task: RuntimeTaskRow;
+        from: string;
+        messageId: string;
+        ends: readonly TaskEndRecord[];
+      }
+    | undefined
   > {
     const { tasks, taskRows, inbox } = this.deps;
     const found = await taskRows.findOwned(taskId, ownerId);
@@ -653,13 +664,16 @@ export class TaskControl {
     const task = await tasks.hold({ taskId, from: UNFINISHED_STATUSES });
     if (!task || !isInterruptible(task)) return undefined;
 
-    await writeHeld(tasks, task, {
+    const requeued = await writeHeld(tasks, task, {
       kind: 'set',
       status: queued,
       fields: { recoveries: 0 },
       fence: true,
     });
     const from = task.status;
+    // After the requeue, so the ends of the questions wake nothing.
+    const ends =
+      from === waiting ? await stopQuestions(this.deps, requeued) : [];
     // The task is `queued` already: the message wakes nothing.
     const inserted = await inbox.insertMessage({
       recipientId: taskId,
@@ -669,7 +683,12 @@ export class TaskControl {
       revive: message.revive ?? false,
     });
     await this.runInterruptHook(inserted.recipient);
-    return { task: inserted.recipient, from, messageId: inserted.messageId };
+    return {
+      task: inserted.recipient,
+      from,
+      messageId: inserted.messageId,
+      ends,
+    };
   }
 
   /**

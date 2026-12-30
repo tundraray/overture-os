@@ -7,6 +7,7 @@ import {
   TrainingErrorCode,
   type RecordKind,
   type ToolRefusalReason,
+  threadPath,
 } from '@overture-os/contracts';
 
 import {
@@ -15,7 +16,6 @@ import {
   type ApiRequestError,
   type LibraryErrorContext,
   type LibraryErrorWhere,
-  threadPath,
 } from '@overture-os/client';
 import { failedText } from '../../server-text';
 import {

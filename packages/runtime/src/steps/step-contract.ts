@@ -146,11 +146,12 @@ export interface StepEffects {
    */
   spawn(child: ChildTask): Promise<string>;
   /**
-   * Asks a human (KD-3): creates a child of the {@link QUESTION_TASK_TYPE} in `waiting` (`human`)
-   * with `awaited_step`, as an awaited child, and the question as its input, and returns its
-   * `taskId`. Only with the outcome `wait`, at most one per commit, the payload within
-   * `INBOX_PAYLOAD_MAX_BYTES`; otherwise `invalid_step_result`. The task then waits for its
-   * children (`children`), and the answer comes as the question's `child_finished`.
+   * Asks a human: creates a child of the {@link QUESTION_TASK_TYPE} in `waiting` (`human`) with
+   * `awaited_step` and the question as its input, and returns its `taskId`. Only with the outcome
+   * `wait` or `continue`, at most one per commit, the payload within `INBOX_PAYLOAD_MAX_BYTES`;
+   * otherwise `invalid_step_result`. With `wait` the task waits for its children (`children`). With
+   * `continue` the question does not hold it: the task goes on, and any message wakes it while the
+   * question is open. Either way the question's end comes as its `child_finished`.
    */
   ask(question: Question): Promise<string>;
   /**

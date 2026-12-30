@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  CHAT_TASK_TYPE,
+  CONVERSATION_TASK_TYPES,
   type FileKind,
   FileKindSchema,
   type FileSummary,
@@ -97,7 +97,7 @@ const summaryOf = (row: {
   size: row.size,
 });
 
-/** Who saved a file of the list: the agent's conversation, its run name and whether it is a chat; null for an upload. */
+/** Who saved a file of the list: the agent's conversation, its run name and whether it is the main agent; null for an upload. */
 function addedByOf(row: {
   addedBy: string | null;
   addedByName: string | null;
@@ -109,7 +109,9 @@ function addedByOf(row: {
   return {
     agentId: row.addedBy,
     name: row.addedByName,
-    chat: row.addedByType === CHAT_TASK_TYPE,
+    chat:
+      row.addedByType !== null &&
+      CONVERSATION_TASK_TYPES.includes(row.addedByType),
   };
 }
 

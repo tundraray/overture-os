@@ -52,6 +52,7 @@
   },
   "taskCard": {
     "delete": "Delete the task",
+    "deleteActivity": "Delete the activity",
     "delegate": "Delegate the task",
     "subtasks": "Subtasks deleted with it",
     "chatAgent": "the chat agent"
@@ -77,7 +78,8 @@
     }
   },
   "decision": {
-    "byChat": "Chat wants to run:",
+    "byChat": "{who, select, assistant {{name} wants to run:} other {Chat wants to run:}}",
+    "matter": "For: “{matter}”",
     "byAgent": "Agent “<link>{description}</link>” wants to run:",
     "groupAction": "Decision needed: {tool}",
     "groupBrief": "Brief: {question}",
@@ -111,12 +113,12 @@
     "systemAudience": "Everyone in the company will see it."
   },
   "actionPlan": {
-    "source": "{who, select, chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",
+    "source": "{who, select, assistant {{name} proposes:} chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",
     "hint": "The agent will still ask about each change separately unless you allowed it in this conversation. To change the steps, reject them and write what to fix.",
     "approve": "Approve"
   },
   "connect": {
-    "source": "{who, select, chat {The chat asks you to connect:} other {Agent “<link>{description}</link>” asks you to connect:}}",
+    "source": "{who, select, assistant {{name} asks you to connect:} chat {The chat asks you to connect:} other {Agent “<link>{description}</link>” asks you to connect:}}",
     "title": "Connect {server}",
     "explainToken": "The agent needs {server} tools. Create a personal token in your {server} profile and paste it here.",
     "explainOauth": "The agent needs {server} tools. Sign in to {server} with your account — you'll come back to this conversation.",
@@ -134,8 +136,8 @@
     "connected": "{server} connected"
   },
   "question": {
-    "source": "{who, select, chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
-    "group": "{who, select, chat {Question from the chat} other {Question from agent “{description}”}}",
+    "source": "{who, select, assistant {{name} asks:} chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
+    "group": "{who, select, assistant {{name} asks a question} chat {Question from the chat} other {Question from agent “{description}”}}",
     "multiSelect": "several allowed",
     "other": "Other",
     "otherPlaceholder": "Your answer…",
@@ -231,6 +233,11 @@
     "compaction_failed": "Couldn't compact the history for the model",
     "reportMissing": "Answer not accepted: waiting for the report from “{name}”"
   },
+  "news": {
+    "finished": "<link>{name}</link>: answer ready",
+    "failed": "<link>{name}</link>: failed",
+    "needs_decision": "<link>{name}</link>: needs your decision"
+  },
   "queue": {
     "region": "Waiting for delivery",
     "heading": "Waiting for delivery · {count}",
@@ -278,7 +285,7 @@
   },
   "tasks": {
     "tabs": {
-      "activity": "Activity",
+      "activity": "Work log",
       "tasks": "Plan · {count}"
     },
     "listLabel": "Plan",

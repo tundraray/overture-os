@@ -1,11 +1,7 @@
 'use client';
 
-import {
-  type PanelTab,
-  archivePath,
-  projectsPath,
-  threadPath,
-} from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+import { type PanelTab, archivePath, projectsPath } from '@overture-os/client';
 import { useSidebar } from '../../../sidebar';
 import type { PaletteStep, PaletteChoice } from './palette-list';
 import { useAppPath, useLogger } from '../../../app-platform';

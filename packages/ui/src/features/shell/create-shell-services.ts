@@ -23,6 +23,7 @@ import {
   type NotificationCentreStore,
   createMcpConnectionsStore,
   createCurrentUserStore,
+  type CurrentUserStore,
   createFeedStore,
   type FeedStore,
   launchNodesOf,
@@ -141,6 +142,7 @@ const notify: OperationNotifier = {
 
 type ThreadFeedsDeps = {
   api: ThreadsApiClient;
+  currentUser: CurrentUserStore;
   status: ShellStatusStore;
   live: LiveStore;
   besideLive: LiveStore;
@@ -176,6 +178,7 @@ function feedAnnouncer(
  */
 function createThreadFeeds({
   api,
+  currentUser,
   status,
   live,
   besideLive,
@@ -205,11 +208,17 @@ function createThreadFeeds({
           noteThreadMessageAccepted({ status, notifications }, itemId),
         onNotSent: (message) => returnMessage(composerSeed, remoteId, message),
         projectId: () => projectOf(remoteId) ?? undefined,
+        isAssistant: currentUser.isAssistant,
       });
       const receive = createThreadFeed(remoteId, {
         hasHistory() {
           const { loaded, view } = store.getState();
-          return !loaded || view !== null;
+          // The assistant's empty conversation may have begun on another device while the stream was down.
+          return (
+            !loaded ||
+            view !== null ||
+            currentUser.getState().user?.assistant.threadId === remoteId
+          );
         },
         load: store.load,
         deleted: () => status.getState().setHistory(remoteId, 'deleted'),
@@ -306,6 +315,7 @@ export function createShellServices({
   const composerSeed = createComposerSeed({ currentUser, logger });
   const feeds = createThreadFeeds({
     api: apiClient,
+    currentUser,
     status,
     live,
     besideLive,
@@ -330,6 +340,7 @@ export function createShellServices({
     status,
     live,
     places,
+    isAssistant: currentUser.isAssistant,
   });
   let awaitingCount: AwaitingCountStore | undefined;
   let notificationCentre: NotificationCentreStore | undefined;

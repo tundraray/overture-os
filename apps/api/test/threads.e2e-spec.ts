@@ -332,6 +332,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
         sections: [],
         nextCursor: null,
         counts: null,
+        assistant: null,
       });
       expect((await annaApi.history(working.id)).seenThroughSeq).toBe(0);
     });
@@ -387,6 +388,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
       sections: null,
       nextCursor: null,
       counts: { waitingForYou: 1, newAnswer: 1, failed: 1 },
+      assistant: null,
     });
 
     // UC-E1: the super administrator reads an empty centre and his mark-all changes nothing of Anna's.
@@ -397,6 +399,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
       sections: null,
       nextCursor: null,
       counts: { waitingForYou: 0, newAnswer: 0, failed: 0 },
+      assistant: null,
     });
     expect((await superAdmin.raw('put', '/threads/seen')).status).toBe(204);
     expect(await centre(anna)).toEqual(before);

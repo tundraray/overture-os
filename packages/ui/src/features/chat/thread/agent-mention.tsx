@@ -50,6 +50,7 @@ export function useAgentMention(
     (s) => s.view?.kind === 'thread' && s.view.chat.compactable,
     false,
   );
+  const { agents, skills } = useChatRecords(target);
   const compactName = useCompactCommand().name;
   // Any other text after `/` is the program's own command.
   const cliCommand =
@@ -60,7 +61,8 @@ export function useAgentMention(
     enabled: !cli || cliCommand,
     text,
     threadId: isNewChatTarget(target) ? undefined : target,
-    ...useChatRecords(),
+    agents,
+    skills: skills ?? [],
     agentCommands: useAgentCommands(target),
     compactOnly: cli,
     mentionOptions: apiClient.mentionOptions,

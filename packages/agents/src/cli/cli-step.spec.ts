@@ -232,6 +232,8 @@ function conversation(
     append: async (_: string, added: readonly NewHistoryEntry[]) =>
       append(added),
     visible: async () => entries,
+    cardsPageBefore: async (_: string, before = Infinity, limit: number) =>
+      entries.filter(({ seq }) => seq < before).slice(-limit),
     lastMessage: async () => undefined,
     callRecords: async (_: string, [callId]: readonly string[]) =>
       entries.filter(
@@ -244,6 +246,7 @@ function conversation(
     {} as never,
     {} as never,
     {} as never,
+    { after: async (text) => text },
     async (entry) => {
       audits.push(entry as PluginActionCallEntry);
     },
@@ -293,10 +296,12 @@ function conversation(
       {} as never,
       (text) => text,
     ),
-    // Only its records and the action's own tool work in these tests.
+    // Only its records and the action's own tool work in these tests, and no unread message holds a call.
     runner: Reflect.construct(ToolRunner, [
       callRecords,
-      ...Array.from({ length: ToolRunner.length - 1 }, () => ({})),
+      ...Array.from({ length: ToolRunner.length - 1 }, () => ({
+        holdChangeOf: async () => false,
+      })),
     ]),
     resultRows: { findForRun: async () => undefined },
     conversationRows: {

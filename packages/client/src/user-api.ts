@@ -1,4 +1,5 @@
 import {
+  type AssistantNameBody,
   CurrentUserSchema,
   type CurrentUser,
   type Language,
@@ -61,6 +62,16 @@ async function saveTheme(theme: ThemeId | null): Promise<void> {
   await apiRequest({ path: '/api/auth/me/theme', method: 'PUT', body });
 }
 
+/** 204; an empty name brings the default back; 400 `VALIDATION_FAILED` for a name over the limit. */
+async function saveAssistantName(name: string): Promise<void> {
+  const body: AssistantNameBody = { name };
+  await apiRequest({
+    path: '/api/auth/me/assistant-name',
+    method: 'PUT',
+    body,
+  });
+}
+
 export const userApi = {
   me,
   saveTimeZone,
@@ -70,4 +81,5 @@ export const userApi = {
   saveLanguage,
   saveNotificationLevel,
   saveTheme,
+  saveAssistantName,
 };

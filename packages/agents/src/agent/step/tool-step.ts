@@ -1,7 +1,6 @@
 import {
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
-  type FormAnswers,
   isCodeRunCall,
   ScheduleAccessSchema,
   ToolCallStateSchema,
@@ -17,7 +16,6 @@ import {
   type StepEffects,
   type StepResult,
 } from '@overture-os/runtime';
-import { z } from 'zod';
 
 import { OwnerDisabledError } from '../../access-gate';
 import {
@@ -60,17 +58,12 @@ import {
   isMcp,
   loggedArgsOf,
 } from '../../tools/tool-registry';
-import {
-  ConfirmationResolutionSchema,
-  isQuestion,
-} from '../../session/task-tree';
+import { isQuestion } from '../../session/task-tree';
 import { agentOwner, type AgentState } from '../agent-state';
 import {
   answeredByTheUser,
   ATTENDED_ONLY_REFUSAL,
-  NOBODY_ATTENDS_REFUSAL,
   callRule,
-  type CallRuleFacts,
   type CallRuling,
   type PastCall,
   planRefusal,
@@ -80,12 +73,18 @@ import {
   repeatRefusalText,
 } from '../rules/call-rule';
 import { awaitsLoading } from '../rules/request-tools';
-import { closedCallsOfTurn } from '../rules/turn-rules';
+import { closedCallsOfTurn, sourcesOfTurn } from '../rules/turn-rules';
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { entriesOf } from './deliver';
 import { askTellingParent } from './wait-notice';
 import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
+import {
+  type CardDecision,
+  decisionOf,
+  isDecided,
+  type ParkedCall,
+} from './parked-calls';
 import { refusedResult, stepLogFields } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 
@@ -120,32 +119,8 @@ function pastCallOf(call: CallState): PastCall {
   };
 }
 
-/**
- * The input of a confirmation question as the step needs it back (data-model/design-runtime.md, KD-3, Flow 2):
- * which call it is about and what was shown.
- */
-const ConfirmationQuestionSchema = z.object({
-  kind: z.string(),
-  payload: z.object({ callId: z.string(), content: z.unknown() }).loose(),
-});
-
-/** The user's decision on one call, read from the answered question. */
-interface CallDecision {
-  readonly callId: string;
-  readonly approve: boolean;
-  readonly args?: unknown;
-  /** The approval also allows the call's pair in the conversation. */
-  readonly allowInConversation: boolean;
-  /** `content` of the question's input, handed to the tool (code-execution KD-10; deep-agents KD-3). */
-  readonly confirmed?: unknown;
-  /** The user's answers to a question card, handed to the tool (agent-guidance KD-1). */
-  readonly answers?: FormAnswers;
-  /** What the user said with a refusal. */
-  readonly comment?: string;
-}
-
 /** The decision as the call's records keep it. */
-function writtenDecision({ approve, args }: CallDecision) {
+function writtenDecision({ approve, args }: CardDecision) {
   return { approved: approve, ...(args === undefined ? {} : { args }) };
 }
 
@@ -158,7 +133,7 @@ async function answerOf(
   agent: Pick<BaseAgent, 'tasks'>,
   ctx: StepContext,
   closedChildren: ReadonlySet<string>,
-): Promise<{ decision: CallDecision; questionId: string } | undefined> {
+): Promise<{ decision: CardDecision; questionId: string } | undefined> {
   for (const message of ctx.messages) {
     if (message.kind !== CHILD_FINISHED_KIND) continue;
     const notice = ChildFinishedPayloadSchema.parse(message.payload);
@@ -166,37 +141,19 @@ async function answerOf(
       continue;
     const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
     if (!isQuestion(task)) continue;
-    const { callId, content } = ConfirmationQuestionSchema.parse(
-      task.input,
-    ).payload;
-    const resolution = ConfirmationResolutionSchema.parse(notice.result);
     return {
       questionId: notice.taskId,
-      decision: {
-        callId,
-        approve: resolution.approve,
-        allowInConversation: resolution.allowInConversation === true,
-        ...(resolution.args === undefined ? {} : { args: resolution.args }),
-        ...(content === undefined ? {} : { confirmed: content }),
-        ...(resolution.answers === undefined
-          ? {}
-          : { answers: resolution.answers }),
-        ...(resolution.comment === undefined
-          ? {}
-          : { comment: resolution.comment }),
-      },
+      decision: decisionOf({ input: task.input, result: notice.result }),
     };
   }
   return undefined;
 }
 
-/** What may stand for the user's decision on a call. */
-type GrantFacts = Omit<CallRuleFacts, 'cardKind'>;
-
 /** The ruling on a call and the facts the step logs with it. */
 interface RuledCall {
   readonly ruling: CallRuling;
-  readonly granted: GrantFacts;
+  readonly scheduleId: string | null;
+  readonly pair: ToolPair | null;
 }
 
 /** The server–tool pair of an MCP tool; `null` for a tool of the platform, which no permission can name. */
@@ -212,33 +169,29 @@ export const isReadOnlyRun = ({
   attendance.kind === 'schedule' &&
   attendance.access === ScheduleAccessSchema.enum.read;
 
-/**
- * Reads the facts of the call rule now and asks it: in a schedule's run its mark and its access level, which the step
- * read with the caller's attendance; in the user's own turn the pairs allowed to the conversation.
- */
+/** Asks the call rule. */
 async function ruleOn(
   agent: Pick<BaseAgent, 'conversationRows'>,
   resolved: ResolvedCall,
   cardKind: string,
 ): Promise<RuledCall> {
-  const { attendance, rootId } = resolved.caller;
-  const scheduleId =
-    attendance.kind === 'schedule' ? attendance.scheduleId : null;
-  // Without a mark the level is not read by the rule: `read` stands in for it.
-  const scheduleAccess =
-    attendance.kind === 'schedule'
-      ? attendance.access
-      : ScheduleAccessSchema.enum.read;
-  const granted: GrantFacts = {
-    pair: pairOf(resolved),
-    scheduleId,
-    scheduleAccess,
-    conversationPairs:
-      scheduleId === null
-        ? await agent.conversationRows.grantedTools(rootId)
-        : [],
+  const { caller } = resolved;
+  const pair = pairOf(resolved);
+  const { attendance } = caller;
+  const conversationPairs =
+    attendance.kind === 'user' && pair !== null
+      ? await agent.conversationRows.grantedTools(caller.rootId)
+      : [];
+  return {
+    ruling: callRule({
+      pair,
+      cardKind,
+      attendance,
+      conversationPairs,
+    }),
+    scheduleId: attendance.kind === 'schedule' ? attendance.scheduleId : null,
+    pair,
   };
-  return { ruling: callRule({ ...granted, cardKind }), granted };
 }
 
 /** A call asked about before never comes without its decision: the step would ask twice. */
@@ -347,7 +300,14 @@ async function closeAll(
 function commitOf(
   agent: Pick<
     BaseAgent,
-    'history' | 'sessions' | 'messageRows' | 'tasks' | 'attention'
+    | 'history'
+    | 'sessions'
+    | 'messageRows'
+    | 'tasks'
+    | 'scriptChanges'
+    | 'attention'
+    | 'news'
+    | 'cardHolds'
   >,
   ctx: StepContext,
   closings: readonly CallClosing[],
@@ -372,65 +332,48 @@ function commitOf(
         : [
             {
               kind: 'tool_confirmation' as const,
-              content: { callId: asked.call.callId, questionId },
+              content: {
+                callId: asked.call.callId,
+                questionId,
+                ...(agent.cardHolds ? {} : { parked: true as const }),
+              },
             },
           ]),
       ...(await entriesOf(agent, ctx, closedChildren)),
     ]);
     // A question in any agent of the tree opens a decision of the root conversation (live-feed KD-4).
-    if (questionId !== undefined) await agent.attention(ctx, 'decision');
+    if (questionId === undefined) return;
+    await agent.attention(ctx, 'decision');
+    await agent.news.needsDecision({
+      rootId: ctx.rootId,
+      ownerId: agentOwner(ctx),
+    });
   };
 }
 
 /**
- * The tool step of an agent, called by `BaseAgent.toolStep` (design-agents.md: KD-1, KD-4, Flow 1, Flow 5, DC-5,
- * DC-6, Invariants 1–3): runs the open calls of the model's last answer, in answer order. `openCalls` are the
- * agent's calls without a result; a step that took an `interrupt` comes here only with its sent delegated calls.
- * `turn` — the tools of the agent's turn: a call runs only from them, with the scripts of the step's loaded skills
- * (`stepToolsOf`); there is no second check of the registry or the gate, so a right revoked during a step takes
- * effect from the next step (tool-declaration.md).
- * `state` is the agent's: its session, the history the model sees — the step's loaded skills are read from it — and
- * all the calls of that history (`foldCalls`); the repeat rule counts the closed ones of the current turn.
+ * The tool step of an agent, called by `BaseAgent.toolStep`: runs the open calls of the model's last answer, in answer
+ * order. `openCalls` are the agent's calls without a result; `turn` — the tools of the agent's turn, the only ones a call
+ * runs from, with the scripts of the step's loaded skills; `parked` — the agent's parked calls.
  *
- * - What differs between the kinds of agents are the agent's methods: the closings of the sent delegated calls
- *   (`closeDelegated`), which calls are delegated (`delegates`), and their check (`delegate`). Only a deep agent
- *   delegates — its `task` calls (deep-agents/design-task.md KD-4).
- * - A sent delegated call is closed by the agent's next step, first, and never as `unknown`: from the
- *   `child_finished` of its subagents this step delivers, a subagent without one as still running
- *   (data-model/design-runtime.md). Their `child_finished` become no `child_report`.
- * - A call in `sending` — its `tool_sent` intent is written and it has no result — is never sent again:
- *   `unknown`, a code run `interrupted` by a restart, also when the owner is disabled. A step finds it so only
- *   when a step was lost after the intent; an interrupt or a stop closes it elsewhere.
+ * - What differs between the kinds of agents are the agent's methods: `delegates`, `delegate` and `closeDelegated` for
+ *   the calls that start subagents, `cardHolds` for what a card stops.
+ * - A sent delegated call is closed first, from the `child_finished` of its subagents this step delivers.
+ * - A call in `sending` — its intent is written and it has no result — is never sent again: it closes `unknown`, a code
+ *   run `interrupted`.
  * - A call of a plugin's action is decided whole by `checkAction`: refused or run, never asked about.
- * - Every other open call, in order: a name outside the turn's tools is `tool_not_in_definition` — not available —
- *   and arguments that do not fit the tool's schema `invalid_arguments`; a refused call never reaches its tool;
- *   a call the check allows goes through the repeat rule (agent-harness KD-5) — a third same call is
- *   `repeated_call`, audited for an MCP tool; a second one runs and its result's text gets the mark;
- *   a call needing confirmation without a decision is checked by its tool's `review`, if it has one, outside
- *   any transaction (deep-agents KD-3) — a refusal closes it `refused` with its text and asks nothing —
- *   then goes through the call rule (improvements design-server.md KD-1, KD-4): sent without a card under a
- *   schedule's or the conversation's grant, refused `unattended` in a schedule's run, or else it
- *   asks the user (`effects.ask`, data-model KD-3) and ends the step with `wait`, the ready
- *   results committed and the call's `tool_confirmation` written, the rest waiting; the answer comes as the
- *   question's `child_finished` to the next step (Flow 2); a rejected one is
- *   `rejected`; a confirmed one is sent once through `sendConfirmed` (intent through `guard`), and the step ends
- *   after it so its result is committed before anything else runs; an `outside` call runs under the
- *   step's signal, and a code run ends the step after it, one that outlives its call with its script's task created
- *   in the commit; an `in_commit` call runs in the commit, in a savepoint
- *   with its closing.
- * - A tool that throws unexpectedly ends its call `tool_error` with the error's text, the error logged whole,
- *   and the step goes on (data-model/design-runtime.md KD-6); a disabled owner and a broken rule of the
- *   runtime still end the step.
- * - The delegated calls the check lets through wait until every other call of the answer is closed, then are
- *   checked together (KD-4): a refusal is closed with its text; the accepted ones start their subagents as
- *   awaited children in the commit and the step ends with `wait`, which the runtime turns into waiting for them.
- * - A direct MCP call that needs the user's sign-in waits for it inside the call; a server such a call ended
- *   `auth_required` on is remembered to the end of the step, and later calls to it do not ask him again.
- * - The signal aborted around a call: the step throws the abort's reason, and the runtime takes it as a step given
- *   up. A `continue` would be committed on a shutdown, where the attempt is still current, and the step's messages
- *   would be lost. The intent fenced without an abort: `continue` without writes, rejected as no longer current.
- * - The gate refused the owner inside a call (a script's call from code, KD-4): that call and the rest do not
- *   start; the calls that ran are closed and the agent fails with `owner_disabled`.
+ * - Every other call goes through the check of its tool and arguments, the repeat rule, plan mode, its tool's `review`
+ *   and the call rule. It is refused with a text the model reads, sent, or put before the user.
+ * - A card ends the step. Where it holds the agent the outcome is `wait`, and the answer comes as the question's
+ *   `child_finished`; otherwise it is `continue`, and a later step gets the decided call alone, its decision in `parked`.
+ * - A decided call has its rights and arguments checked again; the rules before the card are not asked twice.
+ * - A sent call and a code run end the step after them, so the result is committed before anything else runs. An
+ *   `in_commit` call runs in the commit, in a savepoint with its closing.
+ * - The delegated calls the check lets through start together once every other call of the answer is closed.
+ * - A tool that throws ends its call `tool_error`, and the step goes on; a disabled owner and a broken rule of the runtime
+ *   end the step.
+ * - The signal aborted around a call: the step throws the abort's reason, because a committed `continue` would lose the
+ *   step's messages. An intent fenced without an abort is `continue` without writes.
  */
 export async function runToolStep(
   agent: BaseAgent,
@@ -438,6 +381,7 @@ export async function runToolStep(
   state: AgentState,
   openCalls: readonly CallState[],
   turn: TurnTools,
+  parked: readonly ParkedCall[] = [],
 ): Promise<StepResult> {
   const { runner, audit } = agent;
   const { session } = state;
@@ -464,15 +408,22 @@ export async function runToolStep(
     skills,
     projectOpen,
   } = await stepToolsOf(agent, ctx, turn, state);
-  // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
-  // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
+  // The parked call the user has decided on, when this step is of that call alone.
+  const decided = parked
+    .filter(isDecided)
+    .find(({ call }) => openCalls.some(({ callId }) => callId === call.callId));
+  // Straight from the table: the call rule and the tools read the schedule's permission from the caller of this step,
+  // plan mode rules the calls below;
   // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
   // state lists. Of the start of the request the step takes only the names no call opens; a script step of a procedure
   // may run before the first request has one.
-  const { scheduleId, planMode } = await messageMarksOf(agent, ctx, []);
+  const { planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
-    attendance: await attendanceOf(agent, scheduleId),
+    attendance:
+      decided === undefined
+        ? await attendanceOf(agent, ctx, [])
+        : { kind: 'user' },
     listed,
     preloadedSkills: skills.preloaded,
     loadedSkills: skills.loaded,
@@ -486,16 +437,18 @@ export async function runToolStep(
   };
   /** The servers a direct call of this step ended `auth_required` on. */
   const authRequiredServers = new Set<string>();
-  // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
+  // The step as the runner's outside calls see it.
   const stepContext: Omit<ConfirmContext, 'toEnd'> = {
     taskId: ctx.taskId,
     signal: ctx.signal,
     logger: ctx.logger,
     deadline: ctx.deadline,
-    description: session.description,
+    // What the cards of this step name.
+    description: await agent.cardDescription(session),
     guard: (work) => ctx.guard(work),
     yieldSlot: () => ctx.yieldSlot(),
     authRequiredServers,
+    signInHolds: agent.cardHolds,
   };
   const argsOf = (call: CallState): unknown =>
     loggedArgsOf(sessionTools, { name: requestedName(call), args: call.args });
@@ -504,16 +457,19 @@ export async function runToolStep(
   const closedChildren = new Set(
     openCalls.flatMap((call) => call.delegation?.taskIds ?? []),
   );
-  const answered = await answerOf(agent, ctx, closedChildren);
-  const decisionOn = (call: CallState): CallDecision | undefined =>
-    answered?.decision.callId === call.callId ? answered.decision : undefined;
+  // A decision on a parked call is read from its card, whichever step the end of its question comes to.
+  const answered = agent.cardHolds
+    ? await answerOf(agent, ctx, closedChildren)
+    : undefined;
+  const decision = decided?.decision ?? answered?.decision;
+  const decisionOn = (call: CallState): CardDecision | undefined =>
+    decision?.callId === call.callId ? decision : undefined;
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
-  const turnCalls = closedCallsOfTurn(state);
   // The repeat rule's past: the closed calls of the turn, then each call of this step it lets through.
-  const past: PastCall[] = turnCalls.map((earlier) => ({
-    ...pastCallOf(earlier),
-    outcome: earlier.result.outcome,
+  const past: PastCall[] = closedCallsOfTurn(state).map((closed) => ({
+    ...pastCallOf(closed),
+    outcome: closed.result.outcome,
   }));
   // The repeat mark of a call, by its id: appended to its result's text however it ends, never to `stored` (KD-1).
   const marks = new Map<string, string>();
@@ -521,12 +477,9 @@ export async function runToolStep(
     const mark = marks.get(call.callId);
     return mark === undefined ? ending : appended(ending, mark);
   };
-  // The numbered sources of the turn so far (KD-2): those of its closed calls, then each call of this step adds its
+  // The numbered sources of the turn so far (KD-2): those of its results, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
-  let turnSources = turnCalls.reduce(
-    (count, earlier) => count + earlier.result.sources.length,
-    0,
-  );
+  let turnSources = sourcesOfTurn(state.entries);
   const numbered = (
     execution: ToolExecution | BackgroundExecution,
   ): readonly ToolSource[] => {
@@ -542,14 +495,14 @@ export async function runToolStep(
     (
       call: CallState,
       ending: CallEnding,
-      decided?: CallDecision,
+      userDecision?: CardDecision,
     ): CallClosing =>
     () =>
       agent.callRecords.close(
         caller,
         call,
         marked(call, ending),
-        decided && writtenDecision(decided),
+        userDecision && writtenDecision(userDecision),
       );
   /**
    * Closes a call the runner ran and stores its full result (`stored`) in the same transaction. A refusal, an error, a
@@ -565,7 +518,7 @@ export async function runToolStep(
       readonly finishedAt: Date;
     },
     // The user's decision on a confirmed call, written with the result unless the intent wrote it.
-    decided?: CallDecision,
+    userDecision?: CardDecision,
   ): Promise<HistoryEntry | undefined> => {
     const { execution } = run;
     const procedureValue =
@@ -597,7 +550,7 @@ export async function runToolStep(
         sources: run.sources,
         ...(procedureValue === undefined ? {} : { procedureValue }),
       }),
-      decided && writtenDecision(decided),
+      userDecision && writtenDecision(userDecision),
     );
     if (closed !== undefined && execution.kind === 'done') {
       const stored = procedureStoredResult(procedureValue, execution.stored);
@@ -613,14 +566,14 @@ export async function runToolStep(
       run: Omit<Parameters<typeof closeExecuted>[1], 'execution'> & {
         readonly execution: ToolExecution | BackgroundExecution;
       },
-      decided?: CallDecision,
+      userDecision?: CardDecision,
     ): CallClosing =>
     async (effects) => {
       const execution =
         run.execution.kind === 'background'
           ? await startScriptTask(effects, run.execution)
           : run.execution;
-      return closeExecuted(call, { ...run, execution }, decided);
+      return closeExecuted(call, { ...run, execution }, userDecision);
     };
   /**
    * Runs an in-commit tool and closes its call in a savepoint of the commit (data-model KD-6): a tool that
@@ -635,7 +588,7 @@ export async function runToolStep(
       call: CallState,
       resolved: ResolvedCall,
       run: (effects: StepEffects) => Promise<ToolExecution | NotSent>,
-      decided?: CallDecision,
+      userDecision?: CardDecision,
     ): CallClosing =>
     async (effects) => {
       const startedAt = new Date();
@@ -646,7 +599,7 @@ export async function runToolStep(
         return closeExecuted(
           call,
           { execution, sources: [], startedAt, finishedAt: new Date() },
-          decided,
+          userDecision,
         );
       });
       if (attempt.ok) return attempt.value;
@@ -661,7 +614,7 @@ export async function runToolStep(
           startedAt,
           finishedAt: new Date(),
         },
-        decided,
+        userDecision,
       );
     };
   const done = (): StepResult => {
@@ -807,28 +760,30 @@ export async function runToolStep(
     marks.set(call.callId, repeatMarkText(repeat.callIds));
   };
 
-  /** Ends the step with the question of the call: the ready results are committed, the rest wait. */
+  /** Ends the step with a card about the call: the ready results are committed. */
   const askUser = (
     call: CallState,
     { kind, payload }: ConfirmationRequest,
   ): StepResult => {
+    const outcome = agent.cardHolds ? 'wait' : 'continue';
     ctx.logger.info('tool call awaits confirmation', {
       callId: call.callId,
       tool: call.tool,
       server: call.server,
       args: argsOf(call),
+      card: kind,
       outcome: null,
       reason: 'awaiting_confirmation',
     });
     ctx.logger.info(
       'agent step finished',
-      stepLogFields(ctx, STEP_KIND, stepStartedAt, 'wait', {
+      stepLogFields(ctx, STEP_KIND, stepStartedAt, outcome, {
         calls: closings.length,
         asked: call.callId,
       }),
     );
     return {
-      outcome: 'wait',
+      outcome,
       commit: commitOf(agent, ctx, closings, closedChildren, {
         call,
         question: { kind, payload },
@@ -836,7 +791,7 @@ export async function runToolStep(
     };
   };
 
-  const rejectByUser = (call: CallState, { comment }: CallDecision): void => {
+  const rejectByUser = (call: CallState, { comment }: CardDecision): void => {
     ctx.logger.info('tool call rejected by the user', {
       callId: call.callId,
       tool: call.tool,
@@ -863,7 +818,7 @@ export async function runToolStep(
   const sendApproved = (
     resolved: ResolvedCall,
     callContext: ConfirmContext,
-    approved: CallDecision,
+    approved: CardDecision,
   ): Promise<ConfirmedSend> =>
     // The answer «allow in this conversation» has already allowed the pair: the call only carries the grant.
     runner.sendConfirmed(resolved, callContext, {
@@ -875,41 +830,24 @@ export async function runToolStep(
         : {}),
     });
 
-  /** Sends without a card a call a permission allows; `confirmed` — the content its card would have had. */
-  const sendGranted = (
-    resolved: ResolvedCall,
-    callContext: ConfirmContext,
-    confirmed: unknown,
-    grant: ToolGrant,
-    { pair, scheduleId }: GrantFacts,
-  ): Promise<ConfirmedSend> => {
-    ctx.logger.info('tool call sent by a permission without a card', {
-      callId: resolved.callId,
-      agentId: ctx.taskId,
-      rootId: caller.rootId,
-      scheduleId,
-      server: pair?.server ?? null,
-      tool: callTarget(resolved.tool).tool,
-      grant: grant.kind,
-    });
-    return runner.sendUnasked(resolved, callContext, confirmed, grant);
-  };
-
-  /** Ends the step after a call sent by a decision or a permission: its result is committed before anything else runs. */
+  /**
+   * Ends the step after a call sent by a decision or a permission: its result is committed before anything else runs.
+   * `undefined` — the call was refused, so nothing was done and the rest of the answer goes on.
+   */
   const closeSent = (
     call: CallState,
     resolved: ResolvedCall,
     send: ConfirmedSend,
     startedAt: Date,
-    decided?: CallDecision,
-  ): StepResult => {
+    userDecision?: CardDecision,
+  ): StepResult | undefined => {
     if (send.kind === 'not_sent') {
       if (send.reason === 'fenced') return abandon('intent fenced');
       // The call is no longer awaiting: nothing is sent; what is ready is committed.
       return done();
     }
     if (send.kind === 'in_commit') {
-      closings.push(closeInCommit(call, resolved, send.commit, decided));
+      closings.push(closeInCommit(call, resolved, send.commit, userDecision));
       return done();
     }
     const { execution } = send;
@@ -924,10 +862,10 @@ export async function runToolStep(
           startedAt,
           finishedAt: new Date(),
         },
-        decided,
+        userDecision,
       ),
     );
-    return done();
+    return execution.kind === 'refused' ? undefined : done();
   };
 
   /** Runs a call that needs no decision outside the commit; answers the step's end when nothing may run after it. */
@@ -999,6 +937,142 @@ export async function runToolStep(
     );
   };
 
+  /** The rules a call passes before its card: `true` — one of them refused it. */
+  const refusedBeforeCard = async (
+    call: CallState,
+    resolved: ResolvedCall,
+    needsCard: boolean,
+  ): Promise<boolean> => {
+    // After the check and before any confirmation: a third same call is never offered to the user (KD-5).
+    const repeat = repeatOf({ call, past });
+    if (repeat.kind === 'refuse') {
+      const { server, tool } = callTarget(resolved.tool);
+      if (server !== null)
+        await audit(
+          toolRefusedEntry(session.ownerId, server, tool, repeatedCall),
+        );
+      refuse(call, {
+        reason: repeatedCall,
+        text: repeatRefusalText(repeat.callIds),
+      });
+      return true;
+    }
+    countRepeat(call, repeat);
+
+    // Plan mode: a changing call waits for the approved order of steps, and the order is proposed only in it. An
+    // approved `propose_steps` passes: plan mode lasts until its result is written.
+    const planRefused = planRefusal({
+      ...toolFactsOf(resolved.tool),
+      planMode,
+      needsCard,
+    });
+    if (planRefused !== null) {
+      ctx.logger.info('tool call refused by the plan mode rule', {
+        callId: call.callId,
+        agentId: ctx.taskId,
+        rootId: caller.rootId,
+        tool: call.tool,
+        server: call.server,
+        planMode,
+        reason: planRefused.reason,
+      });
+      refuse(call, planRefused);
+      return true;
+    }
+
+    // A tool of the user's own turn in a schedule's run: it builds no card, so the call rule never sees it.
+    if (
+      caller.attendance.kind === 'schedule' &&
+      !isMcp(resolved.tool) &&
+      resolved.tool.tool.attendedOnly === true
+    ) {
+      ctx.logger.info('tool call refused: only the user makes it', {
+        callId: call.callId,
+        agentId: ctx.taskId,
+        rootId: caller.rootId,
+        scheduleId: caller.attendance.scheduleId,
+        tool: call.tool,
+      });
+      refuse(call, ATTENDED_ONLY_REFUSAL);
+      return true;
+    }
+    return false;
+  };
+
+  /** Asks for the card of a call nobody has decided on, and sends the call when a training or a permission stands for it. */
+  const askOrSend = async (
+    call: CallState,
+    resolved: ResolvedCall,
+    callContext: ConfirmContext,
+    trainingUnasked: boolean,
+  ): Promise<StepResult | undefined> => {
+    assertNotAsked(call, ctx.taskId);
+    const startedAt = new Date();
+    const card = await runner.confirmationRequest(
+      resolved,
+      callContext,
+      sessionTools,
+    );
+    if (card.kind === 'refused') {
+      // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
+      refuse(call, card);
+      return undefined;
+    }
+    const { request } = card;
+    let grant: ToolGrant | undefined;
+    if (trainingUnasked) {
+      // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
+      // place 1).
+      ctx.logger.info('confirmation skipped: a training', {
+        callId: call.callId,
+        tool: call.tool,
+        server: call.server,
+        rootId: caller.rootId,
+      });
+    } else {
+      // After the rights, the arguments and the repeat rule, and after the card's own check (KD-4).
+      const { ruling, scheduleId, pair } = await ruleOn(
+        agent,
+        resolved,
+        request.kind,
+      );
+      const ruled = {
+        callId: call.callId,
+        agentId: ctx.taskId,
+        rootId: caller.rootId,
+        scheduleId,
+        server: pair?.server ?? null,
+        tool: call.tool,
+      };
+      if (ruling.kind === 'refuse') {
+        ctx.logger.info('tool call refused: nobody to confirm it', {
+          ...ruled,
+          reason: ruling.reason,
+        });
+        refuse(call, ruling);
+        return undefined;
+      }
+      if (ruling.kind === 'card') return askUser(call, request);
+      // The card's content is the decision, as in a training; the decision carries the grant.
+      ctx.logger.info('tool call sent by a permission without a card', {
+        ...ruled,
+        grant: ruling.grant.kind,
+      });
+      grant = ruling.grant;
+    }
+    return closeSent(
+      call,
+      resolved,
+      await runner.sendUnasked(
+        resolved,
+        callContext,
+        request.payload.content,
+        grant,
+      ),
+      startedAt,
+    );
+  };
+
   const runCalls = async (): Promise<StepResult> => {
     for (const call of openCalls) {
       if (call.state === sending) continue;
@@ -1041,62 +1115,12 @@ export async function runToolStep(
       }
       const resolved = check.call;
 
-      // After the check and before any confirmation: a third same call is never offered to the user (KD-5).
-      const repeat = repeatOf({ call, past });
-      if (repeat.kind === 'refuse') {
-        if (target.server !== null) {
-          await audit(
-            toolRefusedEntry(
-              session.ownerId,
-              target.server,
-              target.tool,
-              repeatedCall,
-            ),
-          );
-        }
-        refuse(call, {
-          reason: repeatedCall,
-          text: repeatRefusalText(repeat.callIds),
-        });
-        continue;
-      }
-      countRepeat(call, repeat);
-
-      // Plan mode: a changing call waits for the approved order of steps, and the order is proposed only in it. An
-      // approved `propose_steps` passes: plan mode lasts until its result is written.
-      const facts = toolFactsOf(resolved.tool);
       const needsCard = runner.needsConfirmation(resolved);
-      const planRefused = planRefusal({ ...facts, planMode, needsCard });
-      if (planRefused !== null) {
-        ctx.logger.info('tool call refused by the plan mode rule', {
-          callId: call.callId,
-          agentId: ctx.taskId,
-          rootId: caller.rootId,
-          tool: call.tool,
-          server: call.server,
-          planMode,
-          reason: planRefused.reason,
-        });
-        refuse(call, planRefused);
-        continue;
-      }
-
-      // A tool of the user's own turn in a schedule's run: it builds no card, so the call rule never sees it.
       if (
-        caller.attendance.kind === 'schedule' &&
-        !isMcp(resolved.tool) &&
-        resolved.tool.tool.attendedOnly === true
-      ) {
-        ctx.logger.info('tool call refused: only the user makes it', {
-          callId: call.callId,
-          agentId: ctx.taskId,
-          rootId: caller.rootId,
-          scheduleId: caller.attendance.scheduleId,
-          tool: call.tool,
-        });
-        refuse(call, ATTENDED_ONLY_REFUSAL);
+        decided === undefined &&
+        (await refusedBeforeCard(call, resolved, needsCard))
+      )
         continue;
-      }
 
       if (agent.delegates(resolved.tool)) {
         delegatedCalls.push({ call, args: resolved.args });
@@ -1109,91 +1133,30 @@ export async function runToolStep(
       const trainingUnasked =
         caller.trainingId !== null &&
         (caller.attendance.kind === 'nobody' ||
-          !answeredByTheUser(facts.cardKind));
-      if (needsCard && !(trainingUnasked && isMcp(resolved.tool))) {
-        const callDecision = decisionOn(call);
+          !answeredByTheUser(toolFactsOf(resolved.tool).cardKind));
+      // A decided call takes the card's way even when its tool needs no card any more: a refusal must hold.
+      if (
+        decided !== undefined ||
+        (needsCard && !(trainingUnasked && isMcp(resolved.tool)))
+      ) {
+        const userDecision = decisionOn(call);
+        if (userDecision?.approve === false) {
+          rejectByUser(call, userDecision);
+          continue;
+        }
         const startedAt = new Date();
-        if (callDecision?.approve === false) {
-          rejectByUser(call, callDecision);
-          continue;
-        }
-        if (callDecision !== undefined)
-          return closeSent(
-            call,
-            resolved,
-            await sendApproved(resolved, callContext, callDecision),
-            startedAt,
-            callDecision,
-          );
-        assertNotAsked(call, ctx.taskId);
-        const card = await runner.confirmationRequest(
-          resolved,
-          callContext,
-          sessionTools,
-        );
-        if (card.kind === 'refused') {
-          // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
-          refuse(call, card);
-          continue;
-        }
-        const { request } = card;
-        let send: ConfirmedSend;
-        if (caller.attendance.kind === 'nobody' && !trainingUnasked) {
-          ctx.logger.info('tool call refused: nobody attends', {
-            callId: call.callId,
-            agentId: ctx.taskId,
-            rootId: caller.rootId,
-            tool: call.tool,
-            server: call.server,
-          });
-          refuse(call, NOBODY_ATTENDS_REFUSAL);
-          continue;
-        }
-        if (trainingUnasked) {
-          // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
-          // place 1).
-          ctx.logger.info('confirmation skipped: a training', {
-            callId: call.callId,
-            tool: call.tool,
-            server: call.server,
-            rootId: caller.rootId,
-          });
-          send = await runner.sendUnasked(
-            resolved,
-            callContext,
-            request.payload.content,
-          );
-        } else {
-          // After the rights, the arguments and the repeat rule, and after the card's own check (KD-4).
-          const { ruling, granted } = await ruleOn(
-            agent,
-            resolved,
-            request.kind,
-          );
-          if (ruling.kind === 'refuse') {
-            ctx.logger.info('tool call refused: nobody to confirm it', {
-              callId: call.callId,
-              agentId: ctx.taskId,
-              rootId: caller.rootId,
-              scheduleId: granted.scheduleId,
-              server: call.server,
-              tool: call.tool,
-              reason: ruling.reason,
-            });
-            refuse(call, ruling);
-            continue;
-          }
-          if (ruling.kind === 'card') return askUser(call, request);
-          // The card's content is the decision, as in a training; the decision carries the grant.
-          send = await sendGranted(
-            resolved,
-            callContext,
-            request.payload.content,
-            ruling.grant,
-            granted,
-          );
-        }
-        return closeSent(call, resolved, send, startedAt);
+        const ended =
+          userDecision === undefined
+            ? await askOrSend(call, resolved, callContext, trainingUnasked)
+            : closeSent(
+                call,
+                resolved,
+                await sendApproved(resolved, callContext, userDecision),
+                startedAt,
+                userDecision,
+              );
+        if (ended !== undefined) return ended;
+        continue;
       }
 
       if (isInCommit(resolved)) {

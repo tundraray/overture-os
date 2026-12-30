@@ -1,5 +1,5 @@
+import { threadPath } from '@overture-os/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
-import { threadPath } from '@overture-os/client';
 import { currentUser } from '@overture-os/contracts/testing';
 import { sendFromSeat } from '@overture-os/ui';
 import { activeAddress } from './window-tabs';

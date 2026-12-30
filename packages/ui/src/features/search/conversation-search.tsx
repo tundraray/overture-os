@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
 import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
@@ -25,7 +26,6 @@ import { Skeleton } from '../../skeleton';
 import { useNow } from '../../use-now';
 import {
   isSearchActive,
-  threadPath,
   matchKey,
   type SearchState,
   type SearchStore,

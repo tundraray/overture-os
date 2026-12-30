@@ -108,6 +108,8 @@ export class IdentitySessionsRepository {
         userCreatedAt: identityUsers.createdAt,
         newsSeenId: identityUsers.newsSeenId,
         tourDoneAt: identityUsers.tourDoneAt,
+        assistantThreadId: identityUsers.assistantThreadId,
+        assistantName: identityUsers.assistantName,
         signInSettings: settings.value,
       })
       .from(identitySessions)

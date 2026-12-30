@@ -1,4 +1,5 @@
 import {
+  ActivityStatusSchema,
   TrackerTaskPrioritySchema,
   TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
@@ -16,10 +17,21 @@ import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
+/** Every status a task of the user or an activity of the assistant may have. */
+export const STORED_STATUSES = [
+  ...new Set([
+    ...TrackerTaskStatusSchema.options,
+    ...ActivityStatusSchema.options,
+  ]),
+];
+
 /**
  * A user's own task (task-tracker design-server.md, Data Model): title, description and status. Goes with
  * the user by cascade; a delete is physical and takes the task's links and feed with it (KD-7). Priority, due
  * date, labels and the parent task are tracker-extras design-server.md, Data Model.
+ *
+ * An activity of the assistant is a row too, told apart by `led_by`: its goal is the description, its feed holds
+ * `progress` entries, and its priority, due date, labels and parent stay empty.
  */
 export const trackerTasks = app.table(
   'tracker_tasks',
@@ -28,6 +40,10 @@ export const trackerTasks = app.table(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
+    /** Whose work the row is: a task of the user or an activity of the assistant. */
+    ledBy: text('led_by', { enum: ['user', 'assistant'] })
+      .notNull()
+      .default('user'),
     title: externalText('title').notNull(),
     description: externalText('description').notNull().default(''),
     status: text('status').notNull(),
@@ -60,10 +76,7 @@ export const trackerTasks = app.table(
     ),
     /** The subtask counts and the cascade of a delete. */
     index('tracker_tasks_parent_idx').on(t.parentId),
-    check(
-      'tracker_tasks_status_check',
-      isOneOf(t.status, TrackerTaskStatusSchema.options),
-    ),
+    check('tracker_tasks_status_check', isOneOf(t.status, STORED_STATUSES)),
     check(
       'tracker_tasks_priority_check',
       isOneOf(t.priority, TrackerTaskPrioritySchema.options),

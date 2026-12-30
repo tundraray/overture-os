@@ -1111,6 +1111,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         createdAt: expect.any(String),
         newsSeenId: null,
         tourDone: false,
+        assistant: { threadId: expect.any(String), name: null },
       });
       expect(me.id.startsWith('system:')).toBe(false);
 
@@ -1678,6 +1679,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               createdAt: expect.any(String),
               newsSeenId: null,
               tourDone: false,
+              assistant: { threadId: expect.any(String), name: null },
             });
             expect(await userDetail(newcomer.id)).toMatchObject({
               login: null,

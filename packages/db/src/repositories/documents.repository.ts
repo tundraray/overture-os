@@ -1,5 +1,5 @@
 import {
-  CHAT_TASK_TYPE,
+  CONVERSATION_TASK_TYPES,
   HistoryEntryKindSchema,
   HistoryEventSchema,
 } from '@overture-os/contracts';
@@ -540,7 +540,7 @@ export class DocumentsRepository {
 
   /**
    * Conversations whose documents are past for the run (KD-6): same user, a version of the same agent,
-   * an agent without a built-in key, a run started from a chat outside the projects the user does not see,
+   * an agent without a built-in key, a run started from his conversation outside the projects the user does not see,
    * not the current run. A deleted chat keeps its documents past: only the chat is marked, not what was made in it.
    */
   private pastRuns({ runId, ownerId }: { runId: string; ownerId: string }) {
@@ -564,7 +564,7 @@ export class DocumentsRepository {
           eq(conversations.ownerId, ownerId),
           inArray(agentVersions.agentId, runAgent),
           isNull(agents.builtinKey),
-          eq(parentTask.type, CHAT_TASK_TYPE),
+          inArray(parentTask.type, [...CONVERSATION_TASK_TYPES]),
           seesTree(runtimeTasks.rootId, ownerId),
           ne(conversations.id, runId),
         ),

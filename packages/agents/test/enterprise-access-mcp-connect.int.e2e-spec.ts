@@ -128,6 +128,8 @@ const BACKOFFICE_TOOLS = [
   `mcp__${BACKOFFICE_SERVER}__create_incident_note`,
   `mcp__${BACKOFFICE_SERVER}__get_order`,
   `mcp__${BACKOFFICE_SERVER}__search_orders`,
+  `mcp__${BACKOFFICE_SERVER}__search_sent_mail`,
+  `mcp__${BACKOFFICE_SERVER}__send_mail`,
 ];
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const SEARCH_ORDERS = `mcp__${BACKOFFICE_SERVER}__search_orders`;
@@ -525,6 +527,8 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           'create_incident_note',
           'get_order',
           'search_orders',
+          'search_sent_mail',
+          'send_mail',
         ]);
         expect(
           availableTools(await turn(harness, anyaAgent, LOOK_AT_BACKOFFICE)),

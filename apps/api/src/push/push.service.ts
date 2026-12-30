@@ -1,7 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
-import { ConversationOperations } from '@overture-os/agents';
 import {
+  assistantNameOf,
+  ConversationOperations,
+  type RootSession,
+} from '@overture-os/agents';
+import {
+  ASSISTANT_TASK_TYPE,
+  type Language,
   levelAllows,
   levelAllowsNotice,
   NotificationLevelSchema,
@@ -14,12 +20,13 @@ import {
   type WebPushKeys,
 } from '@overture-os/contracts';
 import {
+  type IdentityUserRow,
   IdentityUsersRepository,
   PushSubscriptionsRepository,
   type PushSubscriptionRow,
 } from '@overture-os/db';
 import type { ApiTexts } from '../i18n/en';
-import { TEXTS } from '../i18n/texts';
+import { ASSISTANT_NAMES, TEXTS } from '../i18n/texts';
 import { SettingsService } from '../settings/settings.service';
 import { PushSender } from './push-sender';
 
@@ -63,6 +70,17 @@ function noticeTexts(
       };
     }
   }
+}
+
+/** What a push calls the conversation: the assistant's by its name, another by its title. */
+function conversationName(
+  root: RootSession,
+  { assistantName }: IdentityUserRow,
+  language: Language,
+): string {
+  if (root.type === ASSISTANT_TASK_TYPE)
+    return assistantNameOf({ assistantName, language }, ASSISTANT_NAMES);
+  return root.title === '' ? TEXTS[language].push.untitled : root.title;
 }
 
 /** The push service's address without the path: the path of an endpoint is the subscription's credential. */
@@ -186,11 +204,11 @@ export class PushService {
       return skipped('level');
     await this.deliverToAll({
       subscriptions,
-      payloadOf: (texts) => ({
+      payloadOf: (language) => ({
         kind: 'attention',
         threadId,
-        title: root.title === '' ? texts.untitled : root.title,
-        body: texts.event[event],
+        title: conversationName(root, user, language),
+        body: TEXTS[language].push.event[event],
       }),
       log: { message: 'push attention sent', userId: ownerId, threadId, event },
     });
@@ -225,10 +243,10 @@ export class PushService {
       return skipped('level');
     await this.deliverToAll({
       subscriptions,
-      payloadOf: (texts) => ({
+      payloadOf: (language) => ({
         kind: 'notice',
         path,
-        ...noticeTexts(notice, texts),
+        ...noticeTexts(notice, TEXTS[language].push),
       }),
       log: { message: 'push notice sent', userId: ownerId, kind, path },
     });
@@ -241,7 +259,7 @@ export class PushService {
     log,
   }: {
     subscriptions: readonly PushSubscriptionRow[];
-    payloadOf: (texts: ApiTexts['push']) => PushPayload;
+    payloadOf: (language: Language) => PushPayload;
     log: PushLog;
   }): Promise<void> {
     const keys = await this.keys();
@@ -249,7 +267,7 @@ export class PushService {
       subscriptions.map((subscription) =>
         this.deliver({
           subscription,
-          payload: payloadOf(TEXTS[subscription.language].push),
+          payload: payloadOf(subscription.language),
           keys,
           log,
         }),

@@ -108,7 +108,8 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
     );
     const field = screen.getByLabelText(`Personal token ${SERVER}`);
     await user.type(field, TOKEN);
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    // The connections section stands first on the page; the assistant's name below has its own "Save".
+    await user.click(screen.getAllByRole('button', { name: 'Save' })[0]!);
 
     await waitFor(() => expect(bodies).toEqual([{ token: TOKEN }]));
     if (status === 204) {

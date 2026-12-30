@@ -3,6 +3,7 @@ import {
   AgentStatusSchema,
   AppRefSchema,
   CalledActionSchema,
+  ConversationNewsSchema,
   HistoryEventSchema,
   ToolOutcomeSchema,
   DocumentRefSchema,
@@ -188,6 +189,8 @@ export const HistoryContentSchemas = {
     /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
     tools: z.array(MessageToolSchema),
     schedule: ScheduleMarkSchema.nullable(),
+    /** The user's words, passed on by their personal assistant; absent on every other message. */
+    fromAssistant: z.literal(true).optional(),
     sentAt: z.iso.datetime().nullable(),
     /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
     files: z.array(FileSummarySchema),
@@ -211,6 +214,8 @@ export const HistoryContentSchemas = {
     /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
     tools: z.array(MessageToolSchema),
     schedule: ScheduleMarkSchema.nullable(),
+    /** The user's words, passed on by their personal assistant; absent on every other message. */
+    fromAssistant: z.literal(true).optional(),
     sentAt: z.iso.datetime().nullable(),
     /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
     files: z.array(FileSummarySchema),
@@ -265,9 +270,17 @@ export const HistoryContentSchemas = {
   action_call: z.object({ call: ActionCallSchema }),
   /**
    * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
-   * and ends the step with `wait`; `questionId` — the question's task.
+   * and ends the step; `questionId` — the question's task.
    */
-  tool_confirmation: z.object({ callId: z.string(), questionId: z.string() }),
+  tool_confirmation: z.object({
+    callId: z.string(),
+    questionId: z.string(),
+    /**
+     * The card parks only its own call and the conversation goes on; absent for a card that holds the agent. The model's
+     * messages are built by it, also in a fork, whose own cards may hold.
+     */
+    parked: z.literal(true).optional(),
+  }),
   /**
    * The user's decision, written by the step that consumed it; `args` — the edited arguments, if any; `grant` —
    * whose permission sent the call (improvements design-server.md KD-3), absent when the user decided alone.
@@ -353,8 +366,12 @@ export const HistoryContentSchemas = {
     trainingRound: TrainingRoundSchema.nullable().optional(),
     /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
     goesOn: z.literal(true).optional(),
+    /** What a conversation the assistant follows told it; absent for other notices. */
+    news: ConversationNewsSchema.optional(),
     /** The notice asks a deep agent for its report document; absent for other notices. Not shown to the web. */
     asksReport: z.literal(true).optional(),
+    /** The background script whose end the notice tells; absent for other notices. Not shown to the web. */
+    scriptId: z.string().min(1).optional(),
   }),
   /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
   event: z.object({

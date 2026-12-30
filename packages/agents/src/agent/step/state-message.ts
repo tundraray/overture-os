@@ -1,5 +1,5 @@
-import type { ThreadFile } from '@overture-os/contracts';
-import type { SessionTask } from '@overture-os/db';
+import { activityPath, type ThreadFile } from '@overture-os/contracts';
+import type { ActivityRow, SessionTask } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
 import { fileLine } from '../../files/agent-files';
@@ -15,10 +15,21 @@ import { taskLine } from '../../tools/task-list/task-list-rules';
 import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
 
+/** The assistant's activities its model is told of, each with its address. */
+export interface ToldActivities {
+  readonly rootId: string;
+  /** The last started first. */
+  readonly open: readonly ActivityRow[];
+  /** The last changed first. */
+  readonly closed: readonly ActivityRow[];
+}
+
 /** The lists of the agent's state, read once in a step before it chooses its work (context-compaction KD-6). */
 export interface CurrentState {
   /** The session's task list. */
   readonly tasks: readonly SessionTask[];
+  /** `null` — the agent leads no activities. */
+  readonly activities: ToldActivities | null;
   /** The agent's files in the conversation. */
   readonly files: readonly ThreadFile[];
   /** The agent's descendants, the snapshot of `list_agents`. */
@@ -55,7 +66,21 @@ export function listSection({
       ];
 }
 
-/** The sections of the task list, the files, the descendants and the running scripts; none for an empty list. */
+/** An open activity comes with its goal; a closed one is only named. */
+function activityLines({ rootId, open, closed }: ToldActivities): string[] {
+  const line = ({ id, status, title }: ActivityRow, goal: string) =>
+    `- ${activityPath(rootId, id)} ${status} "${title}"${goal}`.replaceAll(
+      /\s+/g,
+      ' ',
+    );
+  return [
+    ...open.map((activity) => line(activity, `: ${activity.goal}`)),
+    ...(closed.length === 0 ? [] : ['Closed last:']),
+    ...closed.map((activity) => line(activity, '')),
+  ];
+}
+
+/** The sections of the task list, the activities, the files, the descendants and the running scripts; none for an empty list. */
 export function listSections(state: CurrentState): StateSection[] {
   return [
     ...listSection({
@@ -64,6 +89,14 @@ export function listSections(state: CurrentState): StateSection[] {
       author: MODEL_AUTHOR,
       heading: 'Your task list (task_list), by number:',
       lines: state.tasks.map(taskLine),
+    }),
+    ...listSection({
+      key: 'activities',
+      source: 'your activities',
+      author: MODEL_AUTHOR,
+      heading:
+        'Your activities (manage_activity). Continue one of these before you start another:',
+      lines: state.activities === null ? [] : activityLines(state.activities),
     }),
     ...listSection({
       key: 'files',
@@ -97,18 +130,22 @@ export function listSections(state: CurrentState): StateSection[] {
 }
 
 /**
- * The lists of the agent's state, read now from their sources: the session's task list, the agent's files with those
+ * The lists of the agent's state, read now from their sources: the session's task list, its activities, its files with those
  * of the messages this step delivers, the descendants and the running scripts.
  */
 export async function readLists(
-  agent: Pick<BaseAgent, 'promptBlocks' | 'files' | 'tasks' | 'sessions'>,
+  agent: Pick<
+    BaseAgent,
+    'promptBlocks' | 'activities' | 'files' | 'tasks' | 'sessions'
+  >,
   ctx: StepContext,
   /** The entries this step delivers, not written yet. */
   delivered: readonly NewHistoryEntry[],
 ): Promise<CurrentState> {
   const ownerId = agentOwner(ctx);
-  const [tasks, files, { agents, scripts }] = await Promise.all([
+  const [tasks, activities, files, { agents, scripts }] = await Promise.all([
     agent.promptBlocks.taskList(ctx.taskId),
+    agent.activities(ctx),
     agent.files.listOfAgent(ctx.taskId, ctx.rootId, ownerId, delivered),
     startedWork(agent, {
       rootId: ctx.rootId,
@@ -116,5 +153,5 @@ export async function readLists(
       agentId: ctx.taskId,
     }),
   ]);
-  return { tasks, files, agents, scripts };
+  return { tasks, activities, files, agents, scripts };
 }

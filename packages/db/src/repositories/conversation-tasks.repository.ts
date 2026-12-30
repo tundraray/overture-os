@@ -50,6 +50,28 @@ export class ConversationTasksRepository {
     }));
   }
 
+  /** The tasks of these sessions in the order of each list: what is done and what is left. */
+  async listOf(
+    sessionIds: readonly string[],
+  ): Promise<Pick<SessionTask, 'subject' | 'status'>[]> {
+    if (sessionIds.length === 0) return [];
+    const rows = await this.db.client
+      .select({
+        subject: conversationTasks.subject,
+        status: conversationTasks.status,
+      })
+      .from(conversationTasks)
+      .where(inArray(conversationTasks.conversationId, [...sessionIds]))
+      .orderBy(
+        asc(conversationTasks.conversationId),
+        asc(conversationTasks.number),
+      );
+    return rows.map((row) => ({
+      ...row,
+      status: SessionTaskStatusSchema.parse(row.status),
+    }));
+  }
+
   /** The list and the last number given, as the rules decide on them. */
   async read(
     sessionId: string,

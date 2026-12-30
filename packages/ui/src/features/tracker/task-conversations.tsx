@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useId } from 'react';
 import { ArrowUpRightIcon, BotIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
@@ -7,11 +8,11 @@ import type {
   ChipRecord,
   TrackerTaskConversation,
 } from '@overture-os/contracts';
-import { threadPath } from '@overture-os/client';
 import { ConversationStateLabel } from '../../conversation-state';
 import { formatListTime } from '../../formats';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { LinkRow } from '../../link-row';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 /**
  * TT-08, tracker-conversations.md: the task's conversations, the latest delegation first, deleted ones as rows
@@ -63,10 +64,10 @@ function ConversationRow({
 }) {
   const t = useTranslations('tracker.conversations');
   const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const tAgent = useTranslations('common.agentField');
   const format = useFormatter();
-  const title =
-    conversation.title.trim() === '' ? tThread('untitled') : conversation.title;
+  const title = conversationName(conversation);
   const agentName = conversation.agent?.name ?? tAgent('chatAgent');
   const kind = agents.find(
     (agent) => agent.id === conversation.agent?.id,

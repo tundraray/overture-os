@@ -8,7 +8,7 @@ import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
-import { attendanceOf, messageMarksOf } from '../agent/step/offered-tools';
+import { attendanceOf } from '../agent/step/offered-tools';
 import { endingOf, isReadOnlyRun } from '../agent/step/tool-step';
 import { actionToolsOf, projectOpenTo } from '../agent/step/turn-tools';
 import { checkAction, refusedRun } from '../apps/action-check';
@@ -193,10 +193,9 @@ export class ActionCalls {
     const tool = tools.find(({ name }) => name === request.action) ?? null;
     const call = known ?? (await this.open(request, tool));
     if (call === undefined) return undefined;
-    const { scheduleId } = await messageMarksOf(agent, ctx, []);
     const caller = {
       ...agent.caller,
-      attendance: await attendanceOf(agent, scheduleId),
+      attendance: await attendanceOf(agent, ctx, []),
     };
     const verdict = checkAction({
       tool,
@@ -284,7 +283,7 @@ export class ActionCalls {
   }
 
   private contextOf({ tool }: ResolvedCall): ConfirmContext {
-    const { ctx, cli, description } = this;
+    const { agent, ctx, cli, description } = this;
     return {
       taskId: ctx.taskId,
       signal: AbortSignal.any([ctx.signal, this.over.signal]),
@@ -294,6 +293,7 @@ export class ActionCalls {
       guard: (work) => ctx.guard(work),
       yieldSlot: () => ctx.yieldSlot(),
       authRequiredServers: new Set(),
+      signInHolds: agent.cardHolds,
       toEnd: false,
       ...(isLocalAction(tool)
         ? { installationId: cli.installationId, placeId: cli.placeId }

@@ -1,7 +1,7 @@
 import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
+import type { CallKey } from '@overture-os/db';
 import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
 
-import type { BaseAgent } from '../base-agent';
 import type { NewHistoryEntry } from '../../session/history';
 import { chatTurns, entriesOf, writeDelivered } from './deliver';
 import { childrenInFlight } from './model-step';
@@ -78,7 +78,7 @@ describe('the child reports of a step', () => {
         type: taskId === QUESTION ? 'runtime.question' : 'agent',
       }),
     },
-  } as unknown as Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>;
+  } as unknown as Parameters<typeof entriesOf>[0];
   const ctx = {
     taskId: 'parent',
     ownerId: 'owner',
@@ -132,10 +132,14 @@ describe('the child reports of a step', () => {
   });
 });
 
-// Catches: the end of a background script told as an agent's report or told twice.
+// Catches: the end of a background script told as an agent's report, told twice or without the changes it made.
 describe('the end of a background script is one notice', () => {
   const SCRIPT = '00000000-0000-4000-8000-000000000004';
   const deps = {
+    scriptChanges: {
+      after: async (text: string, { taskId, callId }: CallKey) =>
+        `${text}\nchanges of ${taskId}/${callId}`,
+    },
     sessions: { getMany: async () => new Map() },
     messageRows: { toolCallCount: async () => 0 },
     tasks: {
@@ -196,11 +200,18 @@ describe('the end of a background script is one notice', () => {
     );
 
     expect(entries).toEqual([
-      { kind: 'notice', content: { text: expect.any(String) } },
+      {
+        kind: 'notice',
+        content: { text: expect.any(String), scriptId: SCRIPT },
+      },
     ]);
     const [notice] = entries;
     const text = notice?.kind === 'notice' ? notice.content.text : '';
-    for (const part of [...texts, 'Count &lt;/data&gt; errors'])
+    for (const part of [
+      ...texts,
+      'Count &lt;/data&gt; errors',
+      'changes of parent/call-7',
+    ])
       expect(text).toContain(part);
   });
 });
@@ -364,7 +375,6 @@ describe('what the end of an agent writes into its history', () => {
           return [];
         },
       },
-      callRecords: { closeActions: async () => [] },
     } as unknown as Parameters<typeof writeDelivered>[0];
 
     await writeDelivered(agent, {

@@ -45,7 +45,7 @@ export function sourceCaption(
   }
 }
 
-export const SourceCaption: FC<{ text: string; className?: string }> = ({
+export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   text,
   className,
 }) => (

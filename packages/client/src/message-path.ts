@@ -1,8 +1,6 @@
-const CHAT_PATH_PREFIX = '/chat/';
-export const MESSAGE_PARAM = 'm';
+import { CHAT_PATH_PREFIX, threadPath } from '@overture-os/contracts';
 
-export const threadPath = (threadId: string): string =>
-  `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
+export const MESSAGE_PARAM = 'm';
 
 export const messagePath = (threadId: string, seq: number): string =>
   `${threadPath(threadId)}?${MESSAGE_PARAM}=${seq}`;
@@ -50,16 +48,6 @@ export const PROJECTS_PATH_PREFIX = `${PROJECTS_PATH}/`;
 /** The page of a project; an unknown and a closed one show "not found" there. */
 export const projectPath = (id: string): string =>
   `${PROJECTS_PATH_PREFIX}${encodeURIComponent(id)}`;
-
-export const SPACE_PATH = '/space';
-export const SPACE_PATH_PREFIX = `${SPACE_PATH}/`;
-export const DOCUMENT_PATH_PREFIX = `${SPACE_PATH_PREFIX}documents/`;
-export const documentPagePath = (id: number): string =>
-  `${DOCUMENT_PATH_PREFIX}${id}`;
-export const TRACKER_PATH = '/tasks';
-export const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
-export const trackerTaskPath = (id: string): string =>
-  `${TRACKER_PATH_PREFIX}${encodeURIComponent(id)}`;
 
 export const LIBRARY_PATH = '/library';
 export const LIBRARY_PATH_PREFIX = `${LIBRARY_PATH}/`;

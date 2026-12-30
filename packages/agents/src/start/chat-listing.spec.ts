@@ -1,4 +1,3 @@
-import { CHAT_BUILTIN_KEY } from '@overture-os/contracts';
 import { type RecordHeader } from './record-library';
 
 import {
@@ -9,7 +8,7 @@ import {
 
 // UC-7, AC-15.3, AC-15.5 / AC-15.7 (the budget half), Failure Mode «missing-sort-key ordering»: the
 // chat offers own records first with "yours", another's only with "offered in the main chat" and its
-// author, never the `chat` record, each kind in its tool; past the budget every name stays and the
+// author, each kind in its tool; past the budget every name stays and the
 // descriptions go first from the records started less often, at an equal count by name without case,
 // then by id. data-model DC-25 (KD-5): of one name only the agent the name starts is listed.
 
@@ -87,10 +86,6 @@ describe('chatListing', () => {
       headers: [
         header(1, "Ann's agent", { description: 'Her agent' }),
         header(2, 'Hidden', { offerInChat: false }),
-        header(3, 'Main chat', {
-          author: null,
-          builtinKey: CHAT_BUILTIN_KEY,
-        }),
         header(4, 'My agent', { ...MINE, description: 'Mine' }),
         header(5, 'Deep research', {
           kind: 'deep_agent',

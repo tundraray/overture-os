@@ -32,17 +32,19 @@ export function isRetryable(root: {
 type InterruptAction = 'nothing' | 'stop' | 'interrupt';
 
 /**
- * Picks what an interrupt does to an agent: nothing while it waits for messages, a stop of it and its tree while it waits
- * for the user's answer to one of its requests, and the interrupt message otherwise.
+ * Picks what an interrupt does to an agent by its state: a stop of it and its tree while a request to the user holds it,
+ * nothing while it waits for messages with no request open, and the interrupt message otherwise. With a request open an
+ * agent that waits for messages gets the message too: the runtime drops the request with it.
  */
 export function interruptActionOf(
   agent: Pick<Task, 'taskId' | 'status' | 'waitReason'>,
   tree: readonly Task[],
 ): InterruptAction {
   if (agent.status !== TaskStatusSchema.enum.waiting) return 'interrupt';
-  if (agent.waitReason === WaitReasonSchema.enum.messages) return 'nothing';
-  return agent.waitReason === WaitReasonSchema.enum.children &&
-    hasOpenQuestion(tree, agent.taskId)
+  const asks = hasOpenQuestion(tree, agent.taskId);
+  if (agent.waitReason === WaitReasonSchema.enum.messages)
+    return asks ? 'interrupt' : 'nothing';
+  return agent.waitReason === WaitReasonSchema.enum.children && asks
     ? 'stop'
     : 'interrupt';
 }

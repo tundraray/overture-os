@@ -178,11 +178,11 @@ describe('conversation state and its time', () => {
   });
 });
 
-// context-compaction KD-10, AC-07.1, AC-07.2: the command shows only in an idle conversation whose root did not fail,
+// The command shows only in a conversation where nothing works and whose root did not fail,
 // outside a training, with a model answer after the last compaction (or any answer without one) and no open `task` call.
 describe('the compact command is offered', () => {
   const idle = {
-    state: null,
+    working: false,
     rootStatus: 'waiting',
     training: false,
     answered: true,
@@ -190,11 +190,9 @@ describe('the compact command is offered', () => {
   } as const;
   it.each<[string, Partial<Parameters<typeof isCompactable>[0]>, boolean]>([
     ['idle with an answer since the compaction', {}, true],
-    ['an unread answer is idle too', { state: 'new_answer' }, true],
     ['a stopped root with an answer', { rootStatus: 'stopped' }, true],
-    ['working', { state: 'working', rootStatus: 'running' }, false],
-    ['waiting for the user', { state: 'waiting_for_you' }, false],
-    ['the root failed', { state: 'failed', rootStatus: 'failed' }, false],
+    ['working', { working: true, rootStatus: 'running' }, false],
+    ['the root failed', { rootStatus: 'failed' }, false],
     ['a training', { training: true }, false],
     ['no answer since the compaction', { answered: false }, false],
     [

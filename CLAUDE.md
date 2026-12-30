@@ -7,6 +7,7 @@ Overture OS is a proof of concept, not a product in production.
 - Prefer the shortest path to working code and an observable result.
 - No backward compatibility, ever: one version of everything, in code and documents. Replace the old format, config, API or text outright and delete it; no compatibility layers, side-by-side versions, feature switches, deprecation periods, migrations of existing records or "replaced by" notes.
 - Add no protective machinery the requirement does not ask for: retries, locks, leases, lockouts, pre-checks, re-checks of what the caller already guarantees, recovery states. When the owner drops a safeguard, delete it plainly; do not design a substitute.
+- Trust the model and do not do its work in code: what it can judge from its context (whether to repeat, wait, continue, remember, report or stay silent) is one prompt line, not a check, a comparison, a state or a reminder. Code holds only what the model cannot know or grant: rights, isolation between users, the user's consent, and honest facts about what happened.
 - An example given to explain an idea is an illustration, not scope. Check the design against it; do not build it as a requirement, built-in record, seed or test.
 - Delete unused code in the change that leaves it without a caller: a replaced module, a dead branch, an orphaned helper or export, its tests and config. Nothing is kept "just in case".
 

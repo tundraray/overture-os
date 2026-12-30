@@ -217,6 +217,7 @@ function scriptRun(
     (text) => text.replaceAll('s3cret', '[redacted]'),
     {} as ConversationFiles,
     new BackgroundRuns(),
+    { holdChangeOf: async () => false },
   );
   const scriptTool = tool.scriptTool(
     script,

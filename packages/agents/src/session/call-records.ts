@@ -25,6 +25,7 @@ import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
 import { pluginActionPair } from '../tools/plugin-action';
 import { maskValue } from '../tools/results/large-result';
 import { BackgroundRuns } from '../tools/run-code/background-runs';
+import { ScriptChanges } from '../tools/run-code/script-changes';
 import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
 import { type CallState, isDelegated, openCalls } from './call-state';
 import type {
@@ -98,6 +99,11 @@ export interface CallingAgent {
   readonly rootId: string;
   readonly ownerId: string;
 }
+
+/** Whether the call is of a plugin's action. */
+export const isActionCall = (
+  call: Pick<AnswerCall, 'tool' | 'server'>,
+): boolean => actionPairOf(call) !== null;
 
 /** The pair of the plugin's action a call names; `null` — a call of another tool. */
 function actionPairOf(call: Pick<AnswerCall, 'tool' | 'server'>) {
@@ -237,7 +243,7 @@ type CutOffCall = Pick<
 function interruptedEnding(call: CutOffCall): CallEnding {
   const { interrupted } = ToolOutcomeSchema.enum;
   if (call.sentAt === null) return { outcome: interrupted };
-  if (actionPairOf(call) === null) return lostEnding(call, 'stopped');
+  if (!isActionCall(call)) return lostEnding(call, 'stopped');
   return call.installationId === undefined
     ? { outcome: interrupted, resultText: STOPPED_ACTION_TEXT }
     : {
@@ -251,12 +257,19 @@ function interruptedEnding(call: CutOffCall): CallEnding {
 export function failedEnding(call: CutOffCall): CallEnding {
   return call.sentAt === null
     ? { outcome: ToolOutcomeSchema.enum.interrupted }
-    : lostEnding(call, 'stopped');
+    : lostEnding(call, 'restarted');
 }
 
+/** Closing at the end of the agent or of its CLI's turn. */
+export const endingAtEnd = (
+  call: CutOffCall,
+  end: Extract<TaskStatus, 'stopped' | 'failed'>,
+): CallEnding =>
+  end === 'stopped' ? interruptedEnding(call) : failedEnding(call);
+
 /**
- * The open calls as an interrupt or a stop closes them at `finishedAt`, before the write or without
- * one: the preview of a step and the derived view of a stopped agent's history. A sent `task` call is
+ * The open calls as an interrupt or a stop closes them at `finishedAt`, without the changes of their scripts: a copied
+ * history and the derived view of a stopped agent's one. A sent `task` call is
  * not among them: the agent's next step closes it from its subagents' `child_finished`
  * (data-model/design-runtime.md).
  */
@@ -295,6 +308,8 @@ export class CallRecords {
     private readonly toolResultRows: ToolResultsRepository,
     @Inject(BackgroundRuns)
     private readonly backgroundRuns: Pick<BackgroundRuns, 'drop'>,
+    @Inject(ScriptChanges)
+    private readonly scriptChanges: Pick<ScriptChanges, 'after'>,
     /** Gets the record of every closed call of a plugin's action. */
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
@@ -313,8 +328,8 @@ export class CallRecords {
    * Closes the call with its result and returns the appended `tool_result`; `undefined` when the call
    * is closed already. `decision` is written first unless the call has one. Closing a code run also kills a process
    * that a lost step left behind and closes the open calls from code of a dead one as `unknown`, however the run itself
-   * ended; a run that goes on in the background is left alone. A call of a plugin's action leaves its audit record in the
-   * same transaction.
+   * ended, and the result of the run lists its external changes; a run that goes on in the background is left alone.
+   * A call of a plugin's action leaves its audit record in the same transaction.
    */
   async close(
     agent: CallingAgent,
@@ -342,7 +357,11 @@ export class CallRecords {
       ...(decision === undefined || decided
         ? []
         : [decisionEntry(call.callId, decision)]),
-      resultEntry(closing, ending, ending.finishedAt ?? new Date()),
+      resultEntry(
+        closing,
+        await this.withChanges(taskId, call, ending),
+        ending.finishedAt ?? new Date(),
+      ),
     ]);
     const result = appended.at(-1);
     if (result?.kind !== 'tool_result')
@@ -367,46 +386,55 @@ export class CallRecords {
     return result;
   }
 
-  /**
-   * Closes the agent's open calls in answer and position order as an interrupt or a stop does and
-   * returns their results; a sent `task` call stays open for its subagents' `child_finished`. The only closing of
-   * open calls (overview, Common Processing Points).
-   */
-  async closeOpen(agent: CallingAgent): Promise<ClosedResult[]> {
-    const open = openCalls(await this.history.visible(agent.agentId));
-    return this.closeEach(
-      agent,
-      open.filter((call) => !isDelegated(call)),
-      interruptedEnding,
+  /** The ending of a code run with its external changes listed after its text; any other ending as it is. */
+  private async withChanges(
+    taskId: string,
+    { callId, tool, server }: AnswerCall,
+    ending: CallEnding,
+  ): Promise<CallEnding> {
+    if (!isCodeRunCall(tool, server) || ending.background === true)
+      return ending;
+    const run = { taskId, callId };
+    const text = await this.scriptChanges.after(ending.resultText ?? '', run);
+    return text === '' ? ending : { ...ending, resultText: text };
+  }
+
+  /** The results `closeInterrupted` is about to write, for the model call that goes before the write. */
+  interruptedPreview(
+    taskId: string,
+    calls: readonly CallState[],
+  ): Promise<ResultEntry[]> {
+    const finishedAt = new Date();
+    return Promise.all(
+      calls
+        .filter((call) => !isDelegated(call))
+        .map(async (call) =>
+          resultEntry(
+            call,
+            await this.withChanges(taskId, call, interruptedEnding(call)),
+            finishedAt,
+          ),
+        ),
     );
   }
 
-  /**
-   * Closes the open calls of plugins' actions of an agent that was stopped or failed; its other calls stay as they are.
-   */
+  /** Closes the given open calls in their order as an interrupt or a stop does. */
+  async closeInterrupted(
+    agent: CallingAgent,
+    calls: readonly CallState[],
+  ): Promise<void> {
+    for (const call of calls)
+      await this.close(agent, call, interruptedEnding(call));
+  }
+
+  /** Closes the open calls of plugins' actions of an agent whose turn is over; its other calls stay as they are. */
   async closeActions(
     agent: CallingAgent,
     end: Extract<TaskStatus, 'stopped' | 'failed'>,
-  ): Promise<ClosedResult[]> {
-    const open = openCalls(await this.history.visible(agent.agentId));
-    return this.closeEach(
-      agent,
-      open.filter((call) => actionPairOf(call) !== null),
-      end === 'stopped' ? interruptedEnding : failedEnding,
-    );
-  }
-
-  private async closeEach(
-    agent: CallingAgent,
-    calls: readonly CallState[],
-    endingOf: (call: CutOffCall) => CallEnding,
-  ): Promise<ClosedResult[]> {
-    const closed: ClosedResult[] = [];
-    for (const call of calls) {
-      const result = await this.close(agent, call, endingOf(call));
-      if (result !== undefined) closed.push(result);
-    }
-    return closed;
+  ): Promise<void> {
+    for (const call of openCalls(await this.history.visible(agent.agentId)))
+      if (isActionCall(call))
+        await this.close(agent, call, endingAtEnd(call, end));
   }
 
   /**

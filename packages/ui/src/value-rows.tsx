@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { ChevronRightIcon } from 'lucide-react';
 import { ScriptToggle } from './script-toggle';
-import type { ValueRow } from './value-row-format';
+import { EMPTY, type ValueRow } from './value-row-format';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
 /** Value text: Data in the tool-call block, UI in the decision card (tool-call.md, argument rows). */
@@ -44,7 +44,7 @@ function RawBlock({
 
 type Density = keyof typeof VALUE_TEXT;
 
-/** One pair «label — value» of a description list. */
+/** One pair «label — value» of a description list; a nested object or list is a list of its own, indented under its label. */
 function RowPair({
   row: { label, value },
   density,
@@ -53,20 +53,30 @@ function RowPair({
   density: Density;
 }) {
   const t = useTranslations('agents');
+  const nested = value.kind === 'rows' && value.rows.length > 0;
   return (
     <div className="contents">
-      <dt className={cn(CAPTION, 'pt-0.5 break-words')}>{label}</dt>
-      <dd
-        className={cn(
-          'text-foreground min-w-0 break-words whitespace-pre-wrap',
-          value.kind === 'json' && 'col-span-2',
-          value.kind === 'json' || value.kind === 'code'
-            ? 'font-mono text-mono'
-            : VALUE_TEXT[density],
-        )}
-      >
-        {value.kind === 'message' ? t(value.key) : value.text}
-      </dd>
+      <dt className={cn(CAPTION, 'pt-0.5 break-words', nested && 'col-span-2')}>
+        {label}
+      </dt>
+      {nested ? (
+        <dd className="col-span-2 min-w-0 ps-3">
+          <RowList rows={value.rows} density={density} />
+        </dd>
+      ) : (
+        <dd
+          className={cn(
+            'text-foreground min-w-0 break-words whitespace-pre-wrap',
+            value.kind === 'code' ? 'font-mono text-mono' : VALUE_TEXT[density],
+          )}
+        >
+          {value.kind === 'message'
+            ? t(value.key)
+            : value.kind === 'rows'
+              ? EMPTY
+              : value.text}
+        </dd>
+      )}
     </div>
   );
 }

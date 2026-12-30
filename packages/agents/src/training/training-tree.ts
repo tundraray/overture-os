@@ -1,10 +1,5 @@
 import type { Logger } from '@overture-os/common';
-import {
-  MEMORY_TOOLS,
-  isTrainingBuiltin,
-  TRAINER_TASK_TYPE,
-} from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
+import { MEMORY_TOOLS, TRAINER_TASK_TYPE } from '@overture-os/contracts';
 import type { StepContext, Task, TaskControl } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
@@ -59,13 +54,6 @@ export function takesChildReports(task: Pick<Task, 'type' | 'input'>): boolean {
     task.type !== TRAINER_TASK_TYPE ||
     agentTaskInputOf(task.input).testRun === true
   );
-}
-
-/** The trainer's and the judge's records: never listed, never a chip's choice (KD-4; judge-agent KD-1). */
-export function isTrainerRecord(
-  header: Pick<RecordHeader, 'builtinKey'>,
-): boolean {
-  return isTrainingBuiltin(header.builtinKey);
 }
 
 /**

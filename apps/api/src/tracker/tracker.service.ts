@@ -52,7 +52,7 @@ const conversationGone = (error: unknown): boolean =>
   (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND');
 
 /** The list without `status`: every task but `done` and `cancelled` (AC-01.3). */
-const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
+export const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
   todo,
   in_progress,
   in_review,

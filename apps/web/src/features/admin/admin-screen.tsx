@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { ActionsSection } from './actions/actions-section';
 import { AppearanceSection } from './appearance-section';
 import { InstructionsSection } from './instructions-section';
 import { LibrarySection } from './library/library-section';
@@ -55,5 +56,7 @@ export function AdminScreen({ section, page }: AdminScreenProps) {
       return <InstructionsSection />;
     case 'appearance':
       return <AppearanceSection />;
+    case 'actions':
+      return <ActionsSection />;
   }
 }

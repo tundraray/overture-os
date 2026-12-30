@@ -34,14 +34,16 @@ export interface McpOutcomeResult {
  * Why a call that needed the owner's sign-in ended without one: a request to sign in that brought no account
  * (`SignInOutcome`), or `already_asked` — an earlier call of the step to the server ended so and the user is not asked
  * again; `rejected_again` — the server refused the call sent after the sign-in too; `nobody_attends` — nobody can
- * answer in this run; `from_script` — a script's call, which asks nobody.
+ * answer in this run; `from_script` — a script's call, which asks nobody; `ask_to_connect` — the agent does not wait
+ * inside the call and asks itself.
  */
 export type AuthRequiredReason =
   | Exclude<SignInOutcome, 'signed_in' | 'aborted'>
   | 'already_asked'
   | 'rejected_again'
   | 'nobody_attends'
-  | 'from_script';
+  | 'from_script'
+  | 'ask_to_connect';
 
 /** How an MCP call ended for good: the server's response, or no sign-in and why. */
 export type McpCallEnd =
@@ -175,14 +177,14 @@ const AUTH_REQUIRED_TEXTS: Readonly<Record<AuthRequiredReason, string>> = {
     'The server needs a personal sign-in, and nobody can sign in during this run.',
   from_script:
     'The server needs the user to sign in. If the task needs it, you may ask the user to connect it with connect_server.',
+  ask_to_connect:
+    'The server needs the user to sign in. Ask the user to connect it with connect_server, then make the call again.',
 };
 
 /** What the model reads when the call ended for want of the owner's sign-in. */
 function authRequiredText(server: string, reason: AuthRequiredReason): string {
-  return (
-    `The call to ${server} was not carried out. Go on without ${server}. ` +
-    AUTH_REQUIRED_TEXTS[reason]
-  );
+  const goOn = reason === 'ask_to_connect' ? '' : `Go on without ${server}. `;
+  return `The call to ${server} was not carried out. ${goOn}${AUTH_REQUIRED_TEXTS[reason]}`;
 }
 
 /**

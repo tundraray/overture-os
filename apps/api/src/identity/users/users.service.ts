@@ -417,6 +417,11 @@ export class UsersService {
     await this.users.setTourDone(userId);
   }
 
+  /** The user names the assistant, an empty name brings the default one back; no audit: it grants nothing. */
+  async setOwnAssistantName(userId: string, name: string): Promise<void> {
+    await this.users.setAssistantName(userId, name === '' ? null : name);
+  }
+
   /** The user saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
   async setOwnNotificationLevel(
     userId: string,

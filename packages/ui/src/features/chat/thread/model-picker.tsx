@@ -1,16 +1,12 @@
 'use client';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import {
-  type SeedTarget,
-  isBusy,
-  isNewChatTarget,
-  models,
-} from '@overture-os/client';
+import { type SeedTarget, isBusy, models } from '@overture-os/client';
 import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../model-picker';
 import { modelChoiceFailureText } from '../../../send-refusal';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useIsUnstarted } from './use-is-unstarted';
 import { pickerPlace } from '../model-choice';
 import { useResource } from '../../../use-resource';
 import { useReadErrors } from '../../../read-errors';
@@ -23,9 +19,10 @@ import { useReadErrors } from '../../../read-errors';
  */
 export function ModelPicker(props: MenuProps) {
   const place = useFeedSelector(pickerPlace, pickerPlace(null));
-  if (!isNewChatTarget(props.target) && place !== 'button')
+  const fresh = useIsUnstarted(props.target);
+  if (!fresh && place !== 'button')
     return place === 'skeleton' ? MODEL_PICKER_SKELETON : null;
-  return <ModelMenu {...props} />;
+  return <ModelMenu {...props} fresh={fresh} />;
 }
 
 /** The menu opens from its button, or from outside — «Choose another model» of the quota line (EL-05) — when held there. */
@@ -35,9 +32,13 @@ type MenuProps = {
   onOpenChange?: (open: boolean) => void;
 };
 
-function ModelMenu({ target, open: heldOpen, onOpenChange }: MenuProps) {
+function ModelMenu({
+  target,
+  fresh,
+  open: heldOpen,
+  onOpenChange,
+}: MenuProps & { fresh: boolean }) {
   const tErrors = useTranslations('errors');
-  const fresh = isNewChatTarget(target);
   const feed = useFeed();
   const { composerSeed } = useShellServices();
   const chat = useFeedSelector(

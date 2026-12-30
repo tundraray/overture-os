@@ -702,8 +702,8 @@ export type CalledAction = z.infer<typeof CalledActionSchema>;
 
 /**
  * How a tool call reads for the user: the tool's human title and the labels of its arguments by
- * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown. `action` — on a
- * call of a plugin's action only.
+ * key, a nested argument by its dotted path without list indexes (`message.to`). Absent when the tool, or an argument, has no
+ * title: the technical name and the key are shown. `action` — on a call of a plugin's action only.
  */
 const ToolDisplayShape = {
   toolTitle: z.string().min(1).optional(),
@@ -783,6 +783,14 @@ export const ScheduleMarkSchema = z.object({
 });
 export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
 
+/** What happened in a conversation the assistant follows, as the assistant learns it. */
+export const ConversationNewsSchema = z.object({
+  conversationId: IdSchema,
+  title: z.string().nullable(),
+  event: z.enum(['finished', 'failed', 'needs_decision']),
+});
+export type ConversationNews = z.infer<typeof ConversationNewsSchema>;
+
 /**
  * A source of a tool call (chat-elements KD-1): a link of the MCP server's answer with its number in the agent's turn,
  * its title — the link's title, else its name — and its address, both masked and kept as text.
@@ -850,6 +858,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       tools: z.array(MessageToolSchema),
       schedule: ScheduleMarkSchema.nullable(),
+      /** The user's words, passed on by their personal assistant; absent on every other message. */
+      fromAssistant: z.literal(true).optional(),
       sentAt: z.iso.datetime().nullable(),
       files: z.array(FileSummarySchema),
       mentions: z.array(MentionSchema),
@@ -861,6 +871,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       tools: z.array(MessageToolSchema),
       schedule: ScheduleMarkSchema.nullable(),
+      /** The user's words, passed on by their personal assistant; absent on every other message. */
+      fromAssistant: z.literal(true).optional(),
       sentAt: z.iso.datetime().nullable(),
       files: z.array(FileSummarySchema),
       mentions: z.array(MentionSchema),
@@ -910,6 +922,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       trainingRound: TrainingRoundSchema.nullable().optional(),
       /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
       goesOn: z.literal(true).optional(),
+      /** What a conversation the assistant follows told it; absent for other notices. */
+      news: ConversationNewsSchema.optional(),
     }),
   ),
   entry(
@@ -992,6 +1006,8 @@ export const PendingMessageSchema = z.discriminatedUnion('source', [
     messageId: z.string().min(1),
     source: z.literal('user'),
     text: z.string(),
+    /** The user's words, passed on by their personal assistant; absent on every other message. */
+    fromAssistant: z.literal(true).optional(),
     files: z.array(FileSummarySchema),
     mentions: z.array(MentionSchema),
     createdAt: z.iso.datetime(),

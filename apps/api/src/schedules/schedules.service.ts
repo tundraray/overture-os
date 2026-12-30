@@ -44,7 +44,7 @@ import {
 import { LibraryService } from '../library/library.service';
 import { nextTermAfter, ruleProblem } from './schedule-rule';
 import {
-  isLiveChat,
+  isLiveConversation,
   ruleInput,
   ScheduleTriggersService,
 } from './schedule-triggers.service';
@@ -118,7 +118,7 @@ export type ScheduleSavedThrough = 'form' | 'chat_tool';
 /**
  * A user's schedules (design-schedules.md, C3, Flow 2): the routes. The owner is the
  * session's; another user's schedule answers as a missing one, and so does an id that is not a UUID. The agent
- * passes the chip rule of a message, the conversation is the owner's live chat root. The next term is counted in
+ * passes the chip rule of a message, the conversation is the owner's live one. The next term is counted in
  * the transaction that writes the schedule; «Run now» goes to the trigger service.
  */
 @Injectable()
@@ -387,7 +387,7 @@ export class SchedulesService {
   /**
    * The checks of a body the form and the chat share: the rule, the consent to `full` (chat-scheduling KD-2), the
    * conversation by the target and the agent. Returns the conversation the schedule keeps: none with
-   * `new_conversation`, the owner's live chat with `this_conversation` (KD-6). Nothing is written.
+   * `new_conversation`, the owner's live one with `this_conversation` (KD-6). Nothing is written.
    */
   private async checked(
     ownerId: string,
@@ -462,14 +462,16 @@ export class SchedulesService {
   }
 
   /**
-   * The owner's live chat conversation; a malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND` (DC-1),
-   * and so is a root that is not a chat (a trainer or a test run): its root refuses the trigger's message.
+   * The owner's live conversation, a chat or the assistant's; a malformed, missing, deleted or foreign id is
+   * `THREAD_NOT_FOUND` (DC-1), and so is a training: its root refuses the trigger's message.
    */
   private async liveConversation(
     conversationId: string,
     ownerId: string,
   ): Promise<void> {
-    if (!(await isLiveChat(this.conversationOps, conversationId, ownerId)))
+    if (
+      !(await isLiveConversation(this.conversationOps, conversationId, ownerId))
+    )
       throw httpError('THREAD_NOT_FOUND');
   }
 

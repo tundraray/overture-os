@@ -89,9 +89,15 @@ export type PaletteGroup = {
 export type PaletteContext = {
   /**
    * The conversation on screen with its place; null without one. An archived one keeps its place until restored.
-   * `compactable` — the view offers "Compact context" (context-compaction KD-10).
+   * `compactable` — the view offers "Compact context" (context-compaction KD-10); `assistant` — the permanent
+   * conversation with the assistant, which keeps its place and its name.
    */
-  thread: { pinned: boolean; archived: boolean; compactable: boolean } | null;
+  thread: {
+    pinned: boolean;
+    archived: boolean;
+    compactable: boolean;
+    assistant: boolean;
+  } | null;
   /**
    * A conversation's screen with the panel: "Open panel"/"Hide panel", the views of the menu «+» and whether a closed
    * tab can be reopened.
@@ -156,14 +162,18 @@ export function paletteGroups({
       : [
           { kind: 'find-in-conversation' },
           // An archived conversation keeps its place until it is restored: no pin and no section.
-          ...(thread.archived
+          ...(thread.archived || thread.assistant
             ? []
             : [
                 { kind: thread.pinned ? 'unpin' : 'pin' } as const,
                 { kind: 'move' } as const,
               ]),
-          { kind: thread.archived ? 'restore' : 'archive' },
-          { kind: 'rename' },
+          ...(thread.assistant
+            ? []
+            : [
+                { kind: thread.archived ? 'restore' : 'archive' } as const,
+                { kind: 'rename' } as const,
+              ]),
           { kind: 'export' },
           { kind: 'copy-link' },
           ...(thread.compactable ? [{ kind: 'compact' } as const] : []),

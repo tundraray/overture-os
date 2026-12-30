@@ -8,6 +8,7 @@ import {
   SchedulesErrorCodeSchema,
   type ScheduleRunView,
   type ScheduleView,
+  threadPath,
 } from '@overture-os/contracts';
 import {
   describeApiError,
@@ -15,7 +16,6 @@ import {
   schedulesApi,
   schedulesPath,
   startTimer,
-  threadPath,
 } from '@overture-os/client';
 import { isNotFound } from '../../admin-errors';
 import { FormWarning } from '../../admin-form';
@@ -25,6 +25,7 @@ import { ConfirmDialog } from '../../confirm-dialog';
 import {
   ActionsMenu,
   DataTable,
+  resourceTableMore,
   resourceTableState,
   type DataTableColumn,
   type DataTableRow,
@@ -59,6 +60,7 @@ import {
   zoneLine,
 } from './schedule-parts';
 import { describeSchedulesError } from './schedules-errors';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 /** Rows of the settings skeleton (SH-05, Loading). */
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
@@ -145,8 +147,11 @@ function SchedulePage({
     focusShellTarget('page-title', logger);
   }, [scheduleId, logger]);
 
-  const tThread = useTranslations('shell.thread');
-  const conversationTitle = titleOf(schedule, tThread('untitled'));
+  const conversationName = useConversationName();
+  const conversationTitle = conversationName({
+    id: schedule.conversation?.id ?? undefined,
+    title: schedule.conversation?.title,
+  });
   const replyConversationDeleted =
     schedule.target === 'this_conversation' &&
     schedule.conversation?.deleted === true;
@@ -299,7 +304,7 @@ function SchedulePage({
           <div className="mt-2">{editButton}</div>
         </FormWarning>
       )}
-      <Settings schedule={schedule} />
+      <Settings schedule={schedule} conversationTitle={conversationTitle} />
       <History schedule={schedule} runs={runs} />
       <ScheduleDialog
         mode={{ kind: 'edit', schedule }}
@@ -356,20 +361,18 @@ function ActionButton({
   );
 }
 
-/** The title of the conversation the schedule was created in; an untitled one reads as the list names it. */
-const titleOf = (schedule: ScheduleView, untitled: string): string => {
-  const title = schedule.conversation?.title.trim() ?? '';
-  return title === '' ? untitled : title;
-};
-
 /** SH-05 pairs (MC-8, chat-scheduling SP-02): the label over the value below 640 px, at its left from 640 px. */
-function Settings({ schedule }: { schedule: ScheduleView }) {
+function Settings({
+  schedule,
+  conversationTitle,
+}: {
+  schedule: ScheduleView;
+  conversationTitle: string;
+}) {
   const t = useTranslations('schedules');
   const tAgent = useTranslations('common.agentField');
   const format = useFormatter();
-  const tThread = useTranslations('shell.thread');
   const conversation = schedule.conversation;
-  const conversationTitle = titleOf(schedule, tThread('untitled'));
   const conversationLink = (chunks: ReactNode) =>
     !conversation?.id ? (
       chunks
@@ -472,17 +475,7 @@ function History({
                 ),
               }),
       },
-      more:
-        runs.nextCursor === null
-          ? undefined
-          : {
-              onLoadMore: runs.loadMore,
-              loading: runs.loadingMore,
-              error:
-                runs.loadMoreError === undefined
-                  ? undefined
-                  : t('history.loadFailed'),
-            },
+      more: resourceTableMore(runs, t('history.loadFailed')),
     }),
   );
 

@@ -18,7 +18,8 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
-  CHAT_TASK_TYPE,
+  ASSISTANT_TASK_TYPE,
+  CONVERSATION_TASK_TYPES,
   DEEP_AGENT_TASK_TYPE,
   HistoryEntryKindSchema,
   HistoryEventSchema,
@@ -41,7 +42,7 @@ import {
 } from '../schema';
 import { storableJson } from '../schema/helpers';
 import { containsPattern } from './contains-pattern';
-import { seesRootProject } from './project-visibility';
+import { seesRootProject, seesTree } from './project-visibility';
 import { seenByOwner } from './seen-by-owner';
 
 /**
@@ -139,7 +140,7 @@ export interface RootPlace {
  * The facts of a root's tree its list state is read from (improvements design-server.md, «How the conversation
  * state works»): when the last unfinished question in the tree was created (`null` — none open), the root neither
  * finished nor waiting for a message, an unfinished agent task under it, the seq of the root's last answer without
- * calls and last `failed` event (`null` — none) and its «seen through» mark; with the times of that answer and of
+ * calls and of its last `failed` event after the «seen through» mark (`null` — none) and that mark; with the times of that answer and of
  * that failure (attention-push KD-2).
  */
 export interface ConversationStateFactsRow {
@@ -152,6 +153,8 @@ export interface ConversationStateFactsRow {
   readonly questionOpenedAt: Date | null;
   readonly lastAnswerAt: Date | null;
   readonly lastFailureAt: Date | null;
+  /** The reason that failure was recorded with. */
+  readonly lastFailureReason: string | null;
 }
 
 /**
@@ -169,6 +172,27 @@ export interface RootsPage {
   readonly limit?: number;
 }
 
+/** Where a conversation or an agent of the owner's is and whether he may open it. */
+export interface ConversationPlaceRow {
+  readonly rootId: string;
+  /** The root's title, empty while it has none; an agent's description. */
+  readonly title: string;
+  readonly isDeleted: boolean;
+  /** Its project does not hide it from the owner. */
+  readonly isSeen: boolean;
+}
+
+/** The latest run of one assignment of a conversation: a restart keeps the call that started the first run and its description. */
+export interface LatestRunRow {
+  readonly taskId: string;
+  readonly description: string;
+  readonly status: string;
+  /** Why a `failed` run failed; `null` otherwise. */
+  readonly failureReason: string | null;
+  readonly createdAt: Date;
+  readonly finishedAt: Date | null;
+}
+
 /** The fields of a session a step changes: the turn counter, the marks and the compaction driver. */
 export interface SessionPatch {
   readonly turns?: number;
@@ -178,6 +202,8 @@ export interface SessionPatch {
   readonly overflowed?: boolean;
   /** The start the conversation's requests repeat; `null` clears it. */
   readonly requestStart?: unknown;
+  /** The version the conversation goes on with; only the assistant's turn start writes it. */
+  readonly agentVersionId?: string;
   readonly forkedFromId?: string;
   readonly forkedThroughSeq?: number;
   readonly seenThroughSeq?: number;
@@ -223,6 +249,10 @@ const listedRoot = (ownerId: string) =>
     ),
   );
 
+/** A root the owner sees in «Chats», a project or the archive: any but his permanent conversation with the assistant. */
+const placedRoot = (ownerId: string) =>
+  and(listedRoot(ownerId), ne(runtimeTasks.type, ASSISTANT_TASK_TYPE));
+
 /** The root `rootId` of the owner, unless its project is closed to him. */
 const ownedRoot = (rootId: string, ownerId: string) =>
   and(
@@ -230,20 +260,6 @@ const ownedRoot = (rootId: string, ownerId: string) =>
     eq(conversations.ownerId, ownerId),
     isRoot,
     seesRootProject(conversations.projectId, ownerId),
-  );
-
-/** The column `field` of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
-const lastEntry = (field: SQL, kind: string, condition: SQL) =>
-  sql`(select ${field} from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${kind} and ${condition} order by entry.seq desc limit 1)`;
-
-/** The seq of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
-const lastSeq = (kind: string, condition: SQL) =>
-  sql<number | null>`${lastEntry(sql`entry.seq`, kind, condition)}`;
-
-/** The time of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
-const lastAt = (kind: string, condition: SQL) =>
-  sql<Date | null>`${lastEntry(sql`entry.created_at`, kind, condition)}`.mapWith(
-    messages.createdAt,
   );
 
 /**
@@ -255,14 +271,19 @@ const ANSWER = [
   sql`jsonb_array_length(entry.content -> 'toolCalls') = 0 and entry.content -> 'parentCallId' is null`,
 ] as const;
 
-/** A history entry that is a `failed` event. */
-const FAILURE = [
+/**
+ * A history entry that is a `failed` event the owner has not seen: the search stops at his «seen through» mark, so a
+ * read history is not walked.
+ */
+const UNSEEN_FAILURE = [
   HistoryEntryKindSchema.enum.event,
-  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed}`,
+  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed} and entry.seq > ${conversations.seenThroughSeq}`,
 ] as const;
 
-/** The seq of the conversation's last answer without calls (read-marks KD-2). */
-const lastAnswerSeq = lastSeq(...ANSWER);
+/** The seq of the conversation's last answer without calls (read-marks KD-2); `null` — none. */
+const lastAnswerSeq = sql<
+  number | null
+>`(select entry.seq from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${ANSWER[0]} and ${ANSWER[1]} order by entry.seq desc limit 1)`;
 
 /** The live root `rootId` of the owner, as a condition an `UPDATE` can carry: the task is read by a subquery. */
 const ownedLiveRoot = (rootId: string, ownerId: string) =>
@@ -352,12 +373,12 @@ const pastParent = alias(runtimeTasks, 'parent');
 const pastRoot = alias(conversations, 'past_root');
 
 /**
- * A past task of `pastTasks`, with `pastParent` joined: a `deep_agent` task directly under a chat, ended with an
- * answer or an error, not deleted.
+ * A past task of `pastTasks`, with `pastParent` joined: a `deep_agent` task directly under a user's
+ * conversation, ended with an answer or an error, not deleted.
  */
 const isPastTask = and(
   eq(runtimeTasks.type, DEEP_AGENT_TASK_TYPE),
-  eq(pastParent.type, CHAT_TASK_TYPE),
+  inArray(pastParent.type, [...CONVERSATION_TASK_TYPES]),
   inArray(runtimeTasks.status, [completed, failed]),
   isLive,
 );
@@ -585,19 +606,27 @@ export class ConversationsRepository {
   /**
    * The owner's root sessions, last changed first (`updated_at DESC, id DESC`, the order of
    * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either. With
-   * `titleFragment`, only those whose title contains it, case aside. Each row finds its task by primary key and a
-   * deleted one is dropped.
+   * `named`, only those whose title contains its fragment, case aside; the assistant's conversation has no title and is
+   * found by `assistantName`. Each row finds its task by primary key and a deleted one is dropped.
    */
   roots(
     ownerId: string,
-    page: RootsPage & { readonly titleFragment?: string } = {},
+    page: RootsPage & {
+      readonly named?: {
+        readonly fragment: string;
+        readonly assistantName: string;
+      };
+    } = {},
   ): Promise<RootConversationRow[]> {
     return this.rootsPage(
       and(
         listedRoot(ownerId),
-        page.titleFragment === undefined
+        page.named === undefined
           ? undefined
-          : ilike(conversations.title, containsPattern(page.titleFragment)),
+          : ilike(
+              sql`case when ${runtimeTasks.type} = ${ASSISTANT_TASK_TYPE} then ${page.named.assistantName}::text else ${conversations.title} end`,
+              containsPattern(page.named.fragment),
+            ),
       ),
       page,
     );
@@ -605,10 +634,10 @@ export class ConversationsRepository {
 
   /**
    * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
-   * sectioned and archived roots, through the same index and cursor.
+   * sectioned and archived roots and the assistant's, through the same index and cursor.
    */
   datePage(ownerId: string, page: RootsPage): Promise<RootConversationRow[]> {
-    return this.rootsPage(and(listedRoot(ownerId), inDates), page);
+    return this.rootsPage(and(placedRoot(ownerId), inDates), page);
   }
 
   /**
@@ -620,7 +649,7 @@ export class ConversationsRepository {
     page: RootsPage,
   ): Promise<RootConversationRow[]> {
     return this.rootsPage(
-      and(listedRoot(ownerId), isNotNull(conversations.archivedAt)),
+      and(placedRoot(ownerId), isNotNull(conversations.archivedAt)),
       page,
       conversations.archivedAt,
     );
@@ -632,7 +661,7 @@ export class ConversationsRepository {
    */
   placedRoots(ownerId: string): Promise<RootConversationRow[]> {
     return this.selectRoots()
-      .where(and(listedRoot(ownerId), placedOutsideArchive))
+      .where(and(placedRoot(ownerId), placedOutsideArchive))
       .orderBy(
         sql`${conversations.pinnedAt} desc nulls last`,
         desc(conversations.updatedAt),
@@ -647,7 +676,7 @@ export class ConversationsRepository {
   ): Promise<RootConversationRow[]> {
     return this.rootsPage(
       and(
-        listedRoot(ownerId),
+        placedRoot(ownerId),
         eq(conversations.projectId, projectId),
         isNull(conversations.archivedAt),
       ),
@@ -661,6 +690,34 @@ export class ConversationsRepository {
       .from(conversations)
       .where(and(eq(conversations.id, rootId), isRoot));
     return row?.grantedTools ?? [];
+  }
+
+  /** Whether the assistant follows the root's conversation; `false` for a missing root. */
+  async followedByAssistant(rootId: string): Promise<boolean> {
+    const [row] = await this.db.client
+      .select({ followed: conversations.followedByAssistant })
+      .from(conversations)
+      .where(and(eq(conversations.id, rootId), isRoot));
+    return row?.followed ?? false;
+  }
+
+  /** Sets or clears the root's mark that the assistant follows it; `false` when it already stood so. */
+  async setFollowedByAssistant(
+    rootId: string,
+    followed: boolean,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({ followedByAssistant: followed })
+      .where(
+        and(
+          eq(conversations.id, rootId),
+          isRoot,
+          ne(conversations.followedByAssistant, followed),
+        ),
+      )
+      .returning({ id: conversations.id });
+    return rows.length > 0;
   }
 
   /** Adds the pair to the end of the root's `granted_tools` in one `UPDATE`; `false` when it is already there. */
@@ -706,31 +763,92 @@ export class ConversationsRepository {
 
   /**
    * {@link ConversationStateFactsRow} of the given roots in one query; `questionType` is the task type of a question
-   * to a human. Each fact reads the tree by `runtime_tasks_root_idx` and the history backwards by its key.
+   * to a human. Each fact reads the tree by `runtime_tasks_root_idx` and the history backwards by its key, the failure
+   * only down to the «seen through» mark.
    */
   async stateFacts(
     rootIds: readonly string[],
     questionType: string,
   ): Promise<ConversationStateFactsRow[]> {
     if (rootIds.length === 0) return [];
+    const answer = this.lastEntry(...ANSWER).as('answer');
+    const failure = this.lastEntry(...UNSEEN_FAILURE).as('failure');
     return this.db.client
       .select({
         rootId: conversations.id,
         rootAnswering: sql<boolean>`(${runtimeTasks.status} in ${UNFINISHED} and ${runtimeTasks.waitReason} is distinct from ${WaitReasonSchema.enum.messages})`,
         agentsWorking: sql<boolean>`exists (select 1 from ${runtimeTasks} agent where agent.root_id = ${conversations.id} and agent.task_id <> ${conversations.id} and agent.type <> ${questionType} and agent.status in ${UNFINISHED})`,
-        lastAnswerSeq,
-        lastFailureSeq: lastSeq(...FAILURE),
+        lastAnswerSeq: answer.seq,
+        lastFailureSeq: failure.seq,
         seenThroughSeq: conversations.seenThroughSeq,
         questionOpenedAt:
           sql<Date | null>`(select max(question.created_at) from ${runtimeTasks} question where question.root_id = ${conversations.id} and question.type = ${questionType} and question.status in ${UNFINISHED})`.mapWith(
             runtimeTasks.createdAt,
           ),
-        lastAnswerAt: lastAt(...ANSWER),
-        lastFailureAt: lastAt(...FAILURE),
+        lastAnswerAt: answer.createdAt,
+        lastFailureAt: failure.createdAt,
+        lastFailureReason: sql<string | null>`${failure.content} ->> 'reason'`,
       })
       .from(conversations)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
+      .leftJoinLateral(answer, sql`true`)
+      .leftJoinLateral(failure, sql`true`)
       .where(and(inArray(conversations.id, [...rootIds]), isRoot));
+  }
+
+  /** The place of the owner's conversation or agent `taskId`, deleted ones too; `undefined` — he has none with this id. */
+  async place(
+    taskId: string,
+    ownerId: string,
+  ): Promise<ConversationPlaceRow | undefined> {
+    const [row] = await this.db.client
+      .select({
+        rootId: runtimeTasks.rootId,
+        title: sql<string>`coalesce(${conversations.title}, ${conversations.description})`,
+        isDeleted: sql<boolean>`(${runtimeTasks.deletedAt} is not null)`,
+        isSeen: seesTree(runtimeTasks.rootId, ownerId),
+      })
+      .from(conversations)
+      .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
+      .where(
+        and(eq(conversations.id, taskId), eq(conversations.ownerId, ownerId)),
+      );
+    return row;
+  }
+
+  /**
+   * The latest run of every agent the owner's conversation started itself, one per starting call and description: a call
+   * with a list starts an agent for each item. No result is read.
+   */
+  latestRuns(parentId: string, ownerId: string): Promise<LatestRunRow[]> {
+    return this.db.client
+      .selectDistinctOn(
+        [conversations.startCallId, conversations.description],
+        {
+          taskId: conversations.id,
+          description: conversations.description,
+          status: runtimeTasks.status,
+          failureReason: sql<
+            string | null
+          >`${runtimeTasks.failure} ->> 'reason'`,
+          createdAt: runtimeTasks.createdAt,
+          finishedAt: runtimeTasks.finishedAt,
+        },
+      )
+      .from(conversations)
+      .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
+      .where(
+        and(
+          eq(conversations.parentId, parentId),
+          eq(conversations.ownerId, ownerId),
+          isLive,
+        ),
+      )
+      .orderBy(
+        conversations.startCallId,
+        conversations.description,
+        desc(runtimeTasks.createdSeq),
+      );
   }
 
   /**
@@ -888,9 +1006,9 @@ export class ConversationsRepository {
 
   /**
    * The past tasks of an agent, newest first, with their chat and status (self-learning design-training.md, KD-2): the conversations of
-   * `deep_agent` tasks on the agent's versions directly under a chat, ended with an answer or an error, not deleted.
-   * A training's and a replay's conversations are never among them: their root is no chat; nor is a task of a project
-   * `viewerId` does not see — who trains the agent, or whose runs a nightly review reads. At most `limit`; with
+   * `deep_agent` tasks on the agent's versions directly under a user's conversation, ended with an answer
+   * or an error, not deleted. A training's and a replay's conversations are never among them: their root is another
+   * one; nor is a task of a project `viewerId` does not see — who trains the agent, or whose runs a nightly review reads. At most `limit`; with
    * `conversationId`, only that conversation when it is one; with `ownerId`, only that user's runs; with
    * `finished`, only the runs that ended in that window (daily-learning KD-6).
    */
@@ -1041,6 +1159,27 @@ export class ConversationsRepository {
         sql`${conversations.id} desc nulls last`,
       );
     return limit === undefined ? query : query.limit(limit);
+  }
+
+  /** The joined conversation's last history entry of `kind` that meets `condition` on `entry`. */
+  private lastEntry(kind: string, condition: SQL) {
+    const entry = alias(messages, 'entry');
+    return this.db.client
+      .select({
+        seq: entry.seq,
+        createdAt: entry.createdAt,
+        content: entry.content,
+      })
+      .from(entry)
+      .where(
+        and(
+          eq(entry.conversationId, conversations.id),
+          eq(entry.kind, kind),
+          condition,
+        ),
+      )
+      .orderBy(desc(entry.seq))
+      .limit(1);
   }
 
   /** Root rows with their task and, for a fork, its live source. */

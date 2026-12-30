@@ -24,7 +24,7 @@ export type NewHistoryEntry = {
 }[HistoryEntryKind];
 
 /** A record of one call (`CALL_RECORD_KINDS`). */
-type CallRecord = Extract<
+export type CallRecord = Extract<
   HistoryEntry,
   { kind: (typeof CALL_RECORD_KINDS)[number] }
 >;
@@ -105,7 +105,7 @@ export class History {
   /**
    * What a step works on: the entries after the boundary of the last `compaction` — its tail, the compaction
    * entry and what follows it (context-compaction KD-5) — or all of them before the first one. The model sees
-   * nothing earlier (KD-7), and no open call is earlier: a compaction is written only when every call is closed.
+   * nothing earlier (KD-7), and the only open calls earlier are the parked ones (`readParkedCalls`).
    */
   async visible(taskId: string): Promise<HistoryEntry[]> {
     return (await this.rows.visible(taskId)).map(toEntry);
@@ -144,6 +144,21 @@ export class History {
     );
     // The hidden kinds are filtered out by the query, which reads newest first.
     return rows.reverse().map(toEntry) as PageEntry[];
+  }
+
+  /** The last `limit` entries before `beforeSeq` with the cards of the calls, in order, whatever was compacted since. */
+  async cardsPageBefore(
+    taskId: string,
+    beforeSeq: number | undefined,
+    limit: number,
+  ): Promise<HistoryEntry[]> {
+    const rows = await this.rows.pageBefore(
+      taskId,
+      beforeSeq,
+      limit,
+      HIDDEN_KINDS.filter((kind) => kind !== 'tool_confirmation'),
+    );
+    return rows.reverse().map(toEntry);
   }
 
   /** The successful results of the named tools and the user's first message after each, in order (KD-6). */
@@ -228,6 +243,12 @@ export class History {
     parentIds: readonly string[],
   ): Promise<CallRecord[]> {
     const rows = await this.rows.procedureRecords(taskId, parentIds);
+    return rows.map(toEntry) as CallRecord[];
+  }
+
+  /** The records of the calls put before the user that have no result yet, in order, whatever was compacted since. */
+  async unansweredCards(taskId: string): Promise<CallRecord[]> {
+    const rows = await this.rows.unansweredCards(taskId);
     return rows.map(toEntry) as CallRecord[];
   }
 

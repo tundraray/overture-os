@@ -2,6 +2,7 @@ import type { StepContext } from '@overture-os/runtime';
 
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool, StateSection } from '../../session/history-entries';
+import type { Attendance } from '../../tools/tool';
 import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';
@@ -32,6 +33,8 @@ export interface StepRequest {
   readonly tools: StepTools;
   /** The tool list of the step's request and of the summary asked by it: the start and the openings after it. */
   readonly list: readonly RequestTool[];
+  /** Who answers the step's cards. */
+  readonly attendance: Attendance;
   /** The start of the request and what changed since it. */
   readonly state: RequestState;
 }
@@ -73,15 +76,18 @@ export async function readStepRequest(
   // The turn's tools with the scripts of the skills the step loaded and the owner's records: read once for the
   // sections and the calls, never kept.
   const tools = await stepToolsOf(agent, ctx, turn, state);
-  const { scheduleId, planMode, awaitsTrainer, written } = await messageMarksOf(
+  const { planMode, awaitsTrainer, written } = await messageMarksOf(
     agent,
     ctx,
     delivered,
   );
-  const attendance = await attendanceOf(agent, scheduleId);
+  const attendance = await attendanceOf(agent, ctx, delivered);
   const instructions = await agent.instructionBlocks(ctx);
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
-  const context = await agent.promptBlocks.turnContext(ctx, scheduleId);
+  const context = await agent.promptBlocks.turnContext(
+    ctx,
+    attendance.kind === 'schedule' ? attendance.scheduleId : null,
+  );
   const lists = await readLists(agent, ctx, delivered);
   const lines = await agent.catalogueLines(ctx, tools.listed);
 
@@ -117,7 +123,11 @@ export async function readStepRequest(
         }),
         ...unavailableSections(unavailable),
         ...hiddenMaterialSection(written, state.entries),
-        ...modeSections({ planMode, awaitsTrainer, attendance }),
+        ...modeSections({
+          planMode,
+          awaitsTrainer,
+          attendance,
+        }),
       ],
       timeZone: context.timeZone,
     },
@@ -148,5 +158,5 @@ export async function readStepRequest(
     ),
     durationMs: Date.now() - startedAt,
   });
-  return { delivered, tools, list, state: request };
+  return { delivered, tools, list, attendance, state: request };
 }

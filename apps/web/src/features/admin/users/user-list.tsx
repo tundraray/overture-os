@@ -8,6 +8,7 @@ import {
   useDebouncedValue,
   builtinRoleName,
   DataTable,
+  resourceTableMore,
   resourceTableState,
   type DataTableColumn,
   type DataTableRow,
@@ -135,8 +136,9 @@ export function UserList() {
    * A failed "Show more": a cursor the server no longer accepts reads the plan's Notes 6 text; any other
    * failure is a read failure, not a refused save, so it does not take `describeAdminError`'s "Couldn't save".
    */
-  const loadMoreErrorText = (error: unknown): string =>
-    isListChanged(error) ? tErrors('admin.listChanged') : t('loadFailed');
+  const loadMoreFailed = isListChanged(list.loadMoreError)
+    ? tErrors('admin.listChanged')
+    : t('loadFailed');
 
   const state = resourceTableState(
     { ...list, data: list.items },
@@ -147,17 +149,7 @@ export function UserList() {
       // it is a user, so the Empty state is never drawn and has no text of its own in MC-22.
       empty: { Icon: SearchXIcon, title: t('noMatches') },
       noMatches: t('noMatches'),
-      more:
-        list.nextCursor === null
-          ? undefined
-          : {
-              onLoadMore: list.loadMore,
-              loading: list.loadingMore,
-              error:
-                list.loadMoreError === undefined
-                  ? undefined
-                  : loadMoreErrorText(list.loadMoreError),
-            },
+      more: resourceTableMore(list, loadMoreFailed),
     }),
   );
 

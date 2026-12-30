@@ -1,10 +1,10 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useCallback } from 'react';
 import type { ChipRecord, RecordSummary } from '@overture-os/contracts';
 import {
   cliExecutorOfRecord,
-  threadPath,
   NEW_THREAD_TARGET,
   type CliChip,
   type SeedTarget,

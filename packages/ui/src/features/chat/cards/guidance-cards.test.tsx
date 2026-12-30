@@ -16,7 +16,13 @@ import {
 import { describe, expect, it } from 'vitest';
 import { ApiRequestError } from '@overture-os/client';
 import { confirmation } from '@overture-os/contracts/testing';
-import { fireEvent, render, screen, within } from '../../../test-support';
+import {
+  fireEvent,
+  render,
+  screen,
+  ShellServicesProvider,
+  within,
+} from '../../../test-support';
 import { WaitingFrameContext } from '../../../card-parts';
 import { InstructionsCard } from './instructions-card';
 import { QuestionCard } from './question-card';
@@ -26,6 +32,7 @@ const inStack = (card: ReactElement) => (
   <WaitingFrameContext.Provider
     value={{
       head: null,
+      matter: null,
       expanded: true,
       bodyId: 'body',
       fold: () => undefined,
@@ -66,55 +73,57 @@ describe('QuestionCard (chat-forms KD-1, KD-2)', () => {
     const { sent, state, onDecide } = decisions();
     const user = userEvent.setup();
     render(
-      inStack(
-        <QuestionCard
-          byChat
-          onDecide={onDecide}
-          confirmation={confirmation({
-            decisionId: 'q1',
-            kind: AGENTS_QUESTION_CONFIRMATION,
-            tool: 'ask_user',
-            server: null,
-            content: {
-              steps: [
-                {
-                  kind: 'choice',
-                  id: 'service',
-                  header: 'Service',
-                  question: 'Which service should I review?',
-                  options: [{ label: 'payments' }, { label: 'checkout' }],
-                },
-                {
-                  kind: 'fields',
-                  id: 'details',
-                  header: 'Details',
-                  title: 'Ticket data',
-                  sections: [
-                    {
-                      fields: [
-                        {
-                          kind: 'text',
-                          id: 'email',
-                          label: 'Email',
-                          format: 'email',
-                        },
-                        {
-                          kind: 'number',
-                          id: 'orders',
-                          label: 'Orders',
-                          integer: true,
-                          unit: 'pcs',
-                          required: false,
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
-          })}
-        />,
-      ),
+      <ShellServicesProvider>
+        {inStack(
+          <QuestionCard
+            byChat
+            onDecide={onDecide}
+            confirmation={confirmation({
+              decisionId: 'q1',
+              kind: AGENTS_QUESTION_CONFIRMATION,
+              tool: 'ask_user',
+              server: null,
+              content: {
+                steps: [
+                  {
+                    kind: 'choice',
+                    id: 'service',
+                    header: 'Service',
+                    question: 'Which service should I review?',
+                    options: [{ label: 'payments' }, { label: 'checkout' }],
+                  },
+                  {
+                    kind: 'fields',
+                    id: 'details',
+                    header: 'Details',
+                    title: 'Ticket data',
+                    sections: [
+                      {
+                        fields: [
+                          {
+                            kind: 'text',
+                            id: 'email',
+                            label: 'Email',
+                            format: 'email',
+                          },
+                          {
+                            kind: 'number',
+                            id: 'orders',
+                            label: 'Orders',
+                            integer: true,
+                            unit: 'pcs',
+                            required: false,
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            })}
+          />,
+        )}
+      </ShellServicesProvider>,
     );
 
     // A picked option of a one-answer step leads on by itself

@@ -126,5 +126,6 @@ flowchart LR
 - [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — `McpSessionTool` несёт заметку своего сервера; заметка первой строкой раздела `tools:<сервер>` (KD-2, KD-3)
 - [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — объявление разбора памяти строит класс, а не версия; без `run_code`, память только сотрудника (KD-5)
 - [app-builder/design-api.md](../../features/app-builder/design-api.md) — `create_app` и `edit_app` во внешних инструментах `apps/api` с отметкой `deferred`; то, что можно загрузить, — не только инструменты MCP (KD-1, KD-2)
+- [personal-assistant/design-overview.md](../../features/personal-assistant/design-overview.md) — `list_work` и `read_work` ставит `apps/api`, а называет только `AssistantAgent` (KD-1)
 - [hybrid-workspace/design-extensions.md](../../features/hybrid-workspace/design-extensions.md) — действия поставляемых плагинов из записей шага, одна проверка для агента и кнопки (KD-2, KD-3, KD-8)
 - [hybrid-workspace/design-local-runs.md](../../features/hybrid-workspace/design-local-runs.md) — действия на компьютере сотрудника обычными вызовами (KD-2)

@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import type { ReactNode, RefObject } from 'react';
 import {
   DownloadIcon,
@@ -10,7 +11,6 @@ import {
 import { useTranslations } from 'use-intl';
 
 import { useOwnerActions, type OwnItem } from './item-actions';
-import { threadPath } from '@overture-os/client';
 import { Button } from '../../button';
 import {
   DropdownMenu,

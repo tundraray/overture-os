@@ -114,6 +114,7 @@
     "failed": "Couldn't branch the chat. Try again."
   },
   "refusal": {
+    "unread_message": "Not done: a new message arrived",
     "no_access": "No access to the tool",
     "unattended": "The schedule isn't allowed to do this — there was no one to approve it",
     "model_not_allowed": "Model not allowed",

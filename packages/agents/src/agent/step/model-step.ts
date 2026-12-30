@@ -1,6 +1,7 @@
 import {
   CHILD_FINISHED_KIND,
   isCodeRunCall,
+  MESSAGE_CONVERSATION_TOOL,
   RecordToolSchema,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
@@ -18,6 +19,7 @@ import type { RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
 import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
+import { callPurposeOf } from './offered-tools';
 import { stepEntries, type StepRequest } from './step-request';
 import { addressOf } from './turn-tools';
 import {
@@ -47,6 +49,7 @@ const STEP_KIND = 'model';
 const REACHES_AGENT: ReadonlySet<string> = new Set([
   RecordToolSchema.enum.start_agent,
   RecordToolSchema.enum.message_agent,
+  MESSAGE_CONVERSATION_TOOL,
 ]);
 
 /**
@@ -265,6 +268,7 @@ export async function runModelStep(
         timeZone: state.start.timeZone,
         startSeq: state.start.seq,
         startTools: state.start.tools,
+        reportPathOf: (agentId) => agent.reportPath(agentId),
       }),
       takenCallIds,
       tools: request.list,
@@ -272,6 +276,7 @@ export async function runModelStep(
       signal: ctx.signal,
       logger: ctx.logger,
       payerId: agent.caller.payerId,
+      purpose: callPurposeOf(STEP_KIND, request.attendance),
       verdict: agent.compaction.verdict,
     }),
   );
@@ -378,7 +383,12 @@ export async function runModelStep(
   // An answer that ends the root's turn calls the user (live-feed KD-4); a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
     await writeAnswer([], patch);
-    if (ctx.parentId === null) await agent.attention(ctx, 'answer');
+    if (ctx.parentId !== null) return;
+    await agent.attention(ctx, 'answer');
+    await agent.news.answered({
+      rootId: ctx.rootId,
+      ownerId: agentOwner(ctx),
+    });
   };
 
   if (result.toolCalls.length > 0) {

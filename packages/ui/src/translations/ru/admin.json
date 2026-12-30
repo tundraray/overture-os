@@ -9,7 +9,29 @@
     "models": "Модели",
     "library": "Библиотека",
     "instructions": "Инструкция для агентов",
-    "appearance": "Оформление"
+    "appearance": "Оформление",
+    "actions": "Внешние действия"
+  },
+  "actions": {
+    "time": "Время",
+    "user": "Сотрудник",
+    "conversation": "Беседа",
+    "tool": "Инструмент",
+    "target": "Над чем",
+    "ground": "Основание",
+    "outcome": "Исход",
+    "conversationKind": {
+      "chat": "Чат",
+      "assistant": "Ассистент"
+    },
+    "grounds": {
+      "card": "согласие на карточке",
+      "conversation": "разрешение беседы",
+      "schedule": "полный доступ расписания"
+    },
+    "argSize": "{name} ({count, plural, one {# символ} few {# символа} many {# символов} other {# символа}})",
+    "empty": "Внешних действий пока нет",
+    "loadFailed": "Не удалось загрузить внешние действия"
   },
   "appearance": {
     "heading": "Тема организации",

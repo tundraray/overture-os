@@ -1,5 +1,5 @@
 import {
-  AGENT_TASK_TYPES,
+  LIMITED_AGENT_TASK_TYPES,
   type TaskStatus,
   TaskStatusSchema,
   type WaitReason,
@@ -17,7 +17,7 @@ import {
 } from 'drizzle-orm';
 import { alias, type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { runtimeTasks } from '../schema';
+import { conversations, runtimeTasks } from '../schema';
 
 export type RuntimeTaskRow = typeof runtimeTasks.$inferSelect;
 
@@ -71,6 +71,40 @@ const { queued, running, waiting } = TaskStatusSchema.enum;
 
 /** The running agents of a ready task's owner, counted inside the claim's query. */
 const ownerRunning = alias(runtimeTasks, 'owner_running');
+
+/** An unfinished task of a tree with the agent that leads its part of the tree. */
+export type UnfinishedTaskRow = Pick<
+  RuntimeTaskRow,
+  | 'taskId'
+  | 'type'
+  | 'ownerId'
+  | 'parentId'
+  | 'rootId'
+  | 'status'
+  | 'waitReason'
+  | 'input'
+  | 'createdAt'
+  | 'updatedAt'
+> & {
+  /** The child of the root this task is or works under; `null` for the root itself. */
+  readonly topId: string | null;
+  /** The agent's description and whether it is interrupted; `null` for a task that is not an agent. */
+  readonly description: string | null;
+  readonly interrupted: boolean | null;
+};
+
+/** A task of a tree without its input and result, finished or not. */
+export type TreeTaskRow = Pick<
+  RuntimeTaskRow,
+  'taskId' | 'rootId' | 'parentId' | 'status' | 'finishedAt'
+> & {
+  /** The parent's call that started the agent, the same for every run of one assignment and for the agents of one list; `null` for a root and a task that is not an agent. */
+  readonly startCallId: string | null;
+  /** The agent's description; `null` for a task that is not an agent. */
+  readonly description: string | null;
+  /** Why a `failed` task failed; `null` otherwise. */
+  readonly failureReason: string | null;
+};
 
 export type NewRuntimeTaskRow = Pick<
   typeof runtimeTasks.$inferInsert,
@@ -237,9 +271,9 @@ export class RuntimeTasksRepository {
   }
 
   /**
-   * The oldest `queued` task of the given types outside a deleted tree whose owner runs fewer agents than
-   * `perOwner` (turn-context KD-7): a full owner's agent is skipped, not waited on. `0` — no limit; a task
-   * without an owner, or one that is not an agent, is never limited.
+   * The oldest `queued` task of the given types outside a deleted tree whose owner runs fewer agents under
+   * the limit than `perOwner` (turn-context KD-7): a full owner's agent is skipped, not waited on. `0` — no limit; a
+   * task without an owner, or one of a type outside `LIMITED_AGENT_TASK_TYPES`, is never limited.
    */
   async findReady(
     types: readonly string[],
@@ -258,7 +292,7 @@ export class RuntimeTasksRepository {
             ? undefined
             : or(
                 isNull(runtimeTasks.ownerId),
-                notInArray(runtimeTasks.type, [...AGENT_TASK_TYPES]),
+                notInArray(runtimeTasks.type, [...LIMITED_AGENT_TASK_TYPES]),
                 sql`${this.db.client
                   .select({ count: count() })
                   .from(ownerRunning)
@@ -266,7 +300,7 @@ export class RuntimeTasksRepository {
                     and(
                       eq(ownerRunning.ownerId, runtimeTasks.ownerId),
                       eq(ownerRunning.status, running),
-                      inArray(ownerRunning.type, [...AGENT_TASK_TYPES]),
+                      inArray(ownerRunning.type, [...LIMITED_AGENT_TASK_TYPES]),
                     ),
                   )} < ${perOwner}`,
               ),
@@ -304,7 +338,101 @@ export class RuntimeTasksRepository {
       .orderBy(asc(runtimeTasks.createdSeq));
   }
 
-  /** How many agents of the owner are `running`. */
+  /** Every task of the owner's given trees in creation order, without inputs and results. */
+  listTrees(
+    rootIds: readonly string[],
+    ownerId: string,
+  ): Promise<TreeTaskRow[]> {
+    if (rootIds.length === 0) return Promise.resolve([]);
+    return this.db.client
+      .select({
+        taskId: runtimeTasks.taskId,
+        rootId: runtimeTasks.rootId,
+        parentId: runtimeTasks.parentId,
+        status: runtimeTasks.status,
+        finishedAt: runtimeTasks.finishedAt,
+        startCallId: conversations.startCallId,
+        description: conversations.description,
+        failureReason: sql<string | null>`${runtimeTasks.failure} ->> 'reason'`,
+      })
+      .from(runtimeTasks)
+      .leftJoin(conversations, eq(conversations.id, runtimeTasks.taskId))
+      .where(
+        and(
+          inArray(runtimeTasks.rootId, [...rootIds]),
+          eq(runtimeTasks.ownerId, ownerId),
+          isNull(runtimeTasks.deletedAt),
+        ),
+      )
+      .orderBy(asc(runtimeTasks.createdSeq));
+  }
+
+  /** The start of the report of each of these completed agents: `maxChars` characters, a cut one with an ellipsis after them. */
+  async reportStarts(
+    taskIds: readonly string[],
+    maxChars: number,
+  ): Promise<{ taskId: string; text: string }[]> {
+    if (taskIds.length === 0) return [];
+    const report = sql`(${runtimeTasks.result} ->> 'report')`;
+    return this.db.client
+      .select({
+        taskId: runtimeTasks.taskId,
+        text: sql<string>`left(${report}, ${maxChars}::int) || case when length(${report}) > ${maxChars}::int then '…' else '' end`,
+      })
+      .from(runtimeTasks)
+      .where(
+        and(
+          inArray(runtimeTasks.taskId, [...taskIds]),
+          eq(runtimeTasks.status, TaskStatusSchema.enum.completed),
+        ),
+      );
+  }
+
+  /** The unfinished tasks of the owner's given trees, in creation order: agents, questions and scripts. */
+  listUnfinished(
+    rootIds: readonly string[],
+    ownerId: string,
+  ): Promise<UnfinishedTaskRow[]> {
+    if (rootIds.length === 0) return Promise.resolve([]);
+    const isUnfinishedOfTrees = and(
+      inArray(runtimeTasks.rootId, [...rootIds]),
+      eq(runtimeTasks.ownerId, ownerId),
+      inArray(runtimeTasks.status, [queued, running, waiting]),
+      isNull(runtimeTasks.deletedAt),
+    );
+    // From each of the tasks up to the child of its root, which may itself have finished.
+    const lineage = sql`(
+      with recursive up (task_id, top_id, parent_id, depth) as (
+        select task_id, task_id, parent_id, depth from ${runtimeTasks} where ${isUnfinishedOfTrees}
+        union all
+        select up.task_id, parent.task_id, parent.parent_id, parent.depth
+          from up join ${runtimeTasks} parent on parent.task_id = up.parent_id
+         where up.depth > 1
+      ) select task_id, top_id from up where depth = 1) lineage`;
+    return this.db.client
+      .select({
+        taskId: runtimeTasks.taskId,
+        type: runtimeTasks.type,
+        ownerId: runtimeTasks.ownerId,
+        parentId: runtimeTasks.parentId,
+        rootId: runtimeTasks.rootId,
+        status: runtimeTasks.status,
+        waitReason: runtimeTasks.waitReason,
+        input: runtimeTasks.input,
+        createdAt: runtimeTasks.createdAt,
+        updatedAt: runtimeTasks.updatedAt,
+        topId: sql<string | null>`lineage.top_id`,
+        description: conversations.description,
+        interrupted: conversations.interrupted,
+      })
+      .from(runtimeTasks)
+      .leftJoin(conversations, eq(conversations.id, runtimeTasks.taskId))
+      .leftJoin(lineage, sql`lineage.task_id = ${runtimeTasks.taskId}`)
+      .where(isUnfinishedOfTrees)
+      .orderBy(asc(runtimeTasks.createdSeq));
+  }
+
+  /** How many of the owner's agents that take a place in the limit are `running`. */
   async countRunningOfOwner(ownerId: string): Promise<number> {
     const [row] = await this.db.client
       .select({ count: count() })
@@ -313,7 +441,7 @@ export class RuntimeTasksRepository {
         and(
           eq(runtimeTasks.ownerId, ownerId),
           eq(runtimeTasks.status, running),
-          inArray(runtimeTasks.type, [...AGENT_TASK_TYPES]),
+          inArray(runtimeTasks.type, [...LIMITED_AGENT_TASK_TYPES]),
         ),
       );
     return row?.count ?? 0;

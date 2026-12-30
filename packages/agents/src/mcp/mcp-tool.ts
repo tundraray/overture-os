@@ -12,6 +12,11 @@ import type { ToolDisplay } from '../tools/tool';
 
 /** A schema property that carries a human title. */
 const TitledSchema = z.object({ title: z.string().min(1) });
+/** A schema that describes arguments inside it: an object by its properties, a list by the schema of its items. */
+const NestedSchema = z.object({
+  properties: z.record(z.string(), z.unknown()).optional().catch(undefined),
+  items: z.unknown().optional(),
+});
 
 /** A tool as the server listed it, kept in `mcp_servers.tools` (a list of them): no admin setting in it. */
 export interface ListedMcpTool {
@@ -267,17 +272,30 @@ export function toMcpTool(serverId: string, listed: Tool): ListedMcpTool {
   };
 }
 
-/** `argLabels` from the `title` of each property of the input schema; none when no property has one. */
+/** `argLabels` from the titles of the input schema; none when no property has one. */
 function argLabelsOf(
   inputSchema: JsonSchemaObject,
 ): Pick<ToolDisplay, 'argLabels'> {
-  const properties = z
-    .record(z.string(), z.unknown())
-    .safeParse(inputSchema['properties']);
-  if (!properties.success) return {};
-  const labels = Object.entries(properties.data).flatMap(([key, property]) => {
-    const titled = TitledSchema.safeParse(property);
-    return titled.success ? [[key, titled.data.title] as const] : [];
-  });
+  const labels = titlesIn(inputSchema, '');
   return labels.length === 0 ? {} : { argLabels: Object.fromEntries(labels) };
+}
+
+/** The title of every property at any depth by its dotted path under `prefix`; the items of a list add nothing to it. */
+function titlesIn(schema: unknown, prefix: string): [string, string][] {
+  const nested = NestedSchema.safeParse(schema);
+  if (!nested.success) return [];
+  const { properties = {}, items } = nested.data;
+  return [
+    ...Object.entries(properties).flatMap(([key, property]) => {
+      const path = `${prefix}${key}`;
+      const titled = TitledSchema.safeParse(property);
+      return [
+        ...(titled.success
+          ? [[path, titled.data.title] satisfies [string, string]]
+          : []),
+        ...titlesIn(property, `${path}.`),
+      ];
+    }),
+    ...titlesIn(items, prefix),
+  ];
 }

@@ -4,6 +4,7 @@ import {
   ASSESSED_TASKS_MIN,
   type AccessErrorCode,
   type ActionUnavailableError,
+  type ActivityErrorCode,
   type AppsErrorCode,
   type DesktopErrorCode,
   type ForkRefusalReason,
@@ -29,6 +30,7 @@ import {
 /** Every error code the API answers with a constant message: the union of the areas' codes of `contracts`. */
 type ApiErrorCode =
   | AccessErrorCode
+  | ActivityErrorCode
   | AppsErrorCode
   | DesktopErrorCode
   | IdentityErrorCode
@@ -173,6 +175,10 @@ const API_ERRORS: Record<
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
   SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
   PROJECT_NOT_FOUND: { status: 404, message: 'Project not found' },
+  ASSISTANT_CONVERSATION: {
+    status: 409,
+    message: 'The assistant conversation does not take this action',
+  },
   EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
   IMPORT_INVALID: { status: 400, message: 'Not an export file' },
   IMPORT_FILE_TOO_LARGE: {
@@ -194,6 +200,9 @@ const API_ERRORS: Record<
     status: 409,
     message: 'A subtask cannot have subtasks',
   },
+
+  // The assistant's activities.
+  ACTIVITY_NOT_FOUND: { status: 404, message: 'Activity not found' },
 
   // Training (design-training.md).
   TRAINING_FORBIDDEN: {

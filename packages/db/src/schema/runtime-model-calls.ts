@@ -1,4 +1,6 @@
+import { ModelCallPurposeSchema } from '@overture-os/contracts';
 import {
+  check,
   index,
   integer,
   numeric,
@@ -7,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
+import { isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 import { runtimeTasks } from './runtime-tasks';
 
@@ -33,12 +36,20 @@ export const runtimeModelCalls = app.table(
       scale: 9,
       mode: 'number',
     }).notNull(),
+    /** What the call was spent on. */
+    purpose: text('purpose')
+      .notNull()
+      .default(ModelCallPurposeSchema.enum.turn),
     /** Time of the record; the month of a call is counted by UTC. */
     calledAt: timestamp('called_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
+    check(
+      'runtime_model_calls_purpose_check',
+      isOneOf(t.purpose, ModelCallPurposeSchema.options),
+    ),
     index('runtime_model_calls_owner_called_idx').on(t.ownerId, t.calledAt),
     /** The `set null` from a deleted task. */
     index('runtime_model_calls_task_idx').on(t.taskId),

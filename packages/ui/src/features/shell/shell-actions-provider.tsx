@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import {
   createContext,
   useContext,
@@ -15,7 +16,6 @@ import {
   describeApiError,
   isChatRoute,
   parseShellRoute,
-  threadPath,
   startThread,
   adjacentThread,
   isConversationShown,
@@ -127,6 +127,8 @@ export function ShellActionsProvider({
             activityAt,
             savedLevels,
             shown: status,
+            assistantThreadId:
+              services.currentUser.getState().user?.assistant.threadId ?? null,
             createdCustom: services.listAdapter.createdCustom,
             now,
           });

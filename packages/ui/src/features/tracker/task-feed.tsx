@@ -19,7 +19,6 @@ import {
   trackerApi,
   describeApiError,
   isApiRequestError,
-  threadPath,
   startTimer,
 } from '@overture-os/client';
 import {
@@ -29,6 +28,7 @@ import {
   type TrackerFeedItem,
   type TrackerTaskConversation,
   type TrackerTaskView,
+  threadPath,
 } from '@overture-os/contracts';
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
@@ -40,8 +40,10 @@ import { formatListTime } from '../../formats';
 import { isNotFound } from '../../admin-errors';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { ShellLink } from '../../shell-link';
+import { FeedEvent } from './feed-event';
 import { describeTrackerError } from './tracker-errors';
 import { TrackerStatusGlyph } from './tracker-status';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 const LINK = 'rounded-sm underline underline-offset-2';
 
@@ -103,7 +105,7 @@ function FeedItem({
   agents: readonly ChipRecord[];
 }) {
   const t = useTranslations('tracker');
-  const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const tAgent = useTranslations('common.agentField');
   const format = useFormatter();
   const time = formatListTime(format, item.at);
@@ -111,10 +113,10 @@ function FeedItem({
     task,
     item.kind === 'created' ? null : item.conversationId,
   );
-  const conversationTitle =
-    conversation === undefined || conversation.title.trim() === ''
-      ? tThread('untitled')
-      : conversation.title;
+  const conversationTitle = conversationName({
+    id: conversation?.id,
+    title: conversation?.title,
+  });
   const agentName = conversation?.agent?.name ?? null;
 
   switch (item.kind) {
@@ -216,26 +218,6 @@ function FeedItem({
   }
 }
 
-/** An event: one Caption line, its icon and the time at its end. */
-function FeedEvent({
-  time,
-  icon,
-  children,
-}: {
-  time: string;
-  icon?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <p className="flex items-start gap-1 pt-2 text-caption text-muted-foreground first:pt-0">
-      {icon}
-      <span>
-        {children} · <span className="tabular-nums">{time}</span>
-      </span>
-    </p>
-  );
-}
-
 /**
  * The comment field (tracker-feed.md, parts 6–9; UXRD KD-5). The switch turns on when the task first gets a live
  * conversation to send to and keeps the user's choice until they leave the screen; without one it is off and
@@ -250,7 +232,7 @@ function CommentField({
   onChanged: () => void;
 }) {
   const t = useTranslations('tracker.feed');
-  const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const tErrors = useTranslations('errors');
   const logger = useLogger();
   const id = useId();
@@ -268,10 +250,10 @@ function CommentField({
   const forwarding = target !== null && forward;
   const describedById = `${id}-target`;
   const errorId = `${id}-error`;
-  const targetTitle =
-    target === null || target.title.trim() === ''
-      ? tThread('untitled')
-      : target.title;
+  const targetTitle = conversationName({
+    id: target?.conversationId,
+    title: target?.title,
+  });
   const reason =
     task.conversations.length === 0 ? t('notDelegated') : t('allDeleted');
 

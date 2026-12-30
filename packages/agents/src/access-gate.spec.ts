@@ -226,6 +226,7 @@ async function agentOver(access: AccessGate, session: Session) {
       new CodeCallsRepository(db),
       toolResultRows,
       new BackgroundRuns(),
+      { after: async (text) => text },
       audit,
       (text) => text,
     ),
@@ -243,6 +244,7 @@ async function agentOver(access: AccessGate, session: Session) {
       new SchedulesRepository(db),
       new ConversationTasksRepository(db),
       systemClock,
+      { assistantNames: { en: 'Assistant', ru: 'Assistant' } },
     ),
   };
 
@@ -286,6 +288,7 @@ async function agentOver(access: AccessGate, session: Session) {
       },
     },
     registry,
+    { holdChangeOf: async () => false },
   );
   const modelClient = new ModelClient(
     model.turnClient,
@@ -333,6 +336,10 @@ async function agentOver(access: AccessGate, session: Session) {
     tasks: { get: notCalled, listTree: async () => [] },
     inbox: { listPending: async () => [] },
     signals: { notify: async () => undefined },
+    news: {
+      answered: async () => undefined,
+      needsDecision: async () => undefined,
+    },
     // The step asks the same gate for its verdict on the session's model.
     accessGate: access,
     config: { maxDepth: 3 },

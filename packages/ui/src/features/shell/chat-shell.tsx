@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -49,6 +50,7 @@ import {
   usePlaceView,
 } from '../../lib/shell/main-view-state';
 import { useGlobalShortcuts } from './use-global-shortcuts';
+import { PanelLinkTarget } from './panel-link-target';
 import { AppSidebar } from './app-sidebar';
 import { CancelledEdits } from './cancelled-edits';
 import { ChatHeader } from './chat-header';
@@ -102,6 +104,10 @@ export function ChatShell({
         <ShellAnnouncer />
         <GlobalShortcuts />
         <MessageLinkTarget />
+        {/* Its own boundary: in Web the query is read only on the client. */}
+        <Suspense fallback={null}>
+          <PanelLinkTarget />
+        </Suspense>
         <LeaveGuardDialog />
         <CancelledEdits />
         <AttentionNotifications />
@@ -322,7 +328,7 @@ function AdminRightWatch() {
 function NotFoundWatch() {
   const aui = useAui();
   const services = useShellServices();
-  const { status, feeds, panel } = services;
+  const { status, feeds, panel, currentUser } = services;
   const { mainRemoteId } = useMainViewState();
   useEffect(
     () =>
@@ -333,9 +339,10 @@ function NotFoundWatch() {
           [mainRemoteId, besideTabOf(panel.getState())?.threadId].filter(
             (id) => id !== undefined,
           ),
+        isAssistant: currentUser.isAssistant,
         refreshProjects: () => void services.projects.refresh(),
       }),
-    [status, feeds, panel, services, mainRemoteId],
+    [status, feeds, panel, currentUser, services, mainRemoteId],
   );
   useEffect(() => {
     const reads = createCoalescedRunner(() => aui.threads.reload(), {

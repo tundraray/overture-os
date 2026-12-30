@@ -1,4 +1,5 @@
 import {
+  ActivityIcon,
   AppWindow,
   BookMarked,
   ChartColumn,
@@ -27,6 +28,7 @@ export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {
   files: FolderOpen,
   memory: BookMarked,
   run: FlaskConical,
+  activity: ActivityIcon,
   // The conversation's icon, as in a mention.
   beside: MENTION_KIND_ICON.conversation,
   agent: AGENT_ICON,

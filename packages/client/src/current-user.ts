@@ -13,6 +13,8 @@ export type CurrentUserState = { user: CurrentUser | null };
 export type CurrentUserStore = StoreApi<CurrentUserState> & {
   /** Reads `GET /api/auth/me` on the first call; later calls do nothing (one read per page load). */
   load: () => void;
+  /** Whether the conversation is the user's own with the assistant; waits for the user's read, a failed one answers no. */
+  isAssistant: (threadId: string) => Promise<boolean>;
   /**
    * The API answered 403 `ADMIN_REQUIRED`: the read user loses `isAdmin`. Idempotent, because several
    * requests in flight may get the 403 at once.
@@ -24,6 +26,8 @@ export type CurrentUserStore = StoreApi<CurrentUserState> & {
   setNotificationLevel: (level: NotificationLevel) => void;
   /** The API saved the user's own theme; null — as in the organisation (theming KD-1). */
   setTheme: (theme: ThemeId | null) => void;
+  /** The API saved the assistant's name; null — the default one. */
+  setAssistantName: (name: string | null) => void;
   /** The API saved the organisation's theme (theming Flow 4). */
   setOrganizationTheme: (organizationTheme: ThemeId) => void;
   /** The user opened "What's new" up to this entry: the dot goes out at once, before the API answers (KD-3). */
@@ -44,19 +48,22 @@ export function createCurrentUserStore({
   logger,
 }: CurrentUserDeps): CurrentUserStore {
   const state = createStore<CurrentUserState>()(() => ({ user: null }));
-  let requested = false;
+  let reading: Promise<void> | undefined;
+
+  // A 401 has already sent the tab to /login through the unauthorized handler; any other failure
+  // leaves the block in its skeleton until the next page load.
+  const load = (): Promise<void> =>
+    (reading ??= read().then(
+      (user) => state.setState({ user }),
+      (error: unknown) =>
+        logger.warn('current user read failed', describeApiError(error)),
+    ));
 
   return Object.assign(state, {
-    load: (): void => {
-      if (requested) return;
-      requested = true;
-      // A 401 has already sent the tab to /login through the unauthorized handler; any other failure
-      // leaves the block in its skeleton until the next page load.
-      read().then(
-        (user) => state.setState({ user }),
-        (error: unknown) =>
-          logger.warn('current user read failed', describeApiError(error)),
-      );
+    load: (): void => void load(),
+    isAssistant: async (threadId: string): Promise<boolean> => {
+      if (state.getState().user === null) await load();
+      return state.getState().user?.assistant.threadId === threadId;
     },
     revokeAdmin: (): void => {
       const { user } = state.getState();
@@ -77,6 +84,13 @@ export function createCurrentUserStore({
       const { user } = state.getState();
       if (user === null) return;
       state.setState({ user: { ...user, theme } });
+    },
+    setAssistantName: (name: string | null): void => {
+      const { user } = state.getState();
+      if (user === null) return;
+      state.setState({
+        user: { ...user, assistant: { ...user.assistant, name } },
+      });
     },
     setOrganizationTheme: (organizationTheme: ThemeId): void => {
       const { user } = state.getState();

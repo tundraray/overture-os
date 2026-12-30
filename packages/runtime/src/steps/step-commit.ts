@@ -344,10 +344,11 @@ export class StepCommitter {
       }
 
       if (
-        question !== undefined ||
-        children.some((child) => child.awaitedStep !== null)
+        result.outcome === 'wait' &&
+        (question !== undefined ||
+          children.some((child) => child.awaitedStep !== null))
       ) {
-        // KD-2, KD-3: the wake-up rule decides which `child_finished` wakes the task — of an
+        // The wake-up rule decides which `child_finished` wakes the task — of an
         // awaited child or of the question; messages pending now or arriving meanwhile come with
         // the wake-up to the next step.
         const row = await writeHeld(tasks, task, {
@@ -481,10 +482,12 @@ export class StepCommitter {
       state.children.push(row);
       return row.taskId;
     };
-    /** KD-3: only with `wait`, one per commit, the payload within `INBOX_PAYLOAD_MAX_BYTES`. */
+    /** Only with `wait` or `continue`, one per commit, the payload within `INBOX_PAYLOAD_MAX_BYTES`. */
     const checkQuestion = (question: Question): Question => {
-      if (outcome !== 'wait')
-        return invalid(`a question needs the outcome wait, not ${outcome}`);
+      if (outcome !== 'wait' && outcome !== 'continue')
+        return invalid(
+          `a question needs the outcome wait or continue, not ${outcome}`,
+        );
       if (asked) return invalid('a commit asks at most one question');
       const kind = (question as Partial<Question> | null | undefined)?.kind;
       if (typeof kind !== 'string' || kind.length === 0)
@@ -501,7 +504,7 @@ export class StepCommitter {
     const insertQuestion = async (question: Question): Promise<string> => {
       const input = checkQuestion(question);
       asked = true;
-      // Awaited as a child: the `step_no` this commit writes to the parent.
+      // The `step_no` this commit writes to the parent; with `continue` the parent is queued, not held.
       const row = await tasks.insertQuestion(task, input, task.stepNo + 1);
       state.question = { questionId: row.taskId, kind: input.kind };
       return row.taskId;

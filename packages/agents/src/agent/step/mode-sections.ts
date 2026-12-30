@@ -27,7 +27,7 @@ const PLAN_TEXT = [
 ].join('\n');
 
 const ACCESS_TEXT: Record<ScheduleAccess, string> = {
-  read: `The schedule may only read: a call that changes something on a server or in the library is refused, and ${RUN_CODE_TOOL} runs only with class \`read\`. Finish without such calls and describe in your answer the change you would have made.`,
+  read: `The schedule may only read: a call that changes something on a server or in the library is refused, and ${RUN_CODE_TOOL} runs only with class \`read\`. Finish without such calls and describe in your answer the change you would have made. Your own records are not such a change: keep your task list, and your activities if you lead any, up to date as usual.`,
   full: 'The schedule has full access: calls that change something on a server or in the library run without a confirmation.',
 };
 

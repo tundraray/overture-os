@@ -23,6 +23,7 @@ import {
   type ChatStatus,
   type ChipRecord,
   type Confirmation,
+  type ConversationNews,
   type ConversationView,
   FileSummarySchema,
   type FileSummary,
@@ -331,6 +332,9 @@ export type AnswerRefusedPartData = {
   missingReport: string;
 };
 
+/** What a conversation the assistant follows told it, from the `notice` entry's `news`. */
+export type NewsPartData = ConversationNews & { createdAt: string };
+
 /** The queued row carries nothing: `liveTail` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
@@ -344,6 +348,7 @@ export type FeedPartData = {
   [FEED_PART.document]: DocumentPartData;
   [FEED_PART.event]: EventPartData;
   [FEED_PART.answerRefused]: AnswerRefusedPartData;
+  [FEED_PART.news]: NewsPartData;
   [FEED_PART.testRunCard]: TestRunCardPartData;
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
@@ -515,6 +520,8 @@ export type FeedMessageMeta =
       kind: 'task';
       tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
+      /** The user's words, passed on by their assistant. */
+      fromAssistant?: true;
       /** The files of the message, in their order (conversation-files AC-09.1, DC-9), without its snapshots' (DC-5). */
       files: readonly FileSummary[];
       /** The pills of the message (composer-context MN-03). */
@@ -526,6 +533,8 @@ export type FeedMessageMeta =
       kind: 'user';
       tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
+      /** The user's words, passed on by their assistant. */
+      fromAssistant?: true;
       files: readonly FileSummary[];
       mentions: readonly MessageMention[];
       starred?: true;
@@ -1830,6 +1839,7 @@ function openingMessage(
       kind: entry.kind === 'task' ? 'task' : 'user',
       tools: atRoot ? entry.content.tools : [],
       schedule: atRoot ? entry.content.schedule : null,
+      ...(entry.content.fromAssistant && { fromAssistant: true }),
       ...mentionsAndTiles(entry.content, unavailable),
       ...starred,
     }),
@@ -1971,6 +1981,20 @@ function placeEntry(
       return endsTurn(entry) ? closeTurn(turn, feed) : turn;
     }
     case 'notice': {
+      const { news } = entry.content;
+      if (news !== undefined) {
+        // News starts a turn of the assistant, as a message of the user does.
+        closeTurn(turn, feed);
+        messages.push(
+          partsMessage(seqPartId(entry.seq), entry.createdAt, [
+            {
+              name: FEED_PART.news,
+              data: { ...news, createdAt: entry.createdAt },
+            },
+          ]),
+        );
+        return newTurn(entry.seq, entry.createdAt);
+      }
       const line = noticeLineOf(entry.content, entry.createdAt);
       if (line !== null) placeLine(turn, entry, line, messages);
       if (turn !== null && entry.content.goesOn === true) turn.goesOn = true;
@@ -2219,6 +2243,16 @@ export const isBusy = (view: FeedView | null): boolean => {
 };
 
 /**
+ * The feed's own agent waits for the user's answer to its card; the agents it started do not count. The assistant is
+ * idle meanwhile, and "Interrupt" closes the card.
+ */
+export const hasOwnOpenCard = (view: FeedView | null): boolean =>
+  view !== null &&
+  waitingDecisions(view).some(
+    (decision) => decision.agentId === feedAgentIdOf(view),
+  );
+
+/**
  * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
  * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
  * False for a sub-agent's chat.
@@ -2307,6 +2341,8 @@ export type TrayEntry = {
   text: string;
   /** The files of the user's message (conversation-files MC-6); 0 for any other entry. */
   files: number;
+  /** The user's words, passed on by their assistant. */
+  fromAssistant?: true;
 };
 
 export type Tray = {
@@ -2350,6 +2386,8 @@ export function trayEntries(
             source: p.source,
             text: p.text,
             files: p.source === 'user' ? p.files.length : 0,
+            ...(p.source === 'user' &&
+              p.fromAssistant && { fromAssistant: true }),
           },
     );
   return { entries: [...queued, ...local], blocked: awaitsDecision(view) };

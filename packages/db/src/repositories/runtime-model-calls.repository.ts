@@ -2,18 +2,21 @@ import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { runtimeModelCalls, runtimeTasks } from '../schema';
 
-export type NewRuntimeModelCallRow = Pick<
-  typeof runtimeModelCalls.$inferInsert,
-  | 'callId'
-  | 'ownerId'
-  | 'taskId'
-  | 'model'
-  | 'inputTokens'
-  | 'outputTokens'
-  | 'cacheReadTokens'
-  | 'cacheWriteTokens'
-  | 'costUsd'
-  | 'calledAt'
+export type NewRuntimeModelCallRow = Required<
+  Pick<
+    typeof runtimeModelCalls.$inferInsert,
+    | 'callId'
+    | 'ownerId'
+    | 'taskId'
+    | 'model'
+    | 'inputTokens'
+    | 'outputTokens'
+    | 'cacheReadTokens'
+    | 'cacheWriteTokens'
+    | 'costUsd'
+    | 'purpose'
+    | 'calledAt'
+  >
 >;
 
 /** A call of a task as a run's profile reads it; `inputTokens` already holds the cache tokens. */
@@ -26,6 +29,16 @@ export type ModelCallRow = Pick<
   | 'cacheWriteTokens'
   | 'costUsd'
 > & { readonly taskId: string };
+
+/** The calls a task made on one model for one purpose. */
+export interface TaskSpendRow {
+  readonly taskId: string;
+  readonly purpose: string;
+  readonly model: string;
+  readonly costUsd: number;
+  /** The calls that spent tokens at no price: the catalogue had none, so their cost is unknown. */
+  readonly unpriced: number;
+}
 
 /** Calls with `called_at` in `[from, to)`. */
 export interface CalledWindow {
@@ -130,6 +143,26 @@ export class RuntimeModelCallsRepository {
       from tree join ${runtimeModelCalls} on ${runtimeModelCalls.taskId} = tree.task_id
       group by tree.run_id`);
     return result.rows;
+  }
+
+  /** The calls of the given tasks by task, purpose and model. */
+  async sumByPurpose(taskIds: readonly string[]): Promise<TaskSpendRow[]> {
+    if (taskIds.length === 0) return [];
+    return this.db.client
+      .select({
+        taskId: sql<string>`${runtimeModelCalls.taskId}`,
+        purpose: runtimeModelCalls.purpose,
+        model: runtimeModelCalls.model,
+        costUsd: sql`sum(${runtimeModelCalls.costUsd})`.mapWith(Number),
+        unpriced: sql<number>`(count(*) filter (where ${runtimeModelCalls.costUsd} = 0 and ${runtimeModelCalls.inputTokens} + ${runtimeModelCalls.outputTokens} > 0))::int`,
+      })
+      .from(runtimeModelCalls)
+      .where(inArray(runtimeModelCalls.taskId, [...taskIds]))
+      .groupBy(
+        runtimeModelCalls.taskId,
+        runtimeModelCalls.purpose,
+        runtimeModelCalls.model,
+      );
   }
 
   /** Cost of the calls of the given tasks; none gives zero. */

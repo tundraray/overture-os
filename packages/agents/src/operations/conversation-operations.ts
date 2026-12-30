@@ -51,7 +51,7 @@ import {
   withNewReportDocuments,
 } from '../session/import-file';
 import {
-  rootDescription,
+  descriptionOf,
   type RootSession,
   Sessions,
   toRootSession,
@@ -646,7 +646,7 @@ export class ConversationOperations {
         run: started.run,
         prompt: task.text,
         installationId: null,
-        description: rootDescription(task.text),
+        description: descriptionOf(task.text),
         files: task.files,
         mentions: task.mentions,
         tools: task.tools,

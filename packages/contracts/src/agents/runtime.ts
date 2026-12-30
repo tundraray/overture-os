@@ -27,13 +27,21 @@ export const TaskEndStatusSchema = TaskStatusSchema.extract([
 ]);
 
 /**
- * Why a `waiting` task waits; null in every other status. `children`: the step's commit created
- * awaited children or asked a question, and the wake-up rule decides which `child_finished` wakes
- * the task (data-model/design-runtime.md, KD-2); `human`: a question task waits for its answer
- * (KD-3).
+ * Why a `waiting` task waits; null in every other status. `children`: the step ended with
+ * `wait` and its commit created awaited children or asked a question, and the wake-up rule decides
+ * which `child_finished` wakes the task (data-model/design-runtime.md, KD-2);
+ * `human`: a question task waits for its answer (KD-3).
  */
 export const WaitReasonSchema = z.enum(['messages', 'children', 'human']);
 export type WaitReason = z.infer<typeof WaitReasonSchema>;
+
+/** What a model call was spent on: a turn, a compaction of the history, a schedule's turn with either access level. */
+export const ModelCallPurposeSchema = z.enum([
+  'turn',
+  'compaction',
+  'schedule',
+]);
+export type ModelCallPurpose = z.infer<typeof ModelCallPurposeSchema>;
 
 /**
  * Payload of `child_finished` (data-model/design-runtime.md): the

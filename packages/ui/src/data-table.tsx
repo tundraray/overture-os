@@ -39,7 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from './table';
-import type { ResourceStatus } from './use-resource';
+import type { PagedResource, ResourceStatus } from './use-resource';
 import { focusShellTarget } from './focus';
 
 /** Matches `--duration-fast`, the collapse of a row that left. */
@@ -167,6 +167,23 @@ export function resourceTableState<T>(
   )
     return { status: 'loading' };
   return { status: 'ready', ...toReady(resource.data) };
+}
+
+/** "Show more" of a paged list while it has a next page; `loadFailedText` stands when that page failed. */
+export function resourceTableMore(
+  list: Pick<
+    PagedResource<unknown>,
+    'nextCursor' | 'loadMore' | 'loadingMore' | 'loadMoreError'
+  >,
+  loadFailedText: string,
+): DataTableMore | undefined {
+  return list.nextCursor === null
+    ? undefined
+    : {
+        onLoadMore: list.loadMore,
+        loading: list.loadingMore,
+        error: list.loadMoreError === undefined ? undefined : loadFailedText,
+      };
 }
 
 type DataTableProps = {

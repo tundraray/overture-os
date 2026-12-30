@@ -47,15 +47,19 @@ function deepContent(subagentServers: string[]): DeepAgentContent {
   };
 }
 
-/** The main chat on "all servers", as it is built in. */
-function addChat(library: LibraryDouble): void {
+/** A record that runs a kind of conversations, on these servers. */
+function addBuiltin(
+  library: LibraryDouble,
+  builtinKey: 'chat' | 'assistant',
+  servers: string[],
+): void {
   library.add({
     kind: 'agent',
-    name: 'chat',
+    name: builtinKey,
     ownerId: null,
     everyone: true,
-    builtinKey: 'chat',
-    content: agentContent(['*']),
+    builtinKey,
+    content: agentContent(servers),
   });
 }
 
@@ -98,6 +102,7 @@ function scheduleRow(
       updatedAt: NOW,
     },
     conversationTitle: null,
+    conversationType: null,
     conversationOpen: false,
   };
 }
@@ -135,6 +140,13 @@ describe('the active schedules that may use a server', () => {
       names: ['digest'],
     },
     {
+      label: 'no agent, into the assistant without the server: it runs it',
+      schedules: () => [
+        { ...scheduleRow('digest', null), conversationType: 'assistant' },
+      ],
+      names: [],
+    },
+    {
       label:
         'several, in the order of the list, without the agent of another server',
       schedules: (library) => [
@@ -164,7 +176,8 @@ describe('the active schedules that may use a server', () => {
     },
   ])('$label', async ({ schedules, names }) => {
     const library = createLibraryDouble();
-    addChat(library);
+    addBuiltin(library, 'chat', ['*']);
+    addBuiltin(library, 'assistant', ['wiki']);
     const rows = schedules(library);
     const serverSchedules = new ServerSchedules(
       { listOwned: async () => rows },

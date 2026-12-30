@@ -100,6 +100,15 @@ export class IdentityUsersRepository {
     return row;
   }
 
+  /** The user whose assistant conversation has this id; `undefined` — the id is issued to nobody. */
+  async assistantOwner(threadId: string): Promise<string | undefined> {
+    const [row] = await this.db.client
+      .select({ id: identityUsers.id })
+      .from(identityUsers)
+      .where(eq(identityUsers.assistantThreadId, threadId));
+    return row?.id;
+  }
+
   /** The user's personal instruction (agent-guidance KD-4); `undefined` for an unknown user. */
   async instructions(userId: string): Promise<string | undefined> {
     const [row] = await this.db.client
@@ -107,6 +116,20 @@ export class IdentityUsersRepository {
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
     return row?.instructions;
+  }
+
+  /** The name the user gave the assistant, `null` — the default one, and the language of it; `undefined` for an unknown user. */
+  async assistantNaming(
+    userId: string,
+  ): Promise<Pick<IdentityUserRow, 'assistantName' | 'language'> | undefined> {
+    const [row] = await this.db.client
+      .select({
+        assistantName: identityUsers.assistantName,
+        language: identityUsers.language,
+      })
+      .from(identityUsers)
+      .where(eq(identityUsers.id, userId));
+    return row;
   }
 
   /** What the turn context block of the user's steps shows (turn-context KD-1); `undefined` for an unknown one. */
@@ -256,6 +279,17 @@ export class IdentityUsersRepository {
     await this.db.client
       .update(identityUsers)
       .set({ instructions })
+      .where(eq(identityUsers.id, userId));
+  }
+
+  /** Records the name the user gave the assistant; null — the default one. */
+  async setAssistantName(
+    userId: string,
+    assistantName: string | null,
+  ): Promise<void> {
+    await this.db.client
+      .update(identityUsers)
+      .set({ assistantName })
       .where(eq(identityUsers.id, userId));
   }
 

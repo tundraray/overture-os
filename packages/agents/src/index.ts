@@ -14,13 +14,23 @@ export {
   type ToolAccess,
 } from './access-gate';
 export { reportOf } from './agent/step/deliver';
+export { turnZoneOf } from './agent/step/turn-context';
 export type { UserMessageEntry } from './session/history';
 export { attachedFiles } from './session/history-entries';
 export { ShownMessages } from './session/shown-messages';
+export {
+  isQuestion,
+  isScript,
+  ScriptTaskInputSchema,
+} from './session/task-tree';
 export { taskQuestion } from './start/brief';
 export type { AgentView } from './session/agent-view';
 export { inRootLaunchSet } from './start/chat-listing';
-export { type AgentsConfig, parseAgentsConfig } from './config';
+export {
+  type AgentsConfig,
+  assistantNameOf,
+  parseAgentsConfig,
+} from './config';
 export { AgentsModule } from './agents.module';
 export {
   type AppStoreAnswer,
@@ -55,6 +65,7 @@ export {
 } from './model/embeddings/embeddings';
 export { AgentsError, type StartRefusalDetail } from './errors';
 export {
+  connectCardOf,
   McpAccounts,
   type McpConnectBegin,
   type McpConnectReturn,
@@ -116,7 +127,11 @@ export type {
   CliTurns,
 } from './cli/cli-turns';
 export { ControlOperations } from './operations/control-operations';
-export { agentTask, asAgent } from './operations/operation-support';
+export {
+  agentTask,
+  asAgent,
+  QuestionInputSchema,
+} from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';
 export { compactionThreshold } from './agent/rules/compaction-rules';
 export {
@@ -171,7 +186,8 @@ export {
 } from './files/file-rules';
 export {
   type RootSession,
-  rootDescription,
+  descriptionOf,
+  startOfText,
   toRootSession,
 } from './session/sessions';
 export { ViewOperations } from './operations/view-operations';
@@ -206,3 +222,4 @@ export type {
 } from './tools/tool';
 export { skillScriptToolName } from './tools/script-tool-name';
 export { ToolRegistry } from './tools/tool-registry';
+export { actionArguments } from './tools/call-arguments';

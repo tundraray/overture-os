@@ -656,11 +656,14 @@ export async function createAgentsHarness(
     dbPoolMax: 8,
     ...options.runtimeConfig,
   };
-  const agentsConfig = parseAgentsConfig({
-    MCP_CALL_TIMEOUT_MS: '90000',
-    NODE_ENV: 'test',
-    ...options.variables,
-  });
+  const agentsConfig = {
+    ...parseAgentsConfig({
+      MCP_CALL_TIMEOUT_MS: '90000',
+      NODE_ENV: 'test',
+      ...options.variables,
+    }),
+    assistantNames: { en: 'Assistant', ru: 'Assistant' },
+  };
   const sink = memorySink();
   const auditEntries: AuditRecord[] = [];
   const logger = createLogger({

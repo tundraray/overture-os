@@ -17,7 +17,7 @@ import { signalConversation } from '../session/conversation-signal';
 
 export interface StoppedMessagesDeps extends Pick<
   BaseAgent,
-  'sessions' | 'messageRows' | 'tasks'
+  'sessions' | 'messageRows' | 'tasks' | 'scriptChanges'
 > {
   readonly history: Pick<BaseAgent['history'], 'append'>;
   readonly delayedRows: Pick<DelayedMessagesRepository, 'insert'>;

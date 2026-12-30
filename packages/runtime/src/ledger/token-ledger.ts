@@ -4,7 +4,7 @@ import { RuntimeModelCallsRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Clock } from '../clock';
 import { CLOCK, RUNTIME_LOGGER } from '../runtime.tokens';
-import type { ModelPrice } from '@overture-os/contracts';
+import type { ModelCallPurpose, ModelPrice } from '@overture-os/contracts';
 import { type CallUsage, callCostUsd } from './model-cost';
 import { monthWindowUtc } from './month';
 
@@ -19,6 +19,7 @@ export interface ModelCallRecord {
   /** The model's price that came with the access verdict for this call (ADR-0015). */
   price: ModelPrice;
   usage: CallUsage;
+  purpose: ModelCallPurpose;
 }
 
 export interface RecordedCall {
@@ -72,6 +73,7 @@ export class TokenLedger {
       cacheReadTokens: call.usage.cacheReadTokens,
       cacheWriteTokens: call.usage.cacheWriteTokens,
       costUsd,
+      purpose: call.purpose,
       calledAt: clock.now(),
     });
     logger.info('model call recorded', {
@@ -79,6 +81,7 @@ export class TokenLedger {
       ownerId: call.ownerId,
       taskId: call.taskId,
       model: call.model,
+      purpose: call.purpose,
       ...call.usage,
       costUsd,
     });
