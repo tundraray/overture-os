@@ -1086,9 +1086,7 @@ export function createFeedStore({
       });
     },
     chooseModel: async (choice: ModelChoice) => {
-      const threadId = source.kind === 'thread' ? source.threadId : null;
-      if (threadId === null)
-        throw new Error('chooseModel is a conversation command');
+      const threadId = threadOnly('chooseModel');
       await command('model', () => api.setThreadModel(threadId, choice), {
         model: choice.model,
         reasoning: choice.reasoning,
@@ -1096,9 +1094,7 @@ export function createFeedStore({
       await reads.request();
     },
     setStar: async (seq: number, starred: boolean) => {
-      if (source.kind !== 'thread')
-        throw new Error('setStar is a conversation command');
-      const { threadId } = source;
+      const threadId = threadOnly('setStar');
       await command(
         starred ? 'star' : 'unstar',
         () =>
@@ -1157,9 +1153,7 @@ export function createFeedStore({
       );
     },
     retry: async () => {
-      if (source.kind !== 'thread')
-        throw new Error('retry is a conversation command');
-      const { threadId } = source;
+      const threadId = threadOnly('retry');
       await command('retry', () => api.retryThread(threadId));
       await reads.request();
     },
@@ -1167,16 +1161,14 @@ export function createFeedStore({
       const threadId = threadOnly('compact');
       try {
         await command('compact', () => api.compactThread(threadId));
+        set({ compacting: true });
       } catch (error) {
         if (
           !isApiRequestError(error) ||
           error.code !== ThreadsErrorCodeSchema.enum.COMPACT_NOT_AVAILABLE
         )
           throw error;
-        await reads.request();
-        return;
       }
-      set({ compacting: true });
       await reads.request();
     },
     interrupt: async () => {
@@ -1196,10 +1188,8 @@ export function createFeedStore({
       await reads.request();
     },
     stop: async () => {
-      // A conversation stops its root, whose id is the conversation's (a training's "Stop", self-learning KD-3).
-      const agentId =
-        source.kind === 'thread' ? source.threadId : source.agentId;
-      await command('stop', () => api.stopAgent(agentId));
+      // A conversation stops its root, whose id is the conversation's (a training's "Stop").
+      await command('stop', () => api.stopAgent(conversationId));
       await reads.request();
     },
     stopScript: async (scriptId: string) => {

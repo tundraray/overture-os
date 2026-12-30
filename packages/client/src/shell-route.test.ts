@@ -1,4 +1,8 @@
-import { schedulePath, threadPath } from '@overture-os/contracts';
+import {
+  SCHEDULES_PATH,
+  schedulePath,
+  threadPath,
+} from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   adminMemoryPath,
@@ -8,7 +12,6 @@ import {
   adminRecordTabPath,
   memoryPath,
   parseShellRoute,
-  schedulesPath,
 } from './shell-route';
 import { recordPath } from './message-path';
 
@@ -125,7 +128,7 @@ describe('lib/shell-route', () => {
       kind: 'schedule',
       scheduleId: 'a/b',
     });
-    expect(parseShellRoute(schedulesPath())).toEqual({ kind: 'schedules' });
+    expect(parseShellRoute(SCHEDULES_PATH)).toEqual({ kind: 'schedules' });
   });
 
   const usersList = { kind: 'admin', section: 'users', page: { kind: 'list' } };

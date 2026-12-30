@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
 import { BellIcon } from 'lucide-react';
 import { useStore } from 'zustand';
-import { attentionTotal, notificationsPath } from '@overture-os/client';
+import { attentionTotal, NOTIFICATIONS_PATH } from '@overture-os/client';
 import { ShellLink } from '../../shell-link';
 import { useShellServices } from '../../lib/shell/shell-services';
 import type { TourStepName } from '../../lib/shell/tour-step';
@@ -44,7 +44,7 @@ export function NotificationBell({
       <TooltipTrigger
         render={
           <ShellLink
-            href={notificationsPath()}
+            href={NOTIFICATIONS_PATH}
             data-tour={'notifications' satisfies TourStepName}
           />
         }

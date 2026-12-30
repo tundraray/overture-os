@@ -22,7 +22,7 @@ import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import {
   adminRecordPath,
-  libraryPath,
+  LIBRARY_PATH,
   recordPath,
   libraryApi,
   systemLibraryApi,
@@ -152,7 +152,7 @@ function MemoryHeader({
       title={title}
       parents={[
         library
-          ? { title: t('screen.title'), href: libraryPath() }
+          ? { title: t('screen.title'), href: LIBRARY_PATH }
           : titles.parent('library'),
       ]}
       area={library ? undefined : titles.panel}

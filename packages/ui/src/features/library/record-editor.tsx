@@ -4,7 +4,7 @@ import {
   type EditorMode,
   adminLibraryTabPath,
   adminRecordPath,
-  libraryPath,
+  LIBRARY_PATH,
   recordPath,
   canUseInChat,
   libraryClientOf,
@@ -415,7 +415,7 @@ export function RecordEditor({
           system
             ? [titles.parent('library')]
             : [
-                { title: tLibrary('screen.title'), href: libraryPath() },
+                { title: tLibrary('screen.title'), href: LIBRARY_PATH },
                 // KD-8: "Library / {plugin} / {name}".
                 ...(plugin === null
                   ? []

@@ -49,7 +49,7 @@ import {
   type FormKind,
   type ModelNames,
   adminRecordPath,
-  libraryPath,
+  LIBRARY_PATH,
   newRecordPath,
   recordPath,
   canUseInChat,
@@ -255,7 +255,7 @@ function RecordView({ record }: { record: ShownRecord }) {
     <>
       <PageHeader
         title={name}
-        parents={[{ title: t('screen.title'), href: libraryPath() }]}
+        parents={[{ title: t('screen.title'), href: LIBRARY_PATH }]}
       >
         {usable && (
           <Button

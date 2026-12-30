@@ -1,56 +1,60 @@
+import type { ZodType } from 'zod';
 import { apiErrorFields } from './api-error';
-import {
-  fileUpload,
-  requestBody,
-  type ApiMethod,
-  type ApiRequestInput,
-  type EmptyRequest,
-  type JsonRequest,
-} from './chat-api';
 import { readFilePrefix } from './file-preview';
 import {
   AppFunctionFailedErrorSchema,
   AppToolRefusedErrorSchema,
+  FileSummarySchema,
   IdentityErrorCode,
   TrainingSkillUnavailableErrorSchema,
   type FileSummary,
   type FormViolation,
+  type HistoryQuery,
   type SkillUnavailableReason,
 } from '@overture-os/contracts';
 
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type ApiRequestInput<T> = {
+  path: string;
+  method?: ApiMethod;
+  body?: unknown;
+  /** Response schema; without it the body is not read (204 and other bodiless answers). */
+  schema?: ZodType<T>;
+};
+
+export type JsonRequest<T> = ApiRequestInput<T> & { schema: ZodType<T> };
+export type EmptyRequest = ApiRequestInput<never> & { schema?: undefined };
+export function requestBody(
+  body: unknown,
+): Pick<RequestInit, 'headers' | 'body'> {
+  if (body === undefined || body instanceof FormData) return { body };
+  return {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+export function fileUpload(file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return {
+    method: 'POST' as const,
+    path: '/api/files',
+    body,
+    schema: FileSummarySchema,
+  };
+}
+
+export function historyQuery({ beforeSeq, afterSeq }: HistoryQuery): string {
+  const params = new URLSearchParams();
+  if (beforeSeq !== undefined) params.set('beforeSeq', `${beforeSeq}`);
+  if (afterSeq !== undefined) params.set('afterSeq', `${afterSeq}`);
+  const query = params.toString();
+  return query === '' ? '' : `?${query}`;
+}
+
 export type ApiRequestErrorKind =
   'not_found' | 'invalid_response' | 'http' | 'network';
-
-type ApiRequestErrorInit = {
-  kind: ApiRequestErrorKind;
-  method: ApiMethod;
-  path: string;
-  status?: number;
-  /** `errorCode` of the API error body, when the body is an ApiError that carries one. */
-  code?: string;
-  /** `reason` of the API error body, when present. */
-  reason?: string;
-  /** `message` of the API error body; replaces the classification text when present. */
-  bodyMessage?: string;
-  /** `model` of the error body when it has one: the refused model of START_REFUSED or MODEL_DEFAULT_INVALID. */
-  model?: string | null;
-  /** The running test run of a 409 `TEST_RUN_RUNNING`: the id and title of the conversation it is in. */
-  testRun?: { id: string; title: string };
-  /** The size limit, in megabytes, of a 413 `FILE_TOO_LARGE` or `IMPORT_FILE_TOO_LARGE` and a 422 `EXPORT_TOO_LARGE`. */
-  limitMb?: number;
-  /** The file inside an export file that is over the limit, of a 413 `IMPORT_FILE_TOO_LARGE`. */
-  fileName?: string;
-  /** The violations by the id of a step or a field, of a 400 `answers_invalid` (chat-forms KD-2). */
-  violations?: FormViolation[];
-  /** The refused call `mcp__<server>__<tool>` of a 409 `MCP_APP_REFUSED`. */
-  tool?: string;
-  /** The script's message of a 422 `APP_FUNCTION_FAILED`, `null` when the reason carries none. */
-  text?: string | null;
-  /** The run's time limit in seconds of a 422 `APP_FUNCTION_FAILED`. */
-  timeoutSeconds?: number;
-  /** The skill that stopped an activation, of a 409 `TRAINING_SKILL_UNAVAILABLE`, and why. */
-  unavailableSkill?: { name: string; reason: SkillUnavailableReason };
-};
 
 export class ApiRequestError extends Error {
   readonly kind: ApiRequestErrorKind;
@@ -58,36 +62,37 @@ export class ApiRequestError extends Error {
   /** Request path without the query string. */
   readonly path: string;
   readonly status?: number;
+  /** `errorCode` of the API error body, when the body is an ApiError that carries one. */
   readonly code?: string;
+  /** `reason` of the API error body, when present. */
   readonly reason?: string;
+  /** `model` of the error body when it has one: the refused model of START_REFUSED or MODEL_DEFAULT_INVALID. */
   readonly model?: string | null;
+  /** The running test run of a 409 `TEST_RUN_RUNNING`: the id and title of the conversation it is in. */
   readonly testRun?: { id: string; title: string };
+  /** The size limit, in megabytes, of a 413 `FILE_TOO_LARGE` or `IMPORT_FILE_TOO_LARGE` and a 422 `EXPORT_TOO_LARGE`. */
   readonly limitMb?: number;
+  /** The file inside an export file that is over the limit, of a 413 `IMPORT_FILE_TOO_LARGE`. */
   readonly fileName?: string;
+  /** The violations by the id of a step or a field, of a 400 `answers_invalid`. */
   readonly violations?: FormViolation[];
+  /** The refused call `mcp__<server>__<tool>` of a 409 `MCP_APP_REFUSED`. */
   readonly tool?: string;
+  /** The script's message of a 422 `APP_FUNCTION_FAILED`, `null` when the reason carries none. */
   readonly text?: string | null;
+  /** The run's time limit in seconds of a 422 `APP_FUNCTION_FAILED`. */
   readonly timeoutSeconds?: number;
+  /** The skill that stopped an activation, of a 409 `TRAINING_SKILL_UNAVAILABLE`, and why. */
   readonly unavailableSkill?: { name: string; reason: SkillUnavailableReason };
 
   constructor({
     kind,
     method,
     path,
-    status,
-    code,
-    reason,
     bodyMessage,
-    model,
-    testRun,
-    limitMb,
-    fileName,
-    violations,
-    tool,
-    text,
-    timeoutSeconds,
-    unavailableSkill,
+    ...details
   }: ApiRequestErrorInit) {
+    const { status, code } = details;
     super(
       bodyMessage ??
         `API request failed: ${kind}${status === undefined ? '' : ` (${status})`}${code === undefined ? '' : ` ${code}`}`,
@@ -96,20 +101,14 @@ export class ApiRequestError extends Error {
     this.kind = kind;
     this.method = method;
     this.path = path;
-    this.status = status;
-    this.code = code;
-    this.reason = reason;
-    this.model = model;
-    this.testRun = testRun;
-    this.limitMb = limitMb;
-    this.fileName = fileName;
-    this.violations = violations;
-    this.tool = tool;
-    this.text = text;
-    this.timeoutSeconds = timeoutSeconds;
-    this.unavailableSkill = unavailableSkill;
+    Object.assign(this, details);
   }
 }
+
+/** The error's own fields; `bodyMessage`, the `message` of the API error body, replaces the classification text. */
+type ApiRequestErrorInit = Omit<ApiRequestError, keyof Error> & {
+  bodyMessage?: string;
+};
 
 export const isApiRequestError = (value: unknown): value is ApiRequestError =>
   value instanceof ApiRequestError;

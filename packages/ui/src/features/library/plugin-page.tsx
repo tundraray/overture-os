@@ -71,7 +71,7 @@ import {
   cliExecutorOfRecord,
   describeApiError,
   schedulesApi,
-  libraryPath,
+  LIBRARY_PATH,
   recordPath,
   libraryApi,
 } from '@overture-os/client';
@@ -246,7 +246,7 @@ export function PluginPage({
     <>
       <PageHeader
         title={name}
-        parents={[{ title: t('screen.title'), href: libraryPath() }]}
+        parents={[{ title: t('screen.title'), href: LIBRARY_PATH }]}
       >
         {plugin.canShare && !shipped && (
           <AudienceButton record={plugin} onSaved={reload} />

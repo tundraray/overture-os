@@ -5,6 +5,7 @@ import { HistoryIcon, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import {
+  SCHEDULES_PATH,
   SchedulesErrorCodeSchema,
   type ScheduleRunView,
   type ScheduleView,
@@ -14,7 +15,6 @@ import {
   describeApiError,
   isApiRequestError,
   schedulesApi,
-  schedulesPath,
   startTimer,
 } from '@overture-os/client';
 import { isNotFound } from '../../admin-errors';
@@ -261,7 +261,7 @@ function SchedulePage({
     }
     logger.info('schedules: deleted', fields());
     toast.success(t('notices.deleted'));
-    followUp(() => navigate(schedulesPath(), { replace: true }));
+    followUp(() => navigate(SCHEDULES_PATH, { replace: true }));
   }
 
   const editButton = (
@@ -274,7 +274,7 @@ function SchedulePage({
     <>
       <PageHeader
         title={schedule.name}
-        parents={[{ title: t('list.title'), href: schedulesPath() }]}
+        parents={[{ title: t('list.title'), href: SCHEDULES_PATH }]}
         badge={<ScheduleStateBadge state={schedule.state} />}
       >
         {editButton}

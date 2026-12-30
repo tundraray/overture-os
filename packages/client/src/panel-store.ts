@@ -103,22 +103,8 @@ export type PanelTab = z.infer<typeof TabSchema>;
 
 export type PanelTabKind = PanelTab['kind'];
 
-/** The views of the conversation: one tab each, a new open changes its params in place (AC-07.2, AC-07.3). */
-const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
-  'schema',
-  'outline',
-  'tasks',
-  'documents',
-  'files',
-  'memory',
-  'run',
-  'activity',
-  'beside',
-]);
-
 /** Two tabs match when their keys do: a view of the conversation by its kind, an item by its kind and params. */
 export function tabKey(tab: PanelTab): string {
-  if (CONVERSATION_VIEWS.has(tab.kind)) return tab.kind;
   switch (tab.kind) {
     case 'document':
       return `document:${tab.documentId}`;
@@ -436,16 +422,6 @@ export function createPanelStore({
     if (user === null || user.id === before.user?.id) return;
     const { place } = store.getState();
     if (!isNewChatTarget(place)) store.setState(opened(place));
-    try {
-      // Tabs once saved without the employee are readable by anyone in the browser.
-      for (const key of Object.keys(storage()))
-        if (key.startsWith(STORAGE_PREFIX) && key.split(':').length === 2)
-          storage().removeItem(key);
-    } catch (error) {
-      logger.warn('[shell] old panel tabs not removed', {
-        error: String(error),
-      });
-    }
   });
 
   return Object.assign(store, {

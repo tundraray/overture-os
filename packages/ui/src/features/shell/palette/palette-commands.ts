@@ -22,12 +22,11 @@ import {
   SquareStackIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
+import { ACCOUNT_PATH, SCHEDULES_PATH } from '@overture-os/contracts';
 import {
   ADMIN_SECTION_IDS,
   adminPath,
-  libraryPath,
-  schedulesPath,
+  LIBRARY_PATH,
   spacePath,
   trackerPath,
   type AdminSection,
@@ -130,11 +129,11 @@ export function goTargetPath(target: GoTarget): string {
     case 'tasks':
       return trackerPath();
     case 'library':
-      return libraryPath();
+      return LIBRARY_PATH;
     case 'space':
       return spacePath();
     case 'schedules':
-      return schedulesPath();
+      return SCHEDULES_PATH;
     case 'account':
       return ACCOUNT_PATH;
   }

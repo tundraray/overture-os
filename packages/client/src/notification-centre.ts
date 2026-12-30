@@ -7,12 +7,9 @@ import type {
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { describeApiError } from './api-request';
-import { createCoalescedRunner } from './coalesced-runner';
+import { createLiveReads } from './live-reads';
 import type { LiveStore } from './live-store';
 import type { ThreadsApiClient } from './threads-api-client';
-
-/** attention-push KD-4: the centre re-reads by live changes no more than once a second. */
-const REREAD_INTERVAL_MS = 1000;
 
 export type NotificationCentreState = {
   /** The first read: `loading` until it answers, `error` while none has succeeded. */
@@ -144,25 +141,13 @@ export function createNotificationCentreStore({
     }
   };
 
-  const runner = createCoalescedRunner(readLoaded, {
-    minIntervalMs: REREAD_INTERVAL_MS,
+  const reads = createLiveReads({
+    live,
+    kinds: ['state', 'summary', 'deleted'],
+    read: readLoaded,
   });
   const read = (): void => {
-    void runner.request();
-  };
-
-  const follow = (): (() => void) => {
-    const stopChanges = live.onChange(
-      { kinds: ['state', 'summary', 'deleted'] },
-      read,
-    );
-    const stopReady = live.onReady(read);
-    read();
-    return () => {
-      stopChanges();
-      stopReady();
-      runner.cancel();
-    };
+    void reads.request();
   };
 
   const loadMore = async (): Promise<void> => {
@@ -210,13 +195,13 @@ export function createNotificationCentreStore({
       store.setState({ marking: false });
       return false;
     }
-    await runner.request();
+    await reads.request();
     store.setState({ marking: false });
     return true;
   };
 
   return Object.assign(store, {
-    follow,
+    follow: reads.follow,
     refresh: read,
     loadMore,
     retry,

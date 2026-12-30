@@ -5,11 +5,11 @@ import {
   type FileSummary,
 } from '@overture-os/contracts';
 import { apiRequest, downloadFile, readFileBytes } from './api-request';
-import { createChatApi, fileContentUrl } from './chat-api';
+import { chatApi, fileContentUrl } from './chat-api';
 import { decodeFilePreview, TEXT_PREVIEW_BYTES } from './file-preview';
 import { threadExportPath, threadImport } from './thread-transfer';
 
-const { models, ...threadOperations } = createChatApi(apiRequest);
+const { models, ...threadOperations } = chatApi;
 export { models };
 
 /** The file's bytes, saved by the browser under the file's name; 404 `FILE_NOT_FOUND` when gone. */

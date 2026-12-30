@@ -3,7 +3,7 @@
 import {
   type EditorMode,
   type ModelNames,
-  libraryPath,
+  LIBRARY_PATH,
   memoryPath,
   recordPath,
   libraryClientOf,
@@ -137,7 +137,7 @@ export function DeepAgentCard({
           system
             ? [titles.parent('library')]
             : [
-                { title: t('screen.title'), href: libraryPath() },
+                { title: t('screen.title'), href: LIBRARY_PATH },
                 // KD-8: "Library / {plugin} / {name}".
                 ...(plugin === null
                   ? []

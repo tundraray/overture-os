@@ -192,18 +192,6 @@ const isSpaceRoute = (route: ShellRoute): boolean =>
   route.kind === 'file' ||
   route.kind === 'app';
 
-/** The only way the archive screen's path is built. */
-export const archivePath = (): string => ARCHIVE_PATH;
-
-/** The only way the notification centre's path is built. */
-export const notificationsPath = (): string => NOTIFICATIONS_PATH;
-
-/** The only way the project list path is built; a project's page is `projectPath`. */
-export const projectsPath = (): string => PROJECTS_PATH;
-
-/** The only way the library list path is built. */
-export const libraryPath = (): string => LIBRARY_PATH;
-
 /** The only way a user's memory page path of a deep agent is built. */
 export const memoryPath = (id: string): string =>
   `${recordPath(id)}${MEMORY_SUFFIX}`;
@@ -211,9 +199,6 @@ export const memoryPath = (id: string): string =>
 /** The only way a user's "new agent" or "new skill" path is built. */
 export const newRecordPath = (kind: FormKind): string =>
   `${NEW_PATH_PREFIX}${kind}`;
-
-/** The only way the schedules list path is built; a schedule's page is `schedulePath` of `@overture-os/contracts`. */
-export const schedulesPath = (): string => SCHEDULES_PATH;
 
 /**
  * The query parameter with the kinds of items "Space" shows; an item opened from the list carries it, so its header

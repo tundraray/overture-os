@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import type { CliClosedReason, CliExecutor } from '@overture-os/contracts';
-import { cliOf, libraryPath, recordPath } from '@overture-os/client';
+import { cliOf, LIBRARY_PATH, recordPath } from '@overture-os/client';
 import { LINK_CLASS } from '../../../markdown-classes';
 import { ShellLink } from '../../../shell-link';
 import { useShellServices } from '../../../lib/shell/shell-services';
@@ -49,7 +49,7 @@ function PluginLink({ executor }: { executor: CliExecutor }) {
   )?.id;
   return (
     <ShellLink
-      href={pluginId === undefined ? libraryPath() : recordPath(pluginId)}
+      href={pluginId === undefined ? LIBRARY_PATH : recordPath(pluginId)}
       className={LINK_CLASS}
     >
       {t('openInLibrary')}

@@ -17,7 +17,7 @@ import {
   onNotFound,
   projectApiPath,
   projectsApi,
-  projectsPath,
+  PROJECTS_PATH,
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
 import { isNotFound } from '../../admin-errors';
@@ -159,7 +159,7 @@ export function ProjectPageProvider({
           parents={
             name === undefined
               ? []
-              : [{ title: t('title'), href: projectsPath() }]
+              : [{ title: t('title'), href: PROJECTS_PATH }]
           }
           titleField={
             titleOnTab || nameField === undefined ? undefined : (

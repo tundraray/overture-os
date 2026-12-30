@@ -19,7 +19,6 @@ export * from './chat-failure-reason';
 export * from './tool-progress';
 export * from './library-api';
 export * from './audience-api';
-export * from './history-places';
 export * from './seen-marker';
 export * from './awaiting-count';
 export * from './notification-centre';

@@ -6,9 +6,9 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import {
-  archivePath,
+  ARCHIVE_PATH,
   parseShellRoute,
-  projectsPath,
+  PROJECTS_PATH,
 } from '@overture-os/client';
 import { USER_MENU_ATTRIBUTE } from '../../user-menu';
 import { useSidebar, Sidebar } from '../../sidebar';
@@ -161,7 +161,7 @@ export function AppSidebar() {
                     route.kind === 'projects' || route.kind === 'project'
                   }
                   render={
-                    <ShellLink href={projectsPath()} onClick={onScreenPick} />
+                    <ShellLink href={PROJECTS_PATH} onClick={onScreenPick} />
                   }
                 />
                 <SidebarNavigation
@@ -169,7 +169,7 @@ export function AppSidebar() {
                   label={t('archive')}
                   isActive={route.kind === 'archive'}
                   render={
-                    <ShellLink href={archivePath()} onClick={onScreenPick} />
+                    <ShellLink href={ARCHIVE_PATH} onClick={onScreenPick} />
                   }
                 />
               </>

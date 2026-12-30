@@ -1,5 +1,5 @@
 import { ACCOUNT_PATH, type CurrentUser } from '@overture-os/contracts';
-import { notificationsPath } from '@overture-os/client';
+import { NOTIFICATIONS_PATH } from '@overture-os/client';
 
 /** The key of an entry's title and text under `shell.whatsNew.entries` in both catalogues. */
 export type NewsEntryKey =
@@ -30,7 +30,7 @@ export const NEWS_ENTRIES: readonly NewsEntry[] = [
     id: 'notification-centre',
     date: '2026-12-06',
     key: 'notificationCentre',
-    href: notificationsPath(),
+    href: NOTIFICATIONS_PATH,
   },
   {
     id: 'personal-mcp-tokens',

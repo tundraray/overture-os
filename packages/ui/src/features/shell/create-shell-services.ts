@@ -16,7 +16,6 @@ import {
   type OpenEventSource,
   createTabRelay,
   type TabRelay,
-  describeApiError,
   threadsApiClient,
   type ThreadsApiClient,
   createNotificationCentreStore,
@@ -366,19 +365,8 @@ export function createShellServices({
     get awaitingCount() {
       awaitingCount ??= createAwaitingCountStore({
         api: apiClient,
-        subscribe: (read) => {
-          const stopChanges = live.onChange(
-            { kinds: ['state', 'deleted'] },
-            read,
-          );
-          const stopReady = live.onReady(read);
-          return () => {
-            stopChanges();
-            stopReady();
-          };
-        },
-        onError: (error) =>
-          logger.warn('awaiting count read failed', describeApiError(error)),
+        live,
+        logger,
       });
       return awaitingCount;
     },
