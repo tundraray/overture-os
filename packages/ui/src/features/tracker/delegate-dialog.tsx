@@ -11,9 +11,15 @@ import {
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
+import {
+  trackerApi,
+  describeApiError,
+  isApiRequestError,
+  startTimer,
+} from '@overture-os/client';
 import {
   LanguageSchema,
+  LibraryErrorCode,
   TRACKER_COMMENT_MAX_LENGTH,
   type ChipRecord,
   type TrackerTaskView,
@@ -35,8 +41,8 @@ import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { failedText } from '../../server-text';
 import { AgentField } from '../library/agent-field';
-import { describeTrackerError } from './tracker-errors';
 import { useConversationName } from '../../lib/shell/use-assistant';
 
 export type DelegateDialogProps = {
@@ -171,14 +177,15 @@ function DelegateForm({
         ...describeApiError(cause),
       });
       setSending(false);
-      const refusal = describeTrackerError(tErrors, cause, {
-        where: 'delegate',
-        agentName,
-      });
-      if (refusal.place === 'agent') {
-        setAgentError(refusal.text);
+      // The chosen agent is one the user no longer may start.
+      if (
+        agentName !== null &&
+        isApiRequestError(cause) &&
+        cause.code === LibraryErrorCode.RECORD_NOT_FOUND
+      ) {
+        setAgentError(tErrors('agentUnavailable', { name: agentName }));
         setErrorsShown((count) => count + 1);
-      } else setFormError(refusal.text);
+      } else setFormError(failedText(tErrors, 'delegate', cause));
     }
   }
 

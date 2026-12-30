@@ -64,62 +64,8 @@ export type ShareRecord = Pick<
 >;
 
 /**
- * plugins KD-6, deep-agents KD-9: `admin` — an administrator chooses roles (with "All users") and users;
- * `user` — the lead or owner without that right chooses only users, and the administrator's choice goes back
- * as it was read.
- */
-type ShareVariant = 'user' | 'admin';
-
-type ShareDialogProps = {
-  record: ShareRecord;
-  variant: ShareVariant;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** The audience is saved and the dialog has closed. */
-  onSaved: (saved: RecordDetail) => void;
-};
-
-/**
- * SH-01 (share-dialog.md; plugins UXRD Screen 8, deep-agents UXRD DA-13): who sees a plugin or one's own record — a
- * plugin's texts are MC-27, an own record's MC-28. The body mounts with the open dialog, so the roles are read on
- * every open (read-on-open). A save goes through `recordAction`, names the new circle in a toast and re-reads
- * `libraryIndex`; a refusal stays in the form with the choice as it was.
- */
-function ShareDialog({
-  record,
-  variant,
-  open,
-  onOpenChange,
-  onSaved,
-}: ShareDialogProps) {
-  const t = useTranslations('library');
-  const locale = LanguageSchema.parse(useLocale());
-  const done = (saved: RecordDetail): void => {
-    onOpenChange(false);
-    onSaved(saved);
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="wide" className={FULL_SCREEN_DIALOG}>
-        <DialogHeader>
-          <DialogTitle>
-            {t('share.title', { name: builtinName(record, locale) })}
-          </DialogTitle>
-        </DialogHeader>
-        <RecordAudienceForm
-          record={record}
-          admin={variant === 'admin'}
-          onDone={done}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/**
- * "Who can see it: …" (plugins MC-21, deep-agents MC-28) on a plugin's page and on one's own record (DA-13): it opens
- * SH-01 — an administrator in the administrator's variant, the lead or owner without that right in the user's.
- * `onSaved` gets the record as the save returned it.
+ * "Who can see it: …" on a plugin's page and on one's own record: it opens
+ * the share dialog. `onSaved` gets the record as the save returned it.
  */
 export function AudienceButton({
   record,
@@ -182,28 +128,45 @@ export function audienceButtonText(
 }
 
 /**
- * The share dialog opened by an action of its own (a row's "Share", a page's menu): an administrator gets the administrator's
- * variant, the owner without that right the user's.
+ * Who sees a plugin or one's own record. An administrator chooses roles (with "All users") and users; the lead or owner
+ * without that right chooses only users, and the administrator's choice goes back as it was read. The body mounts with
+ * the open dialog, so the roles are read on every open. A save goes through `recordAction`, names the new circle in a
+ * toast and re-reads `libraryIndex`; a refusal stays in the form with the choice as it was.
  */
 export function ShareRecordDialog({
   record,
   open,
   onOpenChange,
   onSaved,
-}: Omit<ShareDialogProps, 'variant'>) {
+}: {
+  record: ShareRecord;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The audience is saved and the dialog has closed. */
+  onSaved: (saved: RecordDetail) => void;
+}) {
+  const t = useTranslations('library');
+  const locale = LanguageSchema.parse(useLocale());
   const { currentUser } = useShellServices();
   const isAdmin = useStore(
     currentUser,
     (state) => state.user?.isAdmin === true,
   );
+  const done = (saved: RecordDetail): void => {
+    onOpenChange(false);
+    onSaved(saved);
+  };
   return (
-    <ShareDialog
-      record={record}
-      variant={isAdmin ? 'admin' : 'user'}
-      open={open}
-      onOpenChange={onOpenChange}
-      onSaved={onSaved}
-    />
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="wide" className={FULL_SCREEN_DIALOG}>
+        <DialogHeader>
+          <DialogTitle>
+            {t('share.title', { name: builtinName(record, locale) })}
+          </DialogTitle>
+        </DialogHeader>
+        <RecordAudienceForm record={record} admin={isAdmin} onDone={done} />
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -3,6 +3,7 @@ import {
   formatModel,
   isApiRequestError,
   type ApiRequestError,
+  type SendContext,
 } from '@overture-os/client';
 import {
   AppsErrorCodeSchema,
@@ -167,15 +168,6 @@ const MATERIAL_CODES: ReadonlySet<string | undefined> = new Set([
 /** The message was refused for a document or file it carries that the user can no longer open. */
 export const isMaterialClosed = (error: unknown): boolean =>
   isApiRequestError(error) && MATERIAL_CODES.has(error.code);
-
-/** What the sender knows of a refused message that the refusal does not say. */
-export type SendContext = {
-  /** `test_run` — a message for the trainer, refused as its start. */
-  where: 'message' | 'first_message' | 'test_run';
-  /** The kind and name of the only record chosen for the message; in a trainer's conversation, the trained agent's name. */
-  kind?: RecordKind;
-  name?: string;
-};
 
 /**
  * Why the server refused a message, for the line under the message field. `null` — no text of its own: the field shows

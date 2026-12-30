@@ -113,5 +113,3 @@ export const documentApi = {
       schema: EditableDocumentSchema,
     }),
 };
-
-export type DocumentApi = typeof documentApi;

@@ -32,8 +32,8 @@ import {
 } from '../../dialog';
 import { FormError } from '../../form-feedback';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { failedText } from '../../server-text';
 import type { LibraryTranslator } from '../../translators';
-import { copyFailed } from './library-errors';
 import { useRecordAction } from './record-action';
 import { useLeaveThenGo } from './use-in-chat';
 
@@ -209,7 +209,7 @@ export function useCopyRecord(): CopyRecord {
         recordId: record.id,
         ...describeApiError(cause),
       });
-      setError(copyFailed(t, cause));
+      setError(failedText(t, 'copy', cause));
       setPending(false);
       return;
     }
@@ -226,7 +226,7 @@ export function useCopyRecord(): CopyRecord {
       await run(next);
     } catch (cause) {
       // `recordAction` has logged the refusal.
-      setError(copyFailed(t, cause));
+      setError(failedText(t, 'copy', cause));
     } finally {
       setPending(false);
     }
@@ -240,7 +240,7 @@ export function useCopyRecord(): CopyRecord {
       await run(plan);
       setPlan(null);
     } catch (cause) {
-      setError(copyFailed(t, cause));
+      setError(failedText(t, 'copy', cause));
     } finally {
       setPending(false);
     }

@@ -41,7 +41,7 @@ import { isNotFound } from '../../admin-errors';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { ShellLink } from '../../shell-link';
 import { FeedEvent } from './feed-event';
-import { describeTrackerError } from './tracker-errors';
+import { failedText } from '../../server-text';
 import { TrackerStatusGlyph } from './tracker-status';
 import { useConversationName } from '../../lib/shell/use-assistant';
 
@@ -280,7 +280,7 @@ function CommentField({
         ...fields(),
         ...describeApiError(cause),
       });
-      setError(describeTrackerError(tErrors, cause, { where: 'comment' }).text);
+      setError(failedText(tErrors, 'send', cause));
       if (
         isNotFound(cause) ||
         (isApiRequestError(cause) &&

@@ -341,6 +341,52 @@ function replacementModel(
   return offered[0]?.value ?? null;
 }
 
+/** The name and the description of an agent or a skill; the ids are the editor's `id` with the field's name. */
+function NameAndDescription({
+  id,
+  values,
+  descriptionLabel,
+  descriptionHint,
+  errors,
+  onChange,
+}: {
+  id: string;
+  values: { name: string; description: string };
+  descriptionLabel: string;
+  descriptionHint: string;
+  errors: AgentFieldErrors;
+  onChange: (
+    next: { name?: string; description?: string },
+    field: 'name' | 'description',
+  ) => void;
+}) {
+  const t = useTranslations('library');
+  return (
+    <>
+      <TextField
+        id={`${id}-name`}
+        label={t('fields.name')}
+        value={values.name}
+        max={RECORD_NAME_MAX_LENGTH}
+        error={errors.name}
+        onChange={(name) => onChange({ name }, 'name')}
+      />
+      <TextField
+        id={`${id}-description`}
+        label={descriptionLabel}
+        hint={descriptionHint}
+        value={values.description}
+        max={RECORD_DESCRIPTION_MAX_LENGTH}
+        // An over-long description may be typed past the limit; the save refuses it with a reason.
+        enforceMax={false}
+        multiline
+        error={errors.description}
+        onChange={(description) => onChange({ description }, 'description')}
+      />
+    </>
+  );
+}
+
 export type AgentFieldsProps = {
   mode: EditorMode;
   /** The record being edited; `null` while new. It is left out of "Can start". */
@@ -390,27 +436,13 @@ export function AgentFields({
         choices={choices}
         onReplace={(model) => setContent({ model }, 'model')}
       />
-      <TextField
-        id={`${id}-name`}
-        label={t('fields.name')}
-        value={values.name}
-        max={RECORD_NAME_MAX_LENGTH}
-        error={errors.name}
-        onChange={(name) => onChange({ ...values, name }, 'name')}
-      />
-      <TextField
-        id={`${id}-description`}
-        label={t('fields.description')}
-        hint={t('agentFields.descriptionHint')}
-        value={values.description}
-        max={RECORD_DESCRIPTION_MAX_LENGTH}
-        // MC-8 names an over-long description, so it may be typed past the limit and is refused on save.
-        enforceMax={false}
-        multiline
-        error={errors.description}
-        onChange={(description) =>
-          onChange({ ...values, description }, 'description')
-        }
+      <NameAndDescription
+        id={id}
+        values={values}
+        descriptionLabel={t('fields.description')}
+        descriptionHint={t('agentFields.descriptionHint')}
+        errors={errors}
+        onChange={(next, field) => onChange({ ...values, ...next }, field)}
       />
       <TextField
         id={`${id}-prompt`}
@@ -514,26 +546,13 @@ export function SkillFields({
     onChange({ ...values, content: { ...values.content, ...next } }, field);
   return (
     <>
-      <TextField
-        id={`${id}-name`}
-        label={t('fields.name')}
-        value={values.name}
-        max={RECORD_NAME_MAX_LENGTH}
-        error={errors.name}
-        onChange={(name) => onChange({ ...values, name }, 'name')}
-      />
-      <TextField
-        id={`${id}-description`}
-        label={t('fields.whenToUse')}
-        hint={t('skillFields.whenToUseHint')}
-        value={values.description}
-        max={RECORD_DESCRIPTION_MAX_LENGTH}
-        enforceMax={false}
-        multiline
-        error={errors.description}
-        onChange={(description) =>
-          onChange({ ...values, description }, 'description')
-        }
+      <NameAndDescription
+        id={id}
+        values={values}
+        descriptionLabel={t('fields.whenToUse')}
+        descriptionHint={t('skillFields.whenToUseHint')}
+        errors={errors}
+        onChange={(next, field) => onChange({ ...values, ...next }, field)}
       />
       <OfferInChatField
         id={`${id}-offer`}

@@ -5,7 +5,6 @@ import {
   useId,
   useRef,
   useState,
-  type ComponentProps,
   type FormEvent,
   type ReactNode,
 } from 'react';
@@ -16,6 +15,7 @@ import {
   CHAT_MESSAGE_MAX_LENGTH,
   SCHEDULE_NAME_MAX_LENGTH,
   LanguageSchema,
+  SchedulesErrorCodeSchema,
   schedulePath,
   type ChipRecord,
   type ScheduleAccess,
@@ -25,6 +25,7 @@ import {
 } from '@overture-os/contracts';
 import {
   describeApiError,
+  isApiRequestError,
   startTimer,
   schedulesApi,
 } from '@overture-os/client';
@@ -41,6 +42,7 @@ import { Checkbox } from '../../checkbox';
 import { useAppPlatform, useLogger } from '../../app-platform';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { failedText } from '../../server-text';
 import { AdminRadioField, AdminTextField } from '../../admin-form';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
@@ -57,7 +59,6 @@ import {
 } from '../../schedule-rule-field';
 import { useChatAgents } from '../chat/thread/composer-actions';
 import { AgentField } from '../library/agent-field';
-import { describeSchedulesError } from './schedules-errors';
 import { useConversationName } from '../../lib/shell/use-assistant';
 
 /**
@@ -76,8 +77,6 @@ export type ScheduleDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The schedule as the server saved it; the dialog has closed by then. */
   onSaved: (schedule: ScheduleView) => void;
-  /** Where focus goes on close when the dialog opened from a menu item, which unmounts with its menu. */
-  finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
 };
 
 export function ScheduleDialog({
@@ -85,15 +84,11 @@ export function ScheduleDialog({
   open,
   onOpenChange,
   onSaved,
-  finalFocus,
 }: ScheduleDialogProps) {
   const t = useTranslations('schedules.dialog');
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        finalFocus={finalFocus}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-140"
-      >
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-140">
         <DialogHeader>
           <DialogTitle className="text-heading font-semibold">
             {t(mode.kind === 'edit' ? 'editTitle' : 'createTitle')}
@@ -310,16 +305,19 @@ export function ScheduleForm({
         showErrors({ rule: 'past' });
         return;
       }
-      const refusal = describeSchedulesError(tErrors, cause, {
-        where: 'dialog',
-        agentName,
-      });
-      if (refusal.place === 'agent') showErrors({ agent: refusal.text });
-      else if (refusal.place === 'target') {
+      const code = isApiRequestError(cause) ? cause.code : undefined;
+      // The chosen agent is one the user no longer may use.
+      if (
+        code === SchedulesErrorCodeSchema.enum.RECORD_NOT_FOUND &&
+        agentName !== null
+      )
+        showErrors({ agent: tErrors('agentUnavailable', { name: agentName }) });
+      // The reply conversation was deleted since the dialog opened.
+      else if (code === SchedulesErrorCodeSchema.enum.THREAD_NOT_FOUND) {
         setConversationGone(true);
         setValues((current) => ({ ...current, target: 'new_conversation' }));
-        showErrors({ target: refusal.text });
-      } else setFormError(refusal.text);
+        showErrors({ target: tErrors('schedules.conversationDeleted') });
+      } else setFormError(failedText(tErrors, 'save', cause));
     }
   }
 

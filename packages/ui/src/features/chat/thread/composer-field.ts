@@ -22,7 +22,8 @@ import { useShellServices } from '../../../lib/shell/shell-services';
 import { isFolderError, PlaceError } from '../cli/cli-place';
 import { PlaceFailure } from '../cli/place-failure';
 import { useFeedSelector } from '../feed/feed-context';
-import { describeLibraryError } from '../../library/library-errors';
+import { sendRefusalText } from '../../../send-refusal';
+import { runningLink } from '../../library/library-errors';
 
 /** Failures whose text went back to the field: a remounted composer does not paste it again. */
 const returnedFailures = new WeakSet<object>();
@@ -88,9 +89,9 @@ export const useSendFailure = (
       started: target === undefined || !isNewChatTarget(target),
     });
   }
-  // UXRD MC-27 when the library has no text for the cause.
+  // The general line when the cause has no text of its own.
   return (
-    describeLibraryError(t, failure.cause, failure.context)?.text ??
+    sendRefusalText(t, failure.cause, failure.context, runningLink) ??
     tChat('sendFailed')
   );
 };

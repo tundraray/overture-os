@@ -32,7 +32,7 @@ import type { AgentsTranslator } from '../../translators';
 import { runRecord } from '../chat/cards/launch-context';
 import { useLiveRecord } from '../library/record-label';
 import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
-import { describeLibraryError } from '../library/library-errors';
+import { startRefusal } from '../../send-refusal';
 import { useCli } from '../chat/cli/use-cli';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
@@ -130,8 +130,7 @@ function AgentControl({
       isApiRequestError(error) &&
       error.code === ThreadsErrorCodeSchema.enum.START_REFUSED
     ) {
-      const refused = describeLibraryError(t, error, {
-        where: 'restart',
+      const refused = startRefusal(t, error, {
         kind: record.kind,
         own: live?.mine === true,
       });

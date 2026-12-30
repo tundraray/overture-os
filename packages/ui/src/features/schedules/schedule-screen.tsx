@@ -40,6 +40,7 @@ import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
 import { formatRunTime } from '../../schedule-rule-field';
+import { failedText } from '../../server-text';
 import { ShellLink } from '../../shell-link';
 import { Skeleton } from '../../skeleton';
 import { StateBadge } from '../../state-badge';
@@ -58,7 +59,6 @@ import {
   useReloadAfterTerm,
   zoneLine,
 } from './schedule-parts';
-import { describeSchedulesError } from './schedules-errors';
 import { useConversationName } from '../../lib/shell/use-assistant';
 
 /** Rows of the settings skeleton (SH-05, Loading). */
@@ -183,10 +183,7 @@ function SchedulePage({
             action: { label: t('page.edit'), onClick: () => setEditing(true) },
           },
         );
-      else
-        toast.error(
-          describeSchedulesError(tErrors, cause, { where: 'action' }).text,
-        );
+      else toast.error(failedText(tErrors, 'action', cause));
     } finally {
       setBusy(null);
       onChanged();
@@ -312,9 +309,7 @@ function SchedulePage({
         confirmLabel={t('deleteDialog.confirm')}
         onConfirm={remove}
         renderError={(cause) => (
-          <FormError>
-            {describeSchedulesError(tErrors, cause, { where: 'action' }).text}
-          </FormError>
+          <FormError>{failedText(tErrors, 'action', cause)}</FormError>
         )}
       />
     </>

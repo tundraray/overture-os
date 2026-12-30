@@ -29,7 +29,7 @@ import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { useChatAgents } from '../chat/thread/composer-actions';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { useResource } from '../../use-resource';
-import { describeTrackerError } from './tracker-errors';
+import { failedText } from '../../server-text';
 import { DelegateDialog } from './delegate-dialog';
 import {
   currentEdit,
@@ -168,7 +168,7 @@ export function TaskBody({
         ...fields(),
         ...describeApiError(cause),
       });
-      toast.error(describeTrackerError(tErrors, cause, { where }).text);
+      toast.error(failedText(tErrors, where, cause));
       return false;
     } finally {
       onChanged();
@@ -356,9 +356,7 @@ export function TaskBody({
         confirmLabel={t('task.deleteConfirm')}
         onConfirm={remove}
         renderError={(cause) => (
-          <FormError>
-            {describeTrackerError(tErrors, cause, { where: 'delete' }).text}
-          </FormError>
+          <FormError>{failedText(tErrors, 'delete', cause)}</FormError>
         )}
       />
     </>

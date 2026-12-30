@@ -33,7 +33,7 @@
 //   - `parseShellRoute` table (lib/shell-route.test.ts): `/library`, `/library/<id>`, `/library/new/agent` before the id, the
 //     panel's `/admin/library`, `/shared`, `new/...`, `<id>`; a tab is an address (DC-6, AC-24.1 half "the tab survives a
 //     reload and «Back»").
-//   - `describeLibraryError` table (packages/ui, features/library/library-errors.test.ts): every row of the design's errors table -> place and text; unknown code ->
+//   - `describeLibraryError` table (packages/ui, features/library/library-errors.test.ts): the library's refusals -> place and text; unknown code ->
 //     «Couldn't save: {reason}».
 //   - the web rules table (packages/ui, features/library/record-rules.test.ts): «Use in chat» (AC-26.2, `missingRights` with a null subagent and a
 //     model), «changed after the run», «the note for the recipient», the one function comparing two agent definitions into field labels (MC-7).
