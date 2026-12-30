@@ -7,6 +7,7 @@ import {
   getTableColumns,
   ilike,
   inArray,
+  lte,
   notInArray,
   sql,
   type SQL,
@@ -36,9 +37,9 @@ export type TrackerTaskRow = typeof trackerTasks.$inferSelect;
 export type TrackerTaskLinkRow = typeof trackerTaskConversations.$inferSelect;
 export type TrackerTaskEventRow = typeof trackerTaskEvents.$inferSelect;
 
-export type NewTrackerTaskRow = Pick<
+export type NewTrackerTaskRow = Omit<
   typeof trackerTasks.$inferInsert,
-  'ownerId' | 'title' | 'description' | 'status' | 'parentId'
+  'id' | 'ledBy' | 'createdAt' | 'updatedAt'
 >;
 export type NewTrackerTaskLinkRow = Omit<
   typeof trackerTaskConversations.$inferInsert,
@@ -53,7 +54,23 @@ export type NewTrackerTaskEventRow = Omit<
 export type TrackerTaskChange = Partial<
   Pick<
     TrackerTaskRow,
-    'title' | 'description' | 'status' | 'priority' | 'dueDate' | 'labels'
+    | 'title'
+    | 'description'
+    | 'status'
+    | 'priority'
+    | 'dueDate'
+    | 'labels'
+    | 'instruction'
+    | 'agentId'
+    | 'rule'
+    | 'timeZone'
+    | 'ruleSetAt'
+    | 'endsOn'
+    | 'nextRunAt'
+    | 'paused'
+    | 'conversationId'
+    | 'newChatPerRun'
+    | 'access'
   >
 >;
 
@@ -123,8 +140,8 @@ const SORT_ORDER: Record<TrackerTaskSort, readonly SQL[]> = {
 
 /**
  * Drizzle queries of `tracker_tasks`, `tracker_task_conversations` and `tracker_task_events`. Every read and write of
- * a task is under its owner; a feed row is only inserted
- * (rule 3). The activities of the assistant in the same tables belong to `AssistantActivitiesRepository`.
+ * a task is under its owner; a feed row is only inserted. The activities of the assistant in the same tables belong to
+ * `AssistantActivitiesRepository`; only `listDue` and `hold` take both.
  */
 export class TrackerTasksRepository {
   constructor(private readonly db: Db) {}
@@ -251,7 +268,30 @@ export class TrackerTasksRepository {
     return row;
   }
 
-  /** Deletes the owner's task with its links and feed; false for another owner's or a missing one. */
+  /**
+   * Writes the row of a task or an activity without changing it and returns it fresh: the first write of a claim of a
+   * due term, so claims of one row go one after the other.
+   */
+  async hold(id: string): Promise<TrackerTaskRow | undefined> {
+    const [row] = await this.db.client
+      .update(trackerTasks)
+      .set({ id: sql`${trackerTasks.id}` })
+      .where(eq(trackerTasks.id, id))
+      .returning();
+    return row;
+  }
+
+  /** Tasks and activities of every owner whose term has come, earliest first. */
+  listDue(now: Date, limit: number): Promise<TrackerTaskRow[]> {
+    return this.db.client
+      .select()
+      .from(trackerTasks)
+      .where(lte(trackerTasks.nextRunAt, now))
+      .orderBy(asc(trackerTasks.nextRunAt), asc(trackerTasks.id))
+      .limit(limit);
+  }
+
+  /** Deletes the owner's task with its runs, links and feed; false for another owner's or a missing one. */
   async delete(id: string, ownerId: string): Promise<boolean> {
     const deleted = await this.db.client
       .delete(trackerTasks)

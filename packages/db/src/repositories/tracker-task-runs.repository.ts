@@ -1,0 +1,147 @@
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+
+import type { Db } from '../db';
+import {
+  conversations,
+  runtimeTasks,
+  trackerTaskRuns,
+  trackerTasks,
+} from '../schema';
+
+import { seesRootProject } from './project-visibility';
+
+export type TrackerTaskRunRow = typeof trackerTaskRuns.$inferSelect;
+
+export type NewTrackerTaskRunRow = Pick<
+  typeof trackerTaskRuns.$inferInsert,
+  'taskId' | 'conversationId' | 'opened' | 'refusal'
+>;
+
+/** A run with the title of its conversation and whether the task's owner may open it. */
+export type TrackerTaskRunListRow = {
+  readonly run: TrackerTaskRunRow;
+  /** Null for a refused run and for a conversation of a project the owner does not see. */
+  readonly conversationTitle: string | null;
+  /** The conversation is not deleted and its project does not hide it from the owner; false for a refused run. */
+  readonly conversationOpen: boolean;
+};
+
+const latest = alias(trackerTaskRuns, 'latest_run');
+
+/** Drizzle queries of `tracker_task_runs`: the runs of the user's tasks and of the assistant's activities. */
+export class TrackerTaskRunsRepository {
+  constructor(private readonly db: Db) {}
+
+  async insert(row: NewTrackerTaskRunRow): Promise<TrackerTaskRunRow> {
+    const [inserted] = await this.db.client
+      .insert(trackerTaskRuns)
+      .values(row)
+      .returning();
+    if (inserted === undefined)
+      throw new Error('tracker_task_runs insert returned no row');
+    return inserted;
+  }
+
+  /** A page of the runs of the owner's task after `after`, latest first; empty for another owner's task. */
+  page(query: {
+    readonly taskId: string;
+    readonly ownerId: string;
+    readonly limit: number;
+    readonly after?: { readonly createdAt: Date; readonly id: string };
+  }): Promise<TrackerTaskRunListRow[]> {
+    const { taskId, ownerId, limit, after } = query;
+    return this.runs()
+      .where(
+        and(
+          eq(trackerTaskRuns.taskId, taskId),
+          eq(trackerTasks.ownerId, ownerId),
+          after === undefined
+            ? undefined
+            : or(
+                lt(trackerTaskRuns.createdAt, after.createdAt),
+                and(
+                  eq(trackerTaskRuns.createdAt, after.createdAt),
+                  lt(trackerTaskRuns.id, after.id),
+                ),
+              ),
+        ),
+      )
+      .orderBy(desc(trackerTaskRuns.createdAt), desc(trackerTaskRuns.id))
+      .limit(limit);
+  }
+
+  /** The last run of each of the owner's tasks, a refused one too; a task without runs is absent. */
+  lastOf(
+    taskIds: readonly string[],
+    ownerId: string,
+  ): Promise<TrackerTaskRunListRow[]> {
+    if (taskIds.length === 0) return Promise.resolve([]);
+    return this.runs().where(
+      and(
+        inArray(trackerTaskRuns.taskId, [...taskIds]),
+        eq(trackerTasks.ownerId, ownerId),
+        eq(
+          trackerTaskRuns.id,
+          this.db.client
+            .select({ id: latest.id })
+            .from(latest)
+            .where(eq(latest.taskId, trackerTasks.id))
+            .orderBy(desc(latest.createdAt), desc(latest.id))
+            .limit(1),
+        ),
+      ),
+    );
+  }
+
+  /** The last run of each task that went to the conversation, only while it has no answer. */
+  unansweredIn(conversationId: string): Promise<TrackerTaskRunRow[]> {
+    const last = this.db.client
+      .selectDistinctOn([trackerTaskRuns.taskId])
+      .from(trackerTaskRuns)
+      .where(eq(trackerTaskRuns.conversationId, conversationId))
+      .orderBy(
+        trackerTaskRuns.taskId,
+        desc(trackerTaskRuns.createdAt),
+        desc(trackerTaskRuns.id),
+      )
+      .as('last_run');
+    return this.db.client.select().from(last).where(isNull(last.answerSeq));
+  }
+
+  /** Links the run to the message that answers it; a run that has an answer keeps it. */
+  async setAnswer(id: string, answerSeq: number): Promise<void> {
+    await this.db.client
+      .update(trackerTaskRuns)
+      .set({ answerSeq })
+      .where(
+        and(eq(trackerTaskRuns.id, id), isNull(trackerTaskRuns.answerSeq)),
+      );
+  }
+
+  private runs() {
+    return this.db.client
+      .select({
+        run: trackerTaskRuns,
+        conversationTitle: conversations.title,
+        conversationOpen: sql<boolean>`${runtimeTasks.taskId} is not null`,
+      })
+      .from(trackerTaskRuns)
+      .innerJoin(trackerTasks, eq(trackerTasks.id, trackerTaskRuns.taskId))
+      .leftJoin(
+        conversations,
+        and(
+          eq(conversations.id, trackerTaskRuns.conversationId),
+          seesRootProject(conversations.projectId, trackerTasks.ownerId),
+        ),
+      )
+      .leftJoin(
+        runtimeTasks,
+        and(
+          eq(runtimeTasks.taskId, conversations.id),
+          isNull(runtimeTasks.deletedAt),
+        ),
+      )
+      .$dynamic();
+  }
+}

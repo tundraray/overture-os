@@ -117,11 +117,12 @@ export * from './schedules';
 export * from './schedule-runs';
 
 // ---------------------------------------------------------------------------------------------
-// Task tracker: a user's tasks, their links with the
-// conversations their delegations opened and their feed; links and feed go with the task by cascade,
+// Task tracker: a user's tasks, their runs, their links with the
+// conversations their delegations opened and their feed; runs, links and feed go with the task by cascade,
 // the conversations stay.
 // ---------------------------------------------------------------------------------------------
 export * from './tracker-tasks';
+export * from './tracker-task-runs';
 export * from './tracker-task-conversations';
 export * from './tracker-task-events';
 
