@@ -23,7 +23,13 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { USER_MESSAGE_KINDS, files, messages, messageText } from '../schema';
+import {
+  USER_MESSAGE_KINDS,
+  conversations,
+  files,
+  messages,
+  messageText,
+} from '../schema';
 import { isHiddenSnapshot } from './project-visibility';
 
 /** One group of a run's ended calls (`runEntryCounts`). */
@@ -41,6 +47,21 @@ export interface MessageRow {
   readonly content: unknown;
   readonly createdAt: Date;
 }
+
+/** When a message of the user was written and on which computer; `null` — on none. */
+export interface SentFromRow {
+  readonly createdAt: Date;
+  readonly installationId: string | null;
+}
+
+/** The content of an entry without the computers the user's messages were written on and the calls went to. */
+const CONTENT_WITHOUT_COMPUTERS = sql`case
+    when ${inArray(messages.kind, USER_MESSAGE_KINDS)} then ${messages.content} || '{"installationId": null}'
+    when ${messages.kind} = 'action_call' then ${messages.content} #- '{call,installationId}'
+    when ${messages.kind} = 'model_answer' then jsonb_set(${messages.content}, '{toolCalls}', coalesce((
+      select jsonb_agg(call.value - 'installationId' order by call.ordinality)
+        from jsonb_array_elements(${messages.content} -> 'toolCalls') with ordinality as call), '[]'))
+    else ${messages.content} end`;
 
 /** An entry of the outline: a `task`, a `user_message` or a `model_answer`, with the names of its attachments. */
 export interface OutlineEntryRow {
@@ -108,8 +129,8 @@ export class MessagesRepository {
   }
 
   /**
-   * Copies the entries `fromSeq` … `throughSeq` of one session into another unchanged — the same numbers,
-   * kinds, content, calls and times; returns how many were copied.
+   * Copies the entries `fromSeq` … `throughSeq` of one session into another — the same numbers, kinds, content, calls
+   * and times, only without the user's computers; returns how many were copied.
    */
   async copy(
     fromId: string,
@@ -122,6 +143,7 @@ export class MessagesRepository {
         .select({
           ...getTableColumns(messages),
           conversationId: sql<string>`${toId}::uuid`.as('conversation_id'),
+          content: CONTENT_WITHOUT_COMPUTERS.as('content'),
         })
         .from(messages)
         .where(
@@ -291,6 +313,36 @@ export class MessagesRepository {
         and(eq(messages.conversationId, taskId), lte(messages.seq, throughSeq)),
       )
       .orderBy(asc(messages.seq));
+  }
+
+  /**
+   * The last message of the user to the session and to each one above it, up to the root, with the computer it was
+   * written on; a session he has not written to is absent. `until` — only what was written by then.
+   */
+  lastSentFrom(conversationId: string, until?: Date): Promise<SentFromRow[]> {
+    const chain = sql`(with recursive chain (id, parent_id) as (
+        select own.id, own.parent_id from ${conversations} own where own.id = ${conversationId}
+        union all
+        select above.id, above.parent_id
+          from ${conversations} above join chain on above.id = chain.parent_id
+      ) select id from chain)`;
+    return this.db.client
+      .selectDistinctOn([messages.conversationId], {
+        createdAt: messages.createdAt,
+        installationId: sql<
+          string | null
+        >`${messages.content} ->> 'installationId'`,
+      })
+      .from(messages)
+      .where(
+        and(
+          inArray(messages.conversationId, chain),
+          inArray(messages.kind, USER_MESSAGE_KINDS),
+          sql`${messages.content} ? 'installationId'`,
+          until === undefined ? undefined : lte(messages.createdAt, until),
+        ),
+      )
+      .orderBy(messages.conversationId, desc(messages.seq));
   }
 
   /** The session's last `limit` messages, `task` or `user_message` entries, newest first (read-marks KD-5). */

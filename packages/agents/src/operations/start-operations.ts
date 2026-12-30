@@ -4,7 +4,11 @@ import {
   CHAT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
-import { ConversationsRepository, Db } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  Db,
+  MessagesRepository,
+} from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -17,6 +21,7 @@ import {
 } from '../agents.tokens';
 import { AgentsError } from '../errors';
 import { AgentsProviders } from '../model/providers/provider-registry';
+import { latestComputer } from '../apps/call-address';
 import type { RecordLibrary } from '../start/record-library';
 import type { StartSource } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
@@ -81,6 +86,8 @@ export class StartOperations {
     private readonly tasks: Pick<TaskControl, 'create' | 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: ConversationsRepository,
+    @Inject(MessagesRepository)
+    private readonly messageRows: Pick<MessagesRepository, 'lastSentFrom'>,
     /** `resolveStart` asks it for the agent of a start or a restart; a restart reads the restarted version. */
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
@@ -116,6 +123,7 @@ export class StartOperations {
     files,
     mentions,
     screen,
+    installationId,
     title,
     trackerTask,
     choice,
@@ -137,6 +145,7 @@ export class StartOperations {
         run: started.run,
         prompt,
         description,
+        installationId,
         ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
         ...(tools === undefined ? {} : { tools }),
         ...(schedule === undefined ? {} : { schedule }),
@@ -203,6 +212,13 @@ export class StartOperations {
       run: started.run,
       description: session.description,
       prompt: assignment.text,
+      // The assignment is the same, so it stays with the computer the finished agent worked on.
+      installationId: latestComputer(
+        await this.messageRows.lastSentFrom(
+          agentId,
+          task.finishedAt ?? undefined,
+        ),
+      ),
       files: assignment.files,
       mentions: assignment.mentions,
       ...(assignment.context === null

@@ -127,6 +127,7 @@ const message = {
   files: [],
   mentions: [],
   context: null,
+  installationId: null,
 };
 const task = {
   seq: 1,
@@ -273,6 +274,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
         createdAt: AT,
         content: {
           ...message,
+          installationId: '9b2f6c1e-3d47-4a58-8e90-1f2a3b4c5d6e',
           schedule: { scheduleId: 's1', name: 'Daily', manual: false },
           tools: [AGENT_CHIP, { kind: 'plan' }],
         },
@@ -296,7 +298,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
     ]),
   );
 
-  it('drops the schedule mark, the plan mode, the subagent tasks, the reasoning parts and the order that names them', () => {
+  it('drops the schedule mark, the computer, the plan mode, the subagent tasks, the reasoning parts and the order that names them', () => {
     if (parsed.kind !== 'file')
       throw new Error('the fixture is not an export file');
     expect(

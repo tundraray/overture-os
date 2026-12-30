@@ -461,6 +461,7 @@ describe('the model call goes at the level of the turn, only on a model the cata
           files: [],
           mentions: [],
           context: null,
+          installationId: null,
         },
         revive: false,
         createdAt: new Date(0),

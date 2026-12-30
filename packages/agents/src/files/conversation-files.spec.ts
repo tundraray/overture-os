@@ -30,6 +30,7 @@ function message(files: FileSummary[]): NewHistoryEntry {
       files,
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
 }

@@ -239,11 +239,12 @@ export class AgentControlService {
     agentId: string,
     ownerId: string,
     { text, sendKey }: SendMessageRequest,
+    installationId: string | null,
   ): Promise<SendMessageResponse> {
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
       await this.agent(agentId, ownerId);
-      return this.control.send({ agentId, ownerId, text });
+      return this.control.send({ agentId, ownerId, text, installationId });
     });
     this.logger.info('agent send', {
       sendKey,

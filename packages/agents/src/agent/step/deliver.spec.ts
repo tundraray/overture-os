@@ -257,6 +257,7 @@ const sent = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
   revive: true,
   createdAt: new Date('2026-12-21T10:00:00.000Z'),
@@ -281,6 +282,7 @@ const userEntry = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 };
 

@@ -120,12 +120,13 @@ import { shownDelayed } from '../delayed/delayed-message';
 import { httpError } from '../../common/api-error';
 
 /**
- * A message as its sender composed it: the text, the tools, the files, the mentions' references and what he had open.
+ * A message as its sender composed it: the text, the tools, the files, the mentions' references, what he had open and
+ * the computer it was written on, `null` — the web, a schedule or an agent.
  */
 export type OutgoingMessage = Pick<
   SendThreadMessageRequest,
   'text' | 'tools' | 'files' | 'mentions' | 'screen'
->;
+> & { readonly installationId: string | null };
 
 /**
  * A message sent: its id (`null` — it started the conversation), whether it did, the title's state and the files the
@@ -399,6 +400,7 @@ export class ConversationsService {
     threadId: string,
     ownerId: string,
     { throughSeq, edit }: ForkRequest,
+    installationId: string | null,
   ): Promise<ThreadSummary> {
     await this.owned(threadId, ownerId);
     const tools = await this.resolvedTools(ownerId, edit?.tools);
@@ -420,6 +422,7 @@ export class ConversationsService {
               tools,
               mentions: edited.mentions,
               screen: edited.screen,
+              installationId,
               snapshotFiles: edited.files,
             },
           }
@@ -535,6 +538,7 @@ export class ConversationsService {
       projectId,
       ...message
     }: SendThreadMessageRequest,
+    installationId: string | null,
   ): Promise<SendMessageResponse> {
     const choice: ModelChoice | undefined =
       model === undefined
@@ -546,10 +550,15 @@ export class ConversationsService {
           };
     const sent = await this.db.transaction(async () =>
       (await this.sendKeys.claim(ownerId, sendKey))
-        ? this.sendWithoutKey(threadId, ownerId, message, {
-            ...(choice === undefined ? {} : { choice }),
-            ...(projectId === undefined ? {} : { projectId }),
-          })
+        ? this.sendWithoutKey(
+            threadId,
+            ownerId,
+            { ...message, installationId },
+            {
+              ...(choice === undefined ? {} : { choice }),
+              ...(projectId === undefined ? {} : { projectId }),
+            },
+          )
         : undefined,
     );
     this.logger.info('conversation send', {
@@ -590,7 +599,13 @@ export class ConversationsService {
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    { text, files: fileIds, tools: choices, ...referred }: OutgoingMessage,
+    {
+      text,
+      files: fileIds,
+      tools: choices,
+      installationId,
+      ...referred
+    }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
@@ -619,6 +634,7 @@ export class ConversationsService {
         // A task mention is a snapshot only: no tracker mark, no task link (AC-01.8).
         mentions: snapshots.mentions,
         screen: snapshots.screen,
+        installationId,
       },
       opening,
     );
@@ -699,6 +715,7 @@ export class ConversationsService {
       readonly files?: readonly FileSummary[];
       readonly mentions: readonly Mention[];
       readonly screen: MessageContext['screen'];
+      readonly installationId: string | null;
     },
     opening: {
       readonly title?: string;
@@ -1245,6 +1262,7 @@ export class ConversationsService {
       readonly files?: readonly FileSummary[];
       readonly mentions: readonly Mention[];
       readonly screen: MessageContext['screen'];
+      readonly installationId: string | null;
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;

@@ -42,6 +42,8 @@ export interface StartRequest {
   readonly mentions?: readonly Mention[];
   /** What the user had open when he sent the first message, checked by the caller; no context when absent. */
   readonly screen?: MessageContext['screen'];
+  /** The computer the first message was written on; `null` — the web or a schedule. */
+  readonly installationId: string | null;
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
@@ -70,6 +72,8 @@ export type ForkBoundary =
       readonly mentions: readonly Mention[];
       /** What the user had open when he sent the edit, checked by the caller. */
       readonly screen: MessageContext['screen'];
+      /** The computer the edit was made on; `null` — the web. */
+      readonly installationId: string | null;
       /** The files of the snapshots of the mentions and of the open document: they join the files the edit keeps. */
       readonly snapshotFiles: readonly FileSummary[];
     };
@@ -142,6 +146,8 @@ export interface SendRequest extends AgentRef {
   readonly mentions?: readonly Mention[];
   /** The conversation, its project and what the user had open, checked by the caller; none when absent. */
   readonly context?: MessageContext;
+  /** The computer the message was written on; `null` — the web or a schedule. */
+  readonly installationId: string | null;
 }
 
 export interface HistoryRequest extends AgentRef {

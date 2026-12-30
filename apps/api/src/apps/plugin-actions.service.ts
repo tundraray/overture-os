@@ -92,6 +92,7 @@ export class PluginActionsService {
     ownerId: string,
     threadId: string,
     { callId, plugin: key, action, args }: ActionCallBody,
+    installationId: string | null,
   ): Promise<ActionCallView> {
     const request = {
       agentId: await this.rootIdOf(ownerId, threadId),
@@ -105,7 +106,7 @@ export class PluginActionsService {
     );
     const target = plugin && targetOf(plugin, action);
     if (target === undefined) throw httpError('ACTION_NOT_FOUND');
-    if (!(await this.actions.press(request, target, args)))
+    if (!(await this.actions.press(request, target, args, installationId)))
       throw httpError('PLUGIN_OFF');
     return this.outcome(ownerId, request.agentId, callId);
   }

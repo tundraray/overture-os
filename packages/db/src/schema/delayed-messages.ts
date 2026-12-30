@@ -9,6 +9,11 @@ import { conversations } from './conversations';
 import { createdAt, externalJsonb, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
+/** A delayed message with the computer it was written on; `null` — the web. */
+export type StoredDelayedMessage = DelayedMessageContent & {
+  readonly installationId: string | null;
+};
+
 /**
  * A message a user delayed to a term (composer-context design-server.md, Data Model, KD-6): the conversation,
  * the term and the message as composed (`DelayedMessageContentSchema` of `@overture-os/contracts`, parsed by the
@@ -26,7 +31,7 @@ export const delayedMessages = app.table(
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
     sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
-    message: externalJsonb('message').$type<DelayedMessageContent>().notNull(),
+    message: externalJsonb('message').$type<StoredDelayedMessage>().notNull(),
     refusal: text('refusal'),
     createdAt: createdAt(),
   },

@@ -175,6 +175,7 @@ export class ControlOperations {
     files = [],
     mentions = [],
     context,
+    installationId,
   }: SendRequest): Promise<{ messageId: string }> {
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
@@ -196,6 +197,7 @@ export class ControlOperations {
           files,
           mentions,
           context: context ?? null,
+          installationId,
         },
         revive: true,
       }),

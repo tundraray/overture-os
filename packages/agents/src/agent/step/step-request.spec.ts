@@ -25,6 +25,7 @@ const WORDS: NewHistoryEntry = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 };
 

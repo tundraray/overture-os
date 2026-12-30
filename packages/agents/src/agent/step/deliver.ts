@@ -57,6 +57,8 @@ const MessagePayloadSchemas = {
     mentions: z.array(MentionSchema),
     /** What the user had open, carried into its entry as it is. */
     context: MessageContextSchema.nullable(),
+    /** The computer the message was written on, carried into its entry as it is. */
+    installationId: z.uuid().nullable(),
     resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
@@ -279,8 +281,15 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const [index, message] of messages.entries()) {
     if (message.kind === userMessage) {
-      const { text, tools, schedule, files, mentions, context } =
-        MessagePayloadSchemas.user_message.parse(message.payload);
+      const {
+        text,
+        tools,
+        schedule,
+        files,
+        mentions,
+        context,
+        installationId,
+      } = MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
         content: {
@@ -292,6 +301,7 @@ export async function entriesOf(
           files,
           mentions,
           context,
+          installationId,
         },
       });
     } else if (message.kind === agentMessage) {

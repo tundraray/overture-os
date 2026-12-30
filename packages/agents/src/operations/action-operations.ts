@@ -10,6 +10,7 @@ import {
 } from '@overture-os/contracts';
 import {
   Db,
+  MessagesRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
   ToolResultsRepository,
@@ -25,8 +26,10 @@ import {
   type ActionRefusal,
   checkAction,
   PLUGIN_OFF_REFUSAL,
+  unavailable,
 } from '../apps/action-check';
 import type { AppFunctionRunAnswer } from '../apps/app-functions';
+import { callAddress } from '../apps/call-address';
 import { PluginActionTools } from '../apps/plugin-action-tools';
 import { CallRecords } from '../session/call-records';
 import { signalConversation } from '../session/conversation-signal';
@@ -35,7 +38,7 @@ import type { ActionCall } from '../session/history-entries';
 import { messagePayload } from '../session/resume';
 import { toolRefusedEntry } from '../tools/call-check';
 import type { ToolRunResult } from '../tools/tool';
-import type { ActionTool } from '../tools/tool-registry';
+import { type ActionTool, isLocalAction } from '../tools/tool-registry';
 import type {
   AnswerToolCall,
   PressRequest,
@@ -54,6 +57,9 @@ export interface ActionTarget {
   readonly enabled: boolean;
   readonly action: PluginAction;
 }
+
+/** The call a press makes. */
+type PressedCall = ActionCall & { readonly args: Record<string, unknown> };
 
 /** What became of a press: in the queue, open, or closed with the whole value the action gave, if it gave one. */
 export type PressView =
@@ -113,6 +119,8 @@ export class ActionOperations {
     >,
     @Inject(ToolResultsRepository)
     private readonly resultRows: Pick<ToolResultsRepository, 'findForRun'>,
+    @Inject(MessagesRepository)
+    private readonly messageRows: Pick<MessagesRepository, 'lastSentFrom'>,
     @Inject(History) private readonly history: Pick<History, 'append'>,
     @Inject(CallRecords) private readonly callRecords: CallRecords,
     @Inject(PluginActionTools) private readonly actionTools: PluginActionTools,
@@ -154,12 +162,15 @@ export class ActionOperations {
 
   /**
    * Takes a press: a changing action is in the conversation's queue, a reading one has run when it resolves. `false` —
-   * the plugin is off, and nothing was done. A training takes no press: `AGENT_NOT_FOUND`.
+   * the plugin is off, and nothing was done. A training takes no press: `AGENT_NOT_FOUND`. `installationId` — the
+   * computer the press was made on, `null` — the web: a local action keeps it, and one pressed where it may not run is
+   * closed with the refusal at once.
    */
   async press(
     request: PressRequest,
     target: ActionTarget,
     args: Record<string, unknown>,
+    installationId: string | null,
   ): Promise<boolean> {
     const task = await agentTask(this.tasks, request.agentId, request.ownerId);
     if (task.type === TRAINER_TASK_TYPE) throw agentNotFound(request.agentId);
@@ -168,16 +179,28 @@ export class ActionOperations {
       return false;
     }
     const tool = toolOf(this.actionTools, target);
-    const call: ActionCall = {
+    const address = isLocalAction(tool)
+      ? callAddress({
+          kind: 'client',
+          installationId,
+          lastMessages: await this.messageRows.lastSentFrom(request.agentId),
+        })
+      : null;
+    const call: PressedCall = {
       callId: request.callId,
       tool: tool.name,
       server: null,
       args,
       action: tool.action.called,
+      ...(address?.kind === 'computer'
+        ? { installationId: address.installationId }
+        : {}),
     };
-    await (target.action.changes
+    const refusal =
+      address?.kind === 'none' ? unavailable(address.reason) : null;
+    await (target.action.changes && refusal === null
       ? this.enqueue(request, task, call)
-      : this.runOnce(request, target, call, args));
+      : this.runOnce(request, target, call, refusal));
     return true;
   }
 
@@ -225,17 +248,17 @@ export class ActionOperations {
     });
   }
 
-  /** Runs a reading press, or joins the run of the same one. */
+  /** Runs a reading press or closes a refused one, or joins the run of the same one. */
   private runOnce(
     request: PressRequest,
     target: ActionTarget,
-    call: ActionCall,
-    args: Record<string, unknown>,
+    call: PressedCall,
+    addressRefusal: ActionRefusal | null,
   ): Promise<void> {
     const key = runKey(request);
     const running = this.running.get(key);
     if (running !== undefined) return running;
-    const run = this.runNow(request, target, call, args).finally(() =>
+    const run = this.runNow(request, target, call, addressRefusal).finally(() =>
       this.running.delete(key),
     );
     this.running.set(key, run);
@@ -249,12 +272,17 @@ export class ActionOperations {
   private async runNow(
     request: PressRequest,
     target: ActionTarget,
-    call: ActionCall,
-    args: Record<string, unknown>,
+    call: PressedCall,
+    addressRefusal: ActionRefusal | null,
   ): Promise<void> {
     const { agentId, ownerId, callId } = request;
     const startedAt = new Date();
-    const refusal = await this.refusalOf(ownerId, target, args);
+    const refusal = await this.refusalOf(
+      ownerId,
+      target,
+      call.args,
+      addressRefusal,
+    );
     const execution: ToolRunResult =
       refusal !== null
         ? { kind: 'refused', reason: refusal.reason, text: refusal.text }
@@ -265,7 +293,7 @@ export class ActionOperations {
             ownerId,
             rootId: agentId,
             callId,
-            args,
+            args: call.args,
             signal: new AbortController().signal,
             pressed: true,
           });
@@ -315,14 +343,17 @@ export class ActionOperations {
     ownerId: string,
     target: ActionTarget,
     args: Record<string, unknown>,
+    addressRefusal: ActionRefusal | null = null,
   ): Promise<ActionRefusal | null> {
-    const verdict = checkAction({
-      tool: target.enabled ? toolOf(this.actionTools, target) : null,
-      projectOpen: true,
-      args,
-      source: { kind: 'button' },
-      consent: 'approved',
-    });
+    const verdict =
+      addressRefusal ??
+      checkAction({
+        tool: target.enabled ? toolOf(this.actionTools, target) : null,
+        projectOpen: true,
+        args,
+        source: { kind: 'button' },
+        consent: 'approved',
+      });
     if (verdict.kind !== 'refuse') return null;
     await this.refused(ownerId, target, verdict.reason);
     return verdict;

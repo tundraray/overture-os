@@ -338,7 +338,12 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<ThreadSummary> {
     const ownerId = req.user.id;
-    return this.conversations.fork(threadId, ownerId, body);
+    return this.conversations.fork(
+      threadId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((page: ThreadForksResponse) => ({ count: page.threads.length }))
@@ -406,7 +411,12 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    return this.conversations.send(threadId, ownerId, body);
+    return this.conversations.send(
+      threadId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 
   /** The model and reasoning level of the conversation's next turn (turn-context KD-2, Flow 1). */

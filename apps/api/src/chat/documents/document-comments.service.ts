@@ -144,6 +144,7 @@ export class DocumentCommentsService {
     documentId: string,
     commentId: string,
     language: Language,
+    installationId: string | null,
   ): Promise<DocumentComment> {
     const commented = await this.writable(viewerId, documentId, 'owner');
     const { item } = commented;
@@ -165,6 +166,7 @@ export class DocumentCommentsService {
               : personName(comment.authorName, comment.authorEmail),
           text,
         }),
+        installationId,
       });
       return this.shown(commented, comment.id);
     });

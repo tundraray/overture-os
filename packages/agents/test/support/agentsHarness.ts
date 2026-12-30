@@ -503,16 +503,29 @@ export interface HarnessAgents {
   readonly providers: AgentsProviders;
 }
 
+type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
+  Request,
+  'installationId'
+> &
+  Partial<Pick<Request, 'installationId'>>;
+
 /** The agent operations the tests call, over the four operation services. */
-export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
+export type HarnessSessions = Pick<StartOperations, 'restart'> &
   Pick<
     ControlOperations,
-    'send' | 'interrupt' | 'stop' | 'compact' | 'resolveConfirmation'
+    'interrupt' | 'stop' | 'compact' | 'resolveConfirmation'
   > &
   Pick<
     ViewOperations,
     'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
   > & {
+    /** The tests write from the web unless a request names a computer. */
+    readonly start: (
+      request: FromWeb<Parameters<StartOperations['start']>[0]>,
+    ) => ReturnType<StartOperations['start']>;
+    readonly send: (
+      request: FromWeb<Parameters<ControlOperations['send']>[0]>,
+    ) => ReturnType<ControlOperations['send']>;
     readonly confirmations: (
       rootId: string,
       ownerId: string,
@@ -723,9 +736,9 @@ export async function createAgentsHarness(
   const views = app.get(ViewOperations);
   const conversations = app.get(ConversationsRepository);
   const sessions: HarnessSessions = {
-    start: (request) => starts.start(request),
+    start: (request) => starts.start({ installationId: null, ...request }),
     restart: (request) => starts.restart(request),
-    send: (request) => control.send(request),
+    send: (request) => control.send({ installationId: null, ...request }),
     interrupt: (request) => control.interrupt(request),
     stop: (request) => control.stop(request),
     compact: (request) => control.compact(request),

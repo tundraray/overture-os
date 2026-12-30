@@ -117,6 +117,8 @@ export interface SessionStart {
   readonly mentions?: readonly Mention[];
   /** At a conversation's root, what the user had open when he sent the first message; no context when absent. */
   readonly screen?: MessageContext['screen'];
+  /** The computer the assignment came from, `null` — none; absent on an assignment an agent wrote. */
+  readonly installationId?: string | null;
   /** At a conversation's root, the project it belongs to for good; outside projects when absent. */
   readonly projectId?: string;
 }
@@ -353,6 +355,9 @@ export class Sessions {
                 threadId: taskId,
                 screen: start.screen,
               },
+        ...(start.installationId === undefined
+          ? {}
+          : { installationId: start.installationId }),
       },
       start.firstEntryAt,
     );

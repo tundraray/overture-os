@@ -5,10 +5,14 @@ import {
 } from '@overture-os/contracts';
 import { holdsNul } from '@overture-os/db';
 import { FileNameSchema } from '../files/file-rules';
-import { type ExportFile, ExportFileSchema, hasRepeats } from './export-file';
+import {
+  type ExportEntry,
+  ExportFileSchema,
+  type ExportFile,
+  hasRepeats,
+  withoutCallComputers,
+} from './export-file';
 import { filesWithoutOpenDocument } from './history-entries';
-
-type ExportEntry = ExportFile['entries'][number];
 
 /** Why a text is not an export file, for the log; the user gets one answer, IMPORT_INVALID. */
 export type ImportInvalidReason =
@@ -75,7 +79,7 @@ function exportFileOf(json: unknown) {
 
 /**
  * The entries as an import writes them (history-organisation KD-6): what ties them to the source's other rows or to
- * the source's model stays behind — the schedule mark, the plan mode and the context of a message, the subagent tasks of a
+ * the source's model stays behind — the computers of the source's owner, the schedule mark, the plan mode and the context of a message, the subagent tasks of a
  * delegated call (its children are not in the file, so an open one closes as interrupted like any other call) and
  * the reasoning parts of a model answer: without the source's signature a provider may refuse them on the next turn.
  * The order of the answer's parts names the reasoning, so it goes too.
@@ -83,7 +87,7 @@ function exportFileOf(json: unknown) {
 export function importedEntries(
   entries: readonly ExportEntry[],
 ): ExportEntry[] {
-  return entries.map((entry): ExportEntry => {
+  return entries.map(withoutCallComputers).map((entry): ExportEntry => {
     switch (entry.kind) {
       case 'task':
       case 'user_message':
@@ -95,6 +99,7 @@ export function importedEntries(
             schedule: null,
             files: filesWithoutOpenDocument(entry.content),
             context: null,
+            installationId: null,
           },
         };
       case 'tool_sent': {

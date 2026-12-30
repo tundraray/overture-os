@@ -83,6 +83,11 @@ const AnswerCallSchema = z.object({
   args: z.unknown(),
   /** The plugin and the title of the called action; absent for every other call. */
   action: CalledActionSchema.optional(),
+  /**
+   * The user's computer an action that runs there goes to, chosen when the call is made and never changed; absent
+   * without one and on every other call.
+   */
+  installationId: z.uuid().optional(),
 });
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
@@ -190,6 +195,11 @@ export const HistoryContentSchemas = {
     mentions: z.array(MentionSchema),
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
+    /**
+     * The computer the assignment came from: an installation of the desktop app, `null` — the web or a schedule. Absent
+     * from an assignment an agent wrote.
+     */
+    installationId: z.uuid().nullable().optional(),
   }),
   /**
    * A message of the user, with what he chose for it and the mark
@@ -208,6 +218,8 @@ export const HistoryContentSchemas = {
     mentions: z.array(MentionSchema),
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
+    /** The computer the message was written on: an installation of the desktop app, `null` — the web or a schedule. */
+    installationId: z.uuid().nullable(),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),

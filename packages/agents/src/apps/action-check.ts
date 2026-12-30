@@ -28,6 +28,7 @@ const {
   plugin_off: pluginOff,
   no_access: noAccess,
   desktop_required: desktopRequired,
+  other_desktop: otherDesktop,
   repeated_call: repeatedCall,
 } = ToolRefusalReasonSchema.enum;
 
@@ -41,6 +42,9 @@ const UNAVAILABLE_TEXTS = {
   [desktopRequired]:
     "This action runs on the user's computer and needs the desktop app, so it did not run. " +
     'Go on without it, or tell the user that the task needs the desktop app.',
+  [otherDesktop]:
+    'The user works in this conversation on another computer, so the action did not run. ' +
+    'Go on without it, or tell the user that the task needs that computer.',
 } as const;
 
 type UnavailableReason = keyof typeof UNAVAILABLE_TEXTS;
@@ -51,7 +55,7 @@ export interface ActionRefusal {
   readonly text: string;
 }
 
-function unavailable(reason: UnavailableReason): ActionRefusal {
+export function unavailable(reason: UnavailableReason): ActionRefusal {
   return { kind: 'refuse', reason, text: UNAVAILABLE_TEXTS[reason] };
 }
 

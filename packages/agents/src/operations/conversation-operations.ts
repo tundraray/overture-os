@@ -501,8 +501,13 @@ export class ConversationOperations {
           files: editedFiles,
           mentions: edit.mentions,
           screen: edit.screen,
+          installationId: edit.installationId,
         }
-      : { ...first.content, screen: first.content.context?.screen };
+      : {
+          ...first.content,
+          screen: first.content.context?.screen,
+          installationId: null,
+        };
     const { agentId } = await createAgent(this.creation, {
       task: {
         type: CHAT_TASK_TYPE,
@@ -512,6 +517,7 @@ export class ConversationOperations {
       start: {
         run: started.run,
         prompt: firstEntry.text,
+        installationId: firstEntry.installationId,
         files: firstEntry.files,
         mentions: firstEntry.mentions,
         ...(firstEntry.screen === undefined
@@ -568,6 +574,7 @@ export class ConversationOperations {
                 threadId: forkId,
                 screen: edit.screen,
               },
+              installationId: edit.installationId,
             },
             revive: true,
           });
@@ -638,6 +645,7 @@ export class ConversationOperations {
       start: {
         run: started.run,
         prompt: task.text,
+        installationId: null,
         description: rootDescription(task.text),
         files: task.files,
         mentions: task.mentions,

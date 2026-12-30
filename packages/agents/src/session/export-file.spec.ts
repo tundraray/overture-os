@@ -24,19 +24,23 @@ describe('filesExceedExportLimit measures the files in base64 against the export
   });
 });
 
-// The owner's instruction and memory in a platform message must not leave with the file, nor a message's context.
-it('exportedEntries leaves platform messages and the context of a message out and keeps the numbers of the others', () => {
+// The owner's instruction and memory in a platform message must not leave with the file, nor a message's context, nor the
+// computers he wrote on and his calls went to.
+it('exportedEntries leaves out platform messages, contexts and computers and keeps the numbers of the others', () => {
+  const installationId = '9b2f6c1e-3d47-4a58-8e90-1f2a3b4c5d6e';
   const createdAt = new Date('2026-12-01T10:00:00.000Z');
   const row = (seq: number, kind: HistoryEntryKind, content = {}) =>
     ({ seq, kind, content, createdAt }) as HistoryEntry;
   expect(
     exportedEntries([
-      row(1, 'task', { context: { now: 'x' } }),
+      row(1, 'task', { context: { now: 'x' }, installationId }),
       row(2, 'platform_message'),
-      row(3, 'model_answer'),
+      row(3, 'model_answer', { toolCalls: [{ callId: 'c1', installationId }] }),
+      row(4, 'action_call', { call: { callId: 'c2', installationId } }),
     ]).map(({ seq, kind, content }) => [seq, kind, content]),
   ).toEqual([
-    [1, 'task', { context: null }],
-    [3, 'model_answer', {}],
+    [1, 'task', { context: null, installationId: null }],
+    [3, 'model_answer', { toolCalls: [{ callId: 'c1' }] }],
+    [4, 'action_call', { call: { callId: 'c2' } }],
   ]);
 });

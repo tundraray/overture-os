@@ -275,6 +275,7 @@ describe('a conversation rests after a press', () => {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   };
   const called = { tool: 'plugin__notes__add_note', server: null, args: {} };
   const event = (
@@ -439,6 +440,7 @@ describe('the answer goes on from a cut-off one', () => {
       files: [],
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
   it.each<[string, HistoryEntry[], boolean]>([

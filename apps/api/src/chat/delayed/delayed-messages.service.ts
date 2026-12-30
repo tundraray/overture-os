@@ -7,7 +7,6 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type DelayedMessage,
-  DelayedMessageContentSchema,
   type SendRefusal,
   type DelayMessageRequest,
   type SendDelayedResponse,
@@ -32,7 +31,12 @@ import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
-import { claimSends, type ClaimSource, shownDelayed } from './delayed-message';
+import {
+  claimSends,
+  type ClaimSource,
+  shownDelayed,
+  StoredDelayedMessageSchema,
+} from './delayed-message';
 import { httpError } from '../../common/api-error';
 
 /** The owner and conversation a «send now» names: a row of another is as absent as a missing one. */
@@ -85,12 +89,13 @@ export class DelayedMessagesService implements OnModuleInit {
    * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
    * conversation is the owner's (404 `THREAD_NOT_FOUND`), the files and tools are checked as a send checks them. The
    * row keeps the mentions' references and the open document or file without snapshots: the send at the term checks
-   * them and takes the snapshots.
+   * them and takes the snapshots. It keeps the computer it was written on too, whoever sends it later.
    */
   async create(
     threadId: string,
     ownerId: string,
     { sendAt, text, files, tools, mentions = [], screen }: DelayMessageRequest,
+    installationId: string | null,
   ): Promise<DelayedMessage> {
     const term = new Date(sendAt);
     if (term.getTime() <= this.clock.now().getTime())
@@ -111,6 +116,7 @@ export class DelayedMessagesService implements OnModuleInit {
           tools: parts.tools,
           mentions,
           screen: screen ?? null,
+          installationId,
         },
       });
       await this.signal(threadId, ownerId);
@@ -217,8 +223,8 @@ export class DelayedMessagesService implements OnModuleInit {
         });
         return undefined;
       }
-      const { text, files, tools, mentions, screen } =
-        DelayedMessageContentSchema.parse(held.message);
+      const { text, files, tools, mentions, screen, installationId } =
+        StoredDelayedMessageSchema.parse(held.message);
       const active = await this.identity.isActive(held.ownerId);
       const sent = active
         ? await inSavepoint(this.db, () =>
@@ -230,6 +236,7 @@ export class DelayedMessagesService implements OnModuleInit {
                 files: files.map((file) => file.id),
                 tools: tools.map(toToolChoice),
                 mentions,
+                installationId,
                 ...(screen === null ? {} : { screen }),
               },
             ),

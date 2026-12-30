@@ -49,7 +49,12 @@ export class DelayedMessagesController {
     @Req() req: AuthedRequest,
   ): Promise<DelayedMessage> {
     const ownerId = req.user.id;
-    return this.delayed.create(threadId, ownerId, body);
+    return this.delayed.create(
+      threadId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((answer: SendDelayedResponse) => ({ refusal: answer.refusal }))

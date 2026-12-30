@@ -110,7 +110,7 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    return this.control.send(agentId, ownerId, body);
+    return this.control.send(agentId, ownerId, body, req.user.installationId);
   }
 
   /** A widget's request of an MCP App in the agent's conversation (chat-forms KD-5, KD-6). */

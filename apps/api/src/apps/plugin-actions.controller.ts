@@ -62,7 +62,12 @@ export class PluginActionsController {
     @Req() req: AuthedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ActionCallView> {
-    const view = await this.actions.press(req.user.id, threadId, body);
+    const view = await this.actions.press(
+      req.user.id,
+      threadId,
+      body,
+      req.user.installationId,
+    );
     res.status(view.result === null ? 202 : 200);
     return view;
   }

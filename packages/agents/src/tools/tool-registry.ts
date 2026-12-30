@@ -75,6 +75,11 @@ export function isAction(tool: SessionTool): tool is ActionTool {
   return !isMcp(tool) && tool.action !== undefined;
 }
 
+/** An action of a plugin that runs on the user's computer. */
+export function isLocalAction(tool: SessionTool): tool is ActionTool {
+  return isAction(tool) && tool.action.declared.executor === 'local';
+}
+
 /** A tool the model is told of only by its line in a list of tools to load, until a `load_tools` call opens it. */
 export function isDeferred(tool: SessionTool): boolean {
   return isMcp(tool) || tool.tool.deferred === true;

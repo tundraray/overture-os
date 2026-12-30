@@ -12,7 +12,7 @@ import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
-import { callTargetOf } from '../../tools/tool-registry';
+import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { stepEntries, type StepRequest } from './step-request';
 import {
@@ -320,6 +320,13 @@ export async function runModelStep(
     ...answerFields(request.list, result),
     overflowCleared: session.overflowed,
   };
+  const localNames = new Set(
+    request.tools.tools.filter(isLocalAction).map((tool) => tool.name),
+  );
+  const computer =
+    request.installationId === undefined
+      ? {}
+      : { installationId: request.installationId };
   const answerEntry: NewHistoryEntry = {
     kind: 'model_answer',
     content: {
@@ -331,6 +338,7 @@ export async function runModelStep(
         // is among them, so a call of it keeps its server and meets its own rule.
         ...callTargetOf(request.tools.tools, call.toolName),
         args: call.args,
+        ...(localNames.has(call.toolName) ? computer : {}),
       })),
       // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
       ...(result.reasoning.length === 0

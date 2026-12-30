@@ -134,11 +134,13 @@ export function toAgentTree(
   return nodesOf(parentId);
 }
 
-/** A message without its context, which only the agent reads. */
-function withoutContext<Content extends { readonly context: unknown }>({
-  context: _context,
-  ...shown
-}: Content) {
+/** A message without its context, which only the agent reads, and the computer it was written on, which no client learns. */
+function shownMessage<
+  Content extends {
+    readonly context: unknown;
+    readonly installationId?: string | null;
+  },
+>({ context: _context, installationId: _installationId, ...shown }: Content) {
   return shown;
 }
 
@@ -163,9 +165,9 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
         },
       };
     case 'task':
-      return { ...entry, createdAt, content: withoutContext(entry.content) };
+      return { ...entry, createdAt, content: shownMessage(entry.content) };
     case 'user_message':
-      return { ...entry, createdAt, content: withoutContext(entry.content) };
+      return { ...entry, createdAt, content: shownMessage(entry.content) };
     default:
       return { ...entry, createdAt };
   }
@@ -392,7 +394,7 @@ export function toPending(
       switch (message.kind) {
         case userMessage: {
           const payload = UserPayloadSchema.parse(message.payload);
-          return { ...base, source: 'user', ...withoutContext(payload) };
+          return { ...base, source: 'user', ...shownMessage(payload) };
         }
         case agentMessage:
           return {
