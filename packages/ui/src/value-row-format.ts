@@ -12,11 +12,11 @@ export type RowValueKey =
   | 'taskCard.chatAgent';
 
 /**
- * A value as a row shows it: plain text, compact JSON in the monospace style on its own line, or a word of
- * the page's language that `ValueRows` translates.
+ * A value as a row shows it: plain text, a path or a command in the monospace style, compact JSON in that style on its
+ * own line, or a word of the page's language that `ValueRows` translates.
  */
 export type RowValue =
-  | { kind: 'text' | 'json'; text: string }
+  | { kind: 'text' | 'code' | 'json'; text: string }
   | { kind: 'message'; key: RowValueKey };
 
 const EMPTY = '—';

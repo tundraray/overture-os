@@ -216,5 +216,29 @@
     "title": "Start the trainer",
     "args": { "description": "Task", "files": "Files" }
   },
-  "present": { "title": "Visual report", "args": {} }
+  "present": { "title": "Visual report", "args": {} },
+  "plugin__project_folder__find_files": {
+    "title": "Find files",
+    "args": { "pattern": "Path mask", "text": "Text to find" }
+  },
+  "plugin__project_folder__read_file": {
+    "title": "Read a file",
+    "args": { "path": "File" }
+  },
+  "plugin__project_folder__write_file": {
+    "title": "Write a file",
+    "args": { "path": "File", "replace": "Replaced text", "text": "New text" }
+  },
+  "plugin__project_folder__run_program": {
+    "title": "Run a program",
+    "args": { "command": "Command" }
+  },
+  "plugin__project_folder__add_file": {
+    "title": "Add a file to the chat",
+    "args": { "path": "File" }
+  },
+  "plugin__project_folder__list_changes": {
+    "title": "List of changes",
+    "args": {}
+  }
 }

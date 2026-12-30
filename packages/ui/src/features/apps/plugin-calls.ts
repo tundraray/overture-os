@@ -7,7 +7,6 @@ import {
   AppsErrorCodeSchema,
   ToolRefusalReasonSchema,
   type PluginActions,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import {
   appsApi,
@@ -17,7 +16,11 @@ import {
 } from '@overture-os/client';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { pluginName } from '../../plugin-action';
-import { actionReasonText } from '../../tool-reason';
+import {
+  actionReasonText,
+  missingProgram,
+  type ActionReason,
+} from '../../tool-reason';
 import type { OnQueued } from './call-log';
 import type { CallOutcome } from './call-outcome';
 
@@ -60,13 +63,13 @@ export function usePluginApp(
     if (plugin === null) return null;
     const { threadId } = plugin;
     const { key, appId, name, actions } = plugin.actions;
-    const reasonText = (reason: ToolRefusalReason | null): string =>
+    const reasonText = (reason: ActionReason): string =>
       actionReasonText(
         tErrors,
         reason,
         pluginName(common.builtinNames, { key, name }),
       );
-    const refusal = (reason: ToolRefusalReason | null): PluginCallError =>
+    const refusal = (reason: ActionReason): PluginCallError =>
       new PluginCallError(
         { kind: 'plugin_action', text: reasonText(reason) },
         true,
@@ -74,12 +77,15 @@ export function usePluginApp(
 
     /** The error of a press whose call did not succeed, as its button shows it. */
     const pressFailure = ({ result }: EndedPress): PluginCallError => {
-      const { outcome, refusalReason, text } = result.content;
+      const { outcome, refusalReason, refusalDetail, text } = result.content;
       switch (outcome) {
         case 'interrupted':
           return new PluginCallError({ kind: 'stopped' }, true);
         case 'refused':
-          return refusal(refusalReason);
+          return refusal({
+            reason: refusalReason,
+            program: missingProgram(refusalDetail),
+          });
         case 'rejected':
           return new PluginCallError(
             {
@@ -90,7 +96,7 @@ export function usePluginApp(
           );
         case 'unknown':
           return new PluginCallError(
-            { kind: 'plugin_action', text: tChat('unknownAction') },
+            { kind: 'plugin_action', text: tChat('localAction.unknown') },
             false,
           );
         default:
@@ -139,11 +145,13 @@ export function usePluginApp(
         } catch (error) {
           if (!isApiRequestError(error)) throw error;
           if (error.code === AppsErrorCodeSchema.enum.PLUGIN_OFF)
-            throw refusal('plugin_off');
+            throw refusal({ reason: 'plugin_off', program: undefined });
           if (error.code === AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE)
-            throw refusal(
-              ToolRefusalReasonSchema.safeParse(error.reason).data ?? null,
-            );
+            throw refusal({
+              reason:
+                ToolRefusalReasonSchema.safeParse(error.reason).data ?? null,
+              program: error.detail,
+            });
           throw error;
         }
       },
@@ -153,7 +161,10 @@ export function usePluginApp(
             (item) => item.name === action,
           )?.availability;
           if (availability?.available === false)
-            return reasonText(availability.reason);
+            return reasonText({
+              reason: availability.reason,
+              program: availability.detail,
+            });
           return threadId === null ? t('startChat') : null;
         },
       },

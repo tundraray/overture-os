@@ -449,7 +449,7 @@ export type ToolCallArtifact = {
   /** Copied into a fork: the item the call made stays with the source conversation (KD-9). */
   inherited?: true;
   refusalReason: ToolRefusalReason | null;
-  /** The refused model of a refusal by model (MC-16); absent or null otherwise. */
+  /** What the refusal names: the refused model or the missing program; absent or null otherwise. */
   refusalDetail?: ToolResult['refusalDetail'];
   /** What a code run's script printed; null for other tools and for a failed run. */
   output: string | null;
@@ -457,7 +457,7 @@ export type ToolCallArtifact = {
   recorded?: ToolResult['recorded'];
   /** The call's script still runs in the background; absent otherwise. */
   background?: true;
-  /** Why a code run ended `interrupted`; absent for any other call. */
+  /** Why a code run or a program on the user's computer was cut off; absent for any other call. */
   interruption?: ToolResult['interruption'];
   /** The record a record tool's call names (MC-23); absent or null for other tools and when the feed does not know it. */
   recordName?: string | null;

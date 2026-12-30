@@ -325,12 +325,20 @@
       "stopped": "The script was stopped",
       "restarted": "The server restarted and interrupted the script"
     },
+    "localAction": {
+      "stopped": "The program was stopped. Some changes may remain: check the folder.",
+      "timed_out": "The program was stopped: its run time ran out. The output up to that point is kept.",
+      "unknown": "The connection to the computer was lost. The action may have run: check the folder before you repeat it."
+    },
     "trigger": "{tool}: {outcome}, {time}",
     "unknownAction": "The action may have succeeded. Check the external system before trying again.",
     "authRequired": "Connect your {server} account in “<link>My access</link>”",
     "arguments": "Arguments",
     "result": "Result",
     "scriptOutput": "Script output",
+    "programOutput": "Program output",
+    "exitCode": "Exit code",
+    "incompleteList": "The list is incomplete",
     "savedScript": "agent script · {description}",
     "recordedLine": "Not executed, only recorded:",
     "connectUnattended": "No one to answer: this run goes on without you",

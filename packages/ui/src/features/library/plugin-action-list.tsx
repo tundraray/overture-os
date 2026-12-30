@@ -98,7 +98,10 @@ function ActionRow({
           <span className="min-w-0 break-words">
             {actionReasonText(
               tErrors,
-              availability.reason,
+              {
+                reason: availability.reason,
+                program: availability.detail,
+              },
               pluginName(common.builtinNames, plugin),
             )}
           </span>

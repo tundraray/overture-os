@@ -27,23 +27,34 @@ const MORE = 'more';
 
 const NO_TOOLS: readonly GrantedTool[] = [];
 
-const keyOf = ({ server, tool }: ToolPair): string =>
-  JSON.stringify([server, tool]);
+/** Tells a permission from the others: one action may be allowed for several commands. */
+export const grantKeyOf = ({ server, tool, command }: ToolPair): string =>
+  JSON.stringify([server, tool, command]);
 
-/** How a permission reads: its tool over its server, or a plugin's action over its plugin. */
+/** The names of a permission; `label` tells it in one phrase from another command of the same action. */
+type GrantNames = {
+  tool: string;
+  server: string;
+  command: string | undefined;
+  label: string;
+};
+
+/** How a permission reads: its tool over its server, or a plugin's action over its plugin and the allowed command. */
 function useGrantedNames() {
   const { tools, common } = useMessages();
-  return ({ server, tool, title }: GrantedTool) => {
+  return ({ server, tool, command, title }: GrantedTool): GrantNames => {
     const pluginKey = pluginKeyOf(server);
-    return pluginKey === null
-      ? { tool: title ?? tool, server }
-      : {
-          tool: pluginActionTitle(tools, { pluginKey, action: tool, title }),
-          server: pluginName(common.builtinNames, {
-            key: pluginKey,
-            name: pluginKey,
-          }),
-        };
+    const names =
+      pluginKey === null
+        ? { tool: title ?? tool, server }
+        : {
+            tool: pluginActionTitle(tools, { pluginKey, action: tool, title }),
+            server: pluginName(common.builtinNames, {
+              key: pluginKey,
+              name: pluginKey,
+            }),
+          };
+    return { ...names, command, label: rowName(names.tool, command ?? '') };
   };
 }
 
@@ -70,13 +81,13 @@ export function GrantedToolsView({
   const list = useFocusOfGoneRow(tools);
 
   // A row that left takes its state along: the same tool allowed again starts clean.
-  const shown = new Set(tools.map(keyOf));
+  const shown = new Set(tools.map(grantKeyOf));
   const kept = Object.entries(states).filter(([key]) => shown.has(key));
   if (kept.length < Object.keys(states).length)
     setStates(Object.fromEntries(kept));
 
   const revoke = async (granted: GrantedTool): Promise<void> => {
-    const key = keyOf(granted);
+    const key = grantKeyOf(granted);
     if (states[key] === 'busy') return;
     const setRow = (state: RowState): void =>
       setStates((all) => ({ ...all, [key]: state }));
@@ -89,12 +100,12 @@ export function GrantedToolsView({
       return;
     }
     setRow(undefined);
-    onRevoked(namesOf(granted).tool);
+    onRevoked(namesOf(granted).label);
   };
 
   const rowsOf = (granted: readonly GrantedTool[]) =>
     granted.map((tool) => {
-      const key = keyOf(tool);
+      const key = grantKeyOf(tool);
       return (
         <GrantedToolRow
           key={key}
@@ -132,15 +143,15 @@ export function GrantedToolsView({
   );
 }
 
-/** The permission's names (`useGrantedNames`), one over the other; «Revoke» on the right, a failure underneath. */
+/** The permission's names (`useGrantedNames`), one under the other; «Revoke» on the right, a failure underneath. */
 function GrantedToolRow({
   rowKey,
-  names: { tool, server },
+  names: { tool, server, command, label },
   state,
   onRevoke,
 }: {
   rowKey: string;
-  names: { tool: string; server: string };
+  names: GrantNames;
   state: RowState;
   onRevoke: () => void;
 }) {
@@ -152,7 +163,7 @@ function GrantedToolRow({
       className="relative flex min-w-0 flex-col ps-7"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="sr-only">{rowName(tool, server)}</span>
+        <span className="sr-only">{rowName(label, server)}</span>
         <span aria-hidden className="flex min-w-0 flex-1 flex-col">
           <span
             title={tool}
@@ -166,13 +177,21 @@ function GrantedToolRow({
           >
             {server}
           </span>
+          {command !== undefined && (
+            <span
+              title={command}
+              className="text-muted-foreground truncate font-mono text-mono"
+            >
+              {command}
+            </span>
+          )}
         </span>
         <ApprovalButton
           label={
             <>
               <span aria-hidden>{t('revoke')}</span>
               <span className="sr-only">
-                {t('revokeName', { tool, server })}
+                {t('revokeName', { tool: label, server })}
               </span>
             </>
           }
@@ -207,7 +226,7 @@ function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
 
   useLayoutEffect(() => {
     const before = order.current;
-    order.current = tools.map(keyOf);
+    order.current = tools.map(grantKeyOf);
     const held = focused.current;
     if (held === null || document.activeElement !== document.body) return;
     focused.current = null;

@@ -190,6 +190,26 @@ export function diffTextLines(
 }
 
 /**
+ * The change of a file by an action: its fragment and the text that takes its place, with no fragment for a new file.
+ * Texts too large to compare read as all removed and all added, so the user always sees what he agrees to.
+ */
+export function diffFileEdit(before: string, after: string): LineDiff {
+  const compared = diffTextLines(before, after);
+  if (compared !== undefined) return compared;
+  const removed = before === '' ? [] : before.split('\n');
+  const added = after === '' ? [] : after.split('\n');
+  return {
+    rows: [...wholeLines('removed', removed), ...wholeLines('added', added)],
+    added: added.length,
+    removed: removed.length,
+    places: 1,
+  };
+}
+
+const wholeLines = (kind: 'removed' | 'added', texts: string[]): DiffLine[] =>
+  texts.map((text) => ({ kind, text, place: 0, pieces: unmarked(text) }));
+
+/**
  * The opened text with the kept places applied (KD-6, Invariant 3): unchanged lines as they are, folded ones included,
  * a kept place its «+» lines, a dropped one its «−» lines. All kept — the second text; none — the first.
  */

@@ -1044,11 +1044,11 @@ export function createFeedStore({
         { delayedId },
       );
     },
-    revokeTool: async ({ server, tool }: ToolPair) => {
+    revokeTool: async ({ server, tool, command }: ToolPair) => {
       const threadId = threadOnly('revokeTool');
       await rereadCommand(
         'revoke tool',
-        () => api.revokeTool(threadId, { server, tool }),
+        () => api.revokeTool(threadId, { server, tool, command }),
         { server, tool },
       );
     },

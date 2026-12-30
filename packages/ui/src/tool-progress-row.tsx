@@ -1,5 +1,5 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { useFormatter, useMessages, useTranslations } from 'use-intl';
 import { PencilOffIcon } from 'lucide-react';
@@ -41,7 +41,16 @@ import {
   toolCallNaming,
   callTime,
 } from './tool-outcome';
+import { diffFileEdit } from './documents/line-diff';
+import { DiffSummary, FileEdit } from './documents/text-diff';
+import { FolderResultView } from './folder-result-view';
 import { hasMessage } from './has-message';
+import {
+  codeRow,
+  commandOf,
+  fileEditOf,
+  folderResultOf,
+} from './project-folder-call';
 import { pluginName } from './plugin-action';
 import { parsedResult, reasonLine, ReasonParagraph } from './tool-reason';
 
@@ -107,6 +116,15 @@ export function ToolProgressRow({
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
   const tFormats = useTranslations('formats');
+  const tDiff = useTranslations('common.textDiff');
+  const isAction = action !== null;
+  const edit = useMemo(() => {
+    const change = isAction ? fileEditOf(toolName, args) : null;
+    return change === null
+      ? null
+      : { path: change.path, diff: diffFileEdit(change.replace, change.text) };
+  }, [isAction, toolName, args]);
+  const command = isAction ? commandOf(toolName, args) : null;
 
   const outcome =
     procedure === undefined
@@ -191,12 +209,16 @@ export function ToolProgressRow({
           ),
       });
 
+  const folderResult =
+    isAction && (look.showsResult || outcome === 'tool_error')
+      ? folderResultOf(toolName, look.showsResult, result)
+      : null;
   const shownResult =
     runCode !== null && (result === undefined || result === '')
       ? NO_RUN_VALUE
       : result;
   const resultText =
-    look.showsResult && shownResult !== undefined
+    look.showsResult && folderResult === null && shownResult !== undefined
       ? typeof shownResult === 'string'
         ? shownResult
         : JSON.stringify(shownResult, null, 2)
@@ -239,6 +261,14 @@ export function ToolProgressRow({
                 : `${runCode.description}, ${outcomeText}`,
             time,
           }),
+          ...(edit === null
+            ? []
+            : [
+                tDiff('summary', {
+                  added: edit.diff.added,
+                  removed: edit.diff.removed,
+                }),
+              ]),
           ...(sourceCount === null ? [] : [sourceCount]),
         ].join(', ')}
         className={TIMELINE_ROW_CLASS}
@@ -278,6 +308,9 @@ export function ToolProgressRow({
             {detail}
           </span>
         ) : null}
+        {edit !== null && (
+          <DiffSummary added={edit.diff.added} removed={edit.diff.removed} />
+        )}
         {/* Below 768 px the outcome text and the time give their place to the tool's name: the outcome icon
             stays, and the row's accessible name keeps both. */}
         <span className="flex shrink-0 items-center gap-1 text-caption whitespace-nowrap max-md:hidden">
@@ -320,12 +353,16 @@ export function ToolProgressRow({
             label={tChat('tool.arguments')}
             rows={
               runCode?.rows ??
-              valueRows(
-                connectUrl === undefined
-                  ? args
-                  : { server: connectServer, url: connectUrl },
-                labels,
-              )
+              (edit !== null
+                ? [codeRow('path', edit.path, labels)]
+                : command !== null
+                  ? [codeRow('command', command, labels)]
+                  : valueRows(
+                      connectUrl === undefined
+                        ? args
+                        : { server: connectServer, url: connectUrl },
+                      labels,
+                    ))
             }
             script={runCode?.script}
             raw={argsText}
@@ -337,6 +374,15 @@ export function ToolProgressRow({
               {tChat(`tool.decision.${decision}`)}
             </p>
           )}
+          {edit !== null && (
+            <FileEdit
+              diff={edit.diff}
+              aria-label={edit.path}
+              tabIndex={0}
+              className="max-h-80 overflow-auto rounded-md"
+            />
+          )}
+          {folderResult !== null && <FolderResultView result={folderResult} />}
           {resultText !== null ? (
             <ValueRows
               label={tChat('tool.result')}

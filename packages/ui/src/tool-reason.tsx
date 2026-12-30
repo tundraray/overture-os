@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 import { type useTranslations } from 'use-intl';
-import { z } from 'zod';
 import { formatModel } from '@overture-os/client';
 import {
   CONNECT_SERVER_TOOL,
   CREATE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
   DELETE_RECORD_TOOL,
+  RefusalDetailSchema,
   RunInterruptionSchema,
+  ToolInterruptionSchema,
   ToolRefusalReasonSchema,
+  type RefusalDetail,
   type ToolRefusalReason,
   type ChatRecordTool,
 } from '@overture-os/contracts';
@@ -37,30 +39,44 @@ export function refusalText(
     : null;
 }
 
+export type ActionReason = {
+  reason: ToolRefusalReason | null;
+  program: string | undefined;
+};
+
 /**
  * Why a plugin's action did not run or does not run now: the one set of texts of its call in the feed, its button and
  * the plugin's page; a reason that is not known or has no text reads as a refusal of the platform. `plugin` — the
- * plugin's name in the page's language.
+ * plugin's name in the page's language, `program` — the missing program of `program_missing`.
  */
 export function actionReasonText(
   t: ErrorsTranslator,
-  reason: ToolRefusalReason | null,
+  { reason, program }: ActionReason,
   plugin: string,
 ): string {
   if (reason === null) return t('platformRefusal');
+  if (reason === 'program_missing')
+    return program === undefined
+      ? t('platformRefusal')
+      : t('actionUnavailable.program_missing', { program });
   return hasMessage(errorMessages.actionUnavailable, reason)
     ? t(`actionUnavailable.${reason}`, { plugin })
     : (refusalText(t, reason, null) ?? t('platformRefusal'));
 }
 
-const RefusalDetailSchema = z.object({ model: z.string() });
+const refusalDetailOf = (artifact: unknown) =>
+  RefusalDetailSchema.safeParse(field(artifact, 'refusalDetail')).data;
+
+/** The program a refusal names as missing. */
+export const missingProgram = (
+  detail: RefusalDetail | null | undefined,
+): string | undefined =>
+  detail != null && 'program' in detail ? detail.program : undefined;
 
 /** The refused model of a refusal by model: `refusalDetail.model` of the result, never the call's arguments. */
 export function refusedModel(artifact: unknown): string | null {
-  const detail = RefusalDetailSchema.safeParse(
-    field(artifact, 'refusalDetail'),
-  );
-  return detail.success ? detail.data.model : null;
+  const detail = refusalDetailOf(artifact);
+  return detail !== undefined && 'model' in detail ? detail.model : null;
 }
 
 export function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
@@ -71,6 +87,10 @@ export function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
 }
 
 export type ReasonLine = { content: ReactNode };
+
+/** An unrecognized value can also display as "unknown". Only a reported outcome can mean a change went through. */
+const isReportedUnknown = (outcome: CallOutcome, artifact: unknown): boolean =>
+  outcome === 'unknown' && field(artifact, 'outcome') === 'unknown';
 
 export function refusalOf(t: ErrorsTranslator, artifact: unknown): ReasonLine {
   const reason = refusalReasonOf(artifact);
@@ -88,6 +108,31 @@ export function ReasonParagraph({ content }: ReasonLine) {
       {content}
     </p>
   );
+}
+
+/** The line under a call of a plugin's action: why it was refused, cut off, or has no known outcome. */
+function actionReasonLine(
+  t: ErrorsTranslator,
+  tChat: ChatTranslator,
+  {
+    outcome,
+    artifact,
+    plugin,
+  }: { outcome: CallOutcome; artifact: unknown; plugin: string },
+): ReasonLine | null {
+  if (outcome === 'refused') {
+    const program = missingProgram(refusalDetailOf(artifact));
+    const reason = refusalReasonOf(artifact);
+    return { content: actionReasonText(t, { reason, program }, plugin) };
+  }
+  if (isReportedUnknown(outcome, artifact))
+    return { content: tChat('tool.localAction.unknown') };
+  const interruption = ToolInterruptionSchema.safeParse(
+    field(artifact, 'interruption'),
+  ).data;
+  return interruption === 'stopped' || interruption === 'timed_out'
+    ? { content: tChat(`tool.localAction.${interruption}`) }
+    : null;
 }
 
 export function reasonLine(
@@ -116,17 +161,11 @@ export function reasonLine(
     renderAccountLink?: (children: ReactNode) => ReactNode;
   },
 ): ReasonLine | null {
-  // An unrecognized value can also display as "unknown". Only a reported outcome can mean a change went through.
-  if (
-    outcome === 'unknown' &&
-    (server !== null || plugin !== null) &&
-    field(artifact, 'outcome') === 'unknown'
-  ) {
-    return { content: tChat('tool.unknownAction') };
-  }
+  if (plugin !== null)
+    return actionReasonLine(t, tChat, { outcome, artifact, plugin });
 
-  if (outcome === 'refused' && plugin !== null) {
-    return { content: actionReasonText(t, refusalReasonOf(artifact), plugin) };
+  if (server !== null && isReportedUnknown(outcome, artifact)) {
+    return { content: tChat('tool.unknownAction') };
   }
 
   if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {

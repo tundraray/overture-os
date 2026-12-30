@@ -17,10 +17,12 @@ import { Textarea } from '../../../../textarea';
 import { StateBadge } from '../../../../state-badge';
 import { toolCallLabels } from '../../../../tool-labels';
 import { pluginName } from '../../../../plugin-action';
+import { commandOf, fileEditOf } from '../../../../project-folder-call';
 import { runCodeView } from '../../../../run-code';
 import { valueRows } from '../../../../value-row-format';
 import { OriginLabel } from '../origin-label';
 import { BriefRecordLabel, SelfLearningNote } from './decision-brief';
+import { FileEditDetails, ProgramDetails } from './folder-action-details';
 import { RecordDecisionBody } from './record-decision-body';
 import { useId, useState, type ReactNode } from 'react';
 import { useMessages, useTranslations } from 'use-intl';
@@ -107,6 +109,9 @@ export function DecisionCard({
     });
   const editing = draft !== null;
   const fieldId = useId();
+  /** The call runs on another computer of the user, so only its app answers. */
+  const elsewhere = confirmation.otherDesktop === true;
+  const elsewhereId = useId();
 
   const launchDecision = (text: BriefText): DecisionRequest =>
     brief === null
@@ -253,6 +258,8 @@ export function DecisionCard({
       </>
     );
   } else if (brief === null) {
+    const edit = action === undefined ? null : fileEditOf(tool, args);
+    const command = action === undefined ? null : commandOf(tool, args);
     // decision-card.md, «Действие»: on the library's confirmation card — the action as its title, the technical name
     // as its subtitle, the arguments as its details.
     body = (
@@ -281,44 +288,65 @@ export function DecisionCard({
                 : runContent?.script?.description
           }
         >
-          <ValueRows
-            label={tChat('tool.arguments')}
-            rows={runCode?.rows ?? taskRows ?? valueRows(args, argLabels)}
-            script={runCode?.script}
-            raw={
-              typeof args === 'string' ? args : JSON.stringify(args, null, 2)
-            }
-            disclosure
-            density="ui"
-          />
+          {edit !== null ? (
+            <FileEditDetails {...edit} labels={argLabels} />
+          ) : command !== null ? (
+            <ProgramDetails
+              command={command}
+              onThisComputer={!elsewhere}
+              labels={argLabels}
+            />
+          ) : (
+            <ValueRows
+              label={tChat('tool.arguments')}
+              rows={runCode?.rows ?? taskRows ?? valueRows(args, argLabels)}
+              script={runCode?.script}
+              raw={
+                typeof args === 'string' ? args : JSON.stringify(args, null, 2)
+              }
+              disclosure
+              density="ui"
+            />
+          )}
           {runContent !== null && <CanCallList items={runContent.canCall} />}
         </ApprovalCardSummary>
       </>
     );
     // IM-04: the three answers of the confirmation card — approve, allow in this conversation, reject.
     actions = (
-      <ApprovalActions
-        busy={busy}
-        allowOnce={{
-          label: tAgents('decision.approve'),
-          pressed: pressed === 'approve',
-          onClick: () => void decide('approve', APPROVE),
-        }}
-        alwaysAllow={
-          thirdAnswer
-            ? {
-                label: tAgents('decision.allowInConversation'),
-                pressed: pressed === 'allow',
-                onClick: () => void decide('allow', ALLOW_IN_CONVERSATION),
-              }
-            : undefined
-        }
-        deny={{
-          label: tAgents('decision.reject'),
-          pressed: pressed === 'reject',
-          onClick: () => void decide('reject', REJECT),
-        }}
-      />
+      <>
+        <ApprovalActions
+          busy={busy}
+          unavailableBy={elsewhere ? elsewhereId : undefined}
+          allowOnce={{
+            label: tAgents('decision.approve'),
+            pressed: pressed === 'approve',
+            onClick: () => void decide('approve', APPROVE),
+          }}
+          alwaysAllow={
+            thirdAnswer
+              ? {
+                  label: tAgents('decision.allowInConversation'),
+                  pressed: pressed === 'allow',
+                  onClick: () => void decide('allow', ALLOW_IN_CONVERSATION),
+                }
+              : undefined
+          }
+          deny={{
+            label: tAgents('decision.reject'),
+            pressed: pressed === 'reject',
+            onClick: () => void decide('reject', REJECT),
+          }}
+        />
+        {elsewhere && (
+          <p
+            id={elsewhereId}
+            className="text-muted-foreground w-full text-caption"
+          >
+            {tAgents('decision.otherDesktop')}
+          </p>
+        )}
+      </>
     );
   } else if (editing) {
     const values = draft;

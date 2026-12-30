@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { diffTextLines, keptText, type DiffRow } from './line-diff';
+import {
+  diffFileEdit,
+  diffTextLines,
+  keptText,
+  type DiffRow,
+} from './line-diff';
 
 const lines = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, index) => `line ${from + index}`);
@@ -199,6 +204,17 @@ describe('diffTextLines', () => {
   // A crafted huge proposal must not freeze the tab: past the edit limit the comparison gives up.
   it('gives up on texts with more changed lines than the limit', () => {
     expect(diffTextLines('', text(lines(1, 6000)))).toBeUndefined();
+  });
+});
+
+// Catches: a new file too long to compare, whose text the user would agree to without seeing it.
+it('a file change too large to compare lists every line', () => {
+  const created = diffFileEdit('', text(lines(1, 6000)));
+  expect(created).toMatchObject({ added: 6000, removed: 0 });
+  expect(created.rows).toHaveLength(6000);
+  expect(created.rows.at(-1)).toMatchObject({
+    kind: 'added',
+    text: 'line 6000',
   });
 });
 

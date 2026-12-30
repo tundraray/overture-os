@@ -277,6 +277,27 @@ describe('feed-store - re-read after a closed trainer conversation (trainer-cont
   );
 });
 
+// Catches: a revocation that loses its command and leaves the allowed program allowed.
+it('revoking the permission of one command names that command', async () => {
+  const revokeTool = vi.fn(() => Promise.resolve());
+  const store = createFeedStore({
+    source: thread,
+    api: {
+      revokeTool,
+      getConversation: () => Promise.resolve(conversationView()),
+    } as unknown as ThreadsApiClient,
+    announcer: silentAnnouncer,
+    logger: { info: vi.fn(), warn: vi.fn() },
+  });
+  const pair = {
+    server: 'plugin:project_folder',
+    tool: 'run_program',
+    command: 'python a.py',
+  };
+  await store.revokeTool(pair);
+  expect(revokeTool).toHaveBeenCalledWith(thread.threadId, pair);
+});
+
 /** A tile of the composer whose upload the row ends: `finish` gives the summary, `fail` the failure. */
 type Upload = { tile: ComposerFile; finish: () => void; fail: () => void };
 

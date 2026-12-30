@@ -222,5 +222,33 @@
     "title": "Запустить тренера",
     "args": { "description": "Задача", "files": "Файлы" }
   },
-  "present": { "title": "Визуальный отчёт", "args": {} }
+  "present": { "title": "Визуальный отчёт", "args": {} },
+  "plugin__project_folder__find_files": {
+    "title": "Найти файлы",
+    "args": { "pattern": "Маска пути", "text": "Искомый текст" }
+  },
+  "plugin__project_folder__read_file": {
+    "title": "Прочитать файл",
+    "args": { "path": "Файл" }
+  },
+  "plugin__project_folder__write_file": {
+    "title": "Записать файл",
+    "args": {
+      "path": "Файл",
+      "replace": "Заменяемый текст",
+      "text": "Новый текст"
+    }
+  },
+  "plugin__project_folder__run_program": {
+    "title": "Запустить программу",
+    "args": { "command": "Команда" }
+  },
+  "plugin__project_folder__add_file": {
+    "title": "Добавить файл в беседу",
+    "args": { "path": "Файл" }
+  },
+  "plugin__project_folder__list_changes": {
+    "title": "Список изменений",
+    "args": {}
+  }
 }

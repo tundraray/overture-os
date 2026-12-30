@@ -145,6 +145,12 @@
   "actionUnavailable": {
     "no_access": "Нет права на это действие",
     "desktop_required": "Доступно в Desktop",
+    "other_desktop": "Доступно на компьютере, с которого начата работа",
+    "desktop_offline": "Нет связи с этим компьютером",
+    "desktop_outdated": "Обновите Desktop",
+    "folder_not_chosen": "Не выбрана папка проекта",
+    "folder_unavailable": "Папка проекта недоступна",
+    "program_missing": "Не найдена программа {program}",
     "plugin_off": "Плагин «{plugin}» выключен"
   },
   "refusalWithModel": {

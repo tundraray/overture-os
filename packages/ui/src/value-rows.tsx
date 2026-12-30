@@ -1,11 +1,11 @@
 'use client';
 
 import { cn } from './utils';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { ChevronRightIcon } from 'lucide-react';
 import { ScriptToggle } from './script-toggle';
-import type { RowValue, ValueRow } from './value-row-format';
+import type { ValueRow } from './value-row-format';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
 /** Value text: Data in the tool-call block, UI in the decision card (tool-call.md, argument rows). */
@@ -42,6 +42,55 @@ function RawBlock({
   );
 }
 
+type Density = keyof typeof VALUE_TEXT;
+
+/** One pair «label — value» of a description list. */
+export function RowPair({
+  row: { label, value },
+  density,
+}: {
+  row: ValueRow;
+  density: Density;
+}) {
+  const t = useTranslations('agents');
+  return (
+    <div className="contents">
+      <dt className={cn(CAPTION, 'pt-0.5 break-words')}>{label}</dt>
+      <dd
+        className={cn(
+          'text-foreground min-w-0 break-words whitespace-pre-wrap',
+          value.kind === 'json' && 'col-span-2',
+          value.kind === 'json' || value.kind === 'code'
+            ? 'font-mono text-mono'
+            : VALUE_TEXT[density],
+        )}
+      >
+        {value.kind === 'message' ? t(value.key) : value.text}
+      </dd>
+    </div>
+  );
+}
+
+/** Rows «label — value»; `children` — more pairs of the same list. */
+export function RowList({
+  rows,
+  density,
+  children,
+}: {
+  rows: readonly ValueRow[];
+  density: Density;
+  children?: ReactNode;
+}) {
+  return (
+    <dl className="grid grid-cols-[fit-content(33.333%)_minmax(0,1fr)] gap-x-3 gap-y-1">
+      {rows.map((row) => (
+        <RowPair key={row.key} row={row} density={density} />
+      ))}
+      {children}
+    </dl>
+  );
+}
+
 export type ValueRowsProps = {
   /** "Arguments" or "Result". */
   label: string;
@@ -51,7 +100,7 @@ export type ValueRowsProps = {
   raw: string;
   /** Whether the rows carry the "Show as JSON" disclosure: the arguments do, a result does not. */
   disclosure: boolean;
-  density: keyof typeof VALUE_TEXT;
+  density: Density;
   /** A code run's script: the last row, behind "Show script" (code-execution UXRD, KD-1, KD-2). */
   script?: { label: string; text: string };
 };
@@ -72,8 +121,6 @@ export function ValueRows({
   const t = useTranslations('agents');
   const [rawOpen, setRawOpen] = useState(false);
   const rawId = useId();
-  const shown = (value: RowValue): string =>
-    value.kind === 'message' ? t(value.key) : value.text;
 
   if (rows === null) {
     return (
@@ -93,22 +140,7 @@ export function ValueRows({
     >
       <p className={CAPTION}>{label}</p>
       {(rows.length > 0 || script !== undefined) && (
-        <dl className="grid grid-cols-[fit-content(33.333%)_minmax(0,1fr)] gap-x-3 gap-y-1">
-          {rows.map((row) => (
-            <div key={row.key} className="contents">
-              <dt className={cn(CAPTION, 'pt-0.5 break-words')}>{row.label}</dt>
-              <dd
-                className={cn(
-                  'text-foreground min-w-0 break-words whitespace-pre-wrap',
-                  row.value.kind === 'json'
-                    ? 'col-span-2 font-mono text-mono'
-                    : VALUE_TEXT[density],
-                )}
-              >
-                {shown(row.value)}
-              </dd>
-            </div>
-          ))}
+        <RowList rows={rows} density={density}>
           {script !== undefined && (
             <div className="contents">
               <dt className={cn(CAPTION, 'pt-0.5 break-words')}>
@@ -117,7 +149,7 @@ export function ValueRows({
               <ScriptToggle script={script.text} density={density} />
             </div>
           )}
-        </dl>
+        </RowList>
       )}
       {disclosure && (
         <button

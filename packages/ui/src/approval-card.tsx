@@ -104,29 +104,40 @@ type ApprovalAnswer = { label: string; pressed: boolean; onClick: () => void };
 
 /**
  * The card's row of answers (decision-card.md, «Действие»): allow once (`default`), always allow (`outline`) when the
- * request takes it, and deny — `ghost` beside the third answer, `outline` otherwise.
+ * request takes it, and deny — `ghost` beside the third answer, `outline` otherwise. `unavailableBy` — the id of the
+ * text that says why nobody can answer here: the answers stay in the Tab order and do nothing.
  */
 export function ApprovalActions({
   allowOnce,
   alwaysAllow,
   deny,
   busy,
+  unavailableBy,
 }: {
   allowOnce: ApprovalAnswer;
   alwaysAllow?: ApprovalAnswer;
   deny: ApprovalAnswer;
   busy: boolean;
+  unavailableBy?: string;
 }) {
+  const propsOf = (answer: ApprovalAnswer) => ({
+    ...answer,
+    busy,
+    ...(unavailableBy !== undefined && {
+      unavailable: true,
+      describedBy: unavailableBy,
+      onClick: () => undefined,
+    }),
+  });
   return (
     <>
-      <ApprovalButton variant="default" busy={busy} {...allowOnce} />
+      <ApprovalButton variant="default" {...propsOf(allowOnce)} />
       {alwaysAllow !== undefined && (
-        <ApprovalButton variant="outline" busy={busy} {...alwaysAllow} />
+        <ApprovalButton variant="outline" {...propsOf(alwaysAllow)} />
       )}
       <ApprovalButton
         variant={alwaysAllow === undefined ? 'outline' : 'ghost'}
-        busy={busy}
-        {...deny}
+        {...propsOf(deny)}
       />
     </>
   );
