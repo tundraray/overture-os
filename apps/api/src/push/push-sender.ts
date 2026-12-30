@@ -60,7 +60,7 @@ export function settledOutcome(
 }
 
 /**
- * The one place that calls `web-push` (attention-push KD-7, outbound-call.md): it creates the VAPID pair and sends
+ * The one place that calls `web-push` (attention-push KD-7): it creates the VAPID pair and sends
  * one push with a 5-second timeout. It never throws and never logs the request — the endpoint and the keys are in
  * it; the caller logs the outcome. Tests replace this provider.
  */

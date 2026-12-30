@@ -11,8 +11,8 @@ import type {
 import type { AgentRecordRow, TrainingRow } from '@overture-os/db';
 
 /**
- * Who may train an agent and switch on its training's version (design-training.md, KD-8; plugins KD-7;
- * pure-decision.md): its author — for a plugin's agent the one who leads the plugin — with the right to train own
+ * Who may train an agent and switch on its training's version (design-training.md, KD-8; plugins KD-7):
+ * its author — for a plugin's agent the one who leads the plugin — with the right to train own
  * agents; a holder of the right to train any agent when the agent is in the panel — a built-in agent or a
  * plugin's agent. The admin right alone is no training right.
  */
@@ -26,7 +26,7 @@ export function canTrain(
 }
 
 /**
- * The attempt of a training's latest round its starter may switch on with the version `versionId` (pure-decision.md):
+ * The attempt of a training's latest round its starter may switch on with the version `versionId`:
  * none while the trainer works, for a version of no assessed attempt of the round, or once an attempt of the round is
  * on.
  */
@@ -48,7 +48,7 @@ export function activatableAttempt(facts: {
 }
 
 /**
- * What an activation does with one skill pair of the version (pure-decision.md): a draft record whose pinned
+ * What an activation does with one skill pair of the version: a draft record whose pinned
  * version this training wrote is switched on at that version; any other record stays as it is when the starter may
  * attach it to this agent, otherwise the activation is refused.
  */
@@ -68,8 +68,8 @@ export function pinActivation(facts: {
 }
 
 /**
- * Why a trainer takes no message or retry now, `null` when it takes one (trainer-continue design-server.md, KD-1;
- * pure-decision.md): a test run's never does — the user answers its cards, and a finished one stays finished. A
+ * Why a trainer takes no message or retry now, `null` when it takes one (trainer-continue design-server.md, KD-1):
+ * a test run's never does — the user answers its cards, and a finished one stays finished. A
  * training's is closed while it has not finished and for good once its agent is deleted; a finished one, at the cap,
  * stopped or failed included, takes a message: it revives.
  */

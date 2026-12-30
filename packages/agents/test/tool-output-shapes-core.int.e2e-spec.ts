@@ -26,7 +26,7 @@
 //   a script reading it is not broken by a mismatching answer).
 //
 // Proven elsewhere (not in this file; the plan reads this to avoid a second test for an AC already proven):
-// - unit, packages/agents/src, ONE table-driven test of the pure shape-text function and the description builder (UC-1, UC-2; per pure-decision.md, not skeletoned here):
+// - unit, packages/agents/src, ONE table-driven test of the pure shape-text function and the description builder (UC-1, UC-2, not skeletoned here):
 //   nested object with array and `string | null`, optional field, `enum`, array root, recursive `$ref`, unknown keyword, shape over the limit, tool without shape,
 //   an old stored list item without `outputSchema` - AC-02.1, AC-02.2, AC-03.1 (rule), AC-03.2 (before the refresh), DC-1, DC-2 (repeat build gives the same text), DC-3
 // - unit (existing), packages/agents/src/agent/tool-declaration.spec.ts: agents started by other agents and deep agent subagents build their set through the same `toolsFor`

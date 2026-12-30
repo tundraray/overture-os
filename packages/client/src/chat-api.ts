@@ -379,7 +379,7 @@ export const chatApi = {
   deleteSection: (sectionId: string): Promise<void> =>
     apiRequest({ path: sectionRoute(sectionId), method: 'DELETE' }),
 
-  /** 204: the user's sections stand in this order; the whole list goes in one request (owner-ordered-list.md). */
+  /** 204: the user's sections stand in this order; the whole list goes in one request. */
   orderSections: async (sectionIds: readonly string[]): Promise<void> => {
     const body: SectionOrderRequest = { sectionIds: [...sectionIds] };
     await apiRequest({ path: '/api/sections/order', method: 'PUT', body });

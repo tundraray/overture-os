@@ -140,7 +140,7 @@ const CLI_ROW = {
 } satisfies FeedWidgets['tools'][CliTool];
 
 /**
- * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md): each part and
+ * The registry of feed widget kinds (feed-widgets design-web.md, KD-1): each part and
  * decision kind to the views of the area that owns it. Its shape is chat's `FeedWidgets`.
  */
 const FEED_WIDGETS = {

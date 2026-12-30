@@ -188,7 +188,7 @@ export class AgentsModule {
         ShownMessages,
         CallRecords,
         ConversationNews,
-        // The data of the blocks of every model and compaction call (step-prompt-block.md).
+        // The data of the blocks of every model and compaction call.
         PromptBlocks,
         McpClient,
         MidStepQuestions,
@@ -205,7 +205,7 @@ export class AgentsModule {
         // The tools of the plugins' actions, which a step builds from the owner's records.
         PluginActionTools,
         LocalActionRuns,
-        // The vector store in Qdrant, the only code that calls it; a test replaces it whole (outbound-call.md).
+        // The vector store in Qdrant, the only code that calls it; a test replaces it whole.
         MemorySearch,
         QdrantVectors,
         TrainingBudget,
@@ -220,7 +220,7 @@ export class AgentsModule {
         TrainerTools,
         StartTrainer,
         ReviewTools,
-        // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module (agent-launch.md).
+        // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module.
         AgentFactory,
         AgentsRegistration,
         // The start of an agent outside a step, for the operations below.

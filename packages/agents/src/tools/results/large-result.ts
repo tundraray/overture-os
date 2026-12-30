@@ -189,7 +189,7 @@ export function pageOf(
   };
 }
 
-/** `offset` and `limit`: the one argument form of every paged read (paged-text-read.md). */
+/** `offset` and `limit`: the one argument form of every paged read. */
 export const PageArgsShape = {
   offset: z
     .number()
@@ -225,7 +225,7 @@ export async function readPage(
 
 /**
  * A paged read's answer: the page under the `heading` lines, or a tool error with the line count when `offset`
- * is past the end (paged-text-read.md).
+ * is past the end.
  */
 export function pageAnswer(
   page: StoredPage,

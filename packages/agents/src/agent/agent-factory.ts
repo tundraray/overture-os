@@ -36,7 +36,7 @@ const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {
 };
 
 /**
- * Runs a step of an agent task (agent-launch.md): builds the agent of the class its task type names with
+ * Runs a step of an agent task: builds the agent of the class its task type names with
  * `ModuleRef.create`, which fills the class's `@Inject` properties, lets it enter its session by the task's id
  * (`BaseAgent.start`) and runs its step. A new task, a task after a restart and the next step of a running task
  * take this one path: whoever launched the agent has written its task and its session, and nothing is kept

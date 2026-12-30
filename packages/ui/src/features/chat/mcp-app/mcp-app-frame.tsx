@@ -473,7 +473,7 @@ function McpAppTabWidget({
 }
 
 /**
- * The slot's renderer: a call part with `mcp.app` and no record by its name (feed-widget.md). A part whose feed has no
+ * The slot's renderer: a call part with `mcp.app` and no record by its name. A part whose feed has no
  * agent yet, or whose `mcp.app` names no server, is the general call row.
  */
 const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
@@ -516,8 +516,8 @@ const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
 const MCP_APP_SLOT: McpAppResourceOutput = { render: McpAppPart };
 
 /**
- * The MCP App slot the shell passes to the library's `Tools` next to the registry's `Toolkit` (chat-forms KD-5,
- * feed-widget.md): class `answer`, no record by tool name, since MCP tool names are arbitrary. Each card builds its own
+ * The MCP App slot the shell passes to the library's `Tools` next to the registry's `Toolkit` (chat-forms KD-5):
+ * class `answer`, no record by tool name, since MCP tool names are arbitrary. Each card builds its own
  * `McpAppRenderer`, so its host knows the feed's agent and its handlers know the card.
  */
 export const McpAppSlot = resource((): McpAppResourceOutput => MCP_APP_SLOT);

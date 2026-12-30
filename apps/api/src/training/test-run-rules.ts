@@ -20,7 +20,7 @@ import type { TrainingRow } from '@overture-os/db';
 
 /**
  * The test run's rules its view and its summary share (create-and-test
- * design-trainer-dialog.md, KD-1, KD-9; pure-decision.md): pure functions over the row, the pool and the
+ * design-trainer-dialog.md, KD-1, KD-9): pure functions over the row, the pool and the
  * trainer's history.
  */
 

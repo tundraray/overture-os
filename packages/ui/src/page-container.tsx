@@ -19,7 +19,7 @@ type PageContainerProps = {
 };
 
 /**
- * The column of every screen but the feed (page-container.md, KD-5): it owns the scroller, the gutters, the gap
+ * The column of every screen but the feed (KD-5): it owns the scroller, the gutters, the gap
  * under the header, the fade on scroll and the bottom panel a descendant fills through `PageFooter`.
  */
 export function PageContainer({ variant, children }: PageContainerProps) {

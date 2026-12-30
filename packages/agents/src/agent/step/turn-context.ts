@@ -32,7 +32,7 @@ export function turnZoneOf(input: {
 }
 
 /**
- * The section of the state with the date, the zone and the user's name (KD-1, step-prompt-block.md):
+ * The section of the state with the date, the zone and the user's name (KD-1):
  * no time of day, so it changes at midnight in the zone or with the zone or the name, never between the steps of
  * one day (NFR-03). The zone is the schedule's on a schedule's turn, else the user's, else the server's, marked
  * so (AC-01.5, AC-01.6); the offset is the one at the start of the date.

@@ -5,7 +5,7 @@ import { LOGGER } from '@overture-os/common';
 import { createAppLogger } from './app-logger';
 import { NestLoggerAdapter } from './nest-logger.adapter';
 
-/** The application logger, built once at start and available to every module (logging.md). */
+/** The application logger, built once at start and available to every module. */
 @Global()
 @Module({
   providers: [

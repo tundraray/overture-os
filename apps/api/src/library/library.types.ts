@@ -52,7 +52,7 @@ export type ShippedPlugin = Omit<PluginActions, 'actions'> & {
   readonly actions: readonly PluginAction[];
 };
 
-/** Facts only the agents package has, given by the caller (KD-4, port-module-split.md): servers usable to the actor. */
+/** Facts only the agents package has, given by the caller (KD-4): servers usable to the actor. */
 export interface ServerFacts {
   readonly usableServers: readonly string[];
 }

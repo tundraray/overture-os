@@ -10,8 +10,8 @@ import { isUuid } from '../../common/is-uuid';
 import { sectionOrder } from './section-order';
 
 /**
- * The user's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»;
- * owner-ordered-list.md): create, rename, delete and reorder. Each goes by the user of the session, so a missing,
+ * The user's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»):
+ * create, rename, delete and reorder. Each goes by the user of the session, so a missing,
  * another's and a malformed id answer the same 404 `SECTION_NOT_FOUND`. No live event is sent (KD-4); the log
  * carries ids and counts, never a name.
  */

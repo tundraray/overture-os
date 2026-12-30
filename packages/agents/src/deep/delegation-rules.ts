@@ -421,7 +421,7 @@ function render(
 }
 
 /**
- * The result of a list delegation (KD-5, the `task` tool contract; pure-decision.md): a table of number,
+ * The result of a list delegation (KD-5, the `task` tool contract): a table of number,
  * item, status and the answer or the reason — with answer fields, a column per field and one for the reason.
  * A table longer than `maxChars` keeps every row: each answer cell is cut to an equal share and the items to
  * a line, and a last line says the full table is read with `read_tool_result` by the call's id. `full` is the

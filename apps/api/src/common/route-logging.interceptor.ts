@@ -162,7 +162,7 @@ function routeOf(context: ExecutionContext, method: string): string {
 }
 
 /**
- * One log record per request of every controller (logging.md): the route, the user, the path's parameters, the
+ * One log record per request of every controller: the route, the user, the path's parameters, the
  * fields of `@RouteRequest`, the outcome with the fields of `@RouteOutcome`, `durationMs`. An SSE stream (`@Sse()`)
  * and a `@NoRouteLog()` route pass straight through: the stream logs its own connect and disconnect. An answer below 500 is `info` with its `status` and
  * `errorCode`; anything else is `error` with the `status` and the original error in `error`. On a route marked

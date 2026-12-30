@@ -280,7 +280,7 @@ export class PushService {
 
   /**
    * One push through `PushSender`: `gone` deletes the row, and the outcome is logged with the subscription's id and
-   * the push service's host, never the endpoint (outbound-call.md: the caller logs).
+   * the push service's host, never the endpoint (the caller logs).
    */
   private async deliver({
     subscription,

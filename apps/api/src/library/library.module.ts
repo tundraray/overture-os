@@ -13,7 +13,7 @@ import { LibrarySave } from './records/library-save';
 import { LibraryChatService } from './tools/library-chat.service';
 
 /**
- * The library's port module (port-module-split.md, design-library.md KD-6): the services — the
+ * The library's port module (design-library.md KD-6): the services — the
  * user's and the `runtime` part's `LibraryService`, the panel's, the main chat's, over the shared
  * `LibraryRecords` and `LibrarySave` — over `AgentsRepository` of `@overture-os/db`, the only reader and writer of the catalogue tables; `Audiences` keeps the holders, also for the documents and files of `space` and for `projects`. It does not import `AgentsModule`: the agents
  * will import it for the library port, and the routes that need the MCP registry and the default model

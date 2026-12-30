@@ -252,7 +252,7 @@ function chosenHeader({
   );
 }
 
-/** What a header of the list starts, on the version it names, read by its id (immutable-versions.md). */
+/** What a header of the list starts, on the version it names, read by its id. */
 async function pickListed(
   header: RecordHeader,
   library: Pick<RecordLibrary, 'version'>,

@@ -54,7 +54,7 @@ function readAgentsSettings(
 }
 
 /**
- * The agents package in `apps/api` (composition-root.md, design-agents.md C2 `api`, design-chat.md):
+ * The agents package in `apps/api` (design-agents.md C2 `api`, design-chat.md):
  * the package's module with the settings read from the environment and the ports of
  * `AgentsPortsModule`, over the services of `RuntimeModule` and the pool of `DbModule`. It logs through a
  * logger of its own.

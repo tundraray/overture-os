@@ -14,7 +14,7 @@ import { AccessService } from './access.service';
 /**
  * "My access" of the signed-in user (design-access.md, Contract Definitions). It lives in
  * `AccessAdminModule` because the readiness of the models' providers comes from `AgentsProviders` and the `chat`
- * agent's active version from the `RecordLibrary` port (port-module-split.md).
+ * agent's active version from the `RecordLibrary` port.
  */
 @Controller('access')
 export class MyAccessController {

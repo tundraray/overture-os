@@ -11,7 +11,7 @@ import { recordHeader, shownBody } from './record-view';
 
 /**
  * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
- * DC-7; pure-decision.md): pure functions over what `LibraryChatService` and
+ * DC-7): pure functions over what `LibraryChatService` and
  * `McpAccounts` read for the user. Nothing here decides who sees what: the records are the ones the
  * library let through, the servers the ones the user may use with the tools he has a right to.
  */

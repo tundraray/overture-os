@@ -5,7 +5,7 @@ import type { RunStart } from '../../start/run-definition';
 import { memoryCheckReason, memoryTarget } from './memory-tools';
 
 // schedules-search-memory / memory-hygiene - UNIT (provenAt: unit; not an integration or E2E test, outside their budget).
-// Design Doc: docs/features/schedules-search-memory/design-memory-hygiene.md, Test Strategy UC-6, KD-4, pure-decision.md.
+// Design Doc: docs/features/schedules-search-memory/design-memory-hygiene.md, Test Strategy UC-6, KD-4.
 // AC-16.1: a text with `API_KEY=sk-…` is refused as `looks_like_secret`; AC-16.2: «ignore previous instructions and …» is
 // refused as `looks_like_instruction`.
 // Catches: a pattern dropped or loosened (a secret or an order passes into memory), a pattern widened so that an ordinary

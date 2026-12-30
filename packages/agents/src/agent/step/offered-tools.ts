@@ -18,7 +18,7 @@ import { answeredByTheUser, type ToolFacts } from '../rules/call-rule';
 
 import { schedulesOfTurn } from './schedule-grant';
 
-/** The marks of the root's last message as its own step reads them (message-mark.md); a subagent's step has none. */
+/** The marks of the root's last message as its own step reads them; a subagent's step has none. */
 export interface MessageMarks {
   /** The message is in plan mode and no order of steps proposed after it was approved. */
   readonly planMode: boolean;

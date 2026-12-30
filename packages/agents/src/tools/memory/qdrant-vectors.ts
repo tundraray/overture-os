@@ -126,7 +126,7 @@ function parsedJson(text: string): unknown {
 }
 
 /**
- * The vector store kept in Qdrant, the only code that calls it (derived-vector-index.md, outbound-call.md).
+ * The vector store kept in Qdrant, the only code that calls it.
  * A collection holds the vectors of one length; a point is a memory record: its id, its vector, and in the payload
  * the version and the embedding model the vector was computed for — no text, description or owner.
  */

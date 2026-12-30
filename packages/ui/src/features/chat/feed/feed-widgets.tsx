@@ -84,7 +84,7 @@ type FeedToolData = {
 type CardFeed = { source: FeedSource; threadId: string | null };
 
 /**
- * The shape of the feed widget registry (feed-widgets design-web.md, KD-1; code-system feed-widget.md). A part of the
+ * The shape of the feed widget registry (feed-widgets design-web.md, KD-1). A part of the
  * feed is a light row, which expands in place and leaves the panel alone, or a content card: its compact view and the
  * tab «Открыть» opens. A decision kind names its card in the waiting stack. A tool may have a record by the exact name
  * its call carries: a row, a card or `answer` (the whole view in the call's place), with the rule that reads its data

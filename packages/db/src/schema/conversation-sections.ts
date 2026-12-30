@@ -5,7 +5,7 @@ import { createdAt, externalText } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * A user's section of his conversation list (history-organisation design-server.md, KD-2; owner-ordered-list.md):
+ * A user's section of his conversation list (history-organisation design-server.md, KD-2):
  * a name and a place in his own order. Read by `position`, then by creation time; a new one goes last. A
  * conversation refers to it from `conversations.section_id`, which a delete of the section sets to null.
  */

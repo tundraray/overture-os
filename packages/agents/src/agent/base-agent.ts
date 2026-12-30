@@ -181,7 +181,7 @@ interface Launch {
 }
 
 /**
- * The agent of one task for one step (design-agents.md: C3 `AgentStepHandler`, KD-3, Flow 6; agent-launch.md).
+ * The agent of one task for one step (design-agents.md: C3 `AgentStepHandler`, KD-3, Flow 6).
  * `AgentFactory` builds it anew for every step of the task, of the class it picks by the task's type, with
  * `ModuleRef.create`: what an agent works with is its own properties, each with its `@Inject` token — the shared
  * ones here, a kind's extras on its subclass; there is no constructor. The agent then enters its session by the
@@ -224,7 +224,7 @@ export abstract class BaseAgent {
   @Inject(CallRecords) readonly callRecords!: CallRecords;
   /**
    * The data of the agent's state a step reads once: the instructions, the turn context, the memory index, the task
-   * list; and a schedule's access level (step-prompt-block.md).
+   * list; and a schedule's access level.
    */
   @Inject(PromptBlocks) readonly promptBlocks!: PromptBlocks;
   /**

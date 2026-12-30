@@ -83,7 +83,7 @@ export async function stepSkills(
 }
 
 /**
- * The sections of the preloaded skills (plugins design-skills.md, KD-4; step-prompt-block.md): one a skill of
+ * The sections of the preloaded skills (plugins design-skills.md, KD-4): one a skill of
  * `stepSkills`, as `read_skill` reads it under a line with its name, in the order of the version's pairs. A skill is an
  * instruction, so it goes without the data envelope. A pair the step left out is named in the log with its reason;
  * the run goes on. The log carries ids and lengths, never the texts.

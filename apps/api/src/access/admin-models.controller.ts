@@ -32,7 +32,7 @@ import { AccessService } from './access.service';
  * The model catalogue for an administrator (design-access.md, Contract Definitions).
  * The model id is a path segment encoded by the client (`anthropic%2F…`); Nest hands it decoded.
  * The service audits every write in the write's transaction; the kind of a new model's provider comes from
- * `AgentsProviders` (port-module-split.md).
+ * `AgentsProviders`.
  */
 @Controller('admin/models')
 @AdminOnly()

@@ -42,7 +42,7 @@ import { receiveForm } from './receive-form';
 
 /**
  * `Content-Disposition` of a download: always an attachment, the name in UTF-8 (RFC 6266) with an ASCII fallback for
- * old clients, so an uploaded HTML never opens as a page of the product's address (binary-route.md).
+ * old clients, so an uploaded HTML never opens as a page of the product's address.
  */
 function attachment(name: string): string {
   const fallback = name.replaceAll(/[^\x20-\x7e]|["\\%]/g, '_');

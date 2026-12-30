@@ -92,7 +92,7 @@ interface SearchStore {
 }
 
 /**
- * Memory search by meaning (derived-vector-index.md). Postgres decides what a run may get: the search reads the
+ * Memory search by meaning. Postgres decides what a run may get: the search reads the
  * records visible to the run and works with their ids only, so an id the vector store names outside that set never
  * reaches the model. A record's vector is derived data, computed here when the store has none for the record's
  * current version on the search's model, and saved at once, outside the step's commit. The vectors are kept in the

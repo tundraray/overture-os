@@ -305,7 +305,7 @@ function VersionModeSwitch({
 
 /**
  * The view «Version» (version-history.md, «Документ»; chat-elements EL-15): the version line as its heading, versions
- * N and N−1 read at once — versions only grow by one, so the previous is N−1 (immutable-versions.md) — and «Changes»,
+ * N and N−1 read at once — versions only grow by one, so the previous is N−1 — and «Changes»,
  * the comparison with the previous version, or «Text», the text drawn as in the tab; version 1 and a comparison past
  * the limit show the text, the latter with MC-12. «Restore this version» under it, except on the current version and
  * on a read-only document (DC-6). A restore sends the version on screen as the expected one (KD-4); a conflict or any

@@ -93,7 +93,7 @@ function displayOrder(left: RecordHeader, right: RecordHeader): number {
 }
 
 /**
- * The records the main chat may offer, as lines of its tools (KD-4; pure-decision.md): of each name only its
+ * The records the main chat may offer, as lines of its tools (KD-4): of each name only its
  * winner (`nameWinners` of `@overture-os/contracts`), so the model never sees a name that would start another
  * agent, and only when the chat may offer it. Past the budget,
  * descriptions are dropped one by one, first from the records the user started fewer sessions

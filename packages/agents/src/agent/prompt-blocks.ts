@@ -42,7 +42,7 @@ function block(heading: string, text: string): string | null {
 }
 
 /**
- * The data of the state an agent tells its model (step-prompt-block.md), read fresh once a step and never kept in the
+ * The data of the state an agent tells its model, read fresh once a step and never kept in the
  * object (ADR-0023): the instructions, the turn context, the memory index, the session's task list; and a schedule's
  * access level and the settings of large results.
  */

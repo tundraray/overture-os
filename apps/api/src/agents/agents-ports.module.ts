@@ -68,7 +68,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
 
 /**
  * The ports of the agents package that `apps/api` implements (design-access.md KD-1, KD-6;
- * design-runtime.md; port-module-split.md): `AccessService` as the `AccessGate`, `AuditLog` behind the
+ * design-runtime.md): `AccessService` as the `AccessGate`, `AuditLog` behind the
  * audit hook, `LibraryService` as the `RecordLibrary` (`LibraryModule` does not import the agents),
  * `DesktopActions` as the `LocalActions`, `DesktopTurns` as the `CliTurns`, `CliAccessService` as the `CliAccess`
  * and the `DeltaPublisher` as the receiver of text parts. The package's module lists this one in its `imports`.

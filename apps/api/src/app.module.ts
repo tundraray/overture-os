@@ -57,7 +57,7 @@ import { TrainingApiModule } from './training/training-api.module';
     AssistantModule,
     PushModule,
   ],
-  // One log record per request of every controller (logging.md).
+  // One log record per request of every controller.
   providers: [{ provide: APP_INTERCEPTOR, useClass: RouteLoggingInterceptor }],
 })
 export class AppModule {}

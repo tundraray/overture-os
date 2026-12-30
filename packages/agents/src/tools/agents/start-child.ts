@@ -92,7 +92,7 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
 }
 
 /**
- * The one start of a child agent inside its parent's step commit (agent-launch.md) — by a start tool, by the
+ * The one start of a child agent inside its parent's step commit — by a start tool, by the
  * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
  * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the schedule of the caller's turn as input, then its session
  * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8): the prompt, then the rule of the

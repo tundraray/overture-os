@@ -19,7 +19,7 @@ import { useResource } from '../../../use-resource';
 
 import { McpAppTabBody } from './mcp-app-frame';
 
-/** Where a widget stands: its feed's source and its call's `callId` (feed-widget.md, «Вкладка панели»). */
+/** Where a widget stands: its feed's source and its call's `callId`. */
 type McpAppKey = { source: FeedSource; callId: string };
 
 /** The call with its widget and the agent whose `mcp-apps` route serves it. */

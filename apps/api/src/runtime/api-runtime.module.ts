@@ -11,7 +11,7 @@ import { RuntimeModule } from '@overture-os/runtime';
 import { readRuntimeSettings } from './runtime-settings';
 
 /**
- * Composition root of the runtime in `apps/api` (composition-root.md, design-runtime.md C2 `api`): reads
+ * Composition root of the runtime in `apps/api` (design-runtime.md C2 `api`): reads
  * the settings from the environment for `RuntimeModule`, which works over the pool of `DbModule` with
  * the application logger and the system clock. Upper modules register their handlers and event
  * consumers in their `onModuleInit`.

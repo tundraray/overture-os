@@ -4,7 +4,7 @@ import { ProjectPreferencesSchema } from '@overture-os/contracts';
 
 /**
  * The cookies of the sidebar's per-device settings (shell-layout design-web KD-4). A plain module, without
- * `'use client'`, so the `(chat)` server layout and the sidebar provider read the same names (pre-paint-preference.md).
+ * `'use client'`, so the `(chat)` server layout and the sidebar provider read the same names.
  */
 
 export const SIDEBAR_STATE_COOKIE = 'sidebar_state';
