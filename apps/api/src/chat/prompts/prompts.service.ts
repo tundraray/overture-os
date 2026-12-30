@@ -22,6 +22,7 @@ import {
   pageOf,
 } from '../../common/opaque-cursor';
 import { parseHeadline } from '../search/search-snippet';
+import { strictThenLoose } from '../search/strict-then-loose';
 import { ownedRoot } from '../threads/owned-root';
 import { httpError } from '../../common/api-error';
 
@@ -113,12 +114,11 @@ export class PromptsService {
       loose: position?.l === true,
       limit: SEARCH_PAGE_SIZE,
     };
-    let rows = await this.sentTexts.prompts(input);
-    let loose = input.loose;
-    if (rows.length === 0 && position === undefined && query !== undefined) {
-      rows = await this.sentTexts.prompts({ ...input, loose: true });
-      loose = true;
-    }
+    const { rows, loose } = await strictThenLoose(
+      input,
+      position === undefined && query !== undefined,
+      (attempt) => this.sentTexts.prompts(attempt),
+    );
     if (loose)
       this.logger.info('prompt history answered by the loose query', {
         ownerId,

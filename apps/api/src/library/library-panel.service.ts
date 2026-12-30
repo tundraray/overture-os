@@ -13,6 +13,7 @@ import { isShipped } from './records/plugin-rules';
 import type {
   LibraryActor,
   PanelServerFacts,
+  SaveBody,
   ServerFacts,
 } from './library.types';
 
@@ -63,15 +64,7 @@ export class LibraryPanelService {
     body: CreateRecordBody,
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
-    const author = await this.identity.viewerOf(actor.id);
-    const result = await this.saving.save({
-      scope: 'system',
-      author,
-      target: null,
-      body,
-      servers: facts.registryServers,
-    });
-    return this.saving.savedDetail(result, author, actor, 'panel', facts);
+    return this.saveSystem(actor, null, body, facts);
   }
 
   /**
@@ -94,11 +87,21 @@ export class LibraryPanelService {
     body: UpdateRecordBody,
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
+    return this.saveSystem(actor, { id, version: body.version }, body, facts);
+  }
+
+  /** Writes a system record, a new one when `target` is `null`, choosing from the whole MCP registry. */
+  private async saveSystem(
+    actor: LibraryActor,
+    target: { readonly id: string; readonly version: number } | null,
+    body: SaveBody,
+    facts: PanelServerFacts,
+  ): Promise<RecordDetail> {
     const author = await this.identity.viewerOf(actor.id);
     const result = await this.saving.save({
       scope: 'system',
       author,
-      target: { id, version: body.version },
+      target,
       body,
       servers: facts.registryServers,
     });

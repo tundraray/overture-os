@@ -243,6 +243,15 @@ export class MessagesRepository {
     );
   }
 
+  /** The entries of the conversation a feed may show: of any kind but `hiddenKinds`, without a procedure's results. */
+  private shownEntries(taskId: string, hiddenKinds: readonly string[]) {
+    return and(
+      eq(messages.conversationId, taskId),
+      notInArray(messages.kind, [...hiddenKinds]),
+      or(sql`${messages.kind} <> 'tool_result'`, this.notProcedureResult()),
+    );
+  }
+
   /** Entries with `seq` greater than `afterSeq` of any kind but `hiddenKinds`, in order, at most `limit`. */
   page(
     taskId: string,
@@ -254,12 +263,7 @@ export class MessagesRepository {
       .select(ENTRY_COLUMNS)
       .from(messages)
       .where(
-        and(
-          eq(messages.conversationId, taskId),
-          gt(messages.seq, afterSeq),
-          notInArray(messages.kind, [...hiddenKinds]),
-          or(sql`${messages.kind} <> 'tool_result'`, this.notProcedureResult()),
-        ),
+        and(this.shownEntries(taskId, hiddenKinds), gt(messages.seq, afterSeq)),
       )
       .orderBy(asc(messages.seq))
       .limit(limit);
@@ -280,10 +284,8 @@ export class MessagesRepository {
       .from(messages)
       .where(
         and(
-          eq(messages.conversationId, taskId),
+          this.shownEntries(taskId, hiddenKinds),
           beforeSeq === undefined ? undefined : lt(messages.seq, beforeSeq),
-          notInArray(messages.kind, [...hiddenKinds]),
-          or(sql`${messages.kind} <> 'tool_result'`, this.notProcedureResult()),
         ),
       )
       .orderBy(desc(messages.seq))

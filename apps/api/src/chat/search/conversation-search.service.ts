@@ -19,6 +19,7 @@ import {
   pageOf,
 } from '../../common/opaque-cursor';
 import { parseHeadline, snippetOf } from './search-snippet';
+import { strictThenLoose } from './strict-then-loose';
 import { httpError } from '../../common/api-error';
 
 /**
@@ -95,12 +96,11 @@ export class ConversationSearchService {
       archived: archived === 'true',
       threadId,
     };
-    let rows = await this.rows.search(input);
-    let loose = input.loose;
-    if (rows.length === 0 && position === undefined) {
-      rows = await this.rows.search({ ...input, loose: true });
-      loose = true;
-    }
+    const { rows, loose } = await strictThenLoose(
+      input,
+      position === undefined,
+      (attempt) => this.rows.search(attempt),
+    );
     if (loose)
       this.logger.info('search answered by the loose query', {
         ownerId,

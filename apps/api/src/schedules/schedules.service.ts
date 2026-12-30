@@ -103,6 +103,19 @@ function nameOf(body: ScheduleBody): string {
   return chars.slice(0, space > 0 ? space : SCHEDULE_NAME_MAX_LENGTH).join('');
 }
 
+/** The columns a create and a change of a schedule take from the body; the conversation is the checked one. */
+const savedColumns = (body: ScheduleBody, conversationId: string | null) => ({
+  name: nameOf(body),
+  instruction: body.instruction,
+  agentId: body.agentId,
+  rule: body.rule,
+  timeZone: body.timeZone,
+  language: body.language,
+  target: body.target,
+  conversationId,
+  access: body.access,
+});
+
 /** The rule as written, for comparing a stored one with a new one: jsonb does not keep the key order. */
 const ruleKey = (rule: unknown): string =>
   JSON.stringify(ScheduleRuleSchema.parse(rule));
@@ -156,19 +169,11 @@ export class SchedulesService {
       const nextRunAt = this.firstTerm(body, now);
       const row = await this.schedules.insert({
         ownerId,
-        name: nameOf(body),
-        instruction: body.instruction,
-        agentId: body.agentId,
-        rule: body.rule,
-        timeZone: body.timeZone,
-        language: body.language,
-        target: body.target,
-        conversationId,
+        ...savedColumns(body, conversationId),
         state: 'active',
         pausedBecause: null,
         nextRunAt,
         ruleSetAt: now,
-        access: body.access,
       });
       await this.auditAccess(ownerId, row.id, null, body.access, through);
       return row.id;
@@ -255,19 +260,11 @@ export class SchedulesService {
     const paused = schedule.state === 'paused';
     await this.db.transaction(async () => {
       await this.schedules.update(id, ownerId, {
-        name: nameOf(body),
-        instruction: body.instruction,
-        agentId: body.agentId,
-        rule: body.rule,
-        timeZone: body.timeZone,
-        language: body.language,
-        target: body.target,
-        conversationId,
+        ...savedColumns(body, conversationId),
         state: paused ? 'paused' : 'active',
         pausedBecause: null,
         nextRunAt: paused ? null : this.firstTerm({ ...body, ruleSetAt }, now),
         ruleSetAt,
-        access: body.access,
       });
       await this.auditAccess(
         ownerId,
