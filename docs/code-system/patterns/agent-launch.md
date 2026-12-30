@@ -12,7 +12,8 @@
 - **До транзакции** — `prepare` инструмента или начало операции: версию и модель выбирает `resolveStart`, права проверяет `AccessGate` ([ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)). Транзакция только пишет.
 - **После коммита** ребёнок существует целиком: его видно по имени в дереве, он связан с вызовом родителя. Объекта в памяти у него нет, и никто не передаёт runtime готовый объект.
 - **Каждый шаг.** Runtime зовёт обработчик типа задачи — `AgentFactory.step`. Он выбирает класс по типу задачи и строит объект через `ModuleRef.create`, агент делает `start(ctx)`: входит в сессию по id своей задачи и собирает контекст из строки сессии и журнала. Затем фабрика зовёт `step(ctx)`, и шаг собирает список инструментов хода (`BaseAgent.step`). С концом шага объект исчезает ([agent-object.md](./agent-object.md)). Первый шаг, следующий шаг и шаг после рестарта или сбоя идут этим одним путём.
-- **Тип задачи ребёнка** выбирает чистая функция `childTypeOf` по виду версии.
+- **Тип задачи ребёнка** выбирает чистая функция `childTypeOf` по виду и исполнителю версии.
+- **Ребёнок в CLI** — агент, у версии которого исполнитель Codex или Claude Code. Его запускает тот же `start_agent` через `startChild`, но только после решения сотрудника по карточке. Тип задачи — `cli_agent`. Вместе с сессией `ensureSession` пишет, где он работает: номер установки Desktop и ключ места `placeId`. Модель и её права для него не проверяются. Сообщение от агента ему не передают: `message_agent` отвечает `not_allowed`, новая работа — это новый запуск с карточкой ([design-cli.md](../../features/local-agents/design-cli.md#kd-10-поручение-cli--это-start_agent-с-карточкой), KD-10).
 
 Опробован «Обработчик шага» ([step-handler.md](./step-handler.md)): он создаёт задачу ребёнка, но runtime не знает о сессиях, поэтому запись сессии рядом с задачей — отдельный паттерн пакета `agents`.
 
@@ -26,7 +27,7 @@
 | Looks like | Use instead |
 |---|---|
 | ребёнок, который не агент, или вопрос человеку | `effects.spawn` и `effects.ask` без сессии ([step-handler.md](./step-handler.md)) |
-| сообщение уже запущенному агенту | `effects.enqueue` инструмента `message_agent` ([tool-declaration.md](./tool-declaration.md)) |
+| сообщение уже запущенному агенту | `effects.enqueue` инструмента `message_agent`, кроме ребёнка в CLI ([tool-declaration.md](./tool-declaration.md)) |
 | выбор версии и модели старта | `resolveStart` ([immutable-versions.md](./immutable-versions.md), Старт) |
 
 ## Used In
@@ -36,3 +37,4 @@
 - [design-training.md](../../features/self-learning/design-training.md) — повторы тренера в коммите его шага
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — сводки переданных файлов в первой записи `task` ребёнка; перезапуск переносит их с текстом (KD-6)
 - [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — корень разбора пары `memory_review` от имени сотрудника в транзакции захвата, вне списка бесед (KD-4)
+- [local-agents/design-cli.md](../../features/local-agents/design-cli.md) — ребёнок в CLI запускается по решению сотрудника (KD-10)
