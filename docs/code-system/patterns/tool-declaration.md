@@ -119,3 +119,4 @@ flowchart LR
 - [app-builder/design-api.md](../../features/app-builder/design-api.md) — `create_app` и `edit_app` во внешних инструментах `apps/api` с отметкой `deferred`; то, что можно загрузить, — не только инструменты MCP (KD-1, KD-2)
 - [personal-assistant/design-overview.md](../../features/personal-assistant/design-overview.md) — `list_work` и `read_work` ставит `apps/api`, а называет только `AssistantAgent` (KD-1)
 - [personal-assistant/design-safe-actions.md](../../features/personal-assistant/design-safe-actions.md) — `forbid_changes` главного агента: запрет без карточки, снятие карточкой (KD-5)
+- [personal-assistant/design-recall.md](../../features/personal-assistant/design-recall.md) — `find_places` и `read_place` только у `AssistantAgent`; подпись автора у инструментов, которые пересказывают беседы (KD-1, KD-5)

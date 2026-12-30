@@ -40,3 +40,4 @@
 - [attention-push/design-notification-centre.md](../../features/attention-push/design-notification-centre.md) — KD-5: вид `notifications` по адресу `/notifications`, экран новой области `notification-centre`
 - [design-sections.md](../../features/hybrid-workspace/design-sections.md) — KD-1: одна карта экранов разделов для Web и Desktop
 - [design-workspace.md](../../features/hybrid-workspace/design-workspace.md) — список проектов по адресу `/projects` и страница проекта `/projects/:projectId` с первым сообщением новой беседы
+- [personal-assistant/design-recall.md](../../features/personal-assistant/design-recall.md) — KD-6: запись, вызов и сабагент в параметрах адреса беседы; читает их один компонент оболочки
