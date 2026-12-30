@@ -195,6 +195,8 @@ function run(
       throw new Error('a read writes nothing');
     },
     toEnd: false,
+    deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
   });
 }
 

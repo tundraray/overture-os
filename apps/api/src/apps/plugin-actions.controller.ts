@@ -13,6 +13,8 @@ import {
   ActionCallBodySchema,
   type ActionCallView,
   type PluginActions,
+  type PluginActionsQuery,
+  PluginActionsQuerySchema,
 } from '@overture-os/contracts';
 import type { Response } from 'express';
 import {
@@ -36,14 +38,15 @@ const callOutcome = ({ call, result }: ActionCallView) => ({
 export class PluginActionsController {
   constructor(private readonly actions: PluginActionsService) {}
 
-  /** Without `threadId` the availability knows nothing of a conversation. */
+  /** Without a conversation and a project the availability says nothing of a folder. */
   @RouteOutcome((plugins: PluginActions[]) => ({ count: plugins.length }))
   @Get('plugin-actions')
   list(
-    @Query('threadId') threadId: string | undefined,
+    @Query(new ZodValidationPipe(PluginActionsQuerySchema))
+    query: PluginActionsQuery,
     @Req() req: AuthedRequest,
   ): Promise<PluginActions[]> {
-    return this.actions.list(req.user.id, threadId);
+    return this.actions.list(req.user.id, query, req.user.installationId);
   }
 
   /** 200 with the outcome of a finished call; 202 — the press waits in the queue, or its call is still open. */

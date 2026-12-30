@@ -60,7 +60,7 @@ function headOf(text: string, maxChars: number): string {
 }
 
 /** The last `maxChars` characters; a line break before half of them starts the text after it, on a whole line. */
-function tailOf(text: string, maxChars: number): string {
+export function tailOf(text: string, maxChars: number): string {
   const cut = text.length - maxChars;
   const start = safeEnd(text, cut) === cut ? cut : cut + 1;
   const tail = text.slice(start);

@@ -4,6 +4,7 @@ import type {
   FileSummary,
   RefusalDetail,
   SettingsValue,
+  ToolInterruption,
   ToolRefusalReason,
 } from '@overture-os/contracts';
 import type { CallToolResult } from '@modelcontextprotocol/client';
@@ -45,6 +46,8 @@ export type ToolExecution =
       readonly text: string;
       /** Why an MCP call got no answer; only with `transport_failure` and `unknown`. */
       readonly failureReason?: McpFailureReason;
+      /** Why an action on the user's computer was cut off. */
+      readonly interruption?: ToolInterruption;
       /** Script output of a `run_code` run: text of a successful run, `null` of a failed one. */
       readonly output?: string | null;
       /** The tools whose calls a code run of a training tree recorded and did not send, in call order. */

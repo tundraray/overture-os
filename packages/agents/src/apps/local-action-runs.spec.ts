@@ -1,0 +1,99 @@
+import type { FileSummary } from '@overture-os/contracts';
+
+import { type LocalAction, LocalActionRuns } from './local-action-runs';
+import type { LocalActionAnswer } from './local-actions';
+
+const STORE_FROM_CHARS = 1000;
+const READ: LocalAction = {
+  name: 'read_file',
+  title: 'Read file',
+  description: 'Reads a file.',
+  inputs: [],
+  changes: false,
+  executor: 'local',
+  requires: [],
+  timeoutSeconds: 30,
+};
+const CHANGE: LocalAction = { ...READ, name: 'run_program', changes: true };
+const SECRET = 'sk-1234';
+
+/** A call of the action whose computer answers so; the user owns no file. */
+function launched(action: LocalAction, answer: LocalActionAnswer) {
+  const runs = new LocalActionRuns(
+    { available: async () => new Map(), run: async () => answer },
+    { find: async () => ({ projectId: 'project-1' }) as never },
+    { ownSummaries: async () => undefined },
+    {
+      read: async () =>
+        ({
+          value: {
+            storeFromChars: STORE_FROM_CHARS,
+            previewChars: 200,
+            readMaxTokens: 5000,
+          },
+        }) as never,
+    },
+    (text) => text.replaceAll(SECRET, '***'),
+  );
+  return runs.launch({
+    action,
+    ownerId: 'user-1',
+    rootId: 'root-1',
+    callId: 'call-1',
+    installationId: 'computer-1',
+    args: {},
+    signal: new AbortController().signal,
+  });
+}
+
+describe("the end of a call on the user's computer", () => {
+  // Red if a change that may have been made reads as one that was not, or another user's file enters the conversation.
+  it.each<[string, LocalAction, LocalActionAnswer, object]>([
+    [
+      'a changing action whose connection was lost is unknown',
+      CHANGE,
+      { outcome: 'connection_lost' },
+      { kind: 'done', outcome: 'unknown' },
+    ],
+    [
+      'a reading action whose connection was lost only had no connection',
+      READ,
+      { outcome: 'connection_lost' },
+      { kind: 'refused', reason: 'desktop_offline' },
+    ],
+    [
+      'a file that is not of this user is not taken',
+      CHANGE,
+      {
+        outcome: 'success',
+        value: { name: 'foreign.txt' } satisfies Partial<FileSummary>,
+        fileId: 'file-of-another',
+      },
+      { kind: 'done', outcome: 'tool_error' },
+    ],
+  ])('%s', async (_, action, answer, expected) => {
+    expect(await launched(action, answer)).toMatchObject(expected);
+  });
+
+  // Red if the lines that say why a program failed are cut off, or its secrets are shown.
+  it('a long output of a stopped program keeps its exit code and last lines, without secrets', async () => {
+    const lines = Array.from({ length: 200 }, (_, index) => `"line" ${index}`);
+    const output = [...lines, `token ${SECRET}`, 'the last line'].join('\n');
+
+    const end = await launched(CHANGE, {
+      outcome: 'tool_error',
+      text: JSON.stringify({ exitCode: 1, output }),
+      timedOut: true,
+    });
+
+    if (end.kind !== 'done') throw new Error('the call was refused');
+    expect(end).toMatchObject({
+      outcome: 'tool_error',
+      interruption: 'timed_out',
+    });
+    expect(end.text.length).toBeLessThanOrEqual(STORE_FROM_CHARS);
+    const program = JSON.parse(end.text) as { output: string };
+    expect(program).toMatchObject({ exitCode: 1 });
+    expect(program.output).toMatch(/token \*\*\*\nthe last line$/);
+  });
+});

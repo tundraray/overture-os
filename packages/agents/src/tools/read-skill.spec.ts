@@ -220,6 +220,8 @@ async function read(
     logger,
     guard: (async () => {}) as never,
     toEnd: false,
+    deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
   });
   if (result.kind === 'background')
     throw new Error('reading a skill runs no script');

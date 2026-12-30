@@ -5,6 +5,8 @@ import {
   type AccessGate,
   type AgentsConfig,
   AgentsModule,
+  LOCAL_ACTIONS,
+  type LocalActions,
   ON_TEXT_DELTA,
   type OnTextDelta,
   RECORD_LIBRARY,
@@ -20,6 +22,18 @@ export interface AgentsPorts {
   /** Gets every text part of an agent's answer; none by default. */
   readonly onTextDelta?: OnTextDelta;
 }
+
+/** No computer of a user is connected in these tests. */
+const NO_COMPUTERS: LocalActions = {
+  available: async ({ actions }) =>
+    new Map(
+      actions.map((name) => [
+        name,
+        { available: false, reason: 'desktop_offline' },
+      ]),
+    ),
+  run: async () => ({ outcome: 'refused', reason: 'desktop_offline' }),
+};
 
 @Module({})
 class PortsModule {}
@@ -37,6 +51,7 @@ export function agentsModule(
     { provide: ACCESS_GATE, useValue: ports.access },
     { provide: ACCESS_AUDIT, useValue: ports.audit },
     { provide: RECORD_LIBRARY, useValue: ports.library },
+    { provide: LOCAL_ACTIONS, useValue: NO_COMPUTERS },
     ...(ports.onTextDelta === undefined
       ? []
       : [{ provide: ON_TEXT_DELTA, useValue: ports.onTextDelta }]),

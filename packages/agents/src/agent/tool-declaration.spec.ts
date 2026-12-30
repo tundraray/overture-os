@@ -441,7 +441,7 @@ it('an agent created after the tools were assembled is in the next step list and
   const turn = await assembleTurnTools(agent, CTX);
   visible = [TRIAGE];
 
-  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY);
+  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY, []);
 
   expect({
     listed: step.listed.map((header) => header.name),
@@ -474,7 +474,7 @@ it('an agent with declared servers has load_tools, connect_server and read_skill
   );
 
   const turn = await assembleTurnTools(agent, CTX);
-  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY);
+  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY, []);
 
   expect(step.ordinary.map((tool) => tool.name)).toEqual([
     'start_agent',

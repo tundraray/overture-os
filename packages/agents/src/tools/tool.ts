@@ -7,6 +7,7 @@ import type {
   RefusalDetail,
   ScheduleAccess,
   SkillVersion,
+  ToolInterruption,
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
@@ -154,9 +155,11 @@ export type ToolRunResult =
       readonly kind: 'done';
       readonly outcome: Extract<
         ToolOutcome,
-        'success' | 'empty' | 'tool_error' | 'recorded'
+        'success' | 'empty' | 'tool_error' | 'recorded' | 'unknown'
       >;
       readonly text: string;
+      /** Why an action on the user's computer was cut off. */
+      readonly interruption?: ToolInterruption;
       /** Script output of a `run_code` run: text of a successful run, `null` of a failed one (DC-14). */
       readonly output?: string | null;
       /** The tools whose calls a code run of a training tree recorded and did not send, in call order. */
@@ -219,8 +222,13 @@ export interface OutsideToolInput<Args> {
   readonly guard: StepContext['guard'];
   /** The caller needs the result in this call: a code run is waited for and never goes to the background. */
   readonly toEnd: boolean;
+  /** When the step is cut off, epoch ms, and the way to free its slot while the tool only waits (`StepContext`). */
+  readonly deadline: StepContext['deadline'];
+  readonly yieldSlot: StepContext['yieldSlot'];
   /** The user called the tool with a button in the conversation, not an agent. */
   readonly pressed?: true;
+  /** The user's computer the call was made for; absent for a call that goes to none. */
+  readonly installationId?: string;
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
   readonly confirmed?: unknown;
   /**

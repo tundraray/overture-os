@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  DesktopAddress,
-  LocalActionAnswer,
-  LocalActionRun,
-  LocalActions,
+import {
+  type DesktopAddress,
+  FailedProgramSchema,
+  type LocalActionAnswer,
+  type LocalActionRun,
+  type LocalActions,
+  type LocalAvailability,
 } from '@overture-os/agents';
 import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import {
   DesktopAvailabilitySchema,
-  type ActionAvailability,
   type DesktopCommand,
+  PROJECT_FOLDER_ACTIONS,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 import { DesktopChannels, type CommandEnd } from './desktop-channels';
 
 /** How long the question «which actions run now» waits for the computer. */
@@ -22,24 +23,14 @@ const ANSWER_MARGIN_MS = 10_000;
 
 const OFFLINE = { available: false, reason: 'desktop_offline' } as const;
 
-const ProgramEndSchema = z.object({ exitCode: z.number().nullable() });
-const FailedProgramSchema = z
-  .string()
-  .transform((text, context): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      context.addIssue('Not JSON');
-      return z.NEVER;
-    }
-  })
-  .pipe(ProgramEndSchema);
-
 /** What the record of an ended command says; never a path, a text of a file or a line of a program. */
 function endFields(end: CommandEnd): LogFields {
   switch (end.outcome) {
     case 'success':
-      return { exitCode: ProgramEndSchema.safeParse(end.value).data?.exitCode };
+      return {
+        exitCode: PROJECT_FOLDER_ACTIONS.run_program.value.safeParse(end.value)
+          .data?.exitCode,
+      };
     case 'tool_error':
       return {
         timedOut: end.timedOut ?? false,
@@ -69,7 +60,7 @@ export class DesktopActions implements LocalActions {
     projectId,
     actions,
   }: Parameters<LocalActions['available']>[0]): Promise<
-    ReadonlyMap<string, ActionAvailability>
+    ReadonlyMap<string, LocalAvailability>
   > {
     const end = await this.exchange(
       address,

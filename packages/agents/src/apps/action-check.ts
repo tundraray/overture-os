@@ -1,4 +1,5 @@
 import {
+  type ActionAvailability,
   AGENTS_TOOL_CONFIRMATION,
   type PluginAction,
   pluginServer,
@@ -17,18 +18,26 @@ import {
 import type { ToolGrant } from '../session/history-entries';
 import type { RecordHeader } from '../start/record-library';
 import { parseArgs } from '../tools/call-check';
+import type { ToolRunResult } from '../tools/tool';
 import { grantedCommand, pluginActionPair } from '../tools/plugin-action';
 import {
   type ActionTool,
   isAction,
   type SessionTool,
 } from '../tools/tool-registry';
+import type { CallAddress } from './call-address';
+import type { LocalAvailability } from './local-actions';
 
 const {
   plugin_off: pluginOff,
   no_access: noAccess,
   desktop_required: desktopRequired,
   other_desktop: otherDesktop,
+  desktop_offline: desktopOffline,
+  desktop_outdated: desktopOutdated,
+  folder_not_chosen: folderNotChosen,
+  folder_unavailable: folderUnavailable,
+  program_missing: programMissing,
   repeated_call: repeatedCall,
 } = ToolRefusalReasonSchema.enum;
 
@@ -45,6 +54,21 @@ const UNAVAILABLE_TEXTS = {
   [otherDesktop]:
     'The user works in this conversation on another computer, so the action did not run. ' +
     'Go on without it, or tell the user that the task needs that computer.',
+  [desktopOffline]:
+    "There is no connection with the user's computer, so the action did not run. " +
+    'Go on without it, or tell the user to open the desktop app on that computer.',
+  [desktopOutdated]:
+    "The desktop app on the user's computer is too old for this action, so it did not run. " +
+    'Go on without it, or tell the user to update the app.',
+  [folderNotChosen]:
+    'No project folder is chosen for this conversation, so the action did not run. ' +
+    'Go on without it, or tell the user that the task needs a project with a folder chosen on this computer.',
+  [folderUnavailable]:
+    "The project folder does not open on the user's computer, so the action did not run. " +
+    'Go on without it, or tell the user to check the folder or to choose another.',
+  [programMissing]:
+    "The user's computer lacks a program this action needs, so it did not run. " +
+    'Go on without it, or tell the user which program to install.',
 } as const;
 
 type UnavailableReason = keyof typeof UNAVAILABLE_TEXTS;
@@ -53,27 +77,92 @@ export interface ActionRefusal {
   readonly kind: 'refuse';
   readonly reason: ToolRefusalReason;
   readonly text: string;
+  /** The missing program of `program_missing`. */
+  readonly refusalDetail?: { readonly program: string };
 }
 
-export function unavailable(reason: UnavailableReason): ActionRefusal {
-  return { kind: 'refuse', reason, text: UNAVAILABLE_TEXTS[reason] };
+export function unavailable(
+  reason: UnavailableReason,
+  program?: string,
+): ActionRefusal {
+  const text = UNAVAILABLE_TEXTS[reason];
+  return program === undefined
+    ? { kind: 'refuse', reason, text }
+    : {
+        kind: 'refuse',
+        reason,
+        text: `${text} The missing program: ${program}.`,
+        refusalDetail: { program },
+      };
+}
+
+/** The end of a call that was refused before its action started. */
+export function refusedRun({
+  reason,
+  text,
+  refusalDetail,
+}: ActionRefusal): Extract<ToolRunResult, { kind: 'refused' }> {
+  return { kind: 'refused', reason, text, refusalDetail };
 }
 
 /** The refusal of an action whose plugin the user turned off, or that is no longer shipped. */
 export const PLUGIN_OFF_REFUSAL = unavailable(pluginOff);
 
-type Availability =
-  | { readonly available: true }
-  | { readonly available: false; readonly reason: UnavailableReason };
+type Availability = ActionAvailability &
+  (
+    | { readonly available: true }
+    | { readonly available: false; readonly reason: UnavailableReason }
+  );
 
-/** Whether an action of an enabled plugin runs now in the conversation; `projectOpen` — the user sees its project. */
+/** What the availability of the local actions is decided on, read right before it and never kept. */
+export interface ComputerFacts {
+  /** The computer the actions would go to. */
+  readonly address: CallAddress;
+  /**
+   * The project whose folder the actions work in, `null` — there is none; `undefined` — the question names no
+   * conversation and no project, so its answer says nothing of a folder.
+   */
+  readonly projectId: string | null | undefined;
+  /** What the computer said of each action by its name; empty when there is no computer to ask. */
+  readonly answers: ReadonlyMap<string, LocalAvailability>;
+}
+
+/** No computer to run on: what a call without an address gets, and a step without local actions. */
+export const NO_COMPUTER: ComputerFacts = {
+  address: { kind: 'none', reason: desktopRequired },
+  projectId: null,
+  answers: new Map(),
+};
+
+/** The first reason a local action does not run now: the address, the connection and the app, the project's folder. */
+function localAvailability(
+  name: string,
+  { address, projectId, answers }: ComputerFacts,
+): Availability {
+  if (address.kind === 'none')
+    return { available: false, reason: address.reason };
+  const answer = answers.get(name);
+  if (answer === undefined)
+    throw new Error(`The computer was not asked about action ${name}`);
+  const works =
+    answer.available ||
+    (answer.reason !== desktopOffline && answer.reason !== desktopOutdated);
+  return works && projectId === null
+    ? { available: false, reason: folderNotChosen }
+    : answer;
+}
+
+/** Whether an action of an enabled plugin runs now; `projectOpen` — the user sees the project of the conversation. */
 export function actionAvailability(
-  action: Pick<PluginAction, 'executor'>,
-  projectOpen: boolean,
+  action: Pick<PluginAction, 'executor' | 'name'>,
+  {
+    projectOpen,
+    computer,
+  }: { readonly projectOpen: boolean; readonly computer: ComputerFacts },
 ): Availability {
   if (!projectOpen) return { available: false, reason: noAccess };
   return action.executor === 'local'
-    ? { available: false, reason: desktopRequired }
+    ? localAvailability(action.name, computer)
     : { available: true };
 }
 
@@ -109,6 +198,8 @@ export function namedAction(
 export interface ActionCheckFacts {
   readonly tool: NamedAction['tool'];
   readonly projectOpen: boolean;
+  /** The computer of the call; read only for a local action. */
+  readonly computer: ComputerFacts;
   readonly args: unknown;
   /**
    * Who calls. The model's call has rules of its own: how often it made the same one, and whether its steps wait for
@@ -142,11 +233,12 @@ export type ActionVerdict =
  * model's calls and the consent of a changing action follow.
  */
 export function checkAction(facts: ActionCheckFacts): ActionVerdict {
-  const { tool, projectOpen, source, consent } = facts;
+  const { tool, source, consent } = facts;
   if (tool === null) return PLUGIN_OFF_REFUSAL;
   const { declared } = tool.action;
-  const availability = actionAvailability(declared, projectOpen);
-  if (!availability.available) return unavailable(availability.reason);
+  const availability = actionAvailability(declared, facts);
+  if (!availability.available)
+    return unavailable(availability.reason, availability.detail);
   const parsed = parseArgs(tool.inputSchema, facts.args);
   if (parsed.kind === 'refused')
     return { kind: 'refuse', reason: parsed.reason, text: parsed.text };

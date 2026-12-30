@@ -1,14 +1,22 @@
 import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
-import { actionAvailability } from '../../apps/action-check';
+import {
+  actionAvailability,
+  type ComputerFacts,
+  NO_COMPUTER,
+} from '../../apps/action-check';
+import { callAddress } from '../../apps/call-address';
+import type { NewHistoryEntry } from '../../session/history';
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { loadToolsTool } from '../../tools/load-tools';
 import { skillScriptTools } from '../../tools/skill-script-tools';
 import type { AgentTool } from '../../tools/tool';
 import {
   type ConnectableServer,
+  type ActionTool,
   isDeferred,
+  isLocalAction,
   type SessionTool,
   sessionToolOf,
 } from '../../tools/tool-registry';
@@ -116,6 +124,41 @@ export interface StepTools {
   readonly skills: StepSkills;
   /** The owner sees the project of the conversation; read only while a plugin with actions is on. */
   readonly projectOpen: boolean;
+  /** The computer the new calls of the user's local actions go to, and what runs on it now. */
+  readonly computer: ComputerFacts;
+}
+
+/**
+ * The computer of the last message to the agent or to an agent above it; a message the step delivers is later than any
+ * written one. Asked only for an agent that has an action to run there.
+ */
+async function computerOf(
+  agent: Pick<BaseAgent, 'messageRows' | 'localActions'>,
+  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
+  actions: readonly ActionTool[],
+  delivered: readonly NewHistoryEntry[],
+): Promise<ComputerFacts> {
+  const local = actions.filter(isLocalAction);
+  if (local.length === 0) return NO_COMPUTER;
+  const taken = delivered.findLast((entry) => entry.kind === 'user_message');
+  const address = callAddress({
+    kind: 'agent',
+    lastMessages:
+      taken === undefined
+        ? await agent.messageRows.lastSentFrom(ctx.taskId)
+        : [
+            {
+              createdAt: new Date(),
+              installationId: taken.content.installationId,
+            },
+          ],
+  });
+  return agent.localActions.computer({
+    ownerId: agentOwner(ctx),
+    address,
+    projectId: await agent.localActions.projectOf(ctx.rootId),
+    actions: local.map(({ action }) => action.declared.name),
+  });
 }
 
 /**
@@ -123,7 +166,7 @@ export interface StepTools {
  * loaded: the preloaded ones and those a `read_skill` of the history read, so a skill read in this turn gives its
  * scripts from the next step on; then the actions of the plugins the list shows as turned on. The candidates are chosen
  * here, once. A call runs from every tool of the step, whatever list the request carries: that one is `requestTools`,
- * and rights never change it.
+ * and rights never change it. `delivered` — the entries of the messages the step delivers, not written yet.
  */
 export async function stepToolsOf(
   agent: Pick<
@@ -135,10 +178,13 @@ export async function stepToolsOf(
     | 'usesPluginActions'
     | 'pluginActions'
     | 'conversationRows'
+    | 'messageRows'
+    | 'localActions'
   >,
   ctx: StepContext,
   turn: Pick<TurnTools, 'tools'>,
   view: SessionHistory,
+  delivered: readonly NewHistoryEntry[],
 ): Promise<StepTools> {
   const startedAt = Date.now();
   const listed = await agent.library.listVisible(agentOwner(ctx));
@@ -161,6 +207,7 @@ export async function stepToolsOf(
     actions.length === 0 ||
     (await agent.conversationRows.closedRoots([ctx.rootId], agentOwner(ctx)))
       .length === 0;
+  const computer = await computerOf(agent, ctx, actions, delivered);
   const baseTools = [
     ...turn.tools,
     ...skillScriptTools(codeRun, skills.loaded),
@@ -171,7 +218,8 @@ export async function stepToolsOf(
       ...baseTools,
       ...actions.filter(
         ({ action }) =>
-          actionAvailability(action.declared, projectOpen).available,
+          actionAvailability(action.declared, { projectOpen, computer })
+            .available,
       ),
     ],
     agent.caller,
@@ -192,6 +240,7 @@ export async function stepToolsOf(
     listed: listed.length,
     actions: actions.length,
     projectOpen,
+    onComputer: computer.address.kind === 'computer',
     loadedSkills: skills.loaded.map((skill) => ({
       skillId: skill.recordId,
       versionId: skill.id,
@@ -207,6 +256,7 @@ export async function stepToolsOf(
     listed,
     skills,
     projectOpen,
+    computer,
     tools,
     candidates,
     ordinary: candidates.filter(

@@ -323,10 +323,11 @@ export async function runModelStep(
   const localNames = new Set(
     request.tools.tools.filter(isLocalAction).map((tool) => tool.name),
   );
+  const { address } = request.tools.computer;
   const computer =
-    request.installationId === undefined
-      ? {}
-      : { installationId: request.installationId };
+    address.kind === 'computer'
+      ? { installationId: address.installationId }
+      : {};
   const answerEntry: NewHistoryEntry = {
     kind: 'model_answer',
     content: {

@@ -240,6 +240,8 @@ function scriptRun(
         logger: createLogger({ sinks: [], minLevel: 'error' }),
         guard,
         toEnd: true,
+        deadline: Number.MAX_SAFE_INTEGER,
+        yieldSlot: () => {},
         confirmed: { canCall: [] },
       }),
   };

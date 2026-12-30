@@ -1,24 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  actionAvailability,
   ActionOperations,
+  type ActionPlace,
   type ActionTarget,
   type AppFunctionRunAnswer,
   ConversationOperations,
   type PressView,
 } from '@overture-os/agents';
 import type {
-  ActionAvailability,
   ActionCallBody,
   ActionCallView,
   ActionUnavailableError,
-  PluginAction,
   PluginActions,
+  PluginActionsQuery,
 } from '@overture-os/contracts';
 import { ownedRoot } from '../chat/threads/owned-root';
 import { httpError, httpErrorWith } from '../common/api-error';
 import { LibraryService } from '../library/library.service';
 import type { ShippedPlugin } from '../library/library.types';
+import { ProjectsService } from '../projects/projects.service';
 
 /** The plugin's action by its name as the operations of `agents` take it; `undefined` — it declares none. */
 function targetOf(
@@ -27,15 +27,6 @@ function targetOf(
 ): ActionTarget | undefined {
   const action = actions.find((candidate) => candidate.name === actionName);
   return action && { appId, plugin: { key, name }, enabled, action };
-}
-
-function availabilityOf(
-  plugin: ShippedPlugin,
-  action: PluginAction,
-): ActionAvailability {
-  if (!plugin.enabled) return { available: false, reason: 'plugin_off' };
-  // A conversation whose project is closed to the user is a missing one, so a found one always has its project open.
-  return actionAvailability(action, true);
 }
 
 /** The press in the form of the contract: its result with the time as a string. */
@@ -51,7 +42,7 @@ function toCallView(press: PressView): ActionCallView {
 /**
  * The actions of the shipped plugins as the user calls them himself: the list of them, the press of a button in his
  * conversation and what became of it, and the reads of a plugin's screen. A missing, deleted or foreign conversation
- * is 404 THREAD_NOT_FOUND.
+ * is 404 THREAD_NOT_FOUND, a project closed to him 404 PROJECT_NOT_FOUND.
  */
 @Injectable()
 export class PluginActionsService {
@@ -60,14 +51,20 @@ export class PluginActionsService {
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
     @Inject(ActionOperations) private readonly actions: ActionOperations,
+    private readonly projects: ProjectsService,
   ) {}
 
   async list(
     ownerId: string,
-    threadId: string | undefined,
+    query: PluginActionsQuery,
+    installationId: string | null,
   ): Promise<PluginActions[]> {
-    if (threadId !== undefined) await this.rootIdOf(ownerId, threadId);
+    const place = await this.placeOf(ownerId, query);
     const plugins = await this.library.shippedPlugins(ownerId);
+    const availabilityOf = await this.actions.availabilityFor(
+      { ownerId, place, installationId },
+      plugins.flatMap(({ enabled, actions }) => (enabled ? actions : [])),
+    );
     return plugins.map((plugin) => ({
       ...plugin,
       actions: plugin.actions.map((action) => {
@@ -78,7 +75,9 @@ export class PluginActionsService {
           description,
           inputs,
           changes,
-          availability: availabilityOf(plugin, action),
+          availability: plugin.enabled
+            ? availabilityOf(action)
+            : { available: false, reason: 'plugin_off' },
         };
       }),
     }));
@@ -126,7 +125,7 @@ export class PluginActionsService {
 
   /**
    * A read of the plugin's screen: only a reading action of a turned on plugin. `threadId` absent — the tab of a new
-   * chat.
+   * chat, of the project `projectId` or outside projects.
    */
   async read(
     plugin: ShippedPlugin,
@@ -135,18 +134,20 @@ export class PluginActionsService {
       readonly functionName: string;
       readonly args: Record<string, unknown>;
       readonly threadId?: string;
+      readonly projectId?: string;
+      readonly installationId: string | null;
       readonly signal: AbortSignal;
     },
   ): Promise<AppFunctionRunAnswer> {
-    const { viewerId: ownerId, threadId, args, signal } = call;
-    const rootId =
-      threadId === undefined ? null : await this.rootIdOf(ownerId, threadId);
+    const { viewerId: ownerId, installationId, args, signal } = call;
+    const place = await this.placeOf(ownerId, call);
     const target = targetOf(plugin, call.functionName);
     if (target === undefined || target.action.changes)
       throw httpError('APP_FUNCTION_NOT_FOUND');
     const answer = await this.actions.read(target, {
       ownerId,
-      rootId,
+      place,
+      installationId,
       args,
       signal,
     });
@@ -154,7 +155,23 @@ export class PluginActionsService {
     if (answer.reason === 'plugin_off') throw httpError('PLUGIN_OFF');
     throw httpErrorWith('ACTION_UNAVAILABLE', {
       reason: answer.reason,
-    } satisfies Pick<ActionUnavailableError, 'reason'>);
+      detail: answer.refusalDetail?.program,
+    } satisfies Pick<ActionUnavailableError, 'reason' | 'detail'>);
+  }
+
+  /** The place of the user's client, once he is known to see it. */
+  private async placeOf(
+    ownerId: string,
+    { threadId, projectId }: PluginActionsQuery,
+  ): Promise<ActionPlace> {
+    if (threadId !== undefined)
+      return {
+        kind: 'conversation',
+        rootId: await this.rootIdOf(ownerId, threadId),
+      };
+    if (projectId === undefined) return { kind: 'none' };
+    const project = await this.projects.seen(projectId, ownerId);
+    return { kind: 'project', projectId: project.id };
   }
 
   private async outcome(

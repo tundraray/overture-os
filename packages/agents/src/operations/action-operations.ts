@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Logger } from '@overture-os/common';
 import {
+  type ActionAvailability,
   AgentMessageKindSchema,
   type PluginAction,
   type PluginKey,
@@ -28,13 +29,17 @@ import { pressedCallOf } from '../agent/step/deliver';
 import { endingOf } from '../agent/step/tool-step';
 import { ACCESS_AUDIT, AGENTS_LOGGER, MASK_SECRETS } from '../agents.tokens';
 import {
+  actionAvailability,
   type ActionRefusal,
   checkAction,
+  type ComputerFacts,
+  NO_COMPUTER,
   PLUGIN_OFF_REFUSAL,
-  unavailable,
+  refusedRun,
 } from '../apps/action-check';
 import type { AppFunctionRunAnswer } from '../apps/app-functions';
-import { callAddress } from '../apps/call-address';
+import { type CallAddress, callAddress } from '../apps/call-address';
+import { LocalActionRuns } from '../apps/local-action-runs';
 import { PluginActionTools } from '../apps/plugin-action-tools';
 import { CallRecords } from '../session/call-records';
 import { signalConversation } from '../session/conversation-signal';
@@ -44,7 +49,7 @@ import { messagePayload } from '../session/resume';
 import { maskValue } from '../tools/results/large-result';
 import { valueResult } from '../tools/results/value-result';
 import type { ToolRunResult } from '../tools/tool';
-import { type ActionTool, isLocalAction } from '../tools/tool-registry';
+import type { ActionTool } from '../tools/tool-registry';
 import type {
   AnswerToolCall,
   PressRequest,
@@ -77,10 +82,21 @@ export type PressView =
       readonly value?: unknown;
     };
 
-/** A read of the plugin's tab; `rootId` `null` — the tab of a new chat, which is no conversation yet. */
-export interface ActionRead {
+/** Where the user has the plugin open: a conversation, a new chat of a project, or neither. */
+export type ActionPlace =
+  | { readonly kind: 'conversation'; readonly rootId: string }
+  | { readonly kind: 'project'; readonly projectId: string }
+  | { readonly kind: 'none' };
+
+/** The user in a place of his client; `installationId` — the computer he is on, `null` — the web. */
+export interface ActionClient {
   readonly ownerId: string;
-  readonly rootId: string | null;
+  readonly place: ActionPlace;
+  readonly installationId: string | null;
+}
+
+/** A read of the plugin's tab. */
+export interface ActionRead extends ActionClient {
   readonly args: Record<string, unknown>;
   readonly signal: AbortSignal;
 }
@@ -144,6 +160,8 @@ export class ActionOperations {
     @Inject(History) private readonly history: Pick<History, 'append'>,
     @Inject(CallRecords) private readonly callRecords: CallRecords,
     @Inject(PluginActionTools) private readonly actionTools: PluginActionTools,
+    @Inject(LocalActionRuns)
+    private readonly localRuns: Pick<LocalActionRuns, 'computer' | 'projectOf'>,
     @Inject(ViewOperations) private readonly views: ViewOperations,
     /** Gets the records of what closes no call: a press refused before it began and the reads of a screen. */
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
@@ -208,13 +226,14 @@ export class ActionOperations {
       return false;
     }
     const tool = toolOf(this.actionTools, target);
-    const address = isLocalAction(tool)
-      ? callAddress({
-          kind: 'client',
-          installationId,
-          lastMessages: await this.messageRows.lastSentFrom(request.agentId),
-        })
-      : null;
+    const { action } = target;
+    const client: ActionClient = {
+      ownerId: request.ownerId,
+      place: { kind: 'conversation', rootId: request.agentId },
+      installationId,
+    };
+    const address =
+      action.executor === 'local' ? await this.addressOf(client) : null;
     const call: PressedCall = {
       callId: request.callId,
       tool: tool.name,
@@ -225,12 +244,24 @@ export class ActionOperations {
         ? { installationId: address.installationId }
         : {}),
     };
-    const refusal =
-      address?.kind === 'none' ? unavailable(address.reason) : null;
-    await (target.action.changes && refusal === null
+    await (action.changes && address?.kind !== 'none'
       ? this.enqueue(request, task, call)
-      : this.runOnce(request, target, call, refusal));
+      : this.runOnce(request, target, call, async () =>
+          address === null
+            ? NO_COMPUTER
+            : this.computerAt(client, address, [action]),
+        ));
     return true;
+  }
+
+  /** Which of the actions of the plugins that are on run now for the user in this place. */
+  async availabilityFor(
+    client: ActionClient,
+    actions: readonly PluginAction[],
+  ): Promise<(action: PluginAction) => ActionAvailability> {
+    const computer = await this.computerFor(client, actions);
+    return (action) =>
+      actionAvailability(action, { projectOpen: true, computer });
   }
 
   /** The value a reading action gives to the plugin's screen, with no conversation needed and no row in the feed. */
@@ -239,11 +270,11 @@ export class ActionOperations {
     request: ActionRead,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
     const { ownerId, args } = request;
-    const answer =
-      this.refusalOf(target, args) ?? (await this.runRead(target, request));
+    const callId = randomUUID();
+    const answer = await this.runRead(target, request, callId);
     await this.record(ownerId, target, {
       ...readEnding(answer),
-      callId: randomUUID(),
+      callId,
       place: { appId: target.appId },
       args,
     });
@@ -252,20 +283,90 @@ export class ActionOperations {
 
   private async runRead(
     target: ActionTarget,
-    { ownerId, rootId, args, signal }: ActionRead,
+    { args, signal, ...client }: ActionRead,
+    callId: string,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
-    return this.actionTools.run(
-      {
-        appId: target.appId,
-        action: target.action,
-        ownerId,
-        args,
-        signal,
-      },
-      rootId === null
-        ? null
-        : await this.actionTools.conversationContext(rootId),
+    const { appId, action } = target;
+    const { ownerId, place } = client;
+    const asked = target.enabled
+      ? await this.computerFor(client, [action])
+      : NO_COMPUTER;
+    // A read outside projects has no folder to read, where the list of actions only says nothing of it.
+    const computer = { ...asked, projectId: asked.projectId ?? null };
+    const refusal = this.refusalOf(target, args, computer);
+    if (refusal !== null) return refusal;
+    const rootId = place.kind === 'conversation' ? place.rootId : null;
+    const { address, projectId } = computer;
+    return this.actionTools.read(
+      { appId, action, ownerId, args, signal },
+      address.kind === 'computer' && projectId !== null
+        ? {
+            kind: 'computer',
+            installationId: address.installationId,
+            callId,
+            projectId,
+            threadId: rootId,
+          }
+        : {
+            kind: 'server',
+            context:
+              rootId === null
+                ? null
+                : await this.actionTools.conversationContext(rootId),
+          },
     );
+  }
+
+  /** The computer a local action the user calls goes to. */
+  private async addressOf({
+    place,
+    installationId,
+  }: ActionClient): Promise<CallAddress> {
+    return callAddress({
+      kind: 'client',
+      installationId,
+      lastMessages:
+        place.kind === 'conversation'
+          ? await this.messageRows.lastSentFrom(place.rootId)
+          : [],
+    });
+  }
+
+  /** What the computer says of the actions, asked only when one of them runs there. */
+  private async computerFor(
+    client: ActionClient,
+    actions: readonly PluginAction[],
+  ): Promise<ComputerFacts> {
+    const local = actions.filter(({ executor }) => executor === 'local');
+    return local.length === 0
+      ? NO_COMPUTER
+      : this.computerAt(client, await this.addressOf(client), local);
+  }
+
+  private async computerAt(
+    { ownerId, place }: ActionClient,
+    address: CallAddress,
+    actions: readonly PluginAction[],
+  ): Promise<ComputerFacts> {
+    return this.localRuns.computer({
+      ownerId,
+      address,
+      projectId: await this.projectOf(place),
+      actions: actions.map(({ name }) => name),
+    });
+  }
+
+  private async projectOf(
+    place: ActionPlace,
+  ): Promise<ComputerFacts['projectId']> {
+    switch (place.kind) {
+      case 'conversation':
+        return this.localRuns.projectOf(place.rootId);
+      case 'project':
+        return place.projectId;
+      case 'none':
+        return undefined;
+    }
   }
 
   /** Puts the press in the queue together with its key; a key already taken leaves the first press as it is. */
@@ -295,12 +396,12 @@ export class ActionOperations {
     request: PressRequest,
     target: ActionTarget,
     call: PressedCall,
-    addressRefusal: ActionRefusal | null,
+    askComputer: () => Promise<ComputerFacts>,
   ): Promise<void> {
     const key = runKey(request);
     const running = this.running.get(key);
     if (running !== undefined) return running;
-    const run = this.runNow(request, target, call, addressRefusal).finally(() =>
+    const run = this.runNow(request, target, call, askComputer).finally(() =>
       this.running.delete(key),
     );
     this.running.set(key, run);
@@ -315,14 +416,14 @@ export class ActionOperations {
     request: PressRequest,
     target: ActionTarget,
     call: PressedCall,
-    addressRefusal: ActionRefusal | null,
+    askComputer: () => Promise<ComputerFacts>,
   ): Promise<void> {
     const { agentId, ownerId, callId } = request;
     const startedAt = new Date();
-    const refusal = addressRefusal ?? this.refusalOf(target, call.args);
+    const refusal = this.refusalOf(target, call.args, await askComputer());
     const execution: ToolRunResult =
       refusal !== null
-        ? { kind: 'refused', reason: refusal.reason, text: refusal.text }
+        ? refusedRun(refusal)
         : await this.actionTools.launch({
             appId: target.appId,
             action: target.action,
@@ -332,6 +433,7 @@ export class ActionOperations {
             args: call.args,
             signal: new AbortController().signal,
             pressed: true,
+            installationId: call.installationId,
           });
     const finishedAt = new Date();
     const written = await this.db.transaction(async () => {
@@ -378,10 +480,12 @@ export class ActionOperations {
   private refusalOf(
     target: ActionTarget,
     args: Record<string, unknown>,
+    computer: ComputerFacts,
   ): ActionRefusal | null {
     const verdict = checkAction({
       tool: target.enabled ? toolOf(this.actionTools, target) : null,
       projectOpen: true,
+      computer,
       args,
       source: { kind: 'button' },
       consent: 'approved',

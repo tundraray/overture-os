@@ -8,7 +8,6 @@ import {
   ToolCallStateSchema,
   ToolOutcomeSchema,
   type ToolPair,
-  type ToolRefusalReason,
   ToolRefusalReasonSchema,
   type ToolSource,
 } from '@overture-os/contracts';
@@ -23,9 +22,12 @@ import { z } from 'zod';
 
 import { OwnerDisabledError } from '../../access-gate';
 import {
+  type ActionRefusal,
   checkAction,
+  type ComputerFacts,
   type NamedAction,
   namedAction,
+  NO_COMPUTER,
 } from '../../apps/action-check';
 import { saveCallImages, type SavedImages } from '../../files/call-images';
 import {
@@ -58,6 +60,7 @@ import type {
 import {
   callTarget,
   callTargetOf,
+  isLocalAction,
   isMcp,
   loggedArgsOf,
 } from '../../tools/tool-registry';
@@ -270,6 +273,9 @@ export function endingOf(
     ...(execution.recorded === undefined
       ? {}
       : { recorded: execution.recorded }),
+    ...(execution.interruption === undefined
+      ? {}
+      : { interruption: execution.interruption }),
     ...(execution.childAgentId === undefined
       ? {}
       : { childTaskId: execution.childAgentId }),
@@ -488,7 +494,8 @@ export async function runToolStep(
     candidates,
     skills,
     projectOpen,
-  } = await stepToolsOf(agent, ctx, turn, state);
+    computer,
+  } = await stepToolsOf(agent, ctx, turn, state, []);
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
   // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
@@ -778,8 +785,7 @@ export async function runToolStep(
   /** Closes the call `refused`; the model reads why from the result's text. */
   const refuse = (
     call: CallState,
-    reason: ToolRefusalReason,
-    text: string,
+    { reason, text, refusalDetail }: Omit<ActionRefusal, 'kind'>,
   ): void => {
     ctx.logger.info('tool call refused', {
       callId: call.callId,
@@ -803,6 +809,7 @@ export async function runToolStep(
       close(call, {
         outcome: refused,
         refusalReason: reason,
+        refusalDetail,
         resultText: loadFirst ? `${text}\n${LOAD_FIRST_TEXT}` : text,
       }),
     );
@@ -982,6 +989,29 @@ export async function runToolStep(
   };
 
   /**
+   * The computer a call was made for, as it is now: a message sent since from another one changes only the later calls.
+   */
+  const computerFor = async (
+    { installationId }: CallState,
+    tool: NamedAction['tool'],
+  ): Promise<ComputerFacts> => {
+    if (installationId === undefined || tool === null || !isLocalAction(tool))
+      return NO_COMPUTER;
+    const { address, projectId } = computer;
+    if (
+      address.kind === 'computer' &&
+      address.installationId === installationId
+    )
+      return computer;
+    return agent.localActions.computer({
+      ownerId: caller.ownerId,
+      address: { kind: 'computer', installationId },
+      projectId,
+      actions: [tool.action.declared.name],
+    });
+  };
+
+  /**
    * A call of a plugin's action: `checkAction` decides it whole. Answers the step's end when the call is asked about or
    * was sent by a decision.
    */
@@ -1003,6 +1033,7 @@ export async function runToolStep(
     const verdict = checkAction({
       tool,
       projectOpen,
+      computer: await computerFor(call, tool),
       args: call.args,
       source:
         repeat === null
@@ -1011,7 +1042,7 @@ export async function runToolStep(
       consent: callDecision === undefined ? granted : 'approved',
     });
     if (verdict.kind === 'refuse') {
-      refuse(call, verdict.reason, verdict.text);
+      refuse(call, verdict);
       return undefined;
     }
     if (repeat !== null && repeat.kind !== 'refuse') countRepeat(call, repeat);
@@ -1028,7 +1059,7 @@ export async function runToolStep(
         sessionTools,
       );
       if (card.kind === 'request') return askUser(call, card.request);
-      refuse(call, card.reason, card.text);
+      refuse(call, card);
       return undefined;
     }
     const startedAt = new Date();
@@ -1065,6 +1096,9 @@ export async function runToolStep(
         // The next operation of a procedure reads this one's result.
         toEnd: call.origin.kind === 'procedure',
         ...(call.origin.kind === 'button' ? { pressed: true as const } : {}),
+        ...(call.installationId === undefined
+          ? {}
+          : { installationId: call.installationId }),
       };
 
       const action = namedAction(requestedName(call), sessionTools, listed);
@@ -1088,7 +1122,10 @@ export async function runToolStep(
       // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
       if (check.kind === 'refused') {
         // Only a name outside the step's tools is refused without a text of its own.
-        refuse(call, check.reason, check.text ?? UNAVAILABLE_TOOL_TEXT);
+        refuse(call, {
+          reason: check.reason,
+          text: check.text ?? UNAVAILABLE_TOOL_TEXT,
+        });
         continue;
       }
       const resolved = check.call;
@@ -1106,7 +1143,10 @@ export async function runToolStep(
             ),
           );
         }
-        refuse(call, repeatedCall, repeatRefusalText(repeat.callIds));
+        refuse(call, {
+          reason: repeatedCall,
+          text: repeatRefusalText(repeat.callIds),
+        });
         continue;
       }
       countRepeat(call, repeat);
@@ -1126,7 +1166,7 @@ export async function runToolStep(
           planMode,
           reason: planRefused.reason,
         });
-        refuse(call, planRefused.reason, planRefused.text);
+        refuse(call, planRefused);
         continue;
       }
 
@@ -1143,7 +1183,7 @@ export async function runToolStep(
           scheduleId: caller.attendance.scheduleId,
           tool: call.tool,
         });
-        refuse(call, ATTENDED_ONLY_REFUSAL.reason, ATTENDED_ONLY_REFUSAL.text);
+        refuse(call, ATTENDED_ONLY_REFUSAL);
         continue;
       }
 
@@ -1173,7 +1213,7 @@ export async function runToolStep(
           );
           if (card.kind === 'refused') {
             // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
-            refuse(call, card.reason, card.text);
+            refuse(call, card);
             continue;
           }
           const { request } = card;
@@ -1185,11 +1225,7 @@ export async function runToolStep(
               tool: call.tool,
               server: call.server,
             });
-            refuse(
-              call,
-              NOBODY_ATTENDS_REFUSAL.reason,
-              NOBODY_ATTENDS_REFUSAL.text,
-            );
+            refuse(call, NOBODY_ATTENDS_REFUSAL);
             continue;
           }
           if (trainingUnasked) {
@@ -1223,7 +1259,7 @@ export async function runToolStep(
                 tool: call.tool,
                 reason: ruling.reason,
               });
-              refuse(call, ruling.reason, ruling.text);
+              refuse(call, ruling);
               continue;
             }
             if (ruling.kind === 'card') return askUser(call, request);

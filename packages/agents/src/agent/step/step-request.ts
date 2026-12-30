@@ -1,9 +1,7 @@
 import type { StepContext } from '@overture-os/runtime';
 
-import { callAddress } from '../../apps/call-address';
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool, StateSection } from '../../session/history-entries';
-import { isLocalAction, type SessionTool } from '../../tools/tool-registry';
 import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';
@@ -17,7 +15,7 @@ import {
 import { catalogueSections, unavailableSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
 import { hiddenMaterialSection } from './message-materials';
-import { modeSections } from './mode-sections';
+import { desktopSection, modeSections } from './mode-sections';
 import { attendanceOf, messageMarksOf } from './offered-tools';
 import { skillSections } from './skill-block';
 import { listSections, readLists } from './state-message';
@@ -32,8 +30,6 @@ export interface StepRequest {
   readonly delivered: readonly NewHistoryEntry[];
   /** The tools a call runs from now; the request does not carry them. */
   readonly tools: StepTools;
-  /** The computer the calls of the user's local actions go to; absent without one and without such actions. */
-  readonly installationId?: string;
   /** The tool list of the step's request and of the summary asked by it: the start and the openings after it. */
   readonly list: readonly RequestTool[];
   /** The start of the request and what changed since it. */
@@ -56,35 +52,6 @@ export function stepEntries(
   ];
 }
 
-/**
- * The computer of the last message to the agent or to an agent above it; a message the step delivers is later than any
- * written one. Read only for an agent that has an action to run there.
- */
-async function computerOf(
-  agent: Pick<BaseAgent, 'messageRows'>,
-  ctx: Pick<StepContext, 'taskId'>,
-  tools: readonly SessionTool[],
-  delivered: readonly NewHistoryEntry[],
-): Promise<Pick<StepRequest, 'installationId'>> {
-  if (!tools.some(isLocalAction)) return {};
-  const taken = delivered.findLast((entry) => entry.kind === 'user_message');
-  const address = callAddress({
-    kind: 'agent',
-    lastMessages:
-      taken === undefined
-        ? await agent.messageRows.lastSentFrom(ctx.taskId)
-        : [
-            {
-              createdAt: new Date(),
-              installationId: taken.content.installationId,
-            },
-          ],
-  });
-  return address.kind === 'computer'
-    ? { installationId: address.installationId }
-    : {};
-}
-
 /** A section of one text; none for `null`, the empty one. */
 function sectionOf(key: string, text: string | null): StateSection[] {
   return text === null ? [] : [{ key, text }];
@@ -105,8 +72,7 @@ export async function readStepRequest(
   const delivered = await entriesOf(agent, ctx);
   // The turn's tools with the scripts of the skills the step loaded and the owner's records: read once for the
   // sections and the calls, never kept.
-  const tools = await stepToolsOf(agent, ctx, turn, state);
-  const computer = await computerOf(agent, ctx, tools.tools, delivered);
+  const tools = await stepToolsOf(agent, ctx, turn, state, delivered);
   const { scheduleId, planMode, awaitsTrainer, written } = await messageMarksOf(
     agent,
     ctx,
@@ -152,6 +118,7 @@ export async function readStepRequest(
         ...unavailableSections(unavailable),
         ...hiddenMaterialSection(written, state.entries),
         ...modeSections({ planMode, awaitsTrainer, attendance }),
+        ...desktopSection(tools),
       ],
       timeZone: context.timeZone,
     },
@@ -171,7 +138,6 @@ export async function readStepRequest(
       : {}),
     tools: list.length,
     unavailable,
-    onComputer: computer.installationId !== undefined,
     startSeq: request.start.seq,
     promptChars: request.start.prompt.length,
     startSections: request.start.sections.map(({ key, text }) => ({
@@ -183,5 +149,5 @@ export async function readStepRequest(
     ),
     durationMs: Date.now() - startedAt,
   });
-  return { delivered, tools, ...computer, list, state: request };
+  return { delivered, tools, list, state: request };
 }

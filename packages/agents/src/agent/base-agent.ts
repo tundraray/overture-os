@@ -28,6 +28,7 @@ import {
   AGENTS_CONFIG,
   RECORD_LIBRARY,
 } from '../agents.tokens';
+import { LocalActionRuns } from '../apps/local-action-runs';
 import { PluginActionTools } from '../apps/plugin-action-tools';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
@@ -218,6 +219,9 @@ export abstract class BaseAgent {
   /** The tools of the plugins' actions, built from the step's list of the owner's records. */
   @Inject(PluginActionTools)
   readonly pluginActions!: Pick<PluginActionTools, 'toolsOf'>;
+  /** Which of those that run on the user's computer run now. */
+  @Inject(LocalActionRuns)
+  readonly localActions!: Pick<LocalActionRuns, 'computer' | 'projectOf'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call

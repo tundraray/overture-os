@@ -164,6 +164,7 @@ describe("a call of another's app waits for the viewer's consent to the active v
         appId: APP_ID,
         functionName: 'countErrors',
         args: {},
+        installationId: null,
         signal: new AbortController().signal,
       }),
     tool: (service: AppsService, viewerId: string) =>

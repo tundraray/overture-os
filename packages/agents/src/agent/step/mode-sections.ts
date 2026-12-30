@@ -7,9 +7,12 @@ import {
   START_TRAINER_TOOL,
 } from '@overture-os/contracts';
 
+import { actionAvailability } from '../../apps/action-check';
 import type { StateSection } from '../../session/history-entries';
 import type { Attendance } from '../../tools/tool';
+import { isLocalAction } from '../../tools/tool-registry';
 import type { MessageMarks } from './offered-tools';
+import type { StepTools } from './turn-tools';
 
 /** The first line of each mode: it names the mode, so the line that ends it says which one is over. */
 export const MODE_HEADINGS = {
@@ -61,4 +64,34 @@ export function modeSections({
       : []),
     ...(awaitsTrainer ? [{ key: 'mode:trainer', text: TRAINER_TEXT }] : []),
   ];
+}
+
+/**
+ * Tells the agent of the plugins' actions it lacks only because the user writes from another client than the desktop
+ * app; nothing in any other case.
+ */
+export function desktopSection({
+  tools,
+  projectOpen,
+  computer,
+}: Pick<StepTools, 'tools' | 'projectOpen' | 'computer'>): StateSection[] {
+  const plugins = new Set(
+    tools.filter(isLocalAction).flatMap(({ action }) => {
+      const now = actionAvailability(action.declared, {
+        projectOpen,
+        computer,
+      });
+      return !now.available && now.reason === 'desktop_required'
+        ? [JSON.stringify(action.called.plugin.name)]
+        : [];
+    }),
+  );
+  return plugins.size === 0
+    ? []
+    : [
+        {
+          key: 'desktop',
+          text: `Actions of the plugin ${[...plugins].join(', ')} with the files and programs of the user's computer are available when the user writes from the desktop app; the last message came from elsewhere, so you have none of them now.`,
+        },
+      ];
 }

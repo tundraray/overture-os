@@ -95,6 +95,8 @@ export class AppsController {
       functionName,
       args: body.args,
       threadId: body.threadId,
+      projectId: body.projectId,
+      installationId: req.user.installationId,
       signal: gone.signal,
     });
     if (result !== null) res.json(result);

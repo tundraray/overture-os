@@ -14,18 +14,26 @@ import {
   cutText,
   maskValue,
   readToolResultSettings,
-  resultForModel,
 } from '../tools/results/large-result';
-import { valueResult } from '../tools/results/value-result';
+import { storedValueResult } from '../tools/results/value-result';
 import { fieldsSchema } from '../tools/run-code/typed-fields';
-import type { OutsideAgentTool, ToolRunResult } from '../tools/tool';
+import type {
+  OutsideAgentTool,
+  OutsideToolInput,
+  ToolRunResult,
+} from '../tools/tool';
 import type { ActionTool } from '../tools/tool-registry';
-import { type ActionRefusal, PLUGIN_OFF_REFUSAL } from './action-check';
+import {
+  type ActionRefusal,
+  PLUGIN_OFF_REFUSAL,
+  refusedRun,
+} from './action-check';
 import { type AppFunctionRunAnswer, AppFunctions } from './app-functions';
+import { LocalActionRuns, type LocalRead } from './local-action-runs';
 
 type ActionArgs = Record<string, unknown>;
 
-/** A server action to run: the app that holds its function, and whose call it is. */
+/** An action to run: the app that declares it, and whose call it is. */
 export interface ActionRun {
   readonly appId: string;
   readonly action: PluginAction;
@@ -40,7 +48,19 @@ export interface ActionLaunch extends ActionRun {
   readonly callId: string;
   /** The user called the action with a button, not an agent. */
   readonly pressed: boolean;
+  /** The user's computer a local action goes to. */
+  readonly installationId?: string;
+  /** The step that waits for the call; absent for a press that runs in no step. */
+  readonly step?: Pick<OutsideToolInput<unknown>, 'deadline' | 'yieldSlot'>;
 }
+
+/** Where a read of a plugin's screen runs: the context of its function, or the computer and the folder. */
+export type ScreenPlace =
+  | { readonly kind: 'server'; readonly context: MessageContext | null }
+  | ({ readonly kind: 'computer' } & Pick<
+      LocalRead,
+      'installationId' | 'callId' | 'projectId' | 'threadId'
+    >);
 
 /** Why a function gave no value, as the model reads it and the pressed button shows it. */
 function failureOf(
@@ -58,10 +78,12 @@ function failureOf(
   }
 }
 
-/** The tools of the plugins' actions: what an agent calls, and the run of a server action. */
+/** The tools of the plugins' actions: what an agent calls, and the runs of the actions. */
 @Injectable()
 export class PluginActionTools {
   constructor(
+    @Inject(LocalActionRuns)
+    private readonly localRuns: Pick<LocalActionRuns, 'launch' | 'read'>,
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'resolve'>,
     @Inject(AppFunctions)
@@ -103,7 +125,16 @@ export class PluginActionTools {
               },
             }
           : {}),
-        execute: ({ args, caller, callId, signal, pressed }) =>
+        execute: ({
+          args,
+          caller,
+          callId,
+          signal,
+          pressed,
+          installationId,
+          deadline,
+          yieldSlot,
+        }) =>
           this.launch({
             appId,
             action: declared,
@@ -113,6 +144,8 @@ export class PluginActionTools {
             args,
             signal,
             pressed: pressed === true,
+            installationId,
+            step: { deadline, yieldSlot },
           }),
       };
       return {
@@ -133,29 +166,60 @@ export class PluginActionTools {
   }
 
   /**
-   * Runs the action as a call of its conversation. The function gets what the user has open: the conversation itself
-   * for a press of a button, else what his last message says.
+   * Runs the action as a call of its conversation: on the user's computer or as the app's function. The function gets
+   * what the user has open: the conversation itself for a press of a button, else what his last message says.
    */
   async launch({
     rootId,
     callId,
     pressed,
+    installationId,
+    step,
     ...run
   }: ActionLaunch): Promise<ToolRunResult> {
+    const { action } = run;
+    if (action.executor === 'local') {
+      if (installationId === undefined)
+        throw new Error(`Call ${callId} of a local action has no computer`);
+      if ((await this.library.resolve(run.ownerId, run.appId)) === null)
+        return refusedRun(PLUGIN_OFF_REFUSAL);
+      return this.localRuns.launch({
+        ...run,
+        action,
+        rootId,
+        callId,
+        installationId,
+        step,
+      });
+    }
     const context = pressed
       ? await this.conversationContext(rootId)
       : ((await this.history.lastMessage(rootId))?.content.context ?? null);
     const answer = await this.run(run, context);
     return answer.kind === 'refuse'
-      ? { kind: 'refused', reason: answer.reason, text: answer.text }
+      ? refusedRun(answer)
       : this.resultOf(callId, answer);
+  }
+
+  /** Runs a reading action for the plugin's screen, its app read again as for a call. */
+  async read(
+    run: ActionRun,
+    place: ScreenPlace,
+  ): Promise<ActionRefusal | AppFunctionRunAnswer> {
+    if (place.kind === 'server') return this.run(run, place.context);
+    const { action } = run;
+    if (action.executor !== 'local')
+      throw new Error(`Action ${action.name} runs on no computer`);
+    if ((await this.library.resolve(run.ownerId, run.appId)) === null)
+      return PLUGIN_OFF_REFUSAL;
+    return this.localRuns.read({ ...run, ...place, action });
   }
 
   /**
    * Runs the action's function with the arguments and the context: its app is read again for the user right before, so
    * a plugin he turned off meanwhile runs nothing. The function of a reading action writes nothing.
    */
-  async run(
+  private async run(
     { appId, action, ownerId, args, signal }: ActionRun,
     context: MessageContext | null,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
@@ -202,14 +266,10 @@ export class PluginActionTools {
         outcome: 'tool_error',
         text: cutText(this.mask(failureOf(answer)), settings.storeFromChars),
       };
-    const value = maskValue(answer.value, this.mask);
-    const { outcome, text } = valueResult(value);
-    const stored = { value, text };
-    return {
-      kind: 'done',
-      outcome,
-      text: resultForModel(callId, stored, settings).text,
-      stored,
-    };
+    return storedValueResult(
+      callId,
+      maskValue(answer.value, this.mask),
+      settings,
+    );
   }
 }

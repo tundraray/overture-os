@@ -215,6 +215,11 @@ function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
 /** A card the user declined: the platform's own refusals have the outcome `refused`. */
 const DECLINED_BY_USER = 'The user declined this call, so it did not run.';
 
+/** The time of a program on the user's computer ran out. */
+const TIMED_OUT =
+  "The action ran out of time and was stopped on the user's computer. Part of its changes may have been made: " +
+  'check the project folder before repeating it. What it gave by then:';
+
 /** How a call ended as the model reads it: its text, after its outcome when it is not a success. */
 function endingText(
   result: HistoryContent<'tool_result'>,
@@ -229,6 +234,7 @@ function endingText(
     : [
         `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
         result.outcome === 'rejected' ? DECLINED_BY_USER : '',
+        result.interruption === 'timed_out' ? TIMED_OUT : '',
         text,
       ]
         .filter((part) => part !== '')

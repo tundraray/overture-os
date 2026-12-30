@@ -150,6 +150,8 @@ function setUp() {
           ? { outcome: 'fenced' }
           : { outcome: 'committed', value: await work() },
       toEnd,
+      deadline: Number.MAX_SAFE_INTEGER,
+      yieldSlot: () => {},
     });
 
   const input: ScriptTaskInput = {

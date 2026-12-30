@@ -6,8 +6,11 @@ import {
   type ActionCheckFacts,
   type ActionVerdict,
   checkAction,
+  type ComputerFacts,
   namedAction,
+  NO_COMPUTER,
 } from './action-check';
+import type { LocalAvailability } from './local-actions';
 import { PluginActionTools } from './plugin-action-tools';
 
 const READ: PluginAction = {
@@ -56,6 +59,10 @@ function actionTools() {
     return Promise.resolve({ kind: 'value' as const, value: 'done' });
   };
   const tools = new PluginActionTools(
+    {
+      launch: () => Promise.reject(new Error('not run by these tests')),
+      read: () => Promise.reject(new Error('not run by these tests')),
+    },
     { resolve: () => Promise.resolve(null) },
     { change: run, read: run },
     { lastMessage: () => Promise.resolve(undefined) },
@@ -71,6 +78,7 @@ interface Call {
   readonly args?: unknown;
   readonly pluginOn?: boolean;
   readonly projectOpen?: boolean;
+  readonly computer?: ComputerFacts;
   readonly planMode?: boolean;
   readonly repeat?: Extract<
     ActionCheckFacts['source'],
@@ -86,6 +94,7 @@ function verdictOf({
   args = {},
   pluginOn = true,
   projectOpen = true,
+  computer = NO_COMPUTER,
   planMode = false,
   repeat = { kind: 'run' },
   source = { kind: 'model', repeat, planMode },
@@ -100,6 +109,7 @@ function verdictOf({
   return checkAction({
     tool: named.tool,
     projectOpen,
+    computer,
     args,
     source,
     consent:
@@ -116,6 +126,16 @@ function verdictOf({
 }
 
 const refused = (reason: string) => ({ kind: 'refuse', reason });
+
+/** The user's computer as it answers about the local action. */
+const onComputer = (
+  answer: LocalAvailability,
+  projectId: string | null = 'project-1',
+): ComputerFacts => ({
+  address: { kind: 'computer', installationId: 'computer-1' },
+  projectId,
+  answers: new Map([[LOCAL.name, answer]]),
+});
 
 // Red if a changing action starts without a decision, or an action runs after its plugin is off.
 describe('the check of an action the agent calls', () => {
@@ -188,6 +208,67 @@ describe('the check of an action the agent calls', () => {
       'a local action needs the desktop app',
       { action: LOCAL },
       refused('desktop_required'),
+    ],
+    [
+      'a local action in a conversation that moved to another computer is refused for it',
+      {
+        action: LOCAL,
+        computer: {
+          ...NO_COMPUTER,
+          address: { kind: 'none', reason: 'other_desktop' },
+        },
+      },
+      refused('other_desktop'),
+    ],
+    [
+      'no connection is named before a project without a folder',
+      {
+        action: LOCAL,
+        computer: onComputer(
+          { available: false, reason: 'desktop_offline' },
+          null,
+        ),
+      },
+      refused('desktop_offline'),
+    ],
+    [
+      'an old desktop app is named before a project without a folder',
+      {
+        action: LOCAL,
+        computer: onComputer(
+          { available: false, reason: 'desktop_outdated' },
+          null,
+        ),
+      },
+      refused('desktop_outdated'),
+    ],
+    [
+      'a conversation outside projects is named before a missing program',
+      {
+        action: LOCAL,
+        computer: onComputer(
+          { available: false, reason: 'program_missing', detail: 'git' },
+          null,
+        ),
+      },
+      refused('folder_not_chosen'),
+    ],
+    [
+      'a missing program is named',
+      {
+        action: LOCAL,
+        computer: onComputer({
+          available: false,
+          reason: 'program_missing',
+          detail: 'git',
+        }),
+      },
+      { ...refused('program_missing'), refusalDetail: { program: 'git' } },
+    ],
+    [
+      'a local action its computer can run runs',
+      { action: LOCAL, computer: onComputer({ available: true }) },
+      { kind: 'run' },
     ],
     [
       'an action of a plugin that is off is refused for it, whatever else is wrong',

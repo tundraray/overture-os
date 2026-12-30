@@ -1,8 +1,16 @@
 import type {
-  ActionAvailability,
+  DesktopAvailability,
   DesktopCommandResult,
-  ToolRefusalReason,
+  DesktopRefusalReason,
 } from '@overture-os/contracts';
+
+/** Why an action does not run on a computer: what its desktop app says, or that the app is not connected. */
+export type LocalRefusalReason = DesktopRefusalReason | 'desktop_offline';
+
+/** Whether an action runs on the computer now; `detail` — the missing program of `program_missing`. */
+export type LocalAvailability =
+  | DesktopAvailability[string]
+  | { readonly available: false; readonly reason: 'desktop_offline' };
 
 /** The computer a call goes to: an installation of the desktop app under the session of this user. */
 export interface DesktopAddress {
@@ -33,7 +41,7 @@ export type LocalActionAnswer =
   | Exclude<DesktopCommandResult, { outcome: 'refused' }>
   | {
       readonly outcome: 'refused';
-      readonly reason: ToolRefusalReason;
+      readonly reason: LocalRefusalReason;
       /** The missing program of `program_missing`. */
       readonly detail?: string;
     }
@@ -49,7 +57,7 @@ export interface LocalActions {
     readonly address: DesktopAddress;
     readonly projectId: string | null;
     readonly actions: readonly string[];
-  }): Promise<ReadonlyMap<string, ActionAvailability>>;
+  }): Promise<ReadonlyMap<string, LocalAvailability>>;
   /**
    * Sends the action once and waits for its end. An aborted `signal` ends the wait at once with `connection_lost`,
    * which its caller, already closed, does not read.

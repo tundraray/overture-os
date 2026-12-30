@@ -97,15 +97,17 @@ export type {
 } from './operations/agent-sessions';
 export {
   ActionOperations,
+  type ActionPlace,
   type ActionTarget,
   type PressView,
 } from './operations/action-operations';
-export { actionAvailability } from './apps/action-check';
+export { FailedProgramSchema } from './apps/local-failure-text';
 export type {
   DesktopAddress,
   LocalActionAnswer,
   LocalActionRun,
   LocalActions,
+  LocalAvailability,
 } from './apps/local-actions';
 export { ControlOperations } from './operations/control-operations';
 export { agentTask, asAgent } from './operations/operation-support';

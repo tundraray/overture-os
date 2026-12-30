@@ -940,6 +940,8 @@ describe('a background script is stopped by its own agent and takes no messages'
     logger: SILENT,
     guard: NO_SERVER_CALLS,
     toEnd: false,
+    deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
   });
 
   it.each([

@@ -193,13 +193,18 @@ const ANSWER_LOST_TEXT =
   'The run stopped while this call was in flight, so its answer was lost. Nobody rejected the call. ' +
   'The action may have been carried out. Do not repeat it before checking whether it was.';
 
+/** The same for an action on the user's computer. */
+export const LOST_ON_COMPUTER_TEXT =
+  "The connection with the user's computer was lost while this action ran, so its result is unknown. " +
+  'The action may have been carried out in part or whole. Check the project folder first, and only then decide whether to repeat it.';
+
 /**
- * How a call with the `tool_sent` intent and no result closes: it may have reached its server, so it is «unknown»
- * with the text of the lost answer; a code run is «interrupted» with its cause, as each call of its script has its own
+ * How a call with the `tool_sent` intent and no result closes: it may have reached its server or the user's computer,
+ * so it is «unknown» with the text of the lost answer; a code run is «interrupted» with its cause, as each call of its script has its own
  * audit row.
  */
 export function lostEnding(
-  call: Pick<CallState, 'tool' | 'server'>,
+  call: Pick<CallState, 'tool' | 'server' | 'installationId'>,
   interruption: RunInterruption,
 ): CallEnding {
   const { unknown, interrupted } = ToolOutcomeSchema.enum;
@@ -209,13 +214,23 @@ export function lostEnding(
         interruption,
         resultText: INTERRUPTED_RUN_TEXTS[interruption],
       }
-    : { outcome: unknown, resultText: ANSWER_LOST_TEXT };
+    : {
+        outcome: unknown,
+        resultText:
+          call.installationId === undefined
+            ? ANSWER_LOST_TEXT
+            : LOST_ON_COMPUTER_TEXT,
+      };
 }
 
 /** What the model reads for an action of a plugin the user stopped after it was sent. */
 const STOPPED_ACTION_TEXT =
   'The user stopped this action while it ran. Part of its changes may have been made. ' +
   'Check what was done before repeating it.';
+/** The same for an action on the user's computer. */
+const STOPPED_ON_COMPUTER_TEXT =
+  'The user stopped this action while it ran on their computer. Part of its changes may have been made. ' +
+  'Check the project folder before repeating it.';
 
 /** What the closing of a call left open reads of it. */
 type CutOffCall = Pick<
@@ -231,11 +246,13 @@ function interruptedEnding(call: CutOffCall): CallEnding {
   const { interrupted } = ToolOutcomeSchema.enum;
   if (call.sentAt === null) return { outcome: interrupted };
   if (actionPairOf(call) === null) return lostEnding(call, 'stopped');
-  return {
-    outcome: interrupted,
-    ...(call.installationId === undefined ? {} : { interruption: 'stopped' }),
-    resultText: STOPPED_ACTION_TEXT,
-  };
+  return call.installationId === undefined
+    ? { outcome: interrupted, resultText: STOPPED_ACTION_TEXT }
+    : {
+        outcome: interrupted,
+        interruption: 'stopped',
+        resultText: STOPPED_ON_COMPUTER_TEXT,
+      };
 }
 
 /** Closing on the agent's failure: nobody stopped the call, so a sent one is lost. */

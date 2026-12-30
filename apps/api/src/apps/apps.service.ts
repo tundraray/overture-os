@@ -161,12 +161,15 @@ export class AppsService {
   /**
    * A function of the app's active version run in the sandbox, the call's arguments its `input`: its value, or
    * `null` — nothing to answer — when the client is gone and `signal` aborted the run. The app of a shipped plugin runs
-   * only its reading actions, in the conversation `threadId`; a personal app knows no conversation.
+   * only its reading actions, in the conversation `threadId` or a new chat of the project `projectId`; a personal app
+   * knows no conversation.
    */
   async callFunction(
     call: AppCall & {
       readonly functionName: string;
       readonly threadId?: string;
+      readonly projectId?: string;
+      readonly installationId: string | null;
       readonly signal: AbortSignal;
     },
   ): Promise<AppFunctionResult | null> {
