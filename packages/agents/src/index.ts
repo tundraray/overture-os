@@ -94,6 +94,12 @@ export type {
   ForkResult,
   HistoryWindow,
 } from './operations/agent-sessions';
+export {
+  ActionOperations,
+  type ActionTarget,
+  type PressView,
+} from './operations/action-operations';
+export { actionAvailability } from './apps/action-check';
 export { ControlOperations } from './operations/control-operations';
 export { agentTask, asAgent } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type AgentVersion,
+  type AppContent,
   type BuiltinKey,
   type CopyRecordBody,
   type CopyResult,
@@ -13,6 +14,7 @@ import {
   type PluginContent,
   type PluginEnabled,
   PluginContentSchema,
+  PluginKeySchema,
   type RecordAudienceBody,
   type RecordBody,
   type RecordDetail,
@@ -52,6 +54,7 @@ import type {
   PanelServerFacts,
   ServerFacts,
   TrainingTarget,
+  ShippedPlugin,
 } from './library.types';
 import {
   decideRelease,
@@ -757,19 +760,10 @@ export class LibraryService {
     const plugin = await this.repository.findBuiltin(key);
     const body =
       plugin === undefined ? null : recordBody(plugin.kind, plugin.content);
-    const records =
-      body?.kind === 'plugin'
-        ? await this.repository.findVersions(
-            body.content.records.map(({ versionId }) => versionId),
-          )
-        : null;
     const actions =
-      records === null
-        ? null
-        : records.flatMap((row) => {
-            const record = recordBody(row.kind, row.content);
-            return record.kind === 'app' ? record.content.actions : [];
-          });
+      body?.kind === 'plugin'
+        ? (await this.shippedApp(body.content)).content.actions
+        : null;
     this.logger.info('library operation', {
       operation: 'shipped_actions',
       key,
@@ -778,6 +772,57 @@ export class LibraryService {
       durationMs: Date.now() - startedAt,
     });
     return actions;
+  }
+
+  /** Every shipped plugin with its app, turned on by the viewer or not. */
+  async shippedPlugins(viewerId: string): Promise<ShippedPlugin[]> {
+    const records = await this.records.visible(
+      await this.identity.viewerOf(viewerId),
+    );
+    return Promise.all(
+      records
+        .filter(isPlugin)
+        .filter(isShipped)
+        .map(async (record) => {
+          const { id, content } = await this.shippedApp(record.body.content);
+          return {
+            pluginId: record.id,
+            key: PluginKeySchema.parse(record.builtinKey),
+            name: record.name,
+            enabled: record.enabled === true,
+            appId: id,
+            tab: content.program !== null,
+            actions: content.actions,
+          };
+        }),
+    );
+  }
+
+  /** The shipped plugin the app belongs to, as the viewer has it; `undefined` — the app is of no shipped plugin. */
+  async shippedPluginOf(
+    viewerId: string,
+    appId: string,
+  ): Promise<ShippedPlugin | undefined> {
+    // Read past the viewer's list, which holds no app of a plugin he turned off.
+    const app = isUuid(appId) ? await this.records.panelOne(appId) : undefined;
+    if (app === undefined || !isShipped(app)) return undefined;
+    return (await this.shippedPlugins(viewerId)).find(
+      (plugin) => plugin.appId === appId,
+    );
+  }
+
+  /** The one app a shipped plugin's release names, in the version it names. */
+  private async shippedApp(
+    release: PluginContent,
+  ): Promise<{ readonly id: string; readonly content: AppContent }> {
+    const versions = await this.repository.findVersions(
+      release.records.map(({ versionId }) => versionId),
+    );
+    for (const { agentId, kind, content } of versions) {
+      const body = recordBody(kind, content);
+      if (body.kind === 'app') return { id: agentId, content: body.content };
+    }
+    throw new Error('A shipped plugin has no app in its release');
   }
 
   // ---------- For the runtime part ----------

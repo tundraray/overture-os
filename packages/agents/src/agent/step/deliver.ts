@@ -26,7 +26,10 @@ import { z } from 'zod';
 import { failureTextOf } from '../../tools/tool-runner';
 import { type ResumeMark, ResumeMarkSchema } from '../../session/resume';
 import type { NewHistoryEntry } from '../../session/history';
-import { ActionCallSchema } from '../../session/history-entries';
+import {
+  type ActionCall,
+  ActionCallSchema,
+} from '../../session/history-entries';
 import { interruptedResults } from '../../session/call-records';
 import { scriptEndingOf } from '../../session/script-ending';
 import {
@@ -145,6 +148,15 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
     return MessagePayloadSchemas.action_call.parse(message.payload).resume;
   }
   return undefined;
+}
+
+/** The call a press in the queue asks for; `undefined` — a message of another kind. */
+export function pressedCallOf(
+  message: Pick<StepMessage, 'kind' | 'payload'>,
+): ActionCall | undefined {
+  return message.kind === actionCall
+    ? MessagePayloadSchemas.action_call.parse(message.payload).call
+    : undefined;
 }
 
 /**

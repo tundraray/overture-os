@@ -37,6 +37,7 @@ import { MidStepQuestions } from './mcp/mid-step-questions';
 import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
+import { ActionOperations } from './operations/action-operations';
 import { ControlOperations } from './operations/control-operations';
 import { ConversationOperations } from './operations/conversation-operations';
 import { StartOperations } from './operations/start-operations';
@@ -86,6 +87,8 @@ const PUBLIC_SERVICES = [
   StartOperations,
   ControlOperations,
   ViewOperations,
+  // The plugins' actions the user calls from a plugin's tab.
+  ActionOperations,
   // The operations on a conversation as a whole.
   ConversationOperations,
   // The start of a training (self-learning design-training.md, KD-1).

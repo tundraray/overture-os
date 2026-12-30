@@ -125,6 +125,11 @@ export interface AgentRef {
   readonly ownerId: string;
 }
 
+/** The press of a plugin's button in the agent's conversation: `callId` is its client's choice. */
+export interface PressRequest extends AgentRef {
+  readonly callId: string;
+}
+
 export interface SendRequest extends AgentRef {
   readonly text: string;
   /** What the user chose for the message (KD-4): the model and the history get it with the text; none when absent. */

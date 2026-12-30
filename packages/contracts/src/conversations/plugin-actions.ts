@@ -7,6 +7,13 @@ import { AnswerToolCallSchema, ToolResultEntrySchema } from './chat';
 
 /** The actions of the shipped plugins and the calls the user makes by pressing a button of a plugin's tab. */
 
+export const PLUGIN_ACTION_TOOL_PREFIX = 'plugin__';
+
+/** The tool name of a plugin's action: no MCP tool and no tool of the platform has such a name. */
+export function pluginActionToolName(key: string, action: string): string {
+  return `${PLUGIN_ACTION_TOOL_PREFIX}${key}__${action}`;
+}
+
 /** Whether an action runs now; `detail` — the path or the program the text of the reason names. */
 export const ActionAvailabilitySchema = z.discriminatedUnion('available', [
   z.object({ available: z.literal(true) }),

@@ -45,7 +45,7 @@ const UNAVAILABLE_TEXTS = {
 
 type UnavailableReason = keyof typeof UNAVAILABLE_TEXTS;
 
-interface ActionRefusal {
+export interface ActionRefusal {
   readonly kind: 'refuse';
   readonly reason: ToolRefusalReason;
   readonly text: string;

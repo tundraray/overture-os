@@ -4,6 +4,8 @@ import type {
   CreateRecordBody,
   LibraryRecordCard,
   LibraryRejectReason,
+  PluginAction,
+  PluginActions,
   RecordAuthor,
   RecordBody,
   StartableBody,
@@ -43,6 +45,11 @@ export interface LibraryActor {
   readonly isAdmin: boolean;
   readonly managePlugins: boolean;
 }
+
+/** A shipped plugin with the actions of its one app, as one viewer has it. */
+export type ShippedPlugin = Omit<PluginActions, 'actions'> & {
+  readonly actions: readonly PluginAction[];
+};
 
 /** Facts only the agents package has, given by the caller (KD-4, port-module-split.md): servers usable to the actor. */
 export interface ServerFacts {

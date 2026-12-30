@@ -246,7 +246,7 @@ interface AskedCall {
 }
 
 /** How a call the runner ran ends in its `tool_result`. */
-function endingOf(
+export function endingOf(
   execution: ToolExecution,
   startedAt: Date,
   finishedAt: Date,

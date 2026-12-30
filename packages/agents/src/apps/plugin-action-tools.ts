@@ -2,6 +2,7 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   type MessageContext,
   type PluginAction,
+  pluginActionToolName,
   type PluginKey,
   pluginServer,
 } from '@overture-os/contracts';
@@ -21,17 +22,30 @@ import {
 } from '../tools/results/large-result';
 import { valueResult } from '../tools/results/value-result';
 import { fieldsSchema } from '../tools/run-code/typed-fields';
-import type {
-  OutsideAgentTool,
-  OutsideToolInput,
-  ToolRunResult,
-} from '../tools/tool';
-import { pluginActionToolName } from '../tools/plugin-action';
+import type { OutsideAgentTool, ToolRunResult } from '../tools/tool';
 import type { ActionTool } from '../tools/tool-registry';
-import { PLUGIN_OFF_REFUSAL } from './action-check';
+import { type ActionRefusal, PLUGIN_OFF_REFUSAL } from './action-check';
 import { type AppFunctionRunAnswer, AppFunctions } from './app-functions';
 
 type ActionArgs = Record<string, unknown>;
+
+/** A server action to run: the app that holds its function, and whose call it is. */
+export interface ActionRun {
+  readonly appId: string;
+  readonly pluginKey: PluginKey;
+  readonly action: PluginAction;
+  readonly ownerId: string;
+  readonly args: ActionArgs;
+  readonly signal: AbortSignal;
+}
+
+/** A run that ends a call of the conversation `rootId`. */
+export interface ActionLaunch extends ActionRun {
+  readonly rootId: string;
+  readonly callId: string;
+  /** The user called the action with a button, not an agent. */
+  readonly pressed: boolean;
+}
 
 /** Why a function gave no value, as the model reads it. */
 function failureOf(
@@ -94,7 +108,18 @@ export class PluginActionTools {
               },
             }
           : {}),
-        execute: (input) => this.launch(appId, plugin.key, declared, input),
+        execute: ({ args, caller, callId, signal, pressed }) =>
+          this.launch({
+            appId,
+            pluginKey: plugin.key,
+            action: declared,
+            ownerId: caller.ownerId,
+            rootId: caller.rootId,
+            callId,
+            args,
+            signal,
+            pressed: pressed === true,
+          }),
       };
       return {
         kind: 'external',
@@ -114,24 +139,43 @@ export class PluginActionTools {
   }
 
   /**
-   * Runs the server action: its app is read again for the user right before, so a plugin he turned off since the step
-   * began runs nothing. The function gets the arguments and what the user has open (`contextOf`); one of a reading
-   * action writes nothing.
+   * Runs the action as a call of its conversation. The function gets what the user has open: the conversation itself
+   * for a press of a button, else what his last message says.
    */
-  private async launch(
-    appId: string,
-    pluginKey: PluginKey,
-    action: PluginAction,
-    { args, caller, callId, signal, pressed }: OutsideToolInput<ActionArgs>,
-  ): Promise<ToolRunResult> {
-    const { ownerId, rootId } = caller;
+  async launch({
+    rootId,
+    callId,
+    pressed,
+    ...run
+  }: ActionLaunch): Promise<ToolRunResult> {
+    const context = pressed
+      ? await this.conversationContext(rootId)
+      : ((await this.history.lastMessage(rootId))?.content.context ?? null);
+    const answer = await this.run(run, context);
+    return answer.kind === 'refuse'
+      ? { kind: 'refused', reason: answer.reason, text: answer.text }
+      : this.resultOf(callId, answer);
+  }
+
+  /**
+   * Runs the action's function with the arguments and the context: its app is read again for the user right before, so
+   * a plugin he turned off meanwhile runs nothing. The function of a reading action writes nothing.
+   */
+  async run(
+    { appId, pluginKey, action, ownerId, args, signal }: ActionRun,
+    context: MessageContext | null,
+  ): Promise<ActionRefusal | AppFunctionRunAnswer> {
     const app = await this.library.resolve(ownerId, appId);
     if (app === null) {
-      const { reason, text } = PLUGIN_OFF_REFUSAL;
       await this.audit(
-        toolRefusedEntry(ownerId, pluginServer(pluginKey), action.name, reason),
+        toolRefusedEntry(
+          ownerId,
+          pluginServer(pluginKey),
+          action.name,
+          PLUGIN_OFF_REFUSAL.reason,
+        ),
       );
-      return { kind: 'refused', reason, text };
+      return PLUGIN_OFF_REFUSAL;
     }
     const fn =
       app.kind === 'app'
@@ -142,27 +186,17 @@ export class PluginActionTools {
     const run = {
       scope: { appId, viewerId: ownerId },
       fn,
-      input: { ...args, context: await this.contextOf(rootId, pressed) },
+      input: { ...args, context },
       signal,
     };
-    return this.resultOf(
-      callId,
-      action.changes
-        ? await this.functions.run(run)
-        : await this.functions.read(run),
-    );
+    return action.changes ? this.functions.run(run) : this.functions.read(run);
   }
 
-  /** What the user has open: the conversation itself for a press of a button, else what his last message says. */
-  private async contextOf(
-    rootId: string,
-    pressed: OutsideToolInput<ActionArgs>['pressed'],
-  ): Promise<MessageContext | null> {
-    if (pressed === undefined)
-      return (await this.history.lastMessage(rootId))?.content.context ?? null;
+  /** The context of a call from the plugin's tab in the conversation. */
+  async conversationContext(rootId: string): Promise<MessageContext> {
     const conversation = await this.conversationRows.find(rootId);
     if (conversation === undefined)
-      throw new Error(`Conversation ${rootId} of a pressed button is missing`);
+      throw new Error(`Conversation ${rootId} of a plugin's tab is missing`);
     return {
       projectId: conversation.projectId,
       threadId: rootId,

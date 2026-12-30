@@ -17,13 +17,18 @@ import { mcpAppRefused, mcpAppToolResult } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
 import { httpError, httpErrorWith } from '../common/api-error';
 import { IdentityDirectory } from '../identity/identity-directory';
+import { LibraryService } from '../library/library.service';
 import { LibraryRecords, notFound } from '../library/records/library-records';
+import { isShipped } from '../library/records/plugin-rules';
+import { PluginActionsService } from './plugin-actions.service';
 
 /** An app the viewer sees, with the content of its active version. */
 export interface VisibleApp {
   readonly id: string;
   /** `null` — a system record. */
   readonly ownerId: string | null;
+  /** The app of a shipped plugin: its screen reads through the plugin's actions alone and asks no consent. */
+  readonly shipped: boolean;
   readonly version: number;
   readonly content: AppContent;
 }
@@ -51,6 +56,8 @@ export class AppsService {
     private readonly functions: AppFunctions,
     private readonly mcpApps: McpApps,
     private readonly consents: AppConsentsRepository,
+    private readonly library: LibraryService,
+    private readonly pluginActions: PluginActionsService,
   ) {}
 
   async visibleApp(viewerId: string, appId: string): Promise<VisibleApp> {
@@ -62,9 +69,20 @@ export class AppsService {
       return {
         id: record.id,
         ownerId: record.ownerId,
+        shipped: isShipped(record),
         version: record.version,
         content: record.body.content,
       };
+    return this.missing(viewerId, appId);
+  }
+
+  /** A visible app whose store and MCP tools are called directly: any but a shipped plugin's, which answers as missing. */
+  async personalApp(viewerId: string, appId: string): Promise<VisibleApp> {
+    const app = await this.visibleApp(viewerId, appId);
+    return app.shipped ? this.missing(viewerId, appId) : app;
+  }
+
+  private async missing(viewerId: string, appId: string): Promise<never> {
     await this.auditLog.record({
       kind: 'access_denied',
       actor: viewerId,
@@ -76,9 +94,10 @@ export class AppsService {
     throw notFound();
   }
 
-  /** Whether the viewer may run the app's calls: he owns it, or consented to its active version. */
+  /** Whether the viewer may run the app's calls: a shipped one, his own, or he consented to its active version. */
   private async consented(viewerId: string, app: VisibleApp): Promise<boolean> {
     return (
+      app.shipped ||
       app.ownerId === viewerId ||
       this.consents.exists({ viewerId, appId: app.id, version: app.version })
     );
@@ -89,7 +108,7 @@ export class AppsService {
     viewerId: string,
     appId: string,
   ): Promise<VisibleApp> {
-    const app = await this.visibleApp(viewerId, appId);
+    const app = await this.personalApp(viewerId, appId);
     if (await this.consented(viewerId, app)) return app;
     await this.auditLog.record({
       kind: 'access_denied',
@@ -133,14 +152,22 @@ export class AppsService {
 
   /**
    * A function of the app's active version run in the sandbox, the call's arguments its `input`: its value, or
-   * `null` — nothing to answer — when the client is gone and `signal` aborted the run.
+   * `null` — nothing to answer — when the client is gone and `signal` aborted the run. The app of a shipped plugin runs
+   * only its reading actions, in the conversation `threadId`; a personal app knows no conversation.
    */
   async callFunction(
     call: AppCall & {
       readonly functionName: string;
+      readonly threadId?: string;
       readonly signal: AbortSignal;
     },
   ): Promise<AppFunctionResult | null> {
+    const plugin = await this.library.shippedPluginOf(
+      call.viewerId,
+      call.appId,
+    );
+    if (plugin !== undefined)
+      return appFunctionResult(await this.pluginActions.read(plugin, call));
     const app = await this.runnableApp(call.viewerId, call.appId);
     const fn = app.content.functions.find(
       (candidate) => candidate.name === call.functionName,

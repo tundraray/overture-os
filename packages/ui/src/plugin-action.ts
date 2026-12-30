@@ -1,4 +1,7 @@
-import type { CalledAction } from '@overture-os/contracts';
+import {
+  type CalledAction,
+  pluginActionToolName,
+} from '@overture-os/contracts';
 import { hasMessage } from './has-message';
 import { toolCallLabels, type ToolLabels } from './tool-labels';
 
@@ -26,7 +29,7 @@ export function pluginActionTitle(
   }: { pluginKey: string; action: string; title: string | null },
 ): string {
   return toolCallLabels(tools, {
-    tool: `plugin__${pluginKey}__${action}`,
+    tool: pluginActionToolName(pluginKey, action),
     server: null,
     actionTitle: title ?? action,
   }).title;

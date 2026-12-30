@@ -50,6 +50,7 @@ import type {
   HistoryRequest,
   HistoryWindow,
   HistoryWindowRequest,
+  PressRequest,
   ShownResult,
   StoredResult,
 } from './agent-sessions';
@@ -285,6 +286,31 @@ export class ViewOperations {
     return {
       entries: shown.slice(-limit),
       hasOlder: shown.length > limit,
+    };
+  }
+
+  /** A pressed button's call in the history with its result, as the feed shows them; `undefined` — it holds none. */
+  async press({ agentId, ownerId, callId }: PressRequest): Promise<
+    | {
+        readonly call: AnswerToolCall;
+        readonly result: ShownResult | null;
+      }
+    | undefined
+  > {
+    const task = await agentTask(this.tasks, agentId, ownerId);
+    const records = await this.entries.callRecords(agentId, [callId]);
+    const shown = await this.shown(
+      task,
+      ownerId,
+      records.filter(
+        (entry) => entry.kind === 'action_call' || entry.kind === 'tool_result',
+      ),
+    );
+    const press = shown.find((entry) => entry.kind === 'action_call');
+    if (press === undefined) return undefined;
+    return {
+      call: press.content.call,
+      result: shown.find((entry) => entry.kind === 'tool_result') ?? null,
     };
   }
 
