@@ -1,24 +1,8 @@
-import type { CliCall, CliCallOutcome } from '@overture-os/contracts';
+import type { CliCallOutcome } from '@overture-os/contracts';
 import { z } from 'zod';
-import type { CliOutput } from '../adapter';
-import { lastPart, shownPath } from '../event-text';
+import type { CallBody, CallResult } from '../adapter';
+import { shown, shownPath, TEXT_LIMIT_BYTES, textPart } from '../event-text';
 import type { Item, ItemOf } from './protocol';
-
-export type CallBody = CliCall extends infer Call
-  ? Call extends CliCall
-    ? Omit<Call, 'callId'>
-    : never
-  : never;
-export type CallResult = Omit<
-  Extract<CliOutput, { kind: 'result' }>,
-  'kind' | 'callId'
->;
-
-const LIMIT_BYTES = 512 * 1024;
-
-/** A text for the history: no database takes zero characters. */
-export const textPart = (text: string) => lastPart(text.replaceAll('\0', ''));
-export const shown = (text: string): string => textPart(text).text;
 
 /** A shell with one script, quoted as Codex joins its arguments: '...' as it is, "..." with escapes, or both in turn. */
 const SHELL_COMMAND =
@@ -55,7 +39,7 @@ function commandCall(
 }
 
 function editCall({ changes }: ItemOf<'fileChange'>, folder: string): CallBody {
-  let left = LIMIT_BYTES;
+  let left = TEXT_LIMIT_BYTES;
   return {
     name: 'cli_edit',
     args: {

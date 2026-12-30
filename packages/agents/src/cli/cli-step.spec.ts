@@ -175,6 +175,8 @@ function conversation(
     action = ACTION,
     pluginOn = true,
     stepMs = STEP_MS,
+    child = false,
+    lastTurnAfterSeq = turn === null ? null : 1,
   }: {
     readonly messages?: readonly StepMessage[];
     readonly questions?: Task[];
@@ -184,6 +186,9 @@ function conversation(
     readonly action?: PluginAction;
     readonly pluginOn?: boolean;
     readonly stepMs?: number;
+    /** Another agent started the conversation. */
+    readonly child?: boolean;
+    readonly lastTurnAfterSeq?: number | null;
   } = {},
 ) {
   const entries: HistoryEntry[] = [];
@@ -220,6 +225,7 @@ function conversation(
     effort: null,
     costUsd: null,
     turn,
+    lastTurnAfterSeq,
   };
   if (turn !== null)
     append([
@@ -373,6 +379,16 @@ function conversation(
       },
     }),
     inbox: { listPending: async () => pending },
+    messageRows: { lastSeq: async () => entries.length },
+    settingsRows: {
+      read: async () => ({
+        value: {
+          storeFromChars: 50_000,
+          previewChars: 2_000,
+          readMaxTokens: 25_000,
+        },
+      }),
+    },
     delayedRows: {
       insert: async (row: (typeof delayed)[number]) => {
         delayed.push(row);
@@ -402,7 +418,7 @@ function conversation(
   const ctx = {
     taskId: CONVERSATION,
     rootId: CONVERSATION,
-    parentId: null,
+    parentId: child ? 'parent-1' : null,
     ownerId: 'user-1',
     type: 'cli_agent',
     input: {},
@@ -487,6 +503,13 @@ function conversation(
   };
 }
 
+/** The end of a turn; the CLI has got the messages `messageIds`. */
+const end = (
+  number: number,
+  outcome: 'completed' | 'interrupted',
+  messageIds = ['1'],
+): CliEvent => ({ number, kind: 'end', outcome, messageIds });
+
 const batch = (events: CliEvent[], requests: CliRequest[] = []) => ({
   conversationId: CONVERSATION,
   events,
@@ -508,7 +531,7 @@ describe('a turn of a CLI', () => {
             batch([
               answer(1, 'Looking'),
               answer(2, 'Done'),
-              { number: 3, kind: 'end', outcome: 'completed' },
+              end(3, 'completed'),
             ]),
           ),
         );
@@ -525,7 +548,6 @@ describe('a turn of a CLI', () => {
     ]);
     expect(chat.sent[1]).toMatchObject({
       turnId: chat.sent[0].turnId,
-      after: 1,
     });
     expect(chat.kinds()).toEqual(['task', 'model_answer', 'model_answer']);
     expect(chat.turn()).toBeNull();
@@ -559,7 +581,15 @@ describe('a turn of a CLI', () => {
       const chat = conversation(RUNNING, [
         async (attachment) => {
           await attachment.accept(
-            batch([{ number: 2, kind: 'end', outcome: 'failed', reason }]),
+            batch([
+              {
+                number: 2,
+                kind: 'end',
+                outcome: 'failed',
+                reason,
+                messageIds: ['1'],
+              },
+            ]),
           );
           return { status: 'ended' };
         },
@@ -595,25 +625,95 @@ describe('a turn of a CLI', () => {
 
   // Catches: a message that came as the turn was ending is lost.
   it('is followed by a new one with the message that came too late', async () => {
-    const chat = conversation(RUNNING, [
-      async (attachment) => {
-        await attachment.accept(
-          batch([{ number: 2, kind: 'end', outcome: 'completed' }]),
-        );
-        return { status: 'turn_ended', messageIds: ['1'] };
-      },
-      async () => ({ status: 'refused', reason: 'cli_sign_in' }),
-    ]);
+    const chat = conversation(
+      RUNNING,
+      [
+        async (attachment) => {
+          await attachment.accept(batch([end(2, 'completed', ['1'])]));
+          return { status: 'detached' };
+        },
+        async () => ({ status: 'refused', reason: 'cli_sign_in' }),
+      ],
+      { messages: [MESSAGE] },
+    );
 
     await chat.step();
 
     expect(chat.sent[1].turnId).not.toBe(RUNNING.id);
     expect(chat.sent[1].start).toBeDefined();
-    expect(chat.sent[1].messages.map(({ id }) => id)).toEqual(['1']);
+    expect(chat.sent[1].messages.map(({ id }) => id)).toEqual(['3']);
     expect(chat.last()).toMatchObject({
       content: { event: 'failed', reason: 'cli_sign_in' },
     });
   });
+
+  // Catches: the CLI never gets the first message or the assignment when another one came before its first turn, or gets
+  // again what an earlier turn has brought.
+  it.each([
+    { name: 'a message came at once', options: {}, ids: ['1', '2'] },
+    {
+      name: 'the start was interrupted',
+      options: { written: [interruptedEvent(null)] },
+      ids: ['1', '3'],
+    },
+    {
+      name: 'an earlier turn took the first message',
+      options: { lastTurnAfterSeq: 1, written: [interruptedEvent(null)] },
+      ids: ['3'],
+    },
+  ])('carries $ids when $name', async ({ options, ids }) => {
+    const chat = conversation(
+      null,
+      [async () => ({ status: 'refused', reason: 'cli_sign_in' })],
+      { messages: [MESSAGE], ...options },
+    );
+
+    await chat.step();
+
+    expect(chat.sent[0].messages.map(({ id }) => id)).toEqual(ids);
+  });
+
+  // Catches: a child whose last turn completed fails by the turn before, or reports its old answer.
+  it.each([
+    { name: 'its answer', events: [answer(1, 'Done')], report: 'Done' },
+    { name: 'nothing', events: [], report: '' },
+  ])(
+    'that completes after a failed one reports $name',
+    async ({ events, report }) => {
+      const chat = conversation(
+        RUNNING,
+        [
+          async (attachment) => {
+            await attachment.accept(
+              batch([
+                answer(2, 'Looking'),
+                {
+                  number: 3,
+                  kind: 'end',
+                  outcome: 'failed',
+                  reason: 'cli_failed',
+                  messageIds: ['1'],
+                },
+              ]),
+            );
+            return { status: 'ended' };
+          },
+          async (attachment) => {
+            await attachment.accept(
+              batch([...events, end(events.length + 1, 'completed', ['3'])]),
+            );
+            return { status: 'ended' };
+          },
+        ],
+        { messages: [MESSAGE], child: true },
+      );
+
+      expect(await chat.step()).toMatchObject({
+        outcome: 'complete',
+        result: { report },
+      });
+    },
+  );
 
   // Catches: a message enters the CLI ahead of the answer it waits for, or a decision is sent before it is recorded or twice.
   it('takes the decision on a card once, and only then lets a message in', async () => {
@@ -681,9 +781,7 @@ describe('a turn of a CLI', () => {
     {
       name: 'its end',
       computer: async (attachment: CliAttachment) => {
-        await attachment.accept(
-          batch([{ number: 2, kind: 'end', outcome: 'interrupted' }]),
-        );
+        await attachment.accept(batch([end(2, 'interrupted')]));
         return { status: 'ended' } as const;
       },
       call: 'interrupted',
@@ -745,9 +843,7 @@ describe('a turn of a CLI', () => {
       null,
       [
         async (attachment) => {
-          await attachment.accept(
-            batch([{ number: 1, kind: 'end', outcome: 'completed' }]),
-          );
+          await attachment.accept(batch([end(1, 'completed')]));
           return { status: 'ended' };
         },
       ],
@@ -915,9 +1011,7 @@ describe('a turn of a CLI', () => {
           async (attachment) => {
             if (says === 'unknown') return { status: 'turn_unknown' };
             await attachment.accept(
-              says === 'ended'
-                ? batch([{ number: 2, kind: 'end', outcome: 'completed' }])
-                : batch([], says),
+              says === 'ended' ? batch([end(2, 'completed')]) : batch([], says),
             );
             await vi.waitFor(() => {
               expect(chat.outcomes(ACTION_CALL.callId)).toHaveLength(1);
@@ -970,9 +1064,7 @@ describe('a turn of a CLI', () => {
       RUNNING,
       [
         async (attachment) => {
-          await attachment.accept(
-            batch([{ number: 2, kind: 'end', outcome: 'interrupted' }]),
-          );
+          await attachment.accept(batch([end(2, 'interrupted')]));
           return { status: 'ended' };
         },
       ],
@@ -1013,9 +1105,7 @@ describe('a turn of a CLI', () => {
           chat.send(PRESS);
           await attachment.accept(batch([]));
           expect(attachment.signal.aborted).toBe(false);
-          await attachment.accept(
-            batch([{ number: 2, kind: 'end', outcome: 'completed' }]),
-          );
+          await attachment.accept(batch([end(2, 'completed')]));
           return { status: 'ended' };
         },
       ],

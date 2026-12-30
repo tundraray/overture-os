@@ -1,5 +1,9 @@
-import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  CanUseTool,
+  PermissionUpdate,
+} from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '@overture-os/common';
+import type { CliPermission } from '@overture-os/contracts';
 import { expect, it } from 'vitest';
 import type { CliReply } from '../adapter';
 import { answerRequests } from './requests';
@@ -7,22 +11,35 @@ import { openTranslator } from './translator';
 
 const logger = createLogger({ sinks: [], minLevel: 'debug' });
 const input = { command: 'npm test' };
-const options: Parameters<CanUseTool>[2] = {
-  signal: new AbortController().signal,
-  toolUseID: 'call-1',
-  requestId: 'request-1',
-  suggestions: [
-    {
-      type: 'addRules',
-      rules: [{ toolName: 'Bash', ruleContent: 'npm test' }],
-      behavior: 'allow',
-      destination: 'localSettings',
-    },
-  ],
+const rule = (ruleContent: string, more: object = {}): PermissionUpdate => ({
+  type: 'addRules',
+  rules: [{ toolName: 'Bash', ruleContent }],
+  behavior: 'allow',
+  destination: 'localSettings',
+  ...more,
+});
+const folder: PermissionUpdate = {
+  type: 'addDirectories',
+  directories: ['/shared'],
+  destination: 'session',
+};
+const edits: PermissionUpdate = {
+  type: 'setMode',
+  mode: 'acceptEdits',
+  destination: 'session',
 };
 
 /** What the turn hears of a request that has come before its call, and what the program gets. */
-async function ask(reply: CliReply) {
+async function ask(
+  reply: CliReply,
+  suggestions: PermissionUpdate[] = [rule('npm test')],
+) {
+  const options: Parameters<CanUseTool>[2] = {
+    signal: new AbortController().signal,
+    toolUseID: 'call-1',
+    requestId: 'request-1',
+    suggestions,
+  };
   const heard: unknown[] = [];
   const translator = openTranslator({
     folder: '/project',
@@ -62,24 +79,52 @@ it('tells of a call once and before its request', async () => {
   ]);
 });
 
-it.each<{ reply: CliReply; result: object }>([
+it.each<{
+  opens: string;
+  suggestions: PermissionUpdate[];
+  session: CliPermission['session'];
+  updates: object[];
+}>([
   {
-    reply: { kind: 'allow_session' },
-    result: {
-      behavior: 'allow',
-      updatedInput: input,
-      updatedPermissions: [
-        expect.objectContaining({ type: 'addRules', destination: 'session' }),
-      ],
-    },
+    opens: 'a rule and a folder, but no refusal',
+    suggestions: [
+      rule('npm test *'),
+      { ...folder, destination: 'projectSettings' },
+      rule('rm *', { behavior: 'deny' }),
+    ],
+    session: 'same',
+    updates: [rule('npm test *', { destination: 'session' }), folder],
   },
   {
-    reply: { kind: 'allow' },
-    result: { behavior: 'allow', updatedInput: input },
+    opens: 'every edit',
+    suggestions: [rule('mkdir new *'), edits],
+    session: 'all_edits',
+    updates: [rule('mkdir new *', { destination: 'session' }), edits],
+  },
+  {
+    opens: 'no other mode',
+    suggestions: [
+      { type: 'setMode', mode: 'bypassPermissions', destination: 'session' },
+    ],
+    session: 'none',
+    updates: [],
   },
 ])(
-  'keeps what "$reply.kind" allows out of the settings',
-  async ({ reply, result }) => {
-    expect((await ask(reply)).result).toEqual(result);
+  'opens until the reply ends what the program suggests: $opens',
+  async ({ suggestions, session, updates }) => {
+    const { heard, result } = await ask({ kind: 'allow_session' }, suggestions);
+    expect(heard[1]).toMatchObject({ session });
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: input,
+      updatedPermissions: updates,
+    });
   },
 );
+
+it('opens nothing for the session with a single permission', async () => {
+  expect((await ask({ kind: 'allow' })).result).toEqual({
+    behavior: 'allow',
+    updatedInput: input,
+  });
+});

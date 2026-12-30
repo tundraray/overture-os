@@ -1,4 +1,5 @@
 import { openActionHttp, type ActionHttp } from '../action-http';
+import { ACTIONS_SERVER } from '../action-server';
 import {
   CliError,
   type CliEnd,
@@ -12,20 +13,18 @@ import { failureOf, isSessionMissing, resetTime } from './failure';
 import {
   AnySchema,
   RateLimitsSchema,
-  SettingsSchema,
   ThreadSchema,
   type Notification,
 } from './protocol';
 import { modelChoice, type ModelChoice } from './models';
 import { openRequests } from './requests';
-import { ACTIONS_SERVER, openTranslator, type ProgramEnd } from './translator';
-import { trustPlaces, trustSettings } from './trust';
+import { openTranslator, type ProgramEnd } from './translator';
 
 /** An action may wait for the user's card; the program's own limit is five minutes. */
 const ACTION_TIMEOUT_S = 3600;
 
 /** A picture goes as a picture, any other file by its path in the text. */
-function inputOf({ text, files }: Pick<CliMessage, 'text' | 'files'>) {
+function inputOf({ text, files }: CliMessage) {
   const isPicture = ({ kind }: CliMessage['files'][number]) => kind === 'image';
   const paths = files
     .filter((file) => !isPicture(file))
@@ -54,7 +53,7 @@ const actionConfig = ({ url, headers }: ActionHttp) => ({
 /** Begins the conversation's session or goes on with it, and returns its id. */
 async function openThread(
   program: Connection,
-  { folder, session, saveSession, logger }: CliTurnRun,
+  { folder, session }: CliTurnRun,
   http: ActionHttp | undefined,
 ): Promise<string> {
   const servers = http ? actionConfig(http) : {};
@@ -75,29 +74,11 @@ async function openThread(
     }
     return session.id;
   }
-  const { config: settings } = await program.call(
-    'config/read',
-    { cwd: folder },
-    SettingsSchema,
-  );
-  const { projects, approvalPolicy } = trustSettings(
-    settings,
-    await trustPlaces(folder),
-  );
-  logger.info('codex folder trust read', {
-    untrusted: projects !== undefined,
-    approvalPolicy,
-  });
   const { thread } = await program.call(
     'thread/start',
-    {
-      cwd: folder,
-      config: { ...servers, ...(projects && { projects }) },
-      ...(approvalPolicy && { approvalPolicy }),
-    },
+    { cwd: folder, config: servers },
     ThreadSchema,
   );
-  await saveSession({ id: thread.id, signInsShown: [] });
   return thread.id;
 }
 
@@ -111,6 +92,9 @@ function leadTurn(
   const { logger } = run;
   const over = Promise.withResolvers<ProgramEnd>();
   let stopping: Promise<void> | undefined;
+  /** Codex can go on with a session only once a turn has started in it. */
+  let isLasting = run.session !== undefined;
+  let saving = Promise.resolve();
   const translator = openTranslator({
     ...run,
     threadId,
@@ -119,25 +103,7 @@ function leadTurn(
     onEnd: over.resolve,
   });
 
-  async function comment(to: string, text: string): Promise<void> {
-    const turnId = translator
-      .sessions()
-      .find((session) => session.threadId === to)?.turnId;
-    if (turnId === undefined) return;
-    try {
-      await steer(to, turnId, inputOf({ text, files: [] }));
-    } catch {
-      logger.warn('codex did not take the words of a refusal');
-    }
-  }
-  const requests = openRequests({ run, program, translator, comment });
-
-  const steer = (to: string, expectedTurnId: string, input: object[]) =>
-    program.call(
-      'turn/steer',
-      { threadId: to, expectedTurnId, input },
-      AnySchema,
-    );
+  const requests = openRequests({ run, program, translator });
 
   async function startTurn(method: string, params: object): Promise<void> {
     translator.ask();
@@ -185,7 +151,9 @@ function leadTurn(
     if (method === 'item/started' && params.item.type === 'fileChange')
       requests.noteEdit(
         params.item.id,
-        params.item.changes.map(({ path }) => path),
+        params.item.changes.flatMap(({ path, kind }) =>
+          kind.move_path ? [path, kind.move_path] : [path],
+        ),
       );
     if (method === 'turn/started')
       logger.info('codex turn started', {
@@ -202,8 +170,15 @@ function leadTurn(
     const known = translator.signInsShown().length;
     translator.take(notification);
     const signInsShown = translator.signInsShown();
-    if (signInsShown.length > known)
-      run.saveSession({ id: threadId, signInsShown }).catch(over.reject);
+    const isFirstTurn =
+      !isLasting && method === 'turn/started' && params.threadId === threadId;
+    if (isFirstTurn) isLasting = true;
+    if (isFirstTurn || (isLasting && signInsShown.length > known)) {
+      saving = saving.then(() =>
+        run.saveSession({ id: threadId, signInsShown }),
+      );
+      saving.catch(over.reject);
+    }
     // A sub-agent that starts while the turn is being stopped is stopped too.
     if (stopping && method === 'turn/started')
       void stopSession({ threadId: params.threadId, turnId: params.turn.id });
@@ -237,6 +212,7 @@ function leadTurn(
   async function waitEnd(): Promise<CliEnd> {
     const end = await over.promise;
     await stopping;
+    await saving;
     if (end.outcome !== 'failed') return end;
     const failure = failureOf(end.error);
     return {
@@ -262,7 +238,11 @@ function leadTurn(
         const changed = translator.changed();
         if (turn.state === 'open' && turn.id !== closing) {
           try {
-            await steer(threadId, turn.id, inputOf(message));
+            await program.call(
+              'turn/steer',
+              { threadId, expectedTurnId: turn.id, input: inputOf(message) },
+              AnySchema,
+            );
             return 'taken';
           } catch (error) {
             if (translator.isOver()) break;

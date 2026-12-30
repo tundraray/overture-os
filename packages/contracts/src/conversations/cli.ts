@@ -194,8 +194,8 @@ export const CliPermissionSchema = z.object({
   /** Why, in the program's words. */
   reason: z.string().optional(),
   /**
-   * What "until the reply ends" allows: `none` — the program does not offer it, `same` — the same action, `all_edits` —
-   * every edit of a file.
+   * What "until the reply ends" allows: `none` — it is not offered, `same` — what the program itself suggests for the
+   * action, `all_edits` — also every edit of a file and commands such as `rm`.
    */
   session: z.enum(['none', 'same', 'all_edits']),
   /** The task of the CLI's sub-agent that asks; absent — the CLI itself asks. */

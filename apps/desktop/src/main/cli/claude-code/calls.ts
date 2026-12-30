@@ -6,21 +6,16 @@ import {
   type FormAnswers,
 } from '@overture-os/contracts';
 import { z } from 'zod';
-import { lastPart, shownPath } from '../event-text';
+import type { CallBody } from '../adapter';
+import {
+  clipped,
+  optionLabel,
+  shown,
+  shownPath,
+  textPart,
+} from '../event-text';
 
-type CallBody = CliCall extends infer Call
-  ? Call extends CliCall
-    ? Omit<Call, 'callId'>
-    : never
-  : never;
 type Task = Extract<CliCall, { name: 'cli_tasks' }>['args']['items'][number];
-
-/** A text for the history: zero characters are taken by no database. */
-export const textPart = (text: string) => lastPart(text.replaceAll('\0', ''));
-const shown = (text: string): string => textPart(text).text;
-
-/** The MCP server of Overture's own actions, whose calls the server writes into the history itself. */
-export const ACTIONS_SERVER = 'overture';
 
 /** The server and the tool in the name of an MCP tool. */
 export function mcpToolOf(
@@ -81,11 +76,7 @@ const INPUTS = {
 
 type Question = z.infer<typeof INPUTS.AskUserQuestion>['questions'][number];
 
-const clipped = (text: string, limit: number): string =>
-  text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
-
 const questionId = (index: number) => `question-${index + 1}`;
-const optionLabel = (label: string) => clipped(label, 80);
 
 /** The question as a form of Overture; `undefined` — a form cannot hold it. */
 function formOf(questions: readonly Question[]): Form | undefined {

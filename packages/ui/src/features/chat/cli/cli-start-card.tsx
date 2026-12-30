@@ -29,6 +29,7 @@ import { FolderPath, FolderRow } from '../../../folder-row';
 import { formatFileSize } from '../../../formats';
 import { Textarea } from '../../../textarea';
 import { useResource } from '../../../use-resource';
+import { cn } from '../../../utils';
 import type { ErrorsTranslator } from '../../../translators';
 import { useCardProject } from '../cards/launch-context';
 import { useFeedSelector } from '../feed/feed-context';
@@ -144,6 +145,8 @@ function StartCard({
     unavailable === null
       ? folderReason({ t: tFailure, cli, folder, refusal })
       : `${cli}: ${unavailable.reason}`;
+  // Nothing to fix yet: the program has not answered.
+  const checking = unavailable?.fixable === false;
   // The project's folder cannot be chosen here: once it is back, the same button starts the CLI.
   const blocked =
     unavailable !== null ||
@@ -176,7 +179,7 @@ function StartCard({
       : { busy, onClick };
   const launchButton = (
     <ApprovalButton
-      label={editing ? tDecision('launchEdited') : t('start')}
+      label={editing ? tDecision('launchEdited') : tDecision('launch')}
       variant="default"
       pressed={pressed === 'start'}
       {...buttonOf(blocked ? () => undefined : launch)}
@@ -216,12 +219,17 @@ function StartCard({
                   <p
                     id={reasonId}
                     role="status"
-                    className="text-destructive flex items-start gap-1 text-caption"
+                    className={cn(
+                      'flex items-start gap-1 text-caption',
+                      checking ? 'text-muted-foreground' : 'text-destructive',
+                    )}
                   >
-                    <CircleXIcon
-                      aria-hidden
-                      className="mt-px size-3.5 shrink-0"
-                    />
+                    {!checking && (
+                      <CircleXIcon
+                        aria-hidden
+                        className="mt-px size-3.5 shrink-0"
+                      />
+                    )}
                     {reason}
                   </p>
                 )}

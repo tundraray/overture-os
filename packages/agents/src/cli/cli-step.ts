@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   AgentMessageKindSchema,
   CliExecutorSchema,
@@ -39,6 +38,7 @@ import { openCliCalls } from './cli-entries';
 import type { CliAttachmentEnd } from './cli-turns';
 import { openCards, RequestCards } from './request-cards';
 import { keepStopped } from './stopped-messages';
+import { markTurn, newMark } from './turn-mark';
 
 /** The step kind in the step log. */
 const STEP_KIND = 'cli_turn';
@@ -98,8 +98,8 @@ interface TurnToRun {
 /** How the step left a turn: `left` — it goes on without the step; otherwise the turn is closed. */
 type TurnEnd =
   | { readonly kind: 'left' }
-  /** `undelivered` — the messages that came too late for the turn, by id. */
-  | { readonly kind: 'closed'; readonly undelivered: readonly string[] };
+  /** `next` — the turn marked for the messages that came too late for this one. */
+  | { readonly kind: 'closed'; readonly next: CliTurnMark | null };
 
 const LEFT: TurnEnd = { kind: 'left' };
 
@@ -118,7 +118,7 @@ export async function runCliStep(
 ): Promise<StepResult> {
   const { state, plan, prelude, startedAt } = work;
   if (plan.interrupted) return stopStep(agent, ctx, work);
-  const marked = cliOf(state.session).turn;
+  const { turn: marked, lastTurnAfterSeq } = cliOf(state.session);
   const holds =
     marked === null
       ? plan.compact
@@ -152,13 +152,15 @@ export async function runCliStep(
         messages: ctx.messages,
       }),
     );
-    const mark = starts
-      ? newMark(
-          plan.compact
-            ? state.lastSeq + 1
-            : (delivered.find(isMessage)?.seq ?? FIRST_SEQ),
-        )
-      : marked;
+    if (starts && !plan.compact) {
+      if (prelude !== undefined)
+        await agent.conversationRows.update(ctx.taskId, prelude.patch);
+      // Before the first turn the CLI has got nothing, the messages of an interrupted start included.
+      const first =
+        lastTurnAfterSeq === null ? undefined : delivered.find(isMessage);
+      return markTurn(agent, ctx.taskId, first?.seq ?? FIRST_SEQ);
+    }
+    const mark = starts ? newMark(state.lastSeq + 1) : marked;
     await agent.conversationRows.update(ctx.taskId, {
       ...prelude?.patch,
       cli: { turn: mark },
@@ -183,13 +185,7 @@ export async function runCliStep(
     }
     const end = await followTurn(agent, ctx, turn);
     if (end.kind === 'left') return goesOn();
-    if (end.undelivered.length === 0) break;
-    const mark = newMark(Math.min(...end.undelivered.map(Number)));
-    const next = await ctx.guard(() =>
-      agent.conversationRows.update(ctx.taskId, { cli: { turn: mark } }),
-    );
-    if (next.outcome === 'fenced') return goesOn();
-    turn = { mark, starts: true };
+    turn = end.next && { mark: end.next, starts: true };
   }
   return restAfterTurn(agent, ctx, startedAt);
 }
@@ -262,7 +258,6 @@ async function stopTurn(
     address,
     turn: {
       ...command,
-      after: attached.lastAccepted,
       messages: [],
       stop: true,
     },
@@ -282,12 +277,6 @@ async function stopTurn(
   return attached.interrupt(gone ? null : 'computer_offline');
 }
 
-const newMark = (fromSeq: number): CliTurnMark => ({
-  id: randomUUID(),
-  accepted: 0,
-  fromSeq,
-});
-
 function cliOf({
   taskId,
   cli,
@@ -297,6 +286,12 @@ function cliOf({
 }): ConversationCli {
   if (cli === null) throw new Error(`Conversation ${taskId} has no CLI`);
   return cli;
+}
+
+async function sessionOf(agent: CliAgent, { taskId }: StepContext) {
+  const session = await agent.sessions.get(taskId);
+  if (session === undefined) throw new Error(`Agent ${taskId} has no session`);
+  return session;
 }
 
 async function ownerDisabled(
@@ -328,16 +323,13 @@ async function takeTurn(
   mark: CliTurnMark,
   stops?: TurnRole['stops'],
 ) {
-  const session = await agent.sessions.get(ctx.taskId);
-  if (session === undefined)
-    throw new Error(`Agent ${ctx.taskId} has no session`);
+  const session = await sessionOf(agent, ctx);
   const cli: RunningCli = { ...cliOf(session), turn: mark };
   const entries = await agent.history.visible(ctx.taskId);
   const messages = entries.filter(
     (entry): entry is MessageEntry =>
       isMessage(entry) && entry.seq >= mark.fromSeq,
   );
-  const role: TurnRole = { compacts: messages.length === 0, stops };
   const cards = new RequestCards(
     agent,
     ctx,
@@ -360,12 +352,11 @@ async function takeTurn(
     openCliCalls(entries),
     cards,
     actions,
-    role,
+    { messageIds: messages.map(messageIdOf), stops },
   );
   return {
     cli,
     messages: messages.map(toTurnMessage),
-    compacts: role.compacts,
     cards,
     actions,
     attached,
@@ -411,13 +402,12 @@ async function attachUntilClosed(
     address,
     command,
     cli,
-    compacts,
     messages,
   }: Awaited<ReturnType<typeof takeTurn>>,
   starts: boolean,
 ): Promise<TurnEnd> {
-  const undelivered = new Set<string>();
   const until = ctx.deadline - STEP_RESERVE_MS;
+  const compacts = messages.length === 0;
   const offered = starts && !compacts ? await actions.offered() : [];
   let starting = starts;
   for (;;) {
@@ -427,7 +417,6 @@ async function attachUntilClosed(
       address,
       turn: {
         ...command,
-        after: attached.lastAccepted,
         ...(starting
           ? {
               start: {
@@ -438,7 +427,7 @@ async function attachUntilClosed(
               },
             }
           : {}),
-        messages: messages.filter(({ id }) => !undelivered.has(id)),
+        messages,
         stop: false,
       },
       waitMs,
@@ -451,31 +440,27 @@ async function attachUntilClosed(
     void attached.heard();
     const end = await ending;
     await attached.settled();
-    if (end.status === 'turn_ended')
-      for (const id of end.messageIds) undelivered.add(id);
-    if (attached.closed)
-      return { kind: 'closed', undelivered: [...undelivered] };
+    if (attached.closed) return { kind: 'closed', next: attached.next };
     const failure = failureOf(end, starting);
     if (failure !== null)
       return (await attached.fail(failure))
-        ? { kind: 'closed', undelivered: [] }
+        ? { kind: 'closed', next: null }
         : LEFT;
     // The computer forgot the turn, or says it gave up its end, which the server never got.
     if (end.status === 'turn_unknown' || end.status === 'ended')
       return (await attached.interrupt('turn_lost'))
-        ? { kind: 'closed', undelivered: [...undelivered] }
+        ? { kind: 'closed', next: null }
         : LEFT;
     if (attached.released.signal.aborted) return LEFT;
     starting = false;
-    if (end.status !== 'turn_ended')
-      await agent.turns.untilConnected(
-        address,
-        AbortSignal.any([
-          ctx.signal,
-          attached.released.signal,
-          AbortSignal.timeout(Math.max(0, until - Date.now())),
-        ]),
-      );
+    await agent.turns.untilConnected(
+      address,
+      AbortSignal.any([
+        ctx.signal,
+        attached.released.signal,
+        AbortSignal.timeout(Math.max(0, until - Date.now())),
+      ]),
+    );
   }
 }
 
@@ -492,8 +477,8 @@ function failureOf(
 
 /**
  * What follows a closed turn, read from the history, so a step repeated after a restart ends the same way: a root
- * waits for the next message, a child completes with the CLI's last own text or fails with the reason the turn ended
- * by. A child the user interrupted waits as a root does, also when its computer was away.
+ * waits for the next message, a child completes with the last own text of the CLI's last turn with messages or fails
+ * with the reason that turn ended by. A child the user interrupted waits as a root does, also when its computer was away.
  */
 async function restAfterTurn(
   agent: CliAgent,
@@ -521,17 +506,17 @@ async function childResult(
   agent: CliAgent,
   ctx: StepContext,
 ): Promise<StepResult> {
-  const entries = await agent.history.visible(ctx.taskId);
+  const { lastTurnAfterSeq } = cliOf(await sessionOf(agent, ctx));
+  const entries = (await agent.history.visible(ctx.taskId)).filter(
+    ({ seq }) => seq > (lastTurnAfterSeq ?? 0),
+  );
   const { storeFromChars } = await readToolResultSettings(agent.settingsRows);
-  const lastMessage = entries.findLastIndex(isMessage);
-  const end = entries
-    .slice(lastMessage + 1)
-    .findLast(
-      (entry) =>
-        entry.kind === 'event' &&
-        (entry.content.event === 'failed' ||
-          entry.content.event === 'interrupted'),
-    );
+  const end = entries.findLast(
+    (entry) =>
+      entry.kind === 'event' &&
+      (entry.content.event === 'failed' ||
+        entry.content.event === 'interrupted'),
+  );
   if (end?.kind === 'event') {
     const { reason, detail } = end.content;
     if (reason === null || reason === 'computer_offline')

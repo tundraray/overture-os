@@ -4,6 +4,7 @@ import {
   type Form,
   type FormAnswers,
 } from '@overture-os/contracts';
+import { clipped, optionLabel } from '../event-text';
 
 export type Question = {
   question: string;
@@ -11,12 +12,8 @@ export type Question = {
   options: { label: string; description: string }[];
 };
 
-const clipped = (text: string, limit: number): string =>
-  text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
-
 const stepId = (index: number) => `question-${index + 1}`;
 const fieldId = (index: number) => `answer-${index + 1}`;
-const optionLabel = (label: string) => clipped(label, 80);
 
 /** The program's questions as a form of Overture; `undefined` — a form cannot hold them. */
 export function formOf(questions: readonly Question[]): Form | undefined {

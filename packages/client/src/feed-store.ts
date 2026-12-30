@@ -341,9 +341,22 @@ type FeedLogger = Record<
   (message: string, fields?: Record<string, unknown>) => void
 >;
 
-/** Whether a message sent now waits in the tray: a CLI takes it into the turn at once unless a card holds the turn. */
-const goesToTray = (view: FeedView | null): boolean =>
-  isBusy(view) && (cliOf(view) === null || waitingDecisions(view).length > 0);
+/** Whether a message sent now waits in the tray: a CLI takes it at once unless a card or its compaction holds it. */
+const goesToTray = ({
+  view,
+  compacting,
+}: Pick<FeedState, 'view' | 'compacting'>): boolean =>
+  compacting ||
+  (isBusy(view) && (cliOf(view) === null || waitingDecisions(view).length > 0));
+
+/** Whether these entries tell that a CLI is done compacting its context; a held message's turn may follow at once. */
+const endsCompaction = (added: readonly HistoryEntry[]): boolean =>
+  added.some(
+    (entry) =>
+      entry.kind === 'event' &&
+      (entry.content.event === 'compacted' ||
+        entry.content.event === 'compaction_failed'),
+  );
 
 export type CreateFeedStoreInput = {
   source: FeedSource;
@@ -549,7 +562,8 @@ export function createFeedStore({
         now: Date.now(),
       }),
       optimistic: remaining(current.optimistic, eligible, view),
-      ...(!isBusy(view) && { stopping: false, compacting: false }),
+      ...(!isBusy(view) && { stopping: false }),
+      ...((!isBusy(view) || endsCompaction(added)) && { compacting: false }),
       loaded: true,
       loadError: null,
       refreshFailed: false,
@@ -759,7 +773,7 @@ export function createFeedStore({
     }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
-    const place = goesToTray(get().view) ? 'tray' : 'feed';
+    const place = goesToTray(get()) ? 'tray' : 'feed';
     let accepted: Accepted;
     try {
       accepted = await call(sendKey, files);

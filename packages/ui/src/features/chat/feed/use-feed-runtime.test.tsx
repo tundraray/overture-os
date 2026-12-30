@@ -227,8 +227,11 @@ describe('sendFromSeat - the first message to a CLI', () => {
     name: 'Codex',
   };
 
-  /** Sends "fix it" to a new Codex conversation in the folder C:/work, whose preparation ends as `place`. */
-  async function sendTo(place: PreparedPlace) {
+  /**
+   * Sends "fix it" on the model "old" to a new Codex conversation in the folder C:/work, whose preparation ends as
+   * `place`; `picked` — the model the user picks while it runs.
+   */
+  async function sendTo(place: PreparedPlace, picked: string | null = null) {
     const view = conversationView();
     const target = view.thread.id;
     const steps: string[] = [];
@@ -248,8 +251,11 @@ describe('sendFromSeat - the first message to a CLI', () => {
     const composerSeed = createTestShellServices().composerSeed;
     composerSeed.put(target, { cli: CODEX });
     composerSeed.chooseFolder(target, 'C:/work');
+    composerSeed.chooseCli(target, { model: 'old', effort: null });
     const preparePlace = vi.fn(() => {
       steps.push('computer');
+      if (picked !== null)
+        composerSeed.chooseCli(target, { model: picked, effort: null });
       return Promise.resolve(place);
     });
     await sendFromSeat(feed, 'fix it', {
@@ -292,6 +298,21 @@ describe('sendFromSeat - the first message to a CLI', () => {
       expect.objectContaining({ agentId: CODEX.id }),
     );
   });
+
+  // Catches: a model picked while the message is prepared, wiped or replaced once the message went or was refused.
+  it.each<{ place: PreparedPlace; picked: string | null; kept?: string }>([
+    { place: { status: 'ready' }, picked: 'new', kept: 'new' },
+    { place: { status: 'ready' }, picked: null, kept: undefined },
+    { place: { status: 'folder_unavailable' }, picked: 'new', kept: 'new' },
+    { place: { status: 'folder_unavailable' }, picked: null, kept: 'old' },
+  ])(
+    '$place.status, picked meanwhile: $picked - the field keeps $kept',
+    async ({ place, picked, kept }) => {
+      const { composerSeed, target } = await sendTo(place, picked);
+
+      expect(composerSeed.getState().cliChoices.get(target)?.model).toBe(kept);
+    },
+  );
 
   // Catches: a message lost, or sent without its agent the next time, when the folder is not there.
   it('an unavailable folder keeps the text, the agent and the folder, and the server hears nothing', async () => {

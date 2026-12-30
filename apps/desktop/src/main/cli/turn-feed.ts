@@ -65,7 +65,9 @@ export function openTurnFeed({
   /** Send the whole state now: a step has come or gone. */
   let poked = Promise.withResolvers<void>();
 
-  function add(event: CliOutput | ({ kind: 'end' } & CliEnd)): void {
+  function add(
+    event: CliOutput | ({ kind: 'end'; messageIds: string[] } & CliEnd),
+  ): void {
     lastNumber += 1;
     events.push({ ...event, number: lastNumber });
     changed.resolve();
@@ -182,7 +184,6 @@ export function openTurnFeed({
     /** Settles when nothing is left to tell. */
     over,
     emit,
-    isAttached: () => attached > 0,
     /** A step takes the events from now on; the returned function detaches it. */
     attach(): () => void {
       attached += 1;
@@ -233,14 +234,14 @@ export function openTurnFeed({
       waiting.reply.resolve(answer);
       return 'accepted';
     },
-    /** The last event: nothing is written or asked after it. */
-    end(end: CliEnd): void {
+    /** The last event, with the messages the program got: nothing is written or asked after it. */
+    end(end: CliEnd, messageIds: string[]): void {
       ended = true;
       live = undefined;
       for (const { reply } of requests.values())
         reply.reject(new Error('The turn has ended'));
       requests.clear();
-      add({ kind: 'end', ...end });
+      add({ kind: 'end', ...end, messageIds });
     },
     /** Nobody is told of the turn any more. */
     giveUp(): void {

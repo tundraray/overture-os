@@ -18,9 +18,6 @@ import { ThreadIdSchema } from './threads';
  * `cli_turn` and `cli_answer`, and the body of `POST /api/desktop/turns/:turnId/events`.
  */
 
-/** The last accepted event of a turn; events count from 1, `0` — none yet. */
-const AcceptedSchema = z.number().int().nonnegative();
-
 /** Body of a `cli_turn` command: starts the turn, or attaches the step to the one that runs. */
 export const CliTurnSchema = z.object({
   turnId: z.uuid(),
@@ -28,7 +25,6 @@ export const CliTurnSchema = z.object({
   conversationId: ThreadIdSchema,
   placeId: PlaceIdSchema,
   executor: CliExecutorSchema,
-  after: AcceptedSchema,
   /** Only on the command that starts the turn. */
   start: CliChoiceSchema.extend({
     /** The turn compacts the CLI's context and carries no message. */
@@ -60,12 +56,7 @@ export type CliTurn = z.infer<typeof CliTurnSchema>;
 export const CliTurnResultSchema = z.discriminatedUnion('status', [
   /** The server has accepted the turn's `end`. */
   z.object({ status: z.literal('ended') }),
-  /** The turn ended before these messages of the command reached the CLI. */
-  z.object({
-    status: z.literal('turn_ended'),
-    messageIds: z.array(z.string().min(1)),
-  }),
-  /** The turn did not start. */
+  /** The app takes no turn. */
   CliFailureSchema.extend({ status: z.literal('refused') }),
   /** There is no such turn to attach to. */
   z.object({ status: z.literal('turn_unknown') }),
@@ -87,8 +78,7 @@ export const CliAnswerSchema = z.object({
   turnId: z.uuid(),
   requestId: z.string().min(1),
   answer: z.discriminatedUnion('kind', [
-    z.object({ kind: z.enum(['allow', 'allow_session']) }),
-    z.object({ kind: z.literal('deny'), comment: z.string().optional() }),
+    z.object({ kind: z.enum(['allow', 'allow_session', 'deny']) }),
     z.object({ kind: z.literal('form'), answers: FormAnswersSchema }),
     z.object({
       kind: z.literal('action'),
@@ -111,6 +101,8 @@ const endFields = {
   kind: z.literal('end'),
   /** What the turn cost, when the program names it. */
   costUsd: z.number().nonnegative().optional(),
+  /** The messages the CLI got, by id; none — the turn did not start. */
+  messageIds: z.array(z.string().min(1)),
 };
 
 /** What the CLI did, for the history. */
@@ -207,6 +199,7 @@ export type CliTurnEvents = z.infer<typeof CliTurnEventsSchema>;
 
 /** Response of `POST /api/desktop/turns/:turnId/events`. */
 export const CliTurnEventsResponseSchema = z.object({
-  accepted: AcceptedSchema,
+  /** The last accepted event of the turn; events count from 1, `0` — none yet. */
+  accepted: z.number().int().nonnegative(),
 });
 export type CliTurnEventsResponse = z.infer<typeof CliTurnEventsResponseSchema>;

@@ -92,25 +92,33 @@ it.skipIf(process.platform !== 'win32').each([
     files: ['project/tool.exe', 'npm/tool.cmd', 'npm/pkg/bin/tool.exe'],
     status: 'found',
   },
-])('finds a program among $files: $status', async ({ files, status }) => {
-  const project = folderNamed('project');
-  for (const file of files) {
-    const path = join(system.base, file);
-    mkdirSync(dirname(path), { recursive: true });
-    if (path.endsWith('.exe')) copyFileSync(process.execPath, path);
-    else writeFileSync(path, '@exit 1');
-  }
-  vi.stubEnv('PATH', ['.', project, join(system.base, 'npm')].join(delimiter));
-
-  const found = await findCli(
-    { name: 'tool', npm: ['pkg', 'bin', 'tool.exe'], minVersion: '20.10.0' },
-    project,
-    logger,
-  );
-
-  expect(found.status).toBe(status);
-  if (found.status === 'found')
-    expect(found.cli.run.file).toBe(
-      join(system.base, 'npm', 'pkg', 'bin', 'tool.exe'),
+])(
+  'finds a program among $files: $status',
+  async ({ files, status }) => {
+    const project = folderNamed('project');
+    for (const file of files) {
+      const path = join(system.base, file);
+      mkdirSync(dirname(path), { recursive: true });
+      if (path.endsWith('.exe')) copyFileSync(process.execPath, path);
+      else writeFileSync(path, '@exit 1');
+    }
+    vi.stubEnv(
+      'PATH',
+      ['.', project, join(system.base, 'npm')].join(delimiter),
     );
-});
+
+    const found = await findCli(
+      { name: 'tool', npm: ['pkg', 'bin', 'tool.exe'], minVersion: '20.10.0' },
+      project,
+      logger,
+    );
+
+    expect(found.status).toBe(status);
+    if (found.status === 'found')
+      expect(found.cli.run.file).toBe(
+        join(system.base, 'npm', 'pkg', 'bin', 'tool.exe'),
+      );
+    // Copies and starts a program of a hundred megabytes, which is slow on a loaded computer.
+  },
+  30_000,
+);

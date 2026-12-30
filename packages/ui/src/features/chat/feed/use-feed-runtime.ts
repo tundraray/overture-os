@@ -163,6 +163,10 @@ async function sendToFeed(
           chip: cliChip,
           computer: seat.computer,
         });
+  const chosen =
+    seat === undefined || from === undefined
+      ? undefined
+      : takeCliChoice(seat.composerSeed, from);
   try {
     await feed.send(text, {
       tools,
@@ -176,13 +180,28 @@ async function sendToFeed(
     });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
-    if (seat !== undefined) putBack(seat, { tools, pills, cliChip, error });
-    return;
+    if (seat === undefined || from === undefined || chosen === undefined)
+      return;
+    // Read before the chip goes back: a chip put in the field clears the model chosen there.
+    const { chips, cliChoices, folders } = seat.composerSeed.getState();
+    putBack(seat, { tools, pills, cliChip, error });
+    // Another CLI chosen meanwhile has models of its own.
+    if (cliChip !== undefined && chips.get(from)?.some(isCliChip) === true)
+      return;
+    seat.composerSeed.chooseCli(from, cliChoices.get(from) ?? chosen.choice);
+    seat.composerSeed.chooseFolder(from, folders.get(from) ?? chosen.folder);
   }
-  if (seat === undefined || from === undefined) return;
-  // The conversation keeps both from now on.
-  seat.composerSeed.chooseCli(from, null);
-  seat.composerSeed.chooseFolder(from, null);
+}
+
+/** Takes the model and the folder chosen for a CLI at `target`: once the message went, the conversation keeps both. */
+function takeCliChoice(composerSeed: ComposerSeed, target: SeedTarget) {
+  const { cliChoices, folders } = composerSeed.getState();
+  composerSeed.chooseCli(target, null);
+  composerSeed.chooseFolder(target, null);
+  return {
+    choice: cliChoices.get(target) ?? null,
+    folder: folders.get(target) ?? null,
+  };
 }
 
 /**

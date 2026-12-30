@@ -9,7 +9,11 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
-import { conversationView, fixtureId } from '@overture-os/contracts/testing';
+import {
+  conversationView,
+  fixtureId,
+  historyEntry,
+} from '@overture-os/contracts/testing';
 import { silentAnnouncer } from './testing';
 import type { ComposerFile } from './composer-seed';
 import { createFeedStore } from './feed-store';
@@ -438,6 +442,67 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
       ['send', id, 'fix it', { files: [(await tile.outcome).id], cli: choice }],
       ['send now', id, 'd1'],
     ]);
+  });
+});
+
+describe('feed-store - where a message for a CLI stands', () => {
+  // Catches: a message shown as taken by the CLI while the server holds it until the compaction ends, or held in the
+  //   tray after that.
+  it('waits in the tray while the CLI compacts its context, and only then', async () => {
+    const entries = [historyEntry({ kind: 'task', seq: 1 })];
+    let status: 'idle' | 'working' = 'idle';
+    const store = createFeedStore({
+      source: thread,
+      api: {
+        getConversation: () =>
+          Promise.resolve(
+            conversationView({
+              entries,
+              chat: {
+                ...conversationView().chat,
+                status,
+                cli: {
+                  executor: 'codex',
+                  placeId: 'p1',
+                  model: null,
+                  effort: null,
+                  costUsd: null,
+                  offline: false,
+                  closed: null,
+                },
+              },
+            }),
+          ),
+        compactThread: () => {
+          status = 'working';
+          return Promise.resolve();
+        },
+        sendThreadMessage: () => Promise.resolve({ messageId: 'm1' }),
+      } as unknown as ThreadsApiClient,
+      announcer: silentAnnouncer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+    const places: (string | undefined)[] = [];
+    store.subscribe(({ optimistic }, before) => {
+      if (optimistic.length > before.optimistic.length)
+        places.push(optimistic.at(-1)?.place);
+    });
+    await store.load();
+
+    await store.compact();
+    await store.send('during');
+    // The turn of the held message follows at once, so the conversation is never idle in between.
+    entries.push(
+      historyEntry({
+        kind: 'event',
+        seq: 2,
+        content: { event: 'compacted' },
+      }),
+    );
+    await store.load();
+    await store.send('after');
+
+    expect(places).toEqual(['tray', 'feed']);
   });
 });
 

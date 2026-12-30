@@ -136,7 +136,7 @@ async function openCard({
   return { user: userEvent.setup(), steps };
 }
 
-const startButton = () => screen.getByRole('button', { name: 'Start' });
+const startButton = () => screen.getByRole('button', { name: 'Run' });
 
 describe('the card that hands work to a CLI', () => {
   // Catches: the CLI started before its folder and files are on the computer, or with a file the user did not check.

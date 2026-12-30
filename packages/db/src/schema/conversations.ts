@@ -38,6 +38,11 @@ export type ConversationCli = CliChoice & {
   readonly costUsd: number | null;
   /** The turn that runs; `null` — none runs. */
   readonly turn: CliTurnMark | null;
+  /**
+   * The seq of the last history entry before the last turn with messages began: what follows is of that turn. `null` —
+   * no such turn has begun, and the CLI has got no message.
+   */
+  readonly lastTurnAfterSeq: number | null;
 };
 
 /** The running turn of a CLI as the server knows it. */

@@ -1,12 +1,14 @@
+import { relative, resolve } from 'node:path';
 import type {
   CanUseTool,
   PermissionResult,
+  PermissionUpdate,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { CliPermission } from '@overture-os/contracts';
 import { z } from 'zod';
 import type { CliReply, CliTurnRun } from '../adapter';
-import { shownPath } from '../event-text';
-import { answersOf, mcpToolOf, textPart } from './calls';
+import { shownPath, textPart } from '../event-text';
+import { answersOf, mcpToolOf } from './calls';
 import type { Translator } from './translator';
 
 type Input = Record<string, unknown>;
@@ -39,14 +41,41 @@ const TargetSchema = z.object({
   description: z.string().optional(),
 });
 
-function sessionOf({
+/** What the program suggests to allow until the reply ends; whatever else it suggests is left out. */
+function allowedUntilEnd({
   suggestions = [],
   suppressAlwaysAllowRule,
-}: Asked): CliPermission['session'] {
-  if (suppressAlwaysAllowRule || suggestions.length === 0) return 'none';
-  return suggestions.some(({ type }) => type === 'setMode')
-    ? 'all_edits'
-    : 'same';
+}: Asked): PermissionUpdate[] {
+  if (suppressAlwaysAllowRule) return [];
+  return suggestions
+    .filter(
+      (update) =>
+        update.type === 'addDirectories' ||
+        (update.type === 'addRules' && update.behavior === 'allow') ||
+        (update.type === 'setMode' && update.mode === 'acceptEdits'),
+    )
+    .map((update) => ({ ...update, destination: 'session' }));
+}
+
+function sessionOf(updates: PermissionUpdate[]): CliPermission['session'] {
+  if (updates.length === 0) return 'none';
+  return updates.some(({ type }) => type === 'setMode') ? 'all_edits' : 'same';
+}
+
+/** The path the tool names, and the one it leads to through a link. */
+function pathOf(
+  folder: string,
+  named: string | undefined,
+  real: string | undefined,
+): string | undefined {
+  const shown = [named, real]
+    .filter((path) => path !== undefined)
+    .map((path) => shownPath(folder, path));
+  const isOne =
+    named === undefined ||
+    real === undefined ||
+    relative(resolve(folder, named), resolve(folder, real)) === '';
+  return isOne ? shown[0] : shown.join(' → ');
 }
 
 /** The card about a tool the program asks to use. */
@@ -55,20 +84,20 @@ function permissionOf(
   input: Input,
   asked: Asked,
   folder: string,
-): CliPermission {
+): Omit<CliPermission, 'session'> {
   const target = TargetSchema.safeParse(input).data ?? {};
-  const path =
-    target.file_path ??
-    target.notebook_path ??
-    asked.blockedPath ??
-    target.path;
+  const path = pathOf(
+    folder,
+    target.file_path ?? target.notebook_path ?? target.path,
+    asked.blockedPath,
+  );
   const subject = SUBJECTS[tool];
   const mcp = mcpToolOf(tool);
   const name = mcp ? `${mcp.server} · ${mcp.tool}` : tool;
   const whole = `${name} ${JSON.stringify(input)}`;
   const targets: Record<CliPermission['subject'], string | undefined> = {
-    edit: path && shownPath(folder, path),
-    outside: path && shownPath(folder, path),
+    edit: path,
+    outside: path,
     network: target.url ?? target.query ?? target.host,
     command: target.command,
   };
@@ -79,18 +108,14 @@ function permissionOf(
     subject: subject ?? 'command',
     target: textPart(targets[subject ?? 'command'] ?? whole).text,
     ...(reason !== '' && { reason }),
-    session: sessionOf(asked),
   };
 }
 
-/**
- * The answer to the program. What the user allows until the reply ends stays in the session: the program itself offers
- * to keep it in the settings of the project.
- */
+/** The answer to the program. `updates` — what the user may allow until the reply ends. */
 function permissionResult(
   reply: CliReply,
   input: Input,
-  suggestions: Asked['suggestions'],
+  updates: PermissionUpdate[],
 ): PermissionResult {
   switch (reply.kind) {
     case 'allow':
@@ -99,10 +124,7 @@ function permissionResult(
       return {
         behavior: 'allow',
         updatedInput: input,
-        updatedPermissions: suggestions?.map((update) => ({
-          ...update,
-          destination: 'session',
-        })),
+        updatedPermissions: updates,
       };
     case 'form':
       return {
@@ -110,11 +132,7 @@ function permissionResult(
         updatedInput: { ...input, answers: answersOf(input, reply.answers) },
       };
     default:
-      return {
-        behavior: 'deny',
-        message:
-          (reply.kind === 'deny' && reply.comment) || 'The user declined this.',
-      };
+      return { behavior: 'deny', message: 'The user declined this.' };
   }
 }
 
@@ -124,7 +142,7 @@ export function answerRequests(
   translator: Translator,
 ): CanUseTool {
   return async (tool, input, options) => {
-    const { toolUseID: callId, agentID, signal, suggestions } = options;
+    const { toolUseID: callId, agentID, signal } = options;
     const { call, subagentTask } = translator.asked(
       callId,
       tool,
@@ -140,6 +158,7 @@ export function answerRequests(
         message: 'These questions cannot be shown to the user. Ask in text.',
       };
     }
+    const updates = allowedUntilEnd(options);
     const request = () => {
       switch (call?.name) {
         case 'cli_question':
@@ -155,6 +174,7 @@ export function answerRequests(
             kind: 'permission' as const,
             callId,
             ...permissionOf(tool, input, options, folder),
+            session: sessionOf(updates),
             ...(subagentTask !== undefined && { subagentTask }),
           };
       }
@@ -166,7 +186,7 @@ export function answerRequests(
       // The program no longer waits, or the turn is over; the log of the turn tells which.
       return { behavior: 'deny', message: 'Nobody answered.' };
     }
-    const result = permissionResult(reply, input, suggestions);
+    const result = permissionResult(reply, input, updates);
     if (result.behavior === 'deny') translator.refuse(callId);
     logger.info('claude code request answered', {
       callId,

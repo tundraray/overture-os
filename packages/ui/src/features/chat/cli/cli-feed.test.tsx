@@ -225,7 +225,7 @@ async function decisionsOf(
 }
 
 describe('the cards of a CLI', () => {
-  // Catches: a permission until the reply ends sent as a single one, or one for all edits that does not say so.
+  // Catches: a permission until the reply ends sent as a single one, or one that does not say it covers every edit.
   it('allows until the reply ends and says it covers every edit', async () => {
     const sent = await decisionsOf(
       (onDecide) => (
@@ -238,7 +238,7 @@ describe('the cards of a CLI', () => {
       async (user) => {
         expect(
           screen.getByText(
-            'Allowing until the reply ends covers all file edits.',
+            'Allowing until the reply ends covers all file edits and file commands such as rm and mkdir.',
           ),
         ).toBeVisible();
         await user.click(

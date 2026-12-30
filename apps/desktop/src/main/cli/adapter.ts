@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Logger } from '@overture-os/common';
 import type {
   CliAnswer,
+  CliCall,
   CliEvent,
   CliFailure,
   CliRequest,
@@ -20,8 +21,14 @@ type EndEvent = Extract<CliEvent, { kind: 'end' }>;
 
 /** An event of the program; the turn numbers it. */
 export type CliOutput = Without<Exclude<CliEvent, EndEvent>, 'number'>;
-/** How the program itself ended the turn. */
-export type CliEnd = Without<EndEvent, 'number' | 'kind'>;
+/** A call as a row of the feed, before it has an id. */
+export type CallBody = Without<CliCall, 'callId'>;
+export type CallResult = Omit<
+  Extract<CliOutput, { kind: 'result' }>,
+  'kind' | 'callId'
+>;
+/** How the program itself ended the turn; the turn adds the messages the program got. */
+export type CliEnd = Without<EndEvent, 'number' | 'kind' | 'messageIds'>;
 /** What the program waits for; the turn gives it an id. */
 export type CliAsk = Without<CliRequest, 'requestId'>;
 export type CliReply = CliAnswer['answer'];
@@ -102,7 +109,7 @@ export type CliTurnRun = CliRun & {
   /**
    * Adds an event to the history. Every call gets one `result`, a notice right after itself. The server closes the
    * calls left open at the end as interrupted, so the adapter itself closes as `unknown` those of a program that has
-   * gone. The texts of one event stay within 512 KB together: `lastPart`.
+   * gone. The texts of one event stay within 512 KB together: `textPart`.
    */
   emit: (event: CliOutput) => void;
   /** Adds to the text the program writes now; an `answer` with the same `generationId` takes its place. */

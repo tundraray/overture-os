@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import type { CliPermission } from '@overture-os/contracts';
-import type { CliReply, CliTurnRun } from '../adapter';
-import { shownPath } from '../event-text';
-import { plainCommand, shown, type CallBody } from './calls';
+import type { CallBody, CliReply, CliTurnRun } from '../adapter';
+import { shown, shownPath } from '../event-text';
+import { plainCommand } from './calls';
 import type { Connection } from './connection';
 import {
   ProgramRequestSchema,
@@ -14,7 +15,7 @@ import {
 import { answersOf, formOf } from './questions';
 import type { Translator } from './translator';
 
-type Permission = Omit<CliPermission, 'session' | 'subagentTask'>;
+type Permission = Omit<CliPermission, 'subagentTask'>;
 type Place = { threadId: string; itemId: string };
 
 const isAllowed = ({ kind }: CliReply): boolean =>
@@ -25,17 +26,20 @@ function accessLines(
   { read, write, entries }: NonNullable<Access['fileSystem']>,
   folder: string,
 ): string {
-  const lines = entries?.map(({ access, path }) => {
+  const places = (entries ?? []).map(({ access, path }) => {
     if (path.type === 'path')
       return `${access}: ${shownPath(folder, path.path)}`;
     return path.type === 'glob_pattern'
       ? `${access}: ${path.pattern}`
       : `${access}: ${Object.values(path.value).filter(Boolean).join(' ')}`;
-  }) ?? [
+  });
+  const lines = [
+    ...places,
     ...(read ?? []).map((path) => `read: ${shownPath(folder, path)}`),
     ...(write ?? []).map((path) => `write: ${shownPath(folder, path)}`),
   ];
-  return lines.join('\n');
+  // The program may name one path in both ways.
+  return [...new Set(lines)].join('\n');
 }
 
 /** The reason in the program's words, and whatever else a consent would open. */
@@ -44,18 +48,27 @@ const reasonOf = (...parts: (string | null | undefined)[]) => {
   return reason === '' ? {} : { reason };
 };
 
+/** Codex writes the paths of Windows in small letters, a person as he likes. */
+function pathKey(path: string): string {
+  const whole = resolve(path.replace(/^\\\\\?\\/, ''));
+  return process.platform === 'win32' ? whole.toLowerCase() : whole;
+}
+
+/** Where it happens, when that is not the conversation's folder. */
+const placeOf = (cwd: string | null | undefined, folder: string) =>
+  cwd && pathKey(cwd) !== pathKey(folder)
+    ? `cwd: ${shownPath(folder, cwd)}`
+    : null;
+
 /** Answers the program's requests with the decisions of the user; one it cannot carry is declined with a line. */
 export function openRequests({
   run: { folder, ask, logger },
   program,
   translator,
-  comment,
 }: {
   run: Pick<CliTurnRun, 'folder' | 'ask' | 'logger'>;
   program: Pick<Connection, 'respond' | 'refuse'>;
   translator: Translator;
-  /** Gives the program the words of the user who declined. */
-  comment: (threadId: string, text: string) => Promise<void>;
 }) {
   const waiting = new Map<RequestId, AbortController>();
   /** The calls that have had their card: the next request about the same call gets a row of its own. */
@@ -103,13 +116,10 @@ export function openRequests({
         callId,
         ...permission,
         target: shown(permission.target),
-        session: 'same',
         ...(subagentTask !== undefined && { subagentTask }),
       },
       withdrawn,
     );
-    if (given?.kind === 'deny' && given.comment)
-      await comment(threadId, given.comment);
     // The program itself closes only the rows of its own items.
     if (isOwn)
       translator.closeCall(
@@ -131,9 +141,17 @@ export function openRequests({
     params: RequestParams<'item/commandExecution/requestApproval'>,
     withdrawn: AbortSignal,
   ): Promise<object | undefined> {
-    const { reason, networkApprovalContext, additionalPermissions } = params;
+    const { cwd, networkApprovalContext, additionalPermissions } = params;
     const command = plainCommand(params.command ?? '');
     const files = additionalPermissions?.fileSystem;
+    const opened = [
+      placeOf(cwd, folder),
+      files && accessLines(files, folder),
+      additionalPermissions?.network?.enabled ? 'network' : null,
+    ];
+    const session = params.availableDecisions?.includes('acceptForSession')
+      ? 'same'
+      : 'none';
     const given = await askPermission(
       id,
       params,
@@ -141,16 +159,14 @@ export function openRequests({
         ? {
             subject: 'network',
             target: networkApprovalContext.host,
-            ...reasonOf(reason, command),
+            session,
+            ...reasonOf(params.reason, command, ...opened),
           }
         : {
             subject: 'command',
             target: command,
-            ...reasonOf(
-              reason,
-              files && accessLines(files, folder),
-              additionalPermissions?.network?.enabled ? 'network' : null,
-            ),
+            session,
+            ...reasonOf(params.reason, ...opened),
           },
       withdrawn,
       { name: 'cli_command', args: { command: shown(command) } },
@@ -170,6 +186,7 @@ export function openRequests({
       {
         subject: 'edit',
         target: edited.get(itemId) ?? '',
+        session: 'same',
         ...reasonOf(reason, grantRoot && `write: ${grantRoot}`),
       },
       withdrawn,
@@ -178,56 +195,42 @@ export function openRequests({
     return given && decisionOf(given);
   }
 
-  /** Files and network are two cards: a consent to one opens nothing of the other. */
   async function onAccess(
     id: RequestId,
     params: RequestParams<'item/permissions/requestApproval'>,
     withdrawn: AbortSignal,
   ): Promise<object | undefined> {
-    const { threadId, itemId, reason, permissions } = params;
+    const { threadId, itemId, cwd, reason, permissions } = params;
     const { fileSystem, network } = permissions;
-    const parts = [
-      ...(fileSystem
-        ? [
-            {
-              subject: 'outside' as const,
-              target: accessLines(fileSystem, folder),
-              granted: { fileSystem: fileSystem.raw },
-            },
-          ]
-        : []),
-      ...(network?.enabled
-        ? [{ subject: 'network' as const, target: '*', granted: { network } }]
-        : []),
-    ];
-    // No item stands behind this request, so every card has a row of its own.
+    const target = [
+      fileSystem && accessLines(fileSystem, folder),
+      network?.enabled ? 'network' : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    // No item stands behind this request, so its card has a row of its own.
     asked.add(itemId);
-    const given = await Promise.all(
-      parts.map(async ({ granted, ...permission }) => {
-        const answer = await askPermission(
-          id,
-          { threadId, itemId },
-          { ...permission, ...reasonOf(reason) },
-          withdrawn,
-          {
-            name: 'cli_other',
-            args: { title: 'request_permissions', data: permission.target },
-          },
-        );
-        return { granted, answer };
-      }),
+    const given = await askPermission(
+      id,
+      { threadId, itemId },
+      {
+        subject: fileSystem ? 'outside' : 'network',
+        target,
+        session: 'same',
+        ...reasonOf(reason, placeOf(cwd, folder)),
+      },
+      withdrawn,
+      {
+        name: 'cli_other',
+        args: { title: 'request_permissions', data: target },
+      },
     );
-    if (given.some(({ answer }) => answer === undefined)) return undefined;
-    const allowed = given.filter(({ answer }) => answer && isAllowed(answer));
-    return {
-      permissions: Object.assign({}, ...allowed.map((part) => part.granted)),
-      // One scope stands for both, so the narrower one wins.
-      scope:
-        allowed.length > 0 &&
-        allowed.every(({ answer }) => answer?.kind === 'allow_session')
-          ? 'session'
-          : 'turn',
-    };
+    return (
+      given && {
+        permissions: isAllowed(given) ? permissions : {},
+        scope: given.kind === 'allow_session' ? 'session' : 'turn',
+      }
+    );
   }
 
   async function onQuestions(
@@ -278,8 +281,6 @@ export function openRequests({
     }
     if (given.kind !== 'form') {
       translator.closeCall(itemId, 'refused');
-      if (given.kind === 'deny' && given.comment)
-        await comment(threadId, given.comment);
       return none;
     }
     translator.closeCall(itemId, 'success');

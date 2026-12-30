@@ -15,7 +15,7 @@ const TURN = '00000000-0000-4000-8000-0000000000d1';
 const address: DesktopAddress = { ownerId: ANNA, installationId: LAPTOP };
 const batch = (conversationId: string) => ({
   conversationId,
-  events: [{ number: 1, kind: 'end', outcome: 'completed' }],
+  events: [{ number: 1, kind: 'end', outcome: 'completed', messageIds: [] }],
   requests: [],
 });
 
@@ -47,7 +47,6 @@ function server(attached: boolean) {
         conversationId: CONVERSATION,
         placeId: CONVERSATION,
         executor: 'codex',
-        after: 0,
         messages: [],
         stop: false,
       },

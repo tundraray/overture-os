@@ -1,7 +1,11 @@
 'use client';
 import { useId, type ReactNode, type RefObject } from 'react';
 import { AgentStatus, agentStatusView } from './agent-status';
-import type { AgentPageView } from '@overture-os/contracts';
+import {
+  AppsErrorCodeSchema,
+  type AgentPageView,
+} from '@overture-os/contracts';
+import type { ApiRequestError } from '@overture-os/client';
 import { useTranslations } from 'use-intl';
 import type {
   AgentStatus as AgentStatusValue,
@@ -159,8 +163,18 @@ export function AgentHeader({
 }
 
 /** A restart racing a state change can be refused even after the control was shown. */
-export function restartRefusalKey(code: string | undefined) {
+export function restartRefusalKey({
+  code,
+  reason,
+}: Pick<ApiRequestError, 'code' | 'reason'>) {
   if (code === 'PARENT_FINISHED') return 'header.restartParentFinished';
   if (code === 'NOT_FINISHED') return 'header.restartNotFinished';
+  if (code === AppsErrorCodeSchema.enum.PLUGIN_OFF)
+    return 'header.restartPluginOff';
+  if (
+    code === AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE &&
+    reason === 'desktop_offline'
+  )
+    return 'header.restartDesktopOffline';
   return null;
 }

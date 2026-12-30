@@ -87,7 +87,7 @@ export class ActionCalls {
   private readonly calls: Map<string, CliActionCall>;
   /** The requests of the last batch by the ids of their calls; empty until the first one. */
   private requested: ReadonlyMap<string, ActionRequest> = new Map();
-  /** The calls whose outcome was sent over the present attachment. */
+  /** The calls whose outcome the computer took over the present attachment. */
   private answered = new Set<string>();
   /** The calls being led now. */
   private readonly led = new Set<string>();
@@ -227,12 +227,7 @@ export class ActionCalls {
     if (answered?.approve === false)
       return this.close(
         call,
-        {
-          outcome: ToolOutcomeSchema.enum.rejected,
-          ...(answered.comment === undefined
-            ? {}
-            : { resultText: answered.comment }),
-        },
+        { outcome: ToolOutcomeSchema.enum.rejected },
         { decision },
       );
 
@@ -456,14 +451,13 @@ export class ActionCalls {
   ): Promise<void> {
     const { agent, ctx, cli } = this;
     if (!this.requested.has(callId)) return;
-    this.answered.add(callId);
     const ownerId = agentOwner(ctx);
     const stored = await agent.resultRows.findForRun({
       callId,
       taskId: ctx.taskId,
       ownerId,
     });
-    await agent.turns.answer(
+    const given = await agent.turns.answer(
       { ownerId, installationId: cli.installationId },
       {
         turnId: cli.turn.id,
@@ -479,6 +473,7 @@ export class ActionCalls {
       },
       ctx.signal,
     );
+    if (given !== 'undelivered') this.answered.add(callId);
   }
 
   /** The actions of the plugins that are on now. */

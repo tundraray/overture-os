@@ -10,17 +10,12 @@ import type {
   CliCallOutcome,
   CliPermission,
 } from '@overture-os/contracts';
-import type { CliEnd, CliOutput, CliTurnRun } from '../adapter';
-import {
-  ACTIONS_SERVER,
-  callOf,
-  mcpToolOf,
-  openTaskList,
-  textPart,
-} from './calls';
+import { ACTIONS_SERVER } from '../action-server';
+import type { CallResult, CliEnd, CliTurnRun } from '../adapter';
+import { TEXT_LIMIT_BYTES, textPart } from '../event-text';
+import { callOf, mcpToolOf, openTaskList } from './calls';
 
 type Notice = Extract<CliCall, { name: 'cli_notice' }>['args'];
-type Result = Omit<Extract<CliOutput, { kind: 'result' }>, 'kind' | 'callId'>;
 type AssistantMessage = Extract<SDKMessage, { type: 'assistant' }>;
 type UserMessage = Extract<SDKMessage, { type: 'user' }>;
 type StreamEvent = Extract<SDKMessage, { type: 'stream_event' }>['event'];
@@ -34,9 +29,6 @@ type Draft = {
   thinking: string[];
   calls: CliCall[];
 };
-
-/** An event of the history carries at most this much; a message with several large calls becomes several events. */
-const CALLS_LIMIT_BYTES = 512 * 1024;
 
 /** Messages of the program that leave nothing in the history. */
 const SILENT = new Set([
@@ -158,7 +150,8 @@ export function openTranslator({
     if (parent !== null && text.length > 0)
       lastTexts.set(parent, text.join('\n\n'));
     for (const call of calls) open.set(call.callId, call);
-    if (Buffer.byteLength(JSON.stringify(calls)) <= CALLS_LIMIT_BYTES)
+    // A message with several large calls becomes several events.
+    if (Buffer.byteLength(JSON.stringify(calls)) <= TEXT_LIMIT_BYTES)
       return answer(draft, parent);
     const [first, ...rest] = calls;
     answer({ ...draft, calls: [first] }, parent);
@@ -188,7 +181,7 @@ export function openTranslator({
     draft().calls.push({ callId, ...body });
   }
 
-  function close(callId: string, result: Result): void {
+  function close(callId: string, result: CallResult): void {
     if (!open.delete(callId)) return;
     background.delete(callId);
     emit({ kind: 'result', callId, ...result });

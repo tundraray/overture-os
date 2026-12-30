@@ -1,22 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { CliCall, CliCallOutcome } from '@overture-os/contracts';
 import { outputTail } from '../../project-folder/program-output';
-import type { CliTurnRun } from '../adapter';
+import { ACTIONS_SERVER } from '../action-server';
+import type { CallBody, CallResult, CliTurnRun } from '../adapter';
+import { shown, textPart } from '../event-text';
 import {
   isRunning,
   runningCall,
   runningResult,
-  shown,
-  textPart,
-  type CallBody,
-  type CallResult,
   type RunningItem,
 } from './calls';
 import type { Item, ItemOf, Notification, TurnError } from './protocol';
 import { formOf } from './questions';
-
-/** The MCP server with the plugins' actions, whose calls the server writes into the history itself. */
-export const ACTIONS_SERVER = 'overture';
 
 type Notice = Extract<CliCall, { name: 'cli_notice' }>['args'];
 

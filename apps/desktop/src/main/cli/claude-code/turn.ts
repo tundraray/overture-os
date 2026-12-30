@@ -6,39 +6,33 @@ import type {
   Options,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
+import { ACTIONS_SERVER } from '../action-server';
 import {
   CliError,
   type CliEnd,
-  type CliMessage,
   type CliRunning,
   type CliSession,
   type CliTurnRun,
 } from '../adapter';
-import { ACTIONS_SERVER } from './calls';
 import { contentOf } from './message';
 import { openProgram } from './program';
 import { answerRequests } from './requests';
 import { openTranslator } from './translator';
-import { settingSources } from './trust';
 import { openTurnEnd, type ProgramMessage } from './turn-end';
 
 /** How long the last words of a program that has gone are waited for. */
 const LAST_WORDS_MS = 1000;
 
-type Written = { id: string; content: SDKUserMessage['message']['content'] };
+type Content = SDKUserMessage['message']['content'];
+type Written = { id: UUID; content: Content };
 
 /** Without these the program works not as in a terminal, and tells nothing of it. */
-async function optionsOf(run: CliTurnRun): Promise<Options> {
-  const { folder, filesFolder, session, model, effort, actions } = run;
-  const sources = await settingSources(folder, run.env);
-  run.logger.info('claude code starting', {
-    folderTrusted: sources.length > 1,
-    model,
-    effort,
-  });
+function optionsOf(run: CliTurnRun): Options {
+  const { filesFolder, session, model, effort, actions } = run;
+  run.logger.info('claude code starting', { model, effort });
   return {
     systemPrompt: { type: 'preset', preset: 'claude_code' },
-    settingSources: sources,
+    settingSources: ['user', 'project', 'local'],
     settings: { showThinkingSummaries: true },
     settingsDelivery: 'initialize',
     includePartialMessages: true,
@@ -62,18 +56,16 @@ async function optionsOf(run: CliTurnRun): Promise<Options> {
   };
 }
 
-const written = async (message: CliMessage): Promise<Written> => ({
-  id: message.id,
-  content: await contentOf(message),
-});
+/** The program silently drops a message whose id its session has already seen, so every message gets a new one. */
+const written = (content: Content): Written => ({ id: randomUUID(), content });
 
 /** Leads the program through one turn. */
 export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   const { session, saveSession, logger } = run;
   const first: Written[] = run.compact
-    ? [{ id: randomUUID(), content: '/compact' }]
-    : await Promise.all(run.messages.map(written));
-  const options = await optionsOf(run);
+    ? [written('/compact')]
+    : (await Promise.all(run.messages.map(contentOf))).map(written);
+  const options = optionsOf(run);
 
   const translator = openTranslator({
     ...run,
@@ -93,7 +85,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
       type: 'user',
       message: { role: 'user', content },
       parent_tool_use_id: null,
-      uuid: id as UUID,
+      uuid: id,
     };
     input.write(message);
   }
@@ -224,10 +216,10 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   return {
     end,
     async send(message) {
-      const ready = await written(message);
+      const ready = written(await contentOf(message));
       if (isOver || isInterrupted) return 'ended';
       const { promise, resolve } = Promise.withResolvers<'taken' | 'ended'>();
-      unread.set(message.id, resolve);
+      unread.set(ready.id, resolve);
       give(ready);
       return promise;
     },

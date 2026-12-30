@@ -31,5 +31,13 @@ export function newCli(
   { installationId, placeId }: CliPlace,
   { model, effort }: CliChoice = { model: null, effort: null },
 ): ConversationCli {
-  return { installationId, placeId, model, effort, costUsd: null, turn: null };
+  return {
+    installationId,
+    placeId,
+    model,
+    effort,
+    costUsd: null,
+    turn: null,
+    lastTurnAfterSeq: null,
+  };
 }

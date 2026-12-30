@@ -87,9 +87,11 @@ export function openTurn({
   const stopAsked = Promise.withResolvers<void>();
   /** The messages the program has or is about to get. */
   const given = new Set(command.messages.map(({ id }) => id));
-  const refused = Promise.withResolvers<CliFailure>();
+  /** The messages the program has got. */
+  const taken: string[] = [];
   let stopProgram = async () => {};
   let finished = false;
+  let giving = Promise.resolve();
 
   function stop(end: CliEnd): void {
     if (finished || stopping.end) return;
@@ -186,6 +188,7 @@ export function openTurn({
       if ('outcome' in program) own = program;
       else {
         logger.info('cli turn started', { durationMs: Date.now() - startedAt });
+        taken.push(...command.messages.map(({ id }) => id));
         const ended = program.end.catch(toEnd);
         void stopAsked.promise
           .then(() => program.interrupt())
@@ -198,21 +201,14 @@ export function openTurn({
         own = await within(ended, stopAsked.promise, adapter.interruptMs);
       }
     } catch (error) {
-      const failure = toFailure(error);
-      if (!stopping.end && feed.isAttached()) {
-        logger.info('cli turn refused', { reason: failure.reason });
-        await stopProgram();
-        finished = true;
-        refused.resolve(failure);
-        feed.giveUp();
-        return;
-      }
-      own = { outcome: 'failed', ...failure };
+      own = toEnd(error);
     }
     await stopProgram();
     const end = finalEnd(own, stopping.end);
     finished = true;
-    feed.end(end);
+    // A program that has started settles every message by its end; without it none was taken.
+    if (taken.length > 0) await giving;
+    feed.end(end, taken);
     logger.info('cli turn ended', {
       outcome: end.outcome,
       ...('reason' in end && { reason: end.reason }),
@@ -220,9 +216,8 @@ export function openTurn({
     });
   }
 
-  let giving = Promise.resolve();
   /** Gives the program the messages it has not got yet, one after another. */
-  function give(messages: CliTurn['messages']): Promise<void> {
+  function give(messages: CliTurn['messages']): void {
     const fresh = messages.filter(({ id }) => !given.has(id));
     for (const { id } of fresh) given.add(id);
     giving = giving.then(async () => {
@@ -230,27 +225,28 @@ export function openTurn({
         // A turn that did not start tells its own reason.
         const program = await running.catch(() => undefined);
         for (const message of await withPaths(fresh)) {
-          const taken =
+          const isTaken =
             program !== undefined &&
             !finished &&
             !stopping.end &&
             (await program.send(message)) === 'taken';
-          if (!taken) given.delete(message.id);
-          logger.info('cli message given', { messageId: message.id, taken });
+          if (isTaken) taken.push(message.id);
+          logger.info('cli message given', {
+            messageId: message.id,
+            taken: isTaken,
+          });
         }
       } catch (error) {
-        for (const { id } of fresh) given.delete(id);
         stop(toEnd(error));
       }
     });
-    return giving;
   }
 
-  const released = live();
+  const ended = live();
 
   return {
-    /** Settles when no process of the turn is left. */
-    released,
+    /** Settles when no process of the turn is left, nor of the one before: a stopped start does not wait for that. */
+    released: Promise.all([previous, ended]).then(() => {}),
     /** Settles when the server needs nothing more of the turn. */
     over: feed.over,
     poke: feed.poke,
@@ -267,21 +263,9 @@ export function openTurn({
       signal.addEventListener('abort', leave);
       try {
         if (asked) stop(INTERRUPTED);
-        const passed = give(messages);
-        const end = await Promise.race([
-          gone.promise,
-          refused.promise,
-          feed.over,
-        ]);
-        if (typeof end === 'object') return { status: 'refused', ...end };
-        if (end === 'lost') return { status: 'turn_unknown' };
-        await passed;
-        const messageIds = messages
-          .filter(({ id }) => !given.has(id))
-          .map(({ id }) => id);
-        return messageIds.length > 0
-          ? { status: 'turn_ended', messageIds }
-          : { status: 'ended' };
+        give(messages);
+        const end = await Promise.race([gone.promise, feed.over]);
+        return { status: end === 'lost' ? 'turn_unknown' : 'ended' };
       } finally {
         signal.removeEventListener('abort', leave);
         detach();
@@ -290,7 +274,7 @@ export function openTurn({
     /** Ends the program because the app closes or the employee signs out, and tells the server while it can. */
     async close(): Promise<void> {
       stop({ outcome: 'interrupted', reason: 'desktop_closed' });
-      await released;
+      await ended;
       feed.poke();
       await Promise.race([
         feed.over,

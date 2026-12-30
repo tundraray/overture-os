@@ -6,8 +6,9 @@ import { afterEach, expect, it } from 'vitest';
 import { CliError, type CliOutput, type CliRunning } from '../adapter';
 import { startTurn } from './turn';
 
-const FIRST = '00000000-0000-4000-8000-000000000001';
-const SECOND = '00000000-0000-4000-8000-000000000003';
+/** Numbers in the history, as the server sends them; the recorded session has already seen both. */
+const FIRST = '1';
+const SECOND = '2';
 const RECORDED = join(import.meta.dirname, 'recorded');
 const message = (id: string) => ({ id, text: 'Go', files: [] });
 

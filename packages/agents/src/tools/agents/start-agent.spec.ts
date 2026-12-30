@@ -129,6 +129,7 @@ describe('start_agent with the name of a CLI', () => {
             effort: null,
             costUsd: null,
             turn: null,
+            lastTurnAfterSeq: null,
           },
         },
       ],

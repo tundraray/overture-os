@@ -93,7 +93,6 @@ export class DesktopTurns implements CliTurns {
       conversationId: turn.conversationId,
       executor: turn.executor,
       starts: turn.start !== undefined,
-      after: turn.after,
       messages: turn.messages.length,
       outcome: end.status,
       ...(end.status === 'refused' ? { reason: end.reason } : {}),

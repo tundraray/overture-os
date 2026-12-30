@@ -8,6 +8,9 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import type { CliTurnRun } from './adapter';
 
+/** The MCP server with the plugins' actions, whose calls the server writes into the history itself. */
+export const ACTIONS_SERVER = 'overture';
+
 /**
  * The plugins' actions as an MCP server for the program. A call becomes an open request, which the server checks and
  * answers; a call the program has cancelled, or whose connection is closed, withdraws it.
@@ -17,7 +20,7 @@ export function openActionServer(
   ask: CliTurnRun['ask'],
 ): McpServer {
   const mcp = new McpServer(
-    { name: 'overture', version: '1.0.0' },
+    { name: ACTIONS_SERVER, version: '1.0.0' },
     { capabilities: { tools: {} } },
   );
   mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({

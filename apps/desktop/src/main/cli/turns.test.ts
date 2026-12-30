@@ -147,7 +147,6 @@ const command = (texts: string[], change: Partial<CliTurn> = {}): CliTurn => ({
   conversationId: 'thread-1',
   placeId: PLACE,
   executor: 'codex',
-  after: 0,
   messages: texts.map(message),
   stop: false,
   ...change,
@@ -249,11 +248,49 @@ it('goes on without the channel and tells the server everything once', async () 
   expect(server.history.at(-1)).toMatchObject({
     kind: 'end',
     outcome: 'completed',
+    messageIds: ['m-env', 'm-ask', 'm-more', 'm-finish'],
   });
   // A turn that is over is not started again.
   await expect(run(command(['env']))).resolves.toEqual({
     status: 'turn_unknown',
   });
+});
+
+// Catches: the reason a turn did not start is lost with the step that was attached, and the feed names another one.
+it('tells why it did not start to the step that comes later', async () => {
+  const turns = createTurns(logger);
+  const server = openServer();
+  server.mode = 409;
+  const employee = { userId: 'anna', send: server.send };
+  const channel = new AbortController();
+  const body = { placeId: 'no-place', conversationId: 'no-place' };
+  const started = turns.run(
+    command(['env'], { ...body, start: START }),
+    channel.signal,
+    employee,
+  );
+  channel.abort(new Error('channel lost'));
+  await expect(started).rejects.toThrow('channel lost');
+  await vi.waitFor(() => expect(server.refusals).toBeGreaterThan(1));
+
+  server.mode = 'attached';
+  await expect(
+    turns.run(
+      command(['env', 'more'], body),
+      new AbortController().signal,
+      employee,
+    ),
+  ).resolves.toEqual({ status: 'ended' });
+
+  expect(server.history).toEqual([
+    {
+      kind: 'end',
+      number: 1,
+      outcome: 'failed',
+      reason: 'folder_not_chosen',
+      messageIds: [],
+    },
+  ]);
 });
 
 // Catches: a program or a process it has started works on after its turn, or the turn ends without its last events.
@@ -299,7 +336,7 @@ it.concurrent.each([
     // Its end is told only after the last process has gone.
     expect(isRunning(pid)).toBe(false);
     expect(server.history.slice(2)).toEqual([
-      { kind: 'end', number: 3, ...end },
+      { kind: 'end', number: 3, messageIds: ['m-work'], ...end },
     ]);
     await expect(started).resolves.toEqual({ status: 'ended' });
   }

@@ -127,12 +127,11 @@ function answerOf(
   {
     approve,
     answers,
-    comment,
     forSession,
   }: z.infer<typeof ConfirmationResolutionSchema>,
 ): CliAnswer['answer'] {
   if (!approve || (request.kind === 'question' && answers === undefined))
-    return { kind: 'deny', ...(comment === undefined ? {} : { comment }) };
+    return { kind: 'deny' };
   if (answers !== undefined) return { kind: 'form', answers };
   return { kind: forSession === true ? 'allow_session' : 'allow' };
 }

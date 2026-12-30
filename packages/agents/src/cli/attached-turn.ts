@@ -5,7 +5,11 @@ import type {
   CliInterruption,
   CliTurnEvents,
 } from '@overture-os/contracts';
-import type { ConversationCli, SessionPatch } from '@overture-os/db';
+import type {
+  CliTurnMark,
+  ConversationCli,
+  SessionPatch,
+} from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
@@ -18,6 +22,7 @@ import { cliEntries, closedCliCalls, type OpenCliCalls } from './cli-entries';
 import type { CliBatchEnd } from './cli-turns';
 import type { RequestCards } from './request-cards';
 import { tellEntries } from './tell-entries';
+import { markTurn } from './turn-mark';
 
 /** The turn that runs, as the conversation's row holds it. */
 export type RunningCli = ConversationCli & {
@@ -26,8 +31,8 @@ export type RunningCli = ConversationCli & {
 
 /** What a step does with the turn it is attached to. */
 export interface TurnRole {
-  /** The turn compacts the CLI's context: it carries no message, takes none and gives no answer. */
-  readonly compacts: boolean;
+  /** The messages of the turn, by id; none — it compacts the CLI's context, takes no message and gives no answer. */
+  readonly messageIds: readonly string[];
   /** The step stops the turn: writes what else goes with its end, in the transaction that closes it. */
   readonly stops?: () => Promise<void>;
 }
@@ -50,6 +55,7 @@ export class AttachedTurn {
   readonly released = new AbortController();
   private accepted: number;
   private isClosed = false;
+  private following: CliTurnMark | null = null;
   /** The open requests as the last batch named them; `undefined` — the attachment has brought none yet. */
   private requests: CliTurnEvents['requests'] | undefined;
   /** The end of the live text already sent to the readers. */
@@ -69,12 +75,17 @@ export class AttachedTurn {
     this.accepted = cli.turn.accepted;
   }
 
-  get lastAccepted(): number {
-    return this.accepted;
-  }
-
   get closed(): boolean {
     return this.isClosed;
+  }
+
+  /** The turn marked at the end of this one, for the messages that came too late for it. */
+  get next(): CliTurnMark | null {
+    return this.following;
+  }
+
+  private get compacts(): boolean {
+    return this.role.messageIds.length === 0;
   }
 
   accept(batch: CliTurnEvents): Promise<CliBatchEnd> {
@@ -165,10 +176,10 @@ export class AttachedTurn {
 
   /** Lets the turn go when the next step is to bring a message or to run an action. A press waits for the turn's end. */
   private async releaseForNext(): Promise<void> {
-    const { agent, ctx, cards, actions, role } = this;
+    const { agent, ctx, cards, actions } = this;
     if (actions.busy) return;
     if (actions.leaving) return this.released.abort();
-    if (cards.waiting || role.compacts) return;
+    if (cards.waiting || this.compacts) return;
     const queued = await agent.inbox.listPending(ctx.taskId, agentOwner(ctx));
     if (!queued.every(isPress)) this.released.abort();
   }
@@ -208,9 +219,10 @@ export class AttachedTurn {
               },
               ...(end.outcome === 'interrupted' ? { interrupted: true } : {}),
             },
-            end.outcome === 'completed' && this.role.compacts
+            end.outcome === 'completed' && this.compacts
               ? null
               : ATTENTION[end.outcome],
+            this.lateFrom(end.messageIds),
           );
     ctx.logger.info('cli events taken', {
       ...this.logFields(),
@@ -226,6 +238,14 @@ export class AttachedTurn {
     this.open = open;
     this.isClosed = end !== undefined;
     return true;
+  }
+
+  /** The seq of the first message the CLI did not get; `null` — none, or it got no message at all and starts no turn. */
+  private lateFrom(got: readonly string[]): number | null {
+    const { messageIds, stops } = this.role;
+    if (stops !== undefined || got.length === 0) return null;
+    const late = messageIds.filter((id) => !got.includes(id));
+    return late.length === 0 ? null : Math.min(...late.map(Number));
   }
 
   /** Closes the turn without its `end`; its open calls have an unknown outcome. */
@@ -250,11 +270,15 @@ export class AttachedTurn {
     return outcome === 'committed';
   }
 
-  /** The last write of the turn: its cards go, and the message that stopped it counts as delivered only now. */
+  /**
+   * The last write of the turn: its cards go, and the message that stopped it counts as delivered only now. The messages
+   * from `lateFrom` on begin the next turn.
+   */
   private async end(
     entries: readonly NewHistoryEntry[],
     patch: SessionPatch,
     attention: AttentionEvent | null,
+    lateFrom: number | null = null,
   ): Promise<boolean> {
     const { agent, ctx, cards, actions, role } = this;
     const { stops } = role;
@@ -263,6 +287,8 @@ export class AttachedTurn {
       await actions.end(stops !== undefined);
       await stops?.();
       await this.append(entries, patch);
+      if (lateFrom !== null)
+        this.following = await markTurn(agent, ctx.taskId, lateFrom);
       if (attention !== null && ctx.parentId === null)
         await agent.attention(ctx, attention);
     };
