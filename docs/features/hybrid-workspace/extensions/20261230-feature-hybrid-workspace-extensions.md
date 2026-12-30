@@ -197,7 +197,6 @@ Files changed: `packages/contracts/src/conversations/plugin-actions.ts`, `packag
 - Потерянный запрос повторяется через 3 секунды и при возврате связи: до первого ответа сервера это тот же POST с тем же `callId`, после него — чтение состояния.
 - Своей страницы у приложения поставляемого плагина нет: `/apps/<id>` отвечает «не найдено», стрелка вкладки ведёт на страницу плагина в Библиотеке.
 - Шапка карточки согласия узнаёт нажатие по записи `action_call` с тем же `callId` и пишет «Вы запускаете действие:». Этого текста и объявления «Выполнено» нет в UXRD и `decision-card.md`: их вносит ux-designer.
-- Метка записи внутри плагина («плагин Project folder») остаётся по-английски: в `RecordSummary.plugin` нет ключа плагина.
 
 Files changed: `packages/client/src/{apps-api,index,plugin-actions-api,plugin-actions-api.test}.ts`, `packages/ui/src/{builtin-name,waiting-title}.ts`, `packages/ui/src/{conversation-overview,tool-reason,waiting-stack,workspace-tabs}.tsx`, `packages/ui/src/features/apps/{app-block,app-controls,app-fix,app-page,app-preview,app-read,app-tab,app-view,app-view.test,record-list}.tsx`, `packages/ui/src/features/apps/{app-call-client,app-screen-context,call-log,call-outcome,failure-reason,plugin-calls}.ts`, `packages/ui/src/features/chat/cards/waiting-stack.tsx`, `packages/ui/src/features/library/{definition-view,plugin-action-list,plugin-page,record-card,record-label}.tsx`, `packages/ui/src/features/schedules/chat-scheduling.test.tsx`, `packages/ui/src/features/shell/chat-shell.tsx`, `packages/ui/src/features/shell/workspace/{overview-tab,panel-tabs}.tsx`, `packages/ui/src/lib/shell/use-plugin-actions.ts`, `packages/ui/src/testing/shell-handlers.ts`, `packages/ui/src/translations/{en,ru}/{agents,apps,library}.json`, `apps/web/src/features/admin/library/library-section.tsx`
 
@@ -206,9 +205,9 @@ Files changed: `packages/client/src/{apps-api,index,plugin-actions-api,plugin-ac
 
 #### Work Items
 - [x] 1. Сценарии из Operational Verification пройдены на тестовом плагине, найденные дефекты исправлены в этой же фазе — covers DD §Testing («Проверка в браузере»), AC-04.1 – AC-04.5, AC-04.7, AC-05.1 – AC-05.3, AC-06.1
-- [ ] 2. После браузера написаны пять интеграционных тестов из Proof Obligations; локально они не запускаются — covers DD §Testing
+- [x] 2. После браузера написаны пять интеграционных тестов из Proof Obligations; локально они не запускаются — covers DD §Testing
 - [x] 3. Кода без потребителя после части не осталось — covers DD §Building-block Inventory
-- [ ] 4. **technical-designer** и **ux-designer** сверяют DD, паттерны code system и спецификации компонентов с построенным и правят их, только где постройка отошла от текста — covers DD §Building-block Inventory, UXRD §3
+- [x] 4. **technical-designer** и **ux-designer** сверяют DD, паттерны code system и спецификации компонентов с построенным и правят их, только где постройка отошла от текста — covers DD §Building-block Inventory, UXRD §3
 
 #### Proof Obligations
 - Тест 1, `packages/db`. AC-04.7, AC-05.2 — `integration` — turns red when состав поставляемого плагина виден тому, кто его не включил
