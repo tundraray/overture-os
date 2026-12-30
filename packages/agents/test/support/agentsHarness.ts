@@ -408,8 +408,6 @@ function startTestDeepAgentTool(
         startDeps,
       ),
     async execute({ callId, args, caller, effects, prepared }) {
-      if (prepared === undefined)
-        throw new Error(`${START_TEST_DEEP_AGENT} runs without its prepare`);
       if (prepared.kind === 'refused') {
         return {
           kind: 'refused',

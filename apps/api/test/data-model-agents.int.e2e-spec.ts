@@ -25,7 +25,7 @@
 // - DC-20 (an inherited model the owner may no longer use refuses the child): the unit row of `resolve-start.spec.ts` (INT-2 / INT-3 of
 //   `enterprise-access-access.int.e2e-spec.ts` refuse only an agent's own model).
 // - Unit level: the model chain and the version/name per start path, an unknown deep agent name starting a temporary default deep
-//   agent among them (`resolve-start.spec.ts`); the rule of `task` and of the wrong kind (`tool-gate.spec.ts`, `delegation-rules.spec.ts`);
+//   agent among them (`resolve-start.spec.ts`); the rule of `task` and of the wrong kind (`start-agent.spec.ts`, `delegation-rules.spec.ts`);
 //   `start_deep_agent` with the name of an ordinary agent answering `not_allowed` (`start-deep-agent.spec.ts`; the real kind filter
 //   is exercised here once, through `start_agent`); "the list of agents to start names only the winner of each name" (`chat-listing.spec.ts`).
 //

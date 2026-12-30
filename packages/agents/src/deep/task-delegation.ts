@@ -138,24 +138,24 @@ function describeTask(
 }
 
 /** The fields of a call the log may name: never the assignment, the instruction, the items or the fields' texts. */
-function loggedTaskArgs(
-  args: Partial<Record<keyof TaskArgs, unknown>>,
-): Record<string, unknown> {
-  const { subagentType, description, items, answerFields, files } = args;
+function loggedTaskArgs({
+  subagentType,
+  description,
+  items,
+  answerFields,
+  files,
+}: TaskArgs): Record<string, unknown> {
   return {
-    subagentType:
-      typeof subagentType === 'string'
-        ? descriptionLine(subagentType).slice(0, 80)
-        : null,
+    subagentType: descriptionLine(subagentType).slice(0, 80),
     form:
       description !== undefined
         ? 'single'
         : items !== undefined
           ? 'list'
           : null,
-    items: Array.isArray(items) ? items.length : null,
-    answerFields: Array.isArray(answerFields) ? answerFields.length : null,
-    files: Array.isArray(files) ? files : null,
+    items: items?.length ?? null,
+    answerFields: answerFields?.length ?? null,
+    files: files ?? null,
   };
 }
 

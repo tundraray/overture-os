@@ -145,20 +145,15 @@ const FORGET_DESCRIPTION = [
   MEMORY_RULES,
 ].join(' ');
 
-/**
- * The log fields of a call's arguments, as the model wrote them: the scope, the lengths and the version, never the
- * texts.
- */
+/** The log fields of a call's arguments: the scope, the lengths and the version, never the texts. */
 function loggedRecordArgs(
-  args: Record<string, unknown>,
+  args: RecordArgs & Partial<Pick<RememberArgs, 'text' | 'version'>>,
 ): Record<string, unknown> {
-  const lengthOf = (value: unknown) =>
-    typeof value === 'string' ? value.length : null;
   return {
-    scope: ScopeSchema.safeParse(args.scope).data ?? null,
-    descriptionLength: lengthOf(args.description),
-    textLength: lengthOf(args.text),
-    version: typeof args.version === 'number' ? args.version : null,
+    scope: args.scope,
+    descriptionLength: args.description.length,
+    textLength: args.text?.length ?? null,
+    version: args.version ?? null,
   };
 }
 

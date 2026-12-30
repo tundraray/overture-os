@@ -173,10 +173,6 @@ export function createMessageAgentTool(deps: {
         };
       }
       if (ownTrainer && target.finishedAt !== null) {
-        if (prepared === undefined)
-          throw new Error(
-            `message_agent of agent ${caller.agentId} runs without its prepare`,
-          );
         const refusal = await admitTrainerRevival(deps.revival, {
           trainer: target,
           finishedAt: target.finishedAt,

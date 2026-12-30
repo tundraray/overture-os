@@ -361,7 +361,7 @@ function createTestRunTools(deps: {
     prepare: async ({ args, caller }) =>
       (await launchableAgent(caller.ownerId, args.agentId)) !== undefined,
     async execute({ args, caller, callId, prepared }) {
-      if (prepared !== true) return refused(NOT_LAUNCHABLE);
+      if (!prepared) return refused(NOT_LAUNCHABLE);
       await deps.testRuns.take(caller.agentId, args.agentId);
       logger.info('agent taken', {
         testRunId: caller.agentId,
@@ -383,8 +383,8 @@ function createTestRunTools(deps: {
     mode: 'in_commit',
     // The plan may carry the user's data: only its size goes to the log.
     loggedArgs: (args) => ({
-      servers: Array.isArray(args.servers) ? args.servers.length : null,
-      tests: Array.isArray(args.tests) ? args.tests.length : null,
+      servers: args.servers.length,
+      tests: args.tests.length,
     }),
     confirmation: {
       kind: TRAINER_PLAN_CONFIRMATION,
@@ -441,10 +441,6 @@ function createTestRunTools(deps: {
     loggedArgs: ({ name }) => ({ name }),
     prepare: ({ args, caller }) => review(caller, args),
     async execute({ args, caller, callId, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${CREATE_AGENT_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
       const call = {
         ownerId: caller.ownerId,
         testRunId: caller.agentId,

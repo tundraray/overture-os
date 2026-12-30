@@ -191,11 +191,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
           : `Schedules (${list.length}):\n${list.map(scheduleText).join('\n')}`,
       ].join('\n');
     },
-    async execute({ caller, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${LIST_SCHEDULES_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
+    async execute({ prepared }) {
       return { kind: 'done', outcome: 'success', text: prepared };
     },
   };

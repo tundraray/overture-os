@@ -211,12 +211,8 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
         ? 'Tasks: none'
         : `Tasks (${tasks.length}):\n${tasks.map(taskText).join('\n')}`;
     },
-    async execute(input) {
-      if (input.prepared === undefined)
-        throw new Error(
-          `${LIST_TASKS_TOOL} of agent ${input.caller.agentId} runs without its prepare`,
-        );
-      return { kind: 'done', outcome: 'success', text: input.prepared };
+    async execute({ prepared }) {
+      return { kind: 'done', outcome: 'success', text: prepared };
     },
   };
 

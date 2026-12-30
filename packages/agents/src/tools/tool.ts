@@ -214,8 +214,8 @@ export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly args: Args;
   readonly caller: ToolCaller;
   readonly effects: StepEffects;
-  /** What the tool's `prepare` answered before the commit; absent for a tool without one. */
-  readonly prepared?: Prepared;
+  /** What the tool's `prepare` answered before the commit; `undefined` for a tool without one. */
+  readonly prepared: Prepared;
   /** The user's computer the call was made for; absent for a call that goes to none. */
   readonly installationId?: string;
   /** `content` of the card the user approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */

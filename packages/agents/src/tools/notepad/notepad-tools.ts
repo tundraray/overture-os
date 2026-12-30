@@ -151,19 +151,18 @@ function readsPast(caller: ToolCaller): boolean {
   return !caller.root && caller.run.subagent === null;
 }
 
-/** The log fields of a call's arguments, as the model wrote them: the number, the title, whether a section is named and lengths, never texts. */
-function loggedNotepadArgs(
-  args: Record<string, unknown>,
-): Record<string, unknown> {
-  const lengthOf = (value: unknown) =>
-    typeof value === 'string' ? value.length : null;
+/** The fields of the six tools' arguments the log reads. */
+type LoggedNotepadArgs = Partial<CreateArgs & AppendArgs & ReplaceArgs>;
+
+/** The log fields of a call's arguments: the number, the title, whether a section is named and lengths, never texts. */
+function loggedNotepadArgs(args: LoggedNotepadArgs): Record<string, unknown> {
   return {
-    document: typeof args.document === 'number' ? args.document : null,
-    bySection: typeof args.section === 'string',
-    title: typeof args.title === 'string' ? args.title : null,
-    textLength: lengthOf(args.text),
-    oldLength: lengthOf(args.old),
-    newLength: lengthOf(args.new),
+    document: args.document ?? null,
+    bySection: args.section !== undefined,
+    title: args.title ?? null,
+    textLength: args.text?.length ?? null,
+    oldLength: args.old?.length ?? null,
+    newLength: args.new?.length ?? null,
   };
 }
 
@@ -245,7 +244,7 @@ export function createNotepadTools(deps: {
   const { documentRows, documents, settingsRows } = deps;
 
   /** A notepad tool: its call runs on the caller's notepad. */
-  function notepadTool<Args extends Record<string, unknown>>(tool: {
+  function notepadTool<Args extends LoggedNotepadArgs>(tool: {
     readonly name: string;
     readonly description: string;
     readonly argsSchema: z.ZodType<Args>;

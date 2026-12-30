@@ -124,15 +124,6 @@ function breaksFixedList(
   );
 }
 
-/** The fields of `task_update` the log may name. */
-const UPDATE_FIELDS = new Set(Object.keys(TaskUpdateArgsSchema.shape));
-
-/** Statuses only out of arguments the model wrote, before they were checked: anything else is dropped. */
-function statusOf(value: unknown): string | undefined {
-  const parsed = TaskUpdateArgsSchema.shape.status.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-
 /** The log fields of a call: the caller's ids and the call id, never a task's texts (Contract, log). */
 function idsOf(caller: ToolCaller, callId: string): Record<string, unknown> {
   return {
@@ -225,11 +216,7 @@ export function createTaskListTools(deps: {
     description: CREATE_DESCRIPTION,
     argsSchema: TaskCreateArgsSchema,
     mode: 'in_commit',
-    loggedArgs: (args) => ({
-      fields: Object.keys(args).filter(
-        (key) => key in TaskCreateArgsSchema.shape,
-      ),
-    }),
+    loggedArgs: (args) => ({ fields: Object.keys(args) }),
     execute: ({ args, caller, callId }) =>
       change({ tool: 'create', args }, { caller, callId }),
   };
@@ -240,9 +227,9 @@ export function createTaskListTools(deps: {
     argsSchema: TaskUpdateArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
-      taskId: typeof args.taskId === 'number' ? args.taskId : null,
-      status: statusOf(args.status) ?? null,
-      fields: Object.keys(args).filter((key) => UPDATE_FIELDS.has(key)),
+      taskId: args.taskId,
+      status: args.status ?? null,
+      fields: Object.keys(args),
     }),
     execute: ({ args, caller, callId }) =>
       change({ tool: 'update', args }, { caller, callId }),
@@ -254,9 +241,7 @@ export function createTaskListTools(deps: {
     description: GET_DESCRIPTION,
     argsSchema: TaskGetArgsSchema,
     mode: 'in_commit',
-    loggedArgs: (args) => ({
-      taskId: typeof args.taskId === 'number' ? args.taskId : null,
-    }),
+    loggedArgs: ({ taskId }) => ({ taskId }),
     async execute({ args, caller }) {
       const tasks = await sessionTaskRows.list(caller.agentId);
       const task = tasks.find((candidate) => candidate.number === args.taskId);

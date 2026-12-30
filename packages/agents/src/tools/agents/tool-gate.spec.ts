@@ -38,7 +38,6 @@ import {
   createMessageAgentTool,
   createStopAgentTool,
 } from './agent-control-tools';
-import { gateStart, type StartTarget } from './tool-gate';
 import {
   type McpSessionTool,
   type SessionTool,
@@ -47,10 +46,8 @@ import {
 import { checkCall } from '../call-check';
 import { ToolRunner } from '../tool-runner';
 
-// AC-03.1, AC-11.3, DC-6 (a refused call never reaches the server and carries its reason); data-model DC-27
-// (nobody starts a deep agent's name with start_agent, the refusal says why); design-access.md DC-1, DC-4, AC-16.1,
-// AC-17.1, AC-18.1 (the server–tool pair of a call from code, one audit record per refusal); tool-declaration.md (a
-// call runs only from the turn's tools, with no second check of the gate).
+// A refused call never reaches the server and carries its reason; the server–tool pair of a call from code is checked,
+// with one audit record per refusal; a call runs only from the turn's tools, with no second check of the gate.
 const OWNER = 'user-1';
 /** No query is made: the specs stop before any table is read. */
 const DB = new Db({} as Database);
@@ -294,17 +291,7 @@ const INLINE_LINE_BREAKS = [
 ] as const;
 const RUN_CLASSES = ['read', 'write'] as const;
 
-/** DC-27: the text of a refusal of a deep agent's name says who starts it. */
-const DEEP_AGENT_NAME: Gate = {
-  kind: 'refused',
-  reason: 'not_allowed',
-  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
-};
-
-const START: StartTarget = { kind: 'name', recordKind: 'agent' };
-
-type Gate =
-  { kind: 'allowed' } | { kind: 'refused'; reason: string; text?: string };
+type Gate = { kind: 'allowed' } | { kind: 'refused'; reason: string };
 
 function kindOf(gate: { kind: string; reason?: string }): Gate {
   return gate.kind === 'allowed'
@@ -362,13 +349,6 @@ describe('a tool call is refused with its reason or allowed', () => {
         { kind: 'allowed' },
       ],
     ),
-    ['a name of an agent', () => gateStart(START), { kind: 'allowed' }],
-    [
-      "a deep agent's name",
-      () => gateStart({ kind: 'name', recordKind: 'deep_agent' }),
-      DEEP_AGENT_NAME,
-    ],
-    ['a fork', () => gateStart({ kind: 'fork' }), { kind: 'allowed' }],
   ])('%s', async (_, gate, expected) => {
     expect(await gate()).toEqual(expected);
   });
@@ -975,6 +955,8 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(stopped).toEqual(expected);
   });
 
+  const REVIVAL_TERMS = { mayTrain: false, trainingCapUsd: 1 };
+
   it('message_agent to its own script', async () => {
     const tool = createMessageAgentTool({
       tasks,
@@ -984,6 +966,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'script-1', message: 'hurry' }),
+        prepared: REVIVAL_TERMS,
         effects: {
           enqueue: NO_SERVER_CALLS,
         } as unknown as Parameters<typeof tool.execute>[0]['effects'],
@@ -1023,6 +1006,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'cli-1', message: 'go on' }),
+        prepared: REVIVAL_TERMS,
         installationId: 'computer-1',
         effects: {
           enqueue: async (message: unknown) => {

@@ -428,7 +428,7 @@ function createRecordTools(options: RecordToolsOptions) {
       },
       prepare: ({ caller }) => contextOf(options, caller.ownerId),
       async execute({ caller, callId, prepared, confirmed }) {
-        if (prepared === undefined || confirmed === undefined)
+        if (confirmed === undefined)
           throw new Error(
             `${tool} of agent ${caller.agentId} runs without its approved card`,
           );
@@ -469,11 +469,7 @@ function createRecordTools(options: RecordToolsOptions) {
       ]);
       return recordListText(records, servers);
     },
-    async execute({ caller, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${LIST_RECORDS_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
+    async execute({ prepared }) {
       return { kind: 'done', outcome: 'success', text: prepared };
     },
   };
@@ -489,11 +485,7 @@ function createRecordTools(options: RecordToolsOptions) {
       const record = await library.chatRecord(caller.ownerId, args.recordId);
       return record === null ? null : recordText(record);
     },
-    async execute({ caller, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${READ_RECORD_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
+    async execute({ prepared }) {
       if (prepared === null)
         return {
           kind: 'refused',

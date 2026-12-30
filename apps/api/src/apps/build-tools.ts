@@ -293,10 +293,6 @@ function createBuildTools({
       ),
     }),
     async execute({ args, caller, callId, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${CREATE_APP_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
       const call = callOf(CREATE_APP_TOOL, caller, callId);
       const result = await saving.save({
         scope: 'user',
@@ -350,10 +346,6 @@ function createBuildTools({
       };
     },
     async execute({ args, caller, callId, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${EDIT_APP_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
       const call = callOf(EDIT_APP_TOOL, caller, callId);
       const { target, trial } = prepared;
       if (target.kind === 'refused')

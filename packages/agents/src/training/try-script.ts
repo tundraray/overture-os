@@ -73,7 +73,7 @@ export function createTryScriptTool(
       name: args.name,
       class: args.class,
       owner: args.owner,
-      codeChars: typeof args.code === 'string' ? args.code.length : null,
+      codeChars: args.code.length,
     }),
     async execute(input) {
       const { args, caller } = input;

@@ -33,9 +33,7 @@ export const proposeStepsTool: OutsideAgentTool<ProposeStepsArgs> = {
     content: (args) => ({ steps: args.steps }),
     editableArgs: false,
   },
-  loggedArgs: (args) => ({
-    steps: Array.isArray(args.steps) ? args.steps.length : null,
-  }),
+  loggedArgs: (args) => ({ steps: args.steps.length }),
   execute: async () => ({
     kind: 'done',
     outcome: 'success',

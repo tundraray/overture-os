@@ -15,7 +15,6 @@ import {
   type CliStartRefusal,
   CLI_REFUSAL_TEXT,
 } from '../../cli/cli-access';
-import { FILE_NOT_FOUND } from '../../files/agent-files';
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { RecordLibrary } from '../../start/record-library';
 import type { History } from '../../session/history';
@@ -27,11 +26,14 @@ import {
   resolveNamedStart,
   resolveStart,
   type StartDeps,
-  type StartRefusal,
 } from '../../start/resolve-start';
 import { FORK_AGENT, type InCommitAgentTool, type ToolCaller } from '../tool';
-import { gateStart, type StartGate, type StartTarget } from './tool-gate';
-import { startChild, startLogFields, type StartLogEntry } from './start-child';
+import {
+  refuseMissingFile,
+  refuseStart,
+  startChild,
+  startLogFields,
+} from './start-child';
 
 /**
  * How an agent waits for what it started (KD-2): the model reads it in the description and in every
@@ -84,6 +86,10 @@ const DESCRIPTION = [
   'An agent that works on the computer of the user, such as Codex or Claude Code, starts only when you answer his message sent from the desktop app, in a project with a folder on that computer; it gets nothing but the assignment and the files, and what it asks to be allowed is refused.',
 ].join('\n');
 
+/** What the model reads when it names a deep agent. */
+const DEEP_AGENT_NAME_TEXT =
+  'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.';
+
 export interface StartAgentDeps {
   /** The start procedure asks it for the agent a name starts. */
   readonly library: RecordLibrary;
@@ -111,7 +117,6 @@ export interface StartAgentDeps {
 /** What `prepare` hands `execute`: the call's target and the start procedure's answer. */
 interface PreparedStart {
   readonly startedAt: number;
-  readonly target: StartTarget;
   readonly resolution: NamedStartResolution;
   /** The records chosen for the message a call by name answers; none for a fork. */
   readonly chosen: readonly ChipRecord[];
@@ -128,7 +133,7 @@ interface PreparedStart {
  * record the user chose for the message the call answers, when it is that record's name, else the winner of
  * the name among the agents the owner sees, else a temporary general-purpose agent under that name.
  * So neither the library nor the gate is asked while the commit transaction is open (ADR-0017). In the
- * commit the refusals go in order: `gateStart` (`not_allowed` for a deep agent's name), then
+ * commit the refusals go in order: `not_allowed` for a deep agent's name, then
  * the model or its provider with the model's id (`model_not_configured` without one). A refusal is the call's
  * result and creates no task; otherwise the child is started on its version and its `agentId` is the result
  * of the same step. A fork gets the caller's version, name and model and a link to the caller's history
@@ -139,56 +144,6 @@ export function createStartAgentTool(
   deps: StartAgentDeps,
 ): InCommitAgentTool<StartAgentArgs, PreparedStart> {
   const logger = deps.logger.child({ service: 'agents.start' });
-
-  function refuse(
-    caller: ToolCaller,
-    args: StartAgentArgs,
-    prepared: PreparedStart,
-    reason:
-      | Extract<StartGate, { kind: 'refused' }>['reason']
-      | StartRefusal['reason']
-      | CliStartRefusal
-      | 'plugin_off',
-    model: string | null,
-    text?: string,
-  ) {
-    logger.info(
-      'agents start refused',
-      startLogFields({
-        ownerId: caller.ownerId,
-        rootId: caller.rootId,
-        parentId: caller.agentId,
-        agentId: null,
-        ...loggedStart(args, prepared),
-        refusal: reason,
-        startedAt: prepared.startedAt,
-      }),
-    );
-    return {
-      kind: 'refused' as const,
-      reason,
-      refusalDetail: model === null ? null : { model },
-      ...(text === undefined ? {} : { text }),
-    };
-  }
-
-  /** The agent on the user's computer does not start; no other one takes its place. */
-  function refuseCli(
-    caller: ToolCaller,
-    args: StartAgentArgs,
-    prepared: PreparedStart,
-    reason: CliStartRefusal | 'plugin_off',
-  ) {
-    const { why, tell } = CLI_REFUSAL_TEXT[reason];
-    return refuse(
-      caller,
-      args,
-      prepared,
-      reason,
-      null,
-      `This agent did not start: ${why}. Do not start another agent in its place unless the user asks: tell him ${tell}.`,
-    );
-  }
 
   const namedRequest = (
     args: StartAgentArgs,
@@ -226,7 +181,6 @@ export function createStartAgentTool(
         );
         return {
           startedAt,
-          target: { kind: 'fork' },
           resolution,
           chosen: [],
           files,
@@ -238,11 +192,8 @@ export function createStartAgentTool(
         namedRequest(args, caller, chosen),
         deps,
       );
-      const recordKind =
-        resolution.kind === 'other_kind' ? resolution.found : 'agent';
       return {
         startedAt,
-        target: { kind: 'name', recordKind },
         resolution,
         chosen,
         files,
@@ -259,49 +210,32 @@ export function createStartAgentTool(
       };
     },
     async execute({ callId, args, caller, effects, prepared, installationId }) {
-      if (prepared === undefined) {
-        throw new Error(
-          `start_agent of agent ${caller.agentId} runs without its prepare`,
-        );
-      }
-      const { target, resolution, files, cliRefusal } = prepared;
-      // DC-11: one id the caller does not see, and no child starts.
-      if (files === undefined) {
-        logger.info(
-          'agents start refused',
-          startLogFields({
-            ownerId: caller.ownerId,
-            rootId: caller.rootId,
-            parentId: caller.agentId,
-            agentId: null,
-            ...loggedStart(args, prepared),
-            refusal: 'file_not_found',
-            startedAt: prepared.startedAt,
-          }),
-        );
-        return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
-      }
-      const gate = gateStart(target);
-      if (gate.kind === 'refused')
-        return refuse(caller, args, prepared, gate.reason, null, gate.text);
-      if (resolution.kind === 'other_kind') {
-        throw new Error(
-          `start_agent of agent ${caller.agentId} passed the gate with the name of a ${resolution.found}`,
-        );
-      }
+      const { resolution, chosen, files, cliRefusal, startedAt } = prepared;
+      const forked = args.agent === FORK_AGENT;
+      const entry = {
+        ownerId: caller.ownerId,
+        rootId: caller.rootId,
+        parentId: caller.agentId,
+        source: forked ? ('fork' as const) : ('name' as const),
+        ...(forked ? {} : { name: args.agent }),
+        chosenRecordIds: chosen.map((record) => record.id),
+        resolution,
+        startedAt,
+      };
+      // One id the caller does not see, and no child starts.
+      if (files === undefined) return refuseMissingFile(logger, entry);
+      if (resolution.kind === 'other_kind')
+        return refuseStart(logger, entry, {
+          reason: 'not_allowed',
+          text: DEEP_AGENT_NAME_TEXT,
+        });
       if (resolution.kind === 'plugin_off')
-        return refuseCli(caller, args, prepared, 'plugin_off');
+        return refuseStart(logger, entry, cliRefusalOf('plugin_off'));
       if (cliRefusal !== null)
-        return refuseCli(caller, args, prepared, cliRefusal);
+        return refuseStart(logger, entry, cliRefusalOf(cliRefusal));
       if (resolution.kind === 'refused') {
         await auditStartRefusal(deps.audit, resolution);
-        return refuse(
-          caller,
-          args,
-          prepared,
-          resolution.reason,
-          resolution.model,
-        );
+        return refuseStart(logger, entry, resolution);
       }
 
       const agentId = await startChild(
@@ -317,7 +251,7 @@ export function createStartAgentTool(
                 cli: { installationId, placeId: `${caller.rootId}:${callId}` },
               }
             : {}),
-          ...(target.kind === 'fork'
+          ...(forked
             ? {
                 forkedFrom: {
                   throughSeq: await seqBeforeAnswer(
@@ -332,15 +266,7 @@ export function createStartAgentTool(
       );
       logger.info(
         'agents start done',
-        startLogFields({
-          ownerId: caller.ownerId,
-          rootId: caller.rootId,
-          parentId: caller.agentId,
-          agentId,
-          ...loggedStart(args, prepared),
-          refusal: null,
-          startedAt: prepared.startedAt,
-        }),
+        startLogFields({ ...entry, agentId, refusal: null }),
       );
       return {
         kind: 'done',
@@ -352,16 +278,12 @@ export function createStartAgentTool(
   };
 }
 
-/** The source, the name, the chosen records and the start procedure's answer of a call, as its start log names them. */
-function loggedStart(
-  args: StartAgentArgs,
-  { target, resolution, chosen }: PreparedStart,
-): Pick<StartLogEntry, 'source' | 'name' | 'chosenRecordIds' | 'resolution'> {
+/** The refusal of an agent on the user's computer: it does not start, and no other one takes its place. */
+function cliRefusalOf(reason: CliStartRefusal | 'plugin_off') {
+  const { why, tell } = CLI_REFUSAL_TEXT[reason];
   return {
-    source: target.kind,
-    ...(target.kind === 'name' ? { name: args.agent } : {}),
-    chosenRecordIds: chosen.map((record) => record.id),
-    resolution,
+    reason,
+    text: `This agent did not start: ${why}. Do not start another agent in its place unless the user asks: tell him ${tell}.`,
   };
 }
 

@@ -808,7 +808,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   //   does not see each subagent's description and limit; a final answer refused although no `finalSubagent` is set; a second run that still
   //   uses the first run's copy.
   // @category: core-functionality
-  // @dependency: Agents.resolveStart (deep agent source), startChild, gateStart, subagent snapshots, RecordLibrary (double), runtime, Postgres
+  // @dependency: Agents.resolveStart (deep agent source), startChild, subagent snapshots, RecordLibrary (double), runtime, Postgres
   // @complexity: high
   it(
     'INT-2 A: a deep agent runs on one copy of its whole team whatever the author edits, ends with its own answer, and the next run takes the new version',

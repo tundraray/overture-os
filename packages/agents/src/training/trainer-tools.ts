@@ -167,7 +167,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     storedAnswerOf(deps, callId, value);
 
   /** A read tool: its call gets the training and is logged with its ids and the length of the answer. */
-  function readTool<Args extends Record<string, unknown>>(tool: {
+  function readTool<Args extends { readonly conversation?: string }>(tool: {
     readonly name: string;
     readonly description: string;
     readonly argsSchema: z.ZodType<Args>;
@@ -196,8 +196,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           trainingId: training.id,
           agentId: training.agentId,
           callId,
-          conversation:
-            typeof args.conversation === 'string' ? args.conversation : null,
+          conversation: args.conversation ?? null,
           outcome: result.kind === 'done' ? result.outcome : result.reason,
           chars:
             result.kind === 'done'

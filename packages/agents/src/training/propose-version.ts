@@ -444,34 +444,20 @@ export function createProposeVersionTool(deps: {
     argsSchema: ProposeArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
-      promptChars: typeof args.prompt === 'string' ? args.prompt.length : null,
-      subagentPrompts: Array.isArray(args.subagentPrompts)
-        ? args.subagentPrompts.length
-        : null,
-      scripts: Array.isArray(args.scripts) ? args.scripts.length : null,
-      procedures: Array.isArray(args.procedures)
-        ? args.procedures.length
-        : null,
-      maxTurns: typeof args.maxTurns === 'number' ? args.maxTurns : null,
-      model: typeof args.model === 'string' ? args.model : null,
-      subagentModels: Array.isArray(args.subagentModels)
-        ? args.subagentModels.length
-        : null,
-      servers: Array.isArray(args.servers) ? args.servers.length : null,
-      subagentServers: Array.isArray(args.subagentServers)
-        ? args.subagentServers.length
-        : null,
-      removeSubagents: Array.isArray(args.removeSubagents)
-        ? args.removeSubagents.length
-        : null,
-      newSubagents: Array.isArray(args.newSubagents)
-        ? args.newSubagents.length
-        : null,
-      skills: Array.isArray(args.skills) ? args.skills.length : null,
-      draftSkills: Array.isArray(args.draftSkills)
-        ? args.draftSkills.length
-        : null,
-      from: typeof args.from === 'number' ? args.from : null,
+      promptChars: args.prompt?.length ?? null,
+      subagentPrompts: args.subagentPrompts.length,
+      scripts: args.scripts?.length ?? null,
+      procedures: args.procedures?.length ?? null,
+      maxTurns: args.maxTurns ?? null,
+      model: args.model ?? null,
+      subagentModels: args.subagentModels.length,
+      servers: args.servers?.length ?? null,
+      subagentServers: args.subagentServers.length,
+      removeSubagents: args.removeSubagents.length,
+      newSubagents: args.newSubagents.length,
+      skills: args.skills?.length ?? null,
+      draftSkills: args.draftSkills.length,
+      from: args.from ?? null,
     }),
     async execute({ args, caller, callId }) {
       const base = await trainingBase(deps, caller);

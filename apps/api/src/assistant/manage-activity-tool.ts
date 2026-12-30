@@ -95,7 +95,7 @@ export function createManageActivityTool(options: {
     /** The addresses of the records the links name, read before the transaction. */
     prepare: ({ args, caller: { ownerId, rootId } }) =>
       links.addressesOf(args.links ?? [], { ownerId, assistantId: rootId }),
-    async execute({ args, caller, callId, prepared = [] }) {
+    async execute({ args, caller, callId, prepared }) {
       const { ownerId, rootId, agentId } = caller;
       const call = ActivityCallSchema.parse(args);
       const log = { agentId, callId, action: call.action };

@@ -8,20 +8,26 @@ import {
 } from '@overture-os/contracts';
 import type { z } from 'zod';
 
-import type {
-  NamedStartRequest,
-  NamedStartResolution,
-  StartRefusal,
+import type { AccessAudit } from '../../access-gate';
+import {
+  auditStartRefusal,
+  type NamedStartResolution,
+  resolveNamedStart,
+  type StartDeps,
 } from '../../start/resolve-start';
 import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
-import { FILE_NOT_FOUND } from '../../files/agent-files';
 import { unescapeData } from '../../model/provider-messages';
 import type { ConversationFiles } from '../../files/conversation-files';
 import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
 import type { InCommitAgentTool } from '../tool';
 import { CHILD_FILES_ARG, CHOSEN_RULE, WAITING_RULE } from './start-agent';
-import { startChild, startLogFields } from './start-child';
+import {
+  refuseMissingFile,
+  refuseStart,
+  startChild,
+  startLogFields,
+} from './start-child';
 
 /** Arguments of `start_deep_agent`: the name of the deep agent and the brief. */
 const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({
@@ -32,16 +38,12 @@ const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({
 });
 export type StartDeepAgentArgs = z.infer<typeof StartDeepAgentArgsSchema>;
 
-export interface StartDeepAgentDeps {
-  /**
-   * The start procedure by name (data-model design-agents.md, KD-5): the deep agent's version and model on
-   * behalf of the user.
-   */
-  resolveNamedStart(request: NamedStartRequest): Promise<NamedStartResolution>;
+/** The start procedure resolves the deep agent's version and model on behalf of the user with `StartDeps`. */
+export interface StartDeepAgentDeps extends StartDeps {
+  /** Gets the `access_denied` record of a start refused for its model. */
+  readonly audit: AccessAudit;
   /** The records chosen for the message the call answers are read from the caller's history. */
   readonly history: Pick<History, 'answeredRecords'>;
-  /** Writes the `access_denied` record of a start refused for its model; asked only when that refusal is the outcome. */
-  auditStartRefusal(refusal: StartRefusal): Promise<void>;
   /** Writes the deep agent's session in the commit that spawns its task. */
   readonly sessions: Pick<Sessions, 'ensureSession'>;
   /** The files of the call are checked against the caller's (conversation-files DC-11). */
@@ -52,7 +54,7 @@ export interface StartDeepAgentDeps {
 }
 
 /** What `prepare` hands `execute`: the start procedure's answer and when the start began (the log's duration). */
-export interface PreparedDeepAgentStart {
+interface PreparedDeepAgentStart {
   readonly resolution: NamedStartResolution;
   /** The records chosen for the message the call answers. */
   readonly chosen: readonly ChipRecord[];
@@ -61,9 +63,7 @@ export interface PreparedDeepAgentStart {
   readonly startedAt: number;
 }
 
-type DeepAgentRefusalReason = StartRefusal['reason'] | 'not_allowed';
-
-/** DC-27: the name of an agent is started by `start_agent`, never by this tool. */
+/** The name of an agent is started by `start_agent`, never by this tool. */
 const AGENT_NAME_TEXT =
   'This name is an agent, not a deep agent: start it with start_agent.';
 
@@ -114,24 +114,22 @@ export function createStartDeepAgentTool(
     async prepare({ callId, args, caller }) {
       const startedAt = Date.now();
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
-      const resolution = await deps.resolveNamedStart({
-        ownerId: caller.ownerId,
-        listed: caller.listed,
-        name: args.deepAgent,
-        kind: 'deep_agent',
-        // The version's model, else the chat's (data-model design-agents.md, KD-3).
-        callerModel: caller.run.model,
-        chosen,
-      });
+      const resolution = await resolveNamedStart(
+        {
+          ownerId: caller.ownerId,
+          listed: caller.listed,
+          name: args.deepAgent,
+          kind: 'deep_agent',
+          // The version's model, else the chat's.
+          callerModel: caller.run.model,
+          chosen,
+        },
+        deps,
+      );
       const files = await deps.files.givenBy(caller.agentId, args.files ?? []);
       return { resolution, chosen, files, startedAt };
     },
     async execute({ callId, args, caller, effects, prepared }) {
-      if (prepared === undefined) {
-        throw new Error(
-          `start_deep_agent of agent ${caller.agentId} runs without its prepare`,
-        );
-      }
       const { resolution, chosen, files } = prepared;
       // Logged as `start_agent` logs a start; the brief stays out.
       const entry = {
@@ -144,42 +142,18 @@ export function createStartDeepAgentTool(
         resolution,
         startedAt: prepared.startedAt,
       };
-      const refuse = (
-        reason: DeepAgentRefusalReason,
-        model: string | null,
-        text?: string,
-      ) => {
-        logger.info(
-          'agents start refused',
-          startLogFields({ ...entry, agentId: null, refusal: reason }),
-        );
-        return {
-          kind: 'refused' as const,
-          reason,
-          refusalDetail: model === null ? null : { model },
-          ...(text === undefined ? {} : { text }),
-        };
-      };
-      // DC-11: one id the caller does not see, and the deep agent does not start.
-      if (files === undefined) {
-        logger.info(
-          'agents start refused',
-          startLogFields({
-            ...entry,
-            agentId: null,
-            refusal: 'file_not_found',
-          }),
-        );
-        return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
-      }
+      if (files === undefined) return refuseMissingFile(logger, entry);
       // Only an agent works in a CLI: such a name comes as one of the other kind.
       if (resolution.kind === 'cli' || resolution.kind === 'plugin_off')
         throw new Error(`Deep agent ${args.deepAgent} resolved to a CLI`);
       if (resolution.kind === 'other_kind')
-        return refuse('not_allowed', null, AGENT_NAME_TEXT);
+        return refuseStart(logger, entry, {
+          reason: 'not_allowed',
+          text: AGENT_NAME_TEXT,
+        });
       if (resolution.kind === 'refused') {
-        await deps.auditStartRefusal(resolution);
-        return refuse(resolution.reason, resolution.model);
+        await auditStartRefusal(deps.audit, resolution);
+        return refuseStart(logger, entry, resolution);
       }
 
       const { run } = resolution;
