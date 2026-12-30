@@ -1,11 +1,23 @@
 'use client';
 
-import { createContext, useCallback, useContext, type FC } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  type FC,
+} from 'react';
+import {
+  useFormatter,
+  useLocale,
+  useMessages,
+  useTranslations,
+} from 'use-intl';
 import { LanguageSchema } from '@overture-os/contracts';
 import type {
   AgentNode,
   ConversationTraining,
+  PluginActions,
   ThreadDocumentsView,
 } from '@overture-os/contracts';
 
@@ -17,6 +29,7 @@ import {
 } from '@overture-os/client';
 import { fileKindIcon } from '../../../conversation-file';
 import { agentDescription } from '../../../builtin-name';
+import { pluginName } from '../../../plugin-action';
 import { WorkspaceTabs } from '../../../workspace-tabs';
 import { selectedPillElement } from '../../../workspace-panel';
 import { isHeld } from '../../../documents/leave-guard';
@@ -34,6 +47,7 @@ import { DocumentTab, DocumentsTab } from '../../chat/cards/notepad-document';
 import { FileTab } from '../../chat/file-tab';
 import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
 import { AppTab } from '../../apps/app-tab';
+import type { OpenPlugin } from '../../apps/plugin-calls';
 import { ScheduleTab } from '../../schedules/schedule-card';
 import { TaskTab } from '../../tracker/task-card';
 import { RunTab } from '../../training/run-tab';
@@ -49,8 +63,13 @@ import { useLogger } from '../../../app-platform';
 /** What the tabs of the conversation on screen read besides their params. */
 export type PanelData = {
   threadId: string | null;
+  /** Where a shipped plugin's tab is open; `null` — a conversation the server does not have yet. */
+  place: OpenPlugin['place'] | null;
+  projectId: OpenPlugin['projectId'];
   chatTasks: ChatTasks;
   documents: Resource<ThreadDocumentsView>;
+  /** The shipped plugins with their actions. */
+  plugins: Resource<PluginActions[]>;
   /** The run of a training's own conversation or of a chat's test run; null elsewhere. */
   run: ConversationTraining;
   focus: Parameters<typeof FocusSchema>[0]['focus'];
@@ -274,10 +293,20 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   },
   app: {
     Label: ItemName,
-    Body: ({ tab, onClose }) => (
-      // Another app's tab starts a fresh read and a fresh screen.
-      <AppTab key={tab.appId} appId={tab.appId} onClose={onClose} />
-    ),
+    Body: function AppBody({ tab, onClose }) {
+      const { plugins, place, projectId } = usePanelData();
+      return (
+        <AppTab
+          // Another app's tab starts a fresh read and a fresh screen.
+          key={tab.appId}
+          appId={tab.appId}
+          plugins={plugins}
+          place={place}
+          projectId={projectId}
+          onClose={onClose}
+        />
+      );
+    },
   },
   task: {
     Label: ItemName,
@@ -323,6 +352,34 @@ export function menuViews({
   return views;
 }
 
+/** The tabs of the shipped plugins the user turned on and that have a screen: «+» offers them after the views. */
+function pluginTabs(
+  plugins: readonly PluginActions[],
+  names: Readonly<Record<string, string>>,
+): PanelTab[] {
+  return plugins
+    .filter((plugin) => plugin.enabled && plugin.tab)
+    .map((plugin) => ({
+      kind: 'app',
+      appId: plugin.appId,
+      name: pluginName(names, plugin),
+    }));
+}
+
+/** A tab of a plugin that is turned off closes as soon as the list says so. */
+function useCloseTurnedOff(plugins: readonly PluginActions[] | undefined) {
+  const { panel } = useShellServices();
+  useEffect(() => {
+    const off = new Set(
+      plugins
+        ?.filter((plugin) => !plugin.enabled)
+        .map((plugin) => plugin.appId),
+    );
+    for (const tab of panel.getState().tabs)
+      if (tab.kind === 'app' && off.has(tab.appId)) panel.close(tabKey(tab));
+  }, [panel, plugins]);
+}
+
 function tabPresentation(tab: PanelTab) {
   const { Label, Hint } = viewOf(tab);
   return {
@@ -346,7 +403,10 @@ export function PanelTabs({
     () => focusShellTarget('beside-composer', logger),
     [logger],
   );
+  const { common } = useMessages();
   const views = menuViews(data);
+  const plugins = data.plugins.data;
+  useCloseTurnedOff(plugins);
   const closeTab = (key: string): void => {
     const close = (): void => {
       panel.close(key);
@@ -364,7 +424,7 @@ export function PanelTabs({
     <PanelDataContext value={data}>
       <WorkspaceTabs
         panel={panel}
-        views={views}
+        views={[...views, ...pluginTabs(plugins ?? [], common.builtinNames)]}
         presentation={tabPresentation}
         onHide={onHide}
         close={closeTab}

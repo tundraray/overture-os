@@ -6,6 +6,7 @@ import {
 } from '@overture-os/contracts';
 import { z } from 'zod';
 import {
+  type AnswerCall,
   callIdOf,
   HistoryContentSchemas,
   type HistoryEntry,
@@ -99,17 +100,56 @@ export const ExportFileSchema = z
   });
 export type ExportFile = z.infer<typeof ExportFileSchema>;
 
+export type ExportEntry = ExportFile['entries'][number];
+
+const withoutComputer = <Call extends AnswerCall>({
+  installationId: _installationId,
+  ...call
+}: Call) => call;
+
+/** The entry without the computers its calls went to. */
+export function withoutCallComputers(entry: ExportEntry): ExportEntry {
+  switch (entry.kind) {
+    case 'model_answer':
+      return {
+        ...entry,
+        content: {
+          ...entry.content,
+          toolCalls: entry.content.toolCalls.map(withoutComputer),
+        },
+      };
+    case 'action_call':
+      return {
+        ...entry,
+        content: {
+          ...entry.content,
+          call: withoutComputer(entry.content.call),
+        },
+      };
+    default:
+      return entry;
+  }
+}
+
 /**
  * The entries as the file holds them: without platform messages, the others under their own numbers, a message without
- * its context.
+ * its context, and no entry with a computer of the user.
  */
-export function exportedEntries(entries: readonly HistoryEntry[]) {
-  return entries.flatMap((entry) => {
+export function exportedEntries(
+  entries: readonly HistoryEntry[],
+): ExportEntry[] {
+  return entries.flatMap((entry): ExportEntry[] => {
     if (entry.kind === 'platform_message') return [];
     const createdAt = entry.createdAt.toISOString();
     return entry.kind === 'task' || entry.kind === 'user_message'
-      ? { ...entry, createdAt, content: { ...entry.content, context: null } }
-      : { ...entry, createdAt };
+      ? [
+          {
+            ...entry,
+            createdAt,
+            content: { ...entry.content, context: null, installationId: null },
+          },
+        ]
+      : [withoutCallComputers({ ...entry, createdAt })];
   });
 }
 

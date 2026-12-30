@@ -175,6 +175,8 @@ function entryLine(entry: HistoryEntry): string {
       );
       return `model_answer: ${entry.content.text} [${calls.join(', ')}]`;
     }
+    case 'action_call':
+      return `action_call: ${entry.content.call.tool}`;
     case 'tool_result':
       return `tool_result: ${entry.content.tool} ${entry.content.outcome}`;
     case 'child_report':

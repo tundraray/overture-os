@@ -4,7 +4,7 @@ import type { App } from 'supertest/types.js';
 import { portOf, type Session, sessionHeaders } from './session';
 
 /**
- * A small SSE client for `GET /api/events` (EventSource is a browser API): a raw HTTP request with
+ * A small SSE client for the API's streams (EventSource is a browser API): a raw HTTP request with
  * the session cookie, the `event:` / `data:` / `retry:` lines parsed into events, every event recorded with its
  * arrival time, and waits for "the next event of type X" with a bound. The test closes it.
  */
@@ -65,14 +65,30 @@ function parseBlock(block: string, receivedAt: number): SseEvent | null {
   return { type: type ?? 'message', data, retry, receivedAt };
 }
 
-/**
- * Opens `GET /api/events` as `session` (with `watch` when given) and resolves once the response
- * headers arrived with status 200.
- */
+/** Opens `GET /api/events` as `session`, with `watch` when given. */
 export function openStream(
   app: INestApplication<App>,
   session: Session,
   watch?: string,
+): Promise<SseStream> {
+  return openEvents(
+    app,
+    session,
+    watch === undefined
+      ? '/api/events'
+      : `/api/events?watch=${encodeURIComponent(watch)}`,
+  );
+}
+
+/**
+ * Opens the stream at `path` as `session` and resolves once the response headers arrived with status 200; `onEvent`
+ * gets each event as it arrives.
+ */
+export function openEvents(
+  app: INestApplication<App>,
+  session: Session,
+  path: string,
+  onEvent?: (event: SseEvent) => void,
 ): Promise<SseStream> {
   const events: SseEvent[] = [];
   const listeners = new Set<() => void>();
@@ -114,10 +130,6 @@ export function openStream(
     });
   }
 
-  const path =
-    watch === undefined
-      ? '/api/events'
-      : `/api/events?watch=${encodeURIComponent(watch)}`;
   return new Promise<SseStream>((resolve, reject) => {
     const req = httpRequest(
       {
@@ -142,7 +154,10 @@ export function openStream(
           while (end !== -1) {
             const event = parseBlock(buffer.slice(0, end), Date.now());
             buffer = buffer.slice(end + 2);
-            if (event !== null) events.push(event);
+            if (event !== null) {
+              events.push(event);
+              onEvent?.(event);
+            }
             end = buffer.indexOf('\n\n');
           }
           notify();

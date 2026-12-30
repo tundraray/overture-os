@@ -1,7 +1,11 @@
 import {
   AGENT_TASK_TYPES,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
+  CliPermissionSchema,
+  CliPlanSchema,
   AgentMessageKindSchema,
   type AgentVersion,
   type AgentTasksView,
@@ -48,6 +52,7 @@ import type {
   AgentHistoryEntry,
   AnswerToolCall,
   HistoryRequest,
+  HistoryTreeRequest,
   HistoryWindow,
   HistoryWindowRequest,
   ShownResult,
@@ -56,6 +61,7 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  answeredElsewhere,
   ElicitationQuestionSchema,
   parentOf,
   QuestionInputSchema,
@@ -206,11 +212,12 @@ export class ViewOperations {
   }
 
   /** One owner's tree supplies the agents, all decisions and the selected agent's scripts for a history page. */
-  async historyTree(
-    agentId: string,
-    rootId: string,
-    ownerId: string,
-  ): Promise<{
+  async historyTree({
+    agentId,
+    rootId,
+    ownerId,
+    installationId,
+  }: HistoryTreeRequest): Promise<{
     agents: AgentView[];
     confirmations: AgentConfirmation[];
     scripts: BackgroundScript[];
@@ -218,7 +225,7 @@ export class ViewOperations {
     const tree = await this.tree(rootId, ownerId);
     const [agents, confirmations] = await Promise.all([
       this.agentsOf(tree, ownerId),
-      this.confirmationsOf(tree),
+      this.confirmationsOf(tree, installationId),
     ]);
     return {
       agents,
@@ -333,7 +340,7 @@ export class ViewOperations {
   }
 
   /**
-   * Stored entries as the user reads them: each answer with its calls, each result without the child's id, each message
+   * Stored entries as the user reads them: each answer and each action of a CLI with its calls, each result without the child's id, each message
    * with what he sees of its references.
    */
   private async shown(
@@ -341,15 +348,20 @@ export class ViewOperations {
     ownerId: string,
     stored: readonly PageEntry[],
   ): Promise<AgentHistoryEntry[]> {
-    const answers = stored.filter((entry) => entry.kind === 'model_answer');
     const calls = await this.callsOf(
       task.taskId,
-      answers,
+      stored,
       task.status === stopped,
     );
     const entries = await this.shownMessages.entries(ownerId, stored);
     return entries.map((entry) => {
       if (entry.kind === 'tool_result') return shownResult(entry);
+      if (entry.kind === 'action_call') {
+        const [call] = calls.get(entry.seq) ?? [];
+        if (call === undefined)
+          throw new Error(`Call ${entry.content.call.callId} has no state`);
+        return { ...entry, content: { call } };
+      }
       return entry.kind === 'model_answer'
         ? {
             ...entry,
@@ -359,6 +371,9 @@ export class ViewOperations {
               toolCalls: calls.get(entry.seq) ?? [],
               reasoning: reasoningText(entry.content),
               firstTokenAt: entry.content.firstTokenAt,
+              ...(entry.content.parentCallId === undefined
+                ? {}
+                : { parentCallId: entry.content.parentCallId }),
             },
           }
         : entry;
@@ -367,6 +382,7 @@ export class ViewOperations {
 
   private async confirmationsOf(
     tree: readonly Task[],
+    installationId: string | null,
   ): Promise<AgentConfirmation[]> {
     // A question's input is the confirmation request and its result is the decision.
     const questions = tree.filter(isQuestion);
@@ -388,6 +404,9 @@ export class ViewOperations {
           decisionId: question.taskId,
           agentId: payload.agentId,
           callId: payload.callId,
+          ...(answeredElsewhere(payload, installationId)
+            ? { otherDesktop: true as const }
+            : {}),
           description: payload.description,
           tool: payload.tool,
           server: payload.server,
@@ -410,6 +429,9 @@ export class ViewOperations {
                   ...(resolved.comment === undefined
                     ? {}
                     : { comment: resolved.comment }),
+                  ...(resolved.forSession === undefined
+                    ? {}
+                    : { forSession: resolved.forSession }),
                 },
           createdAt: question.createdAt,
           resolvedAt: status === 'resolved' ? question.finishedAt : null,
@@ -429,13 +451,28 @@ export class ViewOperations {
             serverMessage: request.serverMessage,
           };
         }
-        if (confirmationKind === AGENTS_QUESTION_CONFIRMATION)
-          return {
-            ...card,
-            kind: confirmationKind,
-            content: FormSchema.parse(payload.content),
-          };
-        return { ...card, kind: confirmationKind };
+        switch (confirmationKind) {
+          case AGENTS_QUESTION_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: FormSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_PERMISSION_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliPermissionSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_PLAN_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliPlanSchema.parse(payload.content),
+            };
+          default:
+            return { ...card, kind: confirmationKind };
+        }
       },
     );
   }
@@ -538,7 +575,9 @@ export class ViewOperations {
     const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
     return agents.map(({ task, session, tree }) =>
       toAgentView(task, session, {
-        pendingInterrupt: interrupted.has(task.taskId),
+        // A CLI works until its computer has stopped it, and the step then closes the turn.
+        pendingInterrupt:
+          interrupted.has(task.taskId) && (session.cli?.turn ?? null) === null,
         openQuestion: hasOpenQuestion(tree, task.taskId),
         waitsForSlot: waitingForSlot.has(task.taskId),
       }),
@@ -593,16 +632,19 @@ export class ViewOperations {
     return pending;
   }
 
-  /** The tool calls of the given answers with their state, by answer and position. */
+  /** The tool calls the given entries opened with their state, by the seq of their entry and by position. */
   private async callsOf(
     agentId: string,
-    answers: readonly Extract<PageEntry, { kind: 'model_answer' }>[],
+    stored: readonly PageEntry[],
     shownClosed: boolean,
   ): Promise<Map<number, AnswerToolCall[]>> {
     const byAnswer = new Map<number, AnswerToolCall[]>();
-    const callIds = answers.flatMap((answer) =>
-      answer.content.toolCalls.map((call) => call.callId),
-    );
+    const answers = stored.filter((entry) => entry.kind === 'model_answer');
+    const actions = stored.filter((entry) => entry.kind === 'action_call');
+    const callIds = [
+      ...answers.flatMap((answer) => answer.content.toolCalls),
+      ...actions.map((action) => action.content.call),
+    ].map((call) => call.callId);
     const parentIds = answers.flatMap((answer) =>
       answer.content.toolCalls
         .filter((call) => procedureNameOf(call.tool, call.server) !== null)
@@ -615,7 +657,7 @@ export class ViewOperations {
     const all = foldCalls(
       [...answers, ...records, ...operations].sort((a, b) => a.seq - b.seq),
     );
-    const calls = all.filter((call) => call.origin.kind === 'model');
+    const calls = all.filter((call) => call.origin.kind !== 'procedure');
     const versions = new Map<string, Promise<DeepAgentContent | null>>();
     const displays = await this.withScripts(
       calls.map((call) => ({ ...call, agentId })),
@@ -636,6 +678,7 @@ export class ViewOperations {
         callId: call.callId,
         tool: call.tool,
         server: call.server,
+        ...(call.action === undefined ? {} : { action: call.action }),
         args: call.args,
         // A stopped agent's open calls are shown closed (Flow 7): the stop records follow them.
         state: shownClosed ? ToolCallStateSchema.enum.done : call.state,

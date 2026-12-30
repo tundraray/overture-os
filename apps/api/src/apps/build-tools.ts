@@ -17,7 +17,7 @@ import {
   CreateAppArgsSchema,
   EDIT_APP_TOOL,
   EditAppArgsSchema,
-  type AppContent,
+  type AppBodyContent,
   type CreateAppArgs,
   type EditAppArgs,
 } from '@overture-os/contracts';
@@ -198,8 +198,8 @@ function createBuildTools({
    * trial reads an empty store under an id no app has yet.
    */
   async function trialOf(
-    content: AppContent,
-    calls: (content: AppContent) => readonly TrialCall[],
+    content: AppBodyContent,
+    calls: (content: AppBodyContent) => readonly TrialCall[],
     scope: AppStoreScope,
   ): Promise<readonly TrialResult[]> {
     const functionNames = content.functions.map((fn) => fn.name);
@@ -287,7 +287,7 @@ function createBuildTools({
     prepare: async ({ args, caller }) => ({
       author: await identity.viewerOf(caller.ownerId),
       trial: await trialOf(
-        { program: args.program, functions: args.functions },
+        { program: args.program, functions: args.functions, actions: [] },
         trialCalls,
         { appId: randomUUID(), viewerId: caller.ownerId },
       ),
@@ -306,7 +306,11 @@ function createBuildTools({
           kind: 'app',
           name: args.name,
           description: args.description,
-          content: { program: args.program, functions: args.functions },
+          content: {
+            program: args.program,
+            functions: args.functions,
+            actions: [],
+          },
         },
         servers: [],
         models: [],

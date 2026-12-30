@@ -1,3 +1,8 @@
+import {
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  READ_FILE_TOOL,
+  SAVE_FILE_TOOL,
+} from '@overture-os/contracts';
 import type {
   AnswerToolCall,
   BackgroundScript,
@@ -5,7 +10,6 @@ import type {
   HistoryEntry,
 } from '@overture-os/contracts';
 import type { DraftCall } from './draft';
-import { READ_FILE_TOOL, SAVE_FILE_TOOL } from '@overture-os/contracts';
 
 /** A saved file belongs immediately after its call in the answer. */
 export const savesFile = (call: AnswerToolCall): boolean =>
@@ -64,6 +68,18 @@ export function toolResultsOf(
   return results;
 }
 
+/** What the user answered to the card of a CLI's permission; `reply` — until the reply ends. */
+export type PermissionDecision = 'once' | 'reply' | 'rejected';
+
+function permissionDecisionOf(
+  decision: Confirmation | undefined,
+): PermissionDecision | undefined {
+  const resolution = decision?.resolution ?? null;
+  if (resolution === null) return undefined;
+  if (!resolution.approve) return 'rejected';
+  return resolution.forSession === true ? 'reply' : 'once';
+}
+
 export function toolProgress(
   call: AnswerToolCall,
   result: ToolResult | undefined,
@@ -90,6 +106,10 @@ export function toolProgress(
     toolTitle: call.toolTitle,
     argLabels: call.argLabels,
     scriptCode: call.scriptCode,
+    action: call.action,
+    ...(decision?.kind === AGENTS_CLI_PERMISSION_CONFIRMATION && {
+      decision: permissionDecisionOf(decision),
+    }),
     ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
     refusalReason: result?.refusalReason ?? null,
     refusalDetail: result?.refusalDetail ?? null,
@@ -97,6 +117,8 @@ export function toolProgress(
     recorded: result?.recorded,
     background: result?.background,
     interruption: result?.interruption,
+    cut: result?.cut,
+    exitCode: result?.exitCode,
     ...(file === null || savesFile(call) ? {} : { file }),
     ...(result?.app === undefined ? {} : { app: result.app }),
     startedAt: result?.startedAt ?? null,

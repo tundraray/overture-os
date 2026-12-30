@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type {
-  AgentStatus as AgentStatusValue,
-  HistoryEvent,
+import {
+  CliInterruptionSchema,
+  type AgentStatus as AgentStatusValue,
+  type HistoryEvent,
 } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'use-intl';
 import {
+  BanIcon,
   FileTextIcon,
   FileUpIcon,
   GitBranchIcon,
@@ -36,6 +38,7 @@ import {
 import { formatListTime } from '../../../formats';
 import { ShellLink } from '../../../shell-link';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useResource } from '../../../use-resource';
 import { useReadErrors } from '../../../read-errors';
@@ -59,6 +62,7 @@ const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
  */
 export function EventLine({ data }: { data: EventPartData }) {
   const { event, reason, createdAt } = data;
+  const { executor, cli } = useCli();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
 
@@ -69,7 +73,13 @@ export function EventLine({ data }: { data: EventPartData }) {
     event === 'compacted' ||
     event === 'compaction_failed'
   ) {
-    return <HistoryMark event={event} at={createdAt} />;
+    return (
+      <HistoryMark
+        event={event}
+        at={createdAt}
+        cli={executor === null ? null : cli}
+      />
+    );
   }
 
   if (event === 'failed' && reason === 'quota_exhausted')
@@ -77,6 +87,9 @@ export function EventLine({ data }: { data: EventPartData }) {
 
   if (event === 'failed' && isProviderFailureReason(reason))
     return <ProviderFailureLine data={data} reason={reason} />;
+
+  if (event === 'failed' && reason === 'cli_hook_blocked')
+    return <HookBlockedLine data={data} />;
 
   if (event === 'failed') {
     const { text, hint } = failureReasonText(t, reason);
@@ -91,19 +104,51 @@ export function EventLine({ data }: { data: EventPartData }) {
     );
   }
 
+  const interruption = CliInterruptionSchema.safeParse(reason).data;
   const line = (
     <AgentStatus
       variant="event"
       status={EVENT_STATUS[event]}
-      text={tAgents(`event.${event}`)}
+      text={
+        interruption === undefined || interruption === 'computer_offline'
+          ? tAgents(`event.${event}`)
+          : tAgents(`cli.interrupted.${interruption}`)
+      }
       at={createdAt}
     />
   );
-  if (!STOP_EVENTS.has(event)) return line;
+  if (interruption === 'computer_offline')
+    return (
+      <div className="flex min-w-0 flex-col">
+        {line}
+        <p className="text-muted-foreground ps-5 text-caption">
+          {tAgents('cli.pendingStop', { cli })}
+        </p>
+      </div>
+    );
+  // A CLI's conversation goes on with the user's own message.
+  if (!STOP_EVENTS.has(event) || executor !== null) return line;
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
       {line}
       <ContinueButton />
+    </div>
+  );
+}
+
+/** The message the user's own hook of the CLI did not let through, with the whole reason the hook gave. */
+function HookBlockedLine({ data }: { data: EventPartData }) {
+  const { createdAt, detail } = data;
+  const t = useTranslations('agents.cli');
+  const { cli } = useCli();
+  return (
+    <div className="flex min-w-0 flex-col">
+      <MarkLine Icon={BanIcon} text={t('notAccepted')} at={createdAt} />
+      {detail !== undefined && (
+        <p className="text-muted-foreground ps-5 text-caption break-words whitespace-pre-wrap">
+          {t('hookBlocked', { cli, reason: detail })}
+        </p>
+      )}
     </div>
   );
 }

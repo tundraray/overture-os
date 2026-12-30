@@ -22,6 +22,7 @@ const recipient = (id: string): MessageRecipient => ({
   activityAt: 0,
   forkable: true,
   origin: null,
+  executor: null,
   state: null,
   answered: false,
   titleSetByHand: false,

@@ -11,6 +11,21 @@ const logger = createLogger({ sinks: [consoleSink()], minLevel: 'debug' });
 // Windows shows a notification only for an app whose id is the one of its installed shortcut.
 app.setAppUserModelId(build.appId);
 
+function openApp() {
+  // Two copies over the same data would take the command channel from each other.
+  if (!app.requestSingleInstanceLock()) return app.quit();
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.on('window-all-closed', () => app.quit());
+  openWindow().catch((error: unknown) => {
+    logger.error('desktop startup failed', { error });
+    app.quit();
+  });
+}
+
 async function openWindow() {
   await app.whenReady();
   const page = join(__dirname, '../renderer');
@@ -31,7 +46,19 @@ async function openWindow() {
   // The window appears with the page's first frame, already in the saved mode.
   window.once('ready-to-show', () => window.show());
   const contents = window.webContents;
-  const { actions, forward } = createDesktop(contents, logger);
+  const { actions, forward, finish } = createDesktop(contents, logger);
+  let finished = false;
+  app.on('will-quit', (event) => {
+    if (finished) return;
+    event.preventDefault();
+    finished = true;
+    void finish()
+      .catch((error: unknown) =>
+        logger.error('desktop not finished', { error }),
+      )
+      // Electron ignores a new quit until this one, prevented above, has been handled.
+      .finally(() => setImmediate(() => app.quit()));
+  });
   await openWindowAccess({
     window: contents,
     build: page,
@@ -44,8 +71,4 @@ async function openWindow() {
   logger.info('desktop window opened', { version: app.getVersion() });
 }
 
-app.on('window-all-closed', () => app.quit());
-void openWindow().catch((error: unknown) => {
-  logger.error('desktop startup failed', { error });
-  app.quit();
-});
+openApp();

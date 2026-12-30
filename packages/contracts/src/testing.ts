@@ -235,6 +235,8 @@ export function agentPageView(
     children: [],
     scripts: [],
     training: null,
+    cli: null,
+    delayed: [],
     ...rest,
   });
 }
@@ -254,6 +256,7 @@ export function threadSummary(
     pinned: false,
     sectionId: null,
     archivedAt: null,
+    executor: null,
     ...overrides,
   });
 }
@@ -279,6 +282,7 @@ export function conversationView(
       waitReason: null,
       contextTokens: null,
       compactionThreshold: 180_000,
+      cli: null,
       costUsd: 0,
     },
     entries: [],

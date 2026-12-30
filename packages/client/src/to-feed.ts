@@ -1,6 +1,8 @@
 import { openDecisions, recordCardOf } from './waiting-title';
+import { cliOf } from './cli-view';
 import {
   ChatRecordToolSchema,
+  CliToolSchema,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
   MANAGE_SCHEDULE_TOOL,
@@ -102,6 +104,9 @@ export type FeedView = {
       decisions: readonly Confirmation[];
       children: readonly AgentNode[];
       training: AgentPageView['training'];
+      cli: AgentPageView['cli'];
+      /** What a CLI's stop left unsent; empty for an agent on a model. */
+      delayed: AgentPageView['delayed'];
     }
 );
 
@@ -157,6 +162,8 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
     children: page.children,
     scripts: page.scripts,
     training: page.training,
+    cli: page.cli,
+    delayed: page.delayed,
   };
 }
 
@@ -327,6 +334,9 @@ export type AnswerRefusedPartData = {
 /** The queued row carries nothing: `liveTail` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
+/** The line of a CLI's feed after its last entry: a turn runs and its computer is not connected. */
+export type CliOfflineData = Record<string, never>;
+
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
 
 /** What each part of the feed carries; the registry and the parts built here are both checked against it. */
@@ -338,6 +348,7 @@ export type FeedPartData = {
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
   [FEED_PART.queued]: QueuedPartData;
+  [FEED_PART.cliOffline]: CliOfflineData;
 };
 
 /**
@@ -378,10 +389,13 @@ import {
   decisionsByCallOf,
   type ToolResult,
   savesFile,
+  type PermissionDecision,
 } from './tool-progress';
 import {
   isChatFailureReason,
+  isCliReplyFailure,
   type ChatFailureReason,
+  type CliReplyFailure,
 } from './chat-failure-reason';
 import type { Draft, DraftCall, ReasoningTime } from './draft';
 import type { Pill } from './composer-choices';
@@ -417,12 +431,13 @@ export function launchOf({
 /**
  * `error` of the reply error block TH-08: the root's failure reason (MC-11) and the model of the failed call from
  * the `failed` event (turn-context KD-8) — the conversation's model is the next turn's, not necessarily the one that
- * failed; `null` reads without the name.
+ * failed; `null` reads without the name. A failed turn of a CLI adds the words of the program and the time its limit is
+ * lifted.
  */
 export type ReplyErrorData = {
-  reason: ChatFailureReason;
+  reason: ChatFailureReason | CliReplyFailure;
   model: string | null;
-};
+} & Pick<EventPartData, 'detail' | 'resetAt'>;
 
 /** `artifact` of a `tool-call` part: what tool-call.md shows besides arguments and result. */
 export type ToolCallArtifact = {
@@ -435,6 +450,10 @@ export type ToolCallArtifact = {
   /** The code of a saved script, on a call of that script. */
   scriptCode?: AnswerToolCall['scriptCode'];
   procedure?: AnswerToolCall['procedure'];
+  /** The plugin and the title of the called action; absent for any other call. */
+  action?: AnswerToolCall['action'];
+  /** The user's answer to the card of a CLI's permission; absent when no card was answered. */
+  decision?: PermissionDecision | undefined;
   /** The agents a launch call started, in launch order (chat-aui-model KD-4); absent when it started none. */
   agentIds?: AnswerToolCall['agentIds'];
   /** The last reports of the agents in `agentIds` the feed holds (KD-5); absent when it holds none. */
@@ -444,7 +463,7 @@ export type ToolCallArtifact = {
   /** Copied into a fork: the item the call made stays with the source conversation (KD-9). */
   inherited?: true;
   refusalReason: ToolRefusalReason | null;
-  /** The refused model of a refusal by model (MC-16); absent or null otherwise. */
+  /** What the refusal names: the refused model; absent or null otherwise. */
   refusalDetail?: ToolResult['refusalDetail'];
   /** What a code run's script printed; null for other tools and for a failed run. */
   output: string | null;
@@ -452,8 +471,14 @@ export type ToolCallArtifact = {
   recorded?: ToolResult['recorded'];
   /** The call's script still runs in the background; absent otherwise. */
   background?: true;
-  /** Why a code run ended `interrupted`; absent for any other call. */
+  /** Why a code run or a program on the user's computer was cut off; absent for any other call. */
   interruption?: ToolResult['interruption'];
+  /** The result holds only the last part of the output of a CLI's call; absent otherwise. */
+  cut?: true;
+  /** The code a CLI's command ended with; absent when it named none and for any other call. */
+  exitCode?: number;
+  /** What the sub-agent of a `cli_agent` call did, in order; absent on any other call. */
+  steps?: readonly FeedPart[];
   /** The record a record tool's call names (MC-23); absent or null for other tools and when the feed does not know it. */
   recordName?: string | null;
   /**
@@ -652,6 +677,7 @@ const ERROR_OUTCOMES = new Set<ToolOutcome>([
 // The feed build
 
 type NoticeContent = Extract<HistoryEntry, { kind: 'notice' }>['content'];
+type ModelAnswer = Extract<HistoryEntry, { kind: 'model_answer' }>;
 
 const time = (iso: string): number => Date.parse(iso);
 
@@ -721,9 +747,10 @@ function toolCallPart(
     inherited,
     firstTaskListCall,
     stepSeq,
+    steps,
   }: Pick<
     ToolCallArtifact,
-    'recordName' | 'savedRecord' | 'reports' | 'stepSeq'
+    'recordName' | 'savedRecord' | 'reports' | 'stepSeq' | 'steps'
   > & {
     fileNames: ReadonlyMap<string, string>;
     /** When the answer that made the call was written. */
@@ -745,6 +772,7 @@ function toolCallPart(
     savedRecord,
     ...(inherited && { inherited: true }),
     ...(firstTaskListCall && { firstTaskListCall: true }),
+    ...(steps !== undefined && { steps }),
   };
   return {
     type: 'tool-call',
@@ -909,6 +937,15 @@ export function appBuildOf({ artifact }: ToolCallOf): AppBuildData | null {
   return isJsonObject(artifact) && isJsonObject(artifact['appBuild'])
     ? (artifact['appBuild'] as AppBuildData)
     : null;
+}
+
+/** What the sub-agent of a `cli_agent` call did; empty for any other call. */
+export function cliStepsOf({
+  artifact,
+}: Pick<ToolCallOf, 'artifact'>): readonly FeedPart[] {
+  return isJsonObject(artifact) && Array.isArray(artifact['steps'])
+    ? (artifact['steps'] as readonly FeedPart[])
+    : [];
 }
 
 /** The operations of a procedure call (agent-procedures KD-2); null when its projection is missing or unreadable. */
@@ -1248,6 +1285,8 @@ function queuedMessage(): FeedMessage {
   };
 }
 
+const CLI_AGENT_TOOL = CliToolSchema.enum.cli_agent;
+
 const TASK_LIST_TOOL_NAMES: ReadonlySet<string> = new Set(TASK_LIST_TOOLS);
 
 /** A turn as the feed build gathers its message: built in entry order, then drawn by `turnMessage`. */
@@ -1523,6 +1562,8 @@ type CallContext = {
   agentReports: ReadonlyMap<string, AgentReports>;
   /** The reasoning times the feed's store measured live, by the answer's `seq` (KD-6). */
   reasoningTimes: ReadonlyMap<number, ReasoningTime>;
+  /** The answers of each sub-agent of a CLI, by the call that started it. */
+  subagentAnswers: ReadonlyMap<string, readonly ModelAnswer[]>;
 };
 
 /**
@@ -1597,10 +1638,87 @@ const launchDocumentParts = (
     ),
   );
 
+type CallSource = Pick<HistoryEntry, 'seq' | 'createdAt'>;
+
+/**
+ * What the sub-agent of a CLI's `cli_agent` call did: its reasoning, texts and calls. Its last text is the call's
+ * result, so the steps do not repeat it.
+ */
+function subagentSteps(callId: string, context: CallContext): FeedPart[] {
+  const steps = (context.subagentAnswers.get(callId) ?? []).flatMap(
+    (entry): FeedPart[] => {
+      const { reasoning, text, toolCalls } = entry.content;
+      const id = seqPartId(entry.seq);
+      return [
+        ...(reasoning === null
+          ? []
+          : [{ type: 'reasoning' as const, id, text: reasoning }]),
+        ...(text === '' ? [] : [{ type: 'text' as const, id, text }]),
+        ...toolCalls.map((call) => callPart(call, entry, context, false)),
+      ];
+    },
+  );
+  const last = steps.at(-1);
+  return last?.type === 'text' &&
+    last.text === context.results.get(callId)?.text
+    ? steps.slice(0, -1)
+    : steps;
+}
+
+/** The part of a call as the feed's entries tell of it. */
+function callPart(
+  call: AnswerToolCall,
+  { seq, createdAt }: CallSource,
+  context: CallContext,
+  firstTaskListCall: boolean,
+): FeedToolCallPart {
+  const inherited = seq <= context.inheritedThrough;
+  const result = context.results.get(call.callId);
+  const decision = context.decisions.get(call.callId);
+  return toolCallPart(call, result, {
+    answeredAt: createdAt,
+    recordName: recordNameOf(call, context.cards),
+    savedRecord: savedRecordOf(decision, result),
+    fileNames: context.fileNames,
+    reports: launchedIdsOf(call, inherited).flatMap(
+      (agentId) => context.agentReports.get(agentId)?.last ?? [],
+    ),
+    decision,
+    inherited,
+    firstTaskListCall,
+    stepSeq: seq,
+    ...(call.tool === CLI_AGENT_TOOL && {
+      steps: subagentSteps(call.callId, context),
+    }),
+  });
+}
+
+/** A call joins its turn with what it gave; a call that waits for the user stands under the chain. */
+function addCall(
+  turn: Turn,
+  call: AnswerToolCall,
+  source: CallSource,
+  {
+    firstTaskListCall,
+    context,
+  }: { firstTaskListCall: boolean; context: CallContext },
+): void {
+  const part = callPart(call, source, context, firstTaskListCall);
+  const awaiting =
+    !context.results.has(call.callId) &&
+    context.decisions.get(call.callId)?.status === 'open';
+  turn.seqs.push(
+    ...(context.subagentAnswers.get(call.callId) ?? []).map(({ seq }) => seq),
+  );
+  turn.calls += 1;
+  if (awaiting) turn.awaiting.push(part);
+  else turn.parts.push(part, ...resultParts(call, source.createdAt, context));
+}
+
 /** A model answer joins its turn: its reasoning and text, then each call with what it gave (KD-1, KD-5). */
 function addAnswer(
   turn: Turn,
-  entry: Extract<HistoryEntry, { kind: 'model_answer' }>,
+  entry: ModelAnswer,
   next: HistoryEntry | undefined,
   context: CallContext,
 ): void {
@@ -1649,25 +1767,10 @@ function addAnswer(
     (call) => launchedIdsOf(call, inherited).length > 0,
   );
   for (const call of toolCalls) {
-    const result = context.results.get(call.callId);
-    const decision = context.decisions.get(call.callId);
-    const awaiting = result === undefined && decision?.status === 'open';
-    const part = toolCallPart(call, result, {
-      answeredAt: entry.createdAt,
-      recordName: recordNameOf(call, context.cards),
-      savedRecord: savedRecordOf(decision, result),
-      fileNames: context.fileNames,
-      reports: launchedIdsOf(call, inherited).flatMap(
-        (agentId) => context.agentReports.get(agentId)?.last ?? [],
-      ),
-      decision,
-      inherited,
+    addCall(turn, call, entry, {
       firstTaskListCall: call === taskListCall,
-      stepSeq: entry.seq,
+      context,
     });
-    turn.calls += 1;
-    if (awaiting) turn.awaiting.push(part);
-    else turn.parts.push(part, ...resultParts(call, entry.createdAt, context));
     // The documents follow the step's last launch, so they never split its subagent block (KD-5).
     if (call === lastLaunch)
       turn.parts.push(...launchDocumentParts(stepLaunches, entry.seq, context));
@@ -1825,25 +1928,35 @@ function placeEntry(
       addAnswer(current, entry, next, context);
       return current;
     }
+    case 'action_call': {
+      const current = turnAt();
+      current.seqs.push(entry.seq);
+      addCall(current, entry.content.call, entry, {
+        firstTaskListCall: false,
+        context,
+      });
+      return current;
+    }
     case 'tool_result':
       // A result is a part right after its call; the entry still belongs to the turn.
       turn?.seqs.push(entry.seq);
       return turn;
     case 'event': {
-      const { event, reason, model } = entry.content;
+      const { event, reason, model, detail, resetAt } = entry.content;
       // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider (KD-9).
       if (event === 'forked' && entry.seq <= context.inheritedThrough)
         return turn;
       // TH-08: a model failure of the conversation's root, or its model refused by access (MC-11), is the turn's
       // error block; a spent quota and a disabled owner stay event lines (QS-01, MC-14).
+      // The user's own CLI fails the same way in its conversation and as an agent of another one.
       if (
-        view.kind === 'thread' &&
         event === 'failed' &&
-        isChatFailureReason(reason)
+        (isCliReplyFailure(reason) ||
+          (view.kind === 'thread' && isChatFailureReason(reason)))
       ) {
         const current = turnAt();
         current.seqs.push(entry.seq);
-        current.failure = { reason, model };
+        current.failure = { reason, model, detail, resetAt };
         return closeTurn(current, feed);
       }
       placeLine(
@@ -1851,7 +1964,7 @@ function placeEntry(
         entry,
         {
           name: FEED_PART.event,
-          data: { event, reason, model, createdAt: entry.createdAt },
+          data: { ...entry.content, createdAt: entry.createdAt },
         },
         messages,
       );
@@ -1868,6 +1981,32 @@ function placeEntry(
       return turn;
   }
 }
+
+/** The entries of the feed's own agent, and the answers of a CLI's sub-agents by the call each of them stands inside. */
+function splitSubagents(all: readonly HistoryEntry[]) {
+  const subagentAnswers = new Map<string, ModelAnswer[]>();
+  const entries = all.filter((entry) => {
+    if (entry.kind !== 'model_answer') return true;
+    const { parentCallId } = entry.content;
+    if (parentCallId === undefined) return true;
+    subagentAnswers.set(parentCallId, [
+      ...(subagentAnswers.get(parentCallId) ?? []),
+      entry,
+    ]);
+    return false;
+  });
+  return { entries, subagentAnswers };
+}
+
+/** A sub-agent of a CLI has not finished in the turn. */
+const subagentWorks = (turn: Turn): boolean =>
+  turn.parts.some(
+    (part) =>
+      part.type === 'tool-call' &&
+      part.toolName === CLI_AGENT_TOOL &&
+      isJsonObject(part.artifact) &&
+      part.artifact['outcome'] === null,
+  );
 
 /** The part of the feed that stays the same while the model writes. */
 export type SettledFeed = {
@@ -1887,8 +2026,9 @@ export function settledFeed(
   view: FeedView,
   reasoningTimes: ReadonlyMap<number, ReasoningTime>,
 ): SettledFeed {
-  const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
-  const results = toolResultsOf(entries, view.scripts);
+  const all = [...view.entries].sort((a, b) => a.seq - b.seq);
+  const { entries, subagentAnswers } = splitSubagents(all);
+  const results = toolResultsOf(all, view.scripts);
   /** The call that launched each agent, by the agent's id. */
   const launched = new Map<string, string>();
   const inheritedThrough =
@@ -1918,16 +2058,16 @@ export function settledFeed(
     trainingCards,
     agentReports: agentReportsOf(entries, inheritedThrough),
     reasoningTimes,
+    subagentAnswers,
   };
   const first = entries[0];
-  const messages: FeedMessage[] =
-    trainingCards.start === null || first === undefined
-      ? []
-      : [
-          partsMessage('training-card-start', first.createdAt, [
-            { name: FEED_PART.trainingCard, data: trainingCards.start },
-          ]),
-        ];
+  const messages: FeedMessage[] = [];
+  if (first !== undefined && trainingCards.start !== null)
+    messages.push(
+      partsMessage('training-card-start', first.createdAt, [
+        { name: FEED_PART.trainingCard, data: trainingCards.start },
+      ]),
+    );
 
   const feed = { view, messages, context, launched };
   let turn: Turn | null = null;
@@ -1935,9 +2075,14 @@ export function settledFeed(
     turn = placeEntry(turn, entries[index], entries[index + 1], feed);
 
   // After an answer without calls the agent's next step answers a message the store has not read yet, so the turn
-  // before it is done.
-  const last = entries.at(-1);
-  if (last?.kind === 'model_answer' && endsTurn(last))
+  // before it is done. A result after such an answer is of a button's press the agent did not wait for.
+  const last = entries.findLast((entry) => entry.kind !== 'tool_result');
+  // A CLI's turn goes on while a sub-agent it left in the background works.
+  if (
+    last?.kind === 'model_answer' &&
+    endsTurn(last) &&
+    !(turn !== null && isBusy(view) && subagentWorks(turn))
+  )
     turn = closeTurn(turn, feed);
   return { view, messages, openTurn: turn };
 }
@@ -1961,10 +2106,11 @@ export function liveTail(
         )
       : live;
     const turn = { ...openTurn, parts: [...openTurn.parts, ...written] };
-    if (drawsMessage(turn))
-      messages.push(
-        turnMessage(turn, { view, running: statusOf(view) === 'working' }),
-      );
+    // The request of a CLI's sub-agent stands inside its call, and the turn itself goes on.
+    const running =
+      statusOf(view) === 'working' ||
+      (cliOf(view) !== null && awaitsDecision(view) && !turn.awaiting.length);
+    if (drawsMessage(turn)) messages.push(turnMessage(turn, { view, running }));
   }
   for (const entry of optimistic) {
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
@@ -1976,6 +2122,13 @@ export function liveTail(
     view.chat.waitReason === 'agent_limit'
   )
     messages.push(queuedMessage());
+  const lastEntry = view.entries.at(-1);
+  if (cliOf(view)?.offline === true && lastEntry !== undefined)
+    messages.push(
+      partsMessage('cli-offline', lastEntry.createdAt, [
+        { name: FEED_PART.cliOffline, data: {} },
+      ]),
+    );
   return messages;
 }
 

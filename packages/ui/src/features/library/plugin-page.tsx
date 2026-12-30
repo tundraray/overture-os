@@ -17,7 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
+import { builtinDescription, builtinName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
@@ -32,7 +32,9 @@ import { recipientNote } from './record-rules';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { RecordLabel } from './record-label';
 import { PageHeader } from '../../page-header';
-import { RecipientNoteView } from './definition-view';
+import { RecipientNoteView, RecordNote } from './definition-view';
+import { CliProgram } from './cli-program';
+import { PluginActionList } from './plugin-action-list';
 import { useRecordAction } from './record-action';
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { RollbackRecordDialog } from './rollback-record-dialog';
@@ -66,6 +68,7 @@ import { useReadErrors } from '../../read-errors';
 import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import {
+  cliExecutorOfRecord,
   describeApiError,
   schedulesApi,
   libraryPath,
@@ -208,7 +211,8 @@ type CompositionRow = PluginComposition['records'][number];
  * The plugin's page `/library/<id>` (plugins UXRD Screen 5; plugin-record.md; design-web.md KD-1 – KD-3): to whom
  * the server gives `canEdit` — the lead and an administrator — the base, the release block, the composition, the
  * systems and the versions; to a recipient the reading of what the plugin holds with its switch. The flags decide
- * every control: the server checks each action (KD-10).
+ * every control: the server checks each action. A plugin shipped with the platform reads the same to everyone:
+ * its switch, what it holds and its actions.
  */
 export function PluginPage({
   plugin,
@@ -228,6 +232,10 @@ export function PluginPage({
   const [deleting, setDeleting] = useState(false);
   const logger = useLogger();
   const name = builtinName(plugin, locale);
+  const shipped = plugin.builtinKey !== null;
+  const enabled = row?.enabled === true;
+
+  const executor = cliExecutorOfRecord(plugin);
 
   // UXRD, focus order: once the plugin is on screen, focus lands on its title.
   useEffect(() => {
@@ -240,7 +248,9 @@ export function PluginPage({
         title={name}
         parents={[{ title: t('screen.title'), href: libraryPath() }]}
       >
-        {plugin.canShare && <AudienceButton record={plugin} onSaved={reload} />}
+        {plugin.canShare && !shipped && (
+          <AudienceButton record={plugin} onSaved={reload} />
+        )}
         {row !== null && <PluginSwitch plugin={row} />}
         {plugin.canDelete && (
           <DropdownMenu>
@@ -275,11 +285,21 @@ export function PluginPage({
           leaveToList
         />
       )}
-      <RecordLabel variant="under" summary={plugin} showVersion />
-      {plugin.canEdit ? (
+      <RecordLabel variant="under" summary={plugin} showVersion={!shipped} />
+      {shipped ? (
+        <>
+          <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
+          <PluginDefinition plugin={plugin} enabled={enabled} />
+          {executor !== null ? (
+            <CliProgram executor={executor} />
+          ) : (
+            <PluginActionList pluginId={plugin.id} />
+          )}
+        </>
+      ) : plugin.canEdit ? (
         <LeadPlugin plugin={plugin} reload={reload} />
       ) : (
-        <RecipientPlugin plugin={plugin} enabled={row?.enabled === true} />
+        <RecipientPlugin plugin={plugin} enabled={enabled} />
       )}
     </>
   );
@@ -964,9 +984,8 @@ function Versions({
 }
 
 /**
- * PL-07: the recipient reads the plugin — MC-22, the description, the records by kind (links only while the plugin is
- * on, AC-24.1) and the systems with "not available to you" (AC-19.3). No lead's controls, versions or unreleased records
- * (AC-17.2).
+ * The recipient reads the plugin: who leads it and what it holds. No lead's controls, versions or unreleased
+ * records.
  */
 function RecipientPlugin({
   plugin,
@@ -975,9 +994,29 @@ function RecipientPlugin({
   plugin: PluginRecord;
   enabled: boolean;
 }) {
+  const note = recipientNote(plugin);
+  return (
+    <>
+      {note !== null && <RecipientNoteView note={note} />}
+      <PluginDefinition plugin={plugin} enabled={enabled} />
+    </>
+  );
+}
+
+/**
+ * What a plugin holds, to read: the description, the records by kind (links only while the plugin is on) and
+ * the systems with "not available to you".
+ */
+function PluginDefinition({
+  plugin,
+  enabled,
+}: {
+  plugin: PluginRecord;
+  enabled: boolean;
+}) {
   const t = useTranslations('library');
   const tPage = useTranslations('library.pluginPage');
-  const note = recipientNote(plugin);
+  const locale = LanguageSchema.parse(useLocale());
   const records = plugin.composition?.records ?? [];
   const missing = new Set(
     plugin.missingRights.flatMap((right) => right.servers),
@@ -986,50 +1025,47 @@ function RecipientPlugin({
     (server) => server.name,
   );
   return (
-    <>
-      {note !== null && <RecipientNoteView note={note} />}
-      <dl className="flex flex-col gap-3 text-ui">
-        <DefinitionLine term={t('fields.description')}>
-          {plugin.description}
-        </DefinitionLine>
-        {COMPOSITION_KINDS.map((kind) => {
-          const rows = records.filter((record) => record.kind === kind);
-          if (rows.length === 0) return null;
-          return (
-            <DefinitionLine key={kind} term={tPage('kindTitle', { kind })}>
-              {rows.map((row, index) => (
-                <span key={row.id}>
-                  {index > 0 && ' · '}
-                  {enabled ? (
-                    <AppLink
-                      href={recordPath(row.id)}
-                      className="rounded-sm underline underline-offset-2"
-                    >
-                      {row.name}
-                    </AppLink>
-                  ) : (
-                    row.name
-                  )}
-                </span>
-              ))}
-            </DefinitionLine>
-          );
-        })}
-        {servers.length > 0 && (
-          <DefinitionLine term={tPage('serversTitle')}>
-            {servers.map((server, index) => (
-              <span key={server} className="inline-flex items-center gap-1.5">
+    <dl className="flex flex-col gap-3 text-ui">
+      <DefinitionLine term={t('fields.description')}>
+        {builtinDescription(plugin, locale)}
+      </DefinitionLine>
+      {COMPOSITION_KINDS.map((kind) => {
+        const rows = records.filter((record) => record.kind === kind);
+        if (rows.length === 0) return null;
+        return (
+          <DefinitionLine key={kind} term={tPage('kindTitle', { kind })}>
+            {rows.map((row, index) => (
+              <span key={row.id}>
                 {index > 0 && ' · '}
-                {server}
-                {missing.has(server) && (
-                  <StateBadge state="off">{tPage('unavailable')}</StateBadge>
+                {enabled ? (
+                  <AppLink
+                    href={recordPath(row.id)}
+                    className="rounded-sm underline underline-offset-2"
+                  >
+                    {row.name}
+                  </AppLink>
+                ) : (
+                  row.name
                 )}
               </span>
             ))}
           </DefinitionLine>
-        )}
-      </dl>
-    </>
+        );
+      })}
+      {servers.length > 0 && (
+        <DefinitionLine term={tPage('serversTitle')}>
+          {servers.map((server, index) => (
+            <span key={server} className="inline-flex items-center gap-1.5">
+              {index > 0 && ' · '}
+              {server}
+              {missing.has(server) && (
+                <StateBadge state="off">{tPage('unavailable')}</StateBadge>
+              )}
+            </span>
+          ))}
+        </DefinitionLine>
+      )}
+    </dl>
   );
 }
 

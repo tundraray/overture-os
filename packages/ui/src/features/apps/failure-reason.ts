@@ -10,6 +10,7 @@ const CAUSE_KEY = {
   server_account: 'serverAccount',
   invalid_call: 'invalidCall',
   record_gone: 'recordGone',
+  plugin_off: 'pluginOff',
   network: 'network',
   other: 'other',
 } as const satisfies Record<FailureCause, string>;

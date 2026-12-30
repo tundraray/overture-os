@@ -33,6 +33,7 @@ import { runRecord } from '../chat/cards/launch-context';
 import { useLiveRecord } from '../library/record-label';
 import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
 import { describeLibraryError } from '../library/library-errors';
+import { useCli } from '../chat/cli/use-cli';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
 
@@ -98,6 +99,8 @@ function AgentControl({
   const platform = useAppPlatform();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
+  // The plugin of a CLI has its name.
+  const { cli } = useCli();
   const training = useFeedSelector(
     (state) => state.view?.training ?? null,
     null,
@@ -148,10 +151,10 @@ function AgentControl({
     }
     const refusal =
       control === RESTART && isApiRequestError(error)
-        ? restartRefusalKey(error.code)
+        ? restartRefusalKey(error)
         : null;
     if (refusal) {
-      toast.error(tAgents(refusal));
+      toast.error(tAgents(refusal, { plugin: cli }));
       return;
     }
     if (control !== null) toast.error(tAgents(`header.${control.name}Failed`));

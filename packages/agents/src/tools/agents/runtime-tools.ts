@@ -20,8 +20,10 @@ import {
   ACCESS_GATE,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
+  CLI_ACCESS,
   RECORD_LIBRARY,
 } from '../../agents.tokens';
+import type { CliAccess } from '../../cli/cli-access';
 import type { AgentsConfig } from '../../config';
 import { AgentsProviders } from '../../model/providers/provider-registry';
 import { History } from '../../session/history';
@@ -88,6 +90,7 @@ export class RuntimeTools {
     @Inject(TrainingsRepository) trainingRows: TrainingsRepository,
     @Inject(RuntimeModelCallsRepository)
     modelCalls: RuntimeModelCallsRepository,
+    @Inject(CLI_ACCESS) cliAccess: CliAccess,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     const { maxDepth } = config;
@@ -102,6 +105,7 @@ export class RuntimeTools {
         messageRows,
         history,
         files,
+        cliAccess,
         logger,
       }),
       createStartDeepAgentTool({
@@ -115,6 +119,7 @@ export class RuntimeTools {
       }),
       createMessageAgentTool({
         tasks,
+        cliAccess,
         revival: {
           access,
           history,

@@ -30,11 +30,13 @@ type CallRecord = Extract<
 >;
 
 /**
- * The kinds the user does not read as entries: call records, which `history` folds onto the call's state, and
- * platform messages, which only the model reads.
+ * The kinds the user does not read as entries: the records of a call after its opening, which `history` folds onto the
+ * call's state, a procedure's operations, and platform messages, which only the model reads.
  */
 const HIDDEN_KINDS = [
-  ...CALL_RECORD_KINDS.filter((kind) => kind !== 'tool_result'),
+  ...CALL_RECORD_KINDS.filter(
+    (kind) => kind !== 'tool_result' && kind !== 'action_call',
+  ),
   'platform_message',
 ] as const;
 

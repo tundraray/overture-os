@@ -47,6 +47,7 @@ function PreviewScreen({ program }: { program: string }) {
     () => ({
       client: null,
       log,
+      plugin: null,
       program: parsed,
       send: null,
       fix: null,

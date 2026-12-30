@@ -13,6 +13,7 @@ function agent(fields: Partial<AgentContent> = {}): RecordBody {
   return {
     kind: 'agent',
     content: {
+      executor: 'model',
       prompt: 'Review the payments',
       servers: ['sentry'],
       model: ANYA_MODEL,

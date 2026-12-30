@@ -2,7 +2,7 @@ import type { SettingsRepository } from '@overture-os/db';
 import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import type { HistoryEntry } from '../../session/history-entries';
+import type { AnswerCall, HistoryEntry } from '../../session/history-entries';
 import type { History } from '../../session/history';
 import { descendantOf } from '../../session/task-tree';
 import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
@@ -14,6 +14,14 @@ export const READ_AGENT_HISTORY_TOOL = 'read_agent_history';
 /** The header line of an entry: its number, its kind and what the kind puts there. */
 function header(entry: HistoryEntry, details: readonly string[] = []): string {
   return `[#${entry.seq} ${[entry.kind, ...details].join(' ')}]`;
+}
+
+function callLine(call: AnswerCall): string {
+  return (
+    `call ${call.callId}: ${call.tool}` +
+    (call.server === null ? '' : ` (server ${call.server})`) +
+    ` ${JSON.stringify(call.args ?? null)}`
+  );
 }
 
 /**
@@ -35,15 +43,17 @@ function entryLines(entry: HistoryEntry): string[] | null {
     }
     case 'model_answer':
       return [
-        header(entry),
-        ...(entry.content.text === '' ? [] : [entry.content.text]),
-        ...entry.content.toolCalls.map(
-          (call) =>
-            `call ${call.callId}: ${call.tool}` +
-            (call.server === null ? '' : ` (server ${call.server})`) +
-            ` ${JSON.stringify(call.args ?? null)}`,
+        header(
+          entry,
+          entry.content.parentCallId === undefined
+            ? []
+            : [`parent=${entry.content.parentCallId}`],
         ),
+        ...(entry.content.text === '' ? [] : [entry.content.text]),
+        ...entry.content.toolCalls.map(callLine),
       ];
+    case 'action_call':
+      return [header(entry), callLine(entry.content.call)];
     case 'procedure_operation': {
       const { procedureCallId, operationId, call } = entry.content;
       return [

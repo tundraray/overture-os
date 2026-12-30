@@ -1,9 +1,12 @@
 import {
   BUILTIN_ROLE_KEY,
   EVERYONE_ROLE_KEY,
+  PluginKeySchema,
   seededBuiltinKey,
   trainerRunOf,
+  type RecordSummary,
 } from '@overture-os/contracts';
+import { cliExecutorOfRecord } from '@overture-os/client';
 import { createTranslator } from 'use-intl';
 import { startOf } from './start-of';
 import type { uiMessages } from './translations';
@@ -14,6 +17,14 @@ import { enCommon, ruCommon } from './translations';
 const BUILTIN_NAMES: Record<Locale, Messages['common']['builtinNames']> = {
   en: enCommon.builtinNames,
   ru: ruCommon.builtinNames,
+};
+
+const BUILTIN_DESCRIPTIONS: Record<
+  Locale,
+  Messages['common']['builtinDescriptions']
+> = {
+  en: enCommon.builtinDescriptions,
+  ru: ruCommon.builtinDescriptions,
 };
 
 const runNamesIn = (
@@ -33,12 +44,15 @@ const TRAINER_RUN_NAMES = {
 
 /**
  * A built-in name in the page's language (design-web.md, KD-6; UXRD MC-7): a built-in record or role still
- * under its seeded name shows the catalogue's name in `locale`; a name an administrator gave shows as it is.
+ * under its seeded name shows the catalogue's name in `locale`; a name an administrator gave shows as it is. Nobody
+ * renames a plugin shipped with the product, so it always shows the catalogue's name.
  */
 function seededNameIn(
   named: { builtinKey: string | null; name: string },
   locale: Locale,
 ): string {
+  const plugin = PluginKeySchema.safeParse(named.builtinKey);
+  if (plugin.success) return BUILTIN_NAMES[locale][plugin.data];
   const key = seededBuiltinKey(named);
   return key === null ? named.name : BUILTIN_NAMES[locale][key];
 }
@@ -59,6 +73,22 @@ export function builtinName(
   if (prefix !== null && named.name.startsWith(prefix))
     return named.name.slice(prefix.length);
   return seededNameIn(named, locale);
+}
+
+/**
+ * The description of a record in the page's language: a plugin shipped with the product and the agent of a CLI's
+ * plugin are described by the catalogue; any other record by its stored text.
+ */
+export function builtinDescription(
+  record: Pick<RecordSummary, 'kind' | 'builtinKey' | 'plugin' | 'description'>,
+  locale: Locale,
+): string {
+  const plugin = PluginKeySchema.safeParse(
+    cliExecutorOfRecord(record) ?? record.builtinKey,
+  );
+  return plugin.success
+    ? BUILTIN_DESCRIPTIONS[locale][plugin.data]
+    : record.description;
 }
 
 /** The longest agent's name: an unnamed agent is described by its whole task, and its name is that text's start. */

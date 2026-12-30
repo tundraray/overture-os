@@ -2,7 +2,13 @@ import { ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
 import { McpConnectTargetSchema } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
-import { ProjectPreferencesSchema } from '@overture-os/contracts';
+import {
+  CliExecutorSchema,
+  FileSummarySchema,
+  PlaceFolderSchema,
+  PlaceIdSchema,
+  ProjectPreferencesSchema,
+} from '@overture-os/contracts';
 import {
   AttentionSchema,
   NotificationSchema,
@@ -100,10 +106,21 @@ export function registerBridge(
   handle('setAttention', z.tuple([AttentionSchema]), actions.setAttention);
   const project = z.tuple([z.uuid()]);
   handle('readProject', project, actions.readProject);
+  handle('chooseFolder', empty, actions.chooseFolder);
   handle('chooseProjectFolder', project, actions.chooseProjectFolder);
+  handle('chooseProjectFile', project, actions.chooseProjectFile);
   handle(
     'saveProjectSidebar',
     z.tuple([z.uuid(), ProjectPreferencesSchema]),
     actions.saveProjectSidebar,
   );
+  const executor = z.tuple([CliExecutorSchema]);
+  handle('cliState', executor, actions.cliState);
+  handle('checkCli', executor, actions.checkCli);
+  handle(
+    'preparePlace',
+    z.tuple([PlaceIdSchema, PlaceFolderSchema, z.array(FileSummarySchema)]),
+    actions.preparePlace,
+  );
+  handle('placeOf', z.tuple([PlaceIdSchema]), actions.placeOf);
 }

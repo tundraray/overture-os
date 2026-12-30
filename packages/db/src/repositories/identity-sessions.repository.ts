@@ -1,4 +1,4 @@
-import type { SessionSource, SettingsKey } from '@overture-os/contracts';
+import type { SettingsKey } from '@overture-os/contracts';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identitySessions, identityUsers, settings } from '../schema';
@@ -8,6 +8,11 @@ import {
   TRAIN_ANY,
   TRAIN_OWN,
 } from './identity-columns';
+
+/** Who opened a session: the web, or an installation of the desktop app. */
+export type SessionOrigin =
+  | { readonly source: 'web'; readonly installationId: null }
+  | { readonly source: 'desktop'; readonly installationId: string };
 
 /** The settings key the session check reads its limits from. */
 const SIGN_IN_SETTINGS: SettingsKey = 'sign_in_settings';
@@ -40,11 +45,11 @@ export class IdentitySessionsRepository {
   async insert(
     userId: string,
     tokenHash: string,
-    source: SessionSource,
+    { source, installationId }: SessionOrigin,
   ): Promise<string> {
     const [row] = await this.db.client
       .insert(identitySessions)
-      .values({ tokenHash, userId, source })
+      .values({ tokenHash, userId, source, installationId })
       .returning({ id: identitySessions.id });
     if (row === undefined)
       throw new Error('identity_sessions insert returned no row');
@@ -83,6 +88,7 @@ export class IdentitySessionsRepository {
       .select({
         sessionId: identitySessions.id,
         source: identitySessions.source,
+        installationId: identitySessions.installationId,
         createdAt: identitySessions.createdAt,
         lastSeenAt: identitySessions.lastSeenAt,
         endedReason: identitySessions.endedReason,

@@ -27,12 +27,21 @@ import {
   COMPOSER_LIST_CLASS,
   COMPOSER_OPTION_CLASS,
 } from '../../../composer-triggers';
+import { useCompactCommand } from '../../../history-mark';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { useAgentCommands, useChatRecords } from './composer-actions';
+import {
+  seedOfRow,
+  useAgentCommands,
+  useChatRecords,
+} from './composer-actions';
 import { useReadErrors } from '../../../read-errors';
 
-export function useAgentMention(target: SeedTarget): AgentMention {
+/** `cli` — the message goes to a CLI: `@` is plain text there, and `/` offers only what Overture does itself. */
+export function useAgentMention(
+  target: SeedTarget,
+  cli: boolean,
+): AgentMention {
   const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
   const { apiClient, composerSeed, announcer } = useShellServices();
@@ -41,12 +50,19 @@ export function useAgentMention(target: SeedTarget): AgentMention {
     (s) => s.view?.kind === 'thread' && s.view.chat.compactable,
     false,
   );
+  const compactName = useCompactCommand().name;
+  // Any other text after `/` is the program's own command.
+  const cliCommand =
+    compactable &&
+    /^\/\S*$/.test(text) &&
+    compactName.toLocaleLowerCase().includes(text.slice(1).toLocaleLowerCase());
   const triggers = useComposerTriggers({
-    enabled: true,
+    enabled: !cli || cliCommand,
     text,
     threadId: isNewChatTarget(target) ? undefined : target,
     ...useChatRecords(),
     agentCommands: useAgentCommands(target),
+    compactOnly: cli,
     mentionOptions: apiClient.mentionOptions,
     errors: useReadErrors(),
     compact:
@@ -57,7 +73,7 @@ export function useAgentMention(target: SeedTarget): AgentMention {
         : undefined,
     prepend: (prefix) =>
       aui.composer.setText(prefix + aui.composer.getState().text),
-    chooseRecord: (record) => composerSeed.put(target, { record }),
+    chooseRecord: (row) => composerSeed.put(target, seedOfRow(row, target)),
     addPill: (pill) => {
       composerSeed.addPills(target, [pill]);
       announcer
@@ -68,16 +84,27 @@ export function useAgentMention(target: SeedTarget): AgentMention {
   return {
     fieldProps: triggers.fieldProps,
     onKeyDown: (event) => {
-      if (triggers.active && event.key === 'Escape') triggers.dismiss();
+      if (triggers.active === null) return;
+      if (event.key === 'Escape') triggers.dismiss();
+      if (
+        (event.key === 'Enter' || event.key === 'Tab') &&
+        activeOption(event.currentTarget)?.ariaDisabled === 'true'
+      )
+        event.preventDefault();
     },
     lists: (
       <>
-        <TriggerList {...triggers.slash} />
-        <TriggerList {...triggers.atSign} />
+        {(!cli || cliCommand) && <TriggerList {...triggers.slash} />}
+        {!cli && <TriggerList {...triggers.atSign} />}
       </>
     ),
   };
 }
+
+/** The row the open list marks active for its field. */
+const activeOption = (field: HTMLElement): HTMLElement | null =>
+  document.getElementById(field.getAttribute('aria-activedescendant') ?? '');
+
 const NO_CATEGORIES: readonly TriggerCategory[] = [];
 const NO_ITEMS: readonly TriggerItem[] = [];
 
@@ -208,6 +235,10 @@ function Option({
       render={<OptionButton />}
       aria-label={row.label}
       aria-describedby={row.label === undefined ? undefined : hintId}
+      aria-disabled={row.disabled === true ? true : undefined}
+      onClick={(event) => {
+        if (row.disabled === true) event.preventDefault();
+      }}
       // The field keeps focus: a press must not blur it before the choice.
       onMouseDown={(event) => event.preventDefault()}
       className={COMPOSER_OPTION_CLASS}

@@ -209,6 +209,7 @@ export function testRecord(
     ...(id === undefined ? {} : { id }),
     ...(viewers === undefined ? {} : { viewers }),
     content: {
+      executor: 'model',
       prompt: 'You are a test agent.',
       servers: [],
       model: TEST_MODEL_DEFAULT,
@@ -503,16 +504,29 @@ export interface HarnessAgents {
   readonly providers: AgentsProviders;
 }
 
+type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
+  Request,
+  'installationId'
+> &
+  Partial<Pick<Request, 'installationId'>>;
+
 /** The agent operations the tests call, over the four operation services. */
-export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
-  Pick<
-    ControlOperations,
-    'send' | 'interrupt' | 'stop' | 'compact' | 'resolveConfirmation'
-  > &
+export type HarnessSessions = Pick<StartOperations, 'restart'> &
+  Pick<ControlOperations, 'interrupt' | 'stop' | 'compact'> &
   Pick<
     ViewOperations,
     'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
   > & {
+    /** The tests write from the web unless a request names a computer. */
+    readonly start: (
+      request: FromWeb<Parameters<StartOperations['start']>[0]>,
+    ) => ReturnType<StartOperations['start']>;
+    readonly send: (
+      request: FromWeb<Parameters<ControlOperations['send']>[0]>,
+    ) => ReturnType<ControlOperations['send']>;
+    readonly resolveConfirmation: (
+      request: FromWeb<Parameters<ControlOperations['resolveConfirmation']>[0]>,
+    ) => ReturnType<ControlOperations['resolveConfirmation']>;
     readonly confirmations: (
       rootId: string,
       ownerId: string,
@@ -723,19 +737,27 @@ export async function createAgentsHarness(
   const views = app.get(ViewOperations);
   const conversations = app.get(ConversationsRepository);
   const sessions: HarnessSessions = {
-    start: (request) => starts.start(request),
+    start: (request) => starts.start({ installationId: null, ...request }),
     restart: (request) => starts.restart(request),
-    send: (request) => control.send(request),
+    send: (request) => control.send({ installationId: null, ...request }),
     interrupt: (request) => control.interrupt(request),
     stop: (request) => control.stop(request),
     compact: (request) => control.compact(request),
-    resolveConfirmation: (request) => control.resolveConfirmation(request),
+    resolveConfirmation: (request) =>
+      control.resolveConfirmation({ installationId: null, ...request }),
     version: (agentId, ownerId) => views.version(agentId, ownerId),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
     history: (request) => views.history(request),
     confirmations: async (rootId, ownerId) =>
-      (await views.historyTree(rootId, rootId, ownerId)).confirmations,
+      (
+        await views.historyTree({
+          agentId: rootId,
+          rootId,
+          ownerId,
+          installationId: null,
+        })
+      ).confirmations,
     taskList: (agentId, ownerId) => views.taskList(agentId, ownerId),
     run: (agentId, ownerId) => views.run(agentId, ownerId),
     roots: ({ ownerId }) => conversations.roots(ownerId),
@@ -906,6 +928,8 @@ export function historyLines(entries: readonly AgentHistoryEntry[]): string[] {
         );
         return `model_answer: ${entry.content.text} [${tools.join(', ')}]`;
       }
+      case 'action_call':
+        return `action_call: ${entry.content.call.tool}`;
       case 'tool_result': {
         const { tool, outcome, refusalReason } = entry.content;
         return `tool_result: ${tool} ${outcome}${refusalReason === null ? '' : ` ${refusalReason}`}`;

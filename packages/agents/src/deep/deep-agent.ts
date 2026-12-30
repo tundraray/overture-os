@@ -266,7 +266,7 @@ export class DeepAgent extends BaseAgent {
     return {
       outcome: 'continue',
       commit: async () => {
-        const closed = await this.callRecords.close(ctx.taskId, active, {
+        const closed = await this.callRecords.close(this.caller, active, {
           outcome: result.kind === 'completed' ? 'success' : 'tool_error',
           resultText: text,
         });
@@ -330,7 +330,7 @@ export class DeepAgent extends BaseAgent {
               result.stored?.value ?? result.ending.resultText,
             )
           : undefined;
-      return this.delegations.close(ctx.taskId, {
+      return this.delegations.close(this.caller, {
         ...result,
         stored: procedureStoredResult(procedureValue, result.stored) ?? null,
         ending: {

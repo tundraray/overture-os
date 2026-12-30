@@ -669,6 +669,10 @@
     "openCard": "Открыть карточку"
   },
   "pluginPage": {
+    "shippedNote": "Этот плагин поставляется с Overture. Действия работают с вашими правами.",
+    "actions": "Действия",
+    "changes": "меняет",
+    "actionsFailed": "Не удалось загрузить действия.",
     "active": "Активна версия {version} · {date}",
     "drafts": "{count, plural, =0 {Невыпущенных правок нет} other {Невыпущенные правки: #}}",
     "release": "Выпустить версию {version}",

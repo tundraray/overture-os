@@ -5,7 +5,8 @@ import {
   LanguageSchema,
 } from '@overture-os/contracts';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { formatModel } from '@overture-os/client';
+import { cliExecutorOfModel, formatModel } from '@overture-os/client';
+import { CliName } from './cli-name';
 import { builtinName, agentDescription } from './builtin-name';
 import type { OpenAgent } from './subagent-row';
 import { formatListTime } from './formats';
@@ -26,7 +27,9 @@ export function AgentMetaLine({
   const format = useFormatter();
   const locale = LanguageSchema.parse(useLocale());
   const t = useTranslations('agents.meta');
-  const model = formatModel(agent.model);
+  const cli = cliExecutorOfModel(agent.model);
+  const model =
+    cli === null ? formatModel(agent.model) : <CliName executor={cli} />;
   const parent =
     agent.parentDescription !== undefined && agent.parentId !== null
       ? {

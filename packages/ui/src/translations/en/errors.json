@@ -142,6 +142,11 @@
     "memory_changed": "The record was already changed — the agent got its new text",
     "tool_disabled": "The tool is switched off by the administrator"
   },
+  "actionUnavailable": {
+    "desktop_required": "Available in Desktop",
+    "other_desktop": "Available on the computer where the work started",
+    "plugin_off": "The plugin “{plugin}” is off"
+  },
   "refusalWithModel": {
     "model_not_allowed": "Model not allowed: {model}",
     "model_not_connected": "Model not connected: {model}"
@@ -198,7 +203,20 @@
     "model_not_connected": "model not connected",
     "no_models_allowed": "no models allowed",
     "model_disabled": "model is off",
-    "tools_not_supported": "model can't call tools"
+    "tools_not_supported": "model can't call tools",
+    "cli_sign_in": "sign-in to the CLI expired",
+    "cli_limit": "CLI subscription limit reached",
+    "cli_overloaded": "the CLI's provider is overloaded",
+    "cli_billing": "the CLI's provider rejected the payment",
+    "cli_outdated": "unsupported CLI version",
+    "cli_hook_blocked": "your CLI hook blocked the message",
+    "cli_session_missing": "the CLI session is unavailable",
+    "cli_failed": "the CLI stopped with an error",
+    "program_missing": "program not found on the computer",
+    "folder_unavailable": "the folder is unavailable",
+    "folder_not_chosen": "no folder chosen",
+    "desktop_offline": "the computer lost its connection",
+    "desktop_outdated": "Desktop needs an update"
   },
   "providerReason": {
     "named": {
@@ -337,5 +355,26 @@
     "refused": "Couldn't choose: {reason}",
     "failed": "Couldn't save your choice. Try again.",
     "firstMessage": "Message not sent: {reason}. Choose another model or level."
+  },
+  "cliFailure": {
+    "cli_sign_in": "Your {cli} sign-in has expired. Run <command></command> in the terminal and send the message again.",
+    "cli_limit": "Your {cli} subscription limit is reached.",
+    "limitReset": "It resets {time}.",
+    "cli_overloaded": "The {cli} provider is overloaded. Send the message later.",
+    "cli_billing": "The provider rejected the payment. Check billing in your {cli} account.",
+    "cli_outdated": "The plugin doesn't work with the installed version of {cli}. The version it needs is on the {cli} plugin's page.",
+    "cli_session_missing": "The {cli} session is unavailable and can't be continued.",
+    "archived": "It may be archived in {cli}.",
+    "cli_failed": "{cli} stopped with an error.",
+    "program_missing": "{cli} was not found on this computer. Install it by the guide and check again.",
+    "folder_unavailable": "The folder is unavailable.",
+    "folderAt": "The folder is unavailable: {path}",
+    "folderStep": "Put it back or start a new chat in another folder.",
+    "folder_not_chosen": "Choose the folder {cli} will work in",
+    "desktop_offline": "The computer lost its connection. Send the message again when Desktop is online.",
+    "desktop_outdated": "Update Desktop and send the message again.",
+    "guide": "{cli} guide",
+    "details": "Details",
+    "newChat": "New chat"
   }
 }

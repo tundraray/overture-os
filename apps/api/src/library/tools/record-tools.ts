@@ -7,6 +7,7 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  AgentBodyContentSchema,
   AgentContentSchema,
   CREATE_RECORD_TOOL,
   CreateRecordBodySchema,
@@ -51,7 +52,7 @@ const RecordIdSchema = z
  * The agent's content without the skills: only a person sets them (agent-guidance KD-5); the library keeps the
  * stored ones.
  */
-const AgentToolContentSchema = AgentContentSchema.omit({ skills: true });
+const AgentToolContentSchema = AgentBodyContentSchema.omit({ skills: true });
 
 /** The deep agent's content without the self-learning flag, scripts, procedures and skills; the library keeps them. */
 const {

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { ConversationTraining } from '@overture-os/contracts';
+import { useCliClosed } from '../cli/cli-closed';
 import { useFeedSelector } from '../feed/feed-context';
 
 /**
@@ -62,12 +63,17 @@ export const isTrainerConversation = (
   training: NonNullable<ConversationTraining>,
 ): boolean => training.isRoot && !training.testRun;
 
-/** The feed takes the user's messages: not a deleted conversation and, in a training, only its open trainer's. */
+/**
+ * The feed takes the user's messages: not a deleted conversation, not a CLI's away from its computer and, in a training,
+ * only its open trainer's.
+ */
 export function useTakesMessages(): boolean {
   const { DeletedNotice } = useContext(ThreadComponentsContext);
   const training = useThreadTraining();
+  const cliClosed = useCliClosed();
   return (
     !DeletedNotice &&
+    cliClosed === null &&
     (training === null ||
       (isTrainerConversation(training) && training.closedReason === null))
   );

@@ -1,13 +1,13 @@
 import { HistoryEventSchema } from '@overture-os/contracts';
 
-import {
-  previewCharsOf,
-  resultText,
-  withoutProcedureOperations,
-} from '../../model/provider-messages';
+import { previewCharsOf, resultText } from '../../model/provider-messages';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
-import type { HistoryEntry, RequestStart } from '../../session/history-entries';
+import {
+  type HistoryEntry,
+  type RequestStart,
+  withoutInnerCalls,
+} from '../../session/history-entries';
 import { startText } from './request-start';
 
 /** The compaction threshold, in tenths of the model's context window (context-window KD-3): 90%. */
@@ -135,7 +135,7 @@ export function requestEstimate(input: {
   readonly outputRoom: number;
 }): number {
   const { lastInputTokens, start, outputRoom } = input;
-  const entries = withoutProcedureOperations(input.entries);
+  const entries = withoutInnerCalls(input.entries);
   const since =
     lastInputTokens === null
       ? 0

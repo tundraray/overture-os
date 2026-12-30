@@ -17,7 +17,11 @@ import { descriptionLine } from '../start/chat-listing';
 import type { CallState } from '../session/call-state';
 import type { HistoryEntry } from '../session/history-entries';
 import type { RunStart } from '../start/run-definition';
-import type { CallEnding, CallRecords } from '../session/call-records';
+import type {
+  CallEnding,
+  CallingAgent,
+  CallRecords,
+} from '../session/call-records';
 import type { History } from '../session/history';
 import { AnswerFieldSchema, type Sessions } from '../session/sessions';
 import {
@@ -231,7 +235,7 @@ export interface Delegations {
   ): Promise<DelegationClosing[]>;
   /** In the step's commit: the call's `tool_result` and its stored result. */
   close(
-    agentId: string,
+    agent: CallingAgent,
     closing: DelegationClosing,
   ): Promise<HistoryEntry | undefined>;
 }
@@ -492,11 +496,11 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
       });
     },
 
-    async close(agentId, { call, ending, stored }) {
-      const closed = await callRecords.close(agentId, call, ending);
+    async close(agent, { call, ending, stored }) {
+      const closed = await callRecords.close(agent, call, ending);
       if (closed === undefined) return undefined;
       if (stored !== null)
-        await callRecords.storeResult(agentId, call.callId, stored);
+        await callRecords.storeResult(agent.agentId, call.callId, stored);
       return closed;
     },
   };

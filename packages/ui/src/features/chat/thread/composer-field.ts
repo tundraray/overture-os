@@ -5,6 +5,8 @@ import {
   afterText,
   beforeText,
   holdsText,
+  isNewChatTarget,
+  NEW_THREAD_TARGET,
   type ComposerFile,
   type SeedTarget,
   type SendFailure,
@@ -13,10 +15,12 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createElement, useEffect, useRef, type ReactNode } from 'react';
 import { useBesideTab } from '../../../lib/shell/beside-tab';
 import { mainItemOf, selectMainItem } from '../../../lib/shell/main-thread';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { isFolderError, PlaceError } from '../cli/cli-place';
+import { PlaceFailure } from '../cli/place-failure';
 import { useFeedSelector } from '../feed/feed-context';
 import { describeLibraryError } from '../../library/library-errors';
 
@@ -75,6 +79,15 @@ export const useSendFailure = (
   }, [aui, composerSeed, failure, opening, target]);
 
   if (failure === null || failure.uploadFailed) return null;
+  if (failure.cause instanceof PlaceError) {
+    // The row of the folder under this field shows it itself.
+    if (target === NEW_THREAD_TARGET && isFolderError(failure.cause))
+      return null;
+    return createElement(PlaceFailure, {
+      error: failure.cause,
+      started: target === undefined || !isNewChatTarget(target),
+    });
+  }
   // UXRD MC-27 when the library has no text for the cause.
   return (
     describeLibraryError(t, failure.cause, failure.context)?.text ??

@@ -7,9 +7,11 @@ import {
   type HistoryEntryKind,
   type HistoryEvent,
   HistoryEventSchema,
+  RefusalDetailSchema,
   RunInterruptionSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
+  ToolInterruptionSchema,
   ToolRefusalReasonSchema,
 } from '../agents/agents';
 import {
@@ -25,6 +27,13 @@ import {
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
 import { AppRefSchema } from './apps';
+import {
+  CliChoiceSchema,
+  CliFailureDetailShape,
+  CliPermissionSchema,
+  CliPlanSchema,
+  CliViewSchema,
+} from './cli';
 import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
 import {
   ApiErrorSchema,
@@ -78,6 +87,10 @@ export const AGENTS_CONNECT_CONFIRMATION = 'agents.connect';
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
 /** Decision kind of a `propose_steps` card: the user approves the order of steps (turn-context KD-4). */
 export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
+/** Decision kind of a CLI's request to do something on the user's computer. */
+export const AGENTS_CLI_PERMISSION_CONFIRMATION = 'agents.cli_permission';
+/** Decision kind of a CLI's plan. */
+export const AGENTS_CLI_PLAN_CONFIRMATION = 'agents.cli_plan';
 
 /** Bounds of an order of steps (turn-context design-server.md, «Карточка `agents.action_plan`»). */
 export const ACTION_PLAN_STEPS_MIN = 1;
@@ -348,26 +361,45 @@ export function toToolChoice(tool: MessageTool): ToolChoice {
 // ---------------------------------------------------------------------------------------------------
 // Requests
 
+/** A message's text may be empty only with files (conversation-files DC-3). */
+const hasTextOrFiles = (body: {
+  text: string;
+  files?: readonly string[] | undefined;
+}): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
+const NEEDS_TEXT_OR_FILES = {
+  message: 'A message needs text or files',
+  path: ['text'],
+};
+
 /**
- * Body of POST /agents/:agentId/messages. `sendKey` is the send's key (runtime-fixes design-send.md, KD-5): one
- * key is one send of the user, a repeat of it creates nothing.
+ * The fields of every send. `sendKey` is the send's key (runtime-fixes design-send.md, KD-5): one key is one send of
+ * the user, a repeat of it creates nothing. `files` — the sender's uploaded files in the order of their tiles
+ * (conversation-files KD-1); `text` may be empty only with files (DC-3).
  */
-export const SendMessageRequestSchema = z.object({
-  text: ChatTextSchema,
+const sendFields = {
+  text: MessageTextSchema,
   sendKey: z.uuid(),
-});
+  files: z.array(z.uuid()).optional(),
+  /** What answers from the next turn on; only for a conversation with a CLI. */
+  cli: CliChoiceSchema.optional(),
+};
+
+/** Body of POST /agents/:agentId/messages; `files` and `cli` — only for an agent of a CLI. */
+export const SendMessageRequestSchema = z
+  .object(sendFields)
+  .refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 
 /**
  * Body of POST /threads/:threadId/messages: a send with the conversation's model and reasoning level (turn-context
  * KD-2). Taken only by the first message: without `model` the start chooses the model as before, `reasoning` is
  * `off` by default and needs `model`. A running conversation refuses both (400 VALIDATION_FAILED): its choice is
- * saved by PUT /threads/:threadId/model. `files` — the sender's uploaded files in the order of their tiles
- * (conversation-files KD-1); `text` may be empty only with files (DC-3).
+ * saved by PUT /threads/:threadId/model.
  */
-const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
-  text: MessageTextSchema,
-  files: z.array(z.uuid()).optional(),
+const ThreadMessageBodySchema = z.object({
+  ...sendFields,
+  /** The record of the CLI's agent the first message starts the conversation with. */
+  agentId: IdSchema.optional(),
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
   /** What the user chose in the composer; absent or empty — nothing. */
@@ -379,16 +411,6 @@ const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
   /** The project the first message starts the conversation in; a conversation never changes its project. */
   projectId: z.uuid().optional(),
 });
-
-/** A message's text may be empty only with files (conversation-files DC-3). */
-const hasTextOrFiles = (body: {
-  text: string;
-  files?: readonly string[] | undefined;
-}): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
-const NEEDS_TEXT_OR_FILES = {
-  message: 'A message needs text or files',
-  path: ['text'],
-};
 
 export const SendThreadMessageRequestSchema = ThreadMessageBodySchema.refine(
   (body) => body.reasoning === undefined || body.model !== undefined,
@@ -459,8 +481,8 @@ export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 export const ForkRequestSchema = z
   .object({
     throughSeq: z.number().int().min(1).optional(),
-    edit: SendMessageRequestSchema.omit({ sendKey: true })
-      .extend({
+    edit: z
+      .object({
         text: MessageTextSchema,
         seq: z.number().int().min(1),
         tools: ToolChoicesSchema.optional(),
@@ -498,7 +520,8 @@ export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
  * `answers` — the user's answers to an `agents.question` card, by the id of a step or a field; without them nothing
  * is answered (chat-forms KD-2). `token` — the user's own token on an `agents.connect` card of a `token`
  * server (personal-token KD-3): it goes to his account, never into the card's resolution. `comment` — what the user
- * says with a refusal; the agent reads it.
+ * says with a refusal; the agent reads it. `forSession` («allow until the reply ends») — only with `approve: true` on
+ * an `agents.cli_permission` card whose program offers it.
  */
 export const DecisionRequestSchema = z
   .object({
@@ -508,6 +531,7 @@ export const DecisionRequestSchema = z
     answers: FormAnswersSchema.optional(),
     token: McpTokenSchema.optional(),
     comment: ChatTextSchema.optional(),
+    forSession: z.literal(true).optional(),
   })
   .refine((body) => body.approve || body.allowInConversation === undefined, {
     message: 'allowInConversation needs approve: true',
@@ -516,6 +540,10 @@ export const DecisionRequestSchema = z
   .refine((body) => !body.approve || body.comment === undefined, {
     message: 'comment needs approve: false',
     path: ['comment'],
+  })
+  .refine((body) => body.approve || body.forSession === undefined, {
+    message: 'forSession needs approve: true',
+    path: ['forSession'],
   });
 export type DecisionRequest = z.infer<typeof DecisionRequestSchema>;
 
@@ -661,12 +689,26 @@ function entry<K extends string, C extends z.ZodType>(kind: K, content: C) {
 }
 
 /**
+ * The plugin and the title of the action a call names, written into the call when it is opened: the call reads the same
+ * after the plugin is gone.
+ */
+export const CalledActionSchema = z.object({
+  plugin: z.object({ key: z.string().min(1), name: z.string().min(1) }),
+  title: z.string().min(1),
+  /** What the call is about, for its row: a file, a command. */
+  subject: z.string().min(1).optional(),
+});
+export type CalledAction = z.infer<typeof CalledActionSchema>;
+
+/**
  * How a tool call reads for the user: the tool's human title and the labels of its arguments by
- * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown.
+ * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown. `action` — on a
+ * call of a plugin's action only.
  */
 const ToolDisplayShape = {
   toolTitle: z.string().min(1).optional(),
   argLabels: z.record(z.string(), z.string()).optional(),
+  action: CalledActionSchema.optional(),
 };
 
 /** The public progress of a procedure, derived from its version and committed calls. */
@@ -710,7 +752,7 @@ export const ProcedureCallViewSchema = z
   );
 export type ProcedureCallView = z.infer<typeof ProcedureCallViewSchema>;
 
-/** A tool call of a model answer; an open call carries its state. */
+/** A tool call of a model answer or of an `action_call`; an open call carries its state. */
 export const AnswerToolCallSchema = z.object({
   callId: z.string().min(1),
   tool: z.string().min(1),
@@ -751,6 +793,46 @@ export const ToolSourceSchema = z.object({
   url: z.string(),
 });
 export type ToolSource = z.infer<typeof ToolSourceSchema>;
+
+/** The end of a tool call: its outcome and what it returned. */
+export const ToolResultEntrySchema = entry(
+  'tool_result',
+  z.object({
+    callId: z.string(),
+    tool: z.string(),
+    server: z.string().nullable(),
+    args: z.unknown(),
+    outcome: ToolOutcomeSchema,
+    refusalReason: ToolRefusalReasonSchema.nullable(),
+    /** What the refusal's text names; `null` when it names nothing. */
+    refusalDetail: RefusalDetailSchema.nullable(),
+    text: z.string().nullable(),
+    /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
+    output: z.string().nullable().optional(),
+    /**
+     * Why a started code run, a program on the user's computer or a background command of a CLI was cut off:
+     * `timed_out` stands with `tool_error`, the others with `interrupted`; absent for every other call.
+     */
+    interruption: ToolInterruptionSchema.optional(),
+    /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
+    cut: z.literal(true).optional(),
+    /** The code a CLI's command ended with; absent when it named none and for every other call. */
+    exitCode: z.number().int().optional(),
+    /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
+    recorded: z.array(z.string()).optional(),
+    startedAt: z.iso.datetime().nullable(),
+    finishedAt: z.iso.datetime().nullable(),
+    /** The file a `save_file` call saved; `null` for every other call. */
+    file: FileSummarySchema.nullable(),
+    /** The `ui://` widget the listing of the called MCP tool named; absent for every other call. */
+    resourceUri: z.string().optional(),
+    /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
+    app: AppRefSchema.optional(),
+    /** The call's sources by ascending number; empty without any. */
+    sources: z.array(ToolSourceSchema),
+  }),
+);
+export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
 
 /**
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
@@ -809,38 +891,12 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       reasoning: z.string().nullable(),
       /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
       firstTokenAt: z.iso.datetime().nullable(),
+      /** The `cli_agent` call whose sub-agent answered: the answer stands inside it and is not the conversation's. */
+      parentCallId: z.string().min(1).optional(),
     }),
   ),
-  entry(
-    'tool_result',
-    z.object({
-      callId: z.string(),
-      tool: z.string(),
-      server: z.string().nullable(),
-      args: z.unknown(),
-      outcome: ToolOutcomeSchema,
-      refusalReason: ToolRefusalReasonSchema.nullable(),
-      /** The refused model of a refusal by model, otherwise `null`. */
-      refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
-      text: z.string().nullable(),
-      /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
-      output: z.string().nullable().optional(),
-      /** Why a started code run ended `interrupted`; absent for every other call. */
-      interruption: RunInterruptionSchema.optional(),
-      /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
-      recorded: z.array(z.string()).optional(),
-      startedAt: z.iso.datetime().nullable(),
-      finishedAt: z.iso.datetime().nullable(),
-      /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
-      file: FileSummarySchema.nullable(),
-      /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
-      resourceUri: z.string().optional(),
-      /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
-      app: AppRefSchema.optional(),
-      /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
-      sources: z.array(ToolSourceSchema),
-    }),
-  ),
+  entry('action_call', z.object({ call: AnswerToolCallSchema })),
+  ToolResultEntrySchema,
   entry(
     'notice',
     z.object({
@@ -860,7 +916,10 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     'event',
     z.object({
       event: HistoryEventSchema,
+      /** The failure's reason, or a `CliInterruption` of `interrupted`. */
       reason: z.string().nullable(),
+      /** Only on the `failed` of a CLI's turn. */
+      ...CliFailureDetailShape,
       /** The model of the failed call on `failed`; `null` on a runtime failure and every other event (turn-context KD-8). */
       model: z.string().nullable(),
       /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
@@ -888,7 +947,10 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 export type TurnEndInput =
   | {
       readonly kind: 'model_answer';
-      readonly content: { readonly toolCalls: readonly unknown[] };
+      readonly content: {
+        readonly toolCalls: readonly unknown[];
+        readonly parentCallId?: string;
+      };
     }
   | {
       readonly kind: 'event';
@@ -909,13 +971,16 @@ const TURN_END_EVENTS: readonly HistoryEvent[] = [
 ];
 
 /**
- * The entry ends an agent's turn (chat-elements KD-2): an answer without tool calls or an `interrupted`, `stopped` or
- * `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed both split
+ * The entry ends an agent's turn (chat-elements KD-2): an answer without tool calls, unless a CLI's sub-agent gave it, or
+ * an `interrupted`, `stopped` or `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed both split
  * history by it.
  */
 export function endsTurn(entry: TurnEndInput): boolean {
   if (entry.kind === 'model_answer')
-    return entry.content.toolCalls.length === 0;
+    return (
+      entry.content.toolCalls.length === 0 &&
+      entry.content.parentCallId === undefined
+    );
   if (entry.kind === 'event')
     return TURN_END_EVENTS.includes(entry.content.event);
   return false;
@@ -961,6 +1026,8 @@ export const ConfirmationKindSchema = z.enum([
   AGENTS_CONNECT_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   TRAINER_OFFER_CONFIRMATION,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 
@@ -1012,6 +1079,8 @@ const ConfirmationShape = {
   agentId: z.string().min(1),
   /** The tool call that asked: an `ask_user` row finds its decision by it (chat-forms, «Операции»). */
   callId: z.string().min(1),
+  /** The card is answered on another computer of the user, not by the client that reads it; absent otherwise. */
+  otherDesktop: z.literal(true).optional(),
   /** The agent's description. */
   description: z.string(),
   /** The record the asking agent started from; `null` for a conversation's root. */
@@ -1026,7 +1095,8 @@ const ConfirmationShape = {
   /**
    * Set when `resolved`: the decision and the arguments the call ran with; `allowInConversation` only when the
    * answer was «allow in this conversation»; `answers` only on an answered `agents.question` card, absent on a
-   * skipped one, and on an accepted `agents.elicitation` card; `comment` only on a refusal the user gave one with.
+   * skipped one, and on an accepted `agents.elicitation` card; `comment` only on a refusal the user gave one with;
+   * `forSession` only when the answer was «allow until the reply ends».
    */
   resolution: z
     .object({
@@ -1035,6 +1105,7 @@ const ConfirmationShape = {
       allowInConversation: z.literal(true).optional(),
       answers: FormAnswersSchema.optional(),
       comment: z.string().optional(),
+      forSession: z.literal(true).optional(),
     })
     .nullable(),
   createdAt: z.iso.datetime(),
@@ -1045,7 +1116,7 @@ const ConfirmationShape = {
 /**
  * A decision request in any status, by kind: an `agents.question` card holds its form; an `agents.elicitation`
  * card holds the form of the server's request, the server's name, its address from the registry and its message
- * whole (chat-forms KD-4).
+ * whole (chat-forms KD-4); a card of a CLI holds what the CLI asks.
  */
 export const ConfirmationSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -1053,6 +1124,8 @@ export const ConfirmationSchema = z.discriminatedUnion('kind', [
     kind: ConfirmationKindSchema.exclude([
       AGENTS_QUESTION_CONFIRMATION,
       AGENTS_ELICITATION_CONFIRMATION,
+      AGENTS_CLI_PERMISSION_CONFIRMATION,
+      AGENTS_CLI_PLAN_CONFIRMATION,
     ]),
   }),
   z.object({
@@ -1067,6 +1140,16 @@ export const ConfirmationSchema = z.discriminatedUnion('kind', [
     server: z.string(),
     serverUrl: z.string(),
     serverMessage: z.string(),
+  }),
+  z.object({
+    ...ConfirmationShape,
+    kind: z.literal(AGENTS_CLI_PERMISSION_CONFIRMATION),
+    content: CliPermissionSchema,
+  }),
+  z.object({
+    ...ConfirmationShape,
+    kind: z.literal(AGENTS_CLI_PLAN_CONFIRMATION),
+    content: CliPlanSchema,
   }),
 ]);
 export type Confirmation = z.infer<typeof ConfirmationSchema>;
@@ -1178,7 +1261,10 @@ export const ConversationViewSchema = z.object({
     failureReason: z.string().nullable(),
     /** The conversation's root: its id is the conversation's. */
     rootAgentId: z.string().min(1),
-    /** The model of the next turn: the saved choice, else the conversation's model (turn-context KD-2). */
+    /**
+     * The model of the next turn: the saved choice, else the conversation's model (turn-context KD-2); the executor's
+     * name in a conversation with a CLI.
+     */
     model: z.string().min(1),
     /** The reasoning level of the next turn, read like `model`. */
     reasoning: ReasoningLevelSchema,
@@ -1193,8 +1279,13 @@ export const ConversationViewSchema = z.object({
      * conversation's start or its last compaction (chat-elements KD-5).
      */
     contextTokens: z.number().int().nonnegative().nullable(),
-    /** The compaction threshold in tokens for the model of the next turn, `model` (context-window FR-02). */
-    compactionThreshold: z.number().int().positive(),
+    /**
+     * The compaction threshold in tokens for the model of the next turn, `model` (context-window FR-02); `null` in a
+     * conversation with a CLI, which keeps its context itself.
+     */
+    compactionThreshold: z.number().int().positive().nullable(),
+    /** `null` — a conversation with a model. */
+    cli: CliViewSchema.nullable(),
     /** The cost in dollars of every model call of the tasks under this root; `0` before any (chat-elements KD-5). */
     costUsd: z.number().nonnegative(),
   }),
@@ -1240,6 +1331,10 @@ export const AgentPageViewSchema = z.object({
   /** The agent's own background scripts, running and finished, by start time. */
   scripts: z.array(BackgroundScriptSchema),
   training: ConversationTrainingSchema,
+  /** `null` — an agent on a model. */
+  cli: CliViewSchema.nullable(),
+  /** The messages the user's stop took out of the queue of a CLI's agent; empty for an agent on a model. */
+  delayed: z.array(DelayedMessageSchema),
 });
 export type AgentPageView = z.infer<typeof AgentPageViewSchema>;
 

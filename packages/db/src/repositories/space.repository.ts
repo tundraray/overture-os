@@ -1,5 +1,6 @@
 import {
   CHAT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   type ItemAccessLevel,
   ItemLevelSchema,
   type SharedItemKind,
@@ -72,8 +73,8 @@ const milliseconds = (time: AnyPgColumn): SQL =>
 const openRoot = (ownerId: AnyPgColumn): SQL =>
   sql`case when ${runtimeTasks.deletedAt} is null and ${seesTree(runtimeTasks.rootId, ownerId)} then ${runtimeTasks.rootId} end`;
 
-/** The joined task belongs to a chat's tree and neither it nor a task above it is a trainer. */
-const inChat = sql`exists (select 1 from ${runtimeTasks} root_task where root_task.task_id = ${runtimeTasks.rootId} and root_task.type = ${CHAT_TASK_TYPE})
+/** The joined task belongs to the tree of a chat or of a conversation with a CLI and neither it nor a task above it is a trainer. */
+const inChat = sql`exists (select 1 from ${runtimeTasks} root_task where root_task.task_id = ${runtimeTasks.rootId} and root_task.type in (${CHAT_TASK_TYPE}, ${CLI_AGENT_TASK_TYPE}))
   and ${runtimeTasks.taskId} not in (select task_id from under_trainer)`;
 
 /** The joined task belongs to a conversation of the project. */

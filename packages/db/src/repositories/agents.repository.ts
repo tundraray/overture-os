@@ -32,13 +32,15 @@ export type AgentRow = typeof agents.$inferSelect;
  * An agent with a version: `versionId` and `version` are the version's id and number, `content` its
  * definition — the active version, or for a record of a plugin in the viewer's list the version the plugin's
  * active release names (plugins KD-3). `pluginName` — the name of the plugin the record belongs to, `null`
- * when it belongs to none. `kind` and `content` are read by the api, which owns their shape.
+ * when it belongs to none; `pluginKey` — that plugin's `builtin_key`, `null` unless it is a shipped plugin. `kind` and
+ * `content` are read by the api, which owns their shape.
  */
 export type AgentRecordRow = AgentRow & {
   readonly versionId: string;
   readonly version: number;
   readonly content: unknown;
   readonly pluginName: string | null;
+  readonly pluginKey: string | null;
 };
 
 /** A row of the viewer's list: `enabled` — on a plugin, whether the viewer turned it on; `null` on other kinds. */
@@ -216,8 +218,8 @@ function ownSource(db: Db, viewer: LibraryViewer): SQL {
 }
 
 /**
- * The third source (plugins KD-3): the records of a plugin that is not deleted, that the viewer owns or holds
- * and has turned on. The version join keeps only the records its release names, each in the named version;
+ * The third source: the records of a plugin that is not deleted, that the viewer owns or holds or that
+ * has no owner — a shipped one, open to everyone — and has turned on. The version join keeps only the records its release names, each in the named version;
  * the record's deletion mark does not count, except that a deleted record gives way to a record not deleted of
  * the same name the release also names.
  */
@@ -242,6 +244,7 @@ function pluginSource(db: Db, viewer: LibraryViewer): SQL {
       eq(plugin.kind, 'plugin'),
       isNull(plugin.deletedAt),
       or(
+        isNull(plugin.ownerId),
         eq(plugin.ownerId, viewer.id),
         holderExists(db, plugin.id, holdsViewer(db, viewer)),
       ),
@@ -271,24 +274,29 @@ function visibleTo(db: Db, viewer: LibraryViewer): SQL {
   return or(ownSource(db, viewer), pluginSource(db, viewer)) ?? sql`false`;
 }
 
+/** A record without an owner outside any plugin: a built-in record or a shipped plugin, not a record of one. */
+const systemRecord =
+  and(isNull(agents.ownerId), isNull(agents.pluginId)) ?? sql`false`;
+
 /** The panel condition (plugins KD-8): built-in records, plugins and the records of plugins not deleted; none deleted. */
 const inPanel =
   and(
     notDeleted,
     or(
-      isNull(agents.ownerId),
+      systemRecord,
       eq(agents.kind, 'plugin'),
       and(isNotNull(agents.pluginId), isNull(plugin.deletedAt)),
     ),
   ) ?? sql`false`;
 
-/** The columns of an agent row with its version (the joined `agent_versions`) and its plugin's name. */
+/** The columns of an agent row with its version (the joined `agent_versions`) and its plugin's name and key. */
 const RECORD_COLUMNS = {
   ...getTableColumns(agents),
   versionId: agentVersions.id,
   version: agentVersions.number,
   content: agentVersions.content,
   pluginName: plugin.name,
+  pluginKey: plugin.builtinKey,
 };
 
 /**
@@ -302,7 +310,7 @@ const NAME_ORDER = [
 ];
 
 function nameGroupCondition(group: NameGroup): SQL | undefined {
-  if (group === 'builtin') return isNull(agents.ownerId);
+  if (group === 'builtin') return systemRecord;
   if (group === 'plugins') return eq(agents.kind, 'plugin');
   if ('pluginId' in group) return eq(agents.pluginId, group.pluginId);
   return and(
@@ -313,8 +321,7 @@ function nameGroupCondition(group: NameGroup): SQL | undefined {
 }
 
 function panelQueryCondition(query: AgentPanelQuery): SQL | undefined {
-  if (query === 'list')
-    return or(isNull(agents.ownerId), eq(agents.kind, 'plugin'));
+  if (query === 'list') return or(systemRecord, eq(agents.kind, 'plugin'));
   return eq(agents.id, query.id);
 }
 

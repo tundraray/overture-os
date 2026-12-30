@@ -7,8 +7,9 @@ import type {
 } from '@overture-os/contracts';
 import { Db } from '@overture-os/db';
 import { IdentityDirectory } from '../identity/identity-directory';
-import { LibraryRecords, notFound } from './records/library-records';
+import { LibraryRecords, notFound, readOnly } from './records/library-records';
 import { LibrarySave } from './records/library-save';
+import { isShipped } from './records/plugin-rules';
 import type {
   LibraryActor,
   PanelServerFacts,
@@ -19,7 +20,8 @@ import type {
  * The library of the admin panel (design-library.md, KD-2; plugins design-plugins.md, KD-8): its list holds the
  * system records and every plugin, read under the panel condition; its record routes reach only the system
  * records, which it creates and deletes (KD-11) — a plugin and its records are led on the library's own routes. A
- * record outside answers as a missing one.
+ * record outside answers as a missing one. A shipped plugin and its records have no owner either: they are read here
+ * and never changed.
  */
 @Injectable()
 export class LibraryPanelService {
@@ -43,7 +45,7 @@ export class LibraryPanelService {
     return this.records.summaries(records, context);
   }
 
-  /** GET /api/admin/library/:id: a system record; any other — 404. */
+  /** GET /api/admin/library/:id: a system record, a shipped plugin or a record of one; any other — 404. */
   async panelGet(
     actor: LibraryActor,
     id: string,
@@ -72,16 +74,20 @@ export class LibraryPanelService {
     return this.saving.savedDetail(result, author, actor, 'panel', facts);
   }
 
-  /** DELETE /api/admin/library/:id: a system record marked deleted; not a system one — 404, a built-in one — 422. */
+  /**
+   * DELETE /api/admin/library/:id: a system record marked deleted; not a system one — 404, a built-in one — 422, of a
+   * shipped plugin — 403 RECORD_READ_ONLY.
+   */
   async deleteSystem(actor: LibraryActor, id: string): Promise<void> {
     await this.db.transaction(async () => {
       const found = await this.records.panelOr404(id);
       if (found.ownerId !== null) throw notFound();
+      if (isShipped(found)) throw readOnly();
       await this.records.deleteChecked(actor.id, found);
     });
   }
 
-  /** PUT /api/admin/library/:id: a system record; any other — 404. */
+  /** PUT /api/admin/library/:id: a system record; of a shipped plugin — 403 RECORD_READ_ONLY, any other — 404. */
   async updateSystem(
     actor: LibraryActor,
     id: string,

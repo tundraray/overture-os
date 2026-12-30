@@ -37,6 +37,7 @@ function user(text: string): HistoryEntry {
       files: [],
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
 }

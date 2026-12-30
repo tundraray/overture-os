@@ -99,6 +99,7 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 const agentMessage = (seq: number, text: string): HistoryEntry => ({

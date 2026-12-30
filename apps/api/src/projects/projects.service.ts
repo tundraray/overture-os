@@ -149,7 +149,8 @@ export class ProjectsService {
     else await this.projects.writePreferences(project.id, userId, preferences);
   }
 
-  private async seen(projectId: string, userId: string): Promise<ProjectRow> {
+  /** The project the user sees; a missing one and one closed to him are the same 404. */
+  async seen(projectId: string, userId: string): Promise<ProjectRow> {
     const project = isUuid(projectId)
       ? await this.projects.find(projectId, userId)
       : undefined;

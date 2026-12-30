@@ -9,7 +9,10 @@ import { useResource, type Resource } from '../../use-resource';
 import { useLiveRecord } from '../library/record-label';
 import { useShellServices } from '../../lib/shell/shell-services';
 
-/** An app as its host opens it, with whether the viewer consented to this version; always for one's own app. */
+/**
+ * An app as its host opens it, with whether the viewer consented to this version; always for one's own app and for a
+ * shipped plugin's, which asks no consent.
+ */
 export type AppRecord = Extract<RecordDetail, { kind: 'app' }> & {
   consented: boolean;
 };
@@ -18,7 +21,8 @@ export type AppRecord = Extract<RecordDetail, { kind: 'app' }> & {
 async function readApp(id: string): Promise<AppRecord | null> {
   const record = await libraryApi.get(id);
   if (record.kind !== 'app') return null;
-  if (record.mine) return { ...record, consented: true };
+  if (record.mine || record.plugin !== null)
+    return { ...record, consented: true };
   const { consented } = await appsApi.consentState(id);
   return { ...record, consented };
 }

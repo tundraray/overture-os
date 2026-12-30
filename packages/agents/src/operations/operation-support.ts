@@ -36,6 +36,8 @@ export const ConfirmationPayloadSchema = z.object({
   callId: z.string(),
   tool: z.string(),
   server: z.string().nullable(),
+  /** The user's computer whose CLI asks; absent on every other card. Never shown to a client. */
+  installationId: z.uuid().optional(),
   args: z.unknown(),
   content: z.unknown(),
 });
@@ -61,6 +63,16 @@ export const ElicitationQuestionSchema = z.object({
     serverUrl: z.string(),
   }),
 });
+
+/** A CLI on another computer than the client's asks the card; `installationId` `null` — the web. */
+export function answeredElsewhere(
+  card: Pick<z.infer<typeof ConfirmationPayloadSchema>, 'installationId'>,
+  installationId: string | null,
+): boolean {
+  return (
+    card.installationId !== undefined && card.installationId !== installationId
+  );
+}
 
 /** `TASK_NOT_FOUND` of the runtime is `AGENT_NOT_FOUND` here; other runtime codes pass unchanged (Notes 2). */
 export async function asAgent<T>(work: Promise<T>): Promise<T> {
@@ -166,6 +178,12 @@ export interface StartRunDeps {
   readonly logger: Logger;
 }
 
+/** What an agent starts on, and the log of the start once the agent exists. */
+export interface StartedRun {
+  readonly run: RunStart;
+  done(agentId: string, rootId: string): void;
+}
+
 /**
  * The version, name and model of a start by `resolveStart` on behalf of the owner (KD-2), and the log of the
  * start once its agent exists; a refusal is logged and is `START_REFUSED` with its reason and model, and no
@@ -179,10 +197,7 @@ export async function startRun(
     readonly parentId: string | null;
     readonly callerModel: string | null;
   },
-): Promise<{
-  run: RunStart;
-  done: (agentId: string, rootId: string) => void;
-}> {
+): Promise<StartedRun> {
   const startedAt = Date.now();
   const { parentId, callerModel } = place;
   const resolution = await resolveStart(

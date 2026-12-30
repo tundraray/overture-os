@@ -2,9 +2,10 @@ import {
   SessionSourceSchema,
   type SessionSource,
 } from '@overture-os/contracts';
+import { sql } from 'drizzle-orm';
 import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { app } from './app';
-import { createdAt, isOneOf } from './helpers';
+import { createdAt, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 
 /** Session of a user; its limits are computed from the settings, not stored (KD-2). */
@@ -13,6 +14,8 @@ export const identitySessions = app.table(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     source: text('source').$type<SessionSource>().notNull(),
+    /** The installation of the desktop app that opened the session; null for a session of the web. */
+    installationId: uuid('installation_id'),
     /** SHA-256 of the session token; the token itself is never stored. */
     tokenHash: text('token_hash')
       .notNull()
@@ -32,6 +35,10 @@ export const identitySessions = app.table(
     check(
       'identity_sessions_source_check',
       isOneOf(t.source, SessionSourceSchema.options),
+    ),
+    check(
+      'identity_sessions_installation_check',
+      sql`(${t.installationId} is not null) = (${t.source} = ${literal(SessionSourceSchema.enum.desktop)})`,
     ),
   ],
 );

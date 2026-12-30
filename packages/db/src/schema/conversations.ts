@@ -1,4 +1,5 @@
 import {
+  type CliChoice,
   NotificationLevelSchema,
   ReasoningLevelSchema,
   type ToolPair,
@@ -27,6 +28,29 @@ import {
 import { identityUsers } from './identity-users';
 import { projects } from './projects';
 import { runtimeTasks } from './runtime-tasks';
+
+/** What a conversation with a CLI keeps: the computer and the folder it works in, the user's choice and its turn. */
+export type ConversationCli = CliChoice & {
+  /** The installation of the desktop app that runs the CLI. */
+  readonly installationId: string;
+  readonly placeId: string;
+  /** The turn that runs; `null` — none runs. */
+  readonly turn: CliTurnMark | null;
+  /**
+   * The seq of the last history entry before the last turn with messages began: what follows is of that turn. `null` —
+   * no such turn has begun, and the CLI has got no message.
+   */
+  readonly lastTurnAfterSeq: number | null;
+};
+
+/** The running turn of a CLI as the server knows it. */
+export interface CliTurnMark {
+  readonly id: string;
+  /** The number of its last accepted event; `0` — none yet. */
+  readonly accepted: number;
+  /** The seq of the history entry with its first message: the messages from there on are the turn's. */
+  readonly fromSeq: number;
+}
 
 export const conversations = app.table(
   'conversations',
@@ -75,8 +99,13 @@ export const conversations = app.table(
     /** Name of the run: the agent's, the team member's or the one a call gave a temporary agent. */
     name: externalText('name').notNull(),
     description: externalText('description').notNull(),
-    /** The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted. */
+    /**
+     * The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted; the
+     * executor's name in a conversation with a CLI.
+     */
     model: text('model').notNull(),
+    /** Set only in a conversation with a CLI; null — with a model. */
+    cli: externalJsonb('cli').$type<ConversationCli>(),
     /**
      * The reasoning level the turn runs on (turn-context KD-2): the root's start writes the chosen one, every other
      * start `off`.

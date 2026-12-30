@@ -50,14 +50,12 @@
 //     one "Wrong login or password.", password cleared), UserMenu (name, email, "Sign out", no "Development mode"), and the "Password"
 //     section following `hasPassword`. The real-browser journey is the part's manual L1 checklist.
 
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createLatch } from '@overture-os/agents/testing';
 import {
   AdminUserDetailSchema,
   AdminUserSummarySchema,
   CurrentUserSchema,
-  DesktopAuthorizationSchema,
-  DesktopExchangeBodySchema,
   ProviderButtonListSchema,
   ProviderViewSchema,
   RoleListSchema,
@@ -86,6 +84,7 @@ import {
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
+import { desktopLogin, issueDesktopProof } from './support/desktop';
 import { pointBuiltinsAt } from './support/library';
 import {
   ageSession,
@@ -945,29 +944,15 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
     async () => {
       const { app, pool } = harness;
       const web = await createUser(app, admin);
-      const verifier = 'v'.repeat(43);
-      const login = {
-        confirmedUserId: web.id,
-        port: 49152,
-        state: 's'.repeat(43),
-        challenge: createHash('sha256').update(verifier).digest('base64url'),
-      };
       const authorize = (session: Pick<Session, 'cookie'>) =>
-        apiRequest(app, session, 'post', '/auth/desktop/authorize', login);
-      const issue = async () => {
-        const { callbackUrl } = await expectBody(
-          authorize(web),
-          200,
-          DesktopAuthorizationSchema,
+        apiRequest(
+          app,
+          session,
+          'post',
+          '/auth/desktop/authorize',
+          desktopLogin(web.id),
         );
-        const callback = new URL(callbackUrl);
-        expect(callback.searchParams.get('state')).toBe(login.state);
-        return DesktopExchangeBodySchema.parse({
-          code: callback.searchParams.get('code'),
-          redirectUri: callback.origin + callback.pathname,
-          verifier,
-        });
-      };
+      const issue = () => issueDesktopProof(app, web, randomUUID());
       const path = '/auth/desktop/exchange';
       const exchange = (body: object) =>
         apiRequest(app, null, 'post', path, body);

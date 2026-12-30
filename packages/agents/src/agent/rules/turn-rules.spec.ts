@@ -292,6 +292,7 @@ describe('the answer goes on from a cut-off one', () => {
       files: [],
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
   it.each<[string, HistoryEntry[], boolean]>([

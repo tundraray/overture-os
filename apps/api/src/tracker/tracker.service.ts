@@ -195,16 +195,18 @@ export class TrackerService {
    * The user's comment (AC-03.2), and with `forward` (Flow 3, KD-5) its text as a message without a chip to the
    * live conversation delegated last, in one transaction: none is live, or it was deleted before the send — 409
    * `TRACKER_NO_CONVERSATION`, nothing written. The send writes the conversation's root before the task's row.
+   * `installationId` — the computer it was written on; `null` — the web, or an agent wrote it.
    */
   async comment(
     id: string,
     ownerId: string,
     body: TrackerCommentBody,
+    installationId: string | null,
   ): Promise<TrackerTaskView> {
     const task = await this.db.transaction(async () => {
       await this.owned(id, ownerId);
       const conversationId = body.forward
-        ? await this.forward(id, ownerId, body.text)
+        ? await this.forward(id, ownerId, body.text, installationId)
         : null;
       const touched = await this.touched(id, ownerId);
       await this.tasks.insertEvent({
@@ -231,6 +233,7 @@ export class TrackerService {
     id: string,
     ownerId: string,
     body: TrackerDelegationBody,
+    installationId: string | null,
   ): Promise<TrackerDelegationResponse> {
     const conversationId = randomUUID();
     const task = await this.db.transaction(async () => {
@@ -260,6 +263,7 @@ export class TrackerService {
         ownerId,
         {
           text,
+          installationId,
           ...(body.agentId === null
             ? {}
             : { tools: [{ kind: 'agent', id: body.agentId }] }),
@@ -347,12 +351,16 @@ export class TrackerService {
     id: string,
     ownerId: string,
     text: string,
+    installationId: string | null,
   ): Promise<string> {
     const target = (await this.tasks.links([id])).find(isLive);
     if (target === undefined) throw httpError('TRACKER_NO_CONVERSATION');
     const { conversationId } = target.link;
     try {
-      await this.chats.sendWithoutKey(conversationId, ownerId, { text });
+      await this.chats.sendWithoutKey(conversationId, ownerId, {
+        text,
+        installationId,
+      });
     } catch (error) {
       if (conversationGone(error)) throw httpError('TRACKER_NO_CONVERSATION');
       throw error;

@@ -3,6 +3,7 @@ import {
   ChipRecordSchema,
   FileSummarySchema,
   type ChipRecord,
+  type CliChoice,
   type CurrentUser,
   type FileSummary,
   type MentionRef,
@@ -13,8 +14,10 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import {
   withChips,
   withPills,
+  CliChipSchema,
   PillSchema,
   TEST_RUN_ACTION,
+  type CliChip,
   type SeedChip,
   type Pill,
 } from './composer-choices';
@@ -78,6 +81,10 @@ export type ComposerSeedState = {
   appended: ReadonlyMap<SeedTarget, string>;
   /** The model and level chosen before the first message (turn-context KD-1); it goes with that message. */
   choices: ReadonlyMap<SeedTarget, ModelChoice>;
+  /** The folder a new chat with a CLI starts in, chosen outside a project; the path never leaves the computer. */
+  folders: ReadonlyMap<SeedTarget, string>;
+  /** The CLI's model and level chosen for a new chat; a target without any works as the CLI is set. */
+  cliChoices: ReadonlyMap<SeedTarget, CliChoice>;
   /** Targets whose next message goes in plan mode, «Agree on steps first» (turn-context KD-2). */
   plans: ReadonlySet<SeedTarget>;
   /** The files of each target's composer, in the order they were attached (conversation-files KD-1). */
@@ -91,7 +98,7 @@ export type ComposerSeedState = {
  * is taken once, when the composer appears; a chip stays until an accepted send, «✕» or a seed that replaces it.
  */
 export type ComposerSeed = StoreApi<ComposerSeedState> & {
-  /** A record joins the target's records, the action replaces every chip, a seed without either drops them; the text becomes the seed's. */
+  /** A record joins the target's records, the action or a CLI replaces every chip, a seed without either drops them; the text becomes the seed's. */
   put: (target: SeedTarget, seed: Seed) => void;
   /** The template text of `target`, once; `null` when there is none or it was already taken. */
   takeText: (target: SeedTarget) => string | null;
@@ -103,6 +110,10 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   removeChip: (target: SeedTarget, chip: SeedChip) => void;
   /** The target's model choice becomes `choice`; `null` drops it once the first message is accepted. */
   choose: (target: SeedTarget, choice: ModelChoice | null) => void;
+  /** The folder of the target's new chat with a CLI becomes `folder`; `null` drops it. */
+  chooseFolder: (target: SeedTarget, folder: string | null) => void;
+  /** The CLI's model and level of the target's new chat become `choice`; `null` drops them. */
+  chooseCli: (target: SeedTarget, choice: CliChoice | null) => void;
   /** Turns plan mode of the target's next message on or off; an accepted send turns it off (AC-09.1). */
   setPlan: (target: SeedTarget, on: boolean) => void;
   /** The conversation `from` is gone: its chips, pills, untaken texts, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
@@ -150,10 +161,11 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   isSavedChip: (chip: SeedChip) => boolean;
 };
 
-/** At most one of `record` and `action`; a seed without either drops the chips. A `quote` replaces the field's one. */
+/** At most one of `record`, `action` and `cli`; a seed without any drops the chips. A `quote` replaces the field's one. */
 type Seed = {
   record?: ChipRecord;
   action?: typeof TEST_RUN_ACTION;
+  cli?: CliChip;
   text?: string;
   quote?: FieldQuote;
 };
@@ -196,6 +208,7 @@ const SavedFieldSchema = z.object({
     z.union([
       ChipRecordSchema,
       z.object({ action: z.literal(TEST_RUN_ACTION) }),
+      CliChipSchema,
     ]),
   ),
   pills: z.array(PillSchema),
@@ -238,8 +251,8 @@ function parseSavedField(
     : { invalid: parsed.error.message };
 }
 
-/** A tile of a saved field: uploaded before the page was left, so its summary is all there is. */
-const savedTile = (summary: FileSummary): ComposerFile => ({
+/** A tile of a file the server already has, so its summary is all there is: of a saved field, or added past the field. */
+export const uploadedTile = (summary: FileSummary): ComposerFile => ({
   key: crypto.randomUUID(),
   file: new File([], summary.name, { type: summary.mediaType }),
   upload: new AbortController(),
@@ -308,6 +321,8 @@ export function createComposerSeed({
     texts: new Map(),
     appended: new Map(),
     choices: new Map(),
+    folders: new Map(),
+    cliChoices: new Map(),
     plans: new Set(),
     files: new Map(),
     refusals: new Map(),
@@ -365,9 +380,13 @@ export function createComposerSeed({
   });
 
   return Object.assign(store, {
-    put: (target: SeedTarget, { record, action, text, quote }: Seed): void => {
-      const { chips, texts, quotes } = get();
-      const chip = record ?? (action === undefined ? undefined : { action });
+    put: (
+      target: SeedTarget,
+      { record, action, cli, text, quote }: Seed,
+    ): void => {
+      const { chips, texts, quotes, cliChoices, pills, plans } = get();
+      const chip =
+        record ?? cli ?? (action === undefined ? undefined : { action });
       set({
         chips: withEntry(
           chips,
@@ -376,6 +395,12 @@ export function createComposerSeed({
             ? undefined
             : withChips(chips.get(target) ?? [], [chip]),
         ),
+        // Each CLI has models of its own and takes neither mentions nor plan mode.
+        ...(cli !== undefined && {
+          cliChoices: without(cliChoices, target),
+          pills: without(pills, target),
+          plans: new Set([...plans].filter((other) => other !== target)),
+        }),
         texts: withEntry(texts, target, text),
         quotes: quote === undefined ? quotes : withEntry(quotes, target, quote),
       });
@@ -413,6 +438,14 @@ export function createComposerSeed({
     },
     choose: (target: SeedTarget, choice: ModelChoice | null): void => {
       set({ choices: withEntry(get().choices, target, choice ?? undefined) });
+    },
+    chooseFolder: (target: SeedTarget, folder: string | null): void => {
+      set({ folders: withEntry(get().folders, target, folder ?? undefined) });
+    },
+    chooseCli: (target: SeedTarget, choice: CliChoice | null): void => {
+      set({
+        cliChoices: withEntry(get().cliChoices, target, choice ?? undefined),
+      });
     },
     setPlan: (target: SeedTarget, on: boolean): void => {
       const { plans } = get();
@@ -594,7 +627,7 @@ export function createComposerSeed({
         files:
           files.has(target) || saved.files.length === 0
             ? files
-            : withEntry(files, target, saved.files.map(savedTile)),
+            : withEntry(files, target, saved.files.map(uploadedTile)),
       });
       return text === undefined || text === '' ? null : text;
     },

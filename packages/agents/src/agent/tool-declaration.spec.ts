@@ -133,6 +133,7 @@ function agentRun(): RunStart {
     personalOwnerId: null,
     kind: 'agent',
     content: {
+      executor: 'model',
       prompt: 'Help.',
       servers: [],
       model: MODEL,
@@ -228,7 +229,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
   return turn.tools;
 }
 
-describe('the root alone gets the root tools; every kind has the task tools', () => {
+describe('the root alone gets the root tools; every kind has the task tools and, with no plugin on, load_tools', () => {
   it.each<[string, AgentOf, RunStart, readonly string[]]>([
     // document-coediting KD-6: the chat gets the subagent's notepad, without the past documents.
     [
@@ -251,6 +252,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         'run_code',
         'manage_task',
         'list_records',
+        'load_tools',
       ],
     ],
     // tracker-chat design-core.md KD-1: a tracker task's conversation reports with tracker_report and manages no task.
@@ -273,6 +275,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         'run_code',
         'tracker_report',
         'list_records',
+        'load_tools',
       ],
     ],
     [
@@ -286,6 +289,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         ...TASK_LIST_TOOLS,
         'ask_user',
         'run_code',
+        'load_tools',
       ],
     ],
     [
@@ -298,6 +302,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         ...TASK_LIST_TOOLS,
         'ask_user',
         'run_code',
+        'load_tools',
       ],
     ],
     // design-notepad.md KD-3: a subagent writes in its deep agent's notepad, without the past documents.
@@ -314,6 +319,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         'notepad_list',
         'ask_user',
         'run_code',
+        'load_tools',
       ],
     ],
     // deep-agents/design-task.md KD-6: a deep agent gives work only through task.
@@ -321,7 +327,14 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
       'a deep agent',
       DEEP,
       DEEP_AGENT,
-      [...TASK_LIST_TOOLS, 'task', ...NOTEPAD_TOOLS, 'ask_user', 'run_code'],
+      [
+        ...TASK_LIST_TOOLS,
+        'task',
+        ...NOTEPAD_TOOLS,
+        'ask_user',
+        'run_code',
+        'load_tools',
+      ],
     ],
   ])('%s', async (_, agent, run, expected) => {
     const tools = await toolsOf(agent, run);

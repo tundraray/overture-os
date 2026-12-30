@@ -1,5 +1,5 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { useFormatter, useMessages, useTranslations } from 'use-intl';
 import { PencilOffIcon } from 'lucide-react';
@@ -7,6 +7,7 @@ import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import {
   ASK_USER_TOOL,
   ChipRecordSchema,
+  CliToolSchema,
   FileSummarySchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
@@ -40,8 +41,42 @@ import {
   textField,
   toolCallNaming,
   callTime,
+  type CallOutcome,
 } from './tool-outcome';
+import { diffFileEdit, type LineDiff } from './documents/line-diff';
+import { DiffSummary, FileEdit } from './documents/text-diff';
+import { FolderResultView } from './folder-result-view';
+import { hasMessage } from './has-message';
+import {
+  codeRow,
+  commandOf,
+  fileEditOf,
+  folderResultOf,
+} from './project-folder-call';
+import { pluginName } from './plugin-action';
 import { parsedResult, reasonLine, ReasonParagraph } from './tool-reason';
+
+/** How a call reads when its details are not the plain arguments and result: the row of a CLI's call. */
+export type CallView = {
+  title: string | null;
+  /** What the call is about, after the title; `code` — a path, a command or a tool's name. */
+  subject: { text: string; code: boolean } | null;
+  /** The outcome in the row's own words; null — the general words. */
+  outcomeText: string | null;
+  /** The outcome whose sign the row carries; null — the one of the call. */
+  look: CallOutcome | null;
+  /** How many lines the call changes; null — it changes no text. */
+  changes: Pick<LineDiff, 'added' | 'removed'> | null;
+  /** What stands under the row also while it is folded. */
+  note: ReactNode;
+  details: ReactNode;
+};
+
+/** The calls that ask the user a question. */
+const QUESTION_TOOLS: ReadonlySet<string> = new Set([
+  ASK_USER_TOOL,
+  CliToolSchema.enum.cli_question,
+]);
 
 export type ToolBlockProps = {
   callId: string;
@@ -56,6 +91,8 @@ export type ToolBlockProps = {
   title?: string | null;
 
   procedure?: ProcedureCallView;
+
+  view?: CallView;
 };
 
 type ToolProgressProps = ToolBlockProps & {
@@ -81,6 +118,7 @@ export function ToolProgressRow({
   approval,
   title,
   procedure: explicitProcedure,
+  view,
   createdAt,
   renderFile,
   connections = [],
@@ -96,16 +134,24 @@ export function ToolProgressRow({
     explicitProcedure ??
     ProcedureCallViewSchema.safeParse(field(artifact, 'procedure')).data;
   // The block an opened search match points at is expanded and marked (search-result.md, the match target).
-  const { tools } = useMessages();
-  const { server, scriptName, toolTitle, labels, name } = toolCallNaming(
-    tools,
-    toolName,
-    artifact,
-  );
+  const { tools, common, chat } = useMessages();
+  const { server, action, scriptName, toolTitle, labels, name } =
+    toolCallNaming(tools, toolName, artifact);
+  const plugin =
+    action === null ? null : pluginName(common.builtinNames, action.plugin);
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
   const tFormats = useTranslations('formats');
+  const tDiff = useTranslations('common.textDiff');
+  const isAction = action !== null;
+  const edit = useMemo(() => {
+    const change = isAction ? fileEditOf(toolName, args) : null;
+    return change === null
+      ? null
+      : { path: change.path, diff: diffFileEdit(change.replace, change.text) };
+  }, [isAction, toolName, args]);
+  const command = isAction ? commandOf(toolName, args) : null;
 
   const outcome =
     procedure === undefined
@@ -117,12 +163,13 @@ export function ToolProgressRow({
           : procedure.status === 'stopped'
             ? 'interrupted'
             : 'running';
-  const look = OUTCOME_LOOK[outcome];
+  const look = OUTCOME_LOOK[view?.look ?? outcome];
 
   const outcomeText =
-    outcome === 'awaiting_confirmation' && toolName === ASK_USER_TOOL
+    view?.outcomeText ??
+    (outcome === 'awaiting_confirmation' && QUESTION_TOOLS.has(toolName)
       ? tAgents('question.receipt.waiting')
-      : tChat(`tool.outcome.${outcome}`);
+      : tChat(`tool.outcome.${outcome}`));
   const connectServer = connectServerOf(toolName, server, args);
 
   const connectUrl =
@@ -131,7 +178,7 @@ export function ToolProgressRow({
       : connections.find((row) => row.server === connectServer)?.url;
   const trial = server === null && toolName === TRY_SCRIPT_TOOL;
   // A record tool's own title; a record tool runs no procedure and no script.
-  const toolLabel = title ?? name;
+  const toolLabel = view?.title ?? title ?? name;
   const runCode = runCodeView(
     {
       tool: toolName,
@@ -157,8 +204,11 @@ export function ToolProgressRow({
         ? `${toolName} · ${server}`
         : server;
 
+  const changes = view === undefined ? (edit?.diff ?? null) : view.changes;
   const detail =
+    view?.subject?.text ??
     procedure?.description ??
+    plugin ??
     (scriptName !== null && toolTitle !== null
       ? tChat('tool.savedScript', { description: toolTitle })
       : null) ??
@@ -178,6 +228,7 @@ export function ToolProgressRow({
         outcome,
         artifact,
         server,
+        plugin,
         toolName,
         result,
         renderAccountLink,
@@ -188,12 +239,19 @@ export function ToolProgressRow({
           ),
       });
 
+  const folderResult =
+    isAction && (look.showsResult || outcome === 'tool_error')
+      ? folderResultOf(toolName, look.showsResult, result)
+      : null;
   const shownResult =
     runCode !== null && (result === undefined || result === '')
       ? NO_RUN_VALUE
       : result;
   const resultText =
-    look.showsResult && shownResult !== undefined
+    view === undefined &&
+    look.showsResult &&
+    folderResult === null &&
+    shownResult !== undefined
       ? typeof shownResult === 'string'
         ? shownResult
         : JSON.stringify(shownResult, null, 2)
@@ -204,6 +262,8 @@ export function ToolProgressRow({
   /** A training trial lists the tools it recorded. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
+  /** What the user answered to the card of a CLI's permission. */
+  const decision = textField(artifact, 'decision');
   const savedRecord =
     ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
   /** A saved file has its own row. Other returned files open in the call details. */
@@ -227,13 +287,23 @@ export function ToolProgressRow({
         aria-label={[
           tChat('tool.trigger', {
             tool: toolLabel,
-            // A code run's name says what it does, so runs going at once sound different.
-            outcome:
-              runCode?.description == null
-                ? outcomeText
-                : `${runCode.description}, ${outcomeText}`,
+            // A code run's name and what a CLI's call is about: calls going at once sound different.
+            outcome: [
+              view?.subject?.text ?? runCode?.description ?? null,
+              outcomeText,
+            ]
+              .filter((text) => text !== null)
+              .join(', '),
             time,
           }),
+          ...(changes === null
+            ? []
+            : [
+                tDiff('summary', {
+                  added: changes.added,
+                  removed: changes.removed,
+                }),
+              ]),
           ...(sourceCount === null ? [] : [sourceCount]),
         ].join(', ')}
         className={TIMELINE_ROW_CLASS}
@@ -265,14 +335,18 @@ export function ToolProgressRow({
             data-slot="tool-fallback-detail"
             title={detail}
             className={cn(
-              'text-subtle-foreground min-w-0 shrink-[2] truncate text-caption',
-              (detail === technicalName || detail === connectServer || trial) &&
-                'font-mono',
+              'text-subtle-foreground min-w-0 shrink-[999] truncate text-caption',
+              (view === undefined
+                ? detail === technicalName || detail === connectServer || trial
+                : view.subject?.code === true) && 'font-mono',
             )}
           >
             {detail}
           </span>
         ) : null}
+        {changes !== null && (
+          <DiffSummary added={changes.added} removed={changes.removed} />
+        )}
         {/* Below 768 px the outcome text and the time give their place to the tool's name: the outcome icon
             stays, and the row's accessible name keeps both. */}
         <span className="flex shrink-0 items-center gap-1 text-caption whitespace-nowrap max-md:hidden">
@@ -291,7 +365,9 @@ export function ToolProgressRow({
         </span>
         <TimelineChevron />
       </Collapsible.Trigger>
-      {procedure !== undefined && 'reason' in procedure ? (
+      {view !== undefined ? (
+        view.note
+      ) : procedure !== undefined && 'reason' in procedure ? (
         <p className="text-muted-foreground px-2 text-caption break-words">
           {procedure.reason}
         </p>
@@ -311,22 +387,42 @@ export function ToolProgressRow({
           <SourceChips sources={sources} />
           {file !== null && renderFile(file)}
           {procedure !== undefined && renderProcedure?.(procedure)}
-          <ValueRows
-            label={tChat('tool.arguments')}
-            rows={
-              runCode?.rows ??
-              valueRows(
-                connectUrl === undefined
-                  ? args
-                  : { server: connectServer, url: connectUrl },
-                labels,
-              )
-            }
-            script={runCode?.script}
-            raw={argsText}
-            disclosure
-            density="data"
-          />
+          {view?.details ?? (
+            <ValueRows
+              label={tChat('tool.arguments')}
+              rows={
+                runCode?.rows ??
+                (edit !== null
+                  ? [codeRow('path', edit.path, labels)]
+                  : command !== null
+                    ? [codeRow('command', command, labels)]
+                    : valueRows(
+                        connectUrl === undefined
+                          ? args
+                          : { server: connectServer, url: connectUrl },
+                        labels,
+                      ))
+              }
+              script={runCode?.script}
+              raw={argsText}
+              disclosure
+              density="data"
+            />
+          )}
+          {hasMessage(chat.tool.decision, decision) && (
+            <p className="text-muted-foreground text-caption">
+              {tChat(`tool.decision.${decision}`)}
+            </p>
+          )}
+          {edit !== null && (
+            <FileEdit
+              diff={edit.diff}
+              aria-label={edit.path}
+              tabIndex={0}
+              className="max-h-80 overflow-auto rounded-md"
+            />
+          )}
+          {folderResult !== null && <FolderResultView result={folderResult} />}
           {resultText !== null ? (
             <ValueRows
               label={tChat('tool.result')}

@@ -1,0 +1,34 @@
+{"type": "system", "subtype": "session_state_changed", "state": "running"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "queued"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "started"}
+{"type": "system", "subtype": "init", "session_id": "00000000-0000-4000-8000-000000000002", "mcp_servers": []}
+{"type": "stream_event", "event": {"type": "message_start", "message": {"id": "message-1"}}, "parent_tool_use_id": null, "user_message_uuids": ["00000000-0000-4000-8000-000000000001"]}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "start"}}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "start"}], "id": "message-1"}, "parent_tool_use_id": null, "user_message_uuids": ["00000000-0000-4000-8000-000000000001"]}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "call-1", "name": "Agent", "input": {"description": "count", "prompt": "do it", "subagent_type": "general-purpose", "run_in_background": true}}], "id": "message-1"}, "parent_tool_use_id": null}
+{"type": "system", "subtype": "task_started", "task_id": "a294111c39d049722", "tool_use_id": "call-1", "description": "count", "is_backgrounded": true}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "call-1", "type": "tool_result", "content": "Async agent launched successfully."}]}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "call-2", "name": "Bash", "input": {"command": "sleep 30", "run_in_background": true}}], "id": "message-1"}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_stop"}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Sub works"}], "id": "message-2"}, "parent_tool_use_id": "call-1"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "call-3", "name": "Bash", "input": {"command": "sleep 2"}}], "id": "message-2"}, "parent_tool_use_id": "call-1"}
+{"type": "system", "subtype": "task_progress", "task_id": "a294111c39d049722", "tool_use_id": "call-1", "description": "Running sleep 2"}
+{"type": "system", "subtype": "task_started", "task_id": "b4qbfunox", "tool_use_id": "call-2", "description": "sleep 30", "is_backgrounded": true}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "call-2", "type": "tool_result", "content": "Command running in background.", "is_error": false}]}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_start", "message": {"id": "message-3"}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "started"}}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "started"}], "id": "message-3"}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_stop"}, "parent_tool_use_id": null}
+{"total_cost_usd": 0.042, "is_error": false, "subtype": "success", "result": "started", "type": "result", "user_message_uuids": ["00000000-0000-4000-8000-000000000001"]}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "completed"}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "call-3", "type": "tool_result", "content": "(Bash completed with no output)", "is_error": false}]}, "parent_tool_use_id": "call-1"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "SUBDONE"}], "id": "message-4"}, "parent_tool_use_id": "call-1"}
+{"type": "system", "subtype": "task_updated", "task_id": "a294111c39d049722", "patch": {"status": "completed", "end_time": 1798624141684}}
+{"type": "system", "subtype": "task_notification", "task_id": "a294111c39d049722", "tool_use_id": "call-1", "status": "completed", "summary": "SUBDONE"}
+{"type": "system", "subtype": "init", "session_id": "00000000-0000-4000-8000-000000000002", "mcp_servers": []}
+{"type": "stream_event", "event": {"type": "message_start", "message": {"id": "message-5"}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "real answer"}}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "real answer"}], "id": "message-5"}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_stop"}, "parent_tool_use_id": null}
+{"total_cost_usd": 0.07, "is_error": false, "subtype": "success", "result": "real answer", "type": "result"}
+{"type": "system", "subtype": "session_state_changed", "state": "idle"}

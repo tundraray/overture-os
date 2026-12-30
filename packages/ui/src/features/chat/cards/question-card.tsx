@@ -13,8 +13,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '../../../tooltip';
+import { useFeedSelector } from '../feed/feed-context';
 import { OriginLabel } from './origin-label';
-import { ApprovalButton } from '../../../approval-card';
+import { ApprovalButton, ElsewhereReason } from '../../../approval-card';
 import { KeyPlate } from '../../../key-plate';
 import {
   useDecisionSend,
@@ -45,6 +46,7 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { ArrowLeftIcon, CircleXIcon } from 'lucide-react';
+import { cliExecutorOf, cliNameOf } from '@overture-os/client';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -120,6 +122,11 @@ export function QuestionCard({
 }: WaitingCardProps) {
   const t = useTranslations('agents.question');
   const description = useAgentDescription(confirmation);
+  const executor = useFeedSelector(
+    ({ view }) => cliExecutorOf(view, confirmation.agentId),
+    null,
+  );
+  const tCli = useTranslations('agents.cli');
   if (confirmation.kind !== AGENTS_QUESTION_CONFIRMATION) return null;
   return (
     <FormCard
@@ -128,10 +135,10 @@ export function QuestionCard({
       onDecide={onDecide}
       variant={{
         kind: 'question',
-        label: t('group', {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        }),
+        label:
+          executor === null
+            ? t('group', { who: byChat ? 'chat' : 'agent', description })
+            : tCli('question', { cli: cliNameOf(executor) }),
         pinned: null,
         intro: <OriginLabel confirmation={confirmation} byChat={byChat} />,
         outro: null,
@@ -260,7 +267,10 @@ function FormCard({
 }) {
   const t = useTranslations('agents.question');
   const violationText = useViolationText();
-  const heading = useWaitingTitle(confirmation);
+  const heading = useWaitingTitle(
+    confirmation,
+    useFeedSelector(({ view }) => view, null),
+  );
   const frame = useContext(WaitingFrameContext);
   const mobile = useIsMobile();
   const fields = formFields(form);
@@ -354,10 +364,13 @@ function FormCard({
     void decide(which, decision);
   };
 
+  /** The question belongs to another computer of the user: here it is only read. */
+  const elsewhere = confirmation.otherDesktop === true;
+  const elsewhereId = useId();
   const answerUnavailable = variant.kind === 'question' && !anyAnswer;
 
   const answer = (): void => {
-    if (busy || answerUnavailable) return;
+    if (busy || elsewhere || answerUnavailable) return;
     const first = violations[0];
     if (first !== undefined) {
       steps.goTo(first.step);
@@ -455,7 +468,7 @@ function FormCard({
   const primaryLabel = sends ? variant.sendLabel : t('next');
   /** The sheet's title is the head's title (question-card.md, «Узкий экран»). */
   const sheetTitle = heading;
-  const mainUnavailable = sends && answerUnavailable;
+  const mainUnavailable = sends && (elsewhere || answerUnavailable);
   /**
    * The sheet's title already names a step that has the head's title: in the sheet that step shows no second heading,
    * and the title carries the counter.
@@ -528,7 +541,7 @@ function FormCard({
           )
         )}
       </span>
-      {mainUnavailable && (
+      {mainUnavailable && !elsewhere && (
         <span id={answerHintId} hidden>
           {t('answerUnavailable')}
         </span>
@@ -540,7 +553,11 @@ function FormCard({
         busy={busy}
         // Keeps the buttons at the end when the error summary leaves the row for its own line.
         className="ms-auto"
-        onClick={() => send('refuse', variant.refuse.decision)}
+        unavailable={elsewhere}
+        describedBy={elsewhere ? elsewhereId : undefined}
+        onClick={() => {
+          if (!elsewhere) send('refuse', variant.refuse.decision);
+        }}
       />
       <ApprovalButton
         label={
@@ -553,13 +570,16 @@ function FormCard({
         pressed={pressed === 'answer'}
         busy={busy}
         unavailable={mainUnavailable}
-        describedBy={mainUnavailable ? answerHintId : undefined}
+        describedBy={
+          !mainUnavailable ? undefined : elsewhere ? elsewhereId : answerHintId
+        }
         keyShortcuts="Enter Control+Enter Meta+Enter"
         buttonRef={(element) => {
           mainRef.current = element;
         }}
         onClick={next}
       />
+      {elsewhere && <ElsewhereReason id={elsewhereId} />}
     </>
   );
 

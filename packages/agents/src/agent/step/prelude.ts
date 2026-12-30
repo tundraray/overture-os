@@ -12,7 +12,11 @@ import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
-import { stepLogFields, type StepPrelude } from './step-common';
+import {
+  interruptedEvent,
+  stepLogFields,
+  type StepPrelude,
+} from './step-common';
 import { resumeMarkOf, startsTurn } from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
@@ -22,15 +26,6 @@ const CONTINUED_EVENT: NewHistoryEntry = {
   kind: 'event',
   content: {
     event: HistoryEventSchema.enum.continued,
-    reason: null,
-    model: null,
-  },
-};
-
-const INTERRUPTED_EVENT: NewHistoryEntry = {
-  kind: 'event',
-  content: {
-    event: HistoryEventSchema.enum.interrupted,
     reason: null,
     model: null,
   },
@@ -85,7 +80,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   const entries: NewHistoryEntry[] = [];
   if (stop !== null) entries.push(stopEvent(stop.withParent));
   if (plan.continuation !== undefined) entries.push(CONTINUED_EVENT);
-  if (plan.interrupted) entries.push(INTERRUPTED_EVENT);
+  if (plan.interrupted) entries.push(interruptedEvent(null));
   return entries;
 }
 
@@ -96,7 +91,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
  * will close them. `undefined` when there is nothing to write.
  */
 export function preludeOf(
-  agent: Pick<BaseAgent, 'callRecords'>,
+  agent: Pick<BaseAgent, 'callRecords' | 'caller'>,
   ctx: StepContext,
   session: Session,
   plan: StepPlan,
@@ -121,7 +116,7 @@ export function preludeOf(
     patch,
     write: async () => {
       // The results are appended here, ahead of the events the caller appends.
-      if (closes) await agent.callRecords.closeOpen(ctx.taskId);
+      if (closes) await agent.callRecords.closeOpen(agent.caller);
       return events;
     },
   };

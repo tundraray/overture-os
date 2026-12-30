@@ -54,7 +54,13 @@ function agent(
 /** A card of a kind without a form. */
 type PlainCard = Exclude<
   AgentConfirmation,
-  { kind: 'agents.question' | 'agents.elicitation' }
+  {
+    kind:
+      | 'agents.question'
+      | 'agents.elicitation'
+      | 'agents.cli_permission'
+      | 'agents.cli_plan';
+  }
 >;
 
 function confirmation(overrides: Partial<PlainCard>): PlainCard {

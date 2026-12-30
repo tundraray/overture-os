@@ -55,6 +55,7 @@ export const en = {
           "the conversation was deleted or doesn't accept messages",
         model_unavailable: 'the model or its provider is not available',
         not_accepted: "the platform didn't accept the message",
+        interrupted: 'you stopped the work',
       },
     },
     /** The notice of a connection to an MCP server; `schedules` is its last line, for one schedule or more. */

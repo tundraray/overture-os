@@ -1,0 +1,8 @@
+{"type": "system", "subtype": "session_state_changed", "state": "running"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "queued"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "started"}
+{"type": "system", "subtype": "init", "session_id": "00000000-0000-4000-8000-000000000002", "mcp_servers": []}
+{"type": "system", "subtype": "informational", "prompt_submit_outcome": {"kind": "blocked_by_hook", "prompt_kept": false, "reason": "Not on my watch"}}
+{"is_error": false, "total_cost_usd": 0, "subtype": "success", "result": "UserPromptSubmit operation blocked by hook:\n[node -e \"console.error('Not on my watch');process.exit(2)\"]: Not on my watch\n\n\nOriginal prompt: GO", "user_message_uuids": ["00000000-0000-4000-8000-000000000001"], "type": "result"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "completed"}
+{"type": "system", "subtype": "session_state_changed", "state": "idle"}

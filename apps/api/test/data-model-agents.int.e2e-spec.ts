@@ -33,7 +33,6 @@
 //   are real - this level exists because visibility of the owner of the tree is the isolation rule and only the real library has it.
 
 import { randomUUID } from 'node:crypto';
-import type { INestApplication } from '@nestjs/common';
 import {
   CATALOGUE_HEADINGS,
   conversationMessages,
@@ -53,7 +52,6 @@ import {
   StartRefusedErrorSchema,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -66,7 +64,11 @@ import {
   useRunModels,
 } from './support/access';
 import { type ChatApi, chatApi, expectBody } from './support/api';
-import { createTestApp, type TestApp } from './support/createTestApp';
+import {
+  appOfBoot,
+  createTestApp,
+  type TestApp,
+} from './support/createTestApp';
 import {
   agentBody,
   BUILTIN,
@@ -187,14 +189,7 @@ let restoreModels: (() => Promise<void>) | undefined;
 /** What this file created; `afterAll` deletes exactly these rows (a user's agents and grants go with him). */
 const made = { users: [] as string[], roles: [] as string[] };
 
-const liveApp = new Proxy({} as INestApplication<App>, {
-  get(_target, property) {
-    const value: unknown = Reflect.get(harness.app, property);
-    return typeof value === 'function'
-      ? (value as (...args: unknown[]) => unknown).bind(harness.app)
-      : value;
-  },
-});
+const liveApp = appOfBoot(() => harness);
 
 function api(session: Session): ChatApi {
   return chatApi(liveApp, session);

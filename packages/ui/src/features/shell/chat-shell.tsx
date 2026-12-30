@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { useAui } from '@assistant-ui/react';
 import { CloudOff } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -14,6 +20,7 @@ import {
   MESSAGE_PARAM,
   messageSeqOf,
   parseShellRoute,
+  projectIdOfTarget,
   besideTabOf,
   createCoalescedRunner,
   watchNotFound,
@@ -49,6 +56,8 @@ import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView } from './main-view';
+import { useConversationProject } from '../projects/use-conversation-project';
+import { usePluginActions } from '../../lib/shell/use-plugin-actions';
 import { PanelTabs } from './workspace/panel-tabs';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
@@ -235,11 +244,31 @@ function PanelContentData({
   const { panel } = useShellServices();
   const threadId = useStore(panel, (state) => state.threadId);
   const documents = useThreadDocuments(threadId);
+  const target = useStore(panel, (state) => state.place);
+  const conversationProject = useConversationProject();
+  const projectId =
+    threadId === null ? projectIdOfTarget(target) : conversationProject;
+  // A new chat's id is reserved before the server has the conversation: until its first read nothing else finds it.
+  const saved = useFeedSelector(({ view }) => view !== null, false);
+  const place = useMemo(() => {
+    if (threadId !== null) return saved ? { threadId } : null;
+    return projectId == null ? {} : { projectId };
+  }, [threadId, saved, projectId]);
+  const plugins = usePluginActions();
   const run = useFeedSelector(selectRun, null);
   const focus = useFeedSelector(selectFocus, null);
   return (
     <PanelTabs
-      data={{ threadId, chatTasks, documents, run, focus }}
+      data={{
+        threadId,
+        place,
+        projectId,
+        chatTasks,
+        documents,
+        plugins,
+        run,
+        focus,
+      }}
       onHide={onHide}
     />
   );

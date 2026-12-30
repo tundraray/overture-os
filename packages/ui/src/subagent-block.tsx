@@ -12,15 +12,17 @@ import {
   type AgentStatus,
 } from '@overture-os/contracts';
 import {
+  cliExecutorOfModel,
   isActive,
   launchNodesOf,
   type LaunchData,
   type LaunchReport,
 } from '@overture-os/client';
-import { CircleXIcon } from 'lucide-react';
+import { BotIcon, CircleXIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { type AgentStatusView } from './agent-status';
 import { shownStatus, subtreeWaits } from './agent-tree';
+import { CLI_ICON } from './composer-records';
 import { agentDescription } from './builtin-name';
 import { formatDuration, formatListTime } from './formats';
 import { SubagentList, type SubagentItem } from './subagent-list';
@@ -121,6 +123,7 @@ export function LaunchBlock({
         key,
         handoff: {
           agentId: node.agentId,
+          Icon: cliExecutorOfModel(node.model) === null ? BotIcon : CLI_ICON,
           from: name,
           to,
           report:

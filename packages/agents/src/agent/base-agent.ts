@@ -28,6 +28,7 @@ import {
   AGENTS_CONFIG,
   RECORD_LIBRARY,
 } from '../agents.tokens';
+import { PluginActionTools } from '../apps/plugin-action-tools';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
 import {
@@ -148,6 +149,14 @@ export interface CompactionInput {
   readonly manual: boolean;
 }
 
+/** What a step with no call to run works by: the agent's state and what the step found in its messages. */
+export interface TurnWork {
+  readonly state: AgentState;
+  readonly plan: StepPlan;
+  readonly prelude: StepPrelude | undefined;
+  readonly startedAt: number;
+}
+
 /** What the agent's start finds from its session: the run and what follows from it. */
 interface Launch {
   readonly run: RunStart;
@@ -172,10 +181,11 @@ interface Launch {
  * (`stepToolsOf`), the state the model is told (`readStepRequest`) and the children in flight
  * are read on every step.
  *
- * The class is abstract and holds what every agent does. Its five subclasses, one task type each: `Agent`
+ * The class is abstract and holds what every agent does. Its six subclasses, one task type each: `Agent`
  * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat-agent.ts`) — a conversation's
  * root; `DeepAgent` (`deep/deep-agent.ts`); `Trainer` (`training/trainer.ts`) — a training's root; `MemoryReview`
- * (`review/memory-review.ts`) — a nightly review's root. The methods
+ * (`review/memory-review.ts`) — a nightly review's root; `CliAgent` (`cli/cli-agent.ts`) — an agent whose turns a CLI
+ * on the user's computer runs. The methods
  * below the stages are the points they override; their bodies here are the ordinary agent's: it declares the tools of its version, delegates nothing, ends its turn
  * with its own answer. What a version hands the model — prompt, tools, flags —
  * is data: `runDefinition`. An agent never picks its tools: it declares them (`declaration`), across the three groups
@@ -213,10 +223,13 @@ export abstract class BaseAgent {
     'named' | 'reading' | 'files' | 'codeRun' | 'connectServer'
   >;
   @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
+  /** The tools of the plugins' actions, built from the step's list of the owner's records. */
+  @Inject(PluginActionTools)
+  readonly pluginActions!: Pick<PluginActionTools, 'toolsOf'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
-   * the tool step refuses for its arguments or as a repeat (KD-6).
+   * the tool step refuses for its arguments or as a repeat.
    */
   @Inject(ACCESS_AUDIT) readonly audit!: AccessAudit;
   /**
@@ -236,14 +249,17 @@ export abstract class BaseAgent {
   >;
   /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); its ancestors mark a training. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
-  /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */
-  @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending'>;
+  /** `child_finished` notices still pending in the agent's queue (plan Notes 6), and a CLI's notice to its parent. */
+  @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending' | 'enqueue'>;
   /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
-  /** The verdict on the session's model, asked once per step: its window and answer limit set the compaction threshold, and the step's model call goes with it. */
+  /**
+   * The verdict on the session's model, asked once per step: its window and answer limit set the compaction threshold,
+   * and the step's model call goes with it. A CLI's turn has no model of the platform and asks only the user's rights.
+   */
   @Inject(ACCESS_GATE)
-  readonly accessGate!: Pick<AccessGate, 'model'>;
+  readonly accessGate!: Pick<AccessGate, 'model' | 'tools'>;
   @Inject(AGENTS_CONFIG)
   protected readonly config!: Pick<AgentsConfig, 'maxDepth'>;
 
@@ -481,6 +497,15 @@ export abstract class BaseAgent {
     return [];
   }
 
+  /**
+   * The agent calls the actions of the plugins its owner turned on: not where nobody attends, a training or a nightly
+   * review, nor in a procedure operation that only reads external data. Overridden by `Trainer`.
+   */
+  get usesPluginActions(): boolean {
+    const { attendance, procedureReadOnly } = this.caller;
+    return attendance.kind !== 'nobody' && procedureReadOnly !== true;
+  }
+
   /** `ToolCaller.fixedTasks`: `null`, an ordinary list. Overridden by `Trainer`. */
   protected get fixedTasks(): readonly number[] | null {
     return null;
@@ -494,9 +519,9 @@ export abstract class BaseAgent {
    * 2. A finished agent continues (`continuationOf`): its stop entries and `continued` go first. An `interrupt`
    *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
    *    with one the step goes on to its work.
-   * 3. The tools of the step, assembled anew (`assembleTurnTools`).
-   * 4. The work: open calls → the tool step; otherwise the step's request is read once (`readStepRequest`): the start,
-   *    what changed since it and the tools; then one rule (`stepWork`) chooses by
+   * 3. The work, over the tools assembled anew (`assembleTurnTools`): open calls (`callsToRun`) → the tool step;
+   *    otherwise (`turnStep`) the step's request is read once (`readStepRequest`): the start, what changed since it and
+   *    the tools; then one rule (`stepWork`) chooses by
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
    *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction
@@ -521,15 +546,12 @@ export abstract class BaseAgent {
     };
     const prelude = preludeOf(this, ctx, session, plan);
     // `prelude` is set: an interrupt always writes its event.
-    if (plan.interrupted && !plan.otherMessages && prelude !== undefined) {
+    if (this.restsOnInterrupt(plan) && prelude !== undefined) {
       return interruptWait(this, ctx, prelude, startedAt);
     }
-    const turn = await assembleTurnTools(this, ctx);
-
-    // A stop or an interrupt closes the open calls, but a sent `task` call the tool step closes, from the
-    // `child_finished` of its subagents this step delivers (data-model/design-runtime.md).
-    const toRun = closesOpen(plan) ? plan.open.filter(isDelegated) : plan.open;
+    const toRun = this.callsToRun(plan);
     if (toRun.length > 0) {
+      const turn = await assembleTurnTools(this, ctx);
       // The tool step does not know the prelude: its commit is wrapped so the prelude goes first.
       return withPrelude(
         this,
@@ -538,6 +560,31 @@ export abstract class BaseAgent {
         prelude,
       );
     }
+    return this.turnStep(ctx, { state, plan, prelude, startedAt });
+  }
+
+  /** An `interrupt` and no other message only closes the calls and waits. Overridden by `CliAgent`. */
+  protected restsOnInterrupt(plan: StepPlan): boolean {
+    return plan.interrupted && !plan.otherMessages;
+  }
+
+  /**
+   * The open calls the step runs. A stop or an interrupt closes them, but a sent `task` call the tool step closes, from
+   * the `child_finished` of its subagents this step delivers (data-model/design-runtime.md). Overridden by `CliAgent`.
+   */
+  protected callsToRun(plan: StepPlan): readonly CallState[] {
+    return closesOpen(plan) ? plan.open.filter(isDelegated) : plan.open;
+  }
+
+  /**
+   * What the turn is busy with once the step has no call to run: a compaction or a model call. Overridden by `CliAgent`.
+   */
+  protected async turnStep(
+    ctx: StepContext,
+    { state, plan, prelude }: TurnWork,
+  ): Promise<StepResult> {
+    const { session } = state;
+    const turn = await assembleTurnTools(this, ctx);
     const request = await readStepRequest(this, ctx, state, turn);
     // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
     // model the step calls (context-window KD-5, AC-01.5); asked on every step, so a change holds from the next one.

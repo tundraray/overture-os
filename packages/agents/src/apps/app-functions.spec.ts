@@ -51,11 +51,14 @@ function readThenWrite(): CodeRunner {
   };
 }
 
-// A trial runs a function before its version is saved: it may read the app's store but never write it.
-// Catches a trial that creates, changes or deletes the records of a user's app while an agent is still building it.
+// A trial and a function that only reads may read the app's store but never write it.
+// Catches a trial that changes the records of a user's app while an agent is still building it, and a reading action
+// that changes data without the user's consent.
 describe('AppFunctions', () => {
   it.each([
     { mode: 'run' as const, written: 1, answers: ['value', 'value'] },
+    { mode: 'change' as const, written: 1, answers: ['value', 'value'] },
+    { mode: 'read' as const, written: 0, answers: ['value', 'error'] },
     { mode: 'trial' as const, written: 0, answers: ['value', 'error'] },
   ])(
     'a $mode reads the store and writes $written records',
@@ -84,9 +87,9 @@ describe('AppFunctions', () => {
         signal: new AbortController().signal,
       };
       const answer =
-        mode === 'run'
-          ? await functions.run(run)
-          : (await functions.trial(run)).answer;
+        mode === 'trial'
+          ? (await functions.trial(run)).answer
+          : await functions[mode](run);
 
       expect(answer).toEqual({ kind: 'value', value: answers });
       expect(list).toHaveBeenCalledTimes(1);

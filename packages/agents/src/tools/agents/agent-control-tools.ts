@@ -6,6 +6,7 @@ import {
 import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
+import { type CliAccess, CLI_REFUSAL_TEXT } from '../../cli/cli-access';
 import { agentStatus } from '../../session/agent-view';
 import { messagePayload } from '../../session/resume';
 import type { Sessions } from '../../session/sessions';
@@ -132,11 +133,13 @@ type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
  * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
  * a test run its chat started: the chat passes it the user's requests. A finished one is revived for the next round
- * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent.
+ * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it
+ * when it would take the user's own message from the computer of the call.
  */
 export function createMessageAgentTool(deps: {
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
   readonly revival: TrainerRevivalDeps;
+  readonly cliAccess: CliAccess;
 }): InCommitAgentTool<MessageAgentArgs, RevivalTerms> {
   return {
     name: 'message_agent',
@@ -145,7 +148,7 @@ export function createMessageAgentTool(deps: {
     argsSchema: MessageAgentArgsSchema,
     mode: 'in_commit',
     prepare: ({ caller }) => revivalTerms(deps.revival, caller.ownerId),
-    async execute({ args, caller, effects, prepared }) {
+    async execute({ args, caller, effects, prepared, installationId }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
       const ownTrainer =
@@ -157,6 +160,18 @@ export function createMessageAgentTool(deps: {
           (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
       )
         return { kind: 'refused', reason: 'unknown_agent' };
+      const closed = await deps.cliAccess.refusal(
+        target.taskId,
+        installationId ?? null,
+      );
+      if (closed !== null) {
+        const { why, tell } = CLI_REFUSAL_TEXT[closed];
+        return {
+          kind: 'refused',
+          reason: closed,
+          text: `The message was not sent to the agent: ${why}. Tell the user ${tell}.`,
+        };
+      }
       if (ownTrainer && target.finishedAt !== null) {
         if (prepared === undefined)
           throw new Error(

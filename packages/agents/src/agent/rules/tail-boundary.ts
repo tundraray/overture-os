@@ -1,6 +1,8 @@
 import { tokensOfBytes } from '../../model/token-estimate';
-import { withoutProcedureOperations } from '../../model/provider-messages';
-import type { HistoryEntry } from '../../session/history-entries';
+import {
+  type HistoryEntry,
+  withoutInnerCalls,
+} from '../../session/history-entries';
 import { entryBytes } from './compaction-rules';
 
 /** The tail's share of the room the threshold leaves the history after the answer room: a quarter (context-compaction KD-5). */
@@ -60,7 +62,7 @@ function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
 
 function tokensOf(entries: readonly HistoryEntry[]): number {
   return tokensOfBytes(
-    withoutProcedureOperations(entries).reduce(
+    withoutInnerCalls(entries).reduce(
       (sum, entry) => sum + entryBytes(entry),
       0,
     ),

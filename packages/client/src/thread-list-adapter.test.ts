@@ -61,6 +61,7 @@ describe('thread list adapter', () => {
             custom: {
               forkable: true,
               origin: null,
+              executor: null,
               state: 'new_answer',
               answered: true,
               titleSetByHand: true,
@@ -77,6 +78,7 @@ describe('thread list adapter', () => {
             custom: {
               forkable: true,
               origin: null,
+              executor: null,
               state: null,
               answered: false,
               titleSetByHand: false,
@@ -152,6 +154,7 @@ describe('thread list adapter', () => {
     expect(adapter.createdCustom('n1')).toEqual({
       forkable: true,
       origin: null,
+      executor: null,
       state: null,
       answered: false,
       titleSetByHand: false,

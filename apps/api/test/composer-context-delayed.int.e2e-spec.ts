@@ -47,6 +47,7 @@ import {
 import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import {
+  appOfBoot,
   createTestApp,
   type TestApp,
   type TestAppOptions,
@@ -84,12 +85,7 @@ let harness: TestApp;
  * The app of the current boot: INT-5 restarts the app, and the closures the setup helpers keep reach whichever app is up
  * through this, never the closed one.
  */
-const currentApp = new Proxy({} as TestApp['app'], {
-  get: (_target, property) => {
-    const value: unknown = Reflect.get(harness.app, property);
-    return typeof value === 'function' ? value.bind(harness.app) : value;
-  },
-});
+const currentApp = appOfBoot(() => harness);
 
 function appOptions(): TestAppOptions {
   return {

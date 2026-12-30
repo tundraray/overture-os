@@ -138,6 +138,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
               waitReason: null,
               contextTokens: null,
               compactionThreshold: 180_000,
+              cli: null,
               costUsd: 0,
             },
             training: {
@@ -244,6 +245,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
             waitReason: null,
             contextTokens: null,
             compactionThreshold: 180_000,
+            cli: null,
             costUsd: 0,
           },
           training: {

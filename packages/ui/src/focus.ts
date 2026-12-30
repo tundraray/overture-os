@@ -16,6 +16,7 @@ export type FocusTarget =
   | 'beside-composer'
   | 'page-title'
   | 'theme-picker'
+  | 'folder'
   | `heading:${SettingsAnchor}`;
 
 /** Frames to wait for the target of the new view to render before giving up (about half a second). */
@@ -24,7 +25,7 @@ const MAX_FRAMES = 30;
 /** Frames the focused target is watched (about five seconds): long enough for a route's server round trip. */
 const SETTLE_FRAMES = 300;
 
-/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'beside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'heading:<anchor>' → the heading of a setting group (`settingsHeading`). */
+/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'beside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'folder' → the button that chooses a folder, 'heading:<anchor>' → the heading of a setting group (`settingsHeading`). */
 export const shellTargetElement = (target: FocusTarget): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-shell-focus="${target}"]`);
 

@@ -104,14 +104,15 @@ it.each([
     logger: SILENT,
   });
 
-  const review = await tool.confirmation?.review?.({ server }, {
+  const caller = {
     agentId: 'a',
     ownerId: 'o',
     rootId: 'r',
     connectable: [
       { server: 'tracker', url: 'https://tracker.example/mcp', note: '' },
     ],
-  } as unknown as ToolCaller);
+  } as unknown as ToolCaller;
+  const review = await tool.confirmation?.review?.({ server }, caller);
 
   expect(review).toMatchObject(
     kind === 'refused' ? { kind, reason: 'no_access' } : { kind },

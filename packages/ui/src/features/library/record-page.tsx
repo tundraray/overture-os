@@ -1,11 +1,12 @@
 'use client';
 
 import { Button, buttonVariants } from '../../button';
-import { builtinName } from '../../builtin-name';
+import { builtinDescription, builtinName } from '../../builtin-name';
 import { type Resource } from '../../use-resource';
 import { isNotFound } from '../../admin-errors';
 import { focusShellTarget } from '../../focus';
 import { PageContainer } from '../../page-container';
+import { LINK_CLASS } from '../../markdown-classes';
 import { ShellLink } from '../../shell-link';
 import { useShellServices } from '../../lib/shell/shell-services';
 import {
@@ -14,10 +15,11 @@ import {
   type ShownRecord,
 } from './record-rules';
 import { RecordLabel } from './record-label';
-import { useInChat } from './use-in-chat';
+import { useRecordInChat } from './use-in-chat';
 import { useAdminRight } from '../../lib/shell/use-admin-right';
 import { PageHeader } from '../../page-header';
 import { ThreadNotice } from '../../thread-notice';
+import { DefinitionRow } from '../../agent-definition-view';
 import { DefinitionView } from './definition-view';
 import { RecordSkeleton } from './record-skeleton';
 import { useCopyRecord } from './copy-record';
@@ -51,6 +53,7 @@ import {
   newRecordPath,
   recordPath,
   canUseInChat,
+  cliExecutorOfRecord,
   models as readModels,
   libraryApi,
 } from '@overture-os/client';
@@ -215,14 +218,17 @@ function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
 function RecordView({ record }: { record: ShownRecord }) {
   const { TrainingBlock } = useShellServices().slots;
   const tErrors = useTranslations('errors');
+  const tCli = useTranslations('chat.cli');
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const logger = useLogger();
-  const inChat = useInChat();
   const copy = useCopyRecord();
   const errorId = useId();
+  const reasonId = useId();
   const name = builtinName(record, locale);
   const usable = canUseInChat(record);
+  const { use, unavailable } = useRecordInChat(record, name);
+  const isCli = cliExecutorOfRecord(record) !== null;
   const recipient = recipientNote(record);
   const missingModel = record.missingRights.find(
     (right) => right.subagent === null && right.model !== null,
@@ -254,27 +260,29 @@ function RecordView({ record }: { record: ShownRecord }) {
         {usable && (
           <Button
             size="sm"
-
-            onClick={() =>
-              inChat({ record: { id: record.id, kind: record.kind, name } })
-            }
+            disabled={unavailable !== null}
+            focusableWhenDisabled
+            aria-describedby={unavailable === null ? undefined : reasonId}
+            onClick={use}
           >
             {t('row.useInChat')}
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={copy.pending}
-          aria-describedby={copy.error === null ? undefined : errorId}
+        {!isCli && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={copy.pending}
+            aria-describedby={copy.error === null ? undefined : errorId}
 
-          onClick={() => copy.copy(record)}
-        >
-          {copy.pending && (
-            <LoaderCircle aria-hidden className="animate-spin" />
-          )}
-          {t('row.copy')}
-        </Button>
+            onClick={() => copy.copy(record)}
+          >
+            {copy.pending && (
+              <LoaderCircle aria-hidden className="animate-spin" />
+            )}
+            {t('row.copy')}
+          </Button>
+        )}
         {inPanel && (
           <ShellLink
             href={adminRecordPath('library', record.id)}
@@ -302,6 +310,19 @@ function RecordView({ record }: { record: ShownRecord }) {
             <Hint>{t('recordPage.readOnly', { kind: record.kind })}</Hint>
           )
         )}
+        {unavailable !== null && (
+          <Hint>
+            <span id={reasonId}>{unavailable.reason}</span>{' '}
+            {unavailable.fixable && record.plugin !== null && (
+              <ShellLink
+                href={recordPath(record.plugin.id)}
+                className={LINK_CLASS}
+              >
+                {tCli('howToFix', { cli: name })}
+              </ShellLink>
+            )}
+          </Hint>
+        )}
         {missingModel != null && (
           <ModelHint model={missingModel} kind={record.kind} models={models} />
         )}
@@ -327,17 +348,26 @@ function RecordView({ record }: { record: ShownRecord }) {
       {record.kind === 'deep_agent' && record.builtinKey === null && (
         <TrainingBlock id={record.id} name={record.name} selfLearning={null} />
       )}
-      <DefinitionView
-        definition={record}
-        missingRights={record.missingRights}
-        variant="page"
-        recipient={recipient}
-        recordHref={recordPath}
-        modelNames={modelNames}
-        connectedSkills={
-          record.kind === 'skill' ? undefined : record.connectedSkills
-        }
-      />
+      {isCli ? (
+        // The model, the steps and the tools are the program's own.
+        <dl className="@container">
+          <DefinitionRow label={t('fields.description')}>
+            {builtinDescription(record, locale)}
+          </DefinitionRow>
+        </dl>
+      ) : (
+        <DefinitionView
+          definition={record}
+          missingRights={record.missingRights}
+          variant="page"
+          recipient={recipient}
+          recordHref={recordPath}
+          modelNames={modelNames}
+          connectedSkills={
+            record.kind === 'skill' ? undefined : record.connectedSkills
+          }
+        />
+      )}
       {record.kind === 'deep_agent' && (
         <AgentScripts scripts={record.content.scripts} />
       )}

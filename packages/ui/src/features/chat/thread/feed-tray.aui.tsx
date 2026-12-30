@@ -49,7 +49,7 @@ const FeedTrayArea: FC = () => {
   const { McpReturnScope } = useAppPlatform();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
-  const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
+  const delayed = view?.delayed ?? NO_DELAYED;
   // The 8 px down to the composer stands outside the height limit, which the waiting stack's step fills to the pixel
   // at 360 × 780 (question-card.md, «Ширина < 480 px»).
   return (

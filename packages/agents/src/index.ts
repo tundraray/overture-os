@@ -39,8 +39,11 @@ export {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENT_TURN_CLIENT,
+  CLI_ACCESS,
+  CLI_TURNS,
   CODE_RUNNER,
   EMBEDDING_CLIENT,
+  LOCAL_ACTIONS,
   ON_TEXT_DELTA,
   RECORD_LIBRARY,
 } from './agents.tokens';
@@ -94,6 +97,24 @@ export type {
   ForkResult,
   HistoryWindow,
 } from './operations/agent-sessions';
+export {
+  ActionOperations,
+  type ActionTarget,
+} from './operations/action-operations';
+export type { ActionPlace } from './apps/plugin-action-tools';
+export { FailedProgramSchema } from './apps/local-failure-text';
+export type {
+  DesktopAddress,
+  LocalActionAnswer,
+  LocalActionRun,
+  LocalActions,
+} from './apps/local-actions';
+export type { CliAccess, CliRefusal, CliStartRefusal } from './cli/cli-access';
+export type {
+  CliAttachment,
+  CliAttachmentEnd,
+  CliTurns,
+} from './cli/cli-turns';
 export { ControlOperations } from './operations/control-operations';
 export { agentTask, asAgent } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';
@@ -168,6 +189,7 @@ export {
 export { PROVIDER_KINDS } from './model/providers/provider-kinds';
 export type {
   AttachableSkill,
+  CliAgentNames,
   RecordHeader,
   RecordLibrary,
   ResolvedAgent,

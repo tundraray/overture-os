@@ -13,7 +13,7 @@ import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import {
   ALL_SERVERS,
-  type AgentContent,
+  type AgentBodyContent,
   type DeepAgentContent,
   type MissingRight,
   type Subagent,
@@ -32,7 +32,7 @@ import { ProcedureDefinitionView } from './procedure-definition';
  */
 type DefinitionViewVariant = 'card' | 'edit' | 'page' | 'schema';
 
-type ShownAgentContent = Omit<AgentContent, 'skills'>;
+type ShownAgentContent = Omit<AgentBodyContent, 'skills'>;
 type ShownDeepAgentContent = Omit<DeepAgentContent, 'skills'>;
 type ShownBody =
   | { readonly kind: 'agent'; readonly content: ShownAgentContent }

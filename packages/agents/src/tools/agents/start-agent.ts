@@ -10,6 +10,11 @@ import {
 import { z } from 'zod';
 
 import type { AccessAudit, AccessGate } from '../../access-gate';
+import {
+  type CliAccess,
+  type CliStartRefusal,
+  CLI_REFUSAL_TEXT,
+} from '../../cli/cli-access';
 import { FILE_NOT_FOUND } from '../../files/agent-files';
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { RecordLibrary } from '../../start/record-library';
@@ -17,6 +22,7 @@ import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
 import {
   auditStartRefusal,
+  type NamedStartRequest,
   type NamedStartResolution,
   resolveNamedStart,
   resolveStart,
@@ -75,6 +81,7 @@ const DESCRIPTION = [
   'The platform lists the agents you may start, by name, when there are any.',
   "A name not listed there still starts the agent of that name the user you work for can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary general-purpose agent under that name, with your assignment.",
   CHOSEN_RULE,
+  'An agent that works on the computer of the user, such as Codex or Claude Code, starts only when you answer his message sent from the desktop app, in a project with a folder on that computer; it gets nothing but the assignment and the files, and what it asks to be allowed is refused.',
 ].join('\n');
 
 export interface StartAgentDeps {
@@ -96,6 +103,8 @@ export interface StartAgentDeps {
   readonly history: Pick<History, 'answeredRecords'>;
   /** The files of the call are checked against the caller's (conversation-files DC-11). */
   readonly files: Pick<ConversationFiles, 'givenBy'>;
+  /** Whether a CLI may start on the computer of the call. */
+  readonly cliAccess: Pick<CliAccess, 'startRefusal'>;
   readonly logger: Logger;
 }
 
@@ -108,6 +117,8 @@ interface PreparedStart {
   readonly chosen: readonly ChipRecord[];
   /** The summaries of the call's `files`; `undefined` when the caller does not see one of them. */
   readonly files: FileSummary[] | undefined;
+  /** Why the CLI the name starts cannot work on the computer of the call; `null` — it can, or no CLI starts. */
+  readonly cliRefusal: CliStartRefusal | null;
 }
 
 /**
@@ -135,7 +146,9 @@ export function createStartAgentTool(
     prepared: PreparedStart,
     reason:
       | Extract<StartGate, { kind: 'refused' }>['reason']
-      | StartRefusal['reason'],
+      | StartRefusal['reason']
+      | CliStartRefusal
+      | 'plugin_off',
     model: string | null,
     text?: string,
   ) {
@@ -159,6 +172,37 @@ export function createStartAgentTool(
     };
   }
 
+  /** The agent on the user's computer does not start; no other one takes its place. */
+  function refuseCli(
+    caller: ToolCaller,
+    args: StartAgentArgs,
+    prepared: PreparedStart,
+    reason: CliStartRefusal | 'plugin_off',
+  ) {
+    const { why, tell } = CLI_REFUSAL_TEXT[reason];
+    return refuse(
+      caller,
+      args,
+      prepared,
+      reason,
+      null,
+      `This agent did not start: ${why}. Do not start another agent in its place unless the user asks: tell him ${tell}.`,
+    );
+  }
+
+  const namedRequest = (
+    args: StartAgentArgs,
+    caller: ToolCaller,
+    chosen: readonly ChipRecord[],
+  ): NamedStartRequest => ({
+    ownerId: caller.ownerId,
+    listed: caller.listed,
+    name: args.agent,
+    kind: 'agent',
+    callerModel: caller.run.model,
+    chosen,
+  });
+
   return {
     name: START_AGENT_TOOL,
     description: DESCRIPTION,
@@ -170,7 +214,7 @@ export function createStartAgentTool(
       description,
       files: files ?? [],
     }),
-    async prepare({ callId, args, caller }) {
+    async prepare({ callId, args, caller, installationId }) {
       const startedAt = Date.now();
       const { ownerId } = caller;
       const callerModel = caller.run.model;
@@ -186,18 +230,12 @@ export function createStartAgentTool(
           resolution,
           chosen: [],
           files,
+          cliRefusal: null,
         };
       }
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
       const resolution = await resolveNamedStart(
-        {
-          ownerId,
-          listed: caller.listed,
-          name: args.agent,
-          kind: 'agent',
-          callerModel,
-          chosen,
-        },
+        namedRequest(args, caller, chosen),
         deps,
       );
       const recordKind =
@@ -208,15 +246,25 @@ export function createStartAgentTool(
         resolution,
         chosen,
         files,
+        cliRefusal:
+          resolution.kind === 'cli'
+            ? await deps.cliAccess.startRefusal(
+                caller.rootId,
+                // Only the user's own message sets a CLI to work: not a schedule and not a training.
+                caller.attendance.kind === 'user' && caller.trainingId === null
+                  ? (installationId ?? null)
+                  : null,
+              )
+            : null,
       };
     },
-    async execute({ callId, args, caller, effects, prepared }) {
+    async execute({ callId, args, caller, effects, prepared, installationId }) {
       if (prepared === undefined) {
         throw new Error(
           `start_agent of agent ${caller.agentId} runs without its prepare`,
         );
       }
-      const { target, resolution, files } = prepared;
+      const { target, resolution, files, cliRefusal } = prepared;
       // DC-11: one id the caller does not see, and no child starts.
       if (files === undefined) {
         logger.info(
@@ -241,6 +289,10 @@ export function createStartAgentTool(
           `start_agent of agent ${caller.agentId} passed the gate with the name of a ${resolution.found}`,
         );
       }
+      if (resolution.kind === 'plugin_off')
+        return refuseCli(caller, args, prepared, 'plugin_off');
+      if (cliRefusal !== null)
+        return refuseCli(caller, args, prepared, cliRefusal);
       if (resolution.kind === 'refused') {
         await auditStartRefusal(deps.audit, resolution);
         return refuse(
@@ -260,6 +312,11 @@ export function createStartAgentTool(
           description: args.description,
           prompt: args.prompt,
           files,
+          ...(resolution.kind === 'cli' && installationId !== undefined
+            ? {
+                cli: { installationId, placeId: `${caller.rootId}:${callId}` },
+              }
+            : {}),
           ...(target.kind === 'fork'
             ? {
                 forkedFrom: {
@@ -304,7 +361,7 @@ function loggedStart(
     source: target.kind,
     ...(target.kind === 'name' ? { name: args.agent } : {}),
     chosenRecordIds: chosen.map((record) => record.id),
-    resolution: resolution.kind === 'other_kind' ? null : resolution,
+    resolution,
   };
 }
 

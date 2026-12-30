@@ -257,15 +257,24 @@ function PluginsTab({ caption, list }: TabProps) {
     rows: records
       .filter((record) => record.kind === 'plugin')
       .map((record): DataTableRow => {
+        const shipped = record.builtinKey !== null;
         const name = builtinName(record, locale);
         return {
           key: record.id,
           name,
           href: recordPath(record.id),
           cells: [
-            <NameCell key="name" name={name} />,
+            <NameCell
+              key="name"
+              name={name}
+              extra={
+                shipped && (
+                  <StateBadge variant="source">{t('builtin')}</StateBadge>
+                )
+              }
+            />,
             record.author?.name ?? '',
-            record.version,
+            shipped ? '' : record.version,
             audienceText(tLibrary, record.audience, locale) ?? '',
           ],
         };

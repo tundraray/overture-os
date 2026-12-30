@@ -244,14 +244,14 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       name: 'db-tools:Code review',
       mine: false,
       author: BORIS,
-      plugin: { id: dbTools.id, name: 'db-tools' },
+      plugin: { id: dbTools.id, name: 'db-tools', key: null },
       canEdit: false,
       canDelete: false,
     });
     const infraRecord = recordSummary({
       id: fixtureId(32),
       name: 'infra:Shift report',
-      plugin: { id: infra.id, name: 'infra' },
+      plugin: { id: infra.id, name: 'infra', key: null },
       canEdit: false,
     });
     let pluginNow = sreTools;
@@ -569,7 +569,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
             record: recordDetail({
               id: COPY_ID,
               name: 'Log review',
-              plugin: { id: PLUGIN_ID, name: 'sre-tools' },
+              plugin: { id: PLUGIN_ID, name: 'sre-tools', key: null },
             }),
           }),
         );
@@ -761,7 +761,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
           recordDetail({
             id: COPY_ID,
             name: 'Log review',
-            plugin: { id: PLUGIN_ID, name: 'sre-tools' },
+            plugin: { id: PLUGIN_ID, name: 'sre-tools', key: null },
           }),
         );
       }),

@@ -1,5 +1,9 @@
 import type { AssistantStream } from 'assistant-stream';
-import type { ThreadListResponse, ThreadSummary } from '@overture-os/contracts';
+import type {
+  CliExecutor,
+  ThreadListResponse,
+  ThreadSummary,
+} from '@overture-os/contracts';
 import { threadOrigin } from './history-groups';
 import type { ThreadsApiClient } from './threads-api-client';
 import type { LiveStore } from './live-store';
@@ -59,6 +63,7 @@ const customOf = (thread: ReadThread) => ({
   /** The user titled it by hand: the row offers no "Update title" (read-marks KD-5). */
   titleSetByHand: 'titleSetByHand' in thread && thread.titleSetByHand,
   projectId: 'projectId' in thread ? thread.projectId : null,
+  executor: thread.executor,
   notificationLevel: thread.notificationLevel,
   /** The archive mark (KD-2): the list hides a row that carries it. */
   archivedAt: thread.archivedAt,
@@ -103,6 +108,8 @@ export type ThreadListAdapter = {
   markUnsaved: (remoteId: string) => void;
   /** The `custom` of a thread created in this tab: the library keeps only the remoteId of `initialize()`. */
   createdCustom: (remoteId: string) => ReturnType<typeof customOf> | undefined;
+  /** The conversation created in this tab is being started with a CLI. */
+  startsWithCli: (remoteId: string, executor: CliExecutor) => void;
   /**
    * The next delete or archive of the conversation shows no notice of its own: an action on the selected conversations
    * reports its whole outcome once (read-marks KD-7).
@@ -131,6 +138,10 @@ export function createThreadListAdapter({
     markEmpty: (remoteId) => void empty.add(remoteId),
     markUnsaved: (remoteId) => void unsaved.add(remoteId),
     createdCustom: (remoteId) => created.get(remoteId),
+    startsWithCli: (remoteId, executor) => {
+      const custom = created.get(remoteId);
+      if (custom !== undefined) created.set(remoteId, { ...custom, executor });
+    },
     quiet: (remoteId) => void quiet.add(remoteId),
     async list(params) {
       const isNextPage = params?.after !== undefined;

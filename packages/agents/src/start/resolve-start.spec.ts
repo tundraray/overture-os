@@ -58,6 +58,7 @@ function agentContent(
   agents: string[] = [],
 ): AgentContent {
   return {
+    executor: 'model',
     prompt: 'You help.',
     servers: [],
     model,
@@ -100,9 +101,14 @@ function deepAgentContent(): DeepAgentContent {
 /**
  * The records of a row: the author's agents and deep agent, a colleague's later agent under the name of the
  * author's "Reconcile", and the default agents every user sees — `chat` on `chatModel`, `general-purpose`
- * without a model and the default deep agent.
+ * without a model and the default deep agent; the agent of the shipped plugin Codex, which the starter sees only while
+ * the plugin is on.
  */
-function seed(library: LibraryDouble, chatModel: string | null) {
+function seed(
+  library: LibraryDouble,
+  chatModel: string | null,
+  { codexOn = true } = {},
+) {
   const visibleAgent = (name: string, model: string | null) =>
     library.add({
       kind: 'agent',
@@ -166,7 +172,15 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     builtinKey: 'deep_agent',
     content: deepAgentContent(),
   });
+  const codex = library.add({
+    kind: 'agent',
+    name: 'Codex:Codex',
+    ownerId: null,
+    viewers: codexOn ? [STARTER] : [],
+    content: { ...agentContent(null), executor: 'codex' },
+  });
   return {
+    codex,
     helper,
     namesake,
     hidden,
@@ -214,13 +228,15 @@ function outcome(resolution: NamedStartResolution): string {
     return `refused ${resolution.reason} ${resolution.model ?? '-'}`;
   }
   if (resolution.kind === 'other_kind') return `other_kind ${resolution.found}`;
+  if (resolution.kind === 'plugin_off') return resolution.kind;
   const { run } = resolution;
+  if (resolution.kind === 'cli') return `cli ${run.name} ${run.model}`;
   return `${run.version.kind} ${run.name} ${run.model}`;
 }
 
 /** The agent whose version the run started on; `null` — no run. */
 function startedAgent(resolution: NamedStartResolution): string | null {
-  return resolution.kind === 'started' ? resolution.run.version.agentId : null;
+  return 'run' in resolution ? resolution.run.version.agentId : null;
 }
 
 const SPENT: AccessGateDoubleOptions['refusedModels'] = {
@@ -247,6 +263,8 @@ describe('resolveStart', () => {
     callerModel?: string | null;
     /** The model of the default agent `chat`; Haiku by default. */
     chatModel?: string | null;
+    /** Whether the starter turned on the plugin Codex; on by default. */
+    codexOn?: boolean;
     gate?: Partial<AccessGateDoubleOptions>;
     expected: string;
     /** The records `resolve` was asked for, all on behalf of the starter. */
@@ -465,6 +483,32 @@ describe('resolveStart', () => {
       resolved: () => [],
       agent: (ids) => ids.helper,
     },
+    ...['Codex', 'codex:codex'].flatMap((name) => [
+      {
+        case: `the name ${name} starts the CLI, whatever models the starter may use`,
+        source: () => ({ name, kind: 'agent' as const }),
+        callerModel: HAIKU,
+        gate: { ownerModelRefusals: HAIKU_NOT_ALLOWED },
+        expected: 'cli Codex:Codex codex',
+        resolved: () => [],
+        agent: (ids: Ids) => ids.codex,
+      },
+      {
+        case: `the name ${name} starts no other agent while the plugin is off`,
+        source: () => ({ name, kind: 'agent' as const }),
+        codexOn: false,
+        callerModel: HAIKU,
+        expected: 'plugin_off',
+        resolved: () => [],
+      },
+    ]),
+    {
+      case: 'the name of a CLI, asked as a deep agent, is of the other kind',
+      source: () => ({ name: 'Codex', kind: 'deep_agent' }),
+      callerModel: HAIKU,
+      expected: 'other_kind agent',
+      resolved: () => [],
+    },
     {
       case: 'a spent quota does not stop the start',
       source: (ids) => ({
@@ -483,6 +527,7 @@ describe('resolveStart', () => {
       chip,
       callerModel = null,
       chatModel = HAIKU,
+      codexOn,
       gate,
       expected,
       resolved,
@@ -490,7 +535,7 @@ describe('resolveStart', () => {
       agent,
     }) => {
       const library = createLibraryDouble();
-      const ids = seed(library, chatModel);
+      const ids = seed(library, chatModel, { codexOn });
       const entries: AuditRecord[] = [];
       const deps = {
         library,

@@ -1,6 +1,7 @@
 import {
   type ProcedureDefinition,
   type ProcedureOperation,
+  RunInterruptionSchema,
   type Script,
   ScriptToolArgsSchema,
   TASK_TOOL,
@@ -16,7 +17,7 @@ import { scriptToolName } from '../../tools/script-tool-name';
 import { INTERRUPTED_RUN_TEXTS } from '../../tools/run-code/run-texts';
 import {
   checkFields,
-  fieldSchema,
+  procedureArgsSchema,
   type FieldValues,
 } from '../../tools/run-code/typed-fields';
 import { envelope } from '../../model/provider-messages';
@@ -48,18 +49,10 @@ export type ProcedureDecision =
 /** The stored definition is the schema of the ordinary tool call. */
 function inputSchema(procedure: ProcedureDefinition) {
   return z.strictObject({
-    input: z
-      .strictObject(
-        Object.fromEntries(
-          procedure.inputs.map((field) => [
-            field.name,
-            fieldSchema(field).describe(field.description),
-          ]),
-        ),
-      )
-      .refine((input) => ScriptToolArgsSchema.safeParse({ input }).success, {
-        message: 'procedure input exceeds the saved script input limit',
-      }),
+    input: procedureArgsSchema(procedure.inputs).refine(
+      (input) => ScriptToolArgsSchema.safeParse({ input }).success,
+      { message: 'procedure input exceeds the saved script input limit' },
+    ),
   });
 }
 
@@ -170,13 +163,17 @@ export function nextProcedureAction(
     if (existing !== undefined) {
       if (existing.result === null) return { kind: 'run', call: existing };
       const { result } = existing;
-      if (result.outcome !== 'success' && result.outcome !== 'empty')
+      if (result.outcome !== 'success' && result.outcome !== 'empty') {
+        const { data: interruption } = RunInterruptionSchema.safeParse(
+          result.interruption,
+        );
         return fail(
           operation.id,
-          result.interruption === undefined
+          interruption === undefined
             ? `operation ended as ${result.outcome}`
-            : INTERRUPTED_RUN_TEXTS[result.interruption],
+            : INTERRUPTED_RUN_TEXTS[interruption],
         );
+      }
       if (result.procedureValue?.kind !== 'valid')
         return fail(
           operation.id,

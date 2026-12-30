@@ -11,7 +11,8 @@
 
 import { Button } from './button';
 import { cn } from './utils';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
 import { LoaderCircleIcon } from 'lucide-react';
 import { StatusGlyph } from './status-glyph';
 
@@ -104,30 +105,53 @@ type ApprovalAnswer = { label: string; pressed: boolean; onClick: () => void };
 
 /**
  * The card's row of answers (decision-card.md, «Действие»): allow once (`default`), always allow (`outline`) when the
- * request takes it, and deny — `ghost` beside the third answer, `outline` otherwise.
+ * request takes it, and deny — `ghost` beside the third answer, `outline` otherwise. `elsewhere` — the call belongs to
+ * another computer of the user: the answers stay in the Tab order and do nothing, the reason stands under them.
  */
 export function ApprovalActions({
   allowOnce,
   alwaysAllow,
   deny,
   busy,
+  elsewhere = false,
 }: {
   allowOnce: ApprovalAnswer;
   alwaysAllow?: ApprovalAnswer;
   deny: ApprovalAnswer;
   busy: boolean;
+  elsewhere?: boolean;
 }) {
+  const reasonId = useId();
+  const propsOf = (answer: ApprovalAnswer) => ({
+    ...answer,
+    busy,
+    ...(elsewhere && {
+      unavailable: true,
+      describedBy: reasonId,
+      onClick: () => undefined,
+    }),
+  });
   return (
     <>
-      <ApprovalButton variant="default" busy={busy} {...allowOnce} />
+      <ApprovalButton variant="default" {...propsOf(allowOnce)} />
       {alwaysAllow !== undefined && (
-        <ApprovalButton variant="outline" busy={busy} {...alwaysAllow} />
+        <ApprovalButton variant="outline" {...propsOf(alwaysAllow)} />
       )}
       <ApprovalButton
         variant={alwaysAllow === undefined ? 'outline' : 'ghost'}
-        busy={busy}
-        {...deny}
+        {...propsOf(deny)}
       />
+      {elsewhere && <ElsewhereReason id={reasonId} />}
     </>
+  );
+}
+
+/** Why nobody can answer the card here: it belongs to another computer. */
+export function ElsewhereReason({ id }: { id: string }) {
+  const t = useTranslations('agents.decision');
+  return (
+    <p id={id} className="text-muted-foreground w-full text-caption">
+      {t('otherDesktop')}
+    </p>
   );
 }

@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import type { McpConnectTarget } from '@overture-os/client';
-import type { CurrentUser, ProjectPreferences } from '@overture-os/contracts';
-import type { ProjectOnComputer } from '@overture-os/ui';
+import type {
+  CliExecutor,
+  CliState,
+  CurrentUser,
+  FileSummary,
+  PlaceFolder,
+  PreparedPlace,
+  ProjectPreferences,
+} from '@overture-os/contracts';
+import type { ProjectFileChoice, ProjectOnComputer } from '@overture-os/ui';
 
 /** The window marks an upload with an id of its own; the main process takes the mark off before the request leaves. */
 export const UPLOAD_ID_HEADER = 'x-upload-id';
@@ -57,12 +65,31 @@ export type DesktopActions = {
   setAttention: (attention: z.infer<typeof AttentionSchema>) => Promise<void>;
   /** What this computer keeps of the project for the signed-in employee. */
   readProject: (projectId: string) => Promise<ProjectOnComputer>;
+  /** Opens the system's window for a folder of a conversation outside projects; `null` — closed without a choice. */
+  chooseFolder: () => Promise<string | null>;
   /** Opens the system's window; `null` — closed without a choice, and the folder stays. */
   chooseProjectFolder: (projectId: string) => Promise<string | null>;
+  /** Opens the system's window in the project's folder; the file itself is not read. */
+  chooseProjectFile: (projectId: string) => Promise<ProjectFileChoice>;
   saveProjectSidebar: (
     projectId: string,
     change: ProjectPreferences,
   ) => Promise<void>;
+  /** What is known of the CLI on this computer now; `checking` — `checkCli` tells when the answer is there. */
+  cliState: (executor: CliExecutor) => Promise<CliState>;
+  /** Checks the CLI again, or waits for the check that already runs. */
+  checkCli: (executor: CliExecutor) => Promise<CliState>;
+  /**
+   * Remembers the folder of a conversation with a CLI and downloads its files; called before every message or decision
+   * that has files. After the first turn the folder stays, whatever `source` says.
+   */
+  preparePlace: (
+    placeId: string,
+    source: PlaceFolder,
+    files: FileSummary[],
+  ) => Promise<PreparedPlace>;
+  /** The folder of the conversation to show; `null` — it is not kept on this computer. */
+  placeOf: (placeId: string) => Promise<string | null>;
 };
 
 export type Desktop = DesktopActions & {

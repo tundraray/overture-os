@@ -50,6 +50,7 @@ export const ru: ApiTexts = {
         conversation_closed: 'беседа удалена или не принимает сообщения',
         model_unavailable: 'модель или её провайдер недоступны',
         not_accepted: 'платформа не приняла сообщение',
+        interrupted: 'вы прервали работу',
       },
     },
     mcpConnection: {

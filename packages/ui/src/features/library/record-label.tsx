@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale, useMessages, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import {
   LanguageSchema,
@@ -20,6 +20,7 @@ import { builtinName, builtinRoleName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
 import type { LibraryTranslator } from '../../translators';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { pluginName } from '../../plugin-action';
 import { sharedWithViewer } from './record-rules';
 
 /**
@@ -261,13 +262,14 @@ function RecordChip({
 }
 
 /**
- * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record
- * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
+ * A plugin names who leads it, one shipped with the platform has the "built-in" badge, a plugin's record its plugin,
+ * one's own record "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
  * came with the platform the "built-in" badge, another record without an owner the "system" one; `null` — a chip whose row is not read yet.
  */
 function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   const word = (text: string): Source => ({ text, badge: false });
   if (data.kind === 'plugin') {
+    if (data.builtin) return { text: t('label.builtin'), badge: true };
     if (data.mine && data.canEdit) return word(t('label.leadYou'));
     return data.author == null
       ? null
@@ -348,6 +350,7 @@ export function useLiveRecord(
 
 function useLabelData(props: RecordLabelSource): LabelData {
   const { currentUser } = useShellServices();
+  const { common } = useMessages();
   const locale = LanguageSchema.parse(useLocale());
   // A summary is the live row itself; an origin or a chip looks its record up in the library list.
   const looked = useLiveRecord(
@@ -371,7 +374,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
       canEdit: live?.canEdit === true,
       builtin: live != null && live.builtinKey !== null,
       author: live == null ? undefined : (live.author?.name ?? null),
-      plugin: plugin?.name ?? null,
+      plugin: plugin && pluginName(common.builtinNames, plugin),
       shared: sharedOf(live, locale),
     };
   }
@@ -395,7 +398,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
     canEdit: live?.canEdit === true,
     builtin: header.builtinKey !== null,
     author: header.author?.name ?? null,
-    plugin: plugin?.name ?? null,
+    plugin: plugin && pluginName(common.builtinNames, plugin),
     shared: sharedOf(live, locale),
   };
 }

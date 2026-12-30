@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type AgentVersion,
+  type AppContent,
   type BuiltinKey,
+  CliExecutorSchema,
   type CopyRecordBody,
   type CopyResult,
   type CreateLibraryBody,
@@ -12,6 +14,7 @@ import {
   type PluginContent,
   type PluginEnabled,
   PluginContentSchema,
+  PluginKeySchema,
   type RecordAudienceBody,
   type RecordBody,
   type RecordDetail,
@@ -22,6 +25,7 @@ import {
 } from '@overture-os/contracts';
 import {
   type AttachableSkill,
+  type CliAgentNames,
   type RecordHeader,
   type ResolvedAgent,
   type ResolvedRecord,
@@ -51,16 +55,22 @@ import type {
   PanelServerFacts,
   ServerFacts,
   TrainingTarget,
+  ShippedPlugin,
 } from './library.types';
 import {
   decideRelease,
   inPlugin,
   isPersonalOf,
+  isShipped,
   leadsPlugin,
   rollbackTarget,
 } from './records/plugin-rules';
 import { contentSkills } from './records/record-content';
-import { recordHeader, resolvedRecord } from './records/record-view';
+import {
+  listedName,
+  recordHeader,
+  resolvedRecord,
+} from './records/record-view';
 import { recordBody } from './records/stored-records';
 import { httpError } from '../common/api-error';
 
@@ -524,7 +534,7 @@ export class LibraryService {
    * made from the source's active version; the original stays. With `pluginId` (plugins KD-9) the viewer's own
    * personal record (else 404) goes into a plugin he leads (else 403 RECORD_READ_ONLY, unseen — 404): owned by the
    * plugin's owner, named as the source (taken in the plugin — 409 `own`), naming only the plugin's and the
-   * built-in records.
+   * built-in records. A shipped plugin and its records are not copied — 403 RECORD_READ_ONLY.
    */
   async copy(
     actor: LibraryActor,
@@ -534,6 +544,7 @@ export class LibraryService {
   ): Promise<CopyResult> {
     const viewer = await this.identity.viewerOf(actor.id);
     const source = await this.records.visibleOr404(viewer, id);
+    if (isShipped(source)) throw readOnly();
     // A plugin is no record to copy: a copy would be a plugin made without the right to lead plugins. Neither is an app.
     if (source.body.kind === 'plugin' || source.body.kind === 'app')
       throw notFound();
@@ -737,10 +748,65 @@ export class LibraryService {
       isAuthor: inPlugin(record)
         ? leadsPlugin(actor, record)
         : record.ownerId === viewer.id,
-      inPanel: openedByPanel && actor.trainAny,
+      inPanel: openedByPanel && actor.trainAny && !isShipped(record),
       activeVersion: { id: record.versionId, number: record.version },
       selfLearning: record.body.content.selfLearning,
     };
+  }
+
+  // ---------- For the chat ----------
+
+  /** Every shipped plugin that has an app, with it, turned on by the viewer or not. */
+  async shippedPlugins(viewerId: string): Promise<ShippedPlugin[]> {
+    const records = await this.records.visible(
+      await this.identity.viewerOf(viewerId),
+    );
+    const plugins = await Promise.all(
+      records
+        .filter(isPlugin)
+        .filter(isShipped)
+        .map(async (record): Promise<ShippedPlugin[]> => {
+          const app = await this.shippedApp(record.body.content);
+          if (app === null) return [];
+          return [
+            {
+              pluginId: record.id,
+              key: PluginKeySchema.parse(record.builtinKey),
+              name: record.name,
+              enabled: record.enabled === true,
+              appId: app.id,
+              tab: app.content.program !== null,
+              actions: app.content.actions,
+            },
+          ];
+        }),
+    );
+    return plugins.flat();
+  }
+
+  /** The app a shipped plugin's release names, in the version it names; `null` — it holds a CLI's agent instead. */
+  private async shippedApp(
+    release: PluginContent,
+  ): Promise<{ readonly id: string; readonly content: AppContent } | null> {
+    const versions = await this.repository.findVersions(
+      release.records.map(({ versionId }) => versionId),
+    );
+    for (const { agentId, kind, content } of versions) {
+      const body = recordBody(kind, content);
+      if (body.kind === 'app') return { id: agentId, content: body.content };
+    }
+    return null;
+  }
+
+  /** The record belongs to a shipped plugin the viewer turned off. */
+  async pluginOff(viewerId: string, recordId: string): Promise<boolean> {
+    const record = await this.repository.findAny(recordId);
+    if (record?.pluginId == null || record.pluginKey === null) return false;
+    const plugin = await this.records.visibleOne(
+      await this.identity.viewerOf(viewerId),
+      record.pluginId,
+    );
+    return plugin?.enabled === false;
   }
 
   // ---------- For the runtime part ----------
@@ -789,6 +855,37 @@ export class LibraryService {
       durationMs: Date.now() - startedAt,
     });
     return resolved;
+  }
+
+  /**
+   * The names of the agents of the shipped CLI plugins, whose key is the CLI's name, without asking who turned them on:
+   * a start by such a name never falls back to another agent.
+   */
+  async cliAgentNames(): Promise<CliAgentNames[]> {
+    const startedAt = Date.now();
+    const plugins = await Promise.all(
+      CliExecutorSchema.options.map((key) => this.repository.findBuiltin(key)),
+    );
+    const names = await Promise.all(
+      plugins.map(async (plugin): Promise<CliAgentNames[]> => {
+        if (plugin === undefined) return [];
+        const release = PluginContentSchema.parse(plugin.content);
+        const agents = await this.repository.findVersions(
+          release.records.map(({ versionId }) => versionId),
+        );
+        return agents.map(({ name }) => ({
+          plain: name,
+          listed: listedName({ name, plugin }),
+        }));
+      }),
+    );
+    this.logger.info('library operation', {
+      operation: 'cli_agent_names',
+      outcome: 'ok',
+      count: names.flat().length,
+      durationMs: Date.now() - startedAt,
+    });
+    return names.flat();
   }
 
   /**

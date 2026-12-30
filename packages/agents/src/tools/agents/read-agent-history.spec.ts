@@ -55,6 +55,14 @@ describe('historyText keeps the page rules', () => {
       '[#3 model_answer]\nLooking at the logs.\ncall c1: mcp__logs__search (server logs) {"q":"error"}\ncall c2: list_agents {}\n',
     ],
     [
+      'an answer of an agent the CLI started itself names the call it works in',
+      {
+        kind: 'model_answer',
+        content: { text: 'Tests pass.', toolCalls: [], parentCallId: 'c1' },
+      },
+      '[#3 model_answer parent=c1]\nTests pass.\n',
+    ],
+    [
       'a stored result keeps its wrapper text',
       {
         kind: 'tool_result',
@@ -195,6 +203,8 @@ function run(
       throw new Error('a read writes nothing');
     },
     toEnd: false,
+    deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
   });
 }
 

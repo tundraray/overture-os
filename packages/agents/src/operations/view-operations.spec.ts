@@ -98,11 +98,12 @@ describe('ViewOperations.historyTree', () => {
       {} as never,
     );
 
-    const { agents, confirmations, scripts } = await views.historyTree(
-      'interrupted',
-      'root',
-      OWNER,
-    );
+    const { agents, confirmations, scripts } = await views.historyTree({
+      agentId: 'interrupted',
+      rootId: 'root',
+      ownerId: OWNER,
+      installationId: null,
+    });
 
     expect(
       agents.map(({ agentId, status, waitReason }) => [

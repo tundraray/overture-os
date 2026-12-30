@@ -45,7 +45,10 @@ export function pinSkills(
   });
 }
 
-/** The content a save writes: an agent's or a deep agent's with its chosen skills pinned, any other as the body has it. */
+/**
+ * The content a save writes: an agent's or a deep agent's with its chosen skills pinned, any other as the body has it. An agent
+ * someone saves is always on a model: the agents of the CLIs are only shipped.
+ */
 export function pinnedContent(
   body: SaveBody,
   attachable: readonly RecordPin[],
@@ -54,10 +57,10 @@ export function pinnedContent(
   if (!isStartable(body)) return body.content;
   const kept =
     previous !== null && isStartable(previous) ? previous.content.skills : [];
-  return {
-    ...body.content,
-    skills: pinSkills(body.content.skills, attachable, kept),
-  };
+  const skills = pinSkills(body.content.skills, attachable, kept);
+  return body.kind === 'agent'
+    ? { ...body.content, executor: 'model', skills }
+    : { ...body.content, skills };
 }
 
 /** Names are unique without regard to case, as the unique indexes compare `lower(name)` (DC-8). */

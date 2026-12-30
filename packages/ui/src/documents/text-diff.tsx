@@ -3,7 +3,7 @@
 import { Button } from '../button';
 import { cn } from '../utils';
 import { Checkbox } from '../checkbox';
-import { useId, useState } from 'react';
+import { useId, useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
 import { CAPTION, FormChoice, FormError } from './form-parts';
@@ -61,15 +61,18 @@ export function DiffSummary({
 }) {
   const t = useTranslations('common.textDiff');
   return (
-    <p className={cn(CAPTION, 'shrink-0 font-medium tabular-nums')}>
+    <span className={cn(CAPTION, 'shrink-0 font-medium tabular-nums')}>
       <span aria-hidden>
         <span className="text-success">{`+${added}`}</span>{' '}
         <span className="text-destructive">{`−${removed}`}</span>
       </span>
       <span className="sr-only">{t('summary', { added, removed })}</span>
-    </p>
+    </span>
   );
 }
+
+/** A document's text or the text of a file. */
+type LineFont = 'text-body' | 'font-mono text-mono';
 
 const LINE_LOOK = {
   same: { sign: '', look: '', tone: '' },
@@ -118,10 +121,12 @@ function LineText({ line, dropped }: { line: DiffLine; dropped: boolean }) {
 function Line({
   line,
   focus,
+  font,
   dropped = false,
 }: {
   line: DiffLine;
   focus: boolean;
+  font: LineFont;
   dropped?: boolean;
 }) {
   const t = useTranslations('common.textDiff');
@@ -133,7 +138,8 @@ function Line({
       ref={focus ? focusOnAttach : undefined}
       tabIndex={focus ? -1 : undefined}
       className={cn(
-        'flex min-w-0 text-body outline-none',
+        'flex min-w-0 outline-none',
+        font,
         dropped ? 'text-muted-foreground' : 'text-foreground',
         look,
       )}
@@ -179,6 +185,103 @@ function PlaceMark({
   );
 }
 
+/** The compared lines, unchanged runs folded; with `selection` each changed place has its mark «Keep». */
+function DiffLines({
+  diff,
+  selection,
+  font = 'text-body',
+}: {
+  diff: LineDiff;
+  selection?: TextDiffSelection;
+  font?: LineFont;
+}) {
+  const t = useTranslations('common.textDiff');
+  // A fold is known by its lines, so a fold that stays the same stays open when the texts update.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [justOpened, setJustOpened] = useState<string | null>(null);
+  const marked = new Set<number>();
+  const dropped = (line: DiffLine): boolean =>
+    selection !== undefined &&
+    line.kind !== 'same' &&
+    !selection.kept.has(line.place);
+  return (
+    <ul className="flex flex-col">
+      {diff.rows.map((row, index) => {
+        if (row.kind === 'same')
+          return <Line key={index} line={row} focus={false} font={font} />;
+        if (row.kind !== 'folded') {
+          const first = selection !== undefined && !marked.has(row.place);
+          marked.add(row.place);
+          const line = (
+            <Line
+              key={index}
+              line={row}
+              focus={false}
+              font={font}
+              dropped={dropped(row)}
+            />
+          );
+          return first
+            ? [
+                <PlaceMark
+                  key={`mark:${row.place}`}
+                  place={row.place}
+                  total={diff.places}
+                  selection={selection}
+                />,
+                line,
+              ]
+            : line;
+        }
+        const key = row.lines.join('\n');
+        if (opened.has(key))
+          return row.lines.map((text, at) => (
+            <Line
+              key={`${index}:${at}`}
+              line={{ kind: 'same', text }}
+              focus={at === 0 && justOpened === key}
+              font={font}
+            />
+          ));
+        return (
+          <li key={index}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground w-full justify-start"
+              onClick={() => {
+                setOpened((previous) => new Set(previous).add(key));
+                setJustOpened(key);
+              }}
+            >
+              <ChevronsUpDown aria-hidden className="size-3.5" />
+              {t('showMore', { count: row.lines.length })}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The change of a file on a decision card and in the details of a call: the lines of the file in Mono. */
+export function FileEdit({
+  diff,
+  className,
+  ...region
+}: { diff: LineDiff } & ComponentProps<'div'>) {
+  const t = useTranslations('common.textDiff');
+  return (
+    <div role="region" className={className} {...region}>
+      {diff.rows.length === 0 ? (
+        <p className="text-muted-foreground text-body">{t('noChanges')}</p>
+      ) : (
+        <DiffLines diff={diff} font="font-mono text-mono" />
+      )}
+    </div>
+  );
+}
+
 /**
  * The comparison of two texts by lines (text-diff.md; design-web.md KD-5): one column of the source text with «+» and
  * «−», unchanged runs folded and opened in place. The variant «Предложение» adds the decision row stuck to the
@@ -196,15 +299,7 @@ export function TextDiff({
 }: TextDiffProps) {
   const t = useTranslations('common.textDiff');
   const headingId = useId();
-  // A fold is known by its lines, so a fold that stays the same stays open when the texts update.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const [justOpened, setJustOpened] = useState<string | null>(null);
   const unchanged = diff !== undefined && diff.added + diff.removed === 0;
-  const marked = new Set<number>();
-  const dropped = (line: DiffLine): boolean =>
-    selection !== undefined &&
-    line.kind !== 'same' &&
-    !selection.kept.has(line.place);
 
   return (
     <section aria-labelledby={headingId} className="flex flex-1 flex-col gap-2">
@@ -253,60 +348,7 @@ export function TextDiff({
               : t('tooLarge')}
         </p>
       ) : (
-        <ul className="flex flex-col">
-          {diff.rows.map((row, index) => {
-            if (row.kind === 'same')
-              return <Line key={index} line={row} focus={false} />;
-            if (row.kind !== 'folded') {
-              const first = selection !== undefined && !marked.has(row.place);
-              marked.add(row.place);
-              const line = (
-                <Line
-                  key={index}
-                  line={row}
-                  focus={false}
-                  dropped={dropped(row)}
-                />
-              );
-              return first
-                ? [
-                    <PlaceMark
-                      key={`mark:${row.place}`}
-                      place={row.place}
-                      total={diff.places}
-                      selection={selection}
-                    />,
-                    line,
-                  ]
-                : line;
-            }
-            const key = row.lines.join('\n');
-            if (opened.has(key))
-              return row.lines.map((text, at) => (
-                <Line
-                  key={`${index}:${at}`}
-                  line={{ kind: 'same', text }}
-                  focus={at === 0 && justOpened === key}
-                />
-              ));
-            return (
-              <li key={index}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-muted-foreground w-full justify-start"
-                  onClick={() => {
-                    setOpened((previous) => new Set(previous).add(key));
-                    setJustOpened(key);
-                  }}
-                >
-                  <ChevronsUpDown aria-hidden className="size-3.5" />
-                  {t('showMore', { count: row.lines.length })}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+        <DiffLines diff={diff} selection={selection} />
       )}
       {decision !== undefined && (
         <DecisionRow

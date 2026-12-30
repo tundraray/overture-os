@@ -165,7 +165,7 @@ export class TrackerController {
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
     const ownerId = req.user.id;
-    return this.tracker.comment(id, ownerId, body);
+    return this.tracker.comment(id, ownerId, body, req.user.installationId);
   }
 
   @RouteRequest((body) =>
@@ -193,6 +193,6 @@ export class TrackerController {
     @Req() req: AuthedRequest,
   ): Promise<TrackerDelegationResponse> {
     const ownerId = req.user.id;
-    return this.tracker.delegate(id, ownerId, body);
+    return this.tracker.delegate(id, ownerId, body, req.user.installationId);
   }
 }

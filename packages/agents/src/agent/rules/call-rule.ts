@@ -95,6 +95,9 @@ function unattended(text: string): Extract<CallRuling, { kind: 'refuse' }> {
   };
 }
 
+/** The refusal of a changing call in the run of a schedule that may only read. */
+export const READ_ONLY_REFUSAL = unattended(READ_ONLY_TEXT);
+
 /**
  * What a schedule's run answers a card of this kind with at this access level: the refusal's text, or `null` — the
  * call is sent without the card.

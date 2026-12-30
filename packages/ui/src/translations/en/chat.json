@@ -316,9 +316,19 @@
       "no_answer": "no answer",
       "unknown": "outcome unknown"
     },
+    "decision": {
+      "once": "Decision: allowed once",
+      "reply": "Decision: allowed until the reply ends",
+      "rejected": "Decision: rejected"
+    },
     "interruption": {
       "stopped": "The script was stopped",
       "restarted": "The server restarted and interrupted the script"
+    },
+    "localAction": {
+      "stopped": "The program was stopped. Some changes may remain: check the folder.",
+      "timed_out": "The program was stopped: its run time ran out. The output up to that point is kept.",
+      "unknown": "The connection to the computer was lost. The action may have run: check the folder before you repeat it."
     },
     "trigger": "{tool}: {outcome}, {time}",
     "unknownAction": "The action may have succeeded. Check the external system before trying again.",
@@ -326,6 +336,9 @@
     "arguments": "Arguments",
     "result": "Result",
     "scriptOutput": "Script output",
+    "programOutput": "Program output",
+    "exitCode": "Exit code",
+    "incompleteList": "The list is incomplete",
     "savedScript": "agent script · {description}",
     "recordedLine": "Not executed, only recorded:",
     "connectUnattended": "No one to answer: this run goes on without you",
@@ -348,7 +361,33 @@
         "not_run": "Not run"
       }
     },
-    "sources": "Sources"
+    "sources": "Sources",
+    "cli": {
+      "event": "{cli} event",
+      "request": "{cli} request",
+      "form": "Form from {server}",
+      "formDeclined": "Overture doesn't show forms from {cli}'s MCP servers, so the form was declined.",
+      "requestDeclined": "{cli} sent a request Overture doesn't know. The request was declined.",
+      "signInNeeded": "sign-in needed",
+      "signIn": "The {server} server needs sign-in. Run in the terminal:",
+      "replaced": "The provider replaced {selected} with {actual}.",
+      "notice": {
+        "mcp_sign_in": "MCP server sign-in",
+        "model_replaced": "Model replaced"
+      },
+      "field": {
+        "server": "Server",
+        "message": "Message",
+        "selected": "Selected model",
+        "actual": "Actual model",
+        "title": "Request"
+      },
+      "tasks": "{done} of {total}",
+      "moreFiles": "{path} and {count} more",
+      "withAnswer": "stopped with the reply",
+      "cut": "The output is cut: only the last part is shown.",
+      "steps": "Sub-agent steps"
+    }
   },
   "files": {
     "download": "Download “{name}”, {size}",
@@ -487,6 +526,7 @@
       "one_unavailable": "one of the chosen agents and skills is no longer available to you",
       "conversation_closed": "the conversation no longer accepts messages",
       "not_accepted": "the platform didn't accept the message",
+      "interrupted": "you stopped the work",
       "material_closed": "the open document or file may no longer be available. Send the text again without it"
     },
     "sendFailed": "Couldn't send. Try again.",
@@ -561,5 +601,38 @@
     "meta": "Document · v{version} · {time}",
     "writing": "Writing…",
     "chars": "{count, plural, one {# character} other {# characters}}"
+  },
+  "cli": {
+    "reason": {
+      "missing": "Not installed",
+      "sign_in": "Sign-in required",
+      "version": "Unsupported version",
+      "failed": "Couldn't check",
+      "checking": "Checking…"
+    },
+    "howToFix": "How to fix {cli}",
+    "model": {
+      "asSet": "As in {cli} settings",
+      "payer": "{cli} reports these models. Your provider account pays for them.",
+      "next": "A change applies from the next reply."
+    },
+    "closed": "You can write to {cli} on the computer where the work started.",
+    "pluginOff": "The plugin “{plugin}” is off. Turn it on to continue this chat.",
+    "openInLibrary": "Open in Library",
+    "program": {
+      "title": "Program on this computer",
+      "ready": "Ready",
+      "version": "Version {version}",
+      "account": "Signed in as {account}",
+      "checkAgain": "Check again",
+      "inDesktop": "See the status in Desktop",
+      "signIn": "Run in the terminal:",
+      "older": "Version {version} is installed, the plugin needs {supported} or later. Update {cli} the way you installed it.",
+      "newer": "The plugin doesn't support version {version} yet. Install an earlier version.",
+      "failed": "{cli} didn't respond. Run it in the terminal and check again."
+    },
+    "stopping": "Stopping…",
+    "compacting": "{cli} is compacting its context…",
+    "fileNotSaved": "Couldn't save {file} on the computer: {reason}. The message was not sent."
   }
 }

@@ -60,9 +60,20 @@ describe('a sent call without a result closes by its kind and by what cut it off
     expect(stopped?.content.interruption).toBe(isRun ? 'stopped' : undefined);
   });
 
+  // Red if a lost change of the user's folder reads as one that may simply be repeated.
+  it("a sent action on the user's computer is unknown and sends the agent to its folder", () => {
+    const call = sent('plugin__project_folder__write_file', null);
+    const lost = lostEnding(
+      { ...call, installationId: 'computer-1' },
+      'restarted',
+    );
+    expect(lost.outcome).toBe('unknown');
+    expect(lost.resultText).toContain('Check the project folder');
+  });
+
   it('a script that never started is only interrupted', () => {
     const [closed] = interruptedResults(
-      [{ ...sent('run_code', null), state: 'requested', sentAt: null }],
+      [{ ...sent('run_code', null), sentAt: null }],
       new Date(SENT_AT),
     );
     expect(closed?.content).toMatchObject({

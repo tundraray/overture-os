@@ -4,8 +4,10 @@ import type {
   DeepAgentContent,
   FileSummary,
   FormAnswers,
+  RefusalDetail,
   ScheduleAccess,
   SkillVersion,
+  ToolInterruption,
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
@@ -153,9 +155,11 @@ export type ToolRunResult =
       readonly kind: 'done';
       readonly outcome: Extract<
         ToolOutcome,
-        'success' | 'empty' | 'tool_error' | 'recorded'
+        'success' | 'empty' | 'tool_error' | 'recorded' | 'unknown'
       >;
       readonly text: string;
+      /** Why an action on the user's computer was cut off. */
+      readonly interruption?: ToolInterruption;
       /** Script output of a `run_code` run: text of a successful run, `null` of a failed one (DC-14). */
       readonly output?: string | null;
       /** The tools whose calls a code run of a training tree recorded and did not send, in call order. */
@@ -178,8 +182,8 @@ export type ToolRunResult =
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
-      /** The refused model of a refusal by model; absent or `null` otherwise. */
-      readonly refusalDetail?: { readonly model: string } | null;
+      /** What the refusal's text names; absent or `null` when it names nothing. */
+      readonly refusalDetail?: RefusalDetail | null;
       /** What the model reads after `[refused: <reason>]` in the call's `tool_result` (deep-agents KD-4). */
       readonly text?: string;
     };
@@ -201,6 +205,8 @@ export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly effects: StepEffects;
   /** What the tool's `prepare` answered before the commit; absent for a tool without one. */
   readonly prepared?: Prepared;
+  /** The user's computer the call was made for; absent for a call that goes to none. */
+  readonly installationId?: string;
   /** `content` of the card the user approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */
   readonly confirmed?: unknown;
 }
@@ -218,6 +224,13 @@ export interface OutsideToolInput<Args> {
   readonly guard: StepContext['guard'];
   /** The caller needs the result in this call: a code run is waited for and never goes to the background. */
   readonly toEnd: boolean;
+  /** When the step is cut off, epoch ms, and the way to free its slot while the tool only waits (`StepContext`). */
+  readonly deadline: StepContext['deadline'];
+  readonly yieldSlot: StepContext['yieldSlot'];
+  /** The user's computer the call was made for; absent for a call that goes to none. */
+  readonly installationId?: string;
+  /** The folder of the conversation whose CLI made the call; absent for every other call. */
+  readonly placeId?: string;
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
   readonly confirmed?: unknown;
   /**
@@ -328,6 +341,8 @@ export interface InCommitAgentTool<
     readonly callId: string;
     readonly args: Args;
     readonly caller: ToolCaller;
+    /** The user's computer the call was made for; absent for a call that goes to none. */
+    readonly installationId?: string;
   }): Promise<Prepared>;
   execute(input: InCommitToolInput<Args, Prepared>): Promise<ToolRunResult>;
 }

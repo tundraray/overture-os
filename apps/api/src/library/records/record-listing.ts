@@ -5,7 +5,7 @@ import {
   type StartableBody,
 } from '@overture-os/contracts';
 import type { LibraryRecord } from '../library.types';
-import { recordHeader } from './record-view';
+import { recordHeader, shownBody } from './record-view';
 
 /**
  * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
@@ -58,7 +58,7 @@ export function chatRecordOf(
   record: LibraryRecord,
   viewerId: string,
 ): ChatRecord | null {
-  const { body } = record;
+  const body = shownBody(record);
   if (!isStartable(body) && body.kind !== 'app') return null;
   return {
     ...recordHeader(record, viewerId),
@@ -73,8 +73,8 @@ function ownershipOf(
   record: Pick<LibraryRecord, 'ownerId' | 'plugin'>,
   viewerId: string,
 ): RecordOwnership {
-  if (record.ownerId === null) return 'system';
   if (record.plugin !== null) return 'plugin';
+  if (record.ownerId === null) return 'system';
   return record.ownerId === viewerId ? 'own' : 'shared_with_you';
 }
 

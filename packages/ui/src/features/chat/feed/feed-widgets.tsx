@@ -22,6 +22,8 @@ import type {
   START_TRAINER_TOOL,
   TASK_LIST_TOOLS,
   TASK_TOOL,
+  CliCall,
+  CliTool,
   ConfirmationKind,
   Form,
   ProcedureCallView,
@@ -71,6 +73,8 @@ type FeedToolData = {
   [PROCEDURE_TOOL]: ProcedureCallView;
 } & { [K in (typeof TASK_LIST_TOOLS)[number]]: PlanCardData } & {
   [K in LaunchTool]: LaunchData;
+} & {
+  [K in CliTool]: CliCall;
 };
 
 /** Where a card stands: its feed's source and the conversation the feed stands in. */
@@ -204,15 +208,15 @@ export function feedPartComponents(widgets: FeedWidgets) {
 }
 
 /**
- * The data a tool record draws its call with. A call that waits on a decision, and one its rule reads no data from (a
- * refusal, an unparsed result), has none: the general call row draws it (feed-widgets KD-1, KD-8).
+ * The data a tool record draws its call with. One its rule reads no data from (a refusal, an unparsed result), and a card
+ * or an answer whose call waits on a decision, has none: the general call row draws it (feed-widgets KD-1, KD-8).
  */
 function viewDataOf(
   entry: AnyToolEntry,
   call: ToolCallOf,
   feedKind: FeedView['kind'] | null,
 ): unknown {
-  return outcomeOf(call) === 'awaiting_confirmation'
+  return entry.class !== 'row' && outcomeOf(call) === 'awaiting_confirmation'
     ? null
     : entry.dataOf(call, feedKind);
 }

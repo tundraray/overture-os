@@ -9,7 +9,11 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
-import { conversationView, fixtureId } from '@overture-os/contracts/testing';
+import {
+  conversationView,
+  fixtureId,
+  historyEntry,
+} from '@overture-os/contracts/testing';
 import { silentAnnouncer } from './testing';
 import type { ComposerFile } from './composer-seed';
 import { createFeedStore } from './feed-store';
@@ -201,6 +205,7 @@ describe('feed-store - queue announcement (turn-context FR-11)', () => {
             waitReason,
             contextTokens: null,
             compactionThreshold: 180_000,
+            cli: null,
             costUsd: 0,
           },
         });
@@ -366,6 +371,118 @@ function sendHarness(refused: string | undefined) {
   };
   return { store, snap, log };
 }
+
+describe('feed-store - the chat of an agent a CLI leads', () => {
+  // Catches: a file or the chosen model lost on the way to a delegated CLI, a message sent before its files are on the
+  //   computer, or a put-off message of that chat that no button can send.
+  it('sends the files and the choice once the place is prepared, and a put-off message by the agent', async () => {
+    const { tile } = upload(1, 'a.csv', true);
+    const calls: unknown[] = [];
+    const store = createFeedStore({
+      source: agent,
+      api: {
+        sendAgentMessage: (
+          id: string,
+          text: string,
+          _key: string,
+          more: unknown,
+        ) => {
+          calls.push(['send', id, text, more]);
+          return Promise.resolve({ messageId: 'm1' });
+        },
+        sendDelayed: (id: string, delayedId: string) => {
+          calls.push(['send now', id, delayedId]);
+          return Promise.resolve({ refusal: null });
+        },
+        // The re-read after a command fails quietly.
+        getAgentPage: () => Promise.reject(new Error('no read')),
+      } as unknown as ThreadsApiClient,
+      announcer: silentAnnouncer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+    const choice = { model: 'opus', effort: null };
+
+    await store.send('fix it', {
+      files: [tile],
+      cli: {
+        start: undefined,
+        choice,
+        prepare: (files) => {
+          calls.push(['prepare', files.map(({ name }) => name)]);
+          return Promise.resolve();
+        },
+      },
+    });
+    await store.sendDelayedNow('d1');
+
+    const id = agent.kind === 'agent' ? agent.agentId : '';
+    expect(calls).toEqual([
+      ['prepare', ['a.csv']],
+      ['send', id, 'fix it', { files: [(await tile.outcome).id], cli: choice }],
+      ['send now', id, 'd1'],
+    ]);
+  });
+});
+
+describe('feed-store - where a message for a CLI stands', () => {
+  // Catches: a message shown as taken by the CLI while the server holds it until the compaction ends, or held in the
+  //   tray after that.
+  it('waits in the tray while the CLI compacts its context, and only then', async () => {
+    const entries = [historyEntry({ kind: 'task', seq: 1 })];
+    let status: 'idle' | 'working' = 'idle';
+    const store = createFeedStore({
+      source: thread,
+      api: {
+        getConversation: () =>
+          Promise.resolve(
+            conversationView({
+              entries,
+              chat: {
+                ...conversationView().chat,
+                status,
+                cli: {
+                  executor: 'codex',
+                  placeId: 'p1',
+                  model: null,
+                  effort: null,
+                  offline: false,
+                  closed: null,
+                },
+              },
+            }),
+          ),
+        compactThread: () => {
+          status = 'working';
+          return Promise.resolve();
+        },
+        sendThreadMessage: () => Promise.resolve({ messageId: 'm1' }),
+      } as unknown as ThreadsApiClient,
+      announcer: silentAnnouncer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+    const places: (string | undefined)[] = [];
+    store.subscribe(({ optimistic }, before) => {
+      if (optimistic.length > before.optimistic.length)
+        places.push(optimistic.at(-1)?.place);
+    });
+    await store.load();
+
+    await store.compact();
+    await store.send('during');
+    // The turn of the held message follows at once, so the conversation is never idle in between.
+    entries.push(
+      historyEntry({
+        kind: 'event',
+        seq: 2,
+        content: { event: 'compacted' },
+      }),
+    );
+    await store.load();
+    await store.send('after');
+
+    expect(places).toEqual(['tray', 'feed']);
+  });
+});
 
 describe('feed-store - send order and waiting for files (conversation-files KD-3)', () => {
   // AC: conversation-files DC-1, DC-2, DC-3, DC-6, Invariants 1-2.

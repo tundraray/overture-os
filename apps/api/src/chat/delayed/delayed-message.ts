@@ -5,6 +5,12 @@ import {
   SendRefusalSchema,
 } from '@overture-os/contracts';
 import type { DelayedMessageRow } from '@overture-os/db';
+import { z } from 'zod';
+
+/** The stored message with the computer it was written on, which no answer to a client holds. */
+export const StoredDelayedMessageSchema = DelayedMessageContentSchema.extend({
+  installationId: z.uuid().nullable(),
+});
 
 /** Who claims a row: the pass at its term, or the user's «send now». */
 export type ClaimSource = 'pass' | 'now';

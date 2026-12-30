@@ -1,6 +1,7 @@
 import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
+  CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
   TRAINER_TASK_TYPE,
@@ -11,6 +12,7 @@ import { Inject, Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
+import { CliAgent } from '../cli/cli-agent';
 import { DeepAgent } from '../deep/deep-agent';
 import { MemoryReview } from '../review/memory-review';
 import { Trainer } from '../training/trainer';
@@ -25,6 +27,7 @@ const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {
   [DEEP_AGENT_TASK_TYPE]: DeepAgent,
   [TRAINER_TASK_TYPE]: Trainer,
   [MEMORY_REVIEW_TASK_TYPE]: MemoryReview,
+  [CLI_AGENT_TASK_TYPE]: CliAgent,
 };
 
 /**

@@ -28,6 +28,8 @@ import { McpAccounts } from './mcp/mcp-accounts';
 import { McpApps } from './mcp/mcp-apps';
 import { AppStore } from './apps/app-store';
 import { AppFunctions } from './apps/app-functions';
+import { LocalActionRuns } from './apps/local-action-runs';
+import { PluginActionTools } from './apps/plugin-action-tools';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpSignIn } from './mcp/mcp-sign-in';
@@ -36,6 +38,7 @@ import { MidStepQuestions } from './mcp/mid-step-questions';
 import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
+import { ActionOperations } from './operations/action-operations';
 import { ControlOperations } from './operations/control-operations';
 import { ConversationOperations } from './operations/conversation-operations';
 import { StartOperations } from './operations/start-operations';
@@ -85,6 +88,8 @@ const PUBLIC_SERVICES = [
   StartOperations,
   ControlOperations,
   ViewOperations,
+  // The plugins' actions the user calls from a plugin's tab.
+  ActionOperations,
   // The operations on a conversation as a whole.
   ConversationOperations,
   // The start of a training (self-learning design-training.md, KD-1).
@@ -180,6 +185,9 @@ export class AgentsModule {
         ConnectRequests,
         ServerSchedules,
         ToolRunner,
+        // The tools of the plugins' actions, which a step builds from the owner's records.
+        PluginActionTools,
+        LocalActionRuns,
         // The vector store in Qdrant, the only code that calls it; a test replaces it whole (outbound-call.md).
         MemorySearch,
         QdrantVectors,

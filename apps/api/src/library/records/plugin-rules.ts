@@ -14,18 +14,32 @@ interface OwnedRecord {
 
 /**
  * The actor leads the plugin (KD-7): an administrator, or the plugin's owner with the right to lead plugins. A
- * record of a plugin is owned by the plugin's owner (KD-2), so the same rule answers for the plugin's records.
+ * record of a plugin is owned by the plugin's owner, so the same rule answers for the plugin's records. Nobody
+ * leads a shipped plugin, which has no owner: only a migration changes it.
  */
 export function leadsPlugin(
   actor: LibraryActor,
   record: { readonly ownerId: string | null },
 ): boolean {
-  return actor.isAdmin || (actor.managePlugins && record.ownerId === actor.id);
+  return (
+    record.ownerId !== null &&
+    (actor.isAdmin || (actor.managePlugins && record.ownerId === actor.id))
+  );
 }
 
 /** The record is a plugin or a record of one: its lead's actions go through the panel condition (KD-8). */
 export function inPlugin(record: OwnedRecord): boolean {
   return record.body.kind === 'plugin' || record.plugin !== null;
+}
+
+/** The record is a plugin shipped with the product or a record of one: it has no owner and nobody changes it. */
+export function isShipped(record: OwnedRecord): boolean {
+  return record.ownerId === null && inPlugin(record);
+}
+
+/** The record is a system one, which administrators change: it has no owner and is of no plugin. */
+export function isSystem(record: OwnedRecord): boolean {
+  return record.ownerId === null && !inPlugin(record);
 }
 
 /** The viewer owns the record and it is no plugin's record: `mine` of a row (KD-2). */

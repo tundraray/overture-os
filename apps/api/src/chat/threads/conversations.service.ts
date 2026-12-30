@@ -25,6 +25,7 @@ import {
 import {
   type AgentNode,
   type ChipRecord,
+  type CliChoice,
   type ConversationTraining,
   type ConversationView,
   TRAINER_BUILTIN_KEY,
@@ -110,8 +111,10 @@ import {
 import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
+import { fileNamesTitle } from './title-rules';
 import { TitleService } from './title.service';
 import { TrainingService } from '../../training/training.service';
+import { CliAccessService } from '../cli/cli-access.service';
 import { MentionsService } from '../mentions/mentions.service';
 import { ScreensService } from '../screens/screens.service';
 import { PromptsService } from '../prompts/prompts.service';
@@ -119,12 +122,13 @@ import { shownDelayed } from '../delayed/delayed-message';
 import { httpError } from '../../common/api-error';
 
 /**
- * A message as its sender composed it: the text, the tools, the files, the mentions' references and what he had open.
+ * A message as its sender composed it: the text, the tools, the files, the mentions' references, what he had open and
+ * the computer it was written on, `null` — the web, a schedule or an agent.
  */
 export type OutgoingMessage = Pick<
   SendThreadMessageRequest,
   'text' | 'tools' | 'files' | 'mentions' | 'screen'
->;
+> & { readonly installationId: string | null };
 
 /**
  * A message sent: its id (`null` — it started the conversation), whether it did, the title's state and the files the
@@ -135,6 +139,18 @@ export interface SentMessage {
   readonly created: boolean;
   readonly untitled: boolean;
   readonly files: readonly FileSummary[];
+}
+
+/** Whether the start of a root made it; `false` — its id is taken: the start waited for the task that took it. */
+async function isNew(start: Promise<unknown>): Promise<boolean> {
+  try {
+    await start;
+    return true;
+  } catch (error) {
+    if (error instanceof RuntimeError && error.code === 'TASK_EXISTS')
+      return false;
+    throw error;
+  }
 }
 
 /** The references of the messages' mentions in these entries but the closed ones, which name nothing. */
@@ -240,6 +256,7 @@ export class ConversationsService {
     private readonly modelCalls: RuntimeModelCallsRepository,
     /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    private readonly cliAccess: CliAccessService,
     /** The titles of the tools allowed to the conversation. */
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly auditLog: AuditLog,
@@ -384,6 +401,7 @@ export class ConversationsService {
       pinned: false,
       sectionId: null,
       archivedAt: null,
+      executor: null,
     };
   }
 
@@ -398,6 +416,7 @@ export class ConversationsService {
     threadId: string,
     ownerId: string,
     { throughSeq, edit }: ForkRequest,
+    installationId: string | null,
   ): Promise<ThreadSummary> {
     await this.owned(threadId, ownerId);
     const tools = await this.resolvedTools(ownerId, edit?.tools);
@@ -419,6 +438,7 @@ export class ConversationsService {
               tools,
               mentions: edited.mentions,
               screen: edited.screen,
+              installationId,
               snapshotFiles: edited.files,
             },
           }
@@ -522,7 +542,8 @@ export class ConversationsService {
    * it runs anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model
    * and level of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is
    * created. A model without a level gets the model's recommended level. `projectId` is
-   * the project a first message starts the conversation in.
+   * the project a first message starts the conversation in. A conversation with a model takes neither `agentId` nor
+   * `cli`: 400 `VALIDATION_FAILED`.
    */
   async send(
     threadId: string,
@@ -532,8 +553,11 @@ export class ConversationsService {
       model,
       reasoning,
       projectId,
+      agentId,
+      cli,
       ...message
     }: SendThreadMessageRequest,
+    installationId: string | null,
   ): Promise<SendMessageResponse> {
     const choice: ModelChoice | undefined =
       model === undefined
@@ -545,10 +569,17 @@ export class ConversationsService {
           };
     const sent = await this.db.transaction(async () =>
       (await this.sendKeys.claim(ownerId, sendKey))
-        ? this.sendWithoutKey(threadId, ownerId, message, {
-            ...(choice === undefined ? {} : { choice }),
-            ...(projectId === undefined ? {} : { projectId }),
-          })
+        ? this.sendWithoutKey(
+            threadId,
+            ownerId,
+            { ...message, installationId },
+            {
+              ...(choice === undefined ? {} : { choice }),
+              ...(projectId === undefined ? {} : { projectId }),
+              ...(agentId === undefined ? {} : { cliAgentId: agentId }),
+              ...(cli === undefined ? {} : { cliChoice: cli }),
+            },
+          )
         : undefined,
     );
     this.logger.info('conversation send', {
@@ -589,13 +620,21 @@ export class ConversationsService {
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    { text, files: fileIds, tools: choices, ...referred }: OutgoingMessage,
+    {
+      text,
+      files: fileIds,
+      tools: choices,
+      installationId,
+      ...referred
+    }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
+      readonly cliAgentId?: string;
+      readonly cliChoice?: CliChoice;
     } = {},
   ): Promise<SentMessage> {
     const existing = await this.sendTarget(threadId, ownerId);
@@ -618,6 +657,7 @@ export class ConversationsService {
         // A task mention is a snapshot only: no tracker mark, no task link (AC-01.8).
         mentions: snapshots.mentions,
         screen: snapshots.screen,
+        installationId,
       },
       opening,
     );
@@ -677,7 +717,8 @@ export class ConversationsService {
    * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation's title is
    * empty; `opening` — the title, the tracker mark, the model choice and the project of a new conversation: a running one
    * refuses a choice and another project than its own with 400 `VALIDATION_FAILED`, a new one checks both first,
-   * and a project the owner does not see is 404 `PROJECT_NOT_FOUND`. A root the start procedure refuses is `START_REFUSED` from `agents`, and
+   * and a project the owner does not see is 404 `PROJECT_NOT_FOUND`. With `cliAgentId` the new conversation is with that
+   * agent's CLI, and its title is there at once; `cliChoice` is what such a conversation runs from its next turn on. A root the start procedure refuses is `START_REFUSED` from `agents`, and
    * no conversation appears. `existing` is {@link sendTarget}'s: an id taken after it was read makes `start` get
    * `TASK_EXISTS`, and `owned()` answers. A send to a conversation deleted meanwhile is
    * `AGENT_NOT_FOUND` of `agents`: the delete and the send take turns on the root task's lock.
@@ -698,20 +739,27 @@ export class ConversationsService {
       readonly files?: readonly FileSummary[];
       readonly mentions: readonly Mention[];
       readonly screen: MessageContext['screen'];
+      readonly installationId: string | null;
     },
     opening: {
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
+      readonly cliAgentId?: string;
+      readonly cliChoice?: CliChoice;
     } = {},
   ): Promise<{
     readonly messageId: string | null;
     readonly created: boolean;
     readonly untitled: boolean;
   }> {
+    const { cliAgentId, cliChoice, ...started } = opening;
+    if (cliAgentId !== undefined && existing !== undefined)
+      throw httpError('VALIDATION_FAILED');
     if (opening.choice !== undefined) {
-      if (existing !== undefined) throw httpError('VALIDATION_FAILED');
+      if (existing !== undefined || cliAgentId !== undefined)
+        throw httpError('VALIDATION_FAILED');
       await this.checkChoice(ownerId, opening.choice);
     }
     if (existing === undefined) {
@@ -720,7 +768,39 @@ export class ConversationsService {
         (await this.projects.find(opening.projectId, ownerId)) === undefined
       )
         throw httpError('PROJECT_NOT_FOUND');
-      if (await this.start(threadId, ownerId, text, { ...parts, ...opening }))
+      if (cliAgentId !== undefined) {
+        const cli = await this.cliAccess.start(
+          ownerId,
+          cliAgentId,
+          parts.installationId,
+        );
+        const start = this.starts.startCli({
+          ...parts,
+          ...cli,
+          agentId: threadId,
+          ownerId,
+          prompt: text,
+          title:
+            fileNamesTitle({ text, files: parts.files ?? [] }) ??
+            text.trim().replaceAll(/\s+/g, ' '),
+          choice: cliChoice ?? { model: null, effort: null },
+          projectId: opening.projectId,
+        });
+        if (await isNew(start))
+          return { messageId: null, created: true, untitled: false };
+      } else if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
+      else if (
+        await isNew(
+          this.starts.start({
+            agentId: threadId,
+            ownerId,
+            prompt: text,
+            description: rootDescription(text),
+            ...parts,
+            ...started,
+          }),
+        )
+      )
         return { messageId: null, created: true, untitled: true };
     }
     // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
@@ -728,11 +808,16 @@ export class ConversationsService {
     const root = existing ?? (await this.owned(threadId, ownerId));
     if (opening.projectId !== undefined && opening.projectId !== root.projectId)
       throw httpError('VALIDATION_FAILED');
+    if (root.executor === null) {
+      if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
+    } else await this.cliAccess.check(threadId, parts.installationId);
     // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
     const trainingRow = await this.training.ofConversation(threadId);
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
+      if (cliChoice !== undefined)
+        await this.conversations.update(threadId, { cli: cliChoice });
       const { screen, ...rest } = parts;
       return this.control.send({
         agentId: threadId,
@@ -756,7 +841,9 @@ export class ConversationsService {
     ownerId: string,
     choice: ModelChoice,
   ): Promise<ModelChoice> {
-    await this.owned(threadId, ownerId);
+    const { executor } = await this.owned(threadId, ownerId);
+    // A CLI's model comes with a message, by the CLI's own name.
+    if (executor !== null) throw httpError('VALIDATION_FAILED');
     await this.checkChoice(ownerId, choice);
     if (!(await this.conversations.setNextChoice(threadId, ownerId, choice)))
       throw httpError('THREAD_NOT_FOUND');
@@ -986,12 +1073,18 @@ export class ConversationsService {
    * POST /threads/:threadId/compact (context-compaction KD-8, Flow 4): puts the user's command to compact the
    * history in the root's queue. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409
    * `COMPACT_NOT_AVAILABLE` before anything is written; so is a root the message did not wake or that failed, checked
-   * by `ControlOperations.compact` in the transaction that writes the message.
+   * by `ControlOperations.compact` in the transaction that writes the message. A CLI compacts its own context, so the
+   * command is refused as a message to it would be.
    */
-  async compact(threadId: string, ownerId: string): Promise<void> {
+  async compact(
+    threadId: string,
+    ownerId: string,
+    installationId: string | null,
+  ): Promise<void> {
     await this.owned(threadId, ownerId);
     if ((await this.training.ofConversation(threadId)) !== undefined)
       throw httpError('COMPACT_NOT_AVAILABLE');
+    await this.cliAccess.check(threadId, installationId);
     await this.control.compact({ agentId: threadId, ownerId });
   }
 
@@ -1015,6 +1108,7 @@ export class ConversationsService {
     requestedThreadId: string,
     ownerId: string,
     query: HistoryQuery,
+    installationId: string | null,
   ): Promise<ConversationView> {
     const owned = await this.owned(requestedThreadId, ownerId);
     const threadId = owned.rootId;
@@ -1031,7 +1125,12 @@ export class ConversationsService {
       costUsd,
     ] = await Promise.all([
       this.tasks.get(threadId, ownerId),
-      this.views.historyTree(threadId, threadId, ownerId),
+      this.views.historyTree({
+        agentId: threadId,
+        rootId: threadId,
+        ownerId,
+        installationId,
+      }),
       this.views.window({
         agentId: threadId,
         ownerId,
@@ -1063,6 +1162,7 @@ export class ConversationsService {
       compactable,
       nextModel,
       grantedTools,
+      cli,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
@@ -1071,6 +1171,7 @@ export class ConversationsService {
       this.compactable(threadId, task, training !== undefined),
       this.access.findModel(nextTurn.model),
       this.titledTools(conversation.grantedTools),
+      this.cliAccess.view(conversation, installationId),
     ]);
     return {
       thread,
@@ -1081,15 +1182,24 @@ export class ConversationsService {
         rootAgentId: threadId,
         ...nextTurn,
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
-        retryable: closedReason === null && isRetryable(root),
-        compactable,
+        retryable: cli === null && closedReason === null && isRetryable(root),
+        compactable:
+          compactable &&
+          (cli === null ||
+            (cli.closed === null && this.cliAccess.isConnected(conversation))),
         waitReason: root.waitReason,
         // The root's last call after its last compaction: the compaction clears it (context-compaction KD-7).
         contextTokens: conversation.lastInputTokens,
         // The step's own rule, by the model of the next turn (chat-elements KD-5, Invariant 4).
-        compactionThreshold: compactionThreshold(
-          nextModel?.purpose === 'chat' ? nextModel.contextWindowTokens : null,
-        ),
+        compactionThreshold:
+          cli === null
+            ? compactionThreshold(
+                nextModel?.purpose === 'chat'
+                  ? nextModel.contextWindowTokens
+                  : null,
+              )
+            : null,
+        cli,
         costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),
@@ -1210,42 +1320,6 @@ export class ConversationsService {
   async agentsTree(threadId: string, ownerId: string): Promise<AgentNode[]> {
     await this.owned(threadId, ownerId);
     return toAgentTree(await this.views.list(threadId, ownerId), threadId);
-  }
-
-  /**
-   * Starts the root of the conversation `threadId` from its first message; `false` when the id is
-   * taken (`TASK_EXISTS`: the start waited for the task that took it), and nothing was started.
-   */
-  private async start(
-    threadId: string,
-    ownerId: string,
-    text: string,
-    parts: {
-      readonly tools: readonly MessageTool[];
-      readonly schedule?: ScheduleMark;
-      readonly files?: readonly FileSummary[];
-      readonly mentions: readonly Mention[];
-      readonly screen: MessageContext['screen'];
-      readonly title?: string;
-      readonly trackerTask?: true;
-      readonly choice?: ModelChoice;
-      readonly projectId?: string;
-    },
-  ): Promise<boolean> {
-    try {
-      await this.starts.start({
-        agentId: threadId,
-        ownerId,
-        prompt: text,
-        description: rootDescription(text),
-        ...parts,
-      });
-      return true;
-    } catch (error) {
-      if (error instanceof RuntimeError && error.code === 'TASK_EXISTS')
-        return false;
-      throw error;
-    }
   }
 
   /** The tools of a message with their records resolved; one record out of reach refuses them all. */

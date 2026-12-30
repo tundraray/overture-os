@@ -34,17 +34,21 @@ import {
   type Screen,
 } from '@overture-os/contracts';
 
-import type { AppLogger } from '../../../app-platform';
+import type { AppLogger, CliOnComputer } from '../../../app-platform';
+import { focusShellTarget } from '../../../focus';
 
 import {
   quotedText,
   describeApiError,
   isApiRequestError,
   isActionChip,
+  isCliChip,
   isRecordChip,
   returnMessage,
   screenOf,
+  NEW_THREAD_TARGET,
   TEST_RUN_ACTION,
+  type CliChip,
   type ComposerFile,
   type ComposerSeed,
   type Pill,
@@ -60,6 +64,7 @@ import {
 } from '@overture-os/client';
 
 import { stepsFirst, turnPathOf } from '../thread/turn-chain';
+import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
 import { standsAlone, type FeedWidgets } from './feed-widgets';
 import type { ShellServices } from '../../../lib/shell/shell-services';
 import { isQuoteInfo } from '../quote';
@@ -89,7 +94,12 @@ function textOf(message: AppendMessage): string {
 }
 
 /** Where a composer stands: its message carries this target's chips, pills and plan mode (Invariant 4, turn-context KD-2). */
-export type ComposerSeat = { composerSeed: ComposerSeed; target: SeedTarget };
+export type ComposerSeat = {
+  composerSeed: ComposerSeed;
+  target: SeedTarget;
+  /** Where a message for a CLI has its folder and files prepared; absent in a browser. */
+  computer?: CliOnComputer | undefined;
+};
 
 /**
  * What the user chose in the seat, as a message carries it: the trainer when the action chip stands — it replaces every
@@ -117,8 +127,8 @@ type SeatExtras = {
   files?: readonly ComposerFile[];
   /** The document or file open beside the field at the press. */
   screen?: Screen | undefined;
-  /** The message creates its conversation, which a failure removes. */
-  createsConversation?: boolean;
+  /** The new chat whose message creates the conversation, which a failure removes. */
+  createdFrom?: SeedTarget;
 };
 
 /**
@@ -136,42 +146,84 @@ async function sendToFeed(
   feed: FeedStore,
   text: string,
   seat?: ComposerSeat,
-  { choice, files = [], screen, createsConversation = false }: SeatExtras = {},
+  { choice, files = [], screen, createdFrom }: SeatExtras = {},
 ): Promise<void> {
-  const { tools, pills } =
-    seat === undefined ? { tools: [], pills: [] } : takeSeat(seat);
+  const { tools, pills, cliChip } =
+    seat === undefined
+      ? { tools: [], pills: [], cliChip: undefined }
+      : takeSeat(seat);
+  const from = createdFrom ?? seat?.target;
+  const cli =
+    seat === undefined || from === undefined
+      ? undefined
+      : cliSendOf(feed, {
+          composerSeed: seat.composerSeed,
+          threadId: seat.target,
+          from,
+          chip: cliChip,
+          computer: seat.computer,
+        });
+  const chosen =
+    seat === undefined || from === undefined
+      ? undefined
+      : takeCliChoice(seat.composerSeed, from);
   try {
     await feed.send(text, {
       tools,
       choice,
       files,
       pills,
-      screen,
-      createsConversation,
+      // A CLI works with the folder's files, not with what is open beside the chat.
+      screen: cli === undefined ? screen : undefined,
+      createsConversation: createdFrom !== undefined,
+      cli,
     });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
-    if (seat !== undefined) putBack(seat, { tools, pills, error });
+    if (seat === undefined || from === undefined || chosen === undefined)
+      return;
+    // Read before the chip goes back: a chip put in the field clears the model chosen there.
+    const { chips, cliChoices, folders } = seat.composerSeed.getState();
+    putBack(seat, { tools, pills, cliChip, error });
+    // Another CLI chosen meanwhile has models of its own.
+    if (cliChip !== undefined && chips.get(from)?.some(isCliChip) === true)
+      return;
+    seat.composerSeed.chooseCli(from, cliChoices.get(from) ?? chosen.choice);
+    seat.composerSeed.chooseFolder(from, folders.get(from) ?? chosen.folder);
   }
 }
 
+/** Takes the model and the folder chosen for a CLI at `target`: once the message went, the conversation keeps both. */
+function takeCliChoice(composerSeed: ComposerSeed, target: SeedTarget) {
+  const { cliChoices, folders } = composerSeed.getState();
+  composerSeed.chooseCli(target, null);
+  composerSeed.chooseFolder(target, null);
+  return {
+    choice: cliChoices.get(target) ?? null,
+    folder: folders.get(target) ?? null,
+  };
+}
+
 /**
- * Takes what a message carries from its seat besides the text and tiles: the action chip, the records, plan mode and
+ * Takes what a message carries from its seat besides the text and tiles: the action or CLI chip, the records, plan mode and
  * the pills. The send takes them at the press, and «Send later» once its message was accepted (composer-context KD-5).
  */
 export function takeSeat(seat: ComposerSeat): {
   tools: readonly MessageTool[];
   pills: readonly Pill[];
+  cliChip: CliChip | undefined;
 } {
   const { composerSeed, target } = seat;
   const tools = seatTools(seat);
   const pills = composerSeed.takePills(target);
-  const action = composerSeed.getState().chips.get(target)?.find(isActionChip);
-  if (action !== undefined) composerSeed.removeChip(target, action);
+  const chips = composerSeed.getState().chips.get(target);
+  const cliChip = chips?.find(isCliChip);
+  const alone = cliChip ?? chips?.find(isActionChip);
+  if (alone !== undefined) composerSeed.removeChip(target, alone);
   for (const record of chosenRecords(tools))
     composerSeed.removeChip(target, record);
   composerSeed.setPlan(target, false);
-  return { tools, pills };
+  return { tools, pills, cliChip };
 }
 
 /** A message that did not go gives the seat back its chips, pills and plan mode (see `sendToFeed`). */
@@ -180,10 +232,12 @@ function putBack(
   {
     tools,
     pills,
+    cliChip,
     error,
   }: {
     tools: readonly MessageTool[];
     pills: readonly Pill[];
+    cliChip: CliChip | undefined;
     error: unknown;
   },
 ): void {
@@ -196,6 +250,11 @@ function putBack(
         action: TEST_RUN_ACTION,
         text: texts.get(target),
       });
+    return;
+  }
+  if (cliChip !== undefined) {
+    if (chips.get(target) === undefined)
+      composerSeed.put(target, { cli: cliChip, text: texts.get(target) });
     return;
   }
   const records = chosenRecords(tools);
@@ -345,14 +404,15 @@ export function useFeedRuntime(
 }
 
 /**
- * Whether the first message that failed so surely left no conversation on the server: its files did not upload, so it
- * was not sent, or the server refused it. After a lost answer or a server error the message may have been saved.
+ * Whether the first message that failed so surely left no conversation on the server: its files did not upload or its
+ * folder was not prepared, so it was not sent, or the server refused it. After a lost answer or a server error the
+ * message may have been saved.
  */
 export function neverSaved({
   uploadFailed,
   cause,
 }: Pick<SendFailure, 'uploadFailed' | 'cause'>): boolean {
-  if (uploadFailed) return true;
+  if (uploadFailed || cause instanceof PlaceError) return true;
   const status = isApiRequestError(cause) ? cause.status : undefined;
   return status !== undefined && status >= 400 && status < 500;
 }
@@ -369,6 +429,7 @@ export function neverSaved({
 export function useThreadFeedRuntime(
   services: ShellServices,
   logger: AppLogger,
+  computer?: CliOnComputer,
 ): AssistantRuntime {
   const aui = useAui();
   const itemId = useAuiState((s) => s.threadListItem.id);
@@ -411,16 +472,13 @@ export function useThreadFeedRuntime(
         services.status.getState();
       setNewThreadSendFailure(null);
       setCreatingFrom(itemId, target);
-      let created: string;
-      try {
-        ({ remoteId: created } = await aui.threadListItem.initialize());
-      } catch (error) {
+      const cliChip = composerSeed
+        .getState()
+        .chips.get(target)
+        ?.find(isCliChip);
+      /** The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat. */
+      const notCreated = (cause: unknown): void => {
         setCreatingFrom(itemId, null);
-        logger.error(
-          '[web-shell] thread create failed',
-          describeApiError(error),
-        );
-        // The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat.
         returnMessage(composerSeed, target, { text, files });
         // The library would return the text to the field on screen, which may be another page's by now.
         setNewThreadSendFailure({
@@ -429,14 +487,37 @@ export function useThreadFeedRuntime(
           files,
           uploadFailed: false,
           sendKey: crypto.randomUUID(),
-          cause: error,
+          cause,
           context: { where: 'first_message' },
         });
+      };
+      if (
+        cliChip !== undefined &&
+        target === NEW_THREAD_TARGET &&
+        !composerSeed.getState().folders.has(target)
+      ) {
+        notCreated(
+          new PlaceError({ status: 'folder_not_chosen' }, cliChip.cli, null),
+        );
+        focusShellTarget('folder', logger, { byCommand: true });
+        return;
+      }
+      let created: string;
+      try {
+        ({ remoteId: created } = await aui.threadListItem.initialize());
+      } catch (error) {
+        logger.error(
+          '[web-shell] thread create failed',
+          describeApiError(error),
+        );
+        notCreated(error);
         return;
       }
       setCreatedId(created);
       // The chips, pills, plan mode and what was typed since follow their conversation: the created one's field holds
       // them until the send is accepted.
+      if (cliChip !== undefined)
+        listAdapter.startsWithCli(created, cliChip.cli);
       composerSeed.move(target, created);
       panel.move(target, created);
       // The created conversation is already watched (the list adapter's `initialize`), so its answer is not lost.
@@ -444,8 +525,8 @@ export function useThreadFeedRuntime(
       await sendToFeed(
         createdFeed,
         text,
-        { composerSeed, target: created },
-        { choice, files, screen, createsConversation: true },
+        { composerSeed, target: created, computer },
+        { choice, files, screen, createdFrom: target },
       );
       const { sendFailure: failure } = createdFeed.getState();
       if (failure === null) {
@@ -458,15 +539,25 @@ export function useThreadFeedRuntime(
       // The first message did not go — refused, or a file failed to upload — so the conversation is empty: it is
       // removed, and its failure (text, tiles and notice), chips, pills and plan mode go back to the new conversation's
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.
-      setNewThreadSendFailure({ ...failure, target, threadId: created });
+      setNewThreadSendFailure({
+        ...failure,
+        target,
+        threadId: created,
+        // A refusal for the CLI's plugin names it.
+        ...(cliChip !== undefined && {
+          context: { ...failure.context, name: cliChip.name },
+        }),
+      });
       composerSeed.move(created, target);
       panel.move(created, target);
       if (neverSaved(failure)) listAdapter.markUnsaved(created);
       else listAdapter.markEmpty(created);
       // The library opens a new conversation, which moves the URL back to the page of the new chat.
       aui.threadListItem.delete();
+      if (isFolderError(failure.cause))
+        focusShellTarget('folder', logger, { byCommand: true });
     },
-    [aui, itemId, logger, services],
+    [aui, computer, itemId, logger, services],
   );
   const send = useCallback(
     (text: string): Promise<void> => {
@@ -475,12 +566,12 @@ export function useThreadFeedRuntime(
         ? sendFromSeat(
             feed,
             text,
-            { composerSeed, target: remoteId },
+            { composerSeed, target: remoteId, computer },
             screenOf(panel.getState(), remoteId),
           )
         : composerSeed.sending(sendFirst(text));
     },
-    [feed, remoteId, sendFirst, services],
+    [computer, feed, remoteId, sendFirst, services],
   );
 
   const hasModelAnswer = useSyncExternalStore(
@@ -488,7 +579,11 @@ export function useThreadFeedRuntime(
     () =>
       feed
         ?.getState()
-        .view?.entries.some((entry) => entry.kind === 'model_answer') ?? false,
+        .view?.entries.some(
+          (entry) =>
+            entry.kind === 'model_answer' &&
+            entry.content.parentCallId === undefined,
+        ) ?? false,
     () => false,
   );
   const titleRequestedRef = useRef(false);

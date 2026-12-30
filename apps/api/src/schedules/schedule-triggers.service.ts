@@ -242,6 +242,7 @@ export class ScheduleTriggersService {
         ownerId,
         {
           text: schedule.instruction,
+          installationId: null,
           ...(schedule.agentId === null
             ? {}
             : { tools: [{ kind: 'agent', id: schedule.agentId }] }),

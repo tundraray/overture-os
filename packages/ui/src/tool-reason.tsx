@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { type useTranslations } from 'use-intl';
-import { z } from 'zod';
 import { formatModel } from '@overture-os/client';
 import {
   CONNECT_SERVER_TOOL,
   CREATE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
   DELETE_RECORD_TOOL,
+  RefusalDetailSchema,
   RunInterruptionSchema,
+  ToolInterruptionSchema,
   ToolRefusalReasonSchema,
   type ToolRefusalReason,
   type ChatRecordTool,
@@ -37,14 +38,27 @@ export function refusalText(
     : null;
 }
 
-const RefusalDetailSchema = z.object({ model: z.string() });
+/**
+ * Why a plugin's action was refused, or why a CLI takes no message here; a reason that is not known or has no text reads
+ * as a refusal of the platform. `plugin` — the plugin's name in the page's language.
+ */
+export function actionReasonText(
+  t: ErrorsTranslator,
+  reason: ToolRefusalReason | null,
+  plugin: string,
+): string {
+  if (reason === null) return t('platformRefusal');
+  return hasMessage(errorMessages.actionUnavailable, reason)
+    ? t(`actionUnavailable.${reason}`, { plugin })
+    : (refusalText(t, reason, null) ?? t('platformRefusal'));
+}
 
 /** The refused model of a refusal by model: `refusalDetail.model` of the result, never the call's arguments. */
 export function refusedModel(artifact: unknown): string | null {
-  const detail = RefusalDetailSchema.safeParse(
-    field(artifact, 'refusalDetail'),
+  return (
+    RefusalDetailSchema.safeParse(field(artifact, 'refusalDetail')).data
+      ?.model ?? null
   );
-  return detail.success ? detail.data.model : null;
 }
 
 export function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
@@ -55,6 +69,10 @@ export function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
 }
 
 export type ReasonLine = { content: ReactNode };
+
+/** An unrecognized value can also display as "unknown". Only a reported outcome can mean a change went through. */
+const isReportedUnknown = (outcome: CallOutcome, artifact: unknown): boolean =>
+  outcome === 'unknown' && field(artifact, 'outcome') === 'unknown';
 
 export function refusalOf(t: ErrorsTranslator, artifact: unknown): ReasonLine {
   const reason = refusalReasonOf(artifact);
@@ -74,6 +92,28 @@ export function ReasonParagraph({ content }: ReasonLine) {
   );
 }
 
+/** The line under a call of a plugin's action: why it was refused, cut off, or has no known outcome. */
+function actionReasonLine(
+  t: ErrorsTranslator,
+  tChat: ChatTranslator,
+  {
+    outcome,
+    artifact,
+    plugin,
+  }: { outcome: CallOutcome; artifact: unknown; plugin: string },
+): ReasonLine | null {
+  if (outcome === 'refused')
+    return { content: actionReasonText(t, refusalReasonOf(artifact), plugin) };
+  if (isReportedUnknown(outcome, artifact))
+    return { content: tChat('tool.localAction.unknown') };
+  const interruption = ToolInterruptionSchema.safeParse(
+    field(artifact, 'interruption'),
+  ).data;
+  return interruption === 'stopped' || interruption === 'timed_out'
+    ? { content: tChat(`tool.localAction.${interruption}`) }
+    : null;
+}
+
 export function reasonLine(
   t: ErrorsTranslator,
   tChat: ChatTranslator,
@@ -82,6 +122,7 @@ export function reasonLine(
     outcome,
     artifact,
     server,
+    plugin,
     toolName,
     result,
     tokenServer,
@@ -90,6 +131,8 @@ export function reasonLine(
     outcome: CallOutcome;
     artifact: unknown;
     server: string | null;
+    /** The name of the plugin whose action was called; `null` for any other call. */
+    plugin: string | null;
     toolName: string;
     result: unknown;
 
@@ -97,12 +140,10 @@ export function reasonLine(
     renderAccountLink?: (children: ReactNode) => ReactNode;
   },
 ): ReasonLine | null {
-  // An unrecognized value can also display as "unknown". Only a reported outcome can mean a change went through.
-  if (
-    outcome === 'unknown' &&
-    server !== null &&
-    field(artifact, 'outcome') === 'unknown'
-  ) {
+  if (plugin !== null)
+    return actionReasonLine(t, tChat, { outcome, artifact, plugin });
+
+  if (server !== null && isReportedUnknown(outcome, artifact)) {
     return { content: tChat('tool.unknownAction') };
   }
 

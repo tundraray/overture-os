@@ -47,6 +47,7 @@ const message = (seq: number, files: FileSummary[]): HistoryEntry => ({
     files,
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { diffTextLines, keptText, type DiffRow } from './line-diff';
+import {
+  diffFileEdit,
+  diffFromPatch,
+  diffTextLines,
+  keptText,
+  type DiffRow,
+} from './line-diff';
 
 const lines = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, index) => `line ${from + index}`);
@@ -202,6 +208,17 @@ describe('diffTextLines', () => {
   });
 });
 
+// Catches: a new file too long to compare, whose text the user would agree to without seeing it.
+it('a file change too large to compare lists every line', () => {
+  const created = diffFileEdit('', text(lines(1, 6000)));
+  expect(created).toMatchObject({ added: 6000, removed: 0 });
+  expect(created.rows).toHaveLength(6000);
+  expect(created.rows.at(-1)).toMatchObject({
+    kind: 'added',
+    text: 'line 6000',
+  });
+});
+
 // KD-6, Invariant 3 (chat-elements design-web.md; text-diff.md, part 9): a changed place is a run of «+» and «−» lines
 // between unchanged ones; the kept places give their «+» lines, the dropped ones their «−» lines. Catches: a text that
 // loses an unchanged line (folded ones included), takes the lines of a dropped place, or mixes the places up.
@@ -254,5 +271,40 @@ describe('keptText', () => {
     const all = new Set(Array.from({ length: diff.places }, (_, at) => at));
     expect(keptText(diff, all)).toBe(after);
     expect(keptText(diff, new Set())).toBe(before);
+  });
+});
+
+describe('diffFromPatch', () => {
+  // Catches: the file names of a comparison counted as changes, a removed line that begins with dashes lost, or the
+  // text of a new file read as unchanged lines.
+  it.each<{
+    name: string;
+    patch: string;
+    change: 'add' | 'update';
+    changed: string[];
+  }>([
+    {
+      name: 'a unified comparison with the names of the files',
+      patch:
+        '--- a/q.sql\n+++ b/q.sql\n@@ -1,3 +1,3 @@\n select 1\n--- old note\n+-- new note\n from t\n\\ No newline at end of file\n',
+      change: 'update',
+      changed: ['removed -- old note', 'added -- new note'],
+    },
+    {
+      name: 'the text of a new file alone',
+      patch: 'first\n-second\n',
+      change: 'add',
+      changed: ['added first', 'added -second'],
+    },
+  ])('$name', ({ patch, change, changed }) => {
+    const diff = diffFromPatch(patch, change);
+    expect(
+      diff.rows.flatMap((row) =>
+        row.kind === 'added' || row.kind === 'removed'
+          ? [`${row.kind} ${row.text}`]
+          : [],
+      ),
+    ).toEqual(changed);
+    expect(diff.added + diff.removed).toBe(changed.length);
   });
 });

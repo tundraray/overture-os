@@ -251,6 +251,7 @@ const sent = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
   revive: true,
   createdAt: new Date('2026-12-21T10:00:00.000Z'),
@@ -275,6 +276,7 @@ const userEntry = {
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 };
 
@@ -362,11 +364,14 @@ describe('what the end of an agent writes into its history', () => {
           return [];
         },
       },
+      callRecords: { closeActions: async () => [] },
     } as unknown as Parameters<typeof writeDelivered>[0];
 
     await writeDelivered(agent, {
       taskId: 'a1',
+      rootId: 'parent',
       ownerId: 'owner',
+      status: reason === undefined ? 'stopped' : 'failed',
       failure: reason === undefined ? null : { reason, message: 'failed' },
       delivered,
     });

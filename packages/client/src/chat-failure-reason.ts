@@ -1,6 +1,8 @@
 import {
+  CliFailureReasonSchema,
   ProviderRefusalReasonSchema,
   type AgentFailureReason,
+  type CliFailureReason,
 } from '@overture-os/contracts';
 
 /** The failure reasons of a model provider (model-providers UXRD MC-9). */
@@ -37,3 +39,12 @@ export const isChatFailureReason = (
   reason: string | null,
 ): reason is ChatFailureReason =>
   CHAT_FAILURE_REASONS.some((known) => known === reason);
+
+/** Why a turn of a CLI failed, except the message the user's own hook blocked: that one is a line, not a failed reply. */
+export type CliReplyFailure = Exclude<CliFailureReason, 'cli_hook_blocked'>;
+
+export const isCliReplyFailure = (
+  reason: string | null,
+): reason is CliReplyFailure =>
+  reason !== 'cli_hook_blocked' &&
+  CliFailureReasonSchema.safeParse(reason).success;

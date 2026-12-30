@@ -451,7 +451,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
             description: 'How to review migrations',
             offerInChat: true,
             mine: false,
-            plugin: { id: fixtureId(20), name: 'db-tools' },
+            plugin: { id: fixtureId(20), name: 'db-tools', key: null },
           }),
         ]),
       ),

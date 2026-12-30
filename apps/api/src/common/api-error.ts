@@ -3,7 +3,9 @@ import { HttpException } from '@nestjs/common';
 import {
   ASSESSED_TASKS_MIN,
   type AccessErrorCode,
+  type ActionUnavailableError,
   type AppsErrorCode,
+  type DesktopErrorCode,
   type ForkRefusalReason,
   type GrantInvalidReason,
   type GrantTargetUnknownReason,
@@ -28,6 +30,7 @@ import {
 type ApiErrorCode =
   | AccessErrorCode
   | AppsErrorCode
+  | DesktopErrorCode
   | IdentityErrorCode
   | LibraryErrorCode
   | SchedulesErrorCode
@@ -111,6 +114,21 @@ const API_ERRORS: Record<
     status: 403,
     message: 'Consent to this version of the app is required',
   },
+  ACTION_NOT_FOUND: { status: 404, message: 'Action not found' },
+  PLUGIN_OFF: { status: 409, message: 'The plugin is off' },
+  ACTION_UNAVAILABLE: { status: 409, message: 'The action is unavailable' },
+
+  // Commands to the desktop app.
+  DESKTOP_SESSION_REQUIRED: {
+    status: 403,
+    message: 'Only the desktop app may do this',
+  },
+  COMMAND_NOT_FOUND: { status: 404, message: 'Command not found' },
+  TURN_NOT_ATTACHED: {
+    status: 409,
+    message: 'The turn is not attached to this desktop app',
+  },
+  TURN_CLOSED: { status: 410, message: 'The turn is closed' },
 
   // Schedules (design-schedules.md, «Error handling»).
   SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },
@@ -241,6 +259,7 @@ interface ApiErrorReasons {
   FORK_REFUSED: ForkRefusalReason;
   MODEL_REFUSED: ModelRefusedReason;
   MCP_APP_REFUSED: McpAppRefusalReason;
+  ACTION_UNAVAILABLE: ActionUnavailableError['reason'];
   MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;

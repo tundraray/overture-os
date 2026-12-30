@@ -16,11 +16,13 @@ import {
   AppCallBodySchema,
   AppCollectionQuerySchema,
   AppConsentBodySchema,
+  AppFunctionCallBodySchema,
   AppStoreBodySchema,
   type AppCallBody,
   type AppCollectionQuery,
   type AppConsentBody,
   type AppConsentState,
+  type AppFunctionCallBody,
   type AppStoreBody,
   type AppStoreRecord,
   type McpAppToolResult,
@@ -77,7 +79,8 @@ export class AppsController {
   async callFunction(
     @Param('appId') appId: string,
     @Param('functionName') functionName: string,
-    @Body(new ZodValidationPipe(AppCallBodySchema)) body: AppCallBody,
+    @Body(new ZodValidationPipe(AppFunctionCallBodySchema))
+    body: AppFunctionCallBody,
     @Req() req: AuthedRequest,
     @Res() res: Response,
   ): Promise<void> {
@@ -91,6 +94,9 @@ export class AppsController {
       appId,
       functionName,
       args: body.args,
+      threadId: body.threadId,
+      projectId: body.projectId,
+      installationId: req.user.installationId,
       signal: gone.signal,
     });
     if (result !== null) res.json(result);
@@ -184,7 +190,7 @@ export class AppsController {
     appId: string,
   ): Promise<AppStoreScope> {
     refuseCrossSite(req);
-    const app = await this.apps.visibleApp(req.user.id, appId);
+    const app = await this.apps.personalApp(req.user.id, appId);
     return { appId: app.id, viewerId: req.user.id };
   }
 }

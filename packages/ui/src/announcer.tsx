@@ -3,7 +3,7 @@
 import { useMessages, useTranslations, type TranslationValues } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { builtinToolLabels } from './tool-labels';
+import { toolCallLabels } from './tool-labels';
 import type { AnnouncementValues, AnnouncerStore } from './announcer-store';
 
 type ValueText = (
@@ -11,7 +11,7 @@ type ValueText = (
 ) => TranslationValues[string];
 
 /**
- * Values ready for `t`: a built-in tool reads by its catalogue title, or by its name when the catalogue lacks it; a
+ * Values ready for `t`: a built-in tool reads by its catalogue title (`toolCallLabels`); a
  * phrase value reads as its translated text.
  */
 function useValueText(): ValueText {
@@ -21,9 +21,11 @@ function useValueText(): ValueText {
     if (typeof value !== 'object' || value === null || value instanceof Date)
       return value;
     if ('builtinTool' in value)
-      return (
-        builtinToolLabels(tools, value.builtinTool)?.title ?? value.builtinTool
-      );
+      return toolCallLabels(tools, {
+        tool: value.builtinTool,
+        server: null,
+        actionTitle: value.title,
+      }).title;
     return t(value.message, value.values);
   };
 }
