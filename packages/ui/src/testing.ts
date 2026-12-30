@@ -5,7 +5,6 @@ export { TestAppPlatform } from './testing/app-platform';
 export {
   addCopyAfter,
   moveUp,
-  moveUpAt,
   openEditor,
   removeNode,
   typeAfter,

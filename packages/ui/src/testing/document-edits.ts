@@ -86,8 +86,9 @@ export function removeNode(view: EditorView, type: string, text: string): void {
   view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize));
 }
 
-/** Moves the node at `pos` above its previous sibling. */
-export function moveUpAt(view: EditorView, pos: number): void {
+/** Moves the first `type` node with `text` above its previous sibling. */
+export function moveUp(view: EditorView, type: string, text: string): void {
+  const { pos } = findNode(view, blockWith(type, text));
   const { nodeBefore, nodeAfter } = view.state.doc.resolve(pos);
   if (nodeBefore === null || nodeAfter === null)
     throw new Error('nothing to swap');
@@ -96,9 +97,4 @@ export function moveUpAt(view: EditorView, pos: number): void {
       .delete(pos, pos + nodeAfter.nodeSize)
       .insert(pos - nodeBefore.nodeSize, nodeAfter),
   );
-}
-
-/** Moves the first `type` node with `text` above its previous sibling. */
-export function moveUp(view: EditorView, type: string, text: string): void {
-  moveUpAt(view, findNode(view, blockWith(type, text)).pos);
 }

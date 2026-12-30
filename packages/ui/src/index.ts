@@ -65,7 +65,6 @@ export {
   DropdownMenuTrigger,
 } from './dropdown-menu';
 export { InstructionOverflowError } from './features/chat/cards/instructions-card';
-export { preprocessMath } from './features/chat/content/markdown-text';
 export { Thread } from './features/chat/thread/thread.aui';
 export { BLANK_SKILL, blankAgent } from './features/library/agent-fields';
 export {

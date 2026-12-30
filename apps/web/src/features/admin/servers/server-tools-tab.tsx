@@ -3,7 +3,6 @@
 import {
   Button,
   buttonVariants,
-  Input,
   cn,
   StateBadge,
   Select,
@@ -17,14 +16,8 @@ import {
   FormWarning,
   useShellServices,
 } from '@overture-os/ui';
-import {
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { ChevronRightIcon, Undo2 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type {
   McpServerView,
@@ -34,17 +27,21 @@ import type {
 
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
+import { ClearableSearch } from '@/components/clearable-search';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-
-type ToolGroup = 'changes' | 'reads';
-const GROUPS: readonly ToolGroup[] = ['changes', 'reads'];
+import {
+  FIRST_OPEN_GROUPS,
+  groupOf,
+  matchesTool,
+  titleOf,
+  TOGGLE_NAME,
+  TOOL_GROUPS,
+  ToolGroupBlock,
+  type OpenGroups,
+  type ToolGroup,
+} from '../levels/tool-group';
 
 const LOG_EVENT = 'admin: server tool';
-
-const groupOf = (readOnly: boolean): ToolGroup =>
-  readOnly ? 'reads' : 'changes';
-
-const titleOf = (tool: McpToolView): string => tool.title ?? tool.name;
 
 /**
  * The class a tool has without the admin's correction: «changes» while it is not reviewed, else the server's mark,
@@ -53,12 +50,6 @@ const titleOf = (tool: McpToolView): string => tool.title ?? tool.name;
 const serverClass = (tool: McpToolView): boolean =>
   !tool.isNew && tool.serverReadOnly === true;
 
-/** By the title and the technical name, case-insensitive (access-level-editor, part 6). */
-const matches = (tool: McpToolView, needle: string): boolean =>
-  needle === '' ||
-  titleOf(tool).toLocaleLowerCase().includes(needle) ||
-  tool.name.toLocaleLowerCase().includes(needle);
-
 /** Each tool keeps the group it had when the tab opened; a tool the list did not have yet takes its own. */
 const placeTools = (
   placed: ReadonlyMap<string, ToolGroup>,
@@ -66,7 +57,7 @@ const placeTools = (
 ): ReadonlyMap<string, ToolGroup> => {
   const next = new Map(placed);
   for (const tool of tools)
-    if (!next.has(tool.name)) next.set(tool.name, groupOf(tool.readOnly));
+    if (!next.has(tool.name)) next.set(tool.name, groupOf(tool));
   return next;
 };
 
@@ -96,6 +87,7 @@ export function ServerToolsTab({
   onToolSaved,
 }: ServerToolsTabProps) {
   const t = useTranslations('admin.servers.tools');
+  const tLevels = useTranslations('admin.levels.group');
   const tPage = useTranslations('admin.servers.page');
   const tErrors = useTranslations('errors');
   const [reviewing, setReviewing] = useState(false);
@@ -118,9 +110,7 @@ export function ServerToolsTab({
 
   const [query, setQuery] = useState('');
   const [onlyNew, setOnlyNew] = useState(false);
-  const [openGroups, setOpenGroups] = useState<
-    Readonly<Record<ToolGroup, boolean>>
-  >({ changes: true, reads: false });
+  const [openGroups, setOpenGroups] = useState<OpenGroups>(FIRST_OPEN_GROUPS);
 
   if (tools.length === 0)
     return (
@@ -179,17 +169,18 @@ export function ServerToolsTab({
     }
   };
 
-  const needle = query.trim().toLocaleLowerCase();
-  const filtering = needle !== '' || onlyNew;
+  const filtering = query.trim() !== '' || onlyNew;
   const shownOf = (group: ToolGroup) =>
     tools.filter(
       (tool) =>
         placed.get(tool.name) === group &&
-        matches(tool, needle) &&
+        matchesTool(tool, query) &&
         (!onlyNew || tool.isNew),
     );
   const newCount = tools.filter((tool) => tool.isNew).length;
-  const nothingShown = GROUPS.every((group) => shownOf(group).length === 0);
+  const nothingShown = TOOL_GROUPS.every(
+    (group) => shownOf(group).length === 0,
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -225,19 +216,11 @@ export function ServerToolsTab({
           )}
         </FormWarning>
       )}
-      <Input
-        type="search"
+      <ClearableSearch
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && query !== '') {
-            event.stopPropagation();
-            setQuery('');
-          }
-        }}
-        aria-label={t('search')}
-        placeholder={t('search')}
-        className="text-ui md:w-72"
+        onChange={setQuery}
+        label={t('search')}
+        className="md:w-72"
       />
       {nothingShown ? (
         <p className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">
@@ -259,11 +242,14 @@ export function ServerToolsTab({
           aria-label={t('listName', { server: server.name })}
           className="flex min-w-0 flex-col gap-2"
         >
-          {GROUPS.map((group) => {
+          {TOOL_GROUPS.map((group) => {
             const inGroup = tools.filter(
               (tool) => placed.get(tool.name) === group,
             );
             const shown = shownOf(group);
+            const disabledCount = inGroup.filter(
+              (tool) => !tool.enabled,
+            ).length;
             if (inGroup.length === 0 || (filtering && shown.length === 0))
               return null;
             return (
@@ -276,88 +262,34 @@ export function ServerToolsTab({
                 onOpenChange={(open) =>
                   setOpenGroups((current) => ({ ...current, [group]: open }))
                 }
-                total={inGroup.length}
-                disabledCount={inGroup.filter((tool) => !tool.enabled).length}
+                title={t(`group.${group}`, { m: inGroup.length })}
+                summary={
+                  disabledCount > 0
+                    ? t('group.disabled', { k: disabledCount })
+                    : null
+                }
               >
-                {shown.map((tool) => (
-                  <ToolSettingsRow
-                    key={tool.name}
-                    server={server.name}
-                    tool={tool}
-                    placedGroup={group}
-                    change={change}
-                    onSaved={saved}
-                  />
-                ))}
+                <ul
+                  aria-label={tLevels(TOGGLE_NAME[group], {
+                    server: server.name,
+                  })}
+                  className="flex flex-col"
+                >
+                  {shown.map((tool) => (
+                    <ToolSettingsRow
+                      key={tool.name}
+                      server={server.name}
+                      tool={tool}
+                      placedGroup={group}
+                      change={change}
+                      onSaved={saved}
+                    />
+                  ))}
+                </ul>
               </ToolGroupBlock>
             );
           })}
         </section>
-      )}
-    </div>
-  );
-}
-
-type ToolGroupBlockProps = {
-  server: string;
-  group: ToolGroup;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  total: number;
-  disabledCount: number;
-  children: ReactNode;
-};
-
-/** Part 7 without the group's checkbox: the chevron, "Change · {m}" or "Read · {m}" and "off: {k}". */
-function ToolGroupBlock({
-  server,
-  group,
-  open,
-  onOpenChange,
-  total,
-  disabledCount,
-  children,
-}: ToolGroupBlockProps) {
-  const t = useTranslations('admin.servers.tools');
-  const tLevels = useTranslations('admin.levels.group');
-  const listId = useId();
-  const name =
-    group === 'changes'
-      ? tLevels('toggleChanges', { server })
-      : tLevels('toggleReads', { server });
-  return (
-    <div className="flex flex-col">
-      <div className="flex min-h-8 items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={name}
-          onClick={() => onOpenChange(!open)}
-        >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              'size-3.5 transition-transform duration-150',
-              open && 'rotate-90',
-            )}
-          />
-        </Button>
-        <span className="text-ui font-medium">
-          {t(`group.${group}`, { m: total })}
-        </span>
-        {disabledCount > 0 && (
-          <span className={cn(CAPTION, 'text-muted-foreground')}>
-            {t('group.disabled', { k: disabledCount })}
-          </span>
-        )}
-      </div>
-      {open && (
-        <ul id={listId} aria-label={name} className="flex flex-col pl-9">
-          {children}
-        </ul>
       )}
     </div>
   );
@@ -396,7 +328,7 @@ function ToolSettingsRow({
   const title = titleOf(tool);
   const enabled = pending?.enabled ?? tool.enabled;
   const readOnly = pending?.readOnly ?? tool.readOnly;
-  const group = groupOf(readOnly);
+  const group = groupOf({ readOnly });
 
   /** Sends the change; throws on a refusal (the confirmation shows it itself). */
   const send = async (body: UpdateMcpToolBody): Promise<void> => {
@@ -527,7 +459,7 @@ function ToolSettingsRow({
               if (next === 'reads' || next === 'changes')
                 toClass(next === 'reads');
             }}
-            items={GROUPS.map((value) => ({
+            items={TOOL_GROUPS.map((value) => ({
               value,
               label: t(`class.${value}`),
             }))}
@@ -541,7 +473,7 @@ function ToolSettingsRow({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {GROUPS.map((value) => (
+              {TOOL_GROUPS.map((value) => (
                 <SelectItem key={value} value={value}>
                   {t(`class.${value}`)}
                 </SelectItem>

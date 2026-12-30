@@ -1,25 +1,16 @@
 'use client';
 
 import {
-  Button,
-  Input,
   cn,
   StateBadge,
   builtinRoleName,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   type Resource,
   CAPTION,
   FormNote,
   DataTable,
   LoadError,
-  ShellLink,
 } from '@overture-os/ui';
-import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   toolCoverage,
@@ -33,21 +24,13 @@ import {
 
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import {
-  FilterRadios,
-  LevelSelect,
-  LevelTotal,
-  ServerName,
-  ToolsToggle,
-  type LevelFilter,
-} from '../levels/level-select';
 import { coverageTool, rolePickStart } from '../levels/role-coverage';
-import { LEVEL_HEAD, USER_LEVEL_TABLE } from '../levels/level-table';
-import { SaveBar, saveOnShortcut } from '../levels/save-bar';
+import { USER_LEVEL_TABLE } from '../levels/level-table';
+import { NoServers } from '../levels/no-servers';
+import { ServerLevelTable } from '../levels/server-level-table';
 import {
-  FIRST_OPEN_GROUPS,
   PersonalToolPicker,
-  type OpenGroups,
+  type PickerSlot,
   type ToolAccess,
 } from '../levels/tool-picker';
 import {
@@ -56,7 +39,6 @@ import {
   type LevelDraft,
   type LevelValue,
 } from '../levels/use-level-draft';
-import { adminPath } from '@overture-os/client';
 
 type Marks = readonly ToolMark[];
 type UserLevelValue = LevelValue<UserLevel, Marks>;
@@ -197,13 +179,20 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
         state={{ status: 'loading' }}
       />
     );
-  if (shown.servers.length === 0) return <NoServers />;
+  if (shown.servers.length === 0)
+    return (
+      <NoServers
+        title={t('noServers')}
+        before={t('noServersBefore')}
+        link={t('noServersLink')}
+      />
+    );
   return (
     <div className="flex flex-col gap-3">
       {shown.superAdmin && (
         <FormNote>{t('superAdmin', { name: userName })}</FormNote>
       )}
-      <LevelEditor
+      <UserLevelTable
         caption={caption}
         servers={shown.servers}
         superAdmin={shown.superAdmin}
@@ -213,33 +202,11 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   );
 }
 
-/** MC-40 "No servers yet" with the link to "MCP servers". */
-function NoServers() {
-  const t = useTranslations('admin.users.tools');
-  return (
-    <div className="flex flex-col items-center gap-1 py-12 text-center">
-      <p className="text-ui font-medium text-foreground">{t('noServers')}</p>
-      <p className={cn(CAPTION, 'text-muted-foreground')}>
-        {t('noServersBefore')}
-        <ShellLink
-          href={adminPath('servers')}
-          className="underline underline-offset-2 hover:text-foreground"
-        >
-          {t('noServersLink')}
-        </ShellLink>
-      </p>
-    </div>
-  );
-}
-
-const table = USER_LEVEL_TABLE;
-
 /**
- * EA-01: access-level-editor, variant for the user's servers — the filter, a row per registered server with the
- * personal level, the effective total and "From", the tools expandable on every server with tools, and the save
- * bar. The draft and the opened rows belong to the page; the filter and the groups live while the tab is open.
+ * The user's personal level on every server with the effective total and where it comes from; the tools open under
+ * every server that has them, at any level.
  */
-function LevelEditor({
+function UserLevelTable({
   caption,
   servers,
   superAdmin,
@@ -251,178 +218,37 @@ function LevelEditor({
   draft: UserDraft;
 }) {
   const t = useTranslations('admin.levels');
-  const pickerId = useId();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<LevelFilter>('all');
-  const [openGroups, setOpenGroups] = useState<ReadonlyMap<string, OpenGroups>>(
-    new Map(),
-  );
-  const saving = draft.status === 'saving';
-
-  // "Selected" opens its row; the tools stay expandable at every other level (the user's servers variant).
-  const setLevel = (server: string, level: UserLevel): void => {
-    draft.setLevel(server, level);
-    if (level === 'pick') draft.setExpanded(server, true);
-  };
-
-  const needle = query.trim().toLocaleLowerCase();
-  const visible = servers.filter(
-    (server) =>
-      server.server.toLocaleLowerCase().includes(needle) &&
-      (filter === 'all' ||
-        userGives(server, superAdmin, draft.value(server.server)) !== null ||
-        draft.isChanged(server.server)),
-  );
-  const filtered = visible.length < servers.length;
-
-  const reset = (): void => {
-    setQuery('');
-    setFilter('all');
-  };
-
   return (
-    <div
-      className={cn(table.container, 'flex min-w-0 flex-col gap-3')}
-      onKeyDown={(event) => saveOnShortcut(event, draft.submit)}
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Input
-          ref={searchRef}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && query !== '') {
-              event.stopPropagation();
-              setQuery('');
-            }
-          }}
-          aria-label={t('searchServer')}
-          placeholder={t('searchServer')}
-          disabled={saving}
-          className="text-ui md:w-72"
+    <ServerLevelTable
+      caption={caption}
+      servers={servers}
+      draft={draft}
+      table={USER_LEVEL_TABLE}
+      // A quarter of the table: the name keeps room, "From" takes what the fixed columns leave.
+      widths={{ server: 'w-1/4', total: 'w-24' }}
+      level={{
+        header: t('column.personal'),
+        labelOf: (server) => t('accessName.personal', { server }),
+        variant: 'personal',
+        levels: USER_LEVELS,
+      }}
+      gives={(server, value) => userGives(server, superAdmin, value)}
+      granted={(server, value) => userGives(server, superAdmin, value) !== null}
+      from={(server, value) => (
+        <AccessFrom server={server} superAdmin={superAdmin} value={value} />
+      )}
+      canExpand={(server) => server.tools !== null && server.tools.length > 0}
+      picker={(server, value, slot) => (
+        <ServerTools
+          slot={slot}
+          server={server}
+          superAdmin={superAdmin}
+          value={value}
+          onMarksChange={(marks) => draft.setMarks(server.server, marks)}
         />
-        <FilterRadios value={filter} onChange={setFilter} disabled={saving} />
-        {filtered && (
-          <span className={cn(CAPTION, 'text-muted-foreground md:ml-auto')}>
-            {t('shown', { n: visible.length, total: servers.length })}
-          </span>
-        )}
-      </div>
-      <Table className={table.table}>
-        <caption className="sr-only">{caption}</caption>
-        <TableHeader className={table.header}>
-          <TableRow className="h-8 hover:bg-transparent">
-            {/* A quarter of the table: the name keeps room, "From" takes what the fixed columns leave. */}
-            <TableHead className={cn(LEVEL_HEAD, 'w-1/4')}>
-              {t('column.server')}
-            </TableHead>
-            <TableHead className={cn(LEVEL_HEAD, 'w-56')}>
-              {t('column.personal')}
-            </TableHead>
-            <TableHead className={cn(LEVEL_HEAD, 'w-24')}>
-              {t('column.total')}
-            </TableHead>
-            <TableHead className={LEVEL_HEAD}>{t('column.from')}</TableHead>
-            <TableHead className={cn(LEVEL_HEAD, 'w-36')}>
-              <span className="sr-only">{t('tools')}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={table.body}>
-          {visible.length === 0 ? (
-            <TableRow className={cn(table.pickerRow, 'hover:bg-transparent')}>
-              <TableCell
-                colSpan={5}
-                className={cn(table.pickerCell, 'px-3 py-3')}
-              >
-                <span className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
-                  {t('noMatches')}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={reset}
-                  >
-                    {t('resetFilter')}
-                  </Button>
-                </span>
-              </TableCell>
-            </TableRow>
-          ) : (
-            visible.map((server) => {
-              const value = draft.value(server.server);
-              const tools = server.tools ?? [];
-              const canExpand = tools.length > 0;
-              const open = canExpand && draft.isExpanded(server.server);
-              const id = `${pickerId}-${server.server}`;
-              return (
-                <ServerRows
-                  key={server.server}
-                  server={server}
-                  value={value}
-                  gives={userGives(server, superAdmin, value)}
-                  from={
-                    <AccessFrom
-                      server={server}
-                      superAdmin={superAdmin}
-                      value={value}
-                    />
-                  }
-                  changed={draft.isChanged(server.server)}
-                  disabled={saving}
-                  toggleCell={
-                    canExpand ? (
-                      <ToolsToggle
-                        server={server.server}
-                        expanded={open}
-                        controls={id}
-                        onToggle={() => draft.setExpanded(server.server, !open)}
-                      />
-                    ) : null
-                  }
-                  onLevelChange={(level) => setLevel(server.server, level)}
-                  picker={
-                    open ? (
-                      <ServerTools
-                        id={id}
-                        server={server}
-                        superAdmin={superAdmin}
-                        value={value}
-                        onMarksChange={(marks) =>
-                          draft.setMarks(server.server, marks)
-                        }
-                        openGroups={
-                          openGroups.get(server.server) ?? FIRST_OPEN_GROUPS
-                        }
-                        onOpenGroupsChange={(next) =>
-                          setOpenGroups((current) =>
-                            new Map(current).set(server.server, next),
-                          )
-                        }
-                        disabled={saving}
-                      />
-                    ) : null
-                  }
-                />
-              );
-            })
-          )}
-        </TableBody>
-      </Table>
-      <SaveBar
-        unit="servers"
-        changedCount={draft.changedCount}
-        status={draft.status}
-        error={draft.error}
-        onDiscard={() => {
-          draft.discard();
-          searchRef.current?.focus();
-        }}
-        onSave={draft.submit}
-      />
-    </div>
+      )}
+      onDiscard={draft.discard}
+    />
   );
 }
 
@@ -503,23 +329,17 @@ function AccessFrom({
 
 /** The expanded tools of one server: each with its effective access, the personal choice under "Selected". */
 function ServerTools({
-  id,
+  slot,
   server,
   superAdmin,
   value,
   onMarksChange,
-  openGroups,
-  onOpenGroupsChange,
-  disabled,
 }: {
-  id: string;
+  slot: PickerSlot;
   server: UserServerLevel;
   superAdmin: boolean;
   value: UserLevelValue;
   onMarksChange: (marks: Marks) => void;
-  openGroups: OpenGroups;
-  onOpenGroupsChange: (open: OpenGroups) => void;
-  disabled: boolean;
 }) {
   const sourceName = useSourceName(server);
   const accessOf = (tool: LevelTool): ToolAccess => {
@@ -531,99 +351,12 @@ function ServerTools({
   };
   return (
     <PersonalToolPicker
-      server={server.server}
-      id={id}
+      {...slot}
       tools={server.tools ?? []}
       accessOf={accessOf}
       marks={value.level === 'pick' ? value.marks : null}
       savedMarks={server.personal.level === 'pick' ? server.personal.marks : []}
       onMarksChange={onMarksChange}
-      openGroups={openGroups}
-      onOpenGroupsChange={onOpenGroupsChange}
-      disabled={disabled}
     />
-  );
-}
-
-type ServerRowsProps = {
-  server: UserServerLevel;
-  value: UserLevelValue;
-  gives: { n: number; total: number } | null;
-  from: ReactNode;
-  changed: boolean;
-  disabled: boolean;
-  toggleCell: ReactNode;
-  onLevelChange: (level: UserLevel) => void;
-  /** The expanded tools, a row of one cell under the server's row. */
-  picker: ReactNode;
-};
-
-/** Parts 3–5: the server's row and, when expanded, the row of its tools; stacked while the columns do not fit. */
-function ServerRows({
-  server,
-  value,
-  gives,
-  from,
-  changed,
-  disabled,
-  toggleCell,
-  onLevelChange,
-  picker,
-}: ServerRowsProps) {
-  const t = useTranslations('admin.levels');
-  return (
-    <>
-      <TableRow
-        data-server={server.server}
-        className={cn(table.row, picker !== null && 'border-b-0')}
-      >
-        <TableCell className={cn(table.cell, table.line, 'whitespace-normal')}>
-          <ServerName
-            name={server.server}
-            status={server.status}
-            changed={changed}
-          />
-        </TableCell>
-        <TableCell className={cn(table.cell, table.line)}>
-          <LevelSelect
-            label={t('accessName.personal', { server: server.server })}
-            variant="personal"
-            levels={USER_LEVELS}
-            value={value.level}
-            onChange={onLevelChange}
-            canPick={server.tools !== null}
-            disabled={disabled}
-          />
-        </TableCell>
-        <TableCell className={table.cell}>
-          <LevelTotal gives={gives} />
-        </TableCell>
-        <TableCell
-          className={cn(
-            table.cell,
-            table.line,
-            table.last,
-            'whitespace-normal',
-          )}
-        >
-          {from}
-        </TableCell>
-        <TableCell className={cn(table.cell, table.end)}>
-          {toggleCell}
-        </TableCell>
-      </TableRow>
-      {picker !== null && (
-        <TableRow
-          className={cn(table.pickerRow, 'border-border hover:bg-transparent')}
-        >
-          <TableCell
-            colSpan={5}
-            className={cn(table.pickerCell, 'px-3 pb-3 whitespace-normal')}
-          >
-            {picker}
-          </TableCell>
-        </TableRow>
-      )}
-    </>
   );
 }
