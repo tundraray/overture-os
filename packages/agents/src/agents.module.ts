@@ -28,6 +28,7 @@ import { McpAccounts } from './mcp/mcp-accounts';
 import { McpApps } from './mcp/mcp-apps';
 import { AppStore } from './apps/app-store';
 import { AppFunctions } from './apps/app-functions';
+import { PluginActionTools } from './apps/plugin-action-tools';
 import { McpClient } from './mcp/mcp-client';
 import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpSignIn } from './mcp/mcp-sign-in';
@@ -180,6 +181,8 @@ export class AgentsModule {
         ConnectRequests,
         ServerSchedules,
         ToolRunner,
+        // The tools of the plugins' actions, which a step builds from the owner's records.
+        PluginActionTools,
         // The vector store in Qdrant, the only code that calls it; a test replaces it whole (outbound-call.md).
         MemorySearch,
         QdrantVectors,

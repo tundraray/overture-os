@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
+  CalledActionSchema,
   FormSchema,
 } from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
@@ -36,6 +37,8 @@ export const ConfirmationPayloadSchema = z.object({
   callId: z.string(),
   tool: z.string(),
   server: z.string().nullable(),
+  /** The called action of a plugin; absent on every other card. */
+  action: CalledActionSchema.optional(),
   args: z.unknown(),
   content: z.unknown(),
 });

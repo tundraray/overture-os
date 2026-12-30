@@ -132,6 +132,12 @@ async function withArgs<T>(
     : scriptError('invalid_arguments', null, z.prettifyError(parsed.error));
 }
 
+/** The called name is an operation that changes the app's store. */
+function isStoreWrite(name: string): boolean {
+  const operation = AppStoreOperationSchema.safeParse(name);
+  return operation.success && operation.data !== 'store_list';
+}
+
 function isArgsObject(args: unknown): args is Record<string, unknown> {
   return typeof args === 'object' && args !== null && !Array.isArray(args);
 }
@@ -165,6 +171,19 @@ export class AppFunctions {
     );
   }
 
+  /** The run of a function that only reads: a write to the store is rejected to the script. */
+  read(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
+    return this.execute(run, async (request) =>
+      request.op === 'call' && isStoreWrite(request.name)
+        ? scriptError(
+            'not_allowed',
+            null,
+            `${request.name} is not run: this function only reads`,
+          )
+        : this.answerRequest(run.scope, request),
+    );
+  }
+
   /**
    * A trial of a function before its version is saved: the same run, but the store is only read — a write is
    * rejected to the script and nothing is written. MCP calls go out as in `run`: an app reads only read tools. The
@@ -177,8 +196,7 @@ export class AppFunctions {
     let writeRejected = false;
     const answer = await this.execute(run, async (request, signal) => {
       if (request.op !== 'call') return this.answerRequest(run.scope, request);
-      const operation = AppStoreOperationSchema.safeParse(request.name);
-      if (operation.success && operation.data !== 'store_list') {
+      if (isStoreWrite(request.name)) {
         writeRejected = true;
         return scriptError(
           'dry_run',
@@ -186,7 +204,7 @@ export class AppFunctions {
           `${request.name} is not run in a trial: a trial writes nothing`,
         );
       }
-      if (!operation.success)
+      if (!AppStoreOperationSchema.safeParse(request.name).success)
         signal.addEventListener('abort', () => {
           unansweredTool = request.name;
         });

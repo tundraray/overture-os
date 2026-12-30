@@ -16,7 +16,7 @@ import { scriptToolName } from '../../tools/script-tool-name';
 import { INTERRUPTED_RUN_TEXTS } from '../../tools/run-code/run-texts';
 import {
   checkFields,
-  fieldSchema,
+  fieldsSchema,
   type FieldValues,
 } from '../../tools/run-code/typed-fields';
 import { envelope } from '../../model/provider-messages';
@@ -48,18 +48,10 @@ export type ProcedureDecision =
 /** The stored definition is the schema of the ordinary tool call. */
 function inputSchema(procedure: ProcedureDefinition) {
   return z.strictObject({
-    input: z
-      .strictObject(
-        Object.fromEntries(
-          procedure.inputs.map((field) => [
-            field.name,
-            fieldSchema(field).describe(field.description),
-          ]),
-        ),
-      )
-      .refine((input) => ScriptToolArgsSchema.safeParse({ input }).success, {
-        message: 'procedure input exceeds the saved script input limit',
-      }),
+    input: fieldsSchema(procedure.inputs).refine(
+      (input) => ScriptToolArgsSchema.safeParse({ input }).success,
+      { message: 'procedure input exceeds the saved script input limit' },
+    ),
   });
 }
 

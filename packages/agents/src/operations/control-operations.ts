@@ -42,6 +42,7 @@ import { messagePayload } from '../session/resume';
 
 import { OwnTools } from '../agent/own-tools';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
+import { pluginActionPair } from '../tools/plugin-action';
 import { ToolRegistry } from '../tools/tool-registry';
 import type {
   AgentRef,
@@ -68,14 +69,16 @@ const {
   compact,
 } = AgentMessageKindSchema.enum;
 
-/** The pair a changing MCP tool's card asks about: the plain tool confirmation with a server; `null` for any other card. */
-function mcpPairOf(card: z.infer<typeof QuestionInputSchema>): ToolPair | null {
+/**
+ * The pair the card of a changing MCP tool or of a plugin's changing action asks about; `null` for any other card, which
+ * no permission of the conversation can name.
+ */
+function cardPairOf(
+  card: z.infer<typeof QuestionInputSchema>,
+): ToolPair | null {
   const { server, tool } = card.payload;
-  return card.kind === AGENTS_TOOL_CONFIRMATION &&
-    server !== null &&
-    server !== ''
-    ? { server, tool }
-    : null;
+  if (card.kind !== AGENTS_TOOL_CONFIRMATION || server === '') return null;
+  return server === null ? pluginActionPair(tool) : { server, tool };
 }
 
 /** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
@@ -400,11 +403,11 @@ export class ControlOperations {
         ? await this.connectDecision(decisionId, ownerId, card, approve, token)
         : undefined;
     if (connect !== undefined) return connect;
-    // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
+    // The third answer allows a pair, so only the card of a changing MCP tool or action takes it (improvements
     // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
     const pair =
       allowInConversation === true && card !== undefined
-        ? mcpPairOf(card)
+        ? cardPairOf(card)
         : undefined;
     if (pair === null) return { outcome: 'not_mcp_card' };
     const elicitation = card?.kind === AGENTS_ELICITATION_CONFIRMATION;

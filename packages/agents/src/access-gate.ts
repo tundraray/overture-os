@@ -4,6 +4,7 @@ import type {
   ModelPrice,
   ModelReasoningLevel,
   ToolPair,
+  ToolRefusalReason,
 } from '@overture-os/contracts';
 import type { FailReason } from '@overture-os/code-runner';
 
@@ -120,17 +121,17 @@ export interface AccessDeniedEntry {
 }
 
 /**
- * A refused MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the
- * same call (agent-harness design-core.md KD-6): a model's mistake, kept apart from `access_denied`.
+ * An MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the same call — or a
+ * plugin's action refused before it ran, whatever the reason: kept apart from `access_denied`.
  */
 export interface ToolCallRefusedEntry {
   readonly kind: 'tool_call_refused';
   readonly actor: string;
   readonly objectType: 'tool';
-  /** `<server>/<tool>`. */
+  /** `<server>/<tool>`, an action's server is `plugin:<key>`. */
   readonly objectId: string;
   readonly outcome: 'rejected';
-  readonly reason: 'invalid_arguments' | 'repeated_call';
+  readonly reason: ToolRefusalReason;
 }
 
 /** Stands in for a secret (a token, a key) in an audit before/after: `AuditLog` writes `secret_changed` for its field name. */

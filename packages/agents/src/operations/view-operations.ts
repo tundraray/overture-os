@@ -391,6 +391,7 @@ export class ViewOperations {
           description: payload.description,
           tool: payload.tool,
           server: payload.server,
+          ...(payload.action === undefined ? {} : { action: payload.action }),
           args: payload.args,
           content: payload.content,
           status,
@@ -636,6 +637,7 @@ export class ViewOperations {
         callId: call.callId,
         tool: call.tool,
         server: call.server,
+        ...(call.action === undefined ? {} : { action: call.action }),
         args: call.args,
         // A stopped agent's open calls are shown closed (Flow 7): the stop records follow them.
         state: shownClosed ? ToolCallStateSchema.enum.done : call.state,

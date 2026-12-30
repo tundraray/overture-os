@@ -1,4 +1,4 @@
-import { ALL_SERVERS } from '@overture-os/contracts';
+import { ALL_SERVERS, type CalledAction } from '@overture-os/contracts';
 import {
   McpAccountsRepository,
   McpServersRepository,
@@ -22,6 +22,7 @@ import {
 import { mcpToolDescription } from '../mcp/tool-shape';
 import type { JsonSchemaObject } from '../model/mastra-turn';
 import type { AgentToolDefinition } from '../session/history-entries';
+import type { ListedAction } from './plugin-action';
 import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
 
 /** What every tool of an agent's list has for the model; `toolDefinitionOf` gives the form it is sent in. */
@@ -50,17 +51,28 @@ export type McpSessionTool = OfferedTool & {
  */
 export type ToolGroup = 'runtime' | 'own' | 'external';
 
+/** A tool of the platform in an agent's list. */
+type PlatformSessionTool = OfferedTool & {
+  readonly kind: ToolGroup;
+  readonly inputSchema: z.ZodType<unknown>;
+  readonly tool: AgentTool;
+  /** The plugin's action the tool calls; absent on every other tool. */
+  readonly action?: ListedAction;
+};
+
+/** A tool of a plugin's action, always `external`. */
+export type ActionTool = PlatformSessionTool &
+  Required<Pick<PlatformSessionTool, 'action'>>;
+
 /** A tool of an agent's list for a turn, and what runs it; an MCP tool is always `external`. */
-export type SessionTool =
-  | (OfferedTool & {
-      readonly kind: ToolGroup;
-      readonly inputSchema: z.ZodType<unknown>;
-      readonly tool: AgentTool;
-    })
-  | McpSessionTool;
+export type SessionTool = PlatformSessionTool | McpSessionTool;
 
 export function isMcp(tool: SessionTool): tool is McpSessionTool {
   return 'mcp' in tool;
+}
+
+export function isAction(tool: SessionTool): tool is ActionTool {
+  return !isMcp(tool) && tool.action !== undefined;
 }
 
 /** A tool the model is told of only by its line in a list of tools to load, until a `load_tools` call opens it. */
@@ -72,12 +84,17 @@ export function isDeferred(tool: SessionTool): boolean {
 export interface ToolTarget {
   readonly tool: string;
   readonly server: string | null;
+  /** The called action of a plugin; absent on every other call. */
+  readonly action?: CalledAction;
 }
 
 export function callTarget(tool: SessionTool): ToolTarget {
-  return isMcp(tool)
-    ? { tool: tool.mcp.tool, server: tool.mcp.server }
-    : { tool: tool.name, server: null };
+  if (isMcp(tool)) return { tool: tool.mcp.tool, server: tool.mcp.server };
+  return {
+    tool: tool.name,
+    server: null,
+    ...(tool.action === undefined ? {} : { action: tool.action.called }),
+  };
 }
 
 /** The target of a requested name in a tool set; an unknown name stays as written, with no server. */

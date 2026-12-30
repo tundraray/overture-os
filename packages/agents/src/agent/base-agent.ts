@@ -28,6 +28,7 @@ import {
   AGENTS_CONFIG,
   RECORD_LIBRARY,
 } from '../agents.tokens';
+import { PluginActionTools } from '../apps/plugin-action-tools';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
 import {
@@ -213,10 +214,13 @@ export abstract class BaseAgent {
     'named' | 'reading' | 'files' | 'codeRun' | 'connectServer'
   >;
   @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
+  /** The tools of the plugins' actions, built from the step's list of the owner's records. */
+  @Inject(PluginActionTools)
+  readonly pluginActions!: Pick<PluginActionTools, 'toolsOf'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
-   * the tool step refuses for its arguments or as a repeat (KD-6).
+   * the tool step refuses for its arguments or as a repeat (KD-6) and of each refused action of a plugin.
    */
   @Inject(ACCESS_AUDIT) readonly audit!: AccessAudit;
   /**
@@ -479,6 +483,15 @@ export abstract class BaseAgent {
    */
   get kindOwnTools(): readonly AgentTool[] {
     return [];
+  }
+
+  /**
+   * The agent calls the actions of the plugins its owner turned on: not where nobody answers a card, a training or a
+   * nightly review, nor in a procedure operation that only reads external data. Overridden by `Trainer`.
+   */
+  get usesPluginActions(): boolean {
+    const { attendance, procedureReadOnly } = this.caller;
+    return attendance.kind !== 'nobody' && procedureReadOnly !== true;
   }
 
   /** `ToolCaller.fixedTasks`: `null`, an ordinary list. Overridden by `Trainer`. */

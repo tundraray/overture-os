@@ -201,6 +201,12 @@ export function pluginServer(pluginKey: string): string {
   return `plugin:${pluginKey}`;
 }
 
+/** The plugin's key of an action's pair; `null` — the pair is of an MCP tool. */
+export function pluginKeyOf(server: string): string | null {
+  const prefix = pluginServer('');
+  return server.startsWith(prefix) ? server.slice(prefix.length) : null;
+}
+
 /** An MCP tool or a plugin's action by its server and name: the pair rights and audit know a tool by. */
 export const ToolPairSchema = z.object({
   server: z.string().min(1),

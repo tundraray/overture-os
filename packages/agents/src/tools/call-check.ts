@@ -61,7 +61,7 @@ export type CallCheck =
       readonly scopeDenied?: true;
     };
 
-/** The `tool_call_refused` record of an MCP call refused for its arguments or as a repeat (KD-6): one per refusal. */
+/** The `tool_call_refused` record of an MCP call or a plugin's action refused before it ran: one per refusal. */
 export function toolRefusedEntry(
   ownerId: string,
   server: string,
@@ -278,14 +278,40 @@ function zodErrorText(error: z.ZodError): string {
     .join('; ');
 }
 
+/** The refusal of a call whose arguments do not fit; `valuesUnread` as in `CallCheck`. */
+interface InvalidArguments {
+  readonly kind: 'refused';
+  readonly reason: 'invalid_arguments';
+  readonly text: string;
+  readonly valuesUnread?: string;
+}
+
 /** The refusal of a call whose arguments do not fit, its text cut to the bound. */
-function invalidArguments(text: string, valuesUnread?: string): CallCheck {
+function invalidArguments(
+  text: string,
+  valuesUnread?: string,
+): InvalidArguments {
   return {
     kind: 'refused',
     reason: 'invalid_arguments',
     text: cutText(text, ARGUMENT_ERROR_MAX_CHARS),
     ...(valuesUnread === undefined ? {} : { valuesUnread }),
   };
+}
+
+/**
+ * The arguments of a call by the tool's zod schema. The model client gives `null` for arguments the model wrote that
+ * are not JSON: the model is told so, not that an object was expected, or it repeats the same broken call.
+ */
+export function parseArgs(
+  schema: z.ZodType<unknown>,
+  args: unknown,
+): { readonly kind: 'parsed'; readonly args: unknown } | InvalidArguments {
+  if (args === null) return invalidArguments(NOT_JSON_TEXT);
+  const parsed = schema.safeParse(args);
+  return parsed.success
+    ? { kind: 'parsed', args: parsed.data }
+    : invalidArguments(zodErrorText(parsed.error));
 }
 
 /**
@@ -317,20 +343,19 @@ export function checkCall(
       text: PROCEDURE_READ_ONLY_TEXT,
       scopeDenied: true,
     };
-  // The model client gives null for arguments the model wrote that are not JSON: the model is told so, not that
-  // an object was expected, or it repeats the same broken call.
-  if (requested.args === null) return invalidArguments(NOT_JSON_TEXT);
-  const schema = isMcp(tool) ? MCP_ARGS_SCHEMA : tool.inputSchema;
-  const parsed = schema.safeParse(requested.args);
-  if (!parsed.success) return invalidArguments(zodErrorText(parsed.error));
+  const parsed = parseArgs(
+    isMcp(tool) ? MCP_ARGS_SCHEMA : tool.inputSchema,
+    requested.args,
+  );
+  if (parsed.kind === 'refused') return parsed;
   const call: ResolvedCall = {
     callId: requested.callId,
     tool,
-    args: parsed.data,
+    args: parsed.args,
     caller,
   };
   if (!isMcp(tool)) return { kind: 'allowed', call };
-  const schemaCheck = checkMcpArgs(tool.mcp.inputSchema, parsed.data);
+  const schemaCheck = checkMcpArgs(tool.mcp.inputSchema, parsed.args);
   switch (schemaCheck.kind) {
     case 'valid':
       return { kind: 'allowed', call };

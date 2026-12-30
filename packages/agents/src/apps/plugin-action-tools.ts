@@ -1,0 +1,178 @@
+import {
+  AGENTS_TOOL_CONFIRMATION,
+  type PluginAction,
+  type PluginKey,
+  pluginServer,
+} from '@overture-os/contracts';
+import { SettingsRepository } from '@overture-os/db';
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { AccessAudit } from '../access-gate';
+import { ACCESS_AUDIT, MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
+import { History } from '../session/history';
+import type { RecordHeader, RecordLibrary } from '../start/record-library';
+import { toolRefusedEntry } from '../tools/call-check';
+import {
+  cutText,
+  maskValue,
+  readToolResultSettings,
+  resultForModel,
+} from '../tools/results/large-result';
+import { valueResult } from '../tools/results/value-result';
+import { fieldsSchema } from '../tools/run-code/typed-fields';
+import type {
+  OutsideAgentTool,
+  OutsideToolInput,
+  ToolRunResult,
+} from '../tools/tool';
+import { pluginActionToolName } from '../tools/plugin-action';
+import type { ActionTool } from '../tools/tool-registry';
+import { PLUGIN_OFF_REFUSAL } from './action-check';
+import { type AppFunctionRunAnswer, AppFunctions } from './app-functions';
+
+type ActionArgs = Record<string, unknown>;
+
+/** Why a function gave no value, as the model reads it. */
+function failureOf(
+  answer: Exclude<AppFunctionRunAnswer, { kind: 'value' }>,
+): string {
+  switch (answer.kind) {
+    case 'aborted':
+      return 'stopped';
+    case 'refused':
+      return `${answer.tool} was refused: ${answer.reason}`;
+    case 'failed':
+      if (answer.reason === 'timeout')
+        return `no result in ${answer.timeoutSeconds} seconds`;
+      return answer.text === null
+        ? answer.reason
+        : `${answer.reason}: ${answer.text}`;
+  }
+}
+
+/** The tools of the plugins' actions: what an agent calls, and the run of a server action. */
+@Injectable()
+export class PluginActionTools {
+  constructor(
+    @Inject(RECORD_LIBRARY)
+    private readonly library: Pick<RecordLibrary, 'resolve'>,
+    @Inject(AppFunctions)
+    private readonly functions: Pick<AppFunctions, 'run' | 'read'>,
+    /** The user's last message: its context goes to the function. */
+    @Inject(History) private readonly history: Pick<History, 'lastMessage'>,
+    @Inject(SettingsRepository)
+    private readonly settingsRows: Pick<SettingsRepository, 'read'>,
+    /** Gets the refusal of a call whose plugin was turned off before the launch. */
+    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
+  ) {}
+
+  /** The actions the app `appId` of an enabled plugin declares, a tool each; which of them run now is `checkAction`'s. */
+  toolsOf(
+    appId: string,
+    plugin: NonNullable<RecordHeader['pluginActions']>,
+  ): ActionTool[] {
+    return plugin.actions.map((declared): ActionTool => {
+      const name = pluginActionToolName(plugin.key, declared.name);
+      const tool: OutsideAgentTool<ActionArgs> = {
+        name,
+        description: declared.description,
+        argsSchema: fieldsSchema(declared.inputs),
+        mode: 'outside',
+        deferred: true,
+        readOnly: !declared.changes,
+        ...(declared.changes
+          ? {
+              confirmation: {
+                kind: AGENTS_TOOL_CONFIRMATION,
+                editableArgs: false,
+                content: () => ({ toolDescription: declared.description }),
+              },
+            }
+          : {}),
+        execute: (input) => this.launch(appId, plugin.key, declared, input),
+      };
+      return {
+        kind: 'external',
+        name,
+        description: tool.description,
+        inputSchema: tool.argsSchema,
+        tool,
+        action: {
+          declared,
+          called: {
+            plugin: { key: plugin.key, name: plugin.pluginName },
+            title: declared.title,
+          },
+        },
+      };
+    });
+  }
+
+  /**
+   * Runs the server action: its app is read again for the user right before, so a plugin he turned off since the step
+   * began runs nothing. The function gets the arguments and the context of the user's last message; one of a reading
+   * action writes nothing.
+   */
+  private async launch(
+    appId: string,
+    pluginKey: PluginKey,
+    action: PluginAction,
+    { args, caller, callId, signal }: OutsideToolInput<ActionArgs>,
+  ): Promise<ToolRunResult> {
+    const { ownerId, rootId } = caller;
+    const app = await this.library.resolve(ownerId, appId);
+    if (app === null) {
+      const { reason, text } = PLUGIN_OFF_REFUSAL;
+      await this.audit(
+        toolRefusedEntry(ownerId, pluginServer(pluginKey), action.name, reason),
+      );
+      return { kind: 'refused', reason, text };
+    }
+    const fn =
+      app.kind === 'app'
+        ? app.content.functions.find(({ name }) => name === action.name)
+        : undefined;
+    if (fn === undefined)
+      throw new Error(`App ${appId} has no function of action ${action.name}`);
+    const message = await this.history.lastMessage(rootId);
+    const run = {
+      scope: { appId, viewerId: ownerId },
+      fn,
+      input: { ...args, context: message?.content.context ?? null },
+      signal,
+    };
+    return this.resultOf(
+      callId,
+      action.changes
+        ? await this.functions.run(run)
+        : await this.functions.read(run),
+    );
+  }
+
+  /** The answer for the model, its secrets masked and a long one wrapped; the whole value is stored with the call. */
+  private async resultOf(
+    callId: string,
+    answer: AppFunctionRunAnswer,
+  ): Promise<ToolRunResult> {
+    const settings = await readToolResultSettings(this.settingsRows);
+    if (answer.kind !== 'value')
+      return {
+        kind: 'done',
+        outcome: 'tool_error',
+        text: cutText(
+          this.mask(`The action failed: ${failureOf(answer)}`),
+          settings.storeFromChars,
+        ),
+      };
+    const value = maskValue(answer.value, this.mask);
+    const { outcome, text } = valueResult(value);
+    const stored = { value, text };
+    return {
+      kind: 'done',
+      outcome,
+      text: resultForModel(callId, stored, settings).text,
+      stored,
+    };
+  }
+}

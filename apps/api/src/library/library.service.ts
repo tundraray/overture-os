@@ -9,6 +9,7 @@ import {
   isStartable,
   type ItemAudienceBody,
   type LibraryChoices,
+  type PluginAction,
   type PluginContent,
   type PluginEnabled,
   PluginContentSchema,
@@ -743,6 +744,40 @@ export class LibraryService {
       activeVersion: { id: record.versionId, number: record.version },
       selfLearning: record.body.content.selfLearning,
     };
+  }
+
+  // ---------- For the chat ----------
+
+  /**
+   * The actions of the shipped plugin with this key, whether or not anyone turned it on; `null` — no such plugin is
+   * shipped.
+   */
+  async shippedActions(key: string): Promise<readonly PluginAction[] | null> {
+    const startedAt = Date.now();
+    const plugin = await this.repository.findBuiltin(key);
+    const body =
+      plugin === undefined ? null : recordBody(plugin.kind, plugin.content);
+    const records =
+      body?.kind === 'plugin'
+        ? await this.repository.findVersions(
+            body.content.records.map(({ versionId }) => versionId),
+          )
+        : null;
+    const actions =
+      records === null
+        ? null
+        : records.flatMap((row) => {
+            const record = recordBody(row.kind, row.content);
+            return record.kind === 'app' ? record.content.actions : [];
+          });
+    this.logger.info('library operation', {
+      operation: 'shipped_actions',
+      key,
+      outcome: actions === null ? 'not_found' : 'ok',
+      count: actions?.length ?? 0,
+      durationMs: Date.now() - startedAt,
+    });
+    return actions;
   }
 
   // ---------- For the runtime part ----------

@@ -5,7 +5,7 @@ type JsonValue = z.infer<ReturnType<typeof z.json>>;
 export type FieldValues = Record<string, JsonValue>;
 
 /** The one rule of a typed field's value: a script's input and result, a procedure's input and operation result. */
-export function fieldSchema(field: TypedField) {
+function fieldSchema(field: TypedField) {
   switch (field.type) {
     case 'string':
       return z.string().refine((value) => value.trim().length > 0);
@@ -16,6 +16,18 @@ export function fieldSchema(field: TypedField) {
     case 'json':
       return z.json();
   }
+}
+
+/** The schema of a call's arguments: every field, described, and no other key. */
+export function fieldsSchema(fields: readonly TypedField[]) {
+  return z.strictObject(
+    Object.fromEntries(
+      fields.map((field) => [
+        field.name,
+        fieldSchema(field).describe(field.description),
+      ]),
+    ),
+  );
 }
 
 /**

@@ -1,6 +1,7 @@
 import { errorText, type Logger, maskSecrets } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
+  type CalledAction,
   type FormAnswers,
 } from '@overture-os/contracts';
 import { type CallKey, SettingsRepository } from '@overture-os/db';
@@ -84,6 +85,8 @@ export interface ConfirmationRequest {
     readonly callId: string;
     readonly tool: string;
     readonly server: string | null;
+    /** The called action of a plugin; absent on every other call. */
+    readonly action?: CalledAction;
     readonly args: unknown;
     readonly content: unknown;
   };
@@ -200,7 +203,6 @@ export class ToolRunner {
     session: Pick<Session, 'description'>,
     tools: readonly SessionTool[],
   ): Promise<ConfirmationCard> {
-    const { tool, server } = callTarget(call.tool);
     const confirmation = isMcp(call.tool)
       ? undefined
       : call.tool.tool.confirmation;
@@ -223,8 +225,7 @@ export class ToolRunner {
           agentId: call.caller.agentId,
           description: session.description,
           callId: call.callId,
-          tool,
-          server,
+          ...callTarget(call.tool),
           args: call.args,
           content: review.content,
         },

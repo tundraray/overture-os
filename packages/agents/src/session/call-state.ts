@@ -5,7 +5,11 @@ import {
 } from '@overture-os/contracts';
 
 import { mcpToolName } from '../mcp/mcp-tool';
-import type { HistoryContent, HistoryEntry } from './history-entries';
+import type {
+  AnswerCall,
+  HistoryContent,
+  HistoryEntry,
+} from './history-entries';
 
 /** The origin of a call is recorded before any attempt to execute it. */
 type CallOrigin =
@@ -27,6 +31,8 @@ export interface CallState {
   readonly tool: string;
   /** MCP server id; null for built-in and registered tools. */
   readonly server: string | null;
+  /** The plugin and the title of the called action; absent for every other call. */
+  readonly action?: AnswerCall['action'];
   /** The arguments the call has for the model and the tool: the ones sent when the user edited them. */
   readonly args: unknown;
   readonly state: ToolCallState;

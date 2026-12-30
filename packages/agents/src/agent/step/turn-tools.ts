@@ -1,6 +1,7 @@
 import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
+import { actionAvailability } from '../../apps/action-check';
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { loadToolsTool } from '../../tools/load-tools';
 import { skillScriptTools } from '../../tools/skill-script-tools';
@@ -30,8 +31,9 @@ export interface TurnTools {
 /**
  * Assembles the tools of a step at its start: the three groups the agent's declaration selects — the runtime tools
  * bound to its launch context (`runtimeToolsOf`), its own tools (`ownToolsOf`) and the external tools the registry
- * gives by the owner's rights (`toolsFor`) — then `load_tools` for an agent that declares something to load (servers,
- * deferred tools or skills) and `connect_server` for one that declares servers, whatever the owner may use of them now.
+ * gives by the owner's rights (`toolsFor`) — then `load_tools` for an agent that has something to load (the actions of
+ * plugins, on or off now, declared servers, deferred tools or skills) and `connect_server` for one that declares
+ * servers, whatever the owner may use of them now.
  * The log names every tool and counts each group; never an argument or a secret.
  */
 export async function assembleTurnTools(
@@ -44,6 +46,7 @@ export async function assembleTurnTools(
     | 'caller'
     | 'declaration'
     | 'definition'
+    | 'usesPluginActions'
   >,
   ctx: StepContext,
 ): Promise<TurnTools> {
@@ -54,6 +57,7 @@ export async function assembleTurnTools(
   const external = await agent.registry.toolsFor(agentOwner(ctx), declaration);
   const declaresServers = declaration.servers.length > 0;
   const loads =
+    agent.usesPluginActions ||
     declaresServers ||
     agent.definition.skills.length > 0 ||
     external.tools.some(isDeferred);
@@ -94,13 +98,14 @@ export interface StepTools {
    */
   readonly listed: readonly RecordHeader[];
   /**
-   * The step's tools a call runs from: the turn's list and the tools of the loaded skills' scripts — every allowed
-   * deferred tool, loaded or not.
+   * The step's tools a call runs from: the turn's list, the tools of the loaded skills' scripts and the actions of the
+   * enabled plugins — every allowed deferred tool, loaded or not, and an action that does not run now too, so its call
+   * gets the reason.
    */
   readonly tools: readonly SessionTool[];
   /**
-   * Those of `tools` this agent may ever call (`candidateTools`): the start of a request is built from them, the lists
-   * of tools to load name them, and `load_tools` finds a name among them.
+   * Those of `tools` this agent may ever call (`candidateTools`), without the actions that do not run now: the start
+   * of a request is built from them, the lists of tools to load name them, and `load_tools` finds a name among them.
    */
   readonly candidates: readonly SessionTool[];
   /**
@@ -109,16 +114,28 @@ export interface StepTools {
    */
   readonly ordinary: readonly SessionTool[];
   readonly skills: StepSkills;
+  /** The owner sees the project of the conversation; read only while a plugin with actions is on. */
+  readonly projectOpen: boolean;
 }
 
 /**
  * The tools of one step: the owner's list read now, the turn's tools and the scripts of the skills the step has
  * loaded: the preloaded ones and those a `read_skill` of the history read, so a skill read in this turn gives its
- * scripts from the next step on. The candidates are chosen here, once. A call runs from every tool of the step, whatever
- * list the request carries: that one is `requestTools`, and rights never change it.
+ * scripts from the next step on; then the actions of the plugins the list shows as turned on. The candidates are chosen
+ * here, once. A call runs from every tool of the step, whatever list the request carries: that one is `requestTools`,
+ * and rights never change it.
  */
 export async function stepToolsOf(
-  agent: Pick<BaseAgent, 'library' | 'ownTools' | 'definition' | 'caller'>,
+  agent: Pick<
+    BaseAgent,
+    | 'library'
+    | 'ownTools'
+    | 'definition'
+    | 'caller'
+    | 'usesPluginActions'
+    | 'pluginActions'
+    | 'conversationRows'
+  >,
   ctx: StepContext,
   turn: Pick<TurnTools, 'tools'>,
   view: SessionHistory,
@@ -133,8 +150,32 @@ export async function stepToolsOf(
     agentOwner(ctx),
   );
   const { codeRun } = agent.ownTools;
-  const tools = [...turn.tools, ...skillScriptTools(codeRun, skills.loaded)];
-  const candidates = candidateTools(tools, agent.caller);
+  const actions = agent.usesPluginActions
+    ? listed.flatMap(({ id, pluginActions }) =>
+        pluginActions === undefined
+          ? []
+          : agent.pluginActions.toolsOf(id, pluginActions),
+      )
+    : [];
+  const projectOpen =
+    actions.length === 0 ||
+    (await agent.conversationRows.closedRoots([ctx.rootId], agentOwner(ctx)))
+      .length === 0;
+  const baseTools = [
+    ...turn.tools,
+    ...skillScriptTools(codeRun, skills.loaded),
+  ];
+  const tools = [...baseTools, ...actions];
+  const candidates = candidateTools(
+    [
+      ...baseTools,
+      ...actions.filter(
+        ({ action }) =>
+          actionAvailability(action.declared, projectOpen).available,
+      ),
+    ],
+    agent.caller,
+  );
   const preloaded = new Set(skills.preloaded.map(({ id }) => id));
   const readScripts = new Set(
     skillScriptTools(
@@ -149,6 +190,8 @@ export async function stepToolsOf(
     ownerId: ctx.ownerId,
     stepNo: ctx.stepNo,
     listed: listed.length,
+    actions: actions.length,
+    projectOpen,
     loadedSkills: skills.loaded.map((skill) => ({
       skillId: skill.recordId,
       versionId: skill.id,
@@ -163,6 +206,7 @@ export async function stepToolsOf(
   return {
     listed,
     skills,
+    projectOpen,
     tools,
     candidates,
     ordinary: candidates.filter(

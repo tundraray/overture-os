@@ -62,6 +62,7 @@ import {
   type ScriptEnd,
 } from './background-runs';
 import { type CanCallEntry, canCallOf } from './can-call';
+import { valueResult } from '../results/value-result';
 import { partlyDone, runTexts, type RunTexts } from './run-texts';
 import { checkFields } from './typed-fields';
 
@@ -114,20 +115,9 @@ function parseResult(json: string): unknown {
   }
 }
 
-function isEmptyContainer(value: unknown): boolean {
-  if (Array.isArray(value)) return value.length === 0;
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.keys(value).length === 0
-  );
-}
-
 /**
- * The run's end as the model gets it: a string as it is; `undefined`, `null` or an empty
- * string — `empty` with no text; an empty array or object — `empty` with `[]` or `{}`; any other value
- * — `success` with its JSON. A run the server had no place for is refused; any other failed run is `tool_error`
- * `reason; line N`; only a successful run keeps its output.
+ * The run's end as the model gets it: its value by `valueResult`, `undefined` as `null`. A run the server had no place
+ * for is refused; any other failed run is `tool_error` `reason; line N`; only a successful run keeps its output.
  */
 export function outcomeOfRun(
   outcome: RunOutcome,
@@ -138,18 +128,10 @@ export function outcomeOfRun(
       ? noPlace(texts.failures.busy)
       : failure(failureText(outcome, texts));
   const { output } = outcome;
-  if (outcome.value === null)
-    return { kind: 'done', outcome: 'empty', text: '', output };
-  const value = parseResult(outcome.value);
+  const value = outcome.value === null ? null : parseResult(outcome.value);
   // The executor is not trusted: a result that is not JSON is a broken protocol.
   if (value === NOT_JSON) return failure(texts.failures.protocol);
-  if (value === null || value === '')
-    return { kind: 'done', outcome: 'empty', text: '', output };
-  if (typeof value === 'string')
-    return { kind: 'done', outcome: 'success', text: value, output };
-  if (isEmptyContainer(value))
-    return { kind: 'done', outcome: 'empty', text: outcome.value, output };
-  return { kind: 'done', outcome: 'success', text: outcome.value, output };
+  return { kind: 'done', ...valueResult(value), output };
 }
 
 export type ConfirmedCalls =
