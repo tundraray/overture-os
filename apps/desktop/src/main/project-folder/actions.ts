@@ -66,6 +66,7 @@ async function runProgram(
     { file: command.trim(), onOutput: tail.add },
     run,
   );
+  run.logger.info('program ended', { exitCode, timedOut });
   const value: ProjectFolderValue<'run_program'> = {
     exitCode,
     output: await readOutput(tail.read()),

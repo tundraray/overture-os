@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
+  LOCAL_ACTIONS,
   ON_TEXT_DELTA,
   RECORD_LIBRARY,
   type AccessAudit,
@@ -13,6 +14,8 @@ import { CLOCK, type Clock } from '@overture-os/runtime';
 import { AccessModule } from '../access/access.module';
 import { AccessService } from '../access/access.service';
 import { AuditLog } from '../audit/audit-log';
+import { DesktopActions } from '../desktop/desktop-actions';
+import { DesktopModule } from '../desktop/desktop.module';
 import { LibraryModule } from '../library/library.module';
 import { LibraryService } from '../library/library.service';
 import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
@@ -20,7 +23,7 @@ import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
 /**
  * The agents' audit hook (design-access.md KD-6; agent-harness design-core.md KD-6): an `access_denied` or
  * `tool_call_refused` record, as is, by its own insert, outside any transaction. A failed write is logged with
- * the record and thrown, so the step that refused is repeated (plan Notes 3) — a refusal is never left out of
+ * the record's ids, never its content, and thrown, so the step that refused is repeated (plan Notes 3) — a refusal is never left out of
  * the audit silently. A `mcp_token_changed` record joins the transaction that changes the token
  * (personal-token KD-5), a `conversation_grant` record the one that changes the conversation's permission, a
  * `plugin_action_call` record the one that closes the call, and a `training_start` record the one that starts the
@@ -39,7 +42,16 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
       else await db.outsideTransaction(() => auditLog.record(entry));
     } catch (error) {
       logger.error('audit record not written', {
-        ...entry,
+        kind: entry.kind,
+        actor: entry.actor,
+        objectType: entry.objectType,
+        objectId: entry.objectId,
+        outcome: entry.outcome,
+        ...('reason' in entry && { reason: entry.reason }),
+        ...(entry.kind === 'plugin_action_call' && {
+          callId: entry.after.callId,
+          ...entry.after.place,
+        }),
         error,
       });
       throw error;
@@ -50,14 +62,16 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
 /**
  * The ports of the agents package that `apps/api` implements (design-access.md KD-1, KD-6;
  * design-runtime.md; port-module-split.md): `AccessService` as the `AccessGate`, `AuditLog` behind the
- * audit hook, `LibraryService` as the `RecordLibrary` (`LibraryModule` does not import the agents) and the
- * `DeltaPublisher` as the receiver of text parts. The package's module lists this one in its `imports`.
+ * audit hook, `LibraryService` as the `RecordLibrary` (`LibraryModule` does not import the agents),
+ * `DesktopActions` as the `LocalActions` and the `DeltaPublisher` as the receiver of text parts. The package's module
+ * lists this one in its `imports`.
  */
 @Module({
-  imports: [AccessModule, LibraryModule],
+  imports: [AccessModule, DesktopModule, LibraryModule],
   providers: [
     { provide: ACCESS_GATE, useExisting: AccessService },
     { provide: RECORD_LIBRARY, useExisting: LibraryService },
+    { provide: LOCAL_ACTIONS, useExisting: DesktopActions },
     {
       provide: ACCESS_AUDIT,
       useFactory: (db: Db, auditLog: AuditLog, logger: Logger): AccessAudit =>
@@ -87,6 +101,12 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
       inject: [DeltaPublisher],
     },
   ],
-  exports: [ACCESS_GATE, RECORD_LIBRARY, ACCESS_AUDIT, ON_TEXT_DELTA],
+  exports: [
+    ACCESS_GATE,
+    RECORD_LIBRARY,
+    LOCAL_ACTIONS,
+    ACCESS_AUDIT,
+    ON_TEXT_DELTA,
+  ],
 })
 export class AgentsPortsModule {}

@@ -26,6 +26,7 @@ import {
   type DesktopSession,
 } from '../shared/desktop';
 import { attentionDot } from './attention-dot';
+import { receiveCommands, type AskServer } from './command-channel';
 import { connectInBrowser } from './mcp-connect';
 import { browserLogin } from './browser-login';
 import {
@@ -35,6 +36,7 @@ import {
 } from './employee-projects';
 import { readInstallationId } from './installation';
 import { placeInFolder } from './project-folder/folder-path';
+import { runCommand } from './run-command';
 import { sendUpload } from './upload';
 
 declare global {
@@ -71,6 +73,8 @@ export function createDesktop(
   let lifetime = new AbortController();
   /** Ends with a lost connection alone: any other request of an ended session still gets its answer. */
   let connection = new AbortController();
+  /** Ends with the session alone: a failed request of the window stops no program that a command has started. */
+  let commands: AbortController | undefined;
   let signingOut = false;
   let login: AbortController | undefined;
   let reconnect: NodeJS.Timeout | undefined;
@@ -97,6 +101,8 @@ export function createDesktop(
     login?.abort();
     lifetime.abort();
     lifetime = new AbortController();
+    commands?.abort();
+    commands = undefined;
     profile = null;
   }
 
@@ -312,6 +318,27 @@ export function createDesktop(
     );
   }
 
+  function openCommandChannel(userId: string) {
+    const channel = new AbortController();
+    commands = channel;
+    const { signal } = channel;
+    const send: AskServer = async (path, init) => {
+      const response = await api.fetch(__SERVER_ORIGIN__ + path, {
+        ...init,
+        redirect: 'error',
+        credentials: 'include',
+      });
+      if (response.status === 401 && !signal.aborted) signedOut();
+      return response;
+    };
+    void receiveCommands({
+      send,
+      runCommand: (command, run) => runCommand(command, run, { userId, send }),
+      logger: logger.child({ service: 'desktop.commands', userId }),
+      signal,
+    });
+  }
+
   async function currentUser() {
     const { signal } = lifetime;
     const response = await request('/api/auth/me', 'GET', signal);
@@ -333,6 +360,7 @@ export function createDesktop(
       active.throwIfAborted();
     }
     profile = user;
+    if (!commands) openCommandChannel(user.id);
     offlineReason = undefined;
     logger.info('desktop profile opened', { userId: user.id });
     notify({ status: 'signed-in', user });

@@ -50,7 +50,10 @@ function* linesOf(bytes: Buffer): Generator<Buffer> {
   }
 }
 
-/** The text of a program's output. Programs of one command may print in different encodings, so each line is read alone. */
+/**
+ * The text of a program's output. Programs of one command may print in different encodings, so each line is read alone.
+ * Zero characters, which the server takes in no text, are left out.
+ */
 export async function readOutput(
   bytes: Buffer,
   codePage: () => Promise<string | undefined> = consoleCodePage,
@@ -66,5 +69,5 @@ export async function readOutput(
       text += fallback.decode(line);
     }
   }
-  return text;
+  return text.replaceAll('\0', '');
 }

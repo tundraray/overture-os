@@ -11,6 +11,21 @@ const logger = createLogger({ sinks: [consoleSink()], minLevel: 'debug' });
 // Windows shows a notification only for an app whose id is the one of its installed shortcut.
 app.setAppUserModelId(build.appId);
 
+function openApp() {
+  // Two copies over the same data would take the command channel from each other.
+  if (!app.requestSingleInstanceLock()) return app.quit();
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.on('window-all-closed', () => app.quit());
+  openWindow().catch((error: unknown) => {
+    logger.error('desktop startup failed', { error });
+    app.quit();
+  });
+}
+
 async function openWindow() {
   await app.whenReady();
   const page = join(__dirname, '../renderer');
@@ -44,8 +59,4 @@ async function openWindow() {
   logger.info('desktop window opened', { version: app.getVersion() });
 }
 
-app.on('window-all-closed', () => app.quit());
-void openWindow().catch((error: unknown) => {
-  logger.error('desktop startup failed', { error });
-  app.quit();
-});
+openApp();

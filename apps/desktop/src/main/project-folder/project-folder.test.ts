@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createLogger } from '@overture-os/common';
 import type { ProjectFolderAction } from '@overture-os/contracts';
 import { actionsAvailability, runFolderAction } from './actions';
 import type { SendToServer } from './add-file';
@@ -22,6 +23,7 @@ import { readOutput } from './program-output';
 // Real programs and repositories are slow to start on a busy computer.
 vi.setConfig({ testTimeout: 30_000 });
 
+const logger = createLogger({ sinks: [], minLevel: 'error' });
 const isWindows = process.platform === 'win32';
 let base: string;
 let folder: string;
@@ -45,7 +47,7 @@ const act = (
 ) =>
   runFolderAction(
     { action, args },
-    { folder, deadline: Date.now() + timeoutMs, signal },
+    { folder, deadline: Date.now() + timeoutMs, signal, logger },
     send,
   );
 
@@ -316,11 +318,13 @@ it.each([
   expect(await act('run_program', { command })).toEqual(answer);
 });
 
-// Catches: Cyrillic letters of the Windows console turn into marks, also beside the UTF-8 output of another program.
+// Catches: Cyrillic letters of the Windows console turn into marks, also beside the UTF-8 output of another program, or
+// the zero characters of a two-byte encoding make the server refuse the whole result.
 it.each([
   { page: '866', bytes: [0x8f, 0xe0, 0xa8, 0xa2, 0xa5, 0xe2], text: 'Привет' },
   { page: '1251', bytes: [0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2], text: 'Привет' },
   { page: '437', bytes: [0x41, 0x8f], text: 'A\uFFFD' },
+  { page: '866', bytes: [0x41, 0, 0x42, 0], text: 'AB' },
 ])('reads the output in the code page $page', async ({ page, bytes, text }) => {
   const output = Buffer.concat([
     Buffer.from('файл\r\n'),
