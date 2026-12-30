@@ -1,5 +1,4 @@
 import type { LibraryRecordCard } from '@overture-os/contracts';
-import type { AgentsRepository } from '@overture-os/db';
 import { describe, expect, it } from 'vitest';
 import type { IdentityDirectory } from '../../identity/identity-directory';
 import type { ChatContext, ChatRecordInput } from '../library.types';
@@ -62,7 +61,6 @@ const refusingSave = {
 const service = new LibraryChatService(
   {} as LibraryRecords,
   refusingSave,
-  {} as AgentsRepository,
   {} as IdentityDirectory,
 );
 

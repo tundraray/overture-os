@@ -196,7 +196,6 @@ export type CliPermission = z.infer<typeof CliPermissionSchema>;
 
 /** Content of an `agents.cli_plan` card. */
 export const CliPlanSchema = z.object({ text: z.string() });
-export type CliPlan = z.infer<typeof CliPlanSchema>;
 
 // ---------------------------------------------------------------------------------------------------
 // The desktop app and its window

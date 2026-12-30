@@ -485,14 +485,11 @@ export const GrantTargetKindSchema = z.enum([
 ]);
 export type GrantTargetKind = z.infer<typeof GrantTargetKindSchema>;
 
+/** Target of a grant as the admin sends it: only a model; servers go by levels. */
 const modelTarget = z.object({
   kind: z.literal('model'),
   model: ModelIdSchema,
 });
-
-/** Target of a grant as the admin sends it: only a model (access-levels KD-6; servers go by levels). */
-export const GrantTargetBodySchema = modelTarget;
-export type GrantTargetBody = z.infer<typeof GrantTargetBodySchema>;
 
 /** Target of a grant in a response: the model with its catalogue name. */
 export const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
@@ -527,7 +524,7 @@ export const CreateGrantBodySchema = z
     roleId: z.uuid().optional(),
     userId: z.uuid().optional(),
     effect: GrantEffectSchema,
-    target: GrantTargetBodySchema,
+    target: modelTarget,
     quotaUsd: QuotaUsdBodySchema.optional(),
   })
   .refine(

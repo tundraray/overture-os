@@ -48,7 +48,6 @@ export const LIMITED_AGENT_TASK_TYPES: readonly string[] =
   AGENT_TASK_TYPES.filter((type) => type !== ASSISTANT_TASK_TYPE);
 /** What answers in a conversation of an agent: a model the platform calls, or a CLI on the user's computer. */
 export const ExecutorSchema = z.enum(['model', 'codex', 'claude_code']);
-export type Executor = z.infer<typeof ExecutorSchema>;
 export const CliExecutorSchema = ExecutorSchema.exclude(['model']);
 export type CliExecutor = z.infer<typeof CliExecutorSchema>;
 

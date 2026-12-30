@@ -56,7 +56,7 @@ export interface OverspentModel {
 /** The settings key of the default models; also the `objectType` of their `admin_change`. */
 export const MODEL_DEFAULTS = 'model_defaults';
 
-function isChatModel(model: CatalogModel): model is ChatCatalogModel {
+export function isChatModel(model: CatalogModel): model is ChatCatalogModel {
   return model.purpose === 'chat';
 }
 

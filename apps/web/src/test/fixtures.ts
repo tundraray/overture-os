@@ -8,8 +8,6 @@ import {
   GrantSchema,
   McpServerSummarySchema,
   McpServerViewSchema,
-  MEMORY_INDEX_TOKENS_DEFAULT,
-  TRAINING_CAP_USD_DEFAULT,
   ModelDefaultsSchema,
   RunOriginSchema,
   ProviderSummarySchema,
@@ -21,9 +19,6 @@ import {
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
-  TOOL_RESULT_PREVIEW_CHARS_DEFAULT,
-  TOOL_RESULT_READ_MAX_TOKENS_DEFAULT,
-  TOOL_RESULT_STORE_FROM_CHARS_DEFAULT,
   ToolResultSettingsSchema,
   type AdminUserDetail,
   type AdminUserPage,
@@ -318,8 +313,8 @@ export function modelDefaults(
 /** GET /api/admin/self-learning/settings: the defaults, never set. */
 export function selfLearningSettings(): SelfLearningSettings {
   return SelfLearningSettingsSchema.parse({
-    memoryIndexTokens: MEMORY_INDEX_TOKENS_DEFAULT,
-    trainingCapUsd: TRAINING_CAP_USD_DEFAULT,
+    memoryIndexTokens: 2_000,
+    trainingCapUsd: 2,
     nightlyReview: false,
     trainingAttempts: 3,
     trainingPastTasks: 5,
@@ -351,9 +346,9 @@ export function toolResultSettings(
   overrides: Partial<ToolResultSettings> = {},
 ): ToolResultSettings {
   return ToolResultSettingsSchema.parse({
-    storeFromChars: TOOL_RESULT_STORE_FROM_CHARS_DEFAULT,
-    previewChars: TOOL_RESULT_PREVIEW_CHARS_DEFAULT,
-    readMaxTokens: TOOL_RESULT_READ_MAX_TOKENS_DEFAULT,
+    storeFromChars: 50_000,
+    previewChars: 2_000,
+    readMaxTokens: 25_000,
     updatedAt: null,
     ...overrides,
   });

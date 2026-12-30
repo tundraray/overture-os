@@ -8,7 +8,6 @@ import {
   type LibraryRecordCard,
   type RecordBody,
 } from '@overture-os/contracts';
-import { AgentsRepository } from '@overture-os/db';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { LibraryRecords } from '../records/library-records';
 import { LibrarySave } from '../records/library-save';
@@ -220,7 +219,6 @@ export class LibraryChatService {
   constructor(
     private readonly records: LibraryRecords,
     private readonly saving: LibrarySave,
-    private readonly repository: AgentsRepository,
     private readonly identity: IdentityDirectory,
   ) {}
 
@@ -240,7 +238,7 @@ export class LibraryChatService {
       this.identity.rightsOf(userId),
     ]);
     const catalogueModels = isAdmin
-      ? await this.records.catalogueModelIds()
+      ? (await this.records.chatModels()).map((model) => model.id)
       : [];
     return { viewer, servers, allowedModels, isAdmin, catalogueModels };
   }
@@ -366,8 +364,6 @@ export class LibraryChatService {
       throw new Error(
         `${card.action} card of record ${card.recordId} has no previous version`,
       );
-    if (!(await this.repository.exists(card.recordId)))
-      return chatRefused('not_found');
     const target = await this.chatTarget(context, card.recordId);
     const scope = chatScope(target, context);
     if (scope.outcome === 'refused') return scope;

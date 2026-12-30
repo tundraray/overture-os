@@ -58,14 +58,10 @@ export interface RecordVersionRow {
 }
 
 /**
- * A group a name is unique in (plugins KD-2): an owner's personal records and plugins, the records of one
- * plugin, the plugins of the company, the built-in records.
+ * A group a name is unique in: an owner's personal records, the records of one plugin, the built-in records.
  */
 export type NameGroup =
-  | { readonly ownerId: string }
-  | { readonly pluginId: string }
-  | 'plugins'
-  | 'builtin';
+  { readonly ownerId: string } | { readonly pluginId: string } | 'builtin';
 
 /** A version with its agent's kind: what a conversation runs on (KD-6). */
 export interface AgentVersionRow {
@@ -311,7 +307,6 @@ const NAME_ORDER = [
 
 function nameGroupCondition(group: NameGroup): SQL | undefined {
   if (group === 'builtin') return systemRecord;
-  if (group === 'plugins') return eq(agents.kind, 'plugin');
   if ('pluginId' in group) return eq(agents.pluginId, group.pluginId);
   return and(
     eq(agents.ownerId, group.ownerId),
@@ -500,15 +495,6 @@ export class AgentsRepository {
         ),
       );
     return rows.filter((row) => row.id !== exceptId).map((row) => row.name);
-  }
-
-  /** Whether the agent exists and is not deleted. */
-  async exists(id: string): Promise<boolean> {
-    const [row] = await this.db.client
-      .select({ id: agents.id })
-      .from(agents)
-      .where(and(eq(agents.id, id), notDeleted));
-    return row !== undefined;
   }
 
   /**

@@ -214,7 +214,6 @@ export const RecordToolSchema = z.enum([
   'list_agents',
   'stop_agent',
 ]);
-export type RecordTool = z.infer<typeof RecordToolSchema>;
 
 /** The names of the two start tools, as the API registers them and the web recognises them in a feed. */
 export const START_AGENT_TOOL = RecordToolSchema.enum.start_agent;

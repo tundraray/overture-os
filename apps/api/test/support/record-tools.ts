@@ -8,6 +8,7 @@ import {
   LibraryRecordCardSchema,
   NOTEPAD_CREATE_TOOL,
   type AgentNode,
+  type ChatRecordTool,
   type Confirmation,
   type ConversationView,
   type CreateRecordBody,
@@ -25,16 +26,9 @@ import type { ChatApi } from './api';
  * record body, the open `library.record` request of a conversation and the results of the root's calls.
  */
 
-export type RecordTool =
-  | 'list_records'
-  | 'read_record'
-  | 'create_record'
-  | 'edit_record'
-  | 'delete_record';
-
 /** A scripted call of a record tool. */
 export function recordToolCall(
-  tool: RecordTool,
+  tool: ChatRecordTool,
   args: Readonly<Record<string, unknown>> = {},
 ): ScriptedToolCall {
   return { tool, args };
