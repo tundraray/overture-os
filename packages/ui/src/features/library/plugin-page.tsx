@@ -290,8 +290,11 @@ export function PluginPage({
         <>
           <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
           <PluginDefinition plugin={plugin} enabled={enabled} />
-          {executor !== null && <CliProgram executor={executor} />}
-          <PluginActionList pluginId={plugin.id} enabled={enabled} />
+          {executor !== null ? (
+            <CliProgram executor={executor} />
+          ) : (
+            <PluginActionList pluginId={plugin.id} enabled={enabled} />
+          )}
         </>
       ) : plugin.canEdit ? (
         <LeadPlugin plugin={plugin} reload={reload} />

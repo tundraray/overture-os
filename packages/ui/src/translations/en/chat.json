@@ -370,6 +370,7 @@
       "formDeclined": "Overture doesn't show forms from {cli}'s MCP servers, so the form was declined.",
       "requestDeclined": "{cli} sent a request Overture doesn't know. The request was declined.",
       "secret": "Overture doesn't accept secret answers: they would be kept in the chat history.",
+      "signInNeeded": "sign-in needed",
       "signIn": "The {server} server needs sign-in. Run in the terminal:",
       "replaced": "The provider replaced {selected} with {actual}.",
       "notice": {

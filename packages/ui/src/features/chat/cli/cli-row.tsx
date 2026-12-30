@@ -94,6 +94,7 @@ function CliBlock({ call, block }: { call: CliCall; block: ToolBlockProps }) {
         outcomeText: isStoppedWithAnswer(block.artifact)
           ? t('cli.withAnswer')
           : null,
+        look: null,
         changes: null,
         note: null,
         ...viewOf(call, edited, context),
@@ -421,6 +422,8 @@ function noticeView(
       return {
         title: t('cli.notice.mcp_sign_in'),
         subject: plain(notice.server),
+        outcomeText: t('cli.signInNeeded'),
+        look: 'auth_required',
         note: (
           <>
             <ReasonParagraph

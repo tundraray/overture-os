@@ -41,6 +41,7 @@ import {
   textField,
   toolCallNaming,
   callTime,
+  type CallOutcome,
 } from './tool-outcome';
 import { diffFileEdit, type LineDiff } from './documents/line-diff';
 import { DiffSummary, FileEdit } from './documents/text-diff';
@@ -62,6 +63,8 @@ export type CallView = {
   subject: { text: string; code: boolean } | null;
   /** The outcome in the row's own words; null — the general words. */
   outcomeText: string | null;
+  /** The outcome whose sign the row carries; null — the one of the call. */
+  look: CallOutcome | null;
   /** How many lines the call changes; null — it changes no text. */
   changes: Pick<LineDiff, 'added' | 'removed'> | null;
   /** What stands under the row also while it is folded. */
@@ -160,7 +163,7 @@ export function ToolProgressRow({
           : procedure.status === 'stopped'
             ? 'interrupted'
             : 'running';
-  const look = OUTCOME_LOOK[outcome];
+  const look = OUTCOME_LOOK[view?.look ?? outcome];
 
   const outcomeText =
     view?.outcomeText ??
