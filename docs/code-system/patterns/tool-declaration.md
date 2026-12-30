@@ -118,3 +118,4 @@ flowchart LR
 - [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — объявление разбора памяти строит класс, а не версия; без `run_code`, память только сотрудника (KD-5)
 - [app-builder/design-api.md](../../features/app-builder/design-api.md) — `create_app` и `edit_app` во внешних инструментах `apps/api` с отметкой `deferred`; то, что можно загрузить, — не только инструменты MCP (KD-1, KD-2)
 - [personal-assistant/design-overview.md](../../features/personal-assistant/design-overview.md) — `list_work` и `read_work` ставит `apps/api`, а называет только `AssistantAgent` (KD-1)
+- [personal-assistant/design-safe-actions.md](../../features/personal-assistant/design-safe-actions.md) — `forbid_changes` главного агента: запрет без карточки, снятие карточкой (KD-5)
