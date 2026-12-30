@@ -8,11 +8,10 @@ import {
 } from '../../../../app-platform';
 import { diffFileEdit } from '../../../../documents/line-diff';
 import { FileEdit } from '../../../../documents/text-diff';
-import { useConversationFeed } from '../../../../lib/shell/main-view-state';
 import { codeRow } from '../../../../project-folder-call';
 import { useResource } from '../../../../use-resource';
 import { RowList, RowPair } from '../../../../value-rows';
-import { useFeedStoreSelector } from '../../feed/feed-context';
+import { useCardProject } from '../launch-context';
 
 type ArgLabels = Readonly<Record<string, string>> | undefined;
 
@@ -68,11 +67,7 @@ export function ProgramDetails({
 
 /** The folder of the open conversation's project, an agent's card included. */
 function ConversationFolder({ computer }: { computer: ProjectsOnComputer }) {
-  const projectId = useFeedStoreSelector(
-    useConversationFeed(),
-    ({ view }) => (view?.kind === 'thread' ? view.projectId : null),
-    null,
-  );
+  const projectId = useCardProject();
   return projectId === null ? null : (
     <FolderRow projectId={projectId} computer={computer} />
   );

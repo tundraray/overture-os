@@ -9,10 +9,17 @@ import type {
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import type { SeedTarget } from '@overture-os/client';
-import { useChatPlace } from '../../../lib/shell/main-view-state';
+import {
+  useChatPlace,
+  useConversationFeed,
+} from '../../../lib/shell/main-view-state';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { StateBadge } from '../../../state-badge';
-import { useFeedSelector } from '../feed/feed-context';
+import {
+  useFeed,
+  useFeedSelector,
+  useFeedStoreSelector,
+} from '../feed/feed-context';
 import { changedAfterRun, recordNamed } from '../../library/record-rules';
 
 /**
@@ -72,4 +79,16 @@ export function useCardThread(): SeedTarget {
   );
   const place = useChatPlace();
   return agentThread ?? place;
+}
+
+/** The project of the conversation the card stands in; a sub-agent's card stands in its main conversation. */
+export function useCardProject(): string | null {
+  const own = useFeed();
+  const main = useConversationFeed();
+  const inAgent = useFeedSelector(({ view }) => view?.kind === 'agent', false);
+  return useFeedStoreSelector(
+    inAgent ? main : own,
+    ({ view }) => (view?.kind === 'thread' ? view.projectId : null),
+    null,
+  );
 }

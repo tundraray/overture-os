@@ -389,6 +389,58 @@ function sendHarness(refused: string | undefined) {
   return { store, snap, log };
 }
 
+describe('feed-store - the chat of an agent a CLI leads', () => {
+  // Catches: a file or the chosen model lost on the way to a delegated CLI, a message sent before its files are on the
+  //   computer, or a put-off message of that chat that no button can send.
+  it('sends the files and the choice once the place is prepared, and a put-off message by the agent', async () => {
+    const { tile } = upload(1, 'a.csv', true);
+    const calls: unknown[] = [];
+    const store = createFeedStore({
+      source: agent,
+      api: {
+        sendAgentMessage: (
+          id: string,
+          text: string,
+          _key: string,
+          more: unknown,
+        ) => {
+          calls.push(['send', id, text, more]);
+          return Promise.resolve({ messageId: 'm1' });
+        },
+        sendDelayed: (id: string, delayedId: string) => {
+          calls.push(['send now', id, delayedId]);
+          return Promise.resolve({ refusal: null });
+        },
+        // The re-read after a command fails quietly.
+        getAgentPage: () => Promise.reject(new Error('no read')),
+      } as unknown as ThreadsApiClient,
+      announcer: silentAnnouncer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+    const choice = { model: 'opus', effort: null };
+
+    await store.send('fix it', {
+      files: [tile],
+      cli: {
+        start: undefined,
+        choice,
+        prepare: (files) => {
+          calls.push(['prepare', files.map(({ name }) => name)]);
+          return Promise.resolve();
+        },
+      },
+    });
+    await store.sendDelayedNow('d1');
+
+    const id = agent.kind === 'agent' ? agent.agentId : '';
+    expect(calls).toEqual([
+      ['prepare', ['a.csv']],
+      ['send', id, 'fix it', { files: [(await tile.outcome).id], cli: choice }],
+      ['send now', id, 'd1'],
+    ]);
+  });
+});
+
 describe('feed-store - send order and waiting for files (conversation-files KD-3)', () => {
   // AC: conversation-files DC-1, DC-2, DC-3, DC-6, Invariants 1-2.
   // Catches: a second message that overtakes the one waiting for its files; a file lost when its message does not go;

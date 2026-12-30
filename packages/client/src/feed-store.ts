@@ -933,21 +933,24 @@ export function createFeedStore({
     { choice, pills = [], screen, cli }: SendOptions,
   ): Promise<SendMessageResponse> => {
     const project = projectId();
+    const filesAndCli = {
+      // Each tile is uploaded by now: the message waited for its files.
+      ...(files.length > 0 && {
+        files: summariesOf(files).map((summary) => summary.id),
+      }),
+      ...(cli?.choice !== undefined && { cli: cli.choice }),
+    };
     return source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
           ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
           ...choice,
-          // Each tile is uploaded by now: the message waited for its files.
-          ...(files.length > 0 && {
-            files: summariesOf(files).map((summary) => summary.id),
-          }),
+          ...filesAndCli,
           ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
           ...(screen !== undefined && { screen }),
           ...(project !== undefined && { projectId: project }),
           ...(cli?.start !== undefined && { agentId: cli.start.id }),
-          ...(cli?.choice !== undefined && { cli: cli.choice }),
         })
-      : api.sendAgentMessage(source.agentId, text, sendKey);
+      : api.sendAgentMessage(source.agentId, text, sendKey, filesAndCli);
   };
 
   /** The files of a message for a CLI are on the computer, and its folder is known, before the server hears of it. */
@@ -970,6 +973,10 @@ export function createFeedStore({
     source.kind === 'thread'
       ? api.interruptThread(source.threadId)
       : api.interruptAgent(source.agentId);
+
+  /** An agent's chat is a conversation of its own, whose delayed messages the server keeps by the agent's id. */
+  const conversationId =
+    source.kind === 'thread' ? source.threadId : source.agentId;
 
   function threadOnly(name: string): string {
     if (source.kind !== 'thread')
@@ -1101,19 +1108,17 @@ export function createFeedStore({
       );
     },
     sendDelayedNow: async (delayedId: string) => {
-      const threadId = threadOnly('sendDelayedNow');
       const { refusal } = await rereadCommand(
         'send delayed',
-        () => api.sendDelayed(threadId, delayedId),
+        () => api.sendDelayed(conversationId, delayedId),
         { delayedId },
       );
       return refusal;
     },
     deleteDelayed: async (delayedId: string) => {
-      const threadId = threadOnly('deleteDelayed');
       await rereadCommand(
         'delete delayed',
-        () => api.deleteDelayed(threadId, delayedId),
+        () => api.deleteDelayed(conversationId, delayedId),
         { delayedId },
       );
     },

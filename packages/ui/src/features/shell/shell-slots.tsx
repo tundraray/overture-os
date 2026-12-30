@@ -59,6 +59,7 @@ import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
 import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
 import { cliCallOf } from '../chat/cli/cli-call';
 import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
+import { CliStartCard } from '../chat/cli/cli-start-card';
 import { CliLine } from '../chat/cli/cli-lines';
 import { CliRow } from '../chat/cli/cli-row';
 import { ConnectCard } from '../chat/cards/connect-card';
@@ -164,7 +165,7 @@ const FEED_WIDGETS = {
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_CLI_PERMISSION_CONFIRMATION]: { waiting: CliPermissionCard },
   [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: CliPlanCard },
-  [AGENTS_CLI_START_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_CLI_START_CONFIRMATION]: { waiting: CliStartCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
   // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).

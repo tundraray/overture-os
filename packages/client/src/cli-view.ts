@@ -3,6 +3,7 @@ import {
   type AgentNode,
   type CliExecutor,
   type CliView,
+  type FileSummary,
   type RecordSummary,
 } from '@overture-os/contracts';
 import type { FeedView } from './to-feed';
@@ -50,14 +51,38 @@ export const cliExecutorOfModel = (
   model: string | undefined,
 ): CliExecutor | null => CliExecutorSchema.safeParse(model).data ?? null;
 
+/** The agent whose own history the feed shows. */
+const ownAgentId = (view: FeedView): string | null =>
+  view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
+
+/**
+ * The files the agent `agentId` can hand over: `named`, which it named itself, and those of the messages the feed shows
+ * of its history.
+ */
+export function attachmentsOf(
+  view: FeedView | null,
+  agentId: string,
+  named: readonly FileSummary[],
+): FileSummary[] {
+  const attached =
+    view === null || ownAgentId(view) !== agentId
+      ? []
+      : view.entries.flatMap((entry) =>
+          entry.kind === 'task' || entry.kind === 'user_message'
+            ? entry.content.files
+            : [],
+        );
+  return [
+    ...new Map([...named, ...attached].map((file) => [file.id, file])).values(),
+  ];
+}
+
 /** The CLI that works as the agent `agentId` of the feed's tree; null for an agent on a model. */
 export function cliExecutorOf(
   view: FeedView | null,
   agentId: string,
 ): CliExecutor | null {
   if (view === null) return null;
-  const ownId =
-    view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
-  if (agentId === ownId) return cliOf(view)?.executor ?? null;
+  if (agentId === ownAgentId(view)) return cliOf(view)?.executor ?? null;
   return cliExecutorOfModel(nodeOf(view.children, agentId)?.model);
 }

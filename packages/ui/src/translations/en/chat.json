@@ -635,8 +635,8 @@
       "checkAgain": "Check again",
       "inDesktop": "See the status in Desktop",
       "signIn": "Run in the terminal:",
-      "older": "Version {version} is installed, the plugin needs a later one. Update {cli} the way you installed it.",
-      "newer": "The plugin doesn't support version {version} yet. Install an earlier one.",
+      "older": "Version {version} is installed, the plugin needs {supported} or later. Update {cli} the way you installed it.",
+      "newer": "The plugin doesn't support version {version} yet. Install {supported}.",
       "failed": "{cli} didn't respond. Run it in the terminal and check again."
     },
     "stopping": "Stopping…",

@@ -205,6 +205,7 @@ function useCliCost({ executor, costUsd }: CliView): string {
 /** The cost of a conversation with a CLI, which manages its context itself: no ring and no history. */
 export const CliMeter: FC<{ cli: CliView }> = ({ cli }) => {
   const t = useTranslations('chat.cli.cost');
+  const format = useFormatter();
   const cost = useCliCost(cli);
   return (
     <MeterCard
@@ -215,7 +216,7 @@ export const CliMeter: FC<{ cli: CliView }> = ({ cli }) => {
             {cost}
           </span>
           <span aria-hidden className="hidden @max-[30rem]:inline">
-            —
+            {cli.costUsd === null ? '—' : costText(format, cli.costUsd)}
           </span>
         </>
       }

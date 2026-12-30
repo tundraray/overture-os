@@ -105,6 +105,8 @@ export type FeedView = {
       children: readonly AgentNode[];
       training: AgentPageView['training'];
       cli: AgentPageView['cli'];
+      /** What a CLI's stop left unsent; empty for an agent on a model. */
+      delayed: AgentPageView['delayed'];
     }
 );
 
@@ -161,6 +163,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
     scripts: page.scripts,
     training: page.training,
     cli: page.cli,
+    delayed: page.delayed,
   };
 }
 

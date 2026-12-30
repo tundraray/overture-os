@@ -17,6 +17,7 @@ import type {
   DeepAgentRunView,
 } from '@overture-os/contracts';
 import {
+  cliOf,
   describeApiError,
   isDeepAgentRun,
   selectAgent,
@@ -34,12 +35,12 @@ import {
   useFeedSelector,
   useOpenAgent,
 } from '../chat/feed/feed-context';
-import { useFeedRuntime } from '../chat/feed/use-feed-runtime';
+import { sendFromSeat, useFeedRuntime } from '../chat/feed/use-feed-runtime';
 import { Thread } from '../chat/thread/thread.aui';
 import type { ThreadComponents } from '../chat/thread/thread-context';
 import { AgentMeta } from './agent-meta';
 import { InheritedHistory } from './inherited-history';
-import { useLogger } from '../../app-platform';
+import { useAppPlatform, useLogger } from '../../app-platform';
 
 type Brief = DeepAgentRunView['brief'];
 
@@ -209,13 +210,26 @@ type AgentChatProps = {
  * `FeedRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
  * the composer with the MC-12 placeholder; a deep agent's chat adds its tabs (deep-agents DA-04).
  */
-export function AgentChat({ view, onView }: AgentChatProps) {
+export function AgentChat({
+  agentId,
+  view,
+  onView,
+}: AgentChatProps & { agentId: string }) {
   const feed = useFeed();
   if (feed === null)
     throw new Error('AgentChat must be used inside AgentFeedProvider');
 
-  const { libraryIndex, slots } = useShellServices();
-  const runtime = useFeedRuntime(feed, slots.feedWidgets.tools);
+  const { composerSeed, libraryIndex, slots } = useShellServices();
+  const { cliOnComputer } = useAppPlatform();
+  // A CLI's agent takes what its own conversation would: files and a model with each message.
+  const withCli = useFeedSelector(({ view }) => cliOf(view) !== null, false);
+  const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, (text) =>
+    sendFromSeat(feed, text, {
+      composerSeed,
+      target: agentId,
+      computer: cliOnComputer,
+    }),
+  );
   const t = useTranslations('agents');
   // The record labels and "changed after the run" read the library list on every visit (KD-2).
   useEffect(() => {
@@ -240,6 +254,7 @@ export function AgentChat({ view, onView }: AgentChatProps) {
         <Thread
           components={components}
           historyPending={!loaded}
+          seedTarget={withCli ? agentId : undefined}
           composerPlaceholder={t('composerPlaceholder', {
             status: agent?.status ?? 'working',
           })}

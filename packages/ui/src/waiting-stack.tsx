@@ -21,6 +21,9 @@ import { WAITING_GLYPH } from './tool-outcome';
 import { StatusGlyph } from './status-glyph';
 import { cn } from './utils';
 
+/** The message field under the stack: a card may hold a focus target of its own, such as its folder button. */
+const COMPOSER_FIELD = '[data-shell-focus$="composer"]';
+
 /** Which card is open: the cards in order, the open one, and whether the user folded the open one. */
 type Tracked = {
   ids: readonly string[];
@@ -175,9 +178,8 @@ export function useWaitingStack(
       return;
     const target =
       expanded === null
-        ? (root?.parentElement?.querySelector<HTMLElement>(
-            '[data-shell-focus]',
-          ) ?? null)
+        ? (root?.parentElement?.querySelector<HTMLElement>(COMPOSER_FIELD) ??
+          null)
         : document.getElementById(headId(expanded));
     target?.focus();
   });
@@ -208,7 +210,7 @@ export function useWaitingStack(
           : state,
       );
       area.current?.parentElement
-        ?.querySelector<HTMLElement>('[data-shell-focus]')
+        ?.querySelector<HTMLElement>(COMPOSER_FIELD)
         ?.focus();
     },
   };

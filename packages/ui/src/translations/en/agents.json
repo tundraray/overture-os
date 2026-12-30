@@ -487,6 +487,13 @@
     "allowUntilReplyEnds": "Allow until the reply ends",
     "allEdits": "Allowing until the reply ends covers all file edits.",
     "decline": "Decline",
+    "startTitle": "Task · {cli}",
+    "task": "Task",
+    "attachments": "Attachments",
+    "startGets": "{cli} gets only the task and the checked files.",
+    "start": "Start",
+    "emptyTask": "The task can't be empty",
+    "startFileNotSaved": "Couldn't save {file} on the computer: {reason}. {cli} was not started.",
     "planTitle": "Plan · {cli}",
     "acceptPlan": "Accept plan",
     "planHint": "If you decline, {cli} keeps planning. Send a message to say what to change.",
@@ -494,7 +501,7 @@
     "offline": "The computer isn't connected. The rest will appear when the connection returns.",
     "interrupted": {
       "desktop_closed": "The turn was interrupted: Desktop was closed.",
-      "turn_lost": "The turn was interrupted: Desktop restarted and the turn was lost."
+      "turn_lost": "The turn was interrupted: the connection with the program was lost, so how its work ended is unknown. Check the folder and send a message to continue."
     },
     "pendingStop": "{cli} on the computer will be stopped when the computer is connected again.",
     "compacted": "{cli} compacted its context",

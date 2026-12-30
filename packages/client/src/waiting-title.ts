@@ -40,6 +40,7 @@ export type WaitingTitle =
         | 'chat.testRun.plan.title'
         | 'chat.testRun.offer.title'
         | 'agents.cli.planTitle'
+        | 'agents.cli.startTitle'
         | (typeof PERMISSION_TITLE)[keyof typeof PERMISSION_TITLE];
       values?: Record<string, string>;
     };
@@ -83,8 +84,12 @@ export function waitingTitleOf(
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
       return { message: PERMISSION_TITLE[decision.content.subject] };
     case AGENTS_TOOL_CONFIRMATION:
-    case AGENTS_CLI_START_CONFIRMATION:
       return tool;
+    case AGENTS_CLI_START_CONFIRMATION:
+      return {
+        message: 'agents.cli.startTitle',
+        values: { cli: cliNameOf(decision.content.executor) },
+      };
     case AGENTS_CLI_PLAN_CONFIRMATION:
       return {
         message: 'agents.cli.planTitle',

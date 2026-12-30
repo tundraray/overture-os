@@ -244,10 +244,13 @@ export const CliStateSchema = z.discriminatedUnion('status', [
     account: z.string().min(1).nullable(),
     models: z.array(CliModelSchema),
   }),
-  /** Found but not usable: no sign-in, a version below the supported one, or one with another protocol. */
+  z.object({ status: z.literal('sign_in'), version: z.string().min(1) }),
+  /** A version below the supported one, or one with another protocol. */
   z.object({
-    status: z.enum(['sign_in', 'older', 'newer']),
+    status: z.enum(['older', 'newer']),
     version: z.string().min(1),
+    /** The version the plugin works with. */
+    supported: z.string().min(1),
   }),
   z.object({ status: z.enum(['missing', 'failed']) }),
 ]);

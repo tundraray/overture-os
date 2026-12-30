@@ -50,7 +50,7 @@ function sessionOf({
 }
 
 /** The card about a tool the program asks to use. */
-export function permissionOf(
+function permissionOf(
   tool: string,
   input: Input,
   asked: Asked,
@@ -87,7 +87,7 @@ export function permissionOf(
  * The answer to the program. What the user allows until the reply ends stays in the session: the program itself offers
  * to keep it in the settings of the project.
  */
-export function permissionResult(
+function permissionResult(
   reply: CliReply,
   input: Input,
   suggestions: Asked['suggestions'],

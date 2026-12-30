@@ -22,6 +22,8 @@ async function ask(
   const folder = join(app.getPath('userData'), 'cli-check');
   await mkdir(folder, { recursive: true });
   const found = await findCli(program, folder, logger);
+  const supported = program.minVersion;
+  if (found.status === 'older') return { ...found, supported };
   if (found.status !== 'found') return found;
   const { version, cli } = found;
   try {
@@ -31,7 +33,10 @@ async function ask(
         throw new Error('The program did not answer the check');
       }),
     ]);
-    return { ...answer, version };
+    if (answer.status === 'ready') return { ...answer, version };
+    return answer.status === 'newer'
+      ? { status: 'newer', version, supported }
+      : { status: 'sign_in', version };
   } finally {
     await cli.stop();
   }

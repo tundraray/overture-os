@@ -143,7 +143,15 @@ function Step({
       );
     case 'older':
     case 'newer':
-      return <p>{t(state.status, { cli, version: state.version })}</p>;
+      return (
+        <p>
+          {t(state.status, {
+            cli,
+            version: state.version,
+            supported: state.supported,
+          })}
+        </p>
+      );
     case 'failed':
       return <p>{t('failed', { cli })}</p>;
   }
