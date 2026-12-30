@@ -51,16 +51,15 @@ export type DeepAgentCardProps = {
   /** `user` — the owner in the library; `system` — the administrator on a company deep agent in the panel. */
   mode: EditorMode;
   record: DeepAgentRecord;
-  /** The viewer's models and default chat model; the panel has none, and models are named by their ids there (as AL-03). */
+  /** The viewer's models and default chat model; the panel has none, and models are named by their ids there. */
   modelNames?: ModelNames;
 };
 
 /**
- * DA-13 the record card: a deep agent its viewer may change, read-only — no fields and no
- * "Save"; the chat changes it ("Refine in chat"). The header is the editor's (`EditorHeaderActions`), the
- * definition is `DefinitionView` in its on-a-page variant, and "Self-learning" and the scripts save at
- * once: the whole record by the same `PUT` with the content changed and the version shown (C3 web). Text written by
- * other people is rendered as text only.
+ * The record card: a deep agent its viewer may change, read-only — no fields and no "Save"; the chat changes it
+ * ("Refine in chat"). The header is the editor's (`EditorHeaderActions`), the definition is `DefinitionView` in its
+ * on-a-page variant, and "Self-learning" and the scripts save at once: the whole record by the same `PUT` with the
+ * content changed and the version shown. Text written by other people is rendered as text only.
  */
 export function DeepAgentCard({
   mode,
@@ -159,7 +158,7 @@ export function DeepAgentCard({
       <div className="flex flex-col gap-1">
         <RecordLabel variant="under" summary={record} showSource={false} />
         {!system && (
-          // MC-23 on a plugin's deep agent: the chat does not change it.
+          // A plugin's deep agent: the chat does not change it.
           <p className="text-muted-foreground text-body">
             {plugin === null
               ? t('card.refineHint')
@@ -224,9 +223,8 @@ export function DeepAgentCard({
 }
 
 /**
- * "Edit" under the row "Skills" opens "Skills of “{name}”" with the
- * field "Skills"; "Save" saves the list through the card's `saveContent`, closes the window and says so. The
- * field itself keeps the limit (skill-picker.md); a refusal stays at the field.
+ * "Edit" under the row "Skills" opens "Skills of “{name}”" with the field "Skills"; "Save" saves the list through the
+ * card's `saveContent`, closes the window and says so. The field itself keeps the limit; a refusal stays at the field.
  */
 function SkillsDialog({
   record,

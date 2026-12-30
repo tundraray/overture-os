@@ -48,10 +48,9 @@ function listPathOf(kind: RecordKind, mode: EditorMode): string {
 }
 
 /**
- * confirms deleting the viewer's own record, a plugin its lead deletes, or a system record the
- * administrator created. One `DELETE` through `recordAction`; then `libraryIndex`
- * is re-read (the row goes), the notice of MC-5 shows, and focus moves to the page title because the control
- * that opened the dialog is gone. A refusal stays in the dialog.
+ * Confirms deleting the viewer's own record, a plugin its lead deletes, or a system record the administrator created.
+ * One `DELETE` through `recordAction`; then `libraryIndex` is re-read (the row goes), a notice shows, and focus moves
+ * to the page title because the control that opened the dialog is gone. A refusal stays in the dialog.
  */
 export function DeleteRecordDialog({
   record,

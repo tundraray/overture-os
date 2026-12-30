@@ -3,8 +3,8 @@ import type { CurrentUser } from '@overture-os/contracts';
 import type { TourStepName } from '../../lib/shell/tour-step';
 
 /**
- * The tour's steps in the order of UXRD TO-01; each name is the `data-tour` anchor of its element and the key
- * of its title and text under `shell.tour.steps`.
+ * The tour's steps in order; each name is the `data-tour` anchor of its element and the key of its title and text under
+ * `shell.tour.steps`.
  */
 export const TOUR_STEPS: readonly TourStepName[] = [
   'new-chat',
@@ -14,12 +14,11 @@ export const TOUR_STEPS: readonly TourStepName[] = [
 ];
 
 /**
- * The day the tour was released: a user created earlier does not get it by himself. Set to the day the
- * tour is merged (DD §Risks).
+ * The day the tour was released: a user created earlier does not get it by himself. Set to the day the tour is merged.
  */
 const TOUR_RELEASED_AT = '2026-12-06T00:00:00.000Z';
 
-/** KD-2, Invariant 2: the tour opens by itself for a user without the tour mark created no earlier than its release. */
+/** The tour opens by itself for a user without the tour mark created no earlier than its release. */
 export function tourOpensItself(
   user: Pick<CurrentUser, 'createdAt' | 'tourDone'>,
 ): boolean {

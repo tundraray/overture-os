@@ -9,8 +9,8 @@ import type { AppLogger } from './app-platform';
 import { isFinePointer } from './use-media-query';
 
 /**
- * Where focus lands after a shell transition (UXRD 7.4). 'beside-composer' is the field of the beside conversation's
- * tab: a search for 'composer' returns the first field of the document, the main one.
+ * Where focus lands after a shell transition. 'beside-composer' is the field of the beside conversation's tab: a search
+ * for 'composer' returns the first field of the document, the main one.
  */
 export type FocusTarget =
   | 'composer'
@@ -107,7 +107,9 @@ export function focusTargetOf(address: string): FocusTarget {
   return hashFocusTarget(hash) ?? 'page-title';
 }
 
-/** "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, HD-03 otherwise. */
+/**
+ * "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, the header title otherwise.
+ */
 export const focusAfterNewChat = (logger: AppLogger): void =>
   focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger, {
     byCommand: true,

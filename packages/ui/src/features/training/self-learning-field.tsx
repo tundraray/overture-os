@@ -11,10 +11,9 @@ import { Switch } from '../../switch';
 import { cn } from '../../utils';
 
 /**
- * "Self-learning" on the deep agent's card: the switch saves
- * at once. While the save runs it stands in its new position, unavailable, with `LoaderCircle`; a refusal moves
- * it back and shows MC-26 under it. The «kept» note follows a switch-off made here. The hint and the note are the
- * switch's description, not alerts.
+ * "Self-learning" on the deep agent's card: the switch saves at once. While the save runs it stands in its new
+ * position, unavailable, with `LoaderCircle`; a refusal moves it back and shows the failure under it. The «kept» note
+ * follows a switch-off made here. The hint and the note are the switch's description, not alerts.
  */
 export function SelfLearningField({
   checked,
@@ -41,7 +40,7 @@ export function SelfLearningField({
       await onSave(next);
       setTurnedOff(!next);
     } catch {
-      // `recordAction` has logged the refusal; the switch goes back and MC-26 names the failure.
+      // `recordAction` has logged the refusal; the switch goes back and the line names the failure.
       setFailed(true);
     } finally {
       setTarget(null);

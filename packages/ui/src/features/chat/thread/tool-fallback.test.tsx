@@ -47,7 +47,7 @@ const AUTH_REQUIRED: ToolCallArtifact = {
 };
 
 describe('ToolFallback', () => {
-  it('an auth_required call shows «sign-in needed», the MC-10 line with a link to /account and no result block', async () => {
+  it('an auth_required call shows «sign-in needed», a line with a link to /account and no result block', async () => {
     const user = userEvent.setup();
     const props: ComponentProps<typeof ToolFallback> = {
       type: 'tool-call',
@@ -90,7 +90,7 @@ describe('ToolFallback', () => {
     { toolName: 'send_email', server: 'gmail' },
     { toolName: EDIT_RECORD_TOOL, server: null },
   ])(
-    'an unattended refusal of $toolName shows the MC-2 line',
+    'an unattended refusal of $toolName shows the refusal line',
     ({ toolName, server }) => {
       const props: ComponentProps<typeof ToolFallback> = {
         type: 'tool-call',
@@ -199,8 +199,8 @@ describe('ToolFallback', () => {
     },
   );
 
-  // the collapsed row names the number of the call's own sources; the
-  // open row shows their chips as the first block of its details.
+  // The collapsed row names the number of the call's own sources; the open row shows their chips as the first block of
+  // its details.
   it.each([
     {
       name: 'a call with two sources',

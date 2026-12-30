@@ -45,12 +45,11 @@ export type EditorHeaderActionsProps = {
 };
 
 /**
- * The right end of the header of the agent editor and of the deep agent's card (record-editor.md, parts 1–2; UXRD
- * ED-01, AL-02; deep-agents UXRD DA-13): the menu «⋯», each changing item only by its flag (Invariant 3). On the deep
- * agent's card "Use in chat" stands before it. In mode `system` the deep agent has "Memory", and a system record the
- * administrator created has a menu with "Delete" only (record-editor.md, the system variant). One's own record
- * (`canShare`) has "Who can see it: …" first. A plugin's record (the in-a-plugin variant) is not used in chat from
- * here — its next step is the plugin — and a plugin's deep agent is not refined in chat.
+ * The right end of the header of the agent editor and of the deep agent's card: the menu «⋯», each changing item only
+ * by its flag. On the deep agent's card "Use in chat" stands before it. In mode `system` the deep agent has "Memory",
+ * and a system record the administrator created has a menu with "Delete" only. One's own record (`canShare`) has "Who
+ * can see it: …" first. A plugin's record is not used in chat from here — its next step is the plugin — and a plugin's
+ * deep agent is not refined in chat.
  */
 export function EditorHeaderActions({
   mode,
@@ -66,7 +65,7 @@ export function EditorHeaderActions({
   const [adding, setAdding] = useState(false);
   const system = mode === 'system';
   const inChat = useInChat();
-  // one's own record goes into a plugin the viewer leads.
+  // One's own record goes into a plugin the viewer leads.
   const addable =
     useLedPlugins().length > 0 &&
     !system &&
@@ -136,8 +135,8 @@ export function EditorHeaderActions({
 }
 
 /**
- * the panel's entry to the memory screen of a deep agent, whatever its "Self-learning"
- * flag; an agent has none. A link styled as a button, so `ShellLink` asks MC-11 over unsaved changes.
+ * The panel's entry to the memory screen of a deep agent, whatever its "Self-learning" flag; an agent has none. A link
+ * styled as a button, so `ShellLink` asks before leaving unsaved changes.
  */
 function MemoryButton({
   record,
@@ -215,7 +214,7 @@ function EditorMenu({
     title: waitReason ?? undefined,
     'aria-describedby': changed ? reasonId : undefined,
   };
-  // the chat does not change a record others see.
+  // The chat does not change a record others see.
   const sharedReason =
     record.mine && hasHolders(record.audience)
       ? t('editor.header.refineShared')

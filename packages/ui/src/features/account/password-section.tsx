@@ -18,14 +18,13 @@ import { FieldGroup } from '../../field';
 import { settingsHeading } from '../../focus';
 import { PasswordField } from '../../password-field';
 
-/** a field's message, kept as its key so a language change redraws it. */
+/** A field's message, kept as its key so a language change redraws it. */
 type FieldError = 'wrongCurrent' | 'currentRequired' | 'weak';
 type FieldErrors = { current?: FieldError; next?: FieldError };
 
 /**
- * MA-03 of UXRD Screen 3: the change of one's own password, only for an account with a password
- * (`CurrentUser.hasPassword`). The 12..256 rule is the API's (`weak_password`), so the form checks only
- * that the fields are filled.
+ * The change of one's own password, only for an account with a password (`CurrentUser.hasPassword`). The 12..256 rule
+ * is the API's (`weak_password`), so the form checks only that the fields are filled.
  */
 export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
   const t = useTranslations('account.password');
@@ -34,14 +33,14 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
-  // settings-form, a server refusal: MC-35 names no text for an answer other than its two reasons.
+  // A server refusal other than the two known reasons has no text of its own.
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const currentRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
 
-  // Fields are enabled again in the commit that shows the error, so focus moves after it (settings-form).
+  // Fields are enabled again in the commit that shows the error, so focus moves after it.
   useEffect(() => {
     if (errors.current !== undefined) currentRef.current?.focus();
     else if (errors.next !== undefined) nextRef.current?.focus();
@@ -109,7 +108,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
       >
         {t('heading')}
       </h2>
-      {/* settings-form: the fields stand at the column's left edge, no wider than 600 px. */}
+      {/* The fields stand at the column's left edge, no wider than 600 px. */}
       <form noValidate onSubmit={handleSubmit} className="max-w-150">
         <FieldGroup className="gap-4">
           <PasswordField

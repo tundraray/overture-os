@@ -74,13 +74,12 @@ type LabelData = {
   shared: { role: string | null } | null;
 };
 
-/** The source of MC-14: a word after « · », or the "built-in" or "system" badge. */
+/** The source of a record: a word after « · », or the "built-in" or "system" badge. */
 type Source = { text: string; badge: boolean };
 
 /**
- * The record label (design-system record-label.md, UXRD MC-17): name and source in plain words, and
- * "unavailable" on a record the list no longer holds. Text written by other users is rendered as
- * text only. A built-in record's name shows in the page's language.
+ * The record label: name and source in plain words, and "unavailable" on a record the list no longer holds. Text
+ * written by other users is rendered as text only. A built-in record's name shows in the page's language.
  */
 export function RecordLabel(props: RecordLabelProps) {
   const t = useTranslations('library');
@@ -297,7 +296,7 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   };
 }
 
-/** What a screen reader hears after the name, as one phrase (record-label.md, Accessibility). */
+/** What a screen reader hears after the name, as one phrase. */
 function spokenRest(
   t: LibraryTranslator,
   data: LabelData,
@@ -402,7 +401,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
   };
 }
 
-/** DA-15 from the live row: only a record the viewer's library holds is opened to them. */
+/** From the live row: only a record the viewer's library holds is opened to them. */
 function sharedOf(
   live: RecordSummary | null | undefined,
   locale: Language,

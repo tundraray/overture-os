@@ -57,8 +57,8 @@ async function runControl(
 }
 
 /**
- * what "Start over" of a library run says and whether it can go. The new start takes
- * the live version; a record gone from the read list cannot start. An unread list says nothing yet.
+ * What "Start over" of a library run says and whether it can go. The new start takes the live version; a record gone
+ * from the read list cannot start. An unread list says nothing yet.
  */
 function restartHint(
   t: AgentsTranslator,
@@ -79,8 +79,8 @@ function restartHint(
 
 /**
  * The one control button of an agent's chat, by its status, and the notices of its failure. The button is a single
- * element that changes its label, so focus stays on it after "Stop" (focus order). In a container narrower than
- * 448 px the control is in the «⋯» menu. No optimistic status: it follows what the store read.
+ * element that changes its label, so focus stays on it after "Stop". In a container narrower than 448 px the control is
+ * in the «⋯» menu. No optimistic status: it follows what the store read.
  */
 function AgentControl({
   agent,
@@ -123,7 +123,10 @@ function AgentControl({
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
   const { leaveGuard } = useShellServices();
 
-  /** KD-6 toast; a refused start (409 `START_REFUSED`) says why by MC-16 and offers the record when it is the model. */
+  /**
+   * The toast of a failed control; a refused start (409 `START_REFUSED`) says why and offers the record when it is the
+   * model.
+   */
   const notifyFailure = (error: unknown): void => {
     if (
       control === RESTART &&

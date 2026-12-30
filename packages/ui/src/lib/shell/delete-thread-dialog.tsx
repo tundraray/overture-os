@@ -28,8 +28,8 @@ import { useShellServices } from './shell-services';
 type DeleteThreadDialogProps = {
   open: boolean;
   /**
-   * Server id of the thread: its agents decide the MC-26 paragraph. Undefined for a thread promoted at
-   * the first send that has no server id yet — it has no agents to read.
+   * Server id of the thread: its agents decide the paragraph about them. Undefined for a thread promoted at the first
+   * send that has no server id yet — it has no agents to read.
    */
   threadId: string | undefined;
   /** Title as the list shows it, "New chat" for an untitled thread. */
@@ -41,8 +41,8 @@ type DeleteThreadDialogProps = {
 };
 
 /**
- * confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel.
- * A thread with agents adds a paragraph about them; the last one says that its items stay in Space.
+ * Confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel. A thread with agents adds
+ * a paragraph about them; the last one says that its items stay in Space.
  */
 export function DeleteThreadDialog({
   open,

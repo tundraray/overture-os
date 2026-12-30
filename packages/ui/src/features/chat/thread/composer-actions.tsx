@@ -58,7 +58,7 @@ export function ComposerActions({
   const { currentUser } = useShellServices();
   // The field focus returns to: the beside conversation's own inside its tab.
   const field = useComposerFocusTarget();
-  // the hint names the limit once the user is read.
+  // The hint names the limit once the user is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const attach = useAttachFiles(target);
   const logger = useLogger();
@@ -138,8 +138,8 @@ export function ComposerActions({
 }
 
 /**
- * «Send later» of «+»: its hint, or the MC-2 reason it is unavailable — a conversation
- * without messages, a failed or uploading tile, a field without text or tiles.
+ * «Send later» of «+»: its hint, or the reason it is unavailable — a conversation without messages, a failed or
+ * uploading tile, a field without text or tiles.
  */
 function useSendLaterState(
   target: SeedTarget,

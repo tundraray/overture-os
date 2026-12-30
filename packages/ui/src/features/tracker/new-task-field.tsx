@@ -21,9 +21,9 @@ import { failedText } from '../../server-text';
 import { cn } from '../../utils';
 
 /**
- * TT-04 "New task", and with a parent TX-08 "New subtask": Enter creates a task with the
- * typed title; an empty field creates nothing, Esc clears it. While the request runs the field is read-only, not
- * disabled, so focus stays in it; a refusal keeps the text and shows the reason under the field.
+ * "New task", and with a parent "New subtask": Enter creates a task with the typed title; an empty field creates
+ * nothing, Esc clears it. While the request runs the field is read-only, not disabled, so focus stays in it; a refusal
+ * keeps the text and shows the reason under the field.
  */
 export function NewTaskField({
   parentId,

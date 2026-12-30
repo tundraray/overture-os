@@ -125,12 +125,10 @@ export function useCreatedHandoff(page: string | null): boolean {
 }
 
 /**
- * The record editor (record-editor.md; UXRD ED-01): the form's state is
- * `useRecordForm`, the saves go through `recordAction`, and nothing leaves the editor as an event — it
- * calls the library client and moves between addresses itself. A save carries only the form's version
- * (Invariant 2); an error, a conflict or a refusal never touches the typed values (Invariant 1). While the
- * form has changes or a script is under edit, `leaveGuard` holds them. Text written by other users is rendered as
- * text only.
+ * The record editor: the form's state is `useRecordForm`, the saves go through `recordAction`, and nothing leaves the
+ * editor as an event — it calls the library client and moves between addresses itself. A save carries only the form's
+ * version; an error, a conflict or a refusal never touches the typed values. While the form has changes or a script is
+ * under edit, `leaveGuard` holds them. Text written by other users is rendered as text only.
  */
 export function RecordEditor({
   mode,
@@ -166,7 +164,7 @@ export function RecordEditor({
   const [errorsShown, setErrorsShown] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const nextStepRef = useRef<HTMLButtonElement>(null);
-  // record-editor.md, the in-a-plugin variant: a plugin's record its lead or an administrator edits.
+  // A plugin's record its lead or an administrator edits.
   const plugin = saved?.plugin ?? null;
   const candidates = useFieldCandidates(plugin);
 
@@ -184,8 +182,7 @@ export function RecordEditor({
   const errors: AgentFieldErrors = { ...checked, ...fieldErrorOf(state.error) };
   const formError = formErrorOf(state.error);
 
-  // UXRD, focus order: the page's title once the editor is on screen; a new system record — its field "Name"
-  // (Accessibility).
+  // Focus order: the page's title once the editor is on screen; a new system record — its field "Name".
   const newSystem = system && saved === null;
   const focusName = useRef(newSystem);
   useEffect(() => {
@@ -214,7 +211,7 @@ export function RecordEditor({
       ?.focus();
   }, [errorsShown]);
 
-  // after "Save" the focus goes to the button that took its place.
+  // After "Save" the focus goes to the button that took its place.
   useEffect(() => {
     if (view.status === 'saved') nextStepRef.current?.focus();
   }, [view.status]);
@@ -237,7 +234,7 @@ export function RecordEditor({
     });
   };
 
-  /** One `POST` or `PUT` with `version`; the outcome goes to the form, the conflict to MC-10. */
+  /** One `POST` or `PUT` with `version`; the outcome goes to the form, the conflict to the banner. */
   async function send(
     definition: EditorDefinition,
     version: number | null,
@@ -264,7 +261,7 @@ export function RecordEditor({
         if (!system)
           toast.success(tLibrary('editor.created', { kind: record.kind }));
         followUp(() => {
-          // The new page's editor takes what it shows: "Saved", or MC-18's notice of a company record.
+          // The new page's editor takes what it shows: "Saved", or the notice of a company record.
           createdHandoff.put(nextPage);
           // The form is saved: nothing is held, and the new address takes the leave guard's spare entry at once.
           leaveGuard.release(SCREEN_EDIT);
@@ -395,8 +392,7 @@ export function RecordEditor({
           kind: values.kind,
         })
       : builtinName(record, locale);
-  // The panel offers no "Use in chat" and no owner's launch hint (record-editor.md, the system variant); a plugin's
-  // record leads back to its plugin instead.
+  // The panel offers no "Use in chat" and no owner's launch hint; a plugin's record leads back to its plugin instead.
   const usable =
     !system && plugin === null && record !== null && canUseInChat(record);
   const conflictText =
@@ -446,26 +442,26 @@ export function RecordEditor({
         noValidate
         onSubmit={submit}
         onKeyDown={onKeyDown}
-        // The panel's compact density: 16 px between sections (foundations, Spacing & Density).
+        // The panel's compact density: 16 px between sections.
         className={cn('flex flex-col', system ? 'gap-4' : 'gap-5')}
       >
         {record !== null && (
           <div className="flex flex-col gap-1">
             <RecordLabel variant="under" summary={record} showSource={false} />
             {plugin !== null && (
-              // MC-23 in place of the launch hint.
+              // The plugin line in place of the launch hint.
               <p className="text-muted-foreground text-body">
                 {tLibrary('editor.pluginHint', { plugin: plugin.name })}
               </p>
             )}
             {usable && record.kind !== 'skill' && (
-              // MC-6 under the header of one's own saved record; a skill has its own hint below.
+              // The launch hint under the header of one's own saved record; a skill has its own hint below.
               <p className="text-muted-foreground text-body">
                 {tLibrary('editor.launchHint', { kind: record.kind })}
               </p>
             )}
             {!system && plugin === null && record.kind === 'skill' && (
-              // how the saved skill reaches the agents, by its saved auto-invocation.
+              // How the saved skill reaches the agents, by its saved auto-invocation.
               <p className="text-muted-foreground text-body">
                 {tLibrary(
                   record.offerInChat
@@ -486,7 +482,7 @@ export function RecordEditor({
           </div>
         )}
         {newSystem && (
-          // who sees a new system record and who changes it.
+          // Who sees a new system record and who changes it.
           <FormNote>{tLibrary('editor.systemNewHint')}</FormNote>
         )}
         {/* A disabled fieldset disables every native field inside while the save runs. */}
@@ -549,7 +545,7 @@ export function RecordEditor({
                   }
             }
             onDiscard={discard}
-            // a new system record leaves back to the tab "System".
+            // A new system record leaves back to the tab "System".
             onCancel={
               newSystem ? () => leave(adminLibraryTabPath('system')) : undefined
             }

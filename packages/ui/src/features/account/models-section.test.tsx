@@ -36,7 +36,7 @@ const cellsOf = (row: HTMLElement): string[] =>
     .map((cell) => cell.textContent ?? '');
 
 describe('«Models and spending»', () => {
-  // remaining never below zero, «no limit» without a quota, the exhausted label.
+  // Remaining never below zero, «no limit» without a quota, the exhausted label.
   it('shows a row per allowed model with spend, quota and remaining, «no limit» without a quota and «Quota used up» with remaining $0.00', async () => {
     serveModels({
       month: '2026-11',
@@ -108,7 +108,7 @@ describe('«Models and spending»', () => {
     ]);
   });
 
-  it('shows MC-9 when the list is empty', async () => {
+  it('shows the empty state when the list is empty', async () => {
     serveModels({ month: '2026-11', models: [], startModel: null });
     renderSection();
 

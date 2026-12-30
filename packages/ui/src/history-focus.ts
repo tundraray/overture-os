@@ -17,7 +17,8 @@ const isRowOf = (threadId: string) => (row: HTMLElement) =>
   row.getAttribute(THREAD_ROW_ATTRIBUTE) === threadId;
 
 /**
- * before it, skipping the removed rows, else SB-03. Read before the rows leave the list.
+ * Where focus goes when rows are removed: the nearest row before them, skipping the removed rows, else "New chat". Read
+ * before the rows leave the list.
  */
 export function focusTargetAfterRemoval(
   root: HTMLElement,
@@ -66,7 +67,7 @@ export function focusTargetAmong(
   );
 }
 
-/** The SB-07 «⋯» of a row: DLG-01 returns focus there when cancelled. */
+/** The «⋯» of a row: the delete dialog returns focus there when cancelled. */
 export function actionsButtonOf(
   root: HTMLElement,
   threadId: string,

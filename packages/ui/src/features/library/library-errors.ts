@@ -276,8 +276,8 @@ export type RefusalText = {
 };
 
 /**
- * The text and action of a refused library call. `null` — not the library's refusal,
- * or one without a UXRD text: the block shows the platform's general refusal text.
+ * The text and action of a refused library call. `null` — not the library's refusal, or one without a text of its own:
+ * the block shows the platform's general refusal text.
  */
 export function describeRefusal(
   t: ErrorsTranslator,

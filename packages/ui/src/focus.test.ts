@@ -24,7 +24,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('lib/focus — pointer rule (UXRD 7.4)', () => {
+describe('lib/focus — pointer rule', () => {
   it.each([
     { pointer: 'fine', fine: true, target: 'composer' },
     { pointer: 'coarse', fine: false, target: 'page-title' },

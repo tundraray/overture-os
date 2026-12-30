@@ -105,10 +105,7 @@ const partLine = (
     ? servers.join(', ')
     : t('subagentLine', { subagent, text: servers.join(', ') });
 
-/**
- * The notice of MC-4: the copy's name, then the dropped systems in the wording of MC-13 and both
- * models of every replacement.
- */
+/** The notice of a finished copy: the copy's name, then the dropped systems and both models of every replacement. */
 function copiedNotice(
   t: LibraryTranslator,
   result: CopyResult,
@@ -156,9 +153,9 @@ type CopyRecord = {
   copy: (record: CopySource) => void;
   /** A copy or its preparation is running: the trigger shows `LoaderCircle` and is unavailable. */
   pending: boolean;
-  /** MC-4 "Couldn't copy: {reason}" of the last direct copy, `null` — none; the dialog shows its own. */
+  /** "Couldn't copy: {reason}" of the last direct copy, `null` — none; the dialog shows its own. */
   error: ReactNode;
-  /** The dialog of LB-03; the caller renders it. */
+  /** The copy dialog; the caller renders it. */
   dialog: ReactNode;
 };
 

@@ -21,7 +21,7 @@ function renderHeaderView({ title, workspaceOpen = false }: ViewOptions) {
   );
 }
 
-describe('ChatHeaderView — HD-03 title by HeaderTitle', () => {
+describe('ChatHeaderView — title by HeaderTitle', () => {
   it('loading: the h1 is busy with a skeleton and does not show «New chat» yet', () => {
     renderHeaderView({ title: { kind: 'loading' } });
 

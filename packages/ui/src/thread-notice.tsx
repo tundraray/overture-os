@@ -44,24 +44,24 @@ export type ThreadNoticeProps =
       onRetry?: () => void;
       onNewChat: () => void;
     }
-  /** a panel address opened without the administrator right. */
+  /** A panel address opened without the administrator right. */
   | { variant: 'no-access' }
-  /** a panel record that does not exist; "Back to list" opens its section's list. */
+  /** A panel record that does not exist; "Back to list" opens its section's list. */
   | { variant: 'record-not-found'; section: AdminSection }
   /**
-   * a library record page the API answered 404. One screen for a foreign personal, closed,
-   * deleted and missing record, naming nothing of the record.
+   * A library record page the API answered 404. One screen for a foreign personal, closed, deleted and missing record,
+   * naming nothing of the record.
    */
   | { variant: 'library-not-found' }
-  /** RV-01, the error: a library record page could not be read. */
+  /** The error: a library record page could not be read. */
   | { variant: 'library-load-error'; onRetry: () => void }
-  /** a foreign, deleted or missing schedule. */
+  /** A foreign, deleted or missing schedule. */
   | { variant: 'schedule-not-found' }
-  /** schedules SH-05 «Error»: the schedule page could not be read. */
+  /** The schedule page could not be read. */
   | { variant: 'schedule-load-error'; onRetry: () => void }
-  /** a foreign, deleted or missing task. */
+  /** A foreign, deleted or missing task. */
   | { variant: 'task-not-found' }
-  /** task-tracker TT-08 «Error»: the task could not be read. */
+  /** The task could not be read. */
   | { variant: 'task-load-error'; onRetry: () => void }
   /** A project's page for a closed or missing project: one screen for both, naming nothing of it. */
   | { variant: 'project-not-found'; typedIn: SeedTarget }
@@ -97,11 +97,9 @@ const COPY = {
 } as const satisfies Record<ThreadNoticeProps['variant'], string>;
 
 /**
- * TH-06 / TH-07 replace the feed: the same screen for a foreign, missing or deleted thread, with focus on its h1.
- * The panel shows the same screen with MC-19 and MC-34,
- * a library record page with MC-6 (RV-02 and its load error), a schedule page with schedules MC-13 and MC-8, a
- * tracker task with task-tracker MC-14 and MC-6.
- * `deleted` (E-8, TH-07 «Deleted while open») is the inline notice the feed shows in place of the TH-08 block.
+ * The missing or deleted chat screen replaces the feed: the same screen for a foreign, missing or deleted thread, with
+ * focus on its h1. The panel, a library record page, a schedule page and a tracker task show the same screen with their
+ * own texts. `deleted` is the inline notice the feed shows in place of the failed reply block.
  */
 export function ThreadNotice(props: ThreadNoticeProps) {
   const t = useTranslations('shell');
@@ -254,9 +252,12 @@ export function CopyTyped({ target }: { target: SeedTarget }) {
 
 type NoticeScreenProps = {
   variant: ScreenVariant;
-  /** 24 px above the heading (the panel's AD-02). */
+  /** 24 px above the heading (the panel's screens). */
   Icon?: LucideIcon;
-  /** The tab title, where the screen owns the tab (RV-02 "Not found — Overture OS"); others leave it to the shell. */
+  /**
+   * The tab title, where the screen owns the tab (a library record's "Not found — Overture OS"); others leave it to the
+   * shell.
+   */
   tab?: string;
   children: ReactNode;
 };
@@ -303,9 +304,9 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
 }
 
 /**
- * E-8: h2 (the header keeps the page h1), the reason in an alert announced once, "New chat" described by it.
- * The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New chat"
- * (UXRD 7.4).
+ * The deleted notice: h2 (the header keeps the page h1), the reason in an alert announced once, "New chat" described by
+ * it. The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New
+ * chat".
  */
 function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
   const headingId = useId();
@@ -343,7 +344,7 @@ function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
   );
 }
 
-/** Slot `ThreadComponents.DeletedNotice`: the E-8 notice wired to the shell's "New chat". */
+/** Slot `ThreadComponents.DeletedNotice`: the deleted-chat notice wired to the shell's "New chat". */
 export function DeletedNotice() {
   const { newChat } = useShellActions();
   return <ThreadNotice variant="deleted" onNewChat={newChat} />;

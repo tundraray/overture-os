@@ -37,13 +37,13 @@ const LEVEL_HINT = {
   off: null,
 } as const satisfies Record<NotificationLevel, string | null>;
 
-/** The steps of AP-03 after the first one, which carries the browser's Share icon. */
+/** The install steps after the first one, which carries the browser's Share icon. */
 const APPLE_STEPS = ['addToHome', 'open'] as const;
 
 /** The app shows the test itself, or the server pushes it to the browser. */
 type TestResult = 'sentToWindows' | 'sendFailed' | PushOutcome;
 
-/** Under 640 px the section's buttons take the column's width (Responsive Behavior). */
+/** Under 640 px the section's buttons take the column's width. */
 const SECTION_BUTTON = 'max-sm:w-full';
 
 /**
@@ -76,7 +76,7 @@ export function NotificationsSection({
   const lineText = useDeviceLineText();
   const [sending, setSending] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
-  // UXRD Accessibility: a change of the device line is announced only after the user's own action.
+  // A change of the device line is announced only after the user's own action.
   const [announce, setAnnounce] = useState(false);
   const levelRef = useRef<HTMLDivElement>(null);
   const testRef = useRef<HTMLButtonElement>(null);
@@ -106,8 +106,8 @@ export function NotificationsSection({
   async function enable(): Promise<void> {
     setAnnounce(true);
     await askBrowser();
-    // The button is gone after the answer. A grant connects the device and focus waits on the test button
-    // (Accessibility); any other answer moves it to the level group.
+    // The button is gone after the answer. A grant connects the device and focus waits on the test button; any other
+    // answer moves it to the level group.
     const answered = notifications.getState();
     if (answered.permission === 'granted') {
       followConnect.current = answered.pushSupported;
@@ -257,7 +257,7 @@ export function NotificationsSection({
 }
 
 /**
- * in a browser tab on iPhone or iPad push reaches only the installed app, so the section says how to install
+ * In a browser tab on iPhone or iPad push reaches only the installed app, so the section says how to install
  * it. It cannot be hidden; the Share icon is hidden from screen readers, the word next to it names it.
  */
 function AppleHint() {

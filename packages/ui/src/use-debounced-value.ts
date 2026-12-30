@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-/** design-admin.md, Runtime settings: the user search reads 300 ms after the last keystroke. */
+/** The user search reads 300 ms after the last keystroke. */
 export const USER_SEARCH_DELAY_MS = 300;
 
 /** `value` once it has stayed unchanged for `delayMs`; every change restarts the wait. */

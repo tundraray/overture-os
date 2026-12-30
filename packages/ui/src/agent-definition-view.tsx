@@ -139,7 +139,7 @@ export function definitionMarks(
   };
 }
 
-/** "changed" or "new": a word in the source badge, not a colour (definition-view.md, Accessibility). */
+/** "changed" or "new": a word in the source badge, not a colour. */
 function ChangeBadge({ change }: { change: SubagentMark['change'] }) {
   const t = useTranslations('agents.recordCard');
   return <StateBadge variant="source">{t(change)}</StateBadge>;
@@ -164,8 +164,8 @@ type RowProps = {
 };
 
 /**
- * label — value: the label left in a 140 px column from 560 px of width, above the value below it;
- * `stacked` — always above (variant "Diagram").
+ * label — value: the label left in a 140 px column from 560 px of width, above the value below it; `stacked` — always
+ * above (the diagram variant).
  */
 export function DefinitionRow({
   label,
@@ -333,7 +333,7 @@ function StartableAgents({
   );
 }
 
-/** "Sentry · Jira ⊖ not available to you", "no systems" or "all systems" (definition-view.md, part 4). */
+/** "Sentry · Jira ⊖ not available to you", "no systems" or "all systems". */
 function Servers({
   servers,
   missing,
@@ -364,8 +364,8 @@ function Servers({
 }
 
 /**
- * "Capabilities" (definition-view.md, part 13; deep-agents UXRD MC-27): the record's switched-on capabilities in words
- * through « · », "none" when none is on. List delegation is a deep agent's only, so others pass no `listDelegation`.
+ * "Capabilities": the record's switched-on capabilities in words through « · », "none" when none is on. List delegation
+ * is a deep agent's only, so others pass no `listDelegation`.
  */
 function CapabilitiesRow({
   listDelegation = false,
@@ -612,9 +612,9 @@ function SubagentItem({
 }
 
 /**
- * Variant "Diagram" (definition-view.md, parts 1, 4, 7, 8, 14): the description without a label, the servers and,
- * for a deep agent, the team with each subagent's servers under it; labels above values, nothing truncated. No
- * instructions, models or details: those are on the record's card the panel links to.
+ * The diagram variant: the description without a label, the servers and, for a deep agent, the team with each
+ * subagent's servers under it; labels above values, nothing truncated. No instructions, models or details: those are on
+ * the record's card the panel links to.
  */
 function SchemaRows({
   definition,

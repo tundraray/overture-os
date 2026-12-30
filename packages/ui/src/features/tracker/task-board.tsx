@@ -50,10 +50,10 @@ import {
 } from './use-board-drag';
 
 /**
- * The columns' row (tracker-board.md, UXRD Responsive Behavior): columns share the width and are never narrower
- * than 200 px, the area scrolls sideways when six do not fit; below 640 px a column is the area's width minus 48 px
- * and the scroll stops at a column's start. The row fills the page's height, and each column with it, so a release
- * below a short column's last card still lands in that column.
+ * The columns' row: columns share the width and are never narrower than 200 px, the area scrolls sideways when six do
+ * not fit; below 640 px a column is the area's width minus 48 px and the scroll stops at a column's start. The row
+ * fills the page's height, and each column with it, so a release below a short column's last card still lands in that
+ * column.
  */
 const COLUMNS =
   'grid flex-1 grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-3 overflow-x-auto pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[calc(100%-3rem)]';
@@ -61,7 +61,7 @@ const COLUMNS =
 const COLUMN =
   'flex min-h-30 snap-start flex-col rounded-lg bg-surface-recessed p-2';
 
-/** The part of a card that holds focus, found again after the card moved to another column (DD §Risks). */
+/** The part of a card that holds focus, found again after the card moved to another column. */
 type CardPart = 'link' | 'status';
 
 type FocusedCard = { taskId: string; part: CardPart };
@@ -73,11 +73,10 @@ type Pending = PendingMove & {
 };
 
 /**
- * TX-05 «Задачи» as a board (tracker-board.md): six columns of the list's answer by status. Picking a status on a
- * card moves it: the card stands in its new column at once, MC-10 is announced, the status is saved and the list
- * read again. The pending status lasts until that answer, so a refusal brings the card back, or takes it
- * away when the task is gone. Focus on a card follows it into its new column, after the user's move or an
- * agent's report (DD §Risks).
+ * «Задачи» as a board: six columns of the list's answer by status. Picking a status on a card moves it: the card stands
+ * in its new column at once, the move is announced, the status is saved and the list read again. The pending status
+ * lasts until that answer, so a refusal brings the card back, or takes it away when the task is gone. Focus on a card
+ * follows it into its new column, after the user's move or an agent's report.
  */
 export function TaskBoard({
   tasks,
@@ -236,8 +235,8 @@ export function TaskBoard({
 }
 
 /**
- * tracker-board.md «Тащат карточку»: the copy of the dragged card that follows the pointer, with a shadow, at the
- * place on the card the pointer took it by. The drag moves it without a render; under reduced motion there is none.
+ * The copy of the dragged card that follows the pointer, with a shadow, at the place on the card the pointer took it
+ * by. The drag moves it without a render; under reduced motion there is none.
  */
 function CardCopy({
   drag,
@@ -266,7 +265,7 @@ function CardCopy({
   );
 }
 
-/** A column: the `h2` "{status} · {N}" and its cards' list, or "No tasks" (tracker-board.md, Anatomy 1). */
+/** A column: the `h2` "{status} · {N}" and its cards' list, or "No tasks". */
 function BoardColumnView({
   status,
   count,
@@ -275,7 +274,7 @@ function BoardColumnView({
 }: {
   status: TrackerTaskStatus;
   count: number;
-  /** A card dragged over the column would move here (tracker-board.md, «Приёмник»). */
+  /** A card dragged over the column would move here. */
   over: boolean;
   children: ReactNode;
 }) {
@@ -317,9 +316,9 @@ function BoardColumnView({
 }
 
 /**
- * TX-06, tracker-board.md Anatomy 2–8: the parent of a subtask, the status button, the title link, labels, fields and
- * the conversations' state. A press anywhere on the card but its status button opens the task through its link; the
- * visible parts are decorative, the link's name says them.
+ * The parent of a subtask, the status button, the title link, labels, fields and the conversations' state. A press
+ * anywhere on the card but its status button opens the task through its link; the visible parts are decorative, the
+ * link's name says them.
  */
 function BoardCard({
   task,
@@ -333,7 +332,7 @@ function BoardCard({
   /** The status on screen: a moved card's pending one. */
   status: TrackerTaskStatus;
   saving: boolean;
-  /** The card is being dragged: it fades to 50 % (tracker-board.md, «Тащат карточку»). */
+  /** The card is being dragged: it fades to 50 %. */
   dragged: boolean;
   today: string;
   onMove: (status: TrackerTaskStatus) => void;
@@ -436,7 +435,7 @@ function BoardCard({
 
 const SKELETON_CARD_HEIGHTS = ['h-16', 'h-24', 'h-12'];
 
-/** tracker-board.md «Loading»: six columns, each a heading skeleton and three card skeletons of different heights. */
+/** Loading: six columns, each a heading skeleton and three card skeletons of different heights. */
 export function BoardSkeleton() {
   return (
     <div aria-busy className={COLUMNS}>

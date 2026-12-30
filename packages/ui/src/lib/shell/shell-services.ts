@@ -79,7 +79,7 @@ export type ShellServices = {
   feeds: ThreadFeeds;
   /** The signed-in user, read once per shell mount by the user block. */
   currentUser: CurrentUserStore;
-  /** Browser notification permission and the offer LF-03. */
+  /** Browser notification permission and the notifications offer. */
   notifications: NotificationsStore;
   /** Decisions waiting for the user; created on first read, followed by `AttentionIcon`. */
   readonly awaitingCount: AwaitingCountStore;
@@ -111,7 +111,7 @@ export type ShellServices = {
   createdHandoff: Handoff;
   /** The user's MCP connections: the user menu's count, "My access" and the feed's connect calls read them. */
   mcpConnections: McpConnectionsStore;
-  /** the month's spend, read once per shell. */
+  /** The month's spend, read once per shell. */
   spend: SpendStore;
   /** The user's models for the quota lines of a feed, one read shared while in flight. */
   feedModels: () => Promise<MyModels>;

@@ -15,9 +15,9 @@ import { ARCHIVE_NOTICE_MS } from '../../../selection-bar';
 export type ArchivedRow = { id: string; remoteId: string | undefined };
 
 /**
- * "Archive" from the row's menu and the palette: the row's `custom` gets `archivedAt`, the
- * library hides the row at once and the list adapter sends the archive. Resolves false when the server refused: the
- * library shows the row again and the adapter has reported MC-5.
+ * "Archive" from the row's menu and the palette: the row's `custom` gets `archivedAt`, the library hides the row at
+ * once and the list adapter sends the archive. Resolves false when the server refused: the library shows the row again
+ * and the adapter has reported it.
  */
 export function useArchiveThread(): (row: ArchivedRow) => Promise<boolean> {
   const logger = useLogger();
@@ -53,7 +53,7 @@ export function useArchiveThread(): (row: ArchivedRow) => Promise<boolean> {
   );
 }
 
-/** The notice MC-5 «archived» with "Restore", held for HO-05's time. */
+/** The «archived» notice with "Restore", held for the same time as the selection's. */
 export function useArchivedNotice(): (
   title: string | undefined,
   onRestore: () => void,

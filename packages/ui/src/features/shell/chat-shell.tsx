@@ -84,9 +84,9 @@ type ChatShellProps = {
 };
 
 /**
- * on the full height of the dynamic viewport, from 768 px the frame SH-02 — the rail, the sidebar card and the
- * content card with the header in the chrome row above it; below 768 px the main area over the shelf. It stands
- * inside the app's `AppPlatformContext` and `SidebarProvider`.
+ * On the full height of the dynamic viewport, from 768 px the frame — the rail, the sidebar card and the content card
+ * with the header in the chrome row above it; below 768 px the main area over the shelf. It stands inside the app's
+ * `AppPlatformContext` and `SidebarProvider`.
  */
 export function ChatShell({
   services,
@@ -124,12 +124,11 @@ export function ChatShell({
 }
 
 /**
- * The main area: the chat panel and the panel of tabs — beside the feed while
- * open from 1024 px, the right shelf below it. Only the user's actions open the panel (feed-widgets Invariant 1);
- * off a conversation's route it is not shown, and its state in the conversation does not change. The open panel's
- * width narrows the sidebar first (D-18); where even a 240 px
- * sidebar leaves no room for the panel at its minimum, the sidebar folds for the time the panel stays open, without
- * touching the saved cookies (Invariant 1).
+ * The main area: the chat panel and the panel of tabs — beside the feed while open from 1024 px, the right shelf below
+ * it. Only the user's actions open the panel; off a conversation's route it is not shown, and its state in the
+ * conversation does not change. The open panel's width narrows the sidebar first; where even a 240 px sidebar leaves no
+ * room for the panel at its minimum, the sidebar folds for the time the panel stays open, without touching the saved
+ * cookies.
  */
 function ShellMain({
   tabs,
@@ -403,9 +402,9 @@ function GlobalShortcuts() {
 }
 
 /**
- * a conversation opened by a message address reads `m` once and drops it from the
- * address, so a reload does not repeat it; a valid `seq` becomes the conversation feed's target. A `seq` the
- * conversation lacks opens it unmarked: the feed finds nothing to mark.
+ * A conversation opened by a message address reads `m` once and drops it from the address, so a reload does not repeat
+ * it; a valid `seq` becomes the conversation feed's target. A `seq` the conversation lacks opens it unmarked: the feed
+ * finds nothing to mark.
  */
 function MessageLinkTarget() {
   const route = parseShellRoute(useAppPath());
@@ -478,7 +477,7 @@ function PageTop({ children }: { children: ReactNode }) {
 }
 
 /**
- * a 32 px strip under the header while the stream is `lost`. It appears and leaves without
+ * A 32 px strip under the header while the stream is `lost`. It appears and leaves without
  * animation and announces nothing itself — `LiveStore` speaks through the `Announcer`.
  */
 function ConnectionBar({ live }: { live: LiveStore }) {

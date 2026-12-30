@@ -17,8 +17,8 @@ import { useConversationName } from '../../lib/shell/use-assistant';
 import { LinkRow } from '../../link-row';
 
 /**
- * TT-08, tracker-conversations.md: the task's conversations, the latest delegation first, deleted ones as rows
- * without a link. `agents` — the agents of «+», for the icon of a delegation's agent.
+ * The task's conversations, the latest delegation first, deleted ones as rows without a link. `agents` — the agents of
+ * «+», for the icon of a delegation's agent.
  */
 export function TaskConversations({
   conversations,

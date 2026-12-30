@@ -76,8 +76,8 @@ async function readMcpAppCall(
 }
 
 /**
- * the widget of a call on the whole body of its tab (mcp-app-frame.md, «Во вкладке панели»), drawn by the same
- * renderer as in the feed, with the FW-03 states. Read once: a finished call does not change.
+ * The widget of a call on the whole body of its tab, drawn by the same renderer as in the feed, with the loading,
+ * missing and error states of a tab. Read once: a finished call does not change.
  */
 export function McpAppTab({
   app,

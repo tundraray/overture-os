@@ -66,7 +66,7 @@ export function ShellActionsProvider({
   const pathname = useAppPath();
   const aui = useAui();
   const initialPathname = useRef(pathname);
-  // "New chat" away from `/` focuses once the route has reached `/` (UXRD 7.4).
+  // "New chat" away from `/` focuses once the route has reached `/`.
   const focusOnRoot = useRef(false);
   const [dialog, setDialog] = useState<ShellDialog>(null);
   // Mounted with the shell, not in the sidebar: the drawer below 768 px is unmounted while closed.

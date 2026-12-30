@@ -85,9 +85,8 @@ import { RecordLabel } from './record-label';
 import { type AgentDefinition, type SkillDefinition } from './record-rules';
 
 /**
- * A failed check before sending. `oneLineName` is not in MC-8: the contract's name rule refuses control
- * characters, which MC-8 has no text for; `enterDescription` neither: the contract requires a description, and
- * MC-8 names only its length.
+ * A failed check before sending. `oneLineName`: the contract's name rule refuses control characters.
+ * `enterDescription`: the contract requires a description.
  */
 type Check =
   | 'enterName'
@@ -401,9 +400,9 @@ export type AgentFieldsProps = {
 };
 
 /**
- * The agent's fields of the record editor (record-editor.md, parts 4–8; UXRD ED-01): name, description
- * and instruction with counters by the contract's limits; the systems of the author's rights, a lost one
- * marked and kept; under "More" the model, the maximum of steps and the agents it may start.
+ * The agent's fields of the record editor: name, description and instruction with counters by the contract's limits;
+ * the systems of the author's rights, a lost one marked and kept; under "More" the model, the maximum of steps and the
+ * agents it may start.
  */
 export function AgentFields({
   mode,
@@ -529,9 +528,8 @@ export type SkillFieldsProps = {
 };
 
 /**
- * The skill's fields of the record editor (skill-record.md; plugins UXRD SE-02 – SE-05): name and
- * "When to use", the auto-invocation switch right under it, "Instructions", the parts and the scripts. Past a
- * limit the text is typed and refused on save.
+ * The skill's fields of the record editor: name and "When to use", the auto-invocation switch right under it,
+ * "Instructions", the parts and the scripts. Past a limit the text is typed and refused on save.
  */
 export function SkillFields({
   values,
@@ -590,7 +588,7 @@ export function SkillFields({
   );
 }
 
-/** SE-02 "Agents pick it up themselves": the switch is named by its label; the hint for its position describes it. */
+/** "Agents pick it up themselves": the switch is named by its label; the hint for its position describes it. */
 function OfferInChatField({
   id,
   checked,
@@ -623,9 +621,9 @@ function OfferInChatField({
 const BLANK_PART: SkillPart = { name: '', description: '', text: '' };
 
 /**
- * SE-04 "Parts · {n}": a bordered block per part with three fields and "Remove the part". "Add a part"
- * puts an empty block last and moves the focus to its name; "Remove the part" moves it to the previous block's name,
- * or to "Add a part" (focus in the skill editor). At the limit "Add a part" says why.
+ * "Parts · {n}": a bordered block per part with three fields and "Remove the part". "Add a part" puts an empty block
+ * last and moves the focus to its name; "Remove the part" moves it to the previous block's name, or to "Add a part"
+ * (focus in the skill editor). At the limit "Add a part" says why.
  */
 function PartsField({
   id,
@@ -786,7 +784,7 @@ type TextFieldProps = {
   onChange: (value: string) => void;
 };
 
-/** One text field with a counter (settings-form field; record-editor.md, parts 5 and 6). */
+/** One text field with a counter. */
 function TextField({
   id,
   label,
@@ -946,7 +944,7 @@ function ServersField({
               {server}
             </Label>
             {isLost && (
-              // The mark and its consequence are the checkbox's description (record-editor.md, Accessibility).
+              // The mark and its consequence are the checkbox's description.
               <span
                 id={noteId}
                 className="flex flex-wrap items-center gap-x-1.5"
@@ -1006,7 +1004,7 @@ function ModelBanner({
           kind: 'agent',
         });
   return (
-    // The banner is announced but takes no focus (record-editor.md, Accessibility).
+    // The banner is announced but takes no focus.
     <div role="alert">
       <FormWarning>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1172,7 +1170,7 @@ export type FieldCandidates = {
 };
 
 /**
- * one's own record chooses from the library list; a plugin's record from the plugin's records in their active
+ * One's own record chooses from the library list; a plugin's record from the plugin's records in their active
  * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
@@ -1214,7 +1212,7 @@ export function useFieldCandidates(
 
 type AgentsFieldProps = {
   id: string;
-  /** The kind of record the field chooses: "Can start" agents, or "Skills" (skill-picker.md). */
+  /** The kind of record the field chooses: "Can start" agents, or "Skills". */
   kind: 'agent' | 'skill';
   recordId: string | null;
   candidates: FieldCandidates;
@@ -1238,9 +1236,9 @@ const PICKER_TEXT = {
 } as const;
 
 /**
- * "Can start" or "Skills" (skill-picker.md): a search over the editor's candidates of the field's kind,
- * by name only, and the chosen ones as record label chips. A chosen record missing from the candidates is unavailable
- * to the author; it stays until removed.
+ * "Can start" or "Skills": a search over the editor's candidates of the field's kind, by name only, and the chosen ones
+ * as record label chips. A chosen record missing from the candidates is unavailable to the author; it stays until
+ * removed.
  */
 export function AgentsField({
   id,
@@ -1260,7 +1258,7 @@ export function AgentsField({
   const errorId = `${id}-error`;
   const hintId = kind === 'skill' ? `${id}-hint` : null;
   const text = PICKER_TEXT[kind];
-  // skill-picker.md: with five chosen the search is closed and says why; chips are still removed as usual.
+  // With five chosen the search is closed and says why; chips are still removed as usual.
   const full = kind === 'skill' && chosen.length >= RECORD_SKILLS_MAX;
   const fullId = full ? `${id}-full` : null;
 

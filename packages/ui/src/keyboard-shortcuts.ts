@@ -1,7 +1,4 @@
-/**
- * The global shortcuts of the shell (chat-shell UXRD 7.3); no
- * other combination is taken from the browser.
- */
+/** The global shortcuts of the shell; no other combination is taken from the browser. */
 export type Shortcut =
   | 'palette'
   | 'shortcuts'
@@ -65,7 +62,7 @@ const COMBINATIONS: Readonly<Record<Shortcut, Combination>> = {
   },
 };
 
-/** The rows of the "Keyboard shortcuts" window by group, in the order of HO-12. */
+/** The rows of the "Keyboard shortcuts" window by group, in display order. */
 export const SHORTCUT_GROUPS: readonly {
   group: 'everywhere' | 'conversation';
   shortcuts: readonly Shortcut[];
@@ -91,10 +88,10 @@ export const SHORTCUT_GROUPS: readonly {
 const MODAL_LAYER_SELECTOR =
   '[role="alertdialog"], [role="menu"], [role="dialog"][aria-modal="true"]';
 
-/** The mobile drawer SB-13 (`ui/sidebar.tsx`): Ctrl/⌘+B still closes it. */
+/** The mobile drawer (`ui/sidebar.tsx`): Ctrl/⌘+B still closes it. */
 const DRAWER_SELECTOR = '[data-slot="sidebar"][data-mobile="true"]';
 
-/** SB-08 and any other input that must keep every keystroke. */
+/** The rename field and any other input that must keep every keystroke. */
 const BLOCKED_AREA_SELECTOR = '[data-shortcuts-blocked]';
 
 const ALL_SHORTCUTS: readonly Shortcut[] = SHORTCUT_GROUPS.flatMap(
@@ -165,14 +162,14 @@ function userAgentDataPlatform(data: unknown): string | undefined {
   return typeof data.platform === 'string' ? data.platform : undefined;
 }
 
-/** macOS and iOS show ⌘ in shortcut hints. */
+/** MacOS and iOS show ⌘ in shortcut hints. */
 export function isApplePlatform(source: PlatformSource): boolean {
   const platform =
     userAgentDataPlatform(source.userAgentData) ?? source.platform;
   return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
-/** The keys of a shortcut as its plaques show them (shortcut-keys.md): ⌘ ⌥ ⇧ on macOS, words elsewhere. */
+/** The keys of a shortcut as its plaques show them: ⌘ ⌥ ⇧ on macOS, words elsewhere. */
 export function shortcutKeys(shortcut: Shortcut, apple: boolean): string[] {
   const { modifier, shift, key } = COMBINATIONS[shortcut];
   const keys = [

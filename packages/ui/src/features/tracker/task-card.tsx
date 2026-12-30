@@ -71,9 +71,9 @@ export function TaskCard({
 }
 
 /**
- * The tab frame of the task's body: the title row stands inside the tab with the status,
- * «Delegate», the actions and a link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 is
- * FW-03 «no longer exists». The body is a size container, so the task stacks in one column in a narrow panel.
+ * The tab frame of the task's body: the title row stands inside the tab with the status, «Delegate», the actions and a
+ * link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 reads «no longer exists». The body
+ * is a size container, so the task stacks in one column in a narrow panel.
  */
 export function TaskTab({
   taskId,

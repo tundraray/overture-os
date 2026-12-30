@@ -53,7 +53,7 @@ function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
 }
 
-/** the message's files over its bubble, addressed by the conversation the feed stands in. */
+/** The message's files over its bubble, addressed by the conversation the feed stands in. */
 const UserMessageFiles: FC<{ files: readonly FileSummary[] }> = ({ files }) => {
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (files.length === 0 || threadId === null) return null;
@@ -66,9 +66,9 @@ export const UserMessage: FC = () => {
   );
   const isTask = useAuiState((s) => feedKindOf(s) === 'task');
   const tools = useMessageTools();
-  // the chips of the records the message was sent with.
+  // The chips of the records the message was sent with.
   const records = chosenRecords(tools);
-  // the schedule that sent the message (`FeedMessageMeta.schedule`).
+  // The schedule that sent the message (`FeedMessageMeta.schedule`).
   const sentBy = useAuiState(
     (s): unknown => s.message.metadata.custom['schedule'],
   );
@@ -76,9 +76,9 @@ export const UserMessage: FC = () => {
   const fromAssistant = useAuiState(
     (s) => s.message.metadata.custom['fromAssistant'] === true,
   );
-  // a message for the trainer carries the action chip, without «✕».
+  // A message for the trainer carries the action chip, without «✕».
   const testRun = choosesTrainer(tools);
-  // a deep agent's task reads as its brief.
+  // A deep agent's task reads as its brief.
   const Brief = isTask ? TaskBrief : undefined;
   const t = useTranslations('chat');
   const sourceCaptionText = useSourceCaption();
@@ -92,7 +92,7 @@ export const UserMessage: FC = () => {
   const markProps = useMessageMarkProps();
   const files = useMessageFiles();
   const mentions = useMessageMentions();
-  // a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
+  // A message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
   const textShown = useAuiState(hasVisibleText);
   const bubbleShown = textShown || Brief !== undefined || files.length === 0;
   return (
@@ -121,12 +121,12 @@ export const UserMessage: FC = () => {
         {testRun && (
           <Chip icon={TEST_RUN_ICON} name={t('composer.testRun.name')} />
         )}
-        {/* the message's pills over the bubble, before its tiles. */}
+        {/* The message's pills over the bubble, before its tiles. */}
         <MessagePills mentions={mentions} />
         <UserMessageFiles files={files} />
 
-        {/* The bubble (foundations, Conversation) on the right, at most 70 % of the column: Reading, 10 / 16 px padding, so one line
-          is 46 px — its 1 px seam is an inset ring and adds no height; TH-10: its actions under it at its right edge. */}
+        {/* The bubble on the right, at most 70 % of the column: Reading, 10 / 16 px padding, so one line is 46 px —
+            its 1 px seam is an inset ring and adds no height; its actions under it at its right edge. */}
         <UserMessageBody>
           <UserMessageContent actions={<UserActionBar />}>
             {bubbleShown && (
@@ -161,7 +161,7 @@ const UserActionBar: FC = () => {
   );
   const visibility = useActionBarVisibility();
   return (
-    // hidden while the feed's own agent works, as the reply's.
+    // Hidden while the feed's own agent works, as the reply's.
     <ActionBarPrimitive.Root hideWhenRunning asChild>
       <MessageActions className={visibility}>
         {UserActions !== undefined && <UserActions />}

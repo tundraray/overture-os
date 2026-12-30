@@ -57,8 +57,8 @@ import { useRecordAction } from './record-action';
 import { shownInLibrary } from './record-rules';
 
 /**
- * The plugin's dialogs: "New plugin" and "Add to plugin",
- * both forms of settings-form in a dialog that takes the whole screen below 768 px.
+ * The plugin's dialogs: "New plugin" and "Add to plugin", both forms in a dialog that takes the whole screen below 768
+ * px.
  */
 
 /** "New plugin" and "Add to plugin" show only to whom the session gives the right. */
@@ -119,7 +119,7 @@ type TextInputProps = {
   multiline?: boolean;
 };
 
-/** A text field of settings-form at comfortable density: label, input, hint and the field's error. */
+/** A text field at comfortable density: label, input, hint and the field's error. */
 export function TextInput({
   label,
   value,
@@ -202,8 +202,8 @@ function CancelButton({ pending }: { pending: boolean }) {
 type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
 /**
- * NP-01 "New plugin": "Name" and "Description", one `POST /api/library` of kind `plugin`, then the new plugin's page
- * with its first, empty version. A taken name is the field's error MC-26.
+ * "New plugin": "Name" and "Description", one `POST /api/library` of kind `plugin`, then the new plugin's page with its
+ * first, empty version. A taken name is the field's error.
  */
 export function NewPluginDialog({ open, onOpenChange }: DialogProps) {
   const t = useTranslations('library');
@@ -341,9 +341,9 @@ export type AddToPluginDialogProps = DialogProps &
   );
 
 /**
- * AP-01 "Add to plugin": one search field and a copy into the plugin (`POST …/copy` with `pluginId`). Built-in
- * records and other plugins' records are not offered. A name the plugin already has is the field's error
- * From the record's menu the notice MC-25 names the lost links and opens the plugin.
+ * "Add to plugin": one search field and a copy into the plugin (`POST …/copy` with `pluginId`). Built-in records and
+ * other plugins' records are not offered. A name the plugin already has is the field's error. From the record's menu
+ * the notice names the lost links and opens the plugin.
  */
 export function AddToPluginDialog(props: AddToPluginDialogProps) {
   const t = useTranslations('library');
@@ -529,7 +529,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
   );
 }
 
-/** A choice of AP-01: the kind's icon and the shown name. */
+/** A choice of "Add to plugin": the kind's icon and the shown name. */
 function ChoiceItem({ row, locale }: { row: RecordSummary; locale: Language }) {
   const Icon = RECORD_KIND_ICON[row.kind];
   return (

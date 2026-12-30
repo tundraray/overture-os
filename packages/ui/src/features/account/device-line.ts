@@ -19,9 +19,8 @@ export type BrowserTraits = {
 };
 
 /**
- * The first line of the "Notifications" section: the iPhone and iPad hint, the
- * device's connection, a browser that shows notifications only in the tab, or the live-feed line of a
- * permission other than `granted`.
+ * The first line of the "Notifications" section: the iPhone and iPad hint, the device's connection, a browser that
+ * shows notifications only in the tab, or the line of a permission other than `granted`.
  */
 export type DeviceLine =
   | 'appleHint'
@@ -33,7 +32,7 @@ export type DeviceLine =
 
 /**
  * A browser tab on iPhone or iPad, where push reaches only the installed app. iPadOS presents itself as a Mac, so a
- * `Macintosh` with a touch screen is an iPad (DD §Risks).
+ * `Macintosh` with a touch screen is an iPad.
  */
 function isAppleTab({ userAgent, maxTouchPoints, standalone }: BrowserTraits) {
   if (standalone) return false;
@@ -41,7 +40,10 @@ function isAppleTab({ userAgent, maxTouchPoints, standalone }: BrowserTraits) {
   return userAgent.includes('Macintosh') && maxTouchPoints > 1;
 }
 
-/** The AP-01 table of the UXRD; an idle device with permission is about to connect, so it reads as connecting. */
+/**
+ * The line for the permission and the connection; an idle device with permission is about to connect, so it reads as
+ * connecting.
+ */
 export function deviceLine({
   permission,
   pushSupported,

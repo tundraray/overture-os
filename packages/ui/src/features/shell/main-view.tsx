@@ -73,8 +73,8 @@ const AssistantActions = () => (
 );
 
 /**
- * a conversation's own messages get "Edit", the star and "Branch from here", its answers
- * "Ask aside" and "Branch from here"; a sub-agent's chat none. The beside conversation's tab starts from the same set.
+ * A conversation's own messages get "Edit", the star and "Branch from here", its answers "Ask aside" and "Branch from
+ * here"; a sub-agent's chat none. The beside conversation's tab starts from the same set.
  */
 export const THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
@@ -91,7 +91,7 @@ const PROJECT_COMPONENTS: ThreadComponents = {
   ...THREAD_COMPONENTS,
   EmptyPage: ProjectOverview,
 };
-/** E-8: the open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
+/** The open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
 const DELETED_THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
   DeletedNotice,
@@ -99,9 +99,9 @@ const DELETED_THREAD_COMPONENTS: ThreadComponents = {
 
 /**
  * The main area by route: a conversation — the feed (its skeleton with a send-blocked composer while the URL thread
- * resolves; E-8 notice once deleted), or TH-06 / TH-07; `/chat/archive` — the archive;
- * `/notifications` — the notification centre; a project's page — a new chat under the project's lists;
- * any other path — the app's screen of the section.
+ * resolves; the deleted notice once deleted), or the missing or deleted chat screen; `/chat/archive` — the archive;
+ * `/notifications` — the notification centre; a project's page — a new chat under the project's lists; any other path —
+ * the app's screen of the section.
  */
 export function MainView() {
   const path = useAppPath();

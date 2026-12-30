@@ -34,10 +34,9 @@ import { libraryCallOf } from './tool-call-outcome';
 const LINK_CLASS = 'text-foreground underline underline-offset-2';
 
 /**
- * The refusal line of a library call: the MC-16 / MC-17 text with "Open" to the page of the record its name
- * starts, found in the library list, which also says whose it is. A refusal without a library text
- * (`model_not_connected`, `invalid_arguments`) and a call no record answers — a temporary agent — keep the
- * general line.
+ * The refusal line of a library call: the refusal's text with "Open" to the page of the record its name starts, found
+ * in the library list, which also says whose it is. A refusal without a library text (`model_not_connected`,
+ * `invalid_arguments`) and a call no record answers — a temporary agent — keep the general line.
  */
 export function LibraryRefusalLine({
   toolName,
@@ -86,7 +85,7 @@ export function LibraryRefusalLine({
 }
 
 /**
- * a record tool's block names its record — "Read “{name}”", "Create “{name}”" — by the name the feed
+ * A record tool's block names its record — "Read “{name}”", "Create “{name}”" — by the name the feed
  * knows, else by the live library list; a record known by neither reads by the catalogue's title.
  */
 export function useRecordToolTitle(
@@ -107,9 +106,8 @@ export function useRecordToolTitle(
 }
 
 /**
- * tool-call.md, «Запись библиотеки»: a record an approved card created or changed — "Use in chat" puts it as a chip
- * into
- * this conversation's field when the chat can start it, "Open" goes to its page.
+ * A record an approved card created or changed — "Use in chat" puts it as a chip into this conversation's field when
+ * the chat can start it, "Open" goes to its page.
  */
 export function SavedRecordActions({ record }: { record: ChipRecord }) {
   const tLibrary = useTranslations('library');

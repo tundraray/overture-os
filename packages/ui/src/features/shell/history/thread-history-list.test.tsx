@@ -212,7 +212,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('ThreadHistoryListView — SB-10 next page', () => {
+describe('ThreadHistoryListView — next page', () => {
   it(`Error: «Couldn't load more chats» in role="alert", «Retry» calls onLoadMore, loaded threads stay`, async () => {
     const user = userEvent.setup();
     const onLoadMore =

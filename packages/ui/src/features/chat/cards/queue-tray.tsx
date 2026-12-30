@@ -22,9 +22,9 @@ const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
 
 /**
- * Speaks MC-21 once per new message of the user, through the shell's only polite region. The count
- * (not the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent,
- * entries present at mount (a reload) and deliveries are not announced.
+ * Announces a queued message once per new message of the user, through the shell's only polite region. The count (not
+ * the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent, entries present
+ * at mount (a reload) and deliveries are not announced.
  */
 function useAnnounceNewEntries(entries: readonly TrayEntry[]): void {
   const { announcer } = useShellServices();
@@ -42,13 +42,13 @@ export type QueueTrayProps = {
   tray: Tray;
   /** "To the request": opens the earliest card of the waiting stack; null while the stack is empty. */
   onToRequest: (() => void) | null;
-  /** Below 768 px with a waiting stack the tray folds into its heading line (message-queue.md, «Свёрнут»). */
+  /** Below 768 px with a waiting stack the tray folds into its heading line. */
   folded: boolean;
 };
 
 /**
- * The queue tray above the composer (message-queue.md, UXRD CV-04): what was accepted and the
- * agent or the chat has not received yet. An empty tray renders nothing and takes no space.
+ * The queue tray above the composer: what was accepted and the agent or the chat has not received yet. An empty tray
+ * renders nothing and takes no space.
  */
 export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const { entries, blocked } = tray;

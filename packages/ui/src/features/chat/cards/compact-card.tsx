@@ -23,8 +23,8 @@ import { cn } from '../../../utils';
 import { useFileDownload } from '../open-file';
 
 /**
- * compact-card.md, States: the work is going on, the item is gone, the item is being read (a skeleton in place of the
- * line), the item did not read (the line is the error).
+ * The work is going on, the item is gone, the item is being read (a skeleton in place of the line), the item did not
+ * read (the line is the error).
  */
 export type CompactCardState =
   'default' | 'working' | 'gone' | 'loading' | 'failed';
@@ -46,7 +46,7 @@ type CardAction =
   | {
       /** «Открыть»: opens the item's tab; null — the card has no «Открыть» (in a branch). */
       onOpen: OpenCard;
-      /** A kind's own name of «Открыть» (schedule-card.md, Accessibility); MC-6 otherwise. */
+      /** A kind's own name of «Открыть»; the common one otherwise. */
       openLabel?: string;
       download?: never;
       opensInPanel?: never;
@@ -71,10 +71,9 @@ export type CompactCardProps = {
 } & CardAction;
 
 /**
- * The compact card (compact-card.md): the kind's icon, the item's name and one line about it, and
- * «Открыть», which opens the full view as a tab of the panel — or, for a file, «Скачать», which downloads it, as an
- * icon
- * before «Открыть» when the file opens. Two lines, one height whatever the state.
+ * The compact card: the kind's icon, the item's name and one line about it, and «Открыть», which opens the full view as
+ * a tab of the panel — or, for a file, «Скачать», which downloads it, as an icon before «Открыть» when the file opens.
+ * Two lines, one height whatever the state.
  */
 export function CompactCard({
   Icon,
@@ -116,8 +115,7 @@ export function CompactCard({
             {name}
           </span>
         ) : (
-          // A file's name is cut in the middle, so its extension shows (compact-card.md, «Файл»); the slot is the File
-          // element's.
+          // A file's name is cut in the middle, so its extension shows; the slot is the File element's.
           <FileNameSlot title={name} className="flex font-medium">
             <FileName name={name} />
           </FileNameSlot>

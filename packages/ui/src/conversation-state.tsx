@@ -13,8 +13,8 @@ const ICON_HINT_DELAY_MS = 500;
 const toneTransition = 'transition-colors duration-(--duration-fast)';
 
 /**
- * Conversation states of the thread list (agent-status.md); "New answer" is an 8 px dot, not an
- * icon. Nothing here spins: the list stays open for hours.
+ * Conversation states of the thread list; "New answer" is an 8 px dot, not an icon. Nothing here spins: the list stays
+ * open for hours.
  */
 const CONVERSATION_STATE_LOOK: Record<
   Exclude<ConversationState, 'new_answer'>,
@@ -40,8 +40,8 @@ function StateSign({ state }: { state: ConversationState }) {
 }
 
 /**
- * The assistant's state at the corner of its rail button (rail-button.md): the sign of the conversation's list row in
- * a ring of the frame tone. Decorative — the button's name says the state; it keeps its size under a finger.
+ * The assistant's state at the corner of its rail button: the sign of the conversation's list row in a ring of the
+ * frame tone. Decorative — the button's name says the state; it keeps its size under a finger.
  */
 export function ConversationStateMark({ state }: { state: ConversationState }) {
   return (
@@ -67,16 +67,16 @@ export function ConversationStateMark({ state }: { state: ConversationState }) {
 }
 
 /**
- * A conversation's state in the thread list row (agent-status.md): static, in the 16 px slot,
- * decorative — the row's link says the state in hidden text — with `label` as the delayed hover hint. A change
- * cross-fades in 150 ms; reduced motion swaps at once.
+ * A conversation's state in the thread list row: static, in the 16 px slot, decorative — the row's link says the state
+ * in hidden text — with `label` as the delayed hover hint. A change cross-fades in 150 ms; reduced motion swaps at
+ * once.
  */
 export function ConversationStateGlyph({
   state,
   label,
 }: {
   state: ConversationState;
-  /** The MC-10 label of the state. */
+  /** The label of the state. */
   label: string;
 }) {
   return (
@@ -101,9 +101,8 @@ export function ConversationStateGlyph({
 }
 
 /**
- * A conversation's state as an icon with its label beside it in the state's colour (agent-status.md):
- * a tracker task's row and its conversations. Decorative — the row says the
- * state in its own name.
+ * A conversation's state as an icon with its label beside it in the state's colour: a tracker task's row and its
+ * conversations. Decorative — the row says the state in its own name.
  */
 export function ConversationStateLabel({
   state,

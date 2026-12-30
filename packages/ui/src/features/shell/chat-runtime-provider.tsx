@@ -54,7 +54,7 @@ export function ChatRuntimeProvider({
     services.currentUser,
     ({ user }) => user !== null && user.assistant.threadId === threadId,
   );
-  // TH-03 starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
+  // Starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
   const config = useMemo(
     () =>
       AuiConfig({
@@ -94,10 +94,9 @@ export function ChatRuntimeProvider({
 }
 
 /**
- * The stream follows the screen: `thread:<id>` once `/chat/<id>` has its item
- * open, no target on any other screen. While the URL thread
- * is still opening the current stream stays, except on the first mount, which opens the stream at once.
- * `watch` closes the previous source before opening the next one (Invariant 1).
+ * The stream follows the screen: `thread:<id>` once `/chat/<id>` has its item open, no target on any other screen.
+ * While the URL thread is still opening the current stream stays, except on the first mount, which opens the stream at
+ * once. `watch` closes the previous source before opening the next one.
  */
 function useLiveWatch(live: LiveStore): void {
   const route = parseShellRoute(useAppPath());

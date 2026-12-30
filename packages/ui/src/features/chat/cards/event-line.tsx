@@ -61,8 +61,8 @@ const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
 };
 
 /**
- * A status change without a model reply: the event-line variant of `AgentStatus`. A failure reason
- * MC-14 does not name reads "Failed: platform error" with its code as the hint.
+ * A status change without a model reply: the event-line variant of `AgentStatus`. A failure reason without a text of
+ * its own reads "Failed: platform error" with its code as the hint.
  */
 export function EventLine({ data }: { data: EventPartData }) {
   const { event, reason, createdAt } = data;
@@ -158,9 +158,9 @@ function HookBlockedLine({ data }: { data: EventPartData }) {
 }
 
 /**
- * «Continue» under the user's own interruption or stop while that line ends the feed and the agent is
- * idle, on a page that takes messages. The press sends MC-4 the way a typed message goes, so a refusal stands under the
- * field as any send's does, and the button comes back.
+ * «Continue» under the user's own interruption or stop while that line ends the feed and the agent is idle, on a page
+ * that takes messages. The press sends the message the way a typed one goes, so a refusal stands under the field as any
+ * send's does, and the button comes back.
  */
 function ContinueButton() {
   const t = useTranslations('chat.continue');
@@ -195,7 +195,7 @@ function ContinueButton() {
 }
 
 const DIVIDER_CLASS = 'flex min-h-5 w-full items-center gap-3';
-// Below 640 px the text wraps to two lines, and the lines go (feed-divider.md, wrapping).
+// Below 640 px the text wraps to two lines, and the lines go.
 const DIVIDER_LINE = 'bg-border-seam h-px min-w-4 flex-1 max-sm:hidden';
 
 /**
@@ -317,9 +317,8 @@ export function QueuedLine() {
 }
 
 /**
- * the quota failure with the model of the failed call and the
- * month's amounts from the user's row of that model, read when the line is shown (one read for the lines of a feed
- * shown together).
+ * The quota failure with the model of the failed call and the month's amounts from the user's row of that model, read
+ * when the line is shown (one read for the lines of a feed shown together).
  */
 function QuotaFailure({ data }: { data: EventPartData }) {
   const { createdAt, model } = data;

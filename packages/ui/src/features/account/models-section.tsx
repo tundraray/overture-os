@@ -55,9 +55,8 @@ function useModelValues(): (row: MyModel) => ModelValues {
 }
 
 /**
- * MA-02 of UXRD Screen 3: a row per model allowed to the user with this month's spend, quota and
- * remaining, read when the page opens and when the connection is back.
- * A data table at comfortable density; below 768 px its two-line variant.
+ * A row per model allowed to the user with this month's spend, quota and remaining, read when the page opens and when
+ * the connection is back. A data table at comfortable density; below 768 px its two-line variant.
  */
 export function ModelsSection() {
   const headingId = useId();
@@ -136,8 +135,8 @@ function ExhaustedLabel() {
 }
 
 /**
- * the name with "not working" ("Off") when its provider does not work — the row
- * stays, its spend is real — and the provider as a Caption under it.
+ * The name with "not working" ("Off") when its provider does not work — the row stays, its spend is real — and the
+ * provider as a Caption under it.
  */
 function ModelName({ row }: { row: MyModel }) {
   const t = useTranslations('account.models');
@@ -219,7 +218,10 @@ function ModelsTable({
   );
 }
 
-/** data-table, two-line variant: no header; the name, under it the other cells through « · »; the column names stay for screen readers. */
+/**
+ * The two-line variant of the table: no header; the name, under it the other cells through « · »; the column names stay
+ * for screen readers.
+ */
 function ModelsTwoLines({ models }: { models: MyModel[] }) {
   const t = useTranslations('account.models');
   const valuesOf = useModelValues();

@@ -14,9 +14,9 @@ import { agentDescription } from './builtin-name';
 import { cn } from './utils';
 
 /**
- * the caption above a message or an answer. On a conversation the task is the first
- * message with no caption, a user's message never has one; a message the user did not write
- * names its source, and in a sub-agent's chat the answer that ended a turn is "Report".
+ * The caption above a message or an answer. On a conversation the task is the first message with no caption, a user's
+ * message never has one; a message the user did not write names its source, and in a sub-agent's chat the answer that
+ * ended a turn is "Report".
  */
 export function sourceCaption(
   t: ReturnType<typeof useTranslations<'chat'>>,
@@ -30,7 +30,7 @@ export function sourceCaption(
     case 'parent': {
       if (custom['fromConversation'] === true) return t('caption.fromChat');
       const sender = custom['senderDescription'];
-      // The feed knows the sender's description only for an agent's parent; MC-10 has no other wording.
+      // The feed knows the sender's description only for an agent's parent; there is no other wording.
       return typeof sender === 'string'
         ? t('caption.fromAgent', {
             sender: agentDescription(

@@ -30,7 +30,10 @@ export type MainViewState = {
   mainRemoteId: string | undefined;
 };
 
-/** Inputs of `resolveMainView` read from the route, the runtime and ShellStatus; shared by MainView and HD-03. */
+/**
+ * Inputs of `resolveMainView` read from the route, the runtime and ShellStatus; shared by MainView and the header
+ * title.
+ */
 export function useMainViewState(): MainViewState {
   const route = parseShellRoute(useAppPath());
   const routeThreadId = route.kind === 'chat' ? route.threadId : undefined;

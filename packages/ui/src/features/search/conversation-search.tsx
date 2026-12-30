@@ -35,7 +35,7 @@ import { useNow } from '../../use-now';
 
 const SEARCH_RESULT_SELECTOR = `[${SEARCH_RESULT_ATTRIBUTE}]`;
 
-/** Rows of the first-search skeleton (UXRD Screen 5, the first search running). */
+/** Rows of the first-search skeleton. */
 const SKELETON_ROWS = ['a', 'b', 'c'] as const;
 
 const resultLinksOf = (root: HTMLElement | null): HTMLElement[] =>
@@ -44,9 +44,9 @@ const resultLinksOf = (root: HTMLElement | null): HTMLElement[] =>
     : Array.from(root.querySelectorAll<HTMLElement>(SEARCH_RESULT_SELECTOR));
 
 /**
- * the search field above the conversation list and, while it holds a searchable text, the
- * matches in the list's place. State lives in the shell's search store, so the field, the matches and the
- * opened match outlive navigation and the mobile drawer.
+ * The search field above the conversation list and, while it holds a searchable text, the matches in the list's place.
+ * State lives in the shell's search store, so the field, the matches and the opened match outlive navigation and the
+ * mobile drawer.
  */
 export function ConversationSearch({ children }: { children: ReactNode }) {
   const store = useShellServices().search;
@@ -137,7 +137,7 @@ type SearchMatchesProps = {
   rootRef: RefObject<HTMLDivElement | null>;
 };
 
-/** What the `status` region reads (UXRD Accessibility, announcements). */
+/** What the `status` region reads. */
 function statusKey(
   state: Pick<SearchState, 'status' | 'matches' | 'loadingMore'>,
 ): 'searching' | 'found' | 'empty' | null {
@@ -146,7 +146,7 @@ function statusKey(
   return state.matches.length > 0 ? 'found' : 'empty';
 }
 
-/** SR-02 with the states of UXRD Screen 5: first-search skeleton, matches, nothing found, error, next page. */
+/** The matches with their states: first-search skeleton, matches, nothing found, error, next page. */
 function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
   const t = useTranslations('shell.search');
   const now = useNow();
@@ -161,8 +161,8 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
   const announced = statusKey(state);
   const logger = useLogger();
   const { isMobile, setOpenMobile } = useSidebar();
-  // A match in a message or a tool result: the feed focuses its target (search-result.md, opening).
-  // A title match opens its conversation as usual, like a conversation link (UXRD 7.4).
+  // A match in a message or a tool result: the feed focuses its target. A title match opens its conversation as usual,
+  // like a conversation link.
   const focusAfterOpen = (
     match: ConversationMatch,
     event: MouseEvent<HTMLElement>,
@@ -275,7 +275,7 @@ function SearchError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Three rows the height of a match: title, where, two snippet lines (search-result.md, Loading). */
+/** Three rows the height of a match: title, where, two snippet lines. */
 function MatchSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-2 px-4">

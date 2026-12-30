@@ -44,9 +44,9 @@ export function PageHeaderSlotProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * HD-03 on a panel or library route: an empty container the screen fills through `PageHeader`. It has no box
- * of its own (`contents`): the title and the actions are items of the shell header, so below 768 px the actions
- * take a line of their own under the title instead of pushing each other off the screen.
+ * The header slot of a panel or library route: an empty container the screen fills through `PageHeader`. It has no box
+ * of its own (`contents`): the title and the actions are items of the shell header, so below 768 px the actions take a
+ * line of their own under the title instead of pushing each other off the screen.
  */
 export function PageHeaderSlot() {
   const attach = useContext(PageHeaderSlotContext)?.attach;

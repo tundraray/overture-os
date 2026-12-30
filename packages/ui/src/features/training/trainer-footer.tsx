@@ -16,11 +16,9 @@ import { ModelPicker } from '../chat/thread/model-picker';
 import { useTrainingView } from './use-training-view';
 
 /**
- * The footer of a training's own conversation, by `training.closedReason` alone: the
- * composer while it is empty; "The trainer is working" with the model and "Stop"; the deleted agent. Focus that was in
- * the field or on "Stop" follows the footer: the field to "Stop", "Stop" to the field, either to the closing line's
- * text
- * (Accessibility).
+ * The footer of a training's own conversation, by `training.closedReason` alone: the composer while it is empty; "The
+ * trainer is working" with the model and "Stop"; the deleted agent. Focus that was in the field or on "Stop" follows
+ * the footer: the field to "Stop", "Stop" to the field, either to the closing line's text.
  */
 export function TrainerFooter({
   training,
@@ -75,7 +73,7 @@ export function TrainerFooter({
         {reason === 'working' ? (
           <>
             <p className="min-w-0">{t('training.working')}</p>
-            {/* UXRD Accessibility: Tab goes model → "Stop". */}
+            {/* Tab goes model → "Stop". */}
             <div className="ml-auto flex items-center gap-1">
               {target !== undefined && <ModelPicker target={target} />}
               <Button ref={stopRef} variant="outline" size="sm" onClick={stop}>

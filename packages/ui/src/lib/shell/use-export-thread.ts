@@ -12,8 +12,8 @@ import { useShellServices } from './shell-services';
 import { useConversationName } from './use-assistant';
 
 /**
- * the conversation's export file, saved by the browser under the name MC-10 — the menus and the palette. A
- * refusal shows MC-10: the limit of `EXPORT_TOO_LARGE`, the general text otherwise.
+ * The conversation's export file, saved by the browser under its export name — the menus and the palette. A refusal
+ * shows a notice: the limit of `EXPORT_TOO_LARGE`, the general text otherwise.
  */
 export function useExportThread(): (
   threadId: string,

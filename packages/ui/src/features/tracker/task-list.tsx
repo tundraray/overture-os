@@ -33,7 +33,7 @@ export type Filter = 'open' | TrackerTaskStatus;
 
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'];
 
-/** TT-03, tracker-list.md: the grouped variant for "Open", the one-status variant for a status, or the empty state. */
+/** The grouped variant for "Open", the one-status variant for a status, or the empty state. */
 export function TaskList({
   filter,
   tasks,
@@ -90,10 +90,10 @@ function TaskRows({
 }
 
 /**
- * One row (tracker-list.md): status, the parent of a subtask, title, labels, priority, due date, the done
- * subtasks, the conversations' state, the time of the last change; an empty field takes no place in the text and
- * keeps its slot in the columns. From 768 px of the list's width in columns, below in lines (the narrow variant).
- * The link's name tells them in hidden text in the order of MC-9; the visible parts are decorative.
+ * One row: status, the parent of a subtask, title, labels, priority, due date, the done subtasks, the conversations'
+ * state, the time of the last change; an empty field takes no place in the text and keeps its slot in the columns. From
+ * 768 px of the list's width in columns, below in lines (the narrow variant). The link's name tells them in hidden
+ * text; the visible parts are decorative.
  */
 function TaskRow({ task }: { task: TrackerTaskSummary }) {
   const t = useTranslations('tracker');
@@ -164,7 +164,7 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
   );
 }
 
-/** tracker-list.md «Empty»: the icon, the line, the hint and an action at the centre of the area. */
+/** Empty: the icon, the line, the hint and an action at the centre of the area. */
 export function EmptyList({
   title,
   hint,
@@ -189,7 +189,7 @@ export function EmptyList({
   );
 }
 
-/** tracker-list.md «Loading»: a heading skeleton and six rows of different widths. */
+/** Loading: a heading skeleton and six rows of different widths. */
 export function ListSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-2">
@@ -201,7 +201,7 @@ export function ListSkeleton() {
   );
 }
 
-/** the open statuses, what waits for the user first. */
+/** The open statuses, what waits for the user first. */
 const OPEN_GROUPS: readonly TrackerTaskStatus[] = [
   'needs_decision',
   'in_review',
@@ -215,8 +215,8 @@ type TaskGroup = {
 };
 
 /**
- * The open tasks by group: the groups in the order of UXRD KD-2, no empty group, and inside a
- * group the server's order — recently changed first.
+ * The open tasks by group: the groups in their fixed order, no empty group, and inside a group the server's order —
+ * recently changed first.
  */
 function groupOpenTasks(tasks: readonly TrackerTaskSummary[]): TaskGroup[] {
   return OPEN_GROUPS.map((status) => ({

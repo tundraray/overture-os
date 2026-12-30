@@ -13,14 +13,12 @@ import { APP_NAME, pageTitle } from '../../page-title';
 import { useDocumentTitle } from '../../use-document-title';
 
 /**
- * the browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS";
- * TH-06 → "Chat not found — Overture OS"; TH-07 → "Overture OS"; the open thread → "{Title} — Overture OS"
- * or "New chat — Overture OS";
- * the assistant's conversation → "{Its name} — Overture OS". `/account` →
- * "My access — Overture OS". `/notifications` → "Notifications — Overture OS". A panel, library or schedules address
- * is titled by its own screen
- * (`PageHeader`, `AdminGate`), which knows the record's name. While the URL thread is still
- * resolving the previous title stays. Renders nothing.
+ * The browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS"; a missing chat → "Chat
+ * not found — Overture OS"; a deleted one → "Overture OS"; the open thread → "{Title} — Overture OS" or "New chat —
+ * Overture OS"; the assistant's conversation → "{Its name} — Overture OS". `/account` → "My access — Overture OS".
+ * `/notifications` → "Notifications — Overture OS". A panel, library or schedules address is titled by its own screen
+ * (`PageHeader`, `AdminGate`), which knows the record's name. While the URL thread is still resolving the previous
+ * title stays. Renders nothing.
  */
 export function DocumentTitle() {
   const t = useTranslations('shell');

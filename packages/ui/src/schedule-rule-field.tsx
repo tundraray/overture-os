@@ -28,8 +28,8 @@ import { useResource } from './use-resource';
 import { cn } from './utils';
 
 /**
- * "When" and "Time zone" of the schedule dialog (schedule-rule.md): the kind of rule, its parameters, the
- * preview of the next run from the server and the time zone the rule runs in.
+ * "When" and "Time zone" of the schedule dialog: the kind of rule, its parameters, the preview of the next run from the
+ * server and the time zone the rule runs in.
  */
 
 type RuleKind = ScheduleRule['kind'];
@@ -47,12 +47,12 @@ export const DAYS = [
   [7, 'sun'],
 ] as const;
 
-/** The preview asks the server once typing has paused (schedule-rule.md, Accessibility). */
+/** The preview asks the server once typing has paused. */
 const PREVIEW_DELAY_MS = 400;
 
 /**
- * The values of every kind, so switching kinds keeps what was typed (schedule-rule.md, Variants). Times are
- * `HH:MM`, the date `YYYY-MM-DD`, the hours as typed.
+ * The values of every kind, so switching kinds keeps what was typed. Times are `HH:MM`, the date `YYYY-MM-DD`, the
+ * hours as typed.
  */
 export type RuleDraft = {
   kind: RuleKind;
@@ -62,10 +62,10 @@ export type RuleDraft = {
   every_hours: { hours: string };
 };
 
-/** Why the rule cannot be saved; the catalogue key of its MC-3 text. */
+/** Why the rule cannot be saved; the catalogue key of its error text. */
 export type RuleError = 'past' | 'noDays' | 'hours' | 'time';
 
-/** Defaults of schedule-rule.md: "On weekdays" Mon–Fri 09:00; "Once" tomorrow at this hour rounded up. */
+/** Defaults: "On weekdays" Mon–Fri 09:00; "Once" tomorrow at this hour rounded up. */
 export function defaultRuleDraft(now: Date): RuleDraft {
   return {
     kind: 'weekdays',
@@ -92,8 +92,7 @@ export function ruleDraftOf(rule: ScheduleRule, now: Date): RuleDraft {
 }
 
 /**
- * The rule the draft makes, or why it cannot be saved (schedule-rule.md, error). A `once` in the past is
- * the server's call: see `isPastRefusal`.
+ * The rule the draft makes, or why it cannot be saved. A `once` in the past is the server's call: see `isPastRefusal`.
  */
 export function checkRule(
   draft: RuleDraft,
@@ -375,8 +374,8 @@ export function ScheduleRuleField({
 const zoneLabel = (zone: string): string => `${zone} (UTC${utcOffset(zone)})`;
 
 /**
- * schedule-rule.md, part 5: a searchable list of the IANA zones, each with its offset now. A zone the list does not
- * know (`UTC`, an older name) is added, so the starting value shows and stays until another is chosen.
+ * A searchable list of the IANA zones, each with its offset now. A zone the list does not know (`UTC`, an older name)
+ * is added, so the starting value shows and stays until another is chosen.
  */
 function TimeZoneField({
   value,

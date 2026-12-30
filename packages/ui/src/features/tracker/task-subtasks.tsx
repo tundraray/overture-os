@@ -35,8 +35,8 @@ import { TaskSummaryName } from './task-summary-name';
 import { TrackerStatusIcon } from './tracker-status';
 
 /**
- * TX-08 "Subtasks" of a top-level task: the heading with the done count, the rows in the
- * server's order, then "New subtask". The screen re-reads the task after a subtask is created or delegated.
+ * "Subtasks" of a top-level task: the heading with the done count, the rows in the server's order, then "New subtask".
+ * The screen re-reads the task after a subtask is created or delegated.
  */
 export function TaskSubtasks({
   task,
@@ -83,9 +83,9 @@ export function TaskSubtasks({
 }
 
 /**
- * The "Subtasks" variant of the tracker list row (tracker-list.md): status, title, priority, due date and the
- * conversations' state; the link's name tells them in hidden text. "Delegate to agent" stands next to the
- * link: it reads the subtask's view first, since the dialog starts from its last agent and warns of a working chat.
+ * The "Subtasks" variant of the tracker list row: status, title, priority, due date and the conversations' state; the
+ * link's name tells them in hidden text. "Delegate to agent" stands next to the link: it reads the subtask's view
+ * first, since the dialog starts from its last agent and warns of a working chat.
  */
 function SubtaskRow({
   subtask,
@@ -156,7 +156,7 @@ function SubtaskRow({
         <TaskDueCell task={subtask} facts={facts} />
         <TaskStateCell task={subtask} facts={facts} />
       </ShellLink>
-      {/* an icon with a tooltip, always seen, below 1024 px; from 1024 px the text, on hover and focus. */}
+      {/* An icon with a tooltip, always seen, below 1024 px; from 1024 px the text, on hover and focus. */}
       <Tooltip>
         <TooltipTrigger
           render={
@@ -203,7 +203,7 @@ function SubtaskRow({
   );
 }
 
-/** TX-08 Loading: three subtask rows under the description's skeleton, inside its hidden column. */
+/** Loading: three subtask rows under the description's skeleton, inside its hidden column. */
 export function SubtasksSkeleton() {
   return (
     <div className="mt-3 flex flex-col gap-2">

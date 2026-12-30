@@ -89,7 +89,7 @@ export function HistoryGroups({
 }) {
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
-  // HO-02 "New section": the conversation the field's section is made for.
+  // "New section": the conversation the field's section is made for.
   const [newSectionFor, setNewSectionFor] = useState<ThreadListEntry | null>(
     null,
   );
@@ -232,9 +232,9 @@ type SectionControls = Pick<
   SectionHeaderProps,
   'first' | 'last' | 'onRename' | 'onMove' | 'onRequestDelete'
 > & {
-  /** The section is being dragged: its header and rows fade to 50 % (history-group.md, «Тащат раздел»). */
+  /** The section is being dragged: its header and rows fade to 50 %. */
   dragged: boolean;
-  /** A conversation dragged over the section would go in it (history-group.md, «Приёмник»). */
+  /** A conversation dragged over the section would go in it. */
   dropTarget: boolean;
   /** Where the 2 px line of a dragged section's new place stands. */
   insertLine: 'before' | 'after' | null;
@@ -301,10 +301,7 @@ function ListGroup({
   );
 }
 
-/**
- * history-group.md, «Тащат раздел»: the 2 px `--ring` line in the 12 px gap between two groups — above the group, or
- * below the last section.
- */
+/** The 2 px `--ring` line in the 12 px gap between two groups — above the group, or below the last section. */
 function InsertLine({ edge }: { edge: 'top' | 'bottom' }) {
   return (
     <div

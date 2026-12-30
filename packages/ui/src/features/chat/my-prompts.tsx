@@ -34,9 +34,8 @@ import { usePagedResource, type PagedResource } from '../../use-resource';
 import { cn } from '../../utils';
 
 /**
- * «Мои промпты» (my-prompts.md): the user's sent texts, starred first, searched by the
- * server; a chosen row's text goes to the composer. The body mounts with the open dialog, so each open starts on
- * «All conversations» with an empty search.
+ * «Мои промпты»: the user's sent texts, starred first, searched by the server; a chosen row's text goes to the
+ * composer. The body mounts with the open dialog, so each open starts on «All conversations» with an empty search.
  */
 
 type Scope = 'all' | 'thread';
@@ -46,7 +45,7 @@ const SCOPES: readonly Scope[] = ['all', 'thread'];
 /** Marks a row's button: ↑/↓ move between these, ↓ from the search field goes to the first. */
 const ROW_ATTRIBUTE = 'data-prompt-row';
 
-/** How much of the text starts a row's accessible name (my-prompts.md, Accessibility «Список»). */
+/** How much of the text starts a row's accessible name. */
 const ROW_NAME_TEXT_MAX = 80;
 
 export function MyPromptsAction({ onClick }: { onClick: () => void }) {
@@ -86,7 +85,7 @@ type MyPromptsDialogProps = {
   threadId: string | null;
   /** A row was chosen: its text, as sent. The dialog closes itself. */
   onChoose: (text: string) => void;
-  /** The message field: focus returns there however the dialog closes (UXRD Accessibility «Фокус»). */
+  /** The message field: focus returns there however the dialog closes. */
   finalFocus: () => HTMLElement | null;
 };
 
@@ -158,7 +157,7 @@ function PromptsBody({
       []),
   ];
 
-  // my-prompts.md, Accessibility «Клавиатура»: ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
+  // ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'ArrowDown') return;
     const first = rows()[0];
@@ -335,8 +334,8 @@ function useSetStar() {
 }
 
 /**
- * One sent text: the row inserts it, the star beside it marks it. A changed star stays on this row until the next search
- * or open (my-prompts.md, States); a refused one turns back and says so under the row.
+ * One sent text: the row inserts it, the star beside it marks it. A changed star stays on this row until the next
+ * search or open; a refused one turns back and says so under the row.
  */
 function PromptRow({
   row,

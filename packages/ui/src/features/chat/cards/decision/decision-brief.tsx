@@ -12,9 +12,8 @@ import { RecordLabel } from '../../../library/record-label';
 import { useRecordNamed } from '../launch-context';
 
 /**
- * RN-05, deep-agents MC-22: "Brief · {name}" by the name of the brief's content;
- * under it the label of the deep agent record that name starts, from the live list (the
- * run's origin does not exist before the confirmation), none for a temporary one.
+ * "Brief · {name}" by the name of the brief's content; under it the label of the deep agent record that name starts,
+ * from the live list (the run's origin does not exist before the confirmation), none for a temporary one.
  */
 export function BriefRecordLabel({ deepAgentName }: { deepAgentName: string }) {
   const locale = LanguageSchema.parse(useLocale());
@@ -27,8 +26,8 @@ export function BriefRecordLabel({ deepAgentName }: { deepAgentName: string }) {
 }
 
 /**
- * SL-02, MC-9 for the deep agent record the brief's name starts; a
- * temporary deep agent has no record and learns nothing, so it has no line.
+ * The learning line of the deep agent record the brief's name starts; a temporary deep agent has no record and learns
+ * nothing, so it has no line.
  */
 export function SelfLearningNote({ deepAgentName }: { deepAgentName: string }) {
   const found = useRecordNamed('deep_agent', deepAgentName);

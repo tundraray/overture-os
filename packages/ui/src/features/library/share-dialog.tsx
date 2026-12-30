@@ -246,8 +246,7 @@ const recordHolders = (
 const HOLDERS_NAMED = 3;
 
 /**
- * MC-21 "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N}
- * more";
+ * "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
  * `null` — the record is shared with no one.
  */
 export function audienceText(
@@ -271,7 +270,7 @@ export function holdersText(
   });
 }
 
-/** An own record's texts are MC-28's; a plugin's MC-27's. */
+/** An own record and a plugin have their own texts. */
 const ownRecord = (record: ShareRecord): boolean => record.kind !== 'plugin';
 
 /** Who can see a record: one `recordAction` `audience`, then the toast, `libraryIndex` and `onDone`. */
@@ -570,7 +569,7 @@ function HolderSearch({
           <ComboboxOption
             key={holderKey(holder)}
             value={holder}
-            // The kind is part of the option's name (share-dialog.md, Accessibility).
+            // The kind is part of the option's name.
             aria-label={t('share.option', {
               name: holder.name,
               holder: holder.kind,
@@ -703,7 +702,7 @@ function LevelSelect({
 }
 
 /**
- * Part 5: a plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
+ * A plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
  * add records to it.
  */
 function Consequence({ kind }: { kind: RecordKind }) {

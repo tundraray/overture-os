@@ -26,7 +26,7 @@ const SKELETON_ROWS = ['w-11/12', 'w-3/4', 'w-5/6', 'w-2/3', 'w-4/5', 'w-1/2'];
 /** The list of a session that has none yet: a conversation before its root is known. */
 const NO_TASKS: AgentTasksView = { tasks: [], delegations: [] };
 
-/** The summary's order of statuses (run-task-list.md, part 5). */
+/** The summary's order of statuses. */
 const SUMMARY_ORDER: readonly DelegationStatus[] = [
   'running',
   'completed',
@@ -34,7 +34,7 @@ const SUMMARY_ORDER: readonly DelegationStatus[] = [
   'cancelled',
 ];
 
-/** The widest subagent column (run-task-list.md, part 6: up to 160 px). */
+/** The widest subagent column. */
 const SUBAGENT_COLUMN_MAX = '10rem';
 
 /**
@@ -60,10 +60,9 @@ export function useAgentTasks(
 }
 
 /**
- * «panel» — the diagram panel: the conversation's tasks only, always by the narrow rules (run-task-list.md,
- * Anatomy); «page» — the plan in a deep agent's chat: its tasks and, under them, its delegations. `awaitingAgents` —
- * the subagents waiting for a decision, from the agent tree: the route's row lacks it;
- * `onOpenAgent` opens a delegation's subagent.
+ * «panel» — the diagram panel: the conversation's tasks only, always by the narrow rules; «page» — the plan in a deep
+ * agent's chat: its tasks and, under them, its delegations. `awaitingAgents` — the subagents waiting for a decision,
+ * from the agent tree: the route's row lacks it; `onOpenAgent` opens a delegation's subagent.
  */
 export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
   | { layout: 'panel' }
@@ -75,9 +74,8 @@ export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
 );
 
 /**
- * The task list (design-system run-task-list.md; deep-agents UXRD KD-4): the tasks variant — one
- * session's tasks, all of them, drawn by the plan element; on the page, variant "Delegations" under it. Read-only:
- * the agent keeps the list, the user asks the chat to change it.
+ * The task list: the tasks variant — one session's tasks, all of them, drawn by the plan element; on the page, variant
+ * "Delegations" under it. Read-only: the agent keeps the list, the user asks the chat to change it.
  */
 export function SessionTaskList(props: SessionTaskListProps) {
   const { tasks } = props;
@@ -135,8 +133,8 @@ type DelegationSectionProps = {
 };
 
 /**
- * The delegations variant, parts 4–7: the heading with the count, the summary of non-zero
- * statuses, then one row per subagent or list item in the route's order.
+ * The delegations variant: the heading with the count, the summary of non-zero statuses, then one row per subagent or
+ * list item in the route's order.
  */
 function DelegationSection({
   delegations,
@@ -152,7 +150,7 @@ function DelegationSection({
     .filter(({ count }) => count > 0)
     .map(({ status, count }) => t(`summary.${status}`, { count }))
     .join(' · ');
-  // The subagent column is as wide as the longest name, up to 160 px (part 6).
+  // The subagent column is as wide as the longest name, up to 160 px.
   const longestName = Math.max(
     ...delegations.map((delegation) => delegation.subagent.length),
   );
@@ -191,8 +189,8 @@ function DelegationSection({
 }
 
 /**
- * One delegation (run-task-list.md, parts 6–7): status icon, subagent and item, then the status in words with the
- * start of the answer or the failure's reason. The whole row opens the subagent's chat.
+ * One delegation: status icon, subagent and item, then the status in words with the start of the answer or the
+ * failure's reason. The whole row opens the subagent's chat.
  */
 function DelegationRow({
   delegation,
@@ -260,7 +258,7 @@ function DelegationRow({
   );
 }
 
-/** Loading: six 32 px rows of different widths (run-task-list.md, States). */
+/** Loading: six 32 px rows of different widths. */
 function TaskListSkeleton() {
   const t = useTranslations('agents.tasks');
   return (

@@ -37,13 +37,13 @@ export type RecordActionInput = {
   action: RecordChange;
   /** The version the edit started from; `null` for a change that sends none. */
   version: number | null;
-  /** Reads the saved record after a version conflict, so the log and MC-10 get its version. */
+  /** Reads the saved record after a version conflict, so the log and the conflict banner get its version. */
   readSaved?: () => Promise<RecordDetail>;
 };
 
 /**
- * 409 `RECORD_VERSION_CONFLICT` with the record as saved now; `saved` is `null` when it was not read
- * (no `readSaved`, or the read failed) — MC-10 then shows no list of fields.
+ * 409 `RECORD_VERSION_CONFLICT` with the record as saved now; `saved` is `null` when it was not read (no `readSaved`,
+ * or the read failed) — the conflict banner then shows no list of fields.
  */
 export class RecordConflictError extends ApiRequestError {
   readonly saved: RecordDetail | null;

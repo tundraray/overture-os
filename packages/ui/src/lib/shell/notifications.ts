@@ -25,7 +25,7 @@ export type NotificationsState = {
   /** The browser has a service worker and push: only then is the device connected. */
   pushSupported: boolean;
   device: PushDeviceState;
-  /** «×» of the offer LF-03 was pressed in this browser (cookie `aos_notify_offer`, design-web.md KD-6). */
+  /** «×» of the notifications offer was pressed in this browser (cookie `aos_notify_offer`). */
   offerDismissed: boolean;
   /** The server accepted the user's message in this tab: an agent has started work. */
   messageAccepted: boolean;
@@ -43,14 +43,14 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
    */
   connect: (language: Language) => Promise<void>;
   /**
-   * Sends the test notification to this browser's subscription. `gone` unsubscribes the browser and leaves
-   * the device not connected; a request that failed is logged and answers `unreachable` (DD DC-7). Absent where the
-   * app shows its notifications without push: there the test is one of them.
+   * Sends the test notification to this browser's subscription. `gone` unsubscribes the browser and leaves the device
+   * not connected; a request that failed is logged and answers `unreachable`. Absent where the app shows its
+   * notifications without push: there the test is one of them.
    */
   sendTest?: () => Promise<PushOutcome>;
   /**
-   * The endpoint of the browser's subscription, read from the browser now (DD Invariant 4); null without push support
-   * or a subscription. A browser error is thrown to the caller.
+   * The endpoint of the browser's subscription, read from the browser now; null without push support or a subscription.
+   * A browser error is thrown to the caller.
    */
   endpoint: () => Promise<string | null>;
   /** Asks the browser; call it only from the user's click. Resolves with the new state. */
@@ -60,8 +60,8 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
 };
 
 /**
- * The offer LF-03 shows while the browser has not been asked, the user's default level is not `off`, the
- * offer was not dismissed in this browser and an agent has started work from this tab (C3).
+ * The notifications offer shows while the browser has not been asked, the user's default level is not `off`, the offer
+ * was not dismissed in this browser and an agent has started work from this tab.
  */
 export function offerShown(
   state: NotificationsState,

@@ -57,10 +57,9 @@ type DefinitionViewProps = {
 };
 
 /**
- * A record's definition, read-only (design-system definition-view.md; custom-agents UXRD MC-9, MC-12;
- * deep-agents UXRD MC-26). Instructions, subagent names and descriptions are other people's text:
- * rendered as plain text with the author's line breaks, never as markdown or HTML. A server is named as the
- * MCP registry names it, without a description.
+ * A record's definition, read-only. Instructions, subagent names and descriptions are other people's text: rendered as
+ * plain text with the author's line breaks, never as markdown or HTML. A server is named as the MCP registry names it,
+ * without a description.
  */
 export function DefinitionView({
   definition,
@@ -106,7 +105,7 @@ export function DefinitionView({
   );
 }
 
-/** The note to the recipient (definition-view.md, part 12). */
+/** The note to the recipient. */
 export function RecipientNoteView({ note }: { note: RecipientNote }) {
   const t = useTranslations('library');
   return <RecordNote>{t('definition.recipient', note)}</RecordNote>;
@@ -126,9 +125,9 @@ export function RecordNote({ children }: { children: ReactNode }) {
 }
 
 /**
- * A skill (skill-record.md): "When to use" as a line, "Instructions" as long text whole
- * behind "Show all", a line per part "name — when to read" with its text behind the same unfolding, the
- * scripts in their on-a-card variant without actions, and the auto-invocation when the definition is a saved record's.
+ * A skill: "When to use" as a line, "Instructions" as long text whole behind "Show all", a line per part "name — when
+ * to read" with its text behind the same unfolding, the scripts in their on-a-card variant without actions, and the
+ * auto-invocation when the definition is a saved record's.
  */
 function SkillRows({
   description,
@@ -223,8 +222,8 @@ function SkillContentRows({
 }
 
 /**
- * "Skills" (skill-picker.md): the server names only skills the viewer has, so each
- * is a label linking to its page, or its name and description while the library list is not read.
+ * "Skills": the server names only skills the viewer has, so each is a label linking to its page, or its name and
+ * description while the library list is not read.
  */
 function SkillsRow({
   skills,

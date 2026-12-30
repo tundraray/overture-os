@@ -38,18 +38,17 @@ export type RowNotifications = {
 /** The radio value of "Default": a radio item needs a value, the contract's is `null`. */
 const AS_DEFAULT = 'default';
 
-/** the conversation is silent — its own `off`, or "Default" with the default `off`. */
+/** The conversation is silent — its own `off`, or "Default" with the default `off`. */
 export const isSilent = (
   level: NotificationLevel | null,
   defaultLevel: NotificationLevel | null,
 ): boolean => (level ?? defaultLevel) === 'off';
 
 /**
- * LF-05 of the live-feed UXRD: "Notifications" in a row's «⋯» menu, a radio group of four levels whose choice saves
- * and closes the menu, and under a line the item the browser's state calls for: "Turn on in browser" while not asked,
- * nothing once granted, MC-8 to the section LF-04 otherwise. From 640 px the submenu opens beside the menu, below it
- * above its item, so "Delete" under the item stays in view. The checked level is the row's, so after a failed save
- * the old mark stays.
+ * "Notifications" in a row's «⋯» menu, a radio group of four levels whose choice saves and closes the menu, and under a
+ * line the item the browser's state calls for: "Turn on in browser" while not asked, nothing once granted, a link to
+ * the notifications section otherwise. From 640 px the submenu opens beside the menu, below it above its item, so
+ * "Delete" under the item stays in view. The checked level is the row's, so after a failed save the old mark stays.
  */
 export function ThreadNotificationsMenu({
   level,

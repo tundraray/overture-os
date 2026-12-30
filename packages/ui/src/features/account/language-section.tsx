@@ -15,17 +15,16 @@ import { RadioGroupItem } from '../../radio-group';
 
 import { ChoiceGroup } from './choice-group';
 
-/** each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */
+/** Each language is named in itself, so the option carries its own `lang`. */
 const OPTION_LABEL = {
   en: 'optionEn',
   ru: 'optionRu',
 } as const satisfies Record<Language, string>;
 
 /**
- * LN-01 of the i18n UXRD: the interface language, saved at once on choice (settings-form, saving in
- * place). The checked option is `CurrentUser.language`; the section reads nothing itself. After the API
- * confirms, the app redraws every text in the new language and mounted state — this group's focus included — stays;
- * the group is unavailable until the redraw ends.
+ * The interface language, saved at once on choice. The checked option is `CurrentUser.language`; the section reads
+ * nothing itself. After the API confirms, the app redraws every text in the new language and mounted state — this
+ * group's focus included — stays; the group is unavailable until the redraw ends.
  */
 export function LanguageSection({
   currentUser,
@@ -40,7 +39,8 @@ export function LanguageSection({
   const [refreshing, startRefresh] = useTransition();
   const savedRef = useRef(false);
 
-  // The redraw has committed: the announcer translates with the new catalog, so MC-6 speaks the new language.
+  // The redraw has committed: the announcer translates with the new catalog, so the confirmation speaks the new
+  // language.
   useEffect(() => {
     if (refreshing || !savedRef.current) return;
     savedRef.current = false;

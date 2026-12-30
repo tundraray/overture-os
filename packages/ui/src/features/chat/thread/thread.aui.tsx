@@ -82,7 +82,7 @@ type ThreadProps = {
   historyPending?: boolean | undefined;
   /** Sending waits for the page around the thread, whose empty state is shown meanwhile. */
   sendBlocked?: boolean | undefined;
-  /** The composer's placeholder: the conversation's by default, MC-12 in a sub-agent's chat. */
+  /** The composer's placeholder: the conversation's by default, the sub-agent's one in a sub-agent's chat. */
   composerPlaceholder?: string | undefined;
   /**
    * The conversation's `composerSeed` target: its id, or `NEW_THREAD_TARGET` on `/`.
@@ -104,7 +104,7 @@ const isHistoryLoadingView = (s: AssistantState) =>
   !s.thread.isDisabled &&
   !s.threads.isLoading;
 
-/** feed skeleton; fades in after 150 ms so fast loads do not flash. */
+/** Feed skeleton; fades in after 150 ms so fast loads do not flash. */
 const ThreadHistorySkeleton: FC = () => {
   const t = useTranslations('chat');
   return (
@@ -175,13 +175,13 @@ const ThreadRoot: FC<{
   const { apiClient, slots } = useShellServices();
   const { TrainerFooter, TrainingLine } = slots;
   const unread = useSeenMark(useFeed(), apiClient);
-  // the column takes files where a composer with tiles stands — the seeded one, or a
-  // trainer's while it takes a message.
+  // The column takes files where a composer with tiles stands — the seeded one, or a trainer's while it takes a
+  // message.
   const attach = useAttachFiles(seedTarget);
   const trainer =
     training !== null && isTrainerConversation(training) ? training : null;
   const takesFiles = useTakesMessages();
-  // MC-1 in a training.
+  // The training line in a training.
   const trainerPlaceholder = t('training.placeholder');
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
@@ -198,7 +198,7 @@ const ThreadRoot: FC<{
     mark,
     historyPending,
   });
-  // a quote goes over the field only where the seeded composer stands — the conversation and the beside one.
+  // A quote goes over the field only where the seeded composer stands — the conversation and the beside one.
   const cliClosed = useCliClosed();
   const takesQuote =
     seedTarget !== undefined &&
@@ -339,8 +339,8 @@ const ThreadRoot: FC<{
 };
 
 /**
- * The variant "Main conversation": "Quote in message", then the screen's own button; the
- * variant "Beside conversation" puts its "To main chat" first (selection-actions.md, Variants).
+ * The variant "Main conversation": "Quote in message", then the screen's own button; the variant "Beside conversation"
+ * puts its "To main chat" first.
  */
 const FeedSelectionActions: FC = () => {
   const { SelectionAction: Extra } = useContext(ThreadComponentsContext);
@@ -361,10 +361,9 @@ const NewDividerContext = createContext<number | null>(null);
 const NEW_DIVIDER_SELECTOR = '[data-slot="feed-divider"][data-variant="new"]';
 
 /**
- * a conversation with unread messages opens on the "New messages" divider in the upper third, once per
- * opening, with the search target's alignment. A search target wins: its mark stops this alignment and keeps it off.
- * Only the window the conversation opened with aligns: a divider that an earlier window
- * brings in leaves the feed where it is.
+ * A conversation with unread messages opens on the "New messages" divider in the upper third, once per opening, with
+ * the search target's alignment. A search target wins: its mark stops this alignment and keeps it off. Only the window
+ * the conversation opened with aligns: a divider that an earlier window brings in leaves the feed where it is.
  */
 function useOpenOnNewDivider({
   feedRef,
@@ -448,8 +447,8 @@ const nextFocusable = (start: Element) => {
 const LOAD_EARLIER_SELECTOR = '[data-slot="aui_thread-load-earlier"]';
 
 /**
- * MC-41 "Show earlier messages". A failed window shows MC-1 with "Retry" in its place, focus on "Retry"; the retry
- * asks the library again, so the button comes back with its loading caption.
+ * "Show earlier messages". A failed window shows the error with "Retry" in its place, focus on "Retry"; the retry asks
+ * the library again, so the button comes back with its loading caption.
  */
 const ThreadLoadEarlier: FC = () => {
   const t = useTranslations('chat');
@@ -479,7 +478,7 @@ const ThreadLoadEarlier: FC = () => {
     nextFocusable(slot)?.focus({ preventScroll: true });
   }, [visible]);
 
-  // UXRD §Accessibility: focus goes to "Retry" on a failure and back to the button while the retry loads.
+  // Focus goes to "Retry" on a failure and back to the button while the retry loads.
   useLayoutEffect(() => {
     if (failed) {
       retryRef.current?.focus();
@@ -546,7 +545,7 @@ const ThreadLoadEarlier: FC = () => {
 };
 
 /**
- * a 32 px button with radius md over the composer; it rises 8 px and fades in over 200 ms when the feed
+ * A 32 px button with radius md over the composer; it rises 8 px and fades in over 200 ms when the feed
  * leaves its end (the primitive disables it at the end).
  */
 const ThreadScrollToBottom: FC = () => {
@@ -566,7 +565,7 @@ const ThreadScrollToBottom: FC = () => {
   );
 };
 
-// one column below 640 px, a 2×2 grid from 640 px; the tiles cascade in 40 ms apart.
+// One column below 640 px, a 2×2 grid from 640 px; the tiles cascade in 40 ms apart.
 const ThreadSuggestions: FC<{ target: SeedTarget | undefined }> = ({
   target,
 }) => {

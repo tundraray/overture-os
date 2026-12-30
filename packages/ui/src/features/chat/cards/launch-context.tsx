@@ -39,8 +39,8 @@ export function useRecordNamed(
 }
 
 /**
- * MC-17 "The {kind} changed after the run: now version {version}" (info state), only when the live record
- * is newer than the run's start; never for an unavailable record or an unread list.
+ * "The {kind} changed after the run: now version {version}" (info state), only when the live record is newer than the
+ * run's start; never for an unavailable record or an unread list.
  */
 export function ChangedAfterRun({
   origin,

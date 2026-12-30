@@ -34,7 +34,7 @@ import {
 import { DefinitionView } from '../../library/definition-view';
 import { RecordLabel } from '../../library/record-label';
 
-/** Skeleton rows of the loading state (UXRD DA-12: the header and six rows). */
+/** Skeleton rows of the loading state: the header and six rows. */
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
 const NO_DECISIONS: readonly Confirmation[] = [];

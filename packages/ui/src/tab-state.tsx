@@ -16,8 +16,8 @@ export type GoneItem =
   'schedule' | 'document' | 'task' | 'app' | 'agent' | 'conversation' | 'other';
 
 /**
- * FW-03, the states of every item tab: loading, «no longer exists» with "Close tab" — a 404 or `null` where the key
- * points — and an error with "Try again", which reads the item again; `children` draws the item once it is read.
+ * The states of every item tab: loading, «no longer exists» with "Close tab" — a 404 or `null` where the key points —
+ * and an error with "Try again", which reads the item again; `children` draws the item once it is read.
  */
 export function TabState<T>({
   resource,
@@ -90,7 +90,9 @@ export function TabReloadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** The heading and six rows after 150 ms; a screen reader hears `label` (MC-5 by default) at once. */
+/**
+ * The heading and six rows after 150 ms; a screen reader hears `label` (the general loading text by default) at once.
+ */
 export function TabLoading({ label }: { label?: string }) {
   const t = useTranslations('shell.panel');
   const late = useSkeletonDelay();

@@ -17,9 +17,9 @@ import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
 import { TaskSkeleton } from './task-layout';
 
 /**
- * The task screen `/tasks/<id>`, the page frame of the task's body: its header
- * goes to the shell's header and titles the window, focus lands on the title, and a deletion leads to the parent or
- * the list. Any 404 — a foreign, deleted or missing task — is TT-12, which names nothing of the task.
+ * The task screen `/tasks/<id>`, the page frame of the task's body: its header goes to the shell's header and titles
+ * the window, focus lands on the title, and a deletion leads to the parent or the list. Any 404 — a foreign, deleted or
+ * missing task — is the not-found screen, which names nothing of the task.
  */
 export function TaskScreen({ id }: { id: string }) {
   const t = useTranslations('tracker');
@@ -40,7 +40,7 @@ export function TaskScreen({ id }: { id: string }) {
           task={resource.data}
           agents={agents}
           onChanged={resource.reload}
-          // a subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks".
+          // A subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks".
           onDeleted={(parentId) =>
             followUp(() =>
               navigate(

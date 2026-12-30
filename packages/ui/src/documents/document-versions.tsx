@@ -95,9 +95,8 @@ function restoredFrom(
 }
 
 /**
- * The views «Versions» and «Version» of a document tab (version-history.md, variant
- * «Документ»; design-web.md Flow 4). The list is read here, once for both views, and again on every live change of
- * the conversation, so a new version appears on top in place.
+ * The views «Versions» and «Version» of a document tab. The list is read here, once for both views, and again on every
+ * live change of the conversation, so a new version appears on top in place.
  */
 export function DocumentHistory({
   liveThreadId,
@@ -275,7 +274,7 @@ function VersionRow({
   );
 }
 
-/** «Changes · Text»: two `sm` buttons with `aria-pressed`, one pressed (version-history.md, «Документ»). */
+/** «Changes · Text»: two `sm` buttons with `aria-pressed`, one pressed. */
 function VersionModeSwitch({
   mode,
   onMode,
@@ -304,12 +303,11 @@ function VersionModeSwitch({
 }
 
 /**
- * The view «Version» (version-history.md, «Документ»): the version line as its heading, versions
- * N and N−1 read at once — versions only grow by one, so the previous is N−1 — and «Changes»,
- * the comparison with the previous version, or «Text», the text drawn as in the tab; version 1 and a comparison past
- * the limit show the text, the latter with MC-12. «Restore this version» under it, except on the current version and
- * on a read-only document. A restore sends the version on screen as the expected one; a conflict or any
- * failure is MC-7 under the text, the button available again.
+ * The view «Version»: the version line as its heading, versions N and N−1 read at once — versions only grow by one, so
+ * the previous is N−1 — and «Changes», the comparison with the previous version, or «Text», the text drawn as in the
+ * tab; version 1 and a comparison past the limit show the text, the latter with a note. «Restore this version» under
+ * it, except on the current version and on a read-only document. A restore sends the version on screen as the expected
+ * one; a conflict or any failure is reported under the text, the button available again.
  */
 function VersionView({
   document,

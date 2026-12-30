@@ -64,17 +64,17 @@ type WorkspacePanelProps = {
   defaultSize: number | string;
   /** The panel dragged down to its collapsed size. */
   onClose: () => void;
-  /** The panel's width with its handle line while it is open, null once it closes: the sidebar yields to it (D-18). */
+  /** The panel's width with its handle line while it is open, null once it closes: the sidebar yields to it. */
   onWidthChange: (width: number | null) => void;
   /** The panel's content: its tab row with «+» and «×», and the selected tab's body. */
   children: ReactNode;
 };
 
 /**
- * WS-01…WS-03, the panel of tabs: the resize handle and the collapsible panel;
- * rendered as direct children of the shell's `ResizablePanelGroup`, and only while the panel is open from 1024 px.
- * Inside the content card it is in the sidebar's tone with its own border on the left and the card's top right
- * corner; its chrome row above the card holds the content's pills.
+ * The panel of tabs: the resize handle and the collapsible panel; rendered as direct children of the shell's
+ * `ResizablePanelGroup`, and only while the panel is open from 1024 px. Inside the content card it is in the sidebar's
+ * tone with its own border on the left and the card's top right corner; its chrome row above the card holds the
+ * content's pills.
  */
 function WorkspacePanel({
   defaultSize,
@@ -110,7 +110,7 @@ function WorkspacePanel({
       onClose();
   };
 
-  // WS-02 keyboard steps in pixels (UXRD 6.22); runs before the library's own percent-based handler.
+  // Keyboard resize steps in pixels; runs before the library's own percent-based handler.
   const resizeByKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     const panel = panelRef.current;
     if (panel === null) return;
@@ -338,8 +338,8 @@ export function WorkspaceLayout({
     return (key === null ? null : panel.openerOf(key)) ?? toggleElement();
   };
 
-  // «×» or the panel button hides the panel: focus goes to the panel button (chat-shell, «Порядок фокуса»);
-  // the resize library moves focus to its handle while the panel goes, so it is put back explicitly.
+  // «×» or the panel button hides the panel: focus goes to the panel button; the resize library moves focus to its
+  // handle while the panel goes, so it is put back explicitly.
   const closeWorkspace = (): void => {
     hidePanel();
     toggleElement()?.focus();

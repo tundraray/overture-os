@@ -37,7 +37,7 @@ type SendLaterDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The conversation whose field the message comes from. */
   target: SeedTarget;
-  /** The message field: focus returns there however the dialog closes (UXRD Accessibility «Фокус»). */
+  /** The message field: focus returns there however the dialog closes. */
   finalFocus: () => HTMLElement | null;
 };
 

@@ -93,7 +93,7 @@ export const FeedPartMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
-/** TH-08 under a failed reply, with «Try again» where the server takes a retry. */
+/** The block under a failed reply, with «Try again» where the server takes a retry. */
 const MessageError: FC = () => (
   <MessagePrimitive.Error>
     <ReplyErrorBlock />
@@ -154,7 +154,7 @@ const AnswerText: FC = () => {
   );
 };
 
-/** The file `save_file` saved, right after its call (conversation-file.md): a picture «Крупная». */
+/** The file `save_file` saved, right after its call: a picture is shown large. */
 const TurnFile: FC = () => {
   const part = useAuiState((s) => s.part);
   const file = useMemo(() => feedFileOf(part), [part]);
@@ -174,7 +174,7 @@ const waitingCallsOf = (
   );
 
 /**
- * answered follows it — to its row when the chain is open, else to the chain's summary.
+ * Answered follows it — to its row when the chain is open, else to the chain's summary.
  */
 function useFocusFollowsAnsweredCall() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -261,8 +261,8 @@ export const AssistantMessage: FC = () => {
           <MessageError />
         ) : (
           <>
-            {/* The answer starts at the column's text edge; its rows follow the turn's rhythm (foundations, Conversation). Rows are UI,
-              the answer's text sets its own Reading. */}
+            {/* The answer starts at the column's text edge; its rows follow the turn's rhythm. Rows are UI, the
+                answer's text sets its own Reading. */}
             <ChatMessageRow
               role="assistant"
               ref={contentRef}
@@ -328,7 +328,7 @@ export const AssistantMessage: FC = () => {
               <MessageError />
             </ChatMessageRow>
 
-            {/* the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
+            {/* The row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
               finished reply without text has no row at all («Reply without text»). Its first icon stands on the text's
               edge: the 28 px button centres a 16 px icon (36 and 20 px under a finger). */}
             <AuiIf condition={hasActionRow}>
@@ -345,8 +345,8 @@ export const AssistantMessage: FC = () => {
 };
 
 /**
- * the reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this
- * row alone, not the message or the feed (DD §Risks); the first second reads «Reasoning».
+ * The reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this row
+ * alone, not the message or the feed; the first second reads «Reasoning».
  */
 
 // A reply with no parts that is not being generated (e.g. the stub an error before the first token
@@ -383,7 +383,7 @@ const reasonsInDraft = (s: AssistantState) =>
   );
 
 /**
- * the action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
+ * The action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
  * message shows it at rest; earlier ones reveal it on hover or focus within the message, and a coarse pointer always
  * shows it. Hidden by opacity only — never display:none or visibility:hidden.
  */
@@ -441,7 +441,7 @@ const MessageTime: FC = () => (
   />
 );
 
-/** no message of the feed has its actions while the feed's own agent works. */
+/** No message of the feed has its actions while the feed's own agent works. */
 const AssistantActionBar: FC = () => {
   const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();

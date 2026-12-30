@@ -283,8 +283,8 @@ function BarButton({
 }
 
 /**
- * One confirmation for the whole selection, with the buttons of DLG-01; "Cancel" is the default action. After "Delete"
- * the list moves focus once the rows are gone, so the dialog hands it back nowhere.
+ * One confirmation for the whole selection, with the buttons of the delete dialog; "Cancel" is the default action.
+ * After "Delete" the list moves focus once the rows are gone, so the dialog hands it back nowhere.
  */
 function DeleteSelectedDialog({
   open,

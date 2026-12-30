@@ -9,11 +9,11 @@ import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
 
 /**
- * What a feed puts into its field without sending. `quote` puts a quote over it: a given quote replaces the
- * field's; then the selection goes, focus goes into the field and MC-1 is announced. Without a quote only the second
- * half runs — the selection panel's quote is set by the library. `text` puts text into it (mcp-app-frame.md, «Текст
- * из виджета»): an empty field gets the text, a filled one gets it on a new line after what was typed; focus goes into
- * the field with the caret at the end.
+ * What a feed puts into its field without sending. `quote` puts a quote over it: a given quote replaces the field's;
+ * then the selection goes, focus goes into the field and the quote is announced. Without a quote only the second half
+ * runs — the selection panel's quote is set by the library. `text` puts text into it (text from a widget): an empty
+ * field gets the text, a filled one gets it on a new line after what was typed; focus goes into the field with the
+ * caret at the end.
  */
 type ComposerPlacement = {
   quote: (quote?: QuoteInfo) => void;

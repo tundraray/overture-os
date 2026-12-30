@@ -15,12 +15,12 @@ import { Button } from '../../../button';
 import { ComposerPlacementContext } from './composer-placement';
 
 /**
- * Selection actions (DS selection-actions; composer-context design-web.md KD-3): the library's panel over text selected
- * in one message of a feed, laid over the page and out of the Tab order. The variant is the set of buttons its place
- * gives — "Main conversation" or "Beside conversation" — as children.
+ * Selection actions: the library's panel over text selected in one message of a feed, laid over the page and out of the
+ * Tab order. The variant is the set of buttons its place gives — "Main conversation" or "Beside conversation" — as
+ * children.
  */
 
-/** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer (DS selection-actions, "Variants & Sizes"). */
+/** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer. */
 export const SELECTION_ACTION_CLASS = 'pointer-coarse:h-10 [&_svg]:size-3.5';
 
 /** Marks an answer "Ask aside" can cut a branch after: its history number on the message's root. */
@@ -82,9 +82,8 @@ export function useSelectedFragment(): {
 }
 
 /**
- * The panel (DS selection-actions, "Anatomy" and "States"): the library shows it only over a selection inside one message
- * of this thread, always above it, and takes it away with the selection or on any scroll; pressing it keeps the
- * selection, and it never takes focus.
+ * The panel: the library shows it only over a selection inside one message of this thread, always above it, and takes
+ * it away with the selection or on any scroll; pressing it keeps the selection, and it never takes focus.
  */
 export function SelectionActions({ children }: { children: ReactNode }) {
   const t = useTranslations('chat.selection');
@@ -106,7 +105,7 @@ export const QuoteInComposer: FC = () => {
   const placement = useContext(ComposerPlacementContext);
   return (
     <SelectionToolbarPrimitive.Quote
-      // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
+      // The panel is the pointer's path: Tab does not reach it.
       tabIndex={-1}
       onClick={() => placement?.quote()}
       render={

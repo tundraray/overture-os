@@ -74,7 +74,7 @@ export type ComposerOption = ComposerCommand & {
   source?: string | null;
   /** A skill agents do not take by themselves says so, as in «+». */
   mark?: string | null;
-  /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention (mention.md). */
+  /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention. */
   label?: string;
   /** Shown with the reason in its hint and not chosen. */
   disabled?: boolean;
@@ -152,7 +152,7 @@ export function useComposerTriggers({
   );
   const mentionRows = useMentionRows(options.data);
 
-  // puts nothing in the field and compacts at once (the exception to FR-08).
+  // The compact command puts nothing in the field and compacts at once.
   const compactRows: ComposerOption[] =
     compact === undefined
       ? []
@@ -310,7 +310,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
         'conversations',
         {
           ref: { kind: 'conversation', id: conversation.id },
-          // mention.md, Content Rules: a conversation without a title as in the conversation list.
+          // A conversation without a title reads as in the conversation list.
           title: conversationName(conversation),
         },
         t('conversationNote', {
@@ -361,7 +361,7 @@ const GROUP_TITLE = {
 type Entry = { row: ComposerOption; item: TriggerItem };
 
 /**
- * the entries in `groups`, a group without rows not shown; `line` — searching, the error or nothing found —
+ * The entries in `groups`, a group without rows not shown; `line` — searching, the error or nothing found —
  * stands under the first group.
  */
 export function ComposerOptionGroups({
@@ -440,7 +440,7 @@ export function ComposerOptionLabel({
             </span>
           )}
         </span>
-        {/* SL-01, 360 px: the hints wrap in a list as wide as the field. */}
+        {/* At 360 px the hints wrap in a list as wide as the field. */}
         <span
           id={hintId}
           className="text-muted-foreground truncate text-caption max-[480px]:whitespace-normal"

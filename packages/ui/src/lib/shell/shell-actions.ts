@@ -5,9 +5,9 @@ import { createContext, useContext } from 'react';
 import type { PanelTab } from '@overture-os/client';
 
 export type ShellActions = {
-  /** Asks MC-11 first while unsaved changes are held; the shortcut calls it too. */
+  /** Asks first while unsaved changes are held; the shortcut calls it too. */
   newChat: () => void;
-  /** Goes to `address`; asks MC-11 first while unsaved changes are held and the address takes the screen's place. */
+  /** Goes to `address`; asks first while unsaved changes are held and the address takes the screen's place. */
   leaveTo: (address: string) => void;
   /** "Retry" for a failed history load of the thread body. */
   retryHistory: (remoteId: string) => void;
@@ -17,7 +17,7 @@ export type ShellActions = {
   openPalette: () => void;
   /** Ctrl/⌘+/, the palette's command and the user menu: the "Keyboard shortcuts" window. */
   openShortcuts: () => void;
-  /** The first-run tour from its first step: the palette's "Take the tour again" (news-and-tour KD-6). */
+  /** The first-run tour from its first step: the palette's "Take the tour again". */
   openTour: () => void;
   /** The palette, the shortcuts window or the tour closed itself. */
   closeShellDialog: () => void;

@@ -11,7 +11,7 @@ import { cn } from '../utils';
 import { CAPTION, FormChoice, FormError } from './form-parts';
 import type { DiffLine, LineDiff } from './line-diff';
 
-/** The decision a variant «Предложение» carries (text-diff.md, part 8 and States). */
+/** The decision the proposal variant «Предложение» carries. */
 type TextDiffDecision = {
   /** The decision on its way; null — none. */
   deciding: 'accept' | 'reject' | null;
@@ -25,26 +25,26 @@ type TextDiffDecision = {
   onKeepCurrent: () => void;
 };
 
-/** The marks «Keep» of the variant «Предложение» (text-diff.md, parts 9 and 10): the kept places and a mark's change. */
+/** The marks «Keep» of the variant «Предложение»: the kept places and a mark's change. */
 type TextDiffSelection = {
   kept: ReadonlySet<number>;
   onToggle: (place: number) => void;
 };
 
-/** The line above the lines: «Обновилось» is polite, «Предложение дополнено» an alert (text-diff.md, States). */
+/** The line above the lines: «Обновилось» is polite, «Предложение дополнено» an alert. */
 type TextDiffUpdate = { text: string; alert: boolean };
 
 type TextDiffProps = {
   /** The comparison of the saved text with the one that would replace it (`diffTextLines`); undefined — too large. */
   diff: LineDiff | undefined;
   title: string;
-  /** The return to the view the comparison opened from (part 1); without it — the variant «Версия». */
+  /** The return to the view the comparison opened from; without it — the variant «Версия». */
   back?: { label: string; onBack: () => void };
   /** The line above the lines; null — none. */
   update?: TextDiffUpdate | null;
   /** The variant «Предложение»; without it — «Ваша правка» or «Версия», whose decisions live elsewhere. */
   decision?: TextDiffDecision;
-  /** The marks «Keep»: only with two changed places or more (part 9). */
+  /** The marks «Keep»: only with two changed places or more. */
   selection?: TextDiffSelection;
 };
 
@@ -53,7 +53,7 @@ const focusOnAttach = (element: HTMLElement | null): void => {
   element?.focus();
 };
 
-/** The summary «+{n} −{m}» (text-diff.md, part 3), read as a phrase; the proposal block shows the same one. */
+/** The summary «+{n} −{m}», read as a phrase; the proposal block shows the same one. */
 export function DiffSummary({
   added,
   removed,
@@ -118,7 +118,7 @@ function LineText({ line, dropped }: { line: DiffLine; dropped: boolean }) {
 
 /**
  * One line of the source text: the sign hidden from a screen reader, which hears «Added:» or «Removed:» instead. A line
- * of a dropped place loses its backing and goes muted (part 10).
+ * of a dropped place loses its backing and goes muted.
  */
 function Line({
   line,
@@ -162,7 +162,7 @@ function Line({
   );
 }
 
-/** Part 9: «Keep» on a 24 px row above the first line of its place, in the sign field. */
+/** «Keep» on a 24 px row above the first line of its place, in the sign field. */
 function PlaceMark({
   place,
   total,
@@ -285,11 +285,10 @@ export function FileEdit({
 }
 
 /**
- * The comparison of two texts by lines (text-diff.md; design-web.md KD-5): one column of the source text with «+» and
- * «−», unchanged runs folded and opened in place. The variant «Предложение» adds the decision row stuck to the
- * bottom of the tab body, the choice, the decision's error and, with two places or more, the marks «Keep»; the
- * variant «Версия» has neither the return nor the decision. Texts too large to compare show a line in their place,
- * the decision row stays.
+ * The comparison of two texts by lines: one column of the source text with «+» and «−», unchanged runs folded and
+ * opened in place. The variant «Предложение» adds the decision row stuck to the bottom of the tab body, the choice, the
+ * decision's error and, with two places or more, the marks «Keep»; the variant «Версия» has neither the return nor the
+ * decision. Texts too large to compare show a line in their place, the decision row stays.
  */
 export function TextDiff({
   diff,
@@ -367,9 +366,9 @@ export function TextDiff({
 }
 
 /**
- * Part 8 with the choice and the error above it (text-diff.md, States «Выбор», «Ошибка решения»); with a place dropped
- * «Accept» names how many it applies and the choice takes the selected parts; with none kept «Accept» is unavailable
- * and the line under the row says so. `kept` null — no marks.
+ * The decision row with the choice and the error above it; with a place dropped «Accept» names how many it applies and
+ * the choice takes the selected parts; with none kept «Accept» is unavailable and the line under the row says so.
+ * `kept` null — no marks.
  */
 function DecisionRow({
   decision,
@@ -440,7 +439,7 @@ function DecisionRow({
         <Button
           type="button"
           size="sm"
-          // «Accept selected: 1 of 2» wraps rather than truncates (Responsive Behavior).
+          // «Accept selected: 1 of 2» wraps rather than truncates.
           className="h-auto min-h-8 py-1 whitespace-normal aria-disabled:opacity-50 touch:h-auto touch:min-h-10 max-md:min-h-9 max-md:flex-1"
           aria-disabled={busy || noneKept || undefined}
           aria-busy={(deciding === 'accept' && !choosing) || undefined}

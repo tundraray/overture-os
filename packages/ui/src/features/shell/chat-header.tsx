@@ -68,8 +68,8 @@ import { NewsDot, useHasNews } from './whats-new';
 import { RunButton } from './workspace/workspace-panel';
 
 /**
- * HD-03 content: `hidden` on `/`, `loading` until the open thread's metadata is known, `empty` on TH-06 / TH-07
- * (no title, no skeleton), `text` otherwise.
+ * Title content: `hidden` on `/`, `loading` until the open thread's metadata is known, `empty` on a missing or deleted
+ * chat (no title, no skeleton), `text` otherwise.
  */
 export type HeaderTitle =
   | { kind: 'hidden' }
@@ -84,13 +84,13 @@ export type ChatHeaderViewProps = {
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
   onNewChat: () => void;
-  /** Content of the HD-03 slot in place of the title, with its own `h1`; a row of its own under `tabs`. */
+  /** Content of the title slot in place of the title, with its own `h1`; a row of its own under `tabs`. */
   heading?: ReactNode;
   /** With `tabs` the heading's title stands on the tab: it is hidden here, and its actions stay in the row of tabs. */
   titleOnTab?: boolean;
   /** The app's row of open screens: it takes the title's place, and «+» closes the header at any width. */
   tabs?: ReactNode;
-  /** HD-04, the panel button: the panel from 1024 px, the drawer below it; only a conversation has it. */
+  /** The panel button: the panel from 1024 px, the drawer below it; only a conversation has it. */
   showWorkspaceToggle?: boolean;
   /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome". */
   action?: ReactNode;
@@ -98,15 +98,17 @@ export type ChatHeaderViewProps = {
   onFind?: () => void;
   /** The notification bell before «New chat», below 768 px only. */
   bell?: ReactNode;
-  /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px (D-21). */
+  /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px. */
   hasNews?: boolean;
 };
 
-/** HD-01 icon buttons: 28 px with a 16 px icon, 36 / 20 px under a finger; HD-04 pressed comes with `ghost`. */
+/**
+ * Header icon buttons: 28 px with a 16 px icon, 36 / 20 px under a finger; the pressed panel button comes with `ghost`.
+ */
 const ICON_BUTTON =
   'text-subtle-foreground hover:text-muted-foreground touch:[&_svg]:size-5';
 
-// Below 640 px the actions are icon buttons, so the title keeps the room (create-and-test, 360 px).
+// Below 640 px the actions are icon buttons, so the title keeps the room at 360 px.
 const ACTION = buttonVariants({
   variant: 'outline',
   size: 'sm',
@@ -115,7 +117,7 @@ const ACTION = buttonVariants({
 const ACTION_TEXT = 'max-sm:sr-only';
 const ACTION_ICON = 'sm:hidden';
 
-/** presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
+/** Presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
 export function ChatHeaderView({
   title,
   agent,
@@ -275,7 +277,7 @@ function WithTooltip({
   );
 }
 
-/** the page's level-one heading; focused programmatically after navigation with a coarse pointer. */
+/** The page's level-one heading; focused programmatically after navigation with a coarse pointer. */
 function PageTitle({
   title,
   className,
@@ -316,10 +318,9 @@ type ChatHeaderProps = Pick<ChatHeaderViewProps, 'tabs'> & {
 };
 
 /**
- * HD-01 container: derives the title from the route and the runtime, and wires the shell actions.
- * `/account` → "My access", in a row of its own under the app's row of open screens; `/notifications` →
- * "Notifications"; a panel or library address → the slot its screen fills through
- * `PageHeader`; none of them has the panel button.
+ * Header container: derives the title from the route and the runtime, and wires the shell actions. `/account` → "My
+ * access", in a row of its own under the app's row of open screens; `/notifications` → "Notifications"; a panel or
+ * library address → the slot its screen fills through `PageHeader`; none of them has the panel button.
  */
 export function ChatHeader({
   tabs,
@@ -506,7 +507,7 @@ function TrackerTaskCaption() {
   );
 }
 
-/** the source conversation's forks, while it has one; the menu reads the list at every open. */
+/** The source conversation's forks, while it has one; the menu reads the list at every open. */
 function ForksButton() {
   const thread = useFeedStoreSelector(
     useConversationFeed(),
@@ -562,7 +563,7 @@ const ROUTE_TITLES: Partial<Record<ShellRoute['kind'], 'account' | 'archive'>> =
   };
 
 /**
- * `/` → hidden. `/chat/<id>` → empty on TH-06 / TH-07; loading while the main view is switching or until
+ * `/` → hidden. `/chat/<id>` → empty on a missing or deleted chat; loading while the main view is switching or until
  * the open thread's list metadata is known (a direct link resolves before its item exists); then its name, the
  * assistant's included, or the pending placeholder.
  */

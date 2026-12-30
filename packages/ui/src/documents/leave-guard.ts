@@ -123,8 +123,8 @@ export function createLeaveGuard(): LeaveGuard {
 }
 
 /**
- * with nothing held `go()` runs at once, in the same tick — callers and tests expect `router.push`
- * synchronously; otherwise only after MC-11 answers "Leave without saving".
+ * With nothing held `go()` runs at once, in the same tick — callers and tests expect `router.push` synchronously;
+ * otherwise only after the user answers "Leave without saving".
  */
 export function leaveThenGo(leaveGuard: LeaveGuard, go: () => void): void {
   if (!isHeld(leaveGuard.getState())) {

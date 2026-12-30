@@ -151,8 +151,8 @@ function StartTrainingDialog({
 }
 
 /**
- * `canTrain` or after a failed read (logged by `useResource`). `selfLearning` is the host's switch; `null` — a
- * host without one: the flag comes from the state, with its MC-1 line.
+ * `canTrain` or after a failed read (logged by `useResource`). `selfLearning` is the host's switch; `null` — a host
+ * without one: the flag comes from the state, with its explanation line.
  */
 export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
   const t = useTranslations('library');

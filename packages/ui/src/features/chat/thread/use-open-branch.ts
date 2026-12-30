@@ -50,10 +50,9 @@ export function useForkThread(): (
 }
 
 /**
- * Forks a conversation and enters the branch: the branch's address,
- * focus in its composer and the MC-18 announcement; inside the beside conversation's tab the branch takes that tab
- * instead and the conversation on screen stays. Resolves whether the branch
- * opened, so the caller keeps its own state on a refusal.
+ * Forks a conversation and enters the branch: the branch's address, focus in its composer and the announcement; inside
+ * the beside conversation's tab the branch takes that tab instead and the conversation on screen stays. Resolves
+ * whether the branch opened, so the caller keeps its own state on a refusal.
  */
 export function useOpenBranch(): (
   threadId: string,

@@ -82,7 +82,7 @@ async function readBlock(
   return visualizationText(read?.entry, start, end);
 }
 
-/** The block's text, read once: the answer does not change after it is written (Contract Definitions, «Читается снова»). */
+/** The block's text, read once: the answer does not change after it is written. */
 function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   const { source, seq, start, end } = key;
   const { apiClient } = useShellServices();
@@ -93,7 +93,10 @@ function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   );
 }
 
-/** the block on the whole body of its tab, drawn by the same Markdown as in the answer, with FW-03 states. */
+/**
+ * The block on the whole body of its tab, drawn by the same Markdown as in the answer, with the loading, missing and
+ * error states of a tab.
+ */
 export function VisualizationTab({
   visualization,
   onClose,

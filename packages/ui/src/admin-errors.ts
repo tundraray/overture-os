@@ -81,10 +81,9 @@ const FIELD_OF_CODE: Readonly<Partial<Record<string, AdminFieldTarget>>> = {
 const form = (text: ReactNode): AdminErrorText => ({ target: 'form', text });
 
 /**
- * design-admin.md, C3 · web and Error handling: a refused panel request as the UXRD text at its field or
- * form, in the page's language. `null` for `ADMIN_REQUIRED` — the shared 403 handler takes the screen away,
- * the form shows nothing. A code or reason without a message reads "Couldn't save: {reason}" with the
- * server's own text marked English.
+ * A refused panel request as the panel's own message at its field or form, in the page's language. `null` for
+ * `ADMIN_REQUIRED` — the shared 403 handler takes the screen away, the form shows nothing. A code or reason without a
+ * message reads "Couldn't save: {reason}" with the server's own text marked English.
  */
 export function describeAdminError(
   t: ErrorsTranslator,

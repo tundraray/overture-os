@@ -13,11 +13,10 @@ import {
 } from './record-rules';
 
 /**
- * State of the record editor's form (an agent or a skill). The
- * saved record and the typed values are kept apart: "has changes", the conflict's fields and "Undo"
- * are comparisons of two values, never flags. No action but the author's own replaces the typed values
- * (Invariant 1), and a save carries only the version the edit started from or the one the author
- * accepted in a conflict (Invariant 2).
+ * State of the record editor's form (an agent or a skill). The saved record and the typed values are kept apart: "has
+ * changes", the conflict's fields and "Undo" are comparisons of two values, never flags. No action but the author's own
+ * replaces the typed values, and a save carries only the version the edit started from or the one the author accepted
+ * in a conflict.
  */
 
 type Phase = 'editing' | 'saving' | 'saved' | 'conflict';
@@ -30,7 +29,7 @@ export type RecordFormState = {
   readonly values: EditorDefinition;
   readonly phase: Phase;
   readonly error: LibraryErrorText | null;
-  /** The record saved elsewhere after a 409; `null` when its read failed (MC-10 without fields). */
+  /** The record saved elsewhere after a 409; `null` when its read failed (the conflict then lists no fields). */
   readonly conflictSaved: EditorRecord | null;
   /** What "Undo" puts back after "Discard changes" or "Take the saved version". */
   readonly undo: EditorDefinition | null;
@@ -178,7 +177,7 @@ export type RecordFormView = {
   changed: ChangedField[];
   /** The version a save carries; `null` for a new record. */
   version: number | null;
-  /** the record saved elsewhere and the fields it changed against the version the edit started from. */
+  /** The record saved elsewhere and the fields it changed against the version the edit started from. */
   conflict: { saved: EditorRecord | null; fields: ChangedField[] } | null;
 };
 

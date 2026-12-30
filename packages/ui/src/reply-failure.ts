@@ -6,9 +6,8 @@ import { ModelUnavailableReasonSchema } from '@overture-os/contracts';
 export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 
 /**
- * MC-11 by the reason, "Couldn't get a reply." for a model error and for any
- * other error of a reply; `model` is the model ID of the failed call, null when none is known (the reply error
- * block of a `failed` event with `model: null`).
+ * The text by the reason, "Couldn't get a reply." for a model error and for any other error of a reply; `model` is the
+ * model ID of the failed call, null when none is known (the reply error block of a `failed` event with `model: null`).
  * A provider reason names the model by its ID label.
  */
 export function replyFailureText(
@@ -43,7 +42,10 @@ export function replyFailureText(
   return t('replyFailed');
 }
 
-/** The first message of a new conversation, refused at start: model-providers MC-11, or MC-16 for the chat. */
+/**
+ * The first message of a new conversation, refused at start: the provider reason's text, or the refusal of the model
+ * for the chat.
+ */
 export function firstMessageRefusal(
   t: ErrorsTranslator,
   error: { reason?: string; model?: string | null },

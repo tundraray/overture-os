@@ -45,13 +45,13 @@ export type SectionHeaderProps = {
   onRename: (name: string) => Promise<boolean>;
   /** Resolves with whether the new order is saved. */
   onMove: (move: SectionMove) => Promise<boolean>;
-  /** "Delete section": the list opens the MC-4 dialog. */
+  /** "Delete section": the list opens its confirmation dialog. */
   onRequestDelete: () => void;
 };
 
 /**
- * HO-02, history-group.md: the section's name as an `h2` and its «⋯» menu — Rename (the name swaps for the rename
- * field), Move up, Move down, Delete section. Focus comes back to «⋯» after the field closes and after a move.
+ * The section's name as an `h2` and its «⋯» menu — Rename (the name swaps for the rename field), Move up, Move down,
+ * Delete section. Focus comes back to «⋯» after the field closes and after a move.
  */
 export function SectionHeader({
   section,

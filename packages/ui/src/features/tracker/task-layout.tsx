@@ -7,10 +7,9 @@ import { TaskPropertiesSkeleton } from './task-properties';
 import { SubtasksSkeleton } from './task-subtasks';
 
 /**
- * The task's two columns in the wide column (page-container, Variants): the main one gives way, the side one keeps
- * 288 px; they stack once the column is narrower than 768 px. The markup — and so Tab — goes properties,
- * description, subtasks, conversations, feed at every width; in two columns the properties
- * stand on the right above the conversations.
+ * The task's two columns in the wide column: the main one gives way, the side one keeps 288 px; they stack once the
+ * column is narrower than 768 px. The markup — and so Tab — goes properties, description, subtasks, conversations, feed
+ * at every width; in two columns the properties stand on the right above the conversations.
  */
 export const TASK_GRID =
   'grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_18rem] @3xl:grid-rows-[auto_1fr]';
@@ -20,10 +19,7 @@ export const CONVERSATIONS_PLACE =
   '@3xl:sticky @3xl:top-2 @3xl:col-start-2 @3xl:row-start-2 @3xl:self-start';
 export const FEED_PLACE = '@3xl:col-start-1 @3xl:row-start-2';
 
-/**
- * TT-08, TX-07, TX-08 Loading: the properties, the description, three subtask rows, the feed and the
- * conversations as skeletons.
- */
+/** Loading: the properties, the description, three subtask rows, the feed and the conversations as skeletons. */
 export function TaskSkeleton() {
   return (
     <div aria-busy className={TASK_GRID}>

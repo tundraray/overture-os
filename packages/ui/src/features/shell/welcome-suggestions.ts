@@ -27,7 +27,7 @@ const suggestionsOf = (
     prompt: t(`starter.${starter}.prompt`),
   }));
 
-/** TH-03 starter suggestions (UXRD 10.4) in the page's language: the card shows title and label, a click sends the prompt. */
+/** Starter suggestions in the page's language: the card shows title and label, a click sends the prompt. */
 export const welcomeSuggestions = (t: ChatTranslator): SuggestionConfig[] =>
   suggestionsOf(NEW_CHAT_STARTERS, t);
 

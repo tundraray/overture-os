@@ -31,8 +31,8 @@ export type RowPlace = {
 };
 
 /**
- * HO-03 "Move to section": the sections in their order with the current one checked, then under a line "New section"
- * and, for a conversation in a section, "Remove from section". Opens like "Notifications" beside the menu from 640 px.
+ * "Move to section": the sections in their order with the current one checked, then under a line "New section" and, for
+ * a conversation in a section, "Remove from section". Opens like "Notifications" beside the menu from 640 px.
  */
 export function MoveToSectionMenu({
   place,

@@ -28,8 +28,8 @@ const VERDICT_STATE: Record<TestVerdict, StateBadgeState> = {
 type Agent = NonNullable<TestRunView['agent']>;
 
 /**
- * The middle block of "Test" (CT-04 parts 2–4): the rounds' numbers and each test's round lines, what each fix
- * changes against the round before it, and the agent with its first version's definition.
+ * The middle block of "Test": the rounds' numbers and each test's round lines, what each fix changes against the round
+ * before it, and the agent with its first version's definition.
  */
 export function TestRunRounds({
   view,
@@ -168,7 +168,7 @@ export function TestRunRounds({
   );
 }
 
-/** "Agent" (CT-04 part 4): the label, then version 1's definition folded until asked. */
+/** "Agent": the label, then version 1's definition folded until asked. */
 function AgentPart({ agent }: { agent: Agent }) {
   const t = useTranslations('library.testRun');
   const [open, setOpen] = useState(false);

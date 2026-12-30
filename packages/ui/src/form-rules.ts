@@ -102,7 +102,7 @@ const QUOTA_MIN_USD = 0.01;
 const QUOTA_MAX_USD = 1_000_000;
 const QUOTA_MAX_DECIMALS = 2;
 const MINUTES_PER_HOUR = 60;
-/** idle hours go in steps of 0,25 hour. */
+/** Idle hours go in steps of 0,25 hour. */
 const IDLE_STEP_MINUTES = 15;
 
 type Decimal = { value: number; decimals: number };
@@ -219,8 +219,8 @@ export function passwordResetRules({
 // ---------- Roles and providers ----------
 
 /**
- * MC-26 has a text only for an empty name; the field's `maxLength` (`ROLE_NAME_MAX_LENGTH`) keeps the
- * name within the server's bound.
+ * Only an empty name has a text; the field's `maxLength` (`ROLE_NAME_MAX_LENGTH`) keeps the name within the server's
+ * bound.
  */
 export function roleNameRules({ name }: { name: string }): FieldErrors<'name'> {
   return isBlank(name) ? { name: 'roleNameRequired' } : {};
@@ -270,7 +270,7 @@ export function signInSettingsRules({
   absoluteHours,
 }: SignInSettingsValues): FieldErrors<keyof SignInSettingsValues> {
   const errors: FieldErrors<keyof SignInSettingsValues> = {};
-  // the field checks only a full address with a scheme; the server checks the scheme.
+  // The field checks only a full address with a scheme; the server checks the scheme.
   if (parseUrl(publicUrl) === null) errors.publicUrl = 'fullUrl';
 
   const idleMinutes = hoursToMinutes(idleHours);
@@ -416,7 +416,7 @@ export function selfLearningSettingsRules({
   return errors;
 }
 
-// ---------- Large tool results (tool-result-reading R-5) ----------
+// ---------- Large tool results ----------
 
 export type ToolResultSettingsValues = {
   storeFromChars: string;

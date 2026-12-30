@@ -27,8 +27,8 @@ import {
 } from './dropdown-menu';
 
 /**
- * the one control of the header, by status (UXRD Screen 3, control by status); its
- * label is `agents.header.{name}` and its failure `agents.header.{name}Failed`.
+ * The one control of the header, by status; its label is `agents.header.{name}` and its failure
+ * `agents.header.{name}Failed`.
  */
 type Control = {
   name: 'stop' | 'restart';

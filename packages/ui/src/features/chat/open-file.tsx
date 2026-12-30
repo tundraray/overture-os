@@ -53,9 +53,9 @@ export function useFileDownload(): (file: FileSummary) => void {
 }
 
 /**
- * Opens a PDF in a new browser tab: the empty tab opens on the press, which a popup blocker allows;
- * once the bytes arrive it loses its link to this page and goes to their blob URL, which is revoked at once. On a
- * failure the tab closes and the MC-6 notice shows.
+ * Opens a PDF in a new browser tab: the empty tab opens on the press, which a popup blocker allows; once the bytes
+ * arrive it loses its link to this page and goes to their blob URL, which is revoked at once. On a failure the tab
+ * closes and a notice shows.
  */
 export function useOpenPdf(): (file: FileSummary) => void {
   const { apiClient } = useShellServices();

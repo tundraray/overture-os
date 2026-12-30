@@ -53,7 +53,7 @@ async function openDialog(props: HarnessProps = {}) {
   return { user, dialog };
 }
 
-describe('DeleteThreadDialog — DLG-01', () => {
+describe('DeleteThreadDialog', () => {
   it('is an alertdialog «Delete chat?» naming the thread in quotation marks, with focus on «Cancel»', async () => {
     const { dialog } = await openDialog();
 

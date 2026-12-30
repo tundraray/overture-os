@@ -168,7 +168,7 @@ function AgentHint({ tab }: { tab: TabOf<'agent'> }) {
   );
 }
 
-/** The view «Memory»: the MC-9 line over the table of «My memory». */
+/** The view «Memory»: a line of explanation over the table of «My memory». */
 function MemoryBody() {
   const t = useTranslations('account.memory');
   return (
@@ -180,8 +180,8 @@ function MemoryBody() {
 }
 
 /**
- * The tabs the panel holds: views of the conversation keep their own bodies, items
- * read themselves by their key with the FW-03 states.
+ * The tabs the panel holds: views of the conversation keep their own bodies, items read themselves by their key with
+ * the loading, missing and error states of a tab.
  */
 const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   schema: {
@@ -286,7 +286,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   },
   mcp_app: {
     Label: ItemName,
-    // The server's name is in the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
+    // The server's name is in the pill's tooltip.
     Hint: ({ tab }) => `${tab.name} · ${tab.server}`,
     Body: ({ tab, onClose }) => (
       // Another call's tab loads its own page.

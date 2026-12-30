@@ -51,7 +51,7 @@ function element(
 const composer = (): HTMLElement =>
   document.body.appendChild(element('textarea'));
 
-/** the rename field sits inside the `[data-shortcuts-blocked]` wrapper. */
+/** The rename field sits inside the `[data-shortcuts-blocked]` wrapper. */
 const renameField = (): HTMLElement => {
   const wrapper = document.body.appendChild(
     element('div', { 'data-shortcuts-blocked': '' }),
@@ -73,7 +73,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('isShortcutBlocked — where the global shortcuts do not fire (UXRD 7.3)', () => {
+describe('isShortcutBlocked — where the global shortcuts do not fire', () => {
   it.each([
     {
       where: 'composer, no layer open',
@@ -82,19 +82,19 @@ describe('isShortcutBlocked — where the global shortcuts do not fire (UXRD 7.3
       toggleSidebar: false,
     },
     {
-      where: 'SB-08 rename field',
+      where: 'rename field',
       setup: () => renameField(),
       newChat: true,
       toggleSidebar: true,
     },
     {
-      where: 'open alertdialog (DLG-01)',
+      where: 'open alertdialog',
       setup: () => (openLayer({ role: 'alertdialog' }), composer()),
       newChat: true,
       toggleSidebar: true,
     },
     {
-      where: 'open menu («⋯», SB-11)',
+      where: 'open menu («⋯»)',
       setup: () => (openLayer({ role: 'menu' }), composer()),
       newChat: true,
       toggleSidebar: true,
@@ -157,7 +157,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       expected: null,
     },
     { keys: TOGGLE_SIDEBAR, expected: 'toggle-sidebar' },
-    // the new combinations by `event.code`, Latin and Cyrillic layouts.
+    // The new combinations by `event.code`, Latin and Cyrillic layouts.
     { keys: PALETTE, expected: 'palette' },
     { keys: { code: 'Slash', key: '.', ctrlKey: true }, expected: 'shortcuts' },
     {
@@ -215,7 +215,7 @@ describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
   );
 });
 
-describe('platform symbol in hints (UXRD 7.3: ⌘ on macOS, Ctrl elsewhere)', () => {
+describe('platform symbol in hints (⌘ on macOS, Ctrl elsewhere)', () => {
   it.each([
     { source: { platform: 'MacIntel' }, apple: true },
     { source: { platform: 'Win32' }, apple: false },

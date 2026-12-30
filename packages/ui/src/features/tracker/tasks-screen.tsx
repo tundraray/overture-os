@@ -38,11 +38,11 @@ import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
 import { TrackerLabelFilter } from './tracker-labels';
 import { TRACKER_STATUSES } from './tracker-status';
 
-/** the view of «Задачи», the one choice that outlives a reload. */
+/** The view of «Задачи», the one choice that outlives a reload. */
 const ViewSchema = z.enum(['list', 'board']);
 type View = z.infer<typeof ViewSchema>;
 
-/** The user's own key (DD «Вид в браузере»): another user in this browser does not read it. */
+/** The user's own key: another user in this browser does not read it. */
 const viewStorageKey = (userId: string): string => `aos_tracker_view:${userId}`;
 
 /** The user's saved view; a missing key or another value reads as the list. */
@@ -132,7 +132,7 @@ function TaskLists({ userId }: { userId: string }) {
 
   useFocusPageTitle();
 
-  /** the filter goes, and focus lands on "New task". */
+  /** The filter goes, and focus lands on "New task". */
   const clearLabel = (): void => {
     setLabel(null);
     newTaskRef.current?.focus();
@@ -144,8 +144,8 @@ function TaskLists({ userId }: { userId: string }) {
   };
 
   /**
-   * DC-W1, TX-03, TX-05: a new task shows in "To do" — of "Open" in the list, its column on the board; another
-   * filter of the list or a label (a new task has none) is dropped, and the new key reads with it.
+   * A new task shows in "To do" — of "Open" in the list, its column on the board; another filter of the list or a label
+   * (a new task has none) is dropped, and the new key reads with it.
    */
   const onCreated = (): void => {
     if ((view === 'board' || filter === 'open') && label === null)
@@ -208,8 +208,8 @@ function TaskLists({ userId }: { userId: string }) {
 }
 
 /**
- * Below 768 px the filter and the order share the line under the title (Responsive Behavior); from 768 px each
- * stands at its width and narrows, its value cut short, only when even a line of its own is too narrow for it.
+ * Below 768 px the filter and the order share the line under the title; from 768 px each stands at its width and
+ * narrows, its value cut short, only when even a line of its own is too narrow for it.
  */
 const HEADER_SELECT = 'min-w-0 flex-1 md:flex-initial';
 

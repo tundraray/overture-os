@@ -47,11 +47,11 @@ const focusMenuButton = (): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[${MENU_BUTTON_ATTRIBUTE}]`);
 
 /**
- * the rail RL-01 and the sidebar card at ≥ 768 px (collapsed, the rail alone), the modal shelf SB-13 below.
- * The thread list mounts inside `nav "Chat history"`. On a panel address the panel's sections take the place of
- * "New chat" and the list, unless the user has no right there (AD-02 keeps the ordinary sidebar). The search
- * field SR-01 stands above the list; while it holds a searchable text the matches take the list's place, and the
- * list stays mounted, hidden, with its pages and scroll.
+ * The rail and the sidebar card at ≥ 768 px (collapsed, the rail alone), the modal shelf below. The thread list mounts
+ * inside `nav "Chat history"`. On a panel address the panel's sections take the place of "New chat" and the list,
+ * unless the user has no right there (then the ordinary sidebar stays). The search field stands above the list; while
+ * it holds a searchable text the matches take the list's place, and the list stays mounted, hidden, with its pages and
+ * scroll.
  */
 export function AppSidebar() {
   const t = useTranslations('shell.sidebar');
@@ -65,11 +65,11 @@ export function AppSidebar() {
   const panel = route.kind === 'admin' && adminRight !== 'denied';
   const newChatRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLAnchorElement>(null);
-  // Set when the drawer closes because a thread or SB-03 was picked: that action focuses its own target
-  // (HD-03 or the composer, UXRD 7.4), so the drawer must not pull focus back to "Menu" after its exit transition.
+  // Set when the drawer closes because a thread or "New chat" was picked: that action focuses its own target (the
+  // header title or the composer), so the drawer must not pull focus back to "Menu" after its exit transition.
   const actionOwnsFocus = useRef(false);
   const newChatShortcut = useShortcutLabel('new-chat');
-  // SB-03 shows its shortcut inline only where a keyboard is likely: ≥ 1024 px with a fine pointer.
+  // "New chat" shows its shortcut inline only where a keyboard is likely: ≥ 1024 px with a fine pointer.
   const showShortcutHint =
     useMediaQuery('(min-width: 1024px) and (pointer: fine)') && !isMobile;
 
@@ -192,10 +192,9 @@ const focusUserMenu = (): void =>
   document.querySelector<HTMLElement>(`[${USER_MENU_ATTRIBUTE}]`)?.focus();
 
 /**
- * LF-03 of the live-feed UXRD: the offer at the bottom of the sidebar card and of the drawer. "Turn on notifications"
- * asks the browser, «×» hides the offer in this browser; after the browser's answer the offer is gone and focus moves
- * to the avatar in the rail. Its appearance is not announced: it is not urgent and stands in the sidebar's
- * Tab order.
+ * The notifications offer at the bottom of the sidebar card and of the drawer. "Turn on notifications" asks the
+ * browser, «×» hides the offer in this browser; after the browser's answer the offer is gone and focus moves to the
+ * avatar in the rail. Its appearance is not announced: it is not urgent and stands in the sidebar's Tab order.
  */
 function NotificationOffer() {
   const t = useTranslations('shell.notifications');

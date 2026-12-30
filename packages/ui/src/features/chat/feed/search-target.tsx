@@ -31,8 +31,8 @@ import { useFeed, useFeedSelector } from './feed-context';
 type PlaceTarget = Extract<FeedTarget, { kind: 'place' }>;
 
 /**
- * The feed element an opened match marks (DD KD-7): a message by `seq`, or a tool-call block by `callId`. A new
- * object per opening: blocks compare it by identity to open once for each opening.
+ * The feed element an opened match marks: a message by `seq`, or a tool-call block by `callId`. A new object per
+ * opening: blocks compare it by identity to open once for each opening.
  */
 export type SearchMark = { seq: number | null; callId: string | null };
 
@@ -41,7 +41,7 @@ const SearchMarkContext = createContext<SearchMark | null>(null);
 /** Hands the feed's mark to its messages and tool-call blocks; null — nothing is marked. */
 export const SearchMarkProvider = SearchMarkContext.Provider;
 
-/** The attributes that mark an element and let it take focus programmatically (search-result.md, opening). */
+/** The attributes that mark an element and let it take focus programmatically. */
 const markedProps = (marked: boolean) =>
   marked ? { 'data-search-target': '', tabIndex: -1 } : {};
 
@@ -123,13 +123,11 @@ type Applied = {
 
 /**
  * Takes the pending target of the feed's own source from the feed target store once the whole history is drawn, and
- * returns the mark the feed hands down (DD KD-7). The target is scrolled to the upper
- * third, marked and focused; each opening is logged with its opener and whether the target was found. Without an
- * element
- * (a call drawn as a card) nothing is marked. A match older than the feed's first entry first has the feed
- * opened around it, and is marked once the feed draws an entry not newer than it. The mark goes when another place is
- * opened, when the feed shows
- * another source (the screens are not remounted between conversations or agents) and when the feed unmounts.
+ * returns the mark the feed hands down. The target is scrolled to the upper third, marked and focused; each opening is
+ * logged with its opener and whether the target was found. Without an element (a call drawn as a card) nothing is
+ * marked. A match older than the feed's first entry first has the feed opened around it, and is marked once the feed
+ * draws an entry not newer than it. The mark goes when another place is opened, when the feed shows another source (the
+ * screens are not remounted between conversations or agents) and when the feed unmounts.
  */
 export function useFeedSearchMark(
   containerRef: RefObject<HTMLElement | null>,
@@ -244,8 +242,8 @@ export function useFeedSearchMark(
     }
     const feed = containerRef.current;
     if (feed === null) return;
-    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed. The
-    // find bar keeps focus in its field on every step (conversation-find.md, Accessibility).
+    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed. The find bar
+    // keeps focus in its field on every step.
     const { kind } = applied.target.opener;
     const keepsFocus =
       kind === 'find' || (kind === 'outline' && !isMobileViewport());

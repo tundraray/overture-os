@@ -50,8 +50,8 @@ import type { ErrorsTranslator } from './translators';
 import { cn } from './utils';
 
 /**
- * The one handling of a refused change for the panel's forms, confirmations and switches: logged once,
- * here, with the request's shape only (no body, so no secret), and turned into the UXRD text.
+ * The one handling of a refused change for the panel's forms, confirmations and switches: logged once, here, with the
+ * request's shape only (no body, so no secret), and turned into the message shown to the user.
  */
 export function describeRefusal(
   t: ErrorsTranslator,
@@ -68,7 +68,7 @@ export function describeRefusal(
   return describeAdminError(t, error, context);
 }
 
-/** settings-form, warning: the consequence of a setting, placed at its field; it does not block saving. */
+/** A warning: the consequence of a setting, placed at its field; it does not block saving. */
 export function FormWarning({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-ui text-foreground">
@@ -95,7 +95,7 @@ export type AdminTextFieldProps = {
   maxLength?: number;
   /** The unit after the input, e.g. "hours". */
   suffix?: string;
-  /** A button in the input's row: settings-form, "Save in place" with one field. */
+  /** A button in the input's row, for saving one field in place. */
   action?: ReactNode;
   /** The input's own width, e.g. `w-24` for a short number. */
   inputClassName?: string;
@@ -107,7 +107,7 @@ export type AdminTextFieldProps = {
   placeholder?: string;
 };
 
-/** One text field of a form: label, input, hint and field error (settings-form). */
+/** One text field of a form: label, input, hint and field error. */
 export function AdminTextField({
   id,
   label,
@@ -206,12 +206,12 @@ export type AdminRadioFieldProps<Value extends string> = {
   value: Value;
   options: readonly AdminRadioOption<Value>[];
   onChange: (value: Value) => void;
-  /** settings-form warning under the radios: the consequence of the choice; it does not block saving. */
+  /** The warning under the radios: the consequence of the choice; it does not block saving. */
   warning?: ReactNode;
 };
 
 /**
- * A one-of-several field of a form (settings-form, shadcn `radio-group`): legend, radios, a hint per choice, a
+ * A one-of-several field of a form (shadcn `radio-group`): legend, radios, a hint per choice, a
  * warning of the group.
  */
 export function AdminRadioField<Value extends string>({
@@ -296,12 +296,12 @@ export type AdminSelectFieldProps = {
   onChange: (value: string) => void;
   error: string | undefined;
   hint?: string;
-  /** settings-form warning under the field: the consequence of the choice; it does not block saving. */
+  /** The warning under the field: the consequence of the choice; it does not block saving. */
   warning?: ReactNode;
   disabled?: boolean;
 };
 
-/** A drop-down field of a form (settings-form, shadcn `select`): label, trigger, hint, warning, field error. */
+/** A drop-down field of a form (shadcn `select`): label, trigger, hint, warning, field error. */
 export function AdminSelectField({
   id,
   label,
@@ -382,7 +382,7 @@ export function AdminSelectField({
 
 export type AdminFormApi<Values> = {
   values: Values;
-  /** Sets a field's value and clears the error shown at it (settings-form, field error). */
+  /** Sets a field's value and clears the error shown at it. */
   set: <Key extends keyof Values>(name: Key, value: Values[Key]) => void;
   /** Clears an error whose key is not a value of its own (e.g. `long.inputUsdPerMTok`). */
   clearError: (key: string) => void;
@@ -434,7 +434,7 @@ const shownErrorText = (
       : shown.text;
 
 /**
- * the panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
+ * The panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
  * order); disables itself while saving, so a second press sends nothing; shows a refusal at its field or
  * above the actions, keeping what was typed.
  */

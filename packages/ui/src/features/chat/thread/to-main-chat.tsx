@@ -106,10 +106,7 @@ export const ToMainChatButton: FC = () => {
   );
 };
 
-/**
- * "To main chat" of the selection actions (selection-actions.md, variant "Beside conversation"): the selection
- * and the focus stay.
- */
+/** "To main chat" of the selection actions of the beside conversation: the selection and the focus stay. */
 export const ToMainSelectionAction: FC = () => {
   const { quote } = useSelectedFragment();
   const toMain = useSendToMain();
@@ -121,10 +118,10 @@ export const ToMainSelectionAction: FC = () => {
         variant="outline"
         size="sm"
         className={SELECTION_ACTION_CLASS}
-        // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
+        // The panel is the pointer's path: Tab does not reach it.
         tabIndex={-1}
         disabled={transfer === 'pending'}
-        // The selection stays where it is (UXRD Accessibility).
+        // The selection stays where it is.
         onClick={() => void send(quote.text)}
       >
         {icon}

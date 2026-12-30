@@ -43,9 +43,9 @@ const LINK =
   'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /**
- * The tab "Test" / "Training" of the run's own conversation (self-learning UXRD TR-02, create-and-test UXRD
- * one component — the line "when and from what", the summary and the read states are shared, the middle
- * block is the run's own. Read on open and again on every live change of the conversation (read-on-open).
+ * The tab "Test" / "Training" of the run's own conversation: one component — the line "when and from what", the summary
+ * and the read states are shared, the middle block is the run's own. Read on open and again on every live change of the
+ * conversation (read-on-open).
  */
 export function RunTab({
   run,
@@ -106,7 +106,10 @@ function useFocusAfterReload(
   };
 }
 
-/** "Not found" for anyone but the starter, the error MC-13 with "Retry", the skeleton, then the tab; a failed re-read keeps it under a line with "Retry". */
+/**
+ * "Not found" for anyone but the starter, the load error with "Retry", the skeleton, then the tab; a failed re-read
+ * keeps it under a line with "Retry".
+ */
 function RunView<T>({
   view,
   children,
@@ -149,7 +152,7 @@ type RunState = Pick<
   'status' | 'cappedAt' | 'failureReason' | 'spentUsd' | 'capUsd' | 'pool'
 >;
 
-/** Part 1 "Total": status and spend, the run's own lines and buttons, then its course. */
+/** "Total": status and spend, the run's own lines and buttons, then its course. */
 function Summary({
   view,
   progress,
@@ -395,7 +398,7 @@ const judgedRounds = (view: TestRunView): TestRunView['rounds'] =>
       view.tests.every((test) => test.rounds[index]?.verdict != null),
   );
 
-/** The test run's summary (CT-04 part 1): the passed lines, the library line, each fix's activation, delete. */
+/** The test run's summary: the passed lines, the library line, each fix's activation, delete. */
 function TestRunSummary({
   view,
   reload,

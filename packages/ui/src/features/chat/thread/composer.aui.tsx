@@ -63,7 +63,7 @@ export const Composer: FC<{
   newThreadFailure?: SendFailure | null;
   /** Backspace in the empty field removes the last pill, else the chip; none without either. */
   onEmptyBackspace?: () => void;
-  /** The line under the field that describes it: the action chip's cap note (create-and-test MC-2); none without it. */
+  /** The line under the field that describes it: the action chip's cap note; none without it. */
   note?: ReactNode;
   /** The line on what the agent will not see of the open document; it describes the field too. */
   materialNote?: string | null;
@@ -118,7 +118,7 @@ export const Composer: FC<{
     (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
     false,
   );
-  // only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
+  // Only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
   const lastOwn = useAuiState((s) =>
     textTarget === undefined
       ? null
@@ -143,8 +143,7 @@ export const Composer: FC<{
       (s.thread.isRunning && !s.thread.capabilities.queue),
   );
   const textSendable = useAuiState((s) => s.composer.canSend);
-  // a message may go while its files upload — it waits in the tray; Invariant 3 — not with a
-  // failed tile.
+  // A message may go while its files upload — it waits in the tray; not with a failed tile.
   const uploadFailed = files.some((file) => file.status === 'failed');
   const sendDisabled =
     sendBlocked ||
@@ -183,8 +182,8 @@ export const Composer: FC<{
       onSubmit={submit}
     >
       {mention?.lists}
-      {/* The capsule (foundations, Conversation): radius 3xl, a 1 px border, its shadow upward onto the feed. The seeded composer takes files.
-          AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
+      {/* The capsule: radius 3xl, a 1 px border, its shadow upward onto the feed. The seeded composer takes files.
+          The field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <ChatComposer
         toolbar={
           <ComposerToolbar
@@ -199,9 +198,8 @@ export const Composer: FC<{
           />
         }
       >
-        {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
-            Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box
-            shows the focus. */}
+        {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row; `order` keeps the chip
+            and the tiles above it. The field draws no ring of its own: the box shows the focus. */}
         <ComposerPrimitive.Input
           placeholder={placeholder}
           className={COMPOSER_INPUT}
@@ -216,7 +214,7 @@ export const Composer: FC<{
             onAttach === null
               ? undefined
               : (event) => {
-                  // text in the clipboard wins; only a clipboard without text attaches its files.
+                  // Text in the clipboard wins; only a clipboard without text attaches its files.
                   const { clipboardData } = event;
                   const pasted = Array.from(clipboardData.files);
                   if (
@@ -252,7 +250,7 @@ export const Composer: FC<{
               empty
             )
               onEmptyBackspace();
-            // the empty field takes the last own message; the list is closed in an empty field.
+            // The empty field takes the last own message; the list is closed in an empty field.
             if (event.key === 'ArrowUp' && empty && lastOwn !== null) {
               event.preventDefault();
               aui.composer.setText(lastOwn);
@@ -260,7 +258,7 @@ export const Composer: FC<{
           }}
         />
         <FieldQuote />
-        {/* the chip, then the pills, in one row that wraps. */}
+        {/* The chip, then the pills, in one row that wraps. */}
         {chip !== null && (
           <div className="order-1 flex flex-wrap items-start gap-1.5 px-3 pt-3">
             {chip}

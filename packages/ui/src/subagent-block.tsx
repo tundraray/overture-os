@@ -79,7 +79,7 @@ function delegationStatus(nodes: readonly AgentNode[]): AgentStatusView {
     : 'failed';
 }
 
-/** A list item, whether its agents still work, and what MC-7 says when its block ends. */
+/** A list item, whether its agents still work, and what is announced when its block ends. */
 type BlockItem = {
   item: SubagentItem;
   active: boolean;

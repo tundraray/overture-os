@@ -101,11 +101,10 @@ async function schedulesOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
 }
 
 /**
- * The plugin's switch (design-web.md KD-5; library-row.md; plugin-record.md, part 1): `SavingSwitch` turns the
- * plugin on at once. Off always goes through the plugin's off function: the viewer's schedules on the plugin's agents
- * are read first, and with any of them OF-01 names them before the plugin goes off. Every change re-reads
- * `libraryIndex`, so the plugin's group and the menu «+» follow without a reload. A refused read or switch
- * is a Caption under the switch, and the plugin stays on.
+ * The plugin's switch: `SavingSwitch` turns the plugin on at once. Off always goes through the plugin's off function:
+ * the viewer's schedules on the plugin's agents are read first, and with any of them a dialog names them before the
+ * plugin goes off. Every change re-reads `libraryIndex`, so the plugin's group and the menu «+» follow without a
+ * reload. A refused read or switch is a Caption under the switch, and the plugin stays on.
  */
 export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
   const recordAction = useRecordAction();
@@ -201,17 +200,16 @@ export type PluginRecord = Extract<RecordDetail, { kind: 'plugin' }>;
 /** Versions the list shows before "Show all". */
 const VERSIONS_SHOWN = 5;
 
-/** The kinds of the composition in the order of PL-04; a kind without records is not shown. */
+/** The kinds of the composition in the order they are listed; a kind without records is not shown. */
 const COMPOSITION_KINDS = ['agent', 'deep_agent', 'skill'] as const;
 
 type CompositionRow = PluginComposition['records'][number];
 
 /**
- * The plugin's page `/library/<id>` (plugins UXRD Screen 5; plugin-record.md; design-web.md KD-1 – KD-3): to whom
- * the server gives `canEdit` — the lead and an administrator — the base, the release block, the composition, the
- * systems and the versions; to a recipient the reading of what the plugin holds with its switch. The flags decide
- * every control: the server checks each action. A plugin shipped with the platform reads the same to everyone:
- * its switch, what it holds and its actions.
+ * The plugin's page `/library/<id>`: to whom the server gives `canEdit` — the lead and an administrator — the base, the
+ * release block, the composition, the systems and the versions; to a recipient the reading of what the plugin holds
+ * with its switch. The flags decide every control: the server checks each action. A plugin shipped with the platform
+ * reads the same to everyone: its switch, what it holds and its actions.
  */
 export function PluginPage({
   plugin,
@@ -223,7 +221,7 @@ export function PluginPage({
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const { libraryIndex } = useShellServices();
-  // the switch stands where the viewer's list holds the plugin; an administrator on another's plugin has none.
+  // The switch stands where the viewer's list holds the plugin; an administrator on another's plugin has none.
   const row = useStore(
     libraryIndex,
     (state) => state.records?.get(plugin.id) ?? null,
@@ -312,8 +310,8 @@ function useFocusWhen(ready: boolean, target: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The lead's and an administrator's part of the page. The base is an unsaved form under `leaveGuard`
- * until "Release version {N}" sends it. Every action re-reads the page, and those of KD-3 `libraryIndex` too.
+ * The lead's and an administrator's part of the page. The base is an unsaved form under `leaveGuard` until "Release
+ * version {N}" sends it. Every action re-reads the page, and those that change the library `libraryIndex` too.
  */
 function LeadPlugin({
   plugin,
@@ -562,8 +560,8 @@ function LeadPlugin({
 }
 
 /**
- * the composition by kind with the draft marks, "Open" and the row's menu. After an addition the new row
- * takes focus and, when the copy lost links, carries MC-18.
+ * The composition by kind with the draft marks, "Open" and the row's menu. After an addition the new row takes focus
+ * and, when the copy lost links, says so.
  */
 function Composition({
   plugin,
@@ -784,9 +782,9 @@ function CompositionLine({
 }
 
 /**
- * the systems the plugin's records need, each named by the agents that need it, and those the lead added by
- * hand with «✕». "Add system" offers only the systems the lead may use himself (DD, Out of scope). The hand-added
- * list is part of the base: it goes with the release.
+ * The systems the plugin's records need, each named by the agents that need it, and those the lead added by hand with
+ * «✕». "Add system" offers only the systems the lead may use himself. The hand-added list is part of the base: it goes
+ * with the release.
  */
 function Servers({
   composition,
@@ -890,7 +888,7 @@ function Servers({
   );
 }
 
-/** newest first, the last five and "Show all"; "Active" at the active one. Lines only inform. */
+/** Newest first, the last five and "Show all"; "Active" at the active one. Lines only inform. */
 function Versions({
   versions,
 }: {

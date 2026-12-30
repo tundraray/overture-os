@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe('useGlobalShortcuts — Ctrl/⌘+Shift+O wiring', () => {
-  it('opens a new chat and takes the key from the browser; inside SB-08 it does neither', () => {
+  it('opens a new chat and takes the key from the browser; inside a rename field it does neither', () => {
     renderHook(() => useGlobalShortcuts(), { wrapper });
     const composer = document.body.appendChild(
       document.createElement('textarea'),

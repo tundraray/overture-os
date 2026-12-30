@@ -98,8 +98,8 @@ export type DataTableRow = {
   /** The last action on the row failed: the text is shown under the row. */
   error?: ReactNode;
   /**
-   * The line under the row (data-table, action outcome): what an action ended with, such as a connection check, or a
-   * failure the record itself carries, such as a schedule's last trigger that was not sent.
+   * The line under the row: what an action ended with, such as a connection check, or a failure the record itself
+   * carries, such as a schedule's last trigger that was not sent.
    */
   result?: DataTableResult;
 };
@@ -192,7 +192,7 @@ type DataTableProps = {
   /** May be empty only while loading, when the screen is not known yet. */
   columns: readonly DataTableColumn[];
   state: DataTableState;
-  /** Up to two actions read as buttons; the screen picks the «⋯» menu where the UXRD draws one. */
+  /** Up to two actions read as buttons; a screen that needs a «⋯» menu picks it instead. */
   actionsAs?: 'buttons' | 'menu';
   /** The two-line variant below 768 px: no header, the first cell, then the others joined by « · ». Plain rows only. */
   twoLines?: boolean;
@@ -271,7 +271,7 @@ function displayRows(shown: Shown): { row: DataTableRow; leaving: boolean }[] {
 }
 
 /**
- * first target of the next row, else of the previous one, else to the page `h1`.
+ * First target of the next row, else of the previous one, else to the page `h1`.
  */
 function moveFocusAfterDeparture(
   body: HTMLElement | null,
@@ -304,8 +304,8 @@ function moveFocusAfterDeparture(
 }
 
 /**
- * design-system data-table on shadcn `table` at the panel's compact density: rows
- * of 32 px, cells padded 12 px, Data text, technical names in Mono. Rows keep the server's order.
+ * The data table on shadcn `table` at the panel's compact density: rows of 32 px, cells padded 12 px, Data text,
+ * technical names in Mono. Rows keep the server's order.
  */
 export function DataTable({
   caption,
@@ -444,7 +444,7 @@ export function DataTable({
   );
 }
 
-/** data-table, Anatomy: 8 px between cells, 12 px from the table's edges. */
+/** 8 px between cells, 12 px from the table's edges. */
 const headClass =
   'h-8 px-2 text-caption font-medium text-muted-foreground first:pl-3 last:pr-3';
 const cellClass = 'px-2 py-0 align-middle first:pl-3 last:pr-3';
@@ -708,7 +708,7 @@ function RowGroup({
 }
 
 /**
- * data-table, action outcome: a Caption line under the row. It sticks to the visible block's left edge at the block's
+ * The outcome of an action: a Caption line under the row. It sticks to the visible block's left edge at the block's
  * width, so it wraps instead of scrolling with a wide table; the region `status` announces start and outcome politely,
  * and a standing failure has no such region.
  */

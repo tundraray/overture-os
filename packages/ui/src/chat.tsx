@@ -177,7 +177,7 @@ export function ComposerToolbar({
 }: {
   interrupt: ReactNode;
   sendDisabled: boolean;
-  /** The send button's tooltip: MC-4 while a tile failed to upload. */
+  /** The send button's tooltip: the upload hint while a tile failed to upload. */
   sendHint: string;
   /** The tooltip explains why the button is unavailable, so it shows on the disabled button too. */
   sendBlockedHint: boolean;
@@ -204,7 +204,7 @@ export function ComposerToolbar({
           className="size-auto h-8 px-2 touch:h-10 touch:px-3 aria-disabled:opacity-50"
           aria-label={t('composer.send')}
           disabled={sendDisabled}
-          // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
+          // A native disabled button gets no hover: the hint of a failed tile must still show.
           focusableWhenDisabled={sendBlockedHint}
         >
           <CornerDownLeftIcon className="size-4" />

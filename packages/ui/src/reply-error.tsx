@@ -86,10 +86,9 @@ type RetryState =
   'idle' | 'retrying' | 'started' | 'movedOn' | 'failed' | 'refused';
 
 /**
- * TH-08 under a failed reply: a fixed text by the root's failure reason — never the server or model error
- * text. «Try again» only on the feed's last message while the conversation view says `retryable`
- * (Invariant 1): a sub-agent has no conversation view, and a quota or disabled
- * account failure comes with `retryable` false.
+ * The block under a failed reply: a fixed text by the root's failure reason — never the server or model error text.
+ * «Try again» only on the feed's last message while the conversation view says `retryable`: a sub-agent has no
+ * conversation view, and a quota or disabled account failure comes with `retryable` false.
  */
 export function ReplyError({
   reason,
@@ -115,7 +114,7 @@ export function ReplyError({
   const textRef = useRef<HTMLParagraphElement>(null);
   const textId = useId();
 
-  // The button left — the retry started or the conversation moved on: focus goes to the block's text (UXRD Accessibility).
+  // The button left — the retry started or the conversation moved on: focus goes to the block's text.
   useEffect(() => {
     if (state === 'started' || state === 'movedOn') textRef.current?.focus();
   }, [state]);
@@ -136,7 +135,7 @@ export function ReplyError({
     } catch (cause) {
       const failure = threadRefusal(cause);
       const code = failure?.code;
-      // a closed trainer's conversation — the store re-read the view, the button leaves with it.
+      // A closed trainer's conversation — the store re-read the view, the button leaves with it.
       if (code === TrainingErrorCode.TRAINER_NOT_ACCEPTING) {
         setState('idle');
         return;

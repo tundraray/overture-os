@@ -10,9 +10,9 @@ import type {
 import { shownLabels } from './tracker-labels';
 
 /**
- * The hidden name of a task's link in a list row or on a board card, in the order of MC-9: "{title}, {status}", then
- * the parent, priority, due date, labels, done subtasks and the conversations' state; an empty field says nothing.
- * `due` — the formatted due day; `status` — the one on screen, a moved card's pending one.
+ * The hidden name of a task's link in a list row or on a board card: "{title}, {status}", then the parent, priority,
+ * due date, labels, done subtasks and the conversations' state; an empty field says nothing. `due` — the formatted due
+ * day; `status` — the one on screen, a moved card's pending one.
  */
 export function TaskSummaryName({
   task,

@@ -96,8 +96,8 @@ export function taskRowsOf(
 }
 
 /**
- * Part 8 of decision-card.md: the tools a code run can call, one phrase per line "{name} — changes" or
- * "— reads"; the mark is a word, weight only helps. The same in every state of the card.
+ * The tools a code run can call, one phrase per line "{name} — changes" or "— reads"; the mark is a word, weight only
+ * helps. The same in every state of the card.
  */
 export function CanCallList({ items }: { items: CanCall }) {
   const t = useTranslations('agents.runCode.canCall');
@@ -156,8 +156,8 @@ export function stepsOf(confirmation: Confirmation): string[] | null {
 }
 
 /**
- * The body of «Proposed steps» (decision-card.md, Variants; UXRD TC-03): the title from the tool's label, the steps
- * as the agent wrote them in a numbered list, never cut, and the MC-5 hint under them.
+ * The body of «Proposed steps»: the title from the tool's label, the steps as the agent wrote them in a numbered list,
+ * never cut, and the hint under them.
  */
 export function StepsBody({
   title,

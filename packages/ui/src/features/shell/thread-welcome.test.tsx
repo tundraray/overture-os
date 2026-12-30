@@ -51,7 +51,7 @@ function lastUserText(options: ChatModelRunOptions): string {
     .join('');
 }
 
-describe('ShellWelcome + welcome suggestions — TH-02 / TH-03 (S-9)', () => {
+describe('ShellWelcome + welcome suggestions', () => {
   it('shows the greeting and four suggestions; clicking one sends its joined text at once', async () => {
     const user = userEvent.setup();
     const run = vi.fn<(options: ChatModelRunOptions) => void>();

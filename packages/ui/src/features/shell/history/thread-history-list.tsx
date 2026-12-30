@@ -79,10 +79,10 @@ export type ThreadHistoryListState =
   | { kind: 'error'; onRetry: () => void }
   | { kind: 'ready'; groups: readonly ThreadGroup[] };
 
-/** What started a next-page load: only a keyboard start moves focus to the first new thread (UXRD 6.8 Loaded). */
+/** What started a next-page load: only a keyboard start moves focus to the first new thread. */
 export type LoadMoreSource = 'keyboard' | 'pointer' | 'viewport';
 
-/** the runtime's `hasMore`/`isLoadingMore`, ShellStatus `loadMoreFailed` and `threads.loadMore()`. */
+/** The runtime's `hasMore`/`isLoadingMore`, ShellStatus `loadMoreFailed` and `threads.loadMore()`. */
 export type ThreadListPagination = {
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -90,7 +90,10 @@ export type ThreadListPagination = {
   onLoadMore: (source: LoadMoreSource) => void;
 };
 
-/** What the view hands each row: `onRequestDelete` opens DLG-01 for it, `place` drives its HO-03 items. */
+/**
+ * What the view hands each row: `onRequestDelete` opens the delete dialog for it, `place` drives its "Move to section"
+ * items.
+ */
 export type RowControls = {
   onRequestDelete: () => void;
   /** "Archive": the row leaves the list, focus moves on and the notice offers "Restore". */
@@ -102,8 +105,8 @@ export type RowControls = {
 };
 
 /**
- * The archive of a row and the return from it: `archive` resolves false when the server refused (the library
- * shows the row again and the adapter reports MC-5); `restore` re-reads page 1 and resolves false on a refusal.
+ * The archive of a row and the return from it: `archive` resolves false when the server refused (the library shows the
+ * row again and the adapter reports it); `restore` re-reads page 1 and resolves false on a refusal.
  */
 export type ListArchiving = {
   archive: (entry: ThreadListEntry) => Promise<boolean>;
@@ -113,19 +116,19 @@ export type ListArchiving = {
 export type ThreadHistoryListViewProps = {
   state: ThreadHistoryListState;
   pagination: ThreadListPagination;
-  /** Renders one SB-06 row; the container decides which row is active. */
+  /** Renders one thread row; the container decides which row is active. */
   renderItem: (entry: ThreadListEntry, row: RowControls) => ReactNode;
   places: ListPlaceActions;
   archiving: ListArchiving;
   /** The thread open in the main area: after its deletion focus follows the route change, not the list. */
   openThreadId: string | undefined;
-  /** A deletion confirmed in DLG-01. */
+  /** A deletion confirmed in the delete dialog. */
   onDelete: (entry: ThreadListEntry) => void;
   /** The selection panel's actions. */
   selectionActions: SelectionActions;
 };
 
-/** Widths of the seven loading rows (UXRD 6.4 Loading). */
+/** Widths of the seven loading rows. */
 const SKELETON_ROW_WIDTHS = [
   '44%',
   '72%',
@@ -136,7 +139,7 @@ const SKELETON_ROW_WIDTHS = [
   '76%',
 ] as const;
 
-/** Widths of the three next-page loading rows (UXRD 6.8 Loading). */
+/** Widths of the three next-page loading rows. */
 const MORE_SKELETON_ROW_WIDTHS = ['68%', '52%', '80%'] as const;
 
 /** The sidebar's scroll container: the next page loads as its button nears this container's edge. */
@@ -154,8 +157,8 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
   );
 
 /**
- * SB-04/05/09/10, HO-01, HO-02: the thread list — the pinned ones, the sections and the date groups — its loading
- * skeleton, empty text, load error and next page; DLG-01 for its rows, MC-4 for its sections, the new section's field.
+ * The thread list — the pinned ones, the sections and the date groups — its loading skeleton, empty text, load error
+ * and next page; the delete dialog for its rows, the delete confirmation for its sections, the new section's field.
  */
 export function ThreadHistoryListView({
   state,
@@ -177,7 +180,7 @@ export function ThreadHistoryListView({
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteFinalFocus = useRef<HTMLElement | null>(null);
-  // "Retry" unmounts while the list reloads: focus follows to the result (UXRD 6.4 Error).
+  // "Retry" unmounts while the list reloads: focus follows to the result.
   const retryHadFocus = useRef(false);
   // Threads on screen when a keyboard-started next-page load began; null for pointer and viewport starts.
   const idsBeforeKeyboardLoad = useRef<ReadonlySet<string> | null>(null);
@@ -207,7 +210,7 @@ export function ThreadHistoryListView({
     rootRef.current?.querySelector<HTMLElement>(selector)?.focus();
   }, [state.kind]);
 
-  // UXRD 6.8 Loaded: a keyboard-started load focuses the first new thread; a failed one, SB-10 "Retry".
+  // A keyboard-started load focuses the first new thread; a failed one, the next page's "Retry".
   useEffect(() => {
     const idsBefore = idsBeforeKeyboardLoad.current;
     const root = rootRef.current;
@@ -249,7 +252,7 @@ export function ThreadHistoryListView({
     onDelete(pendingDelete);
   };
 
-  // A reply may start or finish while the dialog is open: the A-4 paragraph follows the live entry.
+  // A reply may start or finish while the dialog is open: the paragraph about it follows the live entry.
   const liveDeleteEntry =
     pendingDelete !== null && state.kind === 'ready'
       ? (state.groups
@@ -332,7 +335,7 @@ export function ThreadHistoryListView({
   );
 }
 
-/** "Show more", its loading rows or its error, under the last group (UXRD 6.8). */
+/** "Show more", its loading rows or its error, under the last group. */
 function NextPage({
   isLoadingMore,
   loadMoreFailed,
@@ -436,8 +439,8 @@ export function ThreadHistoryList() {
   const aui = useAui();
   const services = useShellServices();
   const pathname = useAppPath();
-  // Deleting the open thread: the runtime leaves it, url-sync replaces the route with `/`, then focus follows
-  // the "New chat" pointer rule (UXRD 7.4).
+  // Deleting the open thread: the runtime leaves it, url-sync replaces the route with `/`, then focus follows the "New
+  // chat" pointer rule.
   const focusOnRoot = useRef(false);
   const threadItems = useAuiState((s) => s.threads.threadItems);
   const isLoading = useAuiState((s) => s.threads.isLoading);
@@ -448,8 +451,7 @@ export function ThreadHistoryList() {
   const loadMoreFailed = useShellStatus((s) => s.loadMoreFailed);
   const activityAt = useShellStatus((s) => s.activityAt);
   const titleWaiting = useShellStatus((s) => s.titleWaiting);
-  // The beside conversation while its tab is selected and the panel shown: on screen as the main one is
-  // (C3 «живой ответ»).
+  // The beside conversation while its tab is selected and the panel shown: on screen as the main one is.
   const besideThreadId = useStore(services.panel, (s) => {
     const tab = selectedTabOf(s);
     return s.open && tab?.kind === 'beside' ? tab.threadId : null;
@@ -565,13 +567,12 @@ export function ThreadHistoryList() {
     focusAfterNewChat(logger);
   }, [pathname, logger]);
 
-  // the fork opens like any conversation by its address, and its row joins the list there.
+  // The fork opens like any conversation by its address, and its row joins the list there.
   const openBranch = useOpenBranch();
   const fork = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined) void openBranch(entry.remoteId);
   };
-  // the panel of the conversation on screen takes it beside; nothing else
-  // in the list changes.
+  // The panel of the conversation on screen takes it beside; nothing else in the list changes.
   const openBeside = (
     entry: ThreadListEntry,
     opener: HTMLElement | null,
@@ -585,7 +586,7 @@ export function ThreadHistoryList() {
     );
   };
 
-  // Flow 5 of live-feed design-web.md: after 204 the row takes the level; an error keeps the old mark and shows MC-9.
+  // After 204 the row takes the level; an error keeps the old mark and shows a notice.
   const chooseLevel = async (
     entry: ThreadListEntry,
     level: NotificationLevel | null,
@@ -652,7 +653,7 @@ export function ThreadHistoryList() {
       onScreen: isOnScreen(entry),
     });
 
-  // the live `summary` of the mark re-reads the list; a refusal leaves the row as it was.
+  // The live `summary` of the mark re-reads the list; a refusal leaves the row as it was.
   const markEntry = async (
     entry: ThreadListEntry,
     mark: Mark,
@@ -684,7 +685,7 @@ export function ThreadHistoryList() {
     if (!(await markEntry(entry, mark))) toast.error(t('markFailed'));
   };
 
-  // the new title comes with the live `summary`. A title the user set meanwhile (409) is in the
+  // The new title comes with the live `summary`. A title the user set meanwhile (409) is in the
   // list once page 1 is read again, and the row's menu drops the item.
   const updateTitle = async (entry: ThreadListEntry): Promise<void> => {
     const remoteId = entry.remoteId;
@@ -728,7 +729,7 @@ export function ThreadHistoryList() {
     }
   };
 
-  // each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
+  // Each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
   const quietly = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined)
       services.listAdapter.quiet(entry.remoteId);
@@ -775,7 +776,7 @@ export function ThreadHistoryList() {
         hasMore,
         isLoadingMore,
         loadMoreFailed,
-        // A failed page: the runtime logs it, the list adapter sets loadMoreFailed for SB-10 Error.
+        // A failed page: the runtime logs it, the list adapter sets loadMoreFailed for the next page's error row.
         onLoadMore: () => void aui.threads.loadMore(),
       }}
       places={places}

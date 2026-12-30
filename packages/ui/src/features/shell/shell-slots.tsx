@@ -179,7 +179,7 @@ const FEED_WIDGETS = {
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: StepsCard },
   // A server the agent needs connected.
   [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
-  // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
+  // The test-run trainer's cards: its plan, and a library agent that already fits the task.
   [TRAINER_PLAN_CONFIRMATION]: { waiting: TrainerPlanCard },
   [TRAINER_OFFER_CONFIRMATION]: { waiting: OfferCard },
   // The tools whose calls have their own view, by the exact name the call carries.
@@ -235,7 +235,7 @@ const FEED_WIDGETS = {
     [START_DEEP_AGENT_TOOL]: LAUNCH_ROW,
     [START_TRAINER_TOOL]: LAUNCH_ROW,
     [TASK_TOOL]: LAUNCH_ROW,
-    // The receipt of a closed question (chat-forms C3 web): its form from the call's arguments.
+    // The receipt of a closed question: its form from the call's arguments.
     [ASK_USER_TOOL]: {
       class: 'row',
       dataOf: ({ args }) => FormSchema.safeParse(args).data ?? null,

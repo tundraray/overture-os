@@ -29,7 +29,10 @@ export function quotaRowOf(
   );
 }
 
-/** QS-01 without the time, which the event line adds; without a row or a quota — "Failed: quota used up". */
+/**
+ * The quota failure line without the time, which the event line adds; without a row or a quota — "Failed: quota used
+ * up".
+ */
 export function quotaFailureText(
   t: ErrorsTranslator,
   format: Formatter,
@@ -49,7 +52,7 @@ export function quotaFailureText(
   });
 }
 
-/** the polite announcement of a QS-01 line. */
+/** The polite announcement of a quota failure line. */
 function quotaFailureAnnouncement(
   t: ErrorsTranslator,
   row: MyModel | null,
@@ -60,7 +63,7 @@ function quotaFailureAnnouncement(
 }
 
 /**
- * the quota failure with the spend and the quota of the failed model's month, and the hint under it. Without
+ * The quota failure with the spend and the quota of the failed model's month, and the hint under it. Without
  * `row` it reads "Failed: quota used up". The line announces itself politely where it stands, once `settled`:
  * the read of the amounts has ended.
  */

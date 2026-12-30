@@ -6,7 +6,7 @@ import { ShellServicesContext } from './lib/shell/shell-services';
 import { noSubscription } from './no-subscription';
 import { awaitingPrefix } from './page-title';
 
-/** The awaiting-decisions prefix MC-8 as this hook writes it: `(2) `, `(99+) `. */
+/** The awaiting-decisions prefix as this hook writes it: `(2) `, `(99+) `. */
 const AWAITING_PREFIX = /^\(\d+\+?\) /;
 
 /** Decisions waiting for the user; 0 outside the shell, where there is no session and no count. */

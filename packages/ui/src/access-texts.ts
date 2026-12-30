@@ -3,7 +3,9 @@ import type { MyModel } from '@overture-os/contracts';
 /** The share of the quota at or below which the remaining amount is shown under the composer. */
 const QUOTA_LOW_SHARE = 0.1;
 
-/** The view of the quota line EL-05: little left, or used up; `null` — no limit, or more than a tenth left. */
+/**
+ * The view of the quota line under the composer: little left, or used up; `null` — no limit, or more than a tenth left.
+ */
 export type QuotaWarning = 'low' | 'usedUp';
 
 export function quotaWarningOf(row: MyModel): QuotaWarning | null {

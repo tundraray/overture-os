@@ -61,8 +61,7 @@ const isModeValue = (value: unknown): value is ModeValue =>
   MODES.some((mode) => mode.value === value);
 
 /**
- * MC-2 text of SP-01 for the line in the menu's head:
- * "Spending for {month}: {amount}" — "Spending for November: $3.42".
+ * The month's spend for the line in the menu's head: "Spending for {month}: {amount}" — "Spending for November: $3.42".
  */
 function spendText(
   spend: SpendState,

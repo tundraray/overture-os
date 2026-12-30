@@ -33,7 +33,7 @@ function sectionActionsOf(
 /** The stops of the list in focus order that the section deletion's focus may land on. */
 const LIST_STOP_SELECTOR = `${THREAD_LINK_SELECTOR}, [${SECTION_ACTIONS_ATTRIBUTE}]`;
 
-/** A section asked to be deleted, and where focus goes once the MC-4 dialog closes. */
+/** A section asked to be deleted, and where focus goes once the confirmation dialog closes. */
 type SectionDeletion = {
   section: { id: string; name: string };
   /** The conversation first in the section: its link in the date groups takes focus after the deletion. */
@@ -49,7 +49,7 @@ type SectionDeletionInput = {
 };
 
 /**
- * a section's deletion — the request from its menu, the confirmation dialog and where focus goes once the
+ * A section's deletion — the request from its menu, the confirmation dialog and where focus goes once the
  * dialog closes. Returns the request and the dialog to render.
  */
 export function useSectionDeletion({

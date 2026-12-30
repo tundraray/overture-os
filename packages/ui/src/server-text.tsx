@@ -5,8 +5,8 @@ import { isApiRequestError } from '@overture-os/client';
 import type { ErrorsTranslator } from './reply-failure';
 
 /**
- * The API's own text inside a phrase of the interface: the API writes it in English, so it is marked as
- * English for screen readers in any interface language (UXRD Accessibility, WCAG 3.1.2).
+ * The API's own text inside a phrase of the interface: the API writes it in English, so it is marked as English for
+ * screen readers in any interface language (WCAG 3.1.2).
  */
 function ServerText({ children }: { children: ReactNode }) {
   return <span lang="en">{children}</span>;

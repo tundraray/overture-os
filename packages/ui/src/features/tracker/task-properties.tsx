@@ -25,8 +25,8 @@ const PAIRS =
   'grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1';
 
 /**
- * TX-07, TX-09 "Task properties": a subtask's parent task first, then the priority, the due date and the labels,
- * each changed by a choice at once. `task` already carries the pending edit; the screen saves and announces.
+ * "Task properties": a subtask's parent task first, then the priority, the due date and the labels, each changed by a
+ * choice at once. `task` already carries the pending edit; the screen saves and announces.
  */
 export function TaskProperties({
   task,
@@ -109,7 +109,7 @@ function Pair({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** TX-07 Loading: the priority, due date and labels pairs as skeletons. */
+/** Loading: the priority, due date and labels pairs as skeletons. */
 export function TaskPropertiesSkeleton() {
   return (
     <div aria-hidden className={PAIRS}>

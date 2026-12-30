@@ -30,15 +30,14 @@ import { useFeedSelector } from '../feed/feed-context';
 const returnedFailures = new WeakSet<object>();
 
 /**
- * the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
- * as their uploads left them, still following them; the failure line stands under it
- * until the next send: MC-16 for a library refusal, MC-27 otherwise. A failed upload has no
- * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it; a field
- * that already holds the text, opened from its saved draft, is left as it is.
- * A field with a target takes the failure only once it is that target's own (`savedTarget`), after its saved draft:
- * put in earlier, the text would keep the draft out.
- * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
- * so the composer without a feed shows it, and the field of the conversation being removed does not.
+ * The message did not go — the field gets its text back (the library cleared it before sending) and its tiles as their
+ * uploads left them, still following them; the failure line stands under it until the next send: the library refusal's
+ * text for a library refusal, the general one otherwise. A failed upload has no line of its own: the failed tile's line
+ * stands under the field. Text typed meanwhile stays after it; a field that already holds the text, opened from its
+ * saved draft, is left as it is. A field with a target takes the failure only once it is that target's own
+ * (`savedTarget`), after its saved draft: put in earlier, the text would keep the draft out. `newThreadFailure` — the
+ * failure of a new conversation's first message: that conversation was removed, so the composer without a feed shows
+ * it, and the field of the conversation being removed does not.
  */
 export const useSendFailure = (
   newThreadFailure: SendFailure | null,
@@ -113,13 +112,11 @@ export function useSeedText(target: SeedTarget | undefined): void {
 }
 
 /**
- * the field of `target` is saved after every change and, once the user is read, opens with
- * its saved content — the text only into an empty field, or in place of another target's draft, which the runtime
- * leaves
- * in the field new chats and a conversation being created share. The runtime may give the target another field, which
- * then opens the same way; the caret lands after it as the value is set. The quote over
- * the field is saved and restored with it: the target's quote in memory — the user's, or the one a branch of
- * "Ask aside" waits with — replaces the field's.
+ * The field of `target` is saved after every change and, once the user is read, opens with its saved content — the text
+ * only into an empty field, or in place of another target's draft, which the runtime leaves in the field new chats and
+ * a conversation being created share. The runtime may give the target another field, which then opens the same way; the
+ * caret lands after it as the value is set. The quote over the field is saved and restored with it: the target's quote
+ * in memory — the user's, or the one a branch of "Ask aside" waits with — replaces the field's.
  */
 export function useSavedField(target: SeedTarget | undefined): void {
   const aui = useAui();

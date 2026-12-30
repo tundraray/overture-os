@@ -120,7 +120,7 @@ export function SchedulesScreen() {
 }
 
 /**
- * where a row leads — the schedule's conversation, else the last run's (a new-conversation schedule), else the
+ * Where a row leads — the schedule's conversation, else the last run's (a new-conversation schedule), else the
  * schedule's page when there is no conversation yet or it is deleted.
  */
 function rowHref(schedule: ScheduleView): string {
@@ -154,7 +154,7 @@ function rowOf(
         className="flex min-w-0 flex-col py-1 whitespace-normal"
       >
         <span className="wrap-break-word">{schedule.name}</span>
-        {/* The link reads "{name}, {second line}" (UXRD Accessibility). */}
+        {/* The link reads "{name}, {second line}". */}
         <span className="sr-only">, </span>
         <span className="text-caption wrap-break-word text-muted-foreground">
           {line}

@@ -80,7 +80,7 @@ const convertMessage = (message: ThreadMessageLike): ThreadMessageLike =>
 const NO_QUEUE_ITEMS: readonly QueueItemState[] = [];
 
 /**
- * The text of a composer message; attachments are hidden (D-04), so only text parts count. The field's quote, which the
+ * The text of a composer message; attachments are hidden, so only text parts count. The field's quote, which the
  * library carries in the message's metadata, goes first: the send contract keeps one text.
  */
 function textOf(message: AppendMessage): string {
@@ -92,7 +92,7 @@ function textOf(message: AppendMessage): string {
   return quotedText(isQuoteInfo(quote) ? quote.text : undefined, text) ?? text;
 }
 
-/** Where a composer stands: its message carries this target's chips, pills and plan mode (Invariant 4). */
+/** Where a composer stands: its message carries this target's chips, pills and plan mode. */
 export type ComposerSeat = {
   composerSeed: ComposerSeed;
   target: SeedTarget;
@@ -131,15 +131,14 @@ type SeatExtras = {
 };
 
 /**
- * Sends through the store. A refused or lost message is already logged by the store and kept in
- * `sendFailure`, which the composer shows with its text; assistant-ui gets no error,
- * because an error there would not return the text and would mark nothing the UXRD asks for.
- * The chips, pills and plan mode are taken at the press, as the tiles are, so a message sent while this one waits does
- * not carry them again; the pills go as references, without their titles, and the optimistic entry shows them until
- * the re-read. A failure puts them back for the next try (composer-context Invariant 4): the
- * pills always, the action chip while the seat has no chip, the records unless the action chip was put meanwhile or the
- * message's only record is the one the server cannot start (404 `RECORD_NOT_FOUND`); of several the user
- * removes the missing one himself. The message's tiles go back with its text through `sendFailure` (Invariant 1).
+ * Sends through the store. A refused or lost message is already logged by the store and kept in `sendFailure`, which
+ * the composer shows with its text; assistant-ui gets no error, because an error there would not return the text and
+ * would mark nothing on screen. The chips, pills and plan mode are taken at the press, as the tiles are, so a message
+ * sent while this one waits does not carry them again; the pills go as references, without their titles, and the
+ * optimistic entry shows them until the re-read. A failure puts them back for the next try: the pills always, the
+ * action chip while the seat has no chip, the records unless the action chip was put meanwhile or the message's only
+ * record is the one the server cannot start (404 `RECORD_NOT_FOUND`); of several the user removes the missing one
+ * himself. The message's tiles go back with its text through `sendFailure`.
  */
 async function sendToFeed(
   feed: FeedStore,
@@ -257,10 +256,9 @@ function putBack(
 }
 
 /**
- * The send of a conversation's own field: its tiles, chips, pills and plan mode go with the text (Invariant 4); a
- * second
- * submit while the first is on its way finds the tiles taken, and an empty message is nothing to send. The beside
- * conversation's tab sends through it.
+ * The send of a conversation's own field: its tiles, chips, pills and plan mode go with the text; a second submit while
+ * the first is on its way finds the tiles taken, and an empty message is nothing to send. The beside conversation's tab
+ * sends through it.
  */
 export function sendFromSeat(
   feed: FeedStore,
@@ -268,7 +266,7 @@ export function sendFromSeat(
   seat: ComposerSeat,
   screen?: Screen,
 ): Promise<void> {
-  // the tiles are taken where the chips are read.
+  // The tiles are taken where the chips are read.
   const { composerSeed, target } = seat;
   const files = composerSeed.takeFiles(target);
   if (text === '' && files.length === 0) return Promise.resolve();
@@ -419,13 +417,12 @@ export function neverSaved({
 }
 
 /**
- * The conversation's runtime, called by the thread list's `runtimeHook` once per hosted thread.
- * An item without `remoteId` creates the conversation on its first message: `initialize()` of the
- * list item, then the stream watches it (≤ 1 s, so the first parts of the answer are not lost), then
- * the message is sent. Once the feed shows the first model answer, the item asks for
- * its title once (spike S-1, c): the library asks only right after `initialize()`, before any answer.
- * Every message carries the chips of its own composer target: the conversation's
- * id, or the page's new chat for the first message of a new one.
+ * The conversation's runtime, called by the thread list's `runtimeHook` once per hosted thread. An item without
+ * `remoteId` creates the conversation on its first message: `initialize()` of the list item, then the stream watches it
+ * (≤ 1 s, so the first parts of the answer are not lost), then the message is sent. Once the feed shows the first model
+ * answer, the item asks for its title once: the library asks only right after `initialize()`, before any answer. Every
+ * message carries the chips of its own composer target: the conversation's id, or the page's new chat for the first
+ * message of a new one.
  */
 export function useThreadFeedRuntime(
   services: ShellServices,
@@ -438,7 +435,7 @@ export function useThreadFeedRuntime(
   const titled = useAuiState(
     (s) => (s.threadListItem.title ?? '').trim() !== '',
   );
-  // `initialize()` resolves before the item's state carries the remoteId (spike S-1, a).
+  // `initialize()` resolves before the item's state carries the remoteId.
   const [createdId, setCreatedId] = useState<string | undefined>(undefined);
   const remoteId = itemRemoteId ?? createdId;
 
@@ -467,7 +464,7 @@ export function useThreadFeedRuntime(
       // The library empties the field, whose hook may no longer be on this page to save that.
       composerSeed.type(target, '');
       composerSeed.quote(target, undefined);
-      // the choice stays on the new conversation's composer until the first message is accepted.
+      // The choice stays on the new conversation's composer until the first message is accepted.
       const choice = composerSeed.getState().choices.get(target);
       const { setNewThreadSendFailure, setCreatingFrom } =
         services.status.getState();
