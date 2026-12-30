@@ -104,8 +104,11 @@ function runProfile(
   });
   return {
     ending: run.status,
-    durationMs:
+    // A stop that began before the run was created ends it with the earlier time of its own transaction.
+    durationMs: Math.max(
+      0,
       (run.finishedAt ?? run.updatedAt).getTime() - run.createdAt.getTime(),
+    ),
     steps: sumOf(members, (task) => task.stepNo),
     modelCalls: calls.length,
     toolCalls: sumOf(entries, (entry) => entry.count),
