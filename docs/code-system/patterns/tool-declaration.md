@@ -120,3 +120,4 @@ flowchart LR
 - [personal-assistant/design-overview.md](../../features/personal-assistant/design-overview.md) — `list_work` и `read_work` ставит `apps/api`, а называет только `AssistantAgent` (KD-1)
 - [personal-assistant/design-safe-actions.md](../../features/personal-assistant/design-safe-actions.md) — `forbid_changes` главного агента: запрет без карточки, снятие карточкой (KD-5)
 - [personal-assistant/design-recall.md](../../features/personal-assistant/design-recall.md) — `find_places` и `read_place` только у `AssistantAgent`; подпись автора у инструментов, которые пересказывают беседы (KD-1, KD-5)
+- [personal-assistant/design-sources.md](../../features/personal-assistant/design-sources.md) — структурированная часть ответа MCP в тексте для модели; время чтения у ассистента (KD-1, KD-2)
