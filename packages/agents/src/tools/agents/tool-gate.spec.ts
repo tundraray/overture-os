@@ -431,6 +431,7 @@ const SESSION: Session = {
   closed: false,
   lastInputTokens: null,
   overflowed: false,
+  cli: null,
   createdAt: new Date(0),
 };
 

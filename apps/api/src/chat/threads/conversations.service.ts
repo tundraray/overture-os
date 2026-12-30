@@ -25,6 +25,7 @@ import {
 import {
   type AgentNode,
   type ChipRecord,
+  type CliChoice,
   type ConversationTraining,
   type ConversationView,
   TRAINER_BUILTIN_KEY,
@@ -111,8 +112,10 @@ import {
 import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
+import { fileNamesTitle } from './title-rules';
 import { TitleService } from './title.service';
 import { TrainingService } from '../../training/training.service';
+import { CliAccessService } from '../cli/cli-access.service';
 import { MentionsService } from '../mentions/mentions.service';
 import { ScreensService } from '../screens/screens.service';
 import { PromptsService } from '../prompts/prompts.service';
@@ -137,6 +140,18 @@ export interface SentMessage {
   readonly created: boolean;
   readonly untitled: boolean;
   readonly files: readonly FileSummary[];
+}
+
+/** Whether the start of a root made it; `false` — its id is taken: the start waited for the task that took it. */
+async function isNew(start: Promise<unknown>): Promise<boolean> {
+  try {
+    await start;
+    return true;
+  } catch (error) {
+    if (error instanceof RuntimeError && error.code === 'TASK_EXISTS')
+      return false;
+    throw error;
+  }
 }
 
 /** The references of the messages' mentions in these entries but the closed ones, which name nothing. */
@@ -242,6 +257,7 @@ export class ConversationsService {
     private readonly modelCalls: RuntimeModelCallsRepository,
     /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    private readonly cliAccess: CliAccessService,
     /** The titles of the tools allowed to the conversation. */
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly auditLog: AuditLog,
@@ -544,8 +560,6 @@ export class ConversationsService {
     }: SendThreadMessageRequest,
     installationId: string | null,
   ): Promise<SendMessageResponse> {
-    if (agentId !== undefined || cli !== undefined)
-      throw httpError('VALIDATION_FAILED');
     const choice: ModelChoice | undefined =
       model === undefined
         ? undefined
@@ -563,6 +577,8 @@ export class ConversationsService {
             {
               ...(choice === undefined ? {} : { choice }),
               ...(projectId === undefined ? {} : { projectId }),
+              ...(agentId === undefined ? {} : { cliAgentId: agentId }),
+              ...(cli === undefined ? {} : { cliChoice: cli }),
             },
           )
         : undefined,
@@ -618,6 +634,8 @@ export class ConversationsService {
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
+      readonly cliAgentId?: string;
+      readonly cliChoice?: CliChoice;
     } = {},
   ): Promise<SentMessage> {
     const existing = await this.sendTarget(threadId, ownerId);
@@ -700,7 +718,8 @@ export class ConversationsService {
    * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation's title is
    * empty; `opening` — the title, the tracker mark, the model choice and the project of a new conversation: a running one
    * refuses a choice and another project than its own with 400 `VALIDATION_FAILED`, a new one checks both first,
-   * and a project the owner does not see is 404 `PROJECT_NOT_FOUND`. A root the start procedure refuses is `START_REFUSED` from `agents`, and
+   * and a project the owner does not see is 404 `PROJECT_NOT_FOUND`. With `cliAgentId` the new conversation is with that
+   * agent's CLI, and its title is there at once; `cliChoice` is what such a conversation runs from its next turn on. A root the start procedure refuses is `START_REFUSED` from `agents`, and
    * no conversation appears. `existing` is {@link sendTarget}'s: an id taken after it was read makes `start` get
    * `TASK_EXISTS`, and `owned()` answers. A send to a conversation deleted meanwhile is
    * `AGENT_NOT_FOUND` of `agents`: the delete and the send take turns on the root task's lock.
@@ -728,14 +747,20 @@ export class ConversationsService {
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
+      readonly cliAgentId?: string;
+      readonly cliChoice?: CliChoice;
     } = {},
   ): Promise<{
     readonly messageId: string | null;
     readonly created: boolean;
     readonly untitled: boolean;
   }> {
+    const { cliAgentId, cliChoice, ...started } = opening;
+    if (cliAgentId !== undefined && existing !== undefined)
+      throw httpError('VALIDATION_FAILED');
     if (opening.choice !== undefined) {
-      if (existing !== undefined) throw httpError('VALIDATION_FAILED');
+      if (existing !== undefined || cliAgentId !== undefined)
+        throw httpError('VALIDATION_FAILED');
       await this.checkChoice(ownerId, opening.choice);
     }
     if (existing === undefined) {
@@ -744,7 +769,39 @@ export class ConversationsService {
         (await this.projects.find(opening.projectId, ownerId)) === undefined
       )
         throw httpError('PROJECT_NOT_FOUND');
-      if (await this.start(threadId, ownerId, text, { ...parts, ...opening }))
+      if (cliAgentId !== undefined) {
+        const cli = await this.cliAccess.start(
+          ownerId,
+          cliAgentId,
+          parts.installationId,
+        );
+        const start = this.starts.startCli({
+          ...parts,
+          ...cli,
+          agentId: threadId,
+          ownerId,
+          prompt: text,
+          title:
+            fileNamesTitle({ text, files: parts.files ?? [] }) ??
+            text.trim().replaceAll(/\s+/g, ' '),
+          choice: cliChoice ?? { model: null, effort: null },
+          projectId: opening.projectId,
+        });
+        if (await isNew(start))
+          return { messageId: null, created: true, untitled: false };
+      } else if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
+      else if (
+        await isNew(
+          this.starts.start({
+            agentId: threadId,
+            ownerId,
+            prompt: text,
+            description: rootDescription(text),
+            ...parts,
+            ...started,
+          }),
+        )
+      )
         return { messageId: null, created: true, untitled: true };
     }
     // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
@@ -752,11 +809,16 @@ export class ConversationsService {
     const root = existing ?? (await this.owned(threadId, ownerId));
     if (opening.projectId !== undefined && opening.projectId !== root.projectId)
       throw httpError('VALIDATION_FAILED');
+    if (root.executor === null) {
+      if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
+    } else await this.checkCliMessage(threadId, parts.installationId);
     // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
     const trainingRow = await this.training.ofConversation(threadId);
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
+      if (cliChoice !== undefined)
+        await this.conversations.update(threadId, { cli: cliChoice });
       const { screen, ...rest } = parts;
       return this.control.send({
         agentId: threadId,
@@ -770,6 +832,16 @@ export class ConversationsService {
     return { messageId, created: false, untitled: root.title === '' };
   }
 
+  private async checkCliMessage(
+    threadId: string,
+    installationId: string | null,
+  ): Promise<void> {
+    const row = await this.conversations.find(threadId);
+    if (row === undefined || row.cli === null)
+      throw new Error(`Conversation ${threadId} has no CLI`);
+    await this.cliAccess.checkMessage({ ...row, cli: row.cli }, installationId);
+  }
+
   /**
    * PUT /threads/:threadId/model (turn-context KD-2, Flow 1): checks the model and level and saves them as the
    * conversation's choice for its next turn. A malformed, missing or foreign id is `THREAD_NOT_FOUND`; a refused choice
@@ -780,7 +852,9 @@ export class ConversationsService {
     ownerId: string,
     choice: ModelChoice,
   ): Promise<ModelChoice> {
-    await this.owned(threadId, ownerId);
+    const { executor } = await this.owned(threadId, ownerId);
+    // A CLI's model comes with a message, by the CLI's own name.
+    if (executor !== null) throw httpError('VALIDATION_FAILED');
     await this.checkChoice(ownerId, choice);
     if (!(await this.conversations.setNextChoice(threadId, ownerId, choice)))
       throw httpError('THREAD_NOT_FOUND');
@@ -1093,6 +1167,7 @@ export class ConversationsService {
       compactable,
       nextModel,
       grantedTools,
+      cli,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
@@ -1101,6 +1176,7 @@ export class ConversationsService {
       this.compactable(threadId, task, training !== undefined),
       this.access.findModel(nextTurn.model),
       this.titledTools(conversation.grantedTools),
+      this.cliAccess.view(conversation, installationId),
     ]);
     return {
       thread,
@@ -1111,16 +1187,21 @@ export class ConversationsService {
         rootAgentId: threadId,
         ...nextTurn,
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
-        retryable: closedReason === null && isRetryable(root),
-        compactable,
+        retryable: cli === null && closedReason === null && isRetryable(root),
+        compactable: cli === null && compactable,
         waitReason: root.waitReason,
         // The root's last call after its last compaction: the compaction clears it (context-compaction KD-7).
         contextTokens: conversation.lastInputTokens,
         // The step's own rule, by the model of the next turn (chat-elements KD-5, Invariant 4).
-        compactionThreshold: compactionThreshold(
-          nextModel?.purpose === 'chat' ? nextModel.contextWindowTokens : null,
-        ),
-        cli: null,
+        compactionThreshold:
+          cli === null
+            ? compactionThreshold(
+                nextModel?.purpose === 'chat'
+                  ? nextModel.contextWindowTokens
+                  : null,
+              )
+            : null,
+        cli,
         costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),
@@ -1259,43 +1340,6 @@ export class ConversationsService {
   async agentsTree(threadId: string, ownerId: string): Promise<AgentNode[]> {
     await this.owned(threadId, ownerId);
     return toAgentTree(await this.views.list(threadId, ownerId), threadId);
-  }
-
-  /**
-   * Starts the root of the conversation `threadId` from its first message; `false` when the id is
-   * taken (`TASK_EXISTS`: the start waited for the task that took it), and nothing was started.
-   */
-  private async start(
-    threadId: string,
-    ownerId: string,
-    text: string,
-    parts: {
-      readonly tools: readonly MessageTool[];
-      readonly schedule?: ScheduleMark;
-      readonly files?: readonly FileSummary[];
-      readonly mentions: readonly Mention[];
-      readonly screen: MessageContext['screen'];
-      readonly installationId: string | null;
-      readonly title?: string;
-      readonly trackerTask?: true;
-      readonly choice?: ModelChoice;
-      readonly projectId?: string;
-    },
-  ): Promise<boolean> {
-    try {
-      await this.starts.start({
-        agentId: threadId,
-        ownerId,
-        prompt: text,
-        description: rootDescription(text),
-        ...parts,
-      });
-      return true;
-    } catch (error) {
-      if (error instanceof RuntimeError && error.code === 'TASK_EXISTS')
-        return false;
-      throw error;
-    }
   }
 
   /** The tools of a message with their records resolved; one record out of reach refuses them all. */

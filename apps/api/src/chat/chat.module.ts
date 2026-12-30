@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module';
 import { AgentsModule } from '../agents/agents.module';
+import { DesktopModule } from '../desktop/desktop.module';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { PushModule } from '../push/push.module';
@@ -8,6 +9,7 @@ import { SpaceModule } from '../space/space.module';
 import { TrainingApiModule } from '../training/training-api.module';
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
+import { CliAccessService } from './cli/cli-access.service';
 import { ConversationSearchService } from './search/conversation-search.service';
 import { ConversationsService } from './threads/conversations.service';
 import { MentionsController } from './mentions/mentions.controller';
@@ -47,12 +49,15 @@ import { TitleService } from './threads/title.service';
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
  * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
+ * Who may write to a conversation with a CLI is asked of `CliAccessService`, which sees the computers through
+ * `DesktopModule`.
  * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of `SpaceModule`.
  */
 @Module({
   imports: [
     AccessModule,
     AgentsModule,
+    DesktopModule,
     IdentityModule,
     LibraryModule,
     PushModule,
@@ -91,6 +96,7 @@ import { TitleService } from './threads/title.service';
     ConversationSearchService,
     SectionsService,
     AgentControlService,
+    CliAccessService,
     LiveHub,
   ],
   exports: [ConversationsService, LiveHub],

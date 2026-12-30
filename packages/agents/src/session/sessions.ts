@@ -17,6 +17,7 @@ import {
   StartableKindSchema,
 } from '@overture-os/contracts';
 import {
+  type ConversationCli,
   type ConversationRow,
   ConversationsRepository,
   type RootConversationRow,
@@ -123,6 +124,8 @@ export interface SessionStart {
   readonly installationId?: string | null;
   /** At a conversation's root, the project it belongs to for good; outside projects when absent. */
   readonly projectId?: string;
+  /** With a CLI: the computer, the folder and the choice it works with; absent — with a model. */
+  readonly cli?: ConversationCli;
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -158,6 +161,8 @@ export interface Session {
   readonly lastInputTokens: number | null;
   /** The last provider overflow has not ended in a model answer yet (runtime-fixes design-steps.md, KD-5). */
   readonly overflowed: boolean;
+  /** What a conversation with a CLI keeps; `null` — with a model. */
+  readonly cli: ConversationCli | null;
   readonly createdAt: Date;
 }
 
@@ -284,6 +289,7 @@ function toSession(row: ConversationRow): Session {
     closed: row.closed,
     lastInputTokens: row.lastInputTokens,
     overflowed: row.overflowed,
+    cli: row.cli,
     createdAt: row.createdAt,
   };
 }
@@ -343,6 +349,7 @@ export class Sessions {
         firstRun,
         forkedThroughSeq: start.forkedThroughSeq ?? null,
         projectId: start.projectId ?? null,
+        cli: start.cli ?? null,
       },
       // The tools of a conversation's first message stay on the root's task (plan Notes 9a).
       {

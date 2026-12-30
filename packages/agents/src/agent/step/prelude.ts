@@ -17,7 +17,11 @@ import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
-import { stepLogFields, type StepPrelude } from './step-common';
+import {
+  interruptedEvent,
+  stepLogFields,
+  type StepPrelude,
+} from './step-common';
 import {
   entriesOf,
   interruptedPresses,
@@ -38,15 +42,6 @@ const continuedEvent = (
     model: null,
   },
 });
-
-const INTERRUPTED_EVENT: NewHistoryEntry = {
-  kind: 'event',
-  content: {
-    event: HistoryEventSchema.enum.interrupted,
-    reason: null,
-    model: null,
-  },
-};
 
 /** What the step found in its messages and its session before choosing the kind of work. */
 export interface StepPlan {
@@ -100,14 +95,14 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   if (stop !== null) entries.push(stopEvent(stop.withParent));
   if (plan.retried) entries.push(continuedEvent(RETRY_CONTINUED_REASON));
   else if (plan.continuation !== undefined) entries.push(continuedEvent(null));
-  if (plan.interrupted) entries.push(INTERRUPTED_EVENT);
+  if (plan.interrupted) entries.push(interruptedEvent(null));
   return entries;
 }
 
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
  * finished agent, then on an `interrupt` the open calls and the presses it came after closed and the `interrupted`
- * event; the `interrupted` mark cleared by a message of another kind; the turn's choice adopted. The model sees the
+ * event; the turn of a CLI closed with its calls; the `interrupted` mark cleared by a message of another kind; the turn's choice adopted. The model sees the
  * open calls as the commit will close them. `undefined` when there is nothing to write.
  */
 export function preludeOf(
@@ -141,6 +136,8 @@ export function preludeOf(
   const patch: SessionPatch = {
     ...(plan.continuation === undefined ? {} : CONTINUATION_PATCH),
     ...(clearsMark ? { interrupted: false } : {}),
+    // The desktop app learns that the turn is closed from the answer to its next events.
+    ...(closes && session.cli !== null ? { cli: { turn: null } } : {}),
     ...(plan.choice === null ? {} : { adoptedChoice: plan.choice }),
   };
   if (entries.length === 0 && Object.keys(patch).length === 0) return undefined;

@@ -15,6 +15,8 @@ export const ACCESS_AUDIT = Symbol('ACCESS_AUDIT');
 export const RECORD_LIBRARY = Symbol('RECORD_LIBRARY');
 /** The actions of the plugins on the users' computers (`LocalActions`). */
 export const LOCAL_ACTIONS = Symbol('LOCAL_ACTIONS');
+/** The turns of the CLIs on the users' computers (`CliTurns`). */
+export const CLI_TURNS = Symbol('CLI_TURNS');
 /** Gets every text part of an agent's answer (`OnTextDelta`; KD-3). Optional: none when not provided. */
 export const ON_TEXT_DELTA = Symbol('ON_TEXT_DELTA');
 

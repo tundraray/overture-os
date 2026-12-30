@@ -39,6 +39,7 @@ export {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENT_TURN_CLIENT,
+  CLI_TURNS,
   CODE_RUNNER,
   EMBEDDING_CLIENT,
   LOCAL_ACTIONS,
@@ -109,6 +110,11 @@ export type {
   LocalActions,
   LocalAvailability,
 } from './apps/local-actions';
+export type {
+  CliAttachment,
+  CliAttachmentEnd,
+  CliTurns,
+} from './cli/cli-turns';
 export { ControlOperations } from './operations/control-operations';
 export { agentTask, asAgent } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';

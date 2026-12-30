@@ -55,6 +55,7 @@ import {
 import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { CliAccessService } from './cli/cli-access.service';
 import {
   nextAfterSeqOf,
   toAgentTree,
@@ -98,6 +99,7 @@ export class AgentControlService {
     private readonly taskRows: RuntimeTasksRepository,
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    private readonly cliAccess: CliAccessService,
     /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
     @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(TaskControl)
@@ -133,6 +135,7 @@ export class AgentControlService {
       window,
       messages,
       training,
+      conversation,
     ] = await Promise.all([
       this.views.historyTree({
         agentId,
@@ -148,9 +151,10 @@ export class AgentControlService {
       }),
       this.inbox.listPending(agentId, ownerId),
       this.training.ofAgent(agentId, ownerId),
+      this.conversations.find(agentId),
     ]);
     const view = views.find((candidate) => candidate.agentId === agentId);
-    if (view === undefined) throw agentNotFound();
+    if (view === undefined || conversation === undefined) throw agentNotFound();
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
       (candidate) => candidate.agentId === view.parentId,
@@ -192,7 +196,7 @@ export class AgentControlService {
             ? null
             : await this.training.closedReason(training),
       }),
-      cli: null,
+      cli: await this.cliAccess.view(conversation, installationId),
       delayed: [],
     };
   }

@@ -36,9 +36,18 @@ export type ConversationCli = CliChoice & {
   readonly placeId: string;
   /** The sum of what the CLI reported for its turns; `null` — it reported none. */
   readonly costUsd: number | null;
-  /** The turn that runs and the number of its last accepted event; `null` — none runs. */
-  readonly turn: { readonly id: string; readonly accepted: number } | null;
+  /** The turn that runs; `null` — none runs. */
+  readonly turn: CliTurnMark | null;
 };
+
+/** The running turn of a CLI as the server knows it. */
+export interface CliTurnMark {
+  readonly id: string;
+  /** The number of its last accepted event; `0` — none yet. */
+  readonly accepted: number;
+  /** The seq of the history entry with its first message: the messages from there on are the turn's. */
+  readonly fromSeq: number;
+}
 
 export const conversations = app.table(
   'conversations',

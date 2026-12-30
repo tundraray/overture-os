@@ -406,7 +406,7 @@ export class MessagesRepository {
         and(
           eq(messages.conversationId, taskId),
           inArray(messages.kind, OUTLINE_KINDS),
-          sql`(${messages.kind} <> 'model_answer' or ${text} <> '' or jsonb_array_length(${messages.content} -> 'toolCalls') = 0)`,
+          sql`(${messages.kind} <> 'model_answer' or ((${text} <> '' or jsonb_array_length(${messages.content} -> 'toolCalls') = 0) and ${messages.content} -> 'parentCallId' is null))`,
         ),
       )
       .orderBy(asc(messages.seq));
@@ -485,6 +485,7 @@ export class MessagesRepository {
         and(
           eq(messages.conversationId, taskId),
           eq(messages.kind, 'model_answer'),
+          sql`${messages.content} -> 'parentCallId' is null`,
           sql`${messages.seq} > (${lastCompactionSeq})`,
         ),
       )

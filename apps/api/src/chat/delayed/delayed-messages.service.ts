@@ -87,7 +87,7 @@ export class DelayedMessagesService implements OnModuleInit {
 
   /**
    * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
-   * conversation is the owner's (404 `THREAD_NOT_FOUND`), the files and tools are checked as a send checks them. The
+   * conversation is the owner's (404 `THREAD_NOT_FOUND`), one with a CLI takes no delayed message, and the files and tools are checked as a send checks them. The
    * row keeps the mentions' references and the open document or file without snapshots: the send at the term checks
    * them and takes the snapshots. It keeps the computer it was written on too, whoever sends it later.
    */
@@ -100,7 +100,13 @@ export class DelayedMessagesService implements OnModuleInit {
     const term = new Date(sendAt);
     if (term.getTime() <= this.clock.now().getTime())
       throw httpError('SEND_AT_PASSED');
-    await ownedRoot(this.conversationOps, threadId, ownerId);
+    const { executor } = await ownedRoot(
+      this.conversationOps,
+      threadId,
+      ownerId,
+    );
+    // A CLI works only while the user is at the computer.
+    if (executor !== null) throw httpError('VALIDATION_FAILED');
     const parts = await this.conversations.checkedParts(ownerId, {
       files,
       tools,

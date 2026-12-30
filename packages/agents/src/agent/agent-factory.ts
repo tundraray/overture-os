@@ -6,11 +6,13 @@ import {
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import type { Logger } from '@overture-os/common';
+import { CLI_AGENT_TASK_TYPE } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 import { Inject, Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
+import { CliAgent } from '../cli/cli-agent';
 import { DeepAgent } from '../deep/deep-agent';
 import { MemoryReview } from '../review/memory-review';
 import { Trainer } from '../training/trainer';
@@ -25,6 +27,7 @@ const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {
   [DEEP_AGENT_TASK_TYPE]: DeepAgent,
   [TRAINER_TASK_TYPE]: Trainer,
   [MEMORY_REVIEW_TASK_TYPE]: MemoryReview,
+  [CLI_AGENT_TASK_TYPE]: CliAgent,
 };
 
 /**

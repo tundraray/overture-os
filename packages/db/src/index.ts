@@ -1,4 +1,8 @@
 export * from './schema';
+export {
+  CLI_AGENT_TASK_TYPE,
+  CONVERSATION_TASK_TYPES,
+} from './agent-task-types';
 export { holdsNul } from './schema/helpers';
 export {
   createDatabase,

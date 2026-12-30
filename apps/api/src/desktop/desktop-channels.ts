@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import {
   Injectable,
   type BeforeApplicationShutdown,
@@ -46,6 +47,8 @@ const tell = ({ subscriber }: Channel, event: DesktopEvent): void =>
 @Injectable()
 export class DesktopChannels implements BeforeApplicationShutdown {
   private readonly channels = new Map<string, Channel>();
+  /** Tells by the channel's key that it was opened, however many conversations wait for one computer. */
+  private readonly openings = new EventEmitter().setMaxListeners(0);
   private stopped = false;
 
   beforeApplicationShutdown(): void {
@@ -66,6 +69,7 @@ export class DesktopChannels implements BeforeApplicationShutdown {
       const channel: Channel = { subscriber, waiting: new Map() };
       this.channels.set(key, channel);
       tell(channel, { type: 'ready', data: {} });
+      this.openings.emit(key);
       const ping = setInterval(
         () => tell(channel, { type: 'ping', data: {} }),
         PING_MS,
@@ -76,6 +80,25 @@ export class DesktopChannels implements BeforeApplicationShutdown {
         for (const close of Array.from(channel.waiting.values()))
           close(CONNECTION_LOST);
       };
+    });
+  }
+
+  isOpen(address: DesktopAddress): boolean {
+    return this.channels.has(keyOf(address));
+  }
+
+  /** Resolves when the installation has a stream, or when the signal is aborted. */
+  opened(address: DesktopAddress, signal: AbortSignal): Promise<void> {
+    if (this.isOpen(address) || signal.aborted) return Promise.resolve();
+    const key = keyOf(address);
+    return new Promise((resolve) => {
+      const done = () => {
+        this.openings.off(key, done);
+        signal.removeEventListener('abort', done);
+        resolve();
+      };
+      this.openings.on(key, done);
+      signal.addEventListener('abort', done);
     });
   }
 

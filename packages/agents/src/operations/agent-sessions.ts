@@ -1,5 +1,7 @@
 import type {
   ActionCallSource,
+  CliChoice,
+  CliExecutor,
   Confirmation,
   FileSummary,
   Mention,
@@ -24,6 +26,23 @@ import type { ToolDisplay } from '../tools/tool';
  * only after it, so another owner's agent answers exactly as a missing one (AC-13.3, NFR-06). Every
  * operation is logged with its ids and outcome.
  */
+
+/** The root of a conversation with a CLI of the user's computer. */
+export interface CliStartRequest extends Pick<
+  StartRequest,
+  'ownerId' | 'prompt' | 'tools' | 'files' | 'mentions' | 'screen' | 'projectId'
+> {
+  /** The id of the new root, a UUID; a taken one is the runtime's `TASK_EXISTS`. */
+  readonly agentId: string;
+  /** The version of the CLI's agent and its name, one the user sees, checked by the caller. */
+  readonly versionId: string;
+  readonly name: string;
+  readonly executor: CliExecutor;
+  readonly title: string;
+  /** The computer the message was written on: the conversation stays with it. */
+  readonly installationId: string;
+  readonly choice: CliChoice;
+}
 
 /** The root of a conversation (design-runtime.md): it runs the `chat` record. */
 export interface StartRequest {

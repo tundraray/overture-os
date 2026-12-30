@@ -19,6 +19,7 @@ import {
 } from '@overture-os/contracts';
 import { interruptActionOf, isRetryable } from './control-rules';
 import {
+  CLI_AGENT_TASK_TYPE,
   ConversationsRepository,
   Db,
   MessagesRepository,
@@ -248,6 +249,8 @@ export class ControlOperations {
           const root = await agentTask(this.tasks, agentId, ownerId);
           if (await trainingMember(this.tasks, root))
             throw agentNotFound(agentId);
+          // A message is what continues a conversation with a CLI.
+          if (root.type === CLI_AGENT_TASK_TYPE) throw notAvailable();
           const { held, woken } = await this.inbox.insertMessage({
             recipientId: agentId,
             ownerId,
@@ -296,6 +299,7 @@ export class ControlOperations {
           const root = await agentTask(this.tasks, agentId, ownerId);
           if (await trainingMember(this.tasks, root))
             throw agentNotFound(agentId);
+          if (root.type === CLI_AGENT_TASK_TYPE) throw notAvailable();
           // A root has no parent: the mark says only that the root was stopped.
           const { resume } = messagePayload('', root);
           const { held, woken } = await this.inbox.insertMessage({

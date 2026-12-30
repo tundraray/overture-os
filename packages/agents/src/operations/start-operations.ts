@@ -5,6 +5,7 @@ import {
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
 import {
+  CLI_AGENT_TASK_TYPE,
   ConversationsRepository,
   Db,
   MessagesRepository,
@@ -29,13 +30,14 @@ import { History } from '../session/history';
 import {
   type AgentTaskInput,
   agentTaskInputOf,
+  rootDescription,
   type Session,
   Sessions,
   type SessionStart,
 } from '../session/sessions';
 import { childTypeOf } from '../tools/agents/start-child';
 import { trainingIdOf } from '../training/training-tree';
-import type { AgentRef, StartRequest } from './agent-sessions';
+import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
 import {
   type AgentCreationDeps,
   agentNotFound,
@@ -159,19 +161,73 @@ export class StartOperations {
         ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
         ...(title === undefined
           ? {}
-          : {
-              after: async (rootId: string) => {
-                await this.sessionRows.titleRootIfEmpty(
-                  rootId,
-                  ownerId,
-                  title.slice(0, THREAD_TITLE_MAX_LENGTH),
-                );
-              },
-            }),
+          : { after: (rootId) => this.writeTitle(rootId, ownerId, title) }),
       },
     );
     started.done(created.agentId, created.agentId);
     return created;
+  }
+
+  /**
+   * Starts a conversation with a CLI on the user's computer: its root runs on the version of the CLI's agent the caller
+   * found and asks for no model of the platform; its title is there from the start.
+   */
+  async startCli({
+    agentId,
+    versionId,
+    name,
+    executor,
+    ownerId,
+    prompt,
+    title,
+    installationId,
+    choice,
+    ...message
+  }: CliStartRequest): Promise<{ agentId: string }> {
+    const version = await this.library.version(versionId);
+    const created = await this.createRoot(
+      ownerId,
+      {
+        ...message,
+        run: { version, name, subagent: null, model: executor },
+        prompt,
+        description: rootDescription(prompt),
+        installationId,
+        reasoning: 'off',
+        cli: {
+          ...choice,
+          installationId,
+          placeId: agentId,
+          costUsd: null,
+          turn: null,
+        },
+      },
+      {
+        agentId,
+        type: CLI_AGENT_TASK_TYPE,
+        after: (rootId) => this.writeTitle(rootId, ownerId, title),
+      },
+    );
+    this.logger.info('cli conversation started', {
+      ownerId,
+      rootId: agentId,
+      executor,
+      versionId,
+      installationId,
+    });
+    return created;
+  }
+
+  private async writeTitle(
+    rootId: string,
+    ownerId: string,
+    title: string,
+  ): Promise<void> {
+    await this.sessionRows.titleRootIfEmpty(
+      rootId,
+      ownerId,
+      title.slice(0, THREAD_TITLE_MAX_LENGTH),
+    );
   }
 
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
@@ -179,6 +235,11 @@ export class StartOperations {
     // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
     if ((await trainingIdOf(this.tasks, task)) !== null)
       throw agentNotFound(agentId);
+    if (task.type === CLI_AGENT_TASK_TYPE)
+      throw new AgentsError(
+        'RETRY_NOT_AVAILABLE',
+        `The conversation ${agentId} with a CLI is not restarted`,
+      );
     if (!isFinished(task.status)) {
       throw new AgentsError(
         'NOT_FINISHED',
@@ -252,7 +313,7 @@ export class StartOperations {
   }
 
   /**
-   * Creates a root — a chat: of two starts with one `agentId` the second waits for the first and is `TASK_EXISTS`;
+   * Creates a root, a chat unless `type` says otherwise: of two starts with one `agentId` the second waits for the first and is `TASK_EXISTS`;
    * `after` writes in the same transaction.
    */
   private createRoot(
@@ -260,14 +321,15 @@ export class StartOperations {
     start: SessionStart,
     options: {
       readonly agentId?: string;
+      readonly type?: string;
       readonly input?: AgentTaskInput;
       readonly after?: (rootId: string) => Promise<void>;
     } = {},
   ): Promise<{ agentId: string }> {
-    const { agentId, input, after } = options;
+    const { agentId, type = CHAT_TASK_TYPE, input, after } = options;
     return createAgent(this.creation, {
       task: {
-        type: CHAT_TASK_TYPE,
+        type,
         ownerId,
         ...(agentId === undefined ? {} : { taskId: agentId }),
       },

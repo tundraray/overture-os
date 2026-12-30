@@ -2,6 +2,8 @@ import {
   AgentFailureReasonSchema,
   type AttentionEvent,
   type ChipRecord,
+  type CliFailure,
+  type CliInterruption,
   chosenRecords,
   HistoryEventSchema,
   isStartableKind,
@@ -170,15 +172,37 @@ export function providerMessagesOf(
 
 /**
  * The `failed` event that ends the turn in the history: it names the model of the failed call (turn-context KD-8), or
- * `null` when the runtime failed the task.
+ * `null` when the runtime failed the task or the turn is of a CLI, whose program tells the text and the time of
+ * `failure`.
  */
 export function failedEvent(
   reason: string,
   model: string | null,
+  { detail, resetAt }: Pick<CliFailure, 'detail' | 'resetAt'> = {},
 ): NewHistoryEntry {
   return {
     kind: 'event',
-    content: { event: HistoryEventSchema.enum.failed, reason, model },
+    content: {
+      event: HistoryEventSchema.enum.failed,
+      reason,
+      model,
+      ...(detail === undefined ? {} : { detail }),
+      ...(resetAt === undefined ? {} : { resetAt }),
+    },
+  };
+}
+
+/** The `interrupted` event; `reason` — why a CLI's turn was cut off, `null` when the user interrupted it. */
+export function interruptedEvent(
+  reason: CliInterruption | null,
+): NewHistoryEntry {
+  return {
+    kind: 'event',
+    content: {
+      event: HistoryEventSchema.enum.interrupted,
+      reason,
+      model: null,
+    },
   };
 }
 

@@ -1,5 +1,4 @@
 import {
-  AGENT_TASK_TYPES,
   type TaskStatus,
   TaskStatusSchema,
   type WaitReason,
@@ -16,6 +15,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import { CONVERSATION_TASK_TYPES } from '../agent-task-types';
 import type { Db } from '../db';
 import { runtimeTasks } from '../schema';
 
@@ -258,7 +258,7 @@ export class RuntimeTasksRepository {
             ? undefined
             : or(
                 isNull(runtimeTasks.ownerId),
-                notInArray(runtimeTasks.type, [...AGENT_TASK_TYPES]),
+                notInArray(runtimeTasks.type, [...CONVERSATION_TASK_TYPES]),
                 sql`${this.db.client
                   .select({ count: count() })
                   .from(ownerRunning)
@@ -266,7 +266,7 @@ export class RuntimeTasksRepository {
                     and(
                       eq(ownerRunning.ownerId, runtimeTasks.ownerId),
                       eq(ownerRunning.status, running),
-                      inArray(ownerRunning.type, [...AGENT_TASK_TYPES]),
+                      inArray(ownerRunning.type, [...CONVERSATION_TASK_TYPES]),
                     ),
                   )} < ${perOwner}`,
               ),
@@ -313,7 +313,7 @@ export class RuntimeTasksRepository {
         and(
           eq(runtimeTasks.ownerId, ownerId),
           eq(runtimeTasks.status, running),
-          inArray(runtimeTasks.type, [...AGENT_TASK_TYPES]),
+          inArray(runtimeTasks.type, [...CONVERSATION_TASK_TYPES]),
         ),
       );
     return row?.count ?? 0;

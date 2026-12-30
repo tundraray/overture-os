@@ -26,8 +26,8 @@ import type {
 } from './local-actions';
 import { localFailureText } from './local-failure-text';
 
-/** What a step keeps of its time to write the result of an action. */
-const STEP_RESERVE_MS = 30_000;
+/** What a step that waits for the user's computer keeps of its time to write what came. */
+export const STEP_RESERVE_MS = 30_000;
 
 /** An action that runs on the user's computer. */
 export type LocalAction = Extract<PluginAction, { executor: 'local' }>;

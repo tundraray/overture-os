@@ -49,7 +49,7 @@ export function snapshotFileName(title: string, kind: MentionKind): string {
 /**
  * The snapshot of a conversation (composer-context AC-01.2): the user's messages and the main agent's answers
  * in order, each under its author; tool calls and results, cards, notices and subagents' reports are left out, and
- * so is a message or an answer without text.
+ * so is a message or an answer without text and an answer of a CLI's sub-agent.
  */
 export function conversationSnapshot(
   entries: readonly AgentHistoryEntry[],
@@ -59,7 +59,8 @@ export function conversationSnapshot(
       if (entry.kind === 'task' || entry.kind === 'user_message')
         return entry.content.text === '' ? [] : [`User: ${entry.content.text}`];
       if (entry.kind === 'model_answer')
-        return entry.content.text === ''
+        return entry.content.text === '' ||
+          entry.content.parentCallId !== undefined
           ? []
           : [`Agent: ${entry.content.text}`];
       return [];

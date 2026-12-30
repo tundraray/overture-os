@@ -1,10 +1,10 @@
 import type { Logger } from '@overture-os/common';
 import {
-  AGENT_TASK_TYPES,
   CODE_RUN_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
 } from '@overture-os/contracts';
 import {
+  CONVERSATION_TASK_TYPES,
   ConversationsRepository,
   MessagesRepository,
   RuntimeInboxRepository,
@@ -39,8 +39,8 @@ import { CodeRunTask } from './tools/run-code/code-run-task';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**
- * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`)
- * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
+ * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`, `CliAgent`)
+ * as the task handlers of `CONVERSATION_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
  * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
  * into the history and ends the presses of a stopped or failed conversation, the summary of a nightly review as a task end hook of `memory_review` tasks,
@@ -109,7 +109,7 @@ export class AgentsRegistration
     });
     this.endHooks.register(DELIVERED_MESSAGES_HOOK, async (end) => {
       // Only an agent has a history to write into.
-      if (AGENT_TASK_TYPES.includes(end.type))
+      if (CONVERSATION_TASK_TYPES.includes(end.type))
         await writeDelivered(
           {
             history: this.history,
@@ -138,7 +138,7 @@ export class AgentsRegistration
         await logReviewSummary(reviewSummary, end);
     });
     // The agent task types the runtime runs: every step builds and starts the task's agent anew (`AgentFactory`).
-    for (const type of AGENT_TASK_TYPES) {
+    for (const type of CONVERSATION_TASK_TYPES) {
       this.handlers.register({
         type,
         inputSchema: AgentTaskInputSchema,

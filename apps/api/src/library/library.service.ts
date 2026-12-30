@@ -816,6 +816,17 @@ export class LibraryService {
     return null;
   }
 
+  /** The record belongs to a shipped plugin the viewer turned off. */
+  async pluginOff(viewerId: string, recordId: string): Promise<boolean> {
+    const record = await this.repository.findAny(recordId);
+    if (record?.pluginId == null || record.pluginKey === null) return false;
+    const plugin = await this.records.visibleOne(
+      await this.identity.viewerOf(viewerId),
+      record.pluginId,
+    );
+    return plugin?.enabled === false;
+  }
+
   // ---------- For the runtime part ----------
 
   /** The record to start, as the viewer sees it; `null` for an invisible, deleted or missing one. */

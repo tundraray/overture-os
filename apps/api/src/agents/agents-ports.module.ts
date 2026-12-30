@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
+  CLI_TURNS,
   LOCAL_ACTIONS,
   ON_TEXT_DELTA,
   RECORD_LIBRARY,
@@ -15,6 +16,7 @@ import { AccessModule } from '../access/access.module';
 import { AccessService } from '../access/access.service';
 import { AuditLog } from '../audit/audit-log';
 import { DesktopActions } from '../desktop/desktop-actions';
+import { DesktopTurns } from '../desktop/desktop-turns';
 import { DesktopModule } from '../desktop/desktop.module';
 import { LibraryModule } from '../library/library.module';
 import { LibraryService } from '../library/library.service';
@@ -63,7 +65,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
  * The ports of the agents package that `apps/api` implements (design-access.md KD-1, KD-6;
  * design-runtime.md; port-module-split.md): `AccessService` as the `AccessGate`, `AuditLog` behind the
  * audit hook, `LibraryService` as the `RecordLibrary` (`LibraryModule` does not import the agents),
- * `DesktopActions` as the `LocalActions` and the `DeltaPublisher` as the receiver of text parts. The package's module
+ * `DesktopActions` as the `LocalActions`, `DesktopTurns` as the `CliTurns` and the `DeltaPublisher` as the receiver of text parts. The package's module
  * lists this one in its `imports`.
  */
 @Module({
@@ -72,6 +74,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
     { provide: ACCESS_GATE, useExisting: AccessService },
     { provide: RECORD_LIBRARY, useExisting: LibraryService },
     { provide: LOCAL_ACTIONS, useExisting: DesktopActions },
+    { provide: CLI_TURNS, useExisting: DesktopTurns },
     {
       provide: ACCESS_AUDIT,
       useFactory: (db: Db, auditLog: AuditLog, logger: Logger): AccessAudit =>
@@ -105,6 +108,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
     ACCESS_GATE,
     RECORD_LIBRARY,
     LOCAL_ACTIONS,
+    CLI_TURNS,
     ACCESS_AUDIT,
     ON_TEXT_DELTA,
   ],
