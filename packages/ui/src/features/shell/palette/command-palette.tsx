@@ -144,6 +144,7 @@ function PaletteBody({
       remoteId === undefined
         ? null
         : {
+            id: remoteId,
             pinned: pinnedIds.includes(remoteId),
             archived,
             compactable,
@@ -217,7 +218,7 @@ function PaletteBody({
   }, [searching, search, services]);
 
   const goToStep = (next: PaletteStep | null): void => {
-    setStepText(next === 'rename' ? (title ?? '') : '');
+    setStepText(next?.kind === 'rename' ? (title ?? '') : '');
     setNameError(false);
     onStep(next);
   };
@@ -228,12 +229,9 @@ function PaletteBody({
       setNameError(true);
       return;
     }
-    const thread = remoteId;
-    if (step === 'section-name') {
-      onRun(() => {
-        if (thread !== undefined)
-          void services.places.createSectionWith(thread, name);
-      });
+    if (step?.kind === 'section-name') {
+      const { threadId } = step;
+      onRun(() => void services.places.createSectionWith(threadId, name));
       return;
     }
     // The same path as the list's rename field (chat-shell SB-08): the runtime renames and rolls back on a refusal.
@@ -243,7 +241,6 @@ function PaletteBody({
   };
 
   const choose = usePaletteChoice({
-    remoteId,
     itemId,
     title,
     views,
@@ -273,7 +270,13 @@ function PaletteBody({
       stepText={stepText}
       inputValue={inputValue}
       onInputValue={onInputValue}
-      goBack={() => goToStep(step === 'section-name' ? 'move' : null)}
+      goBack={() =>
+        goToStep(
+          step?.kind === 'section-name'
+            ? { kind: 'move', threadId: step.threadId }
+            : null,
+        )
+      }
       nameError={nameError}
       sections={sections}
       sectionId={sectionId}

@@ -7,7 +7,6 @@ import {
   useId,
   useRef,
   useState,
-  type ReactNode,
 } from 'react';
 import { LoaderCircle, RotateCwIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
@@ -62,15 +61,17 @@ export function ConnectionsSection() {
   // The read on open gives the loading and error states; the rows come from the store, which keeps them current.
   const rows = useStore(mcpConnections, (state) => state.rows);
   const signIns = useStore(mcpConnections, (state) => state.signIns);
-  const [connecting, setConnecting] = useState<string | null>(null);
-  const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [failedServers, setFailedServers] = useState<readonly string[]>([]);
   const [failedUnknown, setFailedUnknown] = useState(false);
   const [focusServer, setFocusServer] = useState<string | null>(null);
-  /** The row whose token form is open: one at a time, so opening another drops what was typed in the first. */
-  const [tokenForm, setTokenForm] = useState<string | null>(null);
-  const [savingToken, setSavingToken] = useState<string | null>(null);
-  const [tokenFailed, setTokenFailed] = useState<string | null>(null);
+  /**
+   * The row whose token form is open, one at a time, so opening another drops what was typed in the first; `failed` —
+   * its last save was refused.
+   */
+  const [tokenForm, setTokenForm] = useState<{
+    server: string;
+    failed: boolean;
+  } | null>(null);
   const returned = useRef<McpConnectReturn | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const rowElements = useRef(new Map<string, HTMLElement>());
@@ -158,60 +159,6 @@ export function ConnectionsSection() {
     return () => cancelAnimationFrame(frame);
   }, [focusTarget, load.status]);
 
-  async function handleDisconnect(row: McpConnection): Promise<void> {
-    const { server } = row;
-    setDisconnecting(server);
-    try {
-      await mcpConnections.disconnect(server);
-      logger.info('account: mcp account disconnected', {
-        server,
-        mode: row.mode,
-      });
-      forgetFailure(server);
-      // The focused "Disconnect" is replaced by "Connect": focus follows to it instead of falling to the body.
-      setFocusServer(server);
-      toast.success(
-        t(
-          // An ended connection has no token left to remove.
-          row.mode === 'token' && row.status === 'connected'
-            ? 'connections.tokenRemoved'
-            : 'connections.disconnectedNotice',
-          { server },
-        ),
-      );
-    } catch (error) {
-      logger.error('account: mcp account disconnect failed', {
-        server,
-        ...describeApiError(error),
-      });
-      toast.error(t('connections.disconnectFailed', { server }));
-    } finally {
-      setDisconnecting(null);
-    }
-  }
-
-  /** MA-04: the token left the field when "Save" was pressed; it lives only in this call. */
-  async function handleSaveToken(server: string, token: string): Promise<void> {
-    setSavingToken(server);
-    setTokenFailed(null);
-    try {
-      await mcpConnections.saveToken(server, token);
-      logger.info('account: mcp token saved', { server });
-      setTokenForm(null);
-      setFocusServer(server);
-      toast.success(t('connections.tokenSaved', { server }));
-    } catch (error) {
-      // The log names the server and the refusal, never the token.
-      logger.error('account: mcp token save failed', {
-        server,
-        ...describeApiError(error),
-      });
-      setTokenFailed(server);
-    } finally {
-      setSavingToken(null);
-    }
-  }
-
   const setRowElement = (server: string) => (element: HTMLElement | null) => {
     if (element === null) rowElements.current.delete(server);
     else rowElements.current.set(server, element);
@@ -277,35 +224,23 @@ export function ConnectionsSection() {
             <ConnectionRow
               key={row.server}
               row={row}
-              connecting={connecting === row.server}
-              disconnecting={disconnecting === row.server}
               failed={failedServers.includes(row.server)}
               elementRef={setRowElement(row.server)}
-              onConnect={() => {
-                setConnecting(row.server);
-                forgetFailure(row.server);
-              }}
-              onCancelConnect={() => setFocusServer(row.server)}
-              onDisconnect={() => void handleDisconnect(row)}
-              tokenForm={
-                tokenForm === row.server ? (
-                  <TokenForm
-                    server={row.server}
-                    saving={savingToken === row.server}
-                    failed={tokenFailed === row.server}
-                    onSave={(token) => void handleSaveToken(row.server, token)}
-                    onCancel={() => {
-                      setTokenForm(null);
-                      setTokenFailed(null);
-                      setFocusServer(row.server);
-                    }}
-                  />
-                ) : null
+              onForgetFailure={() => forgetFailure(row.server)}
+              onFocusRow={() => setFocusServer(row.server)}
+              tokenForm={tokenForm?.server === row.server ? tokenForm : null}
+              onOpenTokenForm={() =>
+                setTokenForm({ server: row.server, failed: false })
               }
-              onOpenTokenForm={() => {
-                setTokenForm(row.server);
-                setTokenFailed(null);
-              }}
+              onCloseTokenForm={() => setTokenForm(null)}
+              onTokenFailed={(refused) =>
+                // Another row's form may have been opened meanwhile.
+                setTokenForm((open) =>
+                  open?.server === row.server
+                    ? { ...open, failed: refused }
+                    : open,
+                )
+              }
             />
           ))}
         </ul>
@@ -318,16 +253,17 @@ const actionClass = 'touch:h-10';
 
 type ConnectionRowProps = {
   row: McpConnection;
-  connecting: boolean;
-  disconnecting: boolean;
+  /** The last sign-in failed; the section learns it from the address or the store. */
   failed: boolean;
   elementRef: (element: HTMLElement | null) => void;
-  onConnect: () => void;
-  onCancelConnect: () => void;
-  onDisconnect: () => void;
+  onForgetFailure: () => void;
+  /** Leads the focus to the row's first action once the row has its new state. */
+  onFocusRow: () => void;
   /** The open token form under a personal-token row; null when closed. */
-  tokenForm: ReactNode;
+  tokenForm: { failed: boolean } | null;
   onOpenTokenForm: () => void;
+  onCloseTokenForm: () => void;
+  onTokenFailed: (failed: boolean) => void;
 };
 
 /** The badge of each status. */
@@ -346,18 +282,20 @@ const BADGES = {
  */
 function ConnectionRow({
   row,
-  connecting,
-  disconnecting,
   failed,
   elementRef,
-  onConnect,
-  onCancelConnect,
-  onDisconnect,
+  onForgetFailure,
+  onFocusRow,
   tokenForm,
   onOpenTokenForm,
+  onCloseTokenForm,
+  onTokenFailed,
 }: ConnectionRowProps) {
   const t = useTranslations('account.connections');
+  const logger = useLogger();
+  const { mcpConnections } = useShellServices();
   const nameId = useId();
+  const [disconnecting, setDisconnecting] = useState(false);
   const badge = BADGES[row.status];
   const connected = row.status === 'connected';
   // A connection that renews itself has nothing to sign in for again.
@@ -375,6 +313,38 @@ function ConnectionRow({
     focused.current = null;
     firstAction(held.row)?.focus();
   }, [row]);
+
+  async function disconnect(): Promise<void> {
+    const { server } = row;
+    setDisconnecting(true);
+    try {
+      await mcpConnections.disconnect(server);
+      logger.info('account: mcp account disconnected', {
+        server,
+        mode: row.mode,
+      });
+      onForgetFailure();
+      // The focused "Disconnect" is replaced by "Connect": focus follows to it instead of falling to the body.
+      onFocusRow();
+      toast.success(
+        // An ended connection has no token left to remove.
+        t(
+          row.mode === 'token' && connected
+            ? 'tokenRemoved'
+            : 'disconnectedNotice',
+          { server },
+        ),
+      );
+    } catch (error) {
+      logger.error('account: mcp account disconnect failed', {
+        server,
+        ...describeApiError(error),
+      });
+      toast.error(t('disconnectFailed', { server }));
+    } finally {
+      setDisconnecting(false);
+    }
+  }
 
   return (
     <li
@@ -416,9 +386,8 @@ function ConnectionRow({
             {signIn && (
               <SignInAction
                 row={row}
-                connecting={connecting}
-                onConnect={onConnect}
-                onCancel={onCancelConnect}
+                onConnect={onForgetFailure}
+                onCancel={onFocusRow}
               />
             )}
             {row.status !== 'needs_auth' && (
@@ -427,7 +396,7 @@ function ConnectionRow({
                 size="sm"
                 className={actionClass}
                 disabled={disconnecting}
-                onClick={onDisconnect}
+                onClick={() => void disconnect()}
               >
                 {disconnecting && (
                   <LoaderCircle className="animate-spin" aria-hidden />
@@ -439,7 +408,17 @@ function ConnectionRow({
         </div>
       </div>
       {row.status !== 'needs_auth' && <ConnectionTerm row={row} />}
-      {tokenForm}
+      {tokenForm !== null && (
+        <TokenForm
+          server={row.server}
+          failed={tokenForm.failed}
+          onFailed={onTokenFailed}
+          onClose={() => {
+            onCloseTokenForm();
+            onFocusRow();
+          }}
+        />
+      )}
       {failed && (
         <p role="alert" className="text-caption font-medium text-destructive">
           {t('connectFailed', { server: row.server })}
@@ -452,19 +431,18 @@ function ConnectionRow({
 /** "Connect" or "Connect again": a link that takes the page, or a sign-in beside the app that can be cancelled. */
 function SignInAction({
   row: { server, status },
-  connecting,
   onConnect,
   onCancel,
 }: {
   row: McpConnection;
-  /** The link was followed, and the page is about to leave. */
-  connecting: boolean;
   onConnect: () => void;
   onCancel: () => void;
 }) {
   const t = useTranslations('account.connections');
   const { useMcpSignIn } = useAppPlatform();
   const signIn = useMcpSignIn({ from: 'account', server });
+  /** The link was followed, and the page is about to leave. */
+  const [connecting, setConnecting] = useState(false);
   const pending = 'begin' in signIn ? signIn.pending : connecting;
   const label = (
     <>
@@ -489,6 +467,7 @@ function SignInAction({
         )}
         onClick={() => {
           signIn.onSignIn?.();
+          setConnecting(true);
           onConnect();
         }}
       >
@@ -564,20 +543,23 @@ function ConnectionTerm({
  */
 function TokenForm({
   server,
-  saving,
   failed,
-  onSave,
-  onCancel,
+  onFailed,
+  onClose,
 }: {
   server: string;
-  saving: boolean;
+  /** The last save was refused. */
   failed: boolean;
-  onSave: (token: string) => void;
-  onCancel: () => void;
+  onFailed: (failed: boolean) => void;
+  /** The token is saved, or the user gave up. */
+  onClose: () => void;
 }) {
   const t = useTranslations('account.connections');
   const id = useId();
+  const logger = useLogger();
+  const { mcpConnections } = useShellServices();
   const [token, setToken] = useState('');
+  const [saving, setSaving] = useState(false);
   const fieldRef = useRef<HTMLInputElement>(null);
   const empty = token === '';
 
@@ -586,12 +568,29 @@ function TokenForm({
     if (!saving) fieldRef.current?.focus();
   }, [saving]);
 
-  const save = (): void => {
+  /** The token leaves the field at once; it lives only in this call. */
+  async function save(): Promise<void> {
     if (saving || empty) return;
     const sent = token;
     setToken('');
-    onSave(sent);
-  };
+    setSaving(true);
+    onFailed(false);
+    try {
+      await mcpConnections.saveToken(server, sent);
+      logger.info('account: mcp token saved', { server });
+      onClose();
+      toast.success(t('tokenSaved', { server }));
+    } catch (error) {
+      // The log names the server and the refusal, never the token.
+      logger.error('account: mcp token save failed', {
+        server,
+        ...describeApiError(error),
+      });
+      onFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -605,7 +604,7 @@ function TokenForm({
         onChange={setToken}
         error={failed ? t('tokenSaveFailed', { server }) : undefined}
         disabled={saving}
-        onEnter={save}
+        onEnter={() => void save()}
         inputRef={fieldRef}
       />
       {empty && !saving && (
@@ -620,7 +619,7 @@ function TokenForm({
           disabled={saving}
           aria-disabled={(empty && !saving) || undefined}
           aria-describedby={empty && !saving ? `${id}-reason` : undefined}
-          onClick={save}
+          onClick={() => void save()}
         >
           {saving && <LoaderCircle className="animate-spin" aria-hidden />}
           {saving ? t('saving') : t('save')}
@@ -630,7 +629,7 @@ function TokenForm({
           size="sm"
           className="touch:h-10"
           disabled={saving}
-          onClick={onCancel}
+          onClick={onClose}
         >
           {t('cancel')}
         </Button>

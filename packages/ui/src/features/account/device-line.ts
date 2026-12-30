@@ -1,11 +1,14 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
 import { noSubscription } from '../../no-subscription';
 import type {
   NotificationPermissionState,
   PushDeviceState,
 } from '../../lib/shell/notifications';
+import { useShellServices } from '../../lib/shell/shell-services';
 
 /** What the browser says about itself: the user agent, touch points and whether it runs as the installed app. */
 export type BrowserTraits = {
@@ -71,7 +74,34 @@ const readTraits = (): BrowserTraits =>
     standalone: window.matchMedia('(display-mode: standalone)').matches,
   });
 
-/** The traits of this browser; the server's empty ones while rendering there. */
-export function useBrowserTraits(): BrowserTraits {
-  return useSyncExternalStore(noSubscription, readTraits, () => SERVER_TRAITS);
+/** The line of this device now; rendered on the server, the browser has no traits. */
+export function useDeviceLine(): DeviceLine {
+  const { notifications } = useShellServices();
+  const permission = useStore(notifications, (state) => state.permission);
+  const pushSupported = useStore(notifications, (state) => state.pushSupported);
+  const device = useStore(notifications, (state) => state.device);
+  const browser = useSyncExternalStore(
+    noSubscription,
+    readTraits,
+    () => SERVER_TRAITS,
+  );
+  return deviceLine({ permission, pushSupported, device, browser });
+}
+
+/** The words of a line; each screen words the iPhone and iPad hint itself. */
+export function useDeviceLineText(): (
+  line: Exclude<DeviceLine, 'appleHint'>,
+) => string {
+  const t = useTranslations('account.notifications');
+  return (line) => {
+    switch (line) {
+      case 'connected':
+      case 'connecting':
+      case 'failed':
+      case 'tabOnly':
+        return t(`device.${line}`);
+      default:
+        return t(`browser.${line}`);
+    }
+  };
 }

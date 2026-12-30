@@ -14,7 +14,11 @@ import { cn } from '../../utils';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
 import type { TourStepName } from '../../lib/shell/tour-step';
-import { deviceLine, useBrowserTraits } from '../account/device-line';
+import {
+  useDeviceLine,
+  useDeviceLineText,
+  type DeviceLine,
+} from '../account/device-line';
 import { useShellDialog } from './shell-actions-provider';
 import { TOUR_STEPS, tourOpensItself, visibleAnchor } from './tour-steps';
 
@@ -152,7 +156,8 @@ function TourHint({ onClose }: { onClose: () => void }) {
     primaryRef.current?.focus();
   }, [index]);
 
-  const device = useNotificationsDevice();
+  const { notifications } = useShellServices();
+  const line = useDeviceLine();
   const { canEnableNotifications } = useAppPlatform();
   if (steps === null || step === undefined || target === null) return null;
 
@@ -162,8 +167,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
   const asking = ask === 'asking';
   const aboutNotifications = step === 'notifications';
   const offersNotifications = canEnableNotifications && aboutNotifications;
-  const canEnable =
-    offersNotifications && ask === 'idle' && device.line === 'default';
+  const canEnable = offersNotifications && ask === 'idle' && line === 'default';
 
   /** The next step whose element is on screen now; none — the tour closes. */
   const next = (): void => {
@@ -177,7 +181,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
   const enable = async (): Promise<void> => {
     setAsk('asking');
     try {
-      const answer = await device.ask();
+      const answer = await notifications.ask();
       logger.info('tour: notifications answered', { answer });
       setAsk(answer === 'granted' ? 'answered' : 'refused');
     } catch (error) {
@@ -249,7 +253,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
             )}
           </p>
           {offersNotifications && !canEnable && !asking && (
-            <DeviceStatus line={device.line} refused={ask === 'refused'} />
+            <DeviceStatus line={line} refused={ask === 'refused'} />
           )}
           <div className="mt-4 flex items-center justify-between gap-2">
             <Button
@@ -293,22 +297,6 @@ function TourHint({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * KD-7: the device of the "Notifications" step as the "Notifications" section of "My access" reads it, and the store's `ask()` — without
- * the hook's toast: the tour shows the answer as a line (TO-02).
- */
-function useNotificationsDevice() {
-  const { notifications } = useShellServices();
-  const permission = useStore(notifications, (state) => state.permission);
-  const pushSupported = useStore(notifications, (state) => state.pushSupported);
-  const device = useStore(notifications, (state) => state.device);
-  const browser = useBrowserTraits();
-  return {
-    line: deviceLine({ permission, pushSupported, device, browser }),
-    ask: notifications.ask,
-  };
-}
-
-/**
  * TO-02, the line under the text: a refusal from the tour's button is live-feed MC-3, announced as an alert; any other
  * state is the device line of the section (attention-push MC-1, MC-3, MC-4, live-feed MC-6) or the iPhone hint.
  */
@@ -316,11 +304,11 @@ function DeviceStatus({
   line,
   refused,
 }: {
-  line: ReturnType<typeof deviceLine>;
+  line: DeviceLine;
   refused: boolean;
 }) {
   const t = useTranslations('shell');
-  const tSection = useTranslations('account.notifications');
+  const lineText = useDeviceLineText();
   if (refused)
     return (
       <p role="alert" className="mt-3 text-caption text-destructive">
@@ -330,14 +318,7 @@ function DeviceStatus({
   if (line === 'default') return null;
   return (
     <p role="status" className="mt-3 text-caption text-muted-foreground">
-      {line === 'appleHint'
-        ? t('tour.appleHint')
-        : line === 'connected' ||
-            line === 'connecting' ||
-            line === 'failed' ||
-            line === 'tabOnly'
-          ? tSection(`device.${line}`)
-          : tSection(`browser.${line}`)}
+      {line === 'appleHint' ? t('tour.appleHint') : lineText(line)}
     </p>
   );
 }

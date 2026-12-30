@@ -37,16 +37,18 @@ const ROW =
 const GROUP_LABEL =
   'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
-export type PaletteStep = 'move' | 'section-name' | 'rename';
+/** The second step of a command; a section step carries the conversation it places. */
+export type PaletteStep =
+  { kind: 'move' | 'section-name'; threadId: string } | { kind: 'rename' };
 
 /** A row of the palette's list: what choosing it does. */
 export type PaletteChoice =
   | { kind: 'command'; command: PaletteCommand }
   | { kind: 'match'; match: ConversationMatch; position: number }
   | { kind: 'retry' }
-  | { kind: 'section'; sectionId: string }
-  | { kind: 'new-section' }
-  | { kind: 'remove-from-section' }
+  | { kind: 'section'; threadId: string; sectionId: string }
+  | { kind: 'new-section'; threadId: string }
+  | { kind: 'remove-from-section'; threadId: string }
   | { kind: 'save' };
 
 export function PaletteDialog({
@@ -151,7 +153,8 @@ export function PaletteList({
         bubbles: true,
       }),
     );
-    if (step === 'rename' || step === 'section-name') input.select();
+    if (step?.kind === 'rename' || step?.kind === 'section-name')
+      input.select();
   }, [step]);
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -168,23 +171,24 @@ export function PaletteList({
   const placeholder =
     step === null
       ? t('palette.placeholder')
-      : step === 'move'
+      : step.kind === 'move'
         ? t('palette.steps.findSection')
-        : step === 'section-name'
+        : step.kind === 'section-name'
           ? t('palette.steps.sectionName')
           : t('palette.steps.conversationName');
 
   const stepTitle =
-    step === 'move'
+    step?.kind === 'move'
       ? t('palette.commands.move')
-      : step === 'section-name'
+      : step?.kind === 'section-name'
         ? t('palette.steps.newSection')
-        : step === 'rename'
+        : step?.kind === 'rename'
           ? t('palette.commands.rename')
           : null;
 
   const list = (): ReactNode => {
-    if (step === 'move') {
+    if (step?.kind === 'move') {
+      const { threadId } = step;
       const folded = foldForMatch(stepText.trim());
       const matching = sections.filter((section) =>
         foldForMatch(section.name).includes(folded),
@@ -194,7 +198,7 @@ export function PaletteList({
           {matching.map((section) => (
             <Combobox.Item
               key={section.id}
-              value={{ kind: 'section', sectionId: section.id }}
+              value={{ kind: 'section', threadId, sectionId: section.id }}
               className={ROW}
             >
               <span className="min-w-0 flex-1 truncate">{section.name}</span>
@@ -203,7 +207,10 @@ export function PaletteList({
               )}
             </Combobox.Item>
           ))}
-          <Combobox.Item value={{ kind: 'new-section' }} className={ROW}>
+          <Combobox.Item
+            value={{ kind: 'new-section', threadId }}
+            className={ROW}
+          >
             <FolderPlusIcon aria-hidden />
             <span className="min-w-0 flex-1 truncate">
               {t('palette.steps.newSection')}
@@ -211,7 +218,7 @@ export function PaletteList({
           </Combobox.Item>
           {sectionId !== null && (
             <Combobox.Item
-              value={{ kind: 'remove-from-section' }}
+              value={{ kind: 'remove-from-section', threadId }}
               className={ROW}
             >
               <FolderMinusIcon aria-hidden />
@@ -229,7 +236,7 @@ export function PaletteList({
           <CheckIcon aria-hidden />
           <span className="min-w-0 flex-1 truncate">
             {t(
-              step === 'rename'
+              step.kind === 'rename'
                 ? 'palette.steps.saveName'
                 : 'palette.steps.createSection',
             )}

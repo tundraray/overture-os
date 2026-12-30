@@ -12,7 +12,6 @@ import {
   type PushOutcome,
 } from '@overture-os/contracts';
 import {
-  describeApiError,
   NOTIFICATIONS_SECTION_ID,
   userApi,
   type CurrentUserStore,
@@ -23,9 +22,10 @@ import { settingsHeading } from '../../focus';
 import { Label } from '../../label';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
-import { RadioGroup, RadioGroupItem } from '../../radio-group';
+import { RadioGroupItem } from '../../radio-group';
 import { cn } from '../../utils';
-import { deviceLine, useBrowserTraits } from './device-line';
+import { ChoiceGroup, focusChecked } from './choice-group';
+import { useDeviceLine, useDeviceLineText } from './device-line';
 
 /** MC-4: "Off" has no hint. */
 const LEVEL_HINT = {
@@ -67,32 +67,21 @@ export function NotificationsSection({
   const language = LanguageSchema.parse(useLocale());
   const headingId = useId();
   const levelHeadingId = useId();
-  const hintId = useId();
   const user = useStore(currentUser, (state) => state.user);
-  const permission = useStore(notifications, (state) => state.permission);
-  const pushSupported = useStore(notifications, (state) => state.pushSupported);
   const device = useStore(notifications, (state) => state.device);
-  const browser = useBrowserTraits();
-  const [pending, setPending] = useState<NotificationLevel | null>(null);
-  const [failed, setFailed] = useState(false);
+  const deviceLine = useDeviceLine();
+  const lineText = useDeviceLineText();
   const [sending, setSending] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   // UXRD Accessibility: a change of the device line is announced only after the user's own action.
   const [announce, setAnnounce] = useState(false);
-  const itemRefs = useRef(new Map<NotificationLevel, HTMLElement>());
+  const levelRef = useRef<HTMLDivElement>(null);
   const testRef = useRef<HTMLButtonElement>(null);
   const reconnectRef = useRef<HTMLButtonElement>(null);
   // The user started a connection: its failure moves focus to "Connect again".
   const followConnect = useRef(false);
   const level = user?.notificationLevel;
-  const line = canEnableNotifications
-    ? deviceLine({ permission, pushSupported, device, browser })
-    : null;
-
-  // settings-form, a switch or a choice: after a refusal focus stays on the level checked again.
-  useEffect(() => {
-    if (failed && level !== undefined) itemRefs.current.get(level)?.focus();
-  }, [failed, level]);
+  const line = canEnableNotifications ? deviceLine : null;
 
   useEffect(() => {
     if (!followConnect.current) return;
@@ -105,25 +94,10 @@ export function NotificationsSection({
 
   if (user === null || level === undefined) return null;
 
-  const checked = pending ?? level;
-
-  async function choose(next: NotificationLevel): Promise<void> {
-    if (pending !== null || next === level) return;
-    setPending(next);
-    setFailed(false);
-    try {
-      await userApi.saveNotificationLevel(next);
-      logger.info('account: notification level saved', { level: next });
-      currentUser.setNotificationLevel(next);
-    } catch (cause) {
-      logger.error('account: notification level save failed', {
-        level: next,
-        ...describeApiError(cause),
-      });
-      setFailed(true);
-    } finally {
-      setPending(null);
-    }
+  async function saveLevel(next: NotificationLevel): Promise<void> {
+    await userApi.saveNotificationLevel(next);
+    logger.info('account: notification level saved', { level: next });
+    currentUser.setNotificationLevel(next);
   }
 
   async function enable(): Promise<void> {
@@ -135,7 +109,7 @@ export function NotificationsSection({
     if (answered.permission === 'granted') {
       followConnect.current = answered.pushSupported;
       testRef.current?.focus();
-    } else itemRefs.current.get(checked)?.focus();
+    } else focusChecked(levelRef.current);
   }
 
   function reconnect(): void {
@@ -191,12 +165,7 @@ export function NotificationsSection({
             aria-live={announce ? 'polite' : 'off'}
             className={cn('text-ui', line === 'connecting' && 'animate-pulse')}
           >
-            {line === 'connected' ||
-            line === 'connecting' ||
-            line === 'failed' ||
-            line === 'tabOnly'
-              ? t(`device.${line}`)
-              : t(`browser.${line}`)}
+            {lineText(line)}
           </p>
         )}
         {line === 'default' && level !== 'off' && (
@@ -245,19 +214,18 @@ export function NotificationsSection({
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div ref={levelRef} className="flex flex-col gap-1.5">
         <p id={levelHeadingId} className="text-ui font-medium">
           {t('defaultLevel')}
         </p>
-        <RadioGroup
-          aria-labelledby={levelHeadingId}
-          aria-describedby={hintId}
-          aria-disabled={pending !== null || undefined}
-          value={checked}
-          onValueChange={(next) => {
-            const parsed = NotificationLevelSchema.safeParse(next);
-            if (parsed.success) void choose(parsed.data);
-          }}
+        <ChoiceGroup
+          labelledBy={levelHeadingId}
+          options={NotificationLevelSchema.options}
+          value={level}
+          onSave={saveLevel}
+          logEvent="account: notification level save"
+          hint={t('appliesEverywhere')}
+          failedText={t('saveFailed')}
           className="flex flex-col gap-2"
         >
           {NotificationLevelSchema.options.map((option) => {
@@ -267,14 +235,7 @@ export function NotificationsSection({
                 key={option}
                 className="flex w-fit items-start gap-2 text-ui font-normal text-foreground touch:min-h-10"
               >
-                <RadioGroupItem
-                  value={option}
-                  className="mt-0.5"
-                  ref={(node: HTMLElement | null) => {
-                    if (node === null) itemRefs.current.delete(option);
-                    else itemRefs.current.set(option, node);
-                  }}
-                />
+                <RadioGroupItem value={option} className="mt-0.5" />
                 <span className="flex flex-col sm:flex-row sm:gap-3">
                   <span>{t(`level.${option}`)}</span>
                   {hint !== null && (
@@ -286,16 +247,7 @@ export function NotificationsSection({
               </Label>
             );
           })}
-        </RadioGroup>
-        {failed ? (
-          <p id={hintId} role="alert" className="text-caption text-destructive">
-            {t('saveFailed')}
-          </p>
-        ) : (
-          <p id={hintId} className="text-caption text-muted-foreground">
-            {t('appliesEverywhere')}
-          </p>
-        )}
+        </ChoiceGroup>
       </div>
     </section>
   );

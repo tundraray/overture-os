@@ -10,17 +10,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from '../../dropdown-menu';
 import { builtinName } from '../../builtin-name';
 import { ShellLink } from '../../shell-link';
+import { MenuTrigger } from './record-card';
 import { hasHolders } from './record-rules';
 import { useInChat } from './use-in-chat';
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { AudienceButton } from './share-dialog';
 import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, MoreHorizontalIcon } from 'lucide-react';
 import {
   LanguageSchema,
   type RecordAudience,
@@ -157,38 +156,6 @@ function MemoryButton({
   );
 }
 
-function MenuTrigger({
-  record,
-  describedBy,
-  pending,
-}: {
-  record: RecordDetail;
-  describedBy?: string;
-  pending?: boolean;
-}) {
-  const t = useTranslations('library');
-  const locale = LanguageSchema.parse(useLocale());
-  return (
-    <DropdownMenuTrigger
-      render={
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('row.actions', { name: builtinName(record, locale) })}
-          aria-describedby={describedBy}
-          disabled={pending}
-          className="shrink-0"
-        />
-      }
-    >
-      {pending ? (
-        <LoaderCircle aria-hidden className="animate-spin" />
-      ) : (
-        <MoreHorizontalIcon aria-hidden />
-      )}
-    </DropdownMenuTrigger>
-  );
-}
 /** The panel's menu of a system record the administrator created: "Delete"; a built-in record has none. */
 function SystemMenu({
   record,
@@ -198,9 +165,10 @@ function SystemMenu({
   onDelete: () => void;
 }) {
   const t = useTranslations('library');
+  const locale = LanguageSchema.parse(useLocale());
   return (
     <DropdownMenu>
-      <MenuTrigger record={record} />
+      <MenuTrigger name={builtinName(record, locale)} />
       <DropdownMenuContent align="end" className="w-auto min-w-45">
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
           {t('row.delete')}
@@ -260,7 +228,7 @@ function EditorMenu({
   return (
     <DropdownMenu>
       <MenuTrigger
-        record={record}
+        name={builtinName(record, locale)}
         describedBy={copyErrorId}
         pending={copyPending}
       />

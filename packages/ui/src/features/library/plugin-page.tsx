@@ -15,7 +15,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from '../../dropdown-menu';
 import { builtinDescription, builtinName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
@@ -28,6 +27,7 @@ import { formatDay } from '../../formats';
 import { ShellLink } from '../../shell-link';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { describeLibraryError } from './library-errors';
+import { MenuTrigger } from './record-card';
 import { recipientNote } from './record-rules';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { RecordLabel } from './record-label';
@@ -49,7 +49,7 @@ import {
 } from 'react';
 
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import {
@@ -249,18 +249,7 @@ export function PluginPage({
         {row !== null && <PluginSwitch plugin={row} />}
         {plugin.canDelete && (
           <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t('row.actions', { name })}
-                  className="shrink-0"
-                />
-              }
-            >
-              <MoreHorizontalIcon aria-hidden />
-            </DropdownMenuTrigger>
+            <MenuTrigger name={name} />
             <DropdownMenuContent align="end" className="w-auto min-w-45">
               <DropdownMenuItem
                 variant="destructive"
@@ -730,24 +719,7 @@ function CompositionLine({
           {openLabel}
         </ShellLink>
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={actionsRef}
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('row.actions', { name: row.name })}
-                disabled={restoring}
-                className="shrink-0"
-              />
-            }
-          >
-            {restoring ? (
-              <LoaderCircle aria-hidden className="animate-spin" />
-            ) : (
-              <MoreHorizontalIcon aria-hidden />
-            )}
-          </DropdownMenuTrigger>
+          <MenuTrigger ref={actionsRef} name={row.name} pending={restoring} />
           <DropdownMenuContent align="end" className="w-auto min-w-45">
             {removed ? (
               <DropdownMenuItem onClick={() => void restore()}>

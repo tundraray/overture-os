@@ -24,6 +24,7 @@ const shape = (groups: ReturnType<typeof paletteGroups>) =>
 
 const IN_CONVERSATION: PaletteContext = {
   thread: {
+    id: 'thread-1',
     pinned: false,
     archived: false,
     compactable: false,
@@ -54,6 +55,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       context: {
         ...IN_CONVERSATION,
         thread: {
+          id: 'thread-1',
           pinned: true,
           archived: false,
           compactable: false,
@@ -71,6 +73,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       context: {
         ...IN_CONVERSATION,
         thread: {
+          id: 'thread-1',
           pinned: false,
           archived: false,
           compactable: true,
@@ -85,6 +88,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       context: {
         ...IN_CONVERSATION,
         thread: {
+          id: 'thread-1',
           pinned: false,
           archived: true,
           compactable: false,
