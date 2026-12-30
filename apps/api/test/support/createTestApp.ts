@@ -42,6 +42,8 @@ export interface TestAppOptions {
   embeddings?: ScriptedEmbeddings;
   /** Runs the runtime workers (`RUNTIME_WORKERS=on`); default — as `vitest.config.e2e.ts` sets it (off). */
   workers?: boolean;
+  /** The time of one step (`RUNTIME_STEP_MS`); default — the runtime's. */
+  stepMs?: number;
   /**
    * Starts a fixture process writing into `fixtureLog` and registers the run's server of each source at
    * its shared-token path once the app is up; without it no fixture process runs.
@@ -95,7 +97,7 @@ export interface TestApp {
  * `AGENT_TURN_CLIENT` and `EMBEDDING_CLIENT` replaced by the scripted doubles of `@overture-os/agents/testing` —
  * no network, no provider keys. The providers, the catalogue and the default models are the database's: a suite
  * sets its own through `access.ts` `useRunModels`. With `mcpServers` the MCP servers are one fixture process writing
- * into this app's call log, registered in the registry under the run's names after the boot. `RUNTIME_WORKERS` is
+ * into this app's call log, registered in the registry under the run's names after the boot. The runtime's variables are
  * set for the boot only and restored once the app is initialised. The app listens on a port of `127.0.0.1`, and the
  * helpers reach it as `http://localhost:<port>` (session.ts `apiOrigin`).
  */
@@ -111,7 +113,12 @@ export async function createTestApp(
       ? undefined
       : await startFixtureProcess(fixtureLog);
 
-  const restoreEnv = setEnv(options.workers ? { RUNTIME_WORKERS: 'on' } : {});
+  const restoreEnv = setEnv({
+    ...(options.workers ? { RUNTIME_WORKERS: 'on' } : {}),
+    ...(options.stepMs === undefined
+      ? {}
+      : { RUNTIME_STEP_MS: String(options.stepMs) }),
+  });
   const log = options.captureLog ? captureConsole() : undefined;
   let app: INestApplication<App>;
   try {

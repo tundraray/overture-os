@@ -80,7 +80,10 @@ export const answerOf = ({ status, body }: Response): string =>
 
 /** What a send may carry beside its text and key. */
 type SendFields = Partial<
-  Pick<SendThreadMessageRequest, 'mentions' | 'projectId' | 'screen'>
+  Pick<
+    SendThreadMessageRequest,
+    'agentId' | 'mentions' | 'projectId' | 'screen'
+  >
 >;
 
 /** The API as one user sees it. */

@@ -11,176 +11,31 @@ import { randomUUID } from 'node:crypto';
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import {
   ActionUnavailableErrorSchema,
-  type Confirmation,
   PluginKeySchema,
-  pluginActionToolName,
-  type ProjectFolderAction,
-  type ProjectFolderArgs,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+import { RuntimeWorkers } from '@overture-os/runtime';
+import { describe, expect, it } from 'vitest';
+import { expectBody, untilAnswered } from './support/api';
+import { type FakeDesktop, signInDesktop } from './support/desktop';
 import {
-  type CancelTimer,
-  type Clock,
-  RuntimeWorkers,
-  systemClock,
-} from '@overture-os/runtime';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { removeRunRows } from './support/access';
-import { type ChatApi, expectBody, untilAnswered } from './support/api';
-import { chatReplies } from './support/chat-replies';
-import {
-  appOfBoot,
-  createTestApp,
-  type TestApp,
-} from './support/createTestApp';
-import {
-  type FakeDesktop,
-  openDesktop,
-  signInDesktop,
-} from './support/desktop';
-import {
-  BUILTIN,
-  type ConversationsSetup,
-  conversationsSetup,
-  setPluginEnabled,
-} from './support/library';
-import { createProject } from './support/projects';
-import { seedSuperAdmin } from './support/session';
-
-const TEST_TIMEOUT_MS = 120_000;
-/** The plugin the migrations ship. */
-const PLUGIN_ID = 'ba36af45-0c0f-4d6d-86bb-e4b472ad8db6';
-const ANSWER = 'The work is over.';
-const NEXT_MESSAGE = 'Go on, please';
-const NEXT_ANSWER = 'Going on.';
-const PROGRAM = { command: 'node report.js' };
-const PROGRAM_DONE = {
-  outcome: 'success',
-  value: { exitCode: 0, output: 'done' },
-} as const;
-
-let harness: TestApp;
-const app = appOfBoot(() => harness);
-
-function callOf<Action extends ProjectFolderAction>(
-  action: Action,
-  args: ProjectFolderArgs<Action>,
-): ScriptedToolCall {
-  return {
-    tool: pluginActionToolName(PluginKeySchema.enum.project_folder, action),
-    args,
-  };
-}
-
-/** The system clock whose timers start only once `start` resolves: an app booted on it takes no step before. */
-function clockFrom(start: Promise<void>): Clock {
-  return {
-    now: () => systemClock.now(),
-    setTimer: (ms, callback) => {
-      let cancelled = false;
-      let cancel: CancelTimer | undefined;
-      void start.then(() => {
-        if (!cancelled) cancel = systemClock.setTimer(ms, callback);
-      });
-      return () => {
-        cancelled = true;
-        cancel?.();
-      };
-    },
-  };
-}
-
-/** Waits for the one open card of the conversation, its subagents' included, as this client reads it. */
-async function openCard(api: ChatApi, threadId: string): Promise<Confirmation> {
-  const { decisions } = await waitFor(
-    () => api.history(threadId),
-    (view) => view.decisions.some(({ status }) => status === 'open'),
-    'the open card of the call',
-  );
-  const [card, ...others] = decisions;
-  if (card === undefined || others.length > 0)
-    throw new Error(`Expected one card, got ${decisions.length}`);
-  return card;
-}
-
-/** Allows the program on its card and waits until the computer has the command. */
-async function startProgram(desktop: FakeDesktop, threadId: string) {
-  const card = await openCard(desktop.api, threadId);
-  expect(await desktop.api.decide(card.decisionId, { approve: true })).toEqual({
-    outcome: 'resolved',
-  });
-  return { card, command: await desktop.received('run_program') };
-}
+  ANSWER,
+  callOf,
+  desktopSuite,
+  NEXT_ANSWER,
+  NEXT_MESSAGE,
+  openCard,
+  PROGRAM,
+  PROGRAM_DONE,
+  PROJECT_FOLDER_ID,
+  startProgram,
+  TEST_TIMEOUT_MS,
+} from './support/desktop-suite';
+import { BUILTIN } from './support/library';
 
 describe("calls that run on the user's computer", () => {
-  let setup: ConversationsSetup | undefined;
-  let replies: ReturnType<typeof chatReplies>;
-  const users: string[] = [];
-  const desktops: FakeDesktop[] = [];
-
-  beforeAll(async () => {
-    harness = await createTestApp({ workers: true });
-    harness.model.completeText({ text: 'Conversation title' });
-    replies = chatReplies(harness.model);
-    replies.on(NEXT_MESSAGE, { text: NEXT_ANSWER });
-    const admin = await seedSuperAdmin(app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
-    setup = await conversationsSetup(app, admin);
-  }, TEST_TIMEOUT_MS);
-
-  afterEach(() => {
-    for (const desktop of desktops.splice(0)) desktop.close();
-  });
-
-  afterAll(async () => {
-    if (harness === undefined) return;
-    try {
-      try {
-        await setup?.restore();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: setup === undefined ? [] : [setup.model],
-          roles: setup === undefined ? [] : [setup.roleId],
-          users,
-        });
-      }
-    } finally {
-      await harness.close();
-    }
-  }, TEST_TIMEOUT_MS);
-
-  async function connect(
-    session: FakeDesktop['session'],
-  ): Promise<FakeDesktop> {
-    const desktop = await openDesktop(app, session);
-    desktops.push(desktop);
-    return desktop;
-  }
-
-  /** A user with the plugin on: his web client and his computer. */
-  async function newUser(): Promise<{ web: ChatApi; desktop: FakeDesktop }> {
-    if (setup === undefined) throw new Error('The suite is not set up');
-    const web = await setup.newUser();
-    users.push(web.session.id);
-    await setPluginEnabled(app, web.session, PLUGIN_ID);
-    return {
-      web,
-      desktop: await connect(await signInDesktop(app, web.session)),
-    };
-  }
-
-  /** A conversation of a new project started on the computer, whose first message the chat answers with the call. */
-  async function askFor(
-    { api }: FakeDesktop,
-    call: ScriptedToolCall,
-  ): Promise<string> {
-    const message = `Do the work ${randomUUID()}`;
-    replies.on(message, { text: ANSWER }, [{ calls: [call] }]);
-    const project = await createProject(api, 'Reports');
-    const { id } = await api.createThread();
-    await api.send(id, message, { projectId: project.id });
-    return id;
-  }
+  const suite = desktopSuite([PROJECT_FOLDER_ID]);
+  const { app, connect, newUser, askFor } = suite;
 
   // Catches: the web or another computer of the same user that allows a program on this one or closes its card.
   it(
@@ -220,7 +75,7 @@ describe("calls that run on the user's computer", () => {
 
   /** What the audit holds of the user's tool calls, of any kind of record. */
   async function toolRecords(userId: string): Promise<string[]> {
-    const { rows } = await harness.pool.query<{ line: string }>(
+    const { rows } = await suite.harness.pool.query<{ line: string }>(
       `SELECT concat_ws(' ', kind, object_id, outcome, reason) AS line FROM app.audit_events
         WHERE actor = $1 AND object_type = 'tool' ORDER BY at, id`,
       [userId],
@@ -291,7 +146,7 @@ describe("calls that run on the user's computer", () => {
     async ({ call, bySubagent, end, record }) => {
       const { web, desktop } = await newUser();
       const prompt = `Run the program ${randomUUID()}`;
-      harness.model.script({ task: prompt }, [{ calls: [call] }], {
+      suite.harness.model.script({ task: prompt }, [{ calls: [call] }], {
         thereafter: { text: 'The program ran.' },
       });
       const threadId = await askFor(
@@ -345,7 +200,7 @@ describe("calls that run on the user's computer", () => {
       };
       /** The kinds of the stored entries of a conversation that hold the number. */
       const kindsWithNumber = async (id: string): Promise<string[]> => {
-        const { rows } = await harness.pool.query<{ kind: string }>(
+        const { rows } = await suite.harness.pool.query<{ kind: string }>(
           `SELECT DISTINCT kind FROM app.messages
             WHERE conversation_id = $1 AND position($2 in content::text) > 0 ORDER BY kind`,
           [id, installationId],
@@ -411,7 +266,9 @@ describe("calls that run on the user's computer", () => {
           `/threads/${threadId}/export`,
         ]),
       ).toEqual([]);
-      expect(JSON.stringify(harness.model.calls)).not.toContain(installationId);
+      expect(JSON.stringify(suite.harness.model.calls)).not.toContain(
+        installationId,
+      );
 
       const fork = await desktop.api.raw('post', `/threads/${threadId}/fork`);
       expect(fork.status).toBe(201);
@@ -438,23 +295,10 @@ describe("calls that run on the user's computer", () => {
             : [],
         );
 
-      // The workers stop before the streams close, so the call stays sent and without a result
+      // The call stays sent and without a result
       await app.get(RuntimeWorkers).stop();
       expect(await outcomes()).toEqual([]);
-      desktop.close();
-      await harness.close();
-
-      let start = (): void => undefined;
-      const started = new Promise<void>((resolve) => {
-        start = resolve;
-      });
-      harness = await createTestApp({
-        workers: true,
-        model: harness.model,
-        clock: clockFrom(started),
-      });
-      const again = await connect(desktop.session);
-      start();
+      const again = await suite.restart(() => connect(desktop.session));
 
       await untilAnswered(web, threadId, ANSWER);
       expect(await outcomes()).toEqual(['unknown']);
