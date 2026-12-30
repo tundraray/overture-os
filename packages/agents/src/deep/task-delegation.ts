@@ -308,7 +308,7 @@ export async function checkDelegations(
 /**
  * In the step's commit: each subagent an awaited child with its session and assignment, and the `tool_sent` of
  * each accepted call with its task ids. The step then ends with `wait`, and the runtime wakes the agent by the rule
- * of awaited children. `caller` is the step's own: a schedule's permission goes on to the subagents from it.
+ * of awaited children. `caller` is the step's own: a task's permission goes on to the subagents from it.
  */
 export async function openDelegations(
   agent: DeepAgent,

@@ -152,7 +152,6 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   task: {
     text: 'Task',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -160,7 +159,6 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   user_message: {
     text: 'Message',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

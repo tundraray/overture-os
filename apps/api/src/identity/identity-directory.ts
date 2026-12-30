@@ -71,7 +71,7 @@ export class IdentityDirectory {
 
   /** Who looks: enabled or not and his roles now, read at every operation. */
   async viewerOf(id: string): Promise<LibraryViewer> {
-    // One after another: inside a caller's transaction (a schedule's chip) every read shares one client.
+    // One after another: inside a caller's transaction (a task's chip) every read shares one client.
     const active = await this.isActive(id);
     const roleIds = await this.rolesOf(id);
     return { id, active, roleIds };

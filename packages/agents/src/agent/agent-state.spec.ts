@@ -13,7 +13,6 @@ function task(seq: number): HistoryEntry {
     content: {
       text: 'go',
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [],
       mentions: [],

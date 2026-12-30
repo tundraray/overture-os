@@ -11,8 +11,8 @@ import {
   ConversationTasksRepository,
   IdentityUsersRepository,
   MemoriesRepository,
-  SchedulesRepository,
   SettingsRepository,
+  TrackerTasksRepository,
 } from '@overture-os/db';
 import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
 
@@ -43,7 +43,7 @@ function block(heading: string, text: string): string | null {
 
 /**
  * The data of the state an agent tells its model, read fresh once a step and never kept in the
- * object: the instructions, the turn context, the memory index, the session's task list; and a schedule's
+ * object: the instructions, the turn context, the memory index, the session's task list; and a tracker task's
  * access level and the settings of large results.
  */
 @Injectable()
@@ -59,9 +59,9 @@ export class PromptBlocks {
     >,
     @Inject(MemoriesRepository)
     private readonly memoryRows: Pick<MemoriesRepository, 'index'>,
-    /** The schedule whose mark the conversation's last message carries. */
-    @Inject(SchedulesRepository)
-    private readonly scheduleRows: Pick<SchedulesRepository, 'findOwned'>,
+    /** The tracker task whose run at its time the turn is. */
+    @Inject(TrackerTasksRepository)
+    private readonly trackerTaskRows: Pick<TrackerTasksRepository, 'findWork'>,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
     /** The date of the turn context; the tests fix it. */
@@ -114,12 +114,12 @@ export class PromptBlocks {
 
   /**
    * The turn context of a step: by the owner of the step's task only — his name and zone, and the zone
-   * of `scheduleId`, the schedule whose permission the step has (`attendanceOf`, read once by the step); a deleted
-   * schedule's turn takes the user's zone.
+   * of `trackerTaskId`, the task whose permission the step has (`turnWorkOf`, read once by the step); a deleted
+   * task's turn takes the user's zone.
    */
   async turnContext(
     ctx: StepContext,
-    scheduleId: string | null,
+    trackerTaskId: string | null,
   ): Promise<TurnContext> {
     const ownerId = agentOwner(ctx);
     const profile = await this.userRows.turnProfile(ownerId);
@@ -127,13 +127,13 @@ export class PromptBlocks {
       throw new Error(
         `Agent task ${ctx.taskId} has an unknown owner ${ownerId}`,
       );
-    const schedule =
-      scheduleId === null
+    const task =
+      trackerTaskId === null
         ? undefined
-        : await this.scheduleRows.findOwned(scheduleId, ownerId);
+        : await this.trackerTaskRows.findWork(trackerTaskId, ownerId);
     const context = turnContextOf({
       now: this.clock.now(),
-      scheduleZone: schedule?.schedule.timeZone ?? null,
+      taskZone: task?.timeZone ?? null,
       userZone: profile.timeZone,
       systemZone: Temporal.Now.timeZoneId(),
       name: profile.name,
@@ -167,17 +167,17 @@ export class PromptBlocks {
   }
 
   /**
-   * The access level of a schedule, read by its id and the owner; a deleted or another's schedule reads as none:
+   * The access level of a tracker task, read by its id and the owner; a deleted or another's task reads as none:
    * `read`.
    */
-  async scheduleAccess(
-    scheduleId: string,
+  async taskAccess(
+    trackerTaskId: string,
     ownerId: string,
   ): Promise<TrackerAccess> {
-    const schedule = await this.scheduleRows.findOwned(scheduleId, ownerId);
-    return schedule === undefined
+    const task = await this.trackerTaskRows.findWork(trackerTaskId, ownerId);
+    return task === undefined
       ? TrackerAccessSchema.enum.read
-      : TrackerAccessSchema.parse(schedule.schedule.access);
+      : TrackerAccessSchema.parse(task.access);
   }
 
   /** The settings of large results: the compaction's previews and a `task` ending's threshold (tool-result-reading R-5). */

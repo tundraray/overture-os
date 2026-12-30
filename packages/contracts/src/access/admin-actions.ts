@@ -7,11 +7,11 @@ import { CursorSchema } from './identity';
 /** Page size of GET /api/admin/actions. */
 export const ADMIN_ACTION_PAGE_SIZE = 50;
 
-/** Whose consent sent the call: a card, the permission of the conversation or the full access of a schedule. */
+/** Whose consent sent the call: a card, the permission of the conversation or the full access of a task. */
 export const ActionGroundSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('card') }),
   z.object({ kind: z.literal('conversation') }),
-  z.object({ kind: z.literal('schedule'), scheduleId: z.uuid() }),
+  z.object({ kind: z.literal('tracker_task'), taskId: z.uuid() }),
 ]);
 
 const ActionCallSchema = z.object({

@@ -225,7 +225,7 @@ export abstract class BaseAgent {
   @Inject(CallRecords) readonly callRecords!: CallRecords;
   /**
    * The data of the agent's state a step reads once: the instructions, the turn context, the memory index, the task
-   * list; and a schedule's access level.
+   * list; and a tracker task's access level.
    */
   @Inject(PromptBlocks) readonly promptBlocks!: PromptBlocks;
   /**
@@ -435,6 +435,7 @@ export abstract class BaseAgent {
         memory: this.memoryOf(run, trainingId !== null),
         payerId: this.payerId,
         attendance: this.attendanceOf(trainingId !== null),
+        trackerTaskIds: this.input.trackerTaskIds ?? [],
         listed: [],
         preloadedSkills: [],
         loadedSkills: [],
@@ -480,7 +481,7 @@ export abstract class BaseAgent {
 
   /**
    * `ToolCaller.attendance` of the agent's own caller: nobody in a training, else the user (a step reads a
-   * schedule's run from the root's last message). Overridden by `MemoryReview` and `Trainer`.
+   * task's run from what opened the turn). Overridden by `MemoryReview` and `Trainer`.
    */
   protected attendanceOf(training: boolean): Attendance {
     return training ? { kind: 'nobody' } : { kind: 'user' };

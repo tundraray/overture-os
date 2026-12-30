@@ -19,7 +19,6 @@ const question: HistoryEntry = {
   content: {
     text: 'How is it going?',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

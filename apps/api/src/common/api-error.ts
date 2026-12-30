@@ -20,7 +20,6 @@ import {
   type ModelRefusedReason,
   type ProviderCheckFailure,
   type RecordNameTakenReason,
-  type SchedulesErrorCode,
   type StartRefusedError,
   type ThreadsErrorCode,
   type TrackerErrorCode,
@@ -37,7 +36,6 @@ type ApiErrorCode =
   | DesktopErrorCode
   | IdentityErrorCode
   | LibraryErrorCode
-  | SchedulesErrorCode
   | ThreadsErrorCode
   | TrackerErrorCode
   | TrainingErrorCode;
@@ -133,10 +131,6 @@ const API_ERRORS: Record<
     message: 'The turn is not attached to this desktop app',
   },
   TURN_CLOSED: { status: 410, message: 'The turn is closed' },
-
-  // Schedules.
-  SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },
-  SCHEDULE_NOT_RUNNABLE: { status: 409, message: 'Schedule cannot run now' },
 
   // Conversations.
   AGENT_NOT_FOUND: { status: 404, message: 'Agent not found' },

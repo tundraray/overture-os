@@ -12,7 +12,7 @@ import {
 } from '@overture-os/runtime';
 
 import { AuditLog, SYSTEM_ACTOR } from '../audit/audit-log';
-import { SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
+import { DUE_PASS_PERIOD_MS } from '../chat/due-pass';
 import {
   SettingsService,
   type StoredSettings,
@@ -67,7 +67,7 @@ export class NightlyReviewService implements OnModuleInit {
   onModuleInit(): void {
     this.passes.register({
       name: 'nightly-review',
-      periodMs: SCHEDULE_PASS_PERIOD_MS,
+      periodMs: DUE_PASS_PERIOD_MS,
       pass: () => this.pass(),
     });
   }

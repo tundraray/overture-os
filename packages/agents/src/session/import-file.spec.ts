@@ -135,7 +135,7 @@ const task = {
   seq: 1,
   kind: 'task',
   createdAt: AT,
-  content: { ...message, schedule: null },
+  content: message,
 };
 const answer = {
   seq: 2,
@@ -252,7 +252,7 @@ describe('parseImportFile accepts only a file the import can write', () => {
   });
 });
 
-// an imported conversation keeps no tie to the source's schedules, plan mode, subagent tasks or model
+// an imported conversation keeps no tie to the source's tracker tasks, plan mode, subagent tasks or model
 // reasoning; an open delegated call without its tasks closes as interrupted when the import ends the history.
 describe('importedEntries leaves the ties to the source behind', () => {
   const AGENT_CHIP = {
@@ -266,7 +266,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
         ...task,
         content: {
           ...task.content,
-          schedule: { scheduleId: 's1', name: 'Daily', manual: false },
+          trackerTaskId: 't1',
           tools: [AGENT_CHIP, { kind: 'plan' }],
         },
       },
@@ -277,7 +277,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
         content: {
           ...message,
           installationId: '9b2f6c1e-3d47-4a58-8e90-1f2a3b4c5d6e',
-          schedule: { scheduleId: 's1', name: 'Daily', manual: false },
+          trackerTaskId: 't1',
           tools: [AGENT_CHIP, { kind: 'plan' }],
         },
       },
@@ -300,14 +300,14 @@ describe('importedEntries leaves the ties to the source behind', () => {
     ]),
   );
 
-  it('drops the schedule mark, the computer, the plan mode, the subagent tasks, the reasoning parts and the order that names them', () => {
+  it('drops the mark of a task, the computer, the plan mode, the subagent tasks, the reasoning parts and the order that names them', () => {
     if (parsed.kind !== 'file')
       throw new Error('the fixture is not an export file');
     expect(
       importedEntries(parsed.file.entries).map((entry) => entry.content),
     ).toEqual([
-      { ...message, tools: [AGENT_CHIP], schedule: null },
-      { ...message, tools: [AGENT_CHIP], schedule: null },
+      { ...message, tools: [AGENT_CHIP] },
+      { ...message, tools: [AGENT_CHIP] },
       answer.content,
       { callId: 'c1', startedAt: AT },
     ]);

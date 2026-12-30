@@ -19,7 +19,7 @@ import {
   LIBRARY_PATH,
   libraryApi,
   recordPath,
-  schedulesApi,
+  trackerApi,
 } from '@overture-os/client';
 import {
   LanguageSchema,
@@ -84,25 +84,23 @@ type SwitchedPlugin = Pick<
   'id' | 'name' | 'builtinKey' | 'plugin' | 'enabled' | 'composition'
 >;
 
-/** The names of the viewer's schedules that send tasks to the plugin's agents. */
-async function schedulesOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
+/** The titles of the viewer's tasks that will run the plugin's agents at their time. */
+async function tasksOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
   const records = new Set(
     plugin.composition?.records.map((record) => record.id) ?? [],
   );
-  const { schedules } = await schedulesApi.list();
-  return schedules
+  const tasks = await trackerApi.list('');
+  return tasks
     .filter(
-      (schedule) =>
-        schedule.state !== 'completed' &&
-        schedule.agent !== null &&
-        records.has(schedule.agent.id),
+      ({ agent, nextRunAt }) =>
+        nextRunAt !== null && agent !== null && records.has(agent.id),
     )
-    .map((schedule) => schedule.name);
+    .map(({ title }) => title);
 }
 
 /**
  * The plugin's switch: `SavingSwitch` turns the plugin on at once. Off always goes through the plugin's off function:
- * the viewer's schedules on the plugin's agents are read first, and with any of them a dialog names them before the
+ * the viewer's tasks with a run ahead on the plugin's agents are read first, and with any of them a dialog names them before the
  * plugin goes off. Every change re-reads `libraryIndex`, so the plugin's group and the menu «+» follow without a
  * reload. A refused read or switch is a Caption under the switch, and the plugin stays on.
  */
@@ -114,7 +112,7 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
   const logger = useLogger();
   const locale = LanguageSchema.parse(useLocale());
   const name = builtinName(plugin, locale);
-  const [schedules, setSchedules] = useState<string[] | null>(null);
+  const [taskTitles, setTaskTitles] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
 
@@ -132,19 +130,19 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
     setError(null);
     setPending(true);
     try {
-      let names: string[];
+      let titles: string[];
       try {
-        names = await schedulesOfPlugin(plugin);
+        titles = await tasksOfPlugin(plugin);
       } catch (cause) {
-        logger.warn('library: plugin schedules read failed', {
+        logger.warn('library: plugin tasks read failed', {
           recordId: plugin.id,
           ...describeApiError(cause),
         });
         setError(failedText(tErrors, 'save', cause));
         return;
       }
-      if (names.length > 0) {
-        setSchedules(names);
+      if (titles.length > 0) {
+        setTaskTitles(titles);
         return;
       }
       try {
@@ -177,12 +175,12 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
         </p>
       )}
       <ConfirmDialog
-        open={schedules !== null}
+        open={taskTitles !== null}
         onOpenChange={(open) => {
-          if (!open) setSchedules(null);
+          if (!open) setTaskTitles(null);
         }}
         title={t('plugin.offTitle', { name })}
-        body={t('plugin.offBody', { names: (schedules ?? []).join(', ') })}
+        body={t('plugin.offBody', { titles: (taskTitles ?? []).join(', ') })}
         confirmLabel={t('plugin.offConfirm')}
         onConfirm={() => setEnabled(false)}
         // `recordAction` has logged the refusal.

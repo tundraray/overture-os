@@ -13,7 +13,7 @@ export const SPEND_SHARES = [
   'subagents',
   'earlier_runs',
   'compaction',
-  'schedule',
+  'task_run',
 ] as const;
 export type SpendShare = (typeof SPEND_SHARES)[number];
 
@@ -23,21 +23,19 @@ export interface SpendTasks {
   readonly leadIds: ReadonlySet<string>;
   /** The earlier runs of the same assignment with everything under them. */
   readonly earlierIds: ReadonlySet<string>;
-  /** A schedule started every conversation of the item: all it spent is the schedule's checks. */
-  readonly startedBySchedule: boolean;
 }
 
-const { compaction, schedule } = ModelCallPurposeSchema.enum;
+const { compaction, task_run: taskRun } = ModelCallPurposeSchema.enum;
 
 /** The one share a call belongs to: the first that fits. */
 function shareOf(
   { taskId, purpose }: Pick<TaskSpendRow, 'taskId' | 'purpose'>,
-  { leadIds, earlierIds, startedBySchedule }: SpendTasks,
+  { leadIds, earlierIds }: SpendTasks,
 ): SpendShare {
   if (purpose === compaction) return 'compaction';
   if (earlierIds.has(taskId)) return 'earlier_runs';
   const byLead = leadIds.has(taskId);
-  if (startedBySchedule || (byLead && purpose === schedule)) return 'schedule';
+  if (byLead && purpose === taskRun) return 'task_run';
   return byLead ? 'lead' : 'subagents';
 }
 
@@ -58,6 +56,6 @@ export function spendShares(
     subagents: of('subagents'),
     earlier_runs: of('earlier_runs'),
     compaction: of('compaction'),
-    schedule: of('schedule'),
+    task_run: of('task_run'),
   };
 }

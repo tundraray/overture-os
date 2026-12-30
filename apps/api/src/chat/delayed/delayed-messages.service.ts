@@ -33,7 +33,7 @@ import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { AgentControlService } from '../agent-control.service';
 import { CliAccessService } from '../cli/cli-access.service';
-import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
+import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../due-pass';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
@@ -84,11 +84,11 @@ export class DelayedMessagesService implements OnModuleInit {
     this.logger = logger.child({ service: 'chat.delayed' });
   }
 
-  /** The pass runs in the runtime's loop with the schedules' period. */
+  /** The pass runs in the runtime's loop with the period of the passes over terms. */
   onModuleInit(): void {
     this.passes.register({
       name: 'delayed-messages',
-      periodMs: SCHEDULE_PASS_PERIOD_MS,
+      periodMs: DUE_PASS_PERIOD_MS,
       pass: () => this.pass(),
     });
   }
@@ -202,8 +202,8 @@ export class DelayedMessagesService implements OnModuleInit {
    */
   async pass(): Promise<boolean> {
     return passDueRows({
-      due: await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH),
-      limit: SCHEDULE_PASS_BATCH,
+      due: await this.rows.listDue(this.clock.now(), DUE_PASS_BATCH),
+      limit: DUE_PASS_BATCH,
       claim: (row) => this.claim(row.id, 'pass'),
       fieldsOf: (row) => this.fieldsOf(row),
       logger: this.logger,
@@ -217,7 +217,7 @@ export class DelayedMessagesService implements OnModuleInit {
   /**
    * The claim of one row: `hold` is the transaction's first write, then the rule decides on the row as it is now. The
    * send goes from the user in a savepoint; a disabled user's message is not sent and is refused `not_accepted`, as a
-   * schedule's is. The same commit deletes the row or writes the refusal. `undefined` — nothing was sent (the row is
+   * task's is. The same commit deletes the row or writes the refusal. `undefined` — nothing was sent (the row is
    * gone, another's, or refused and claimed by the pass); otherwise the refusal, `null` when the message was accepted.
    */
   private claim(

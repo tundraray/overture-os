@@ -79,7 +79,7 @@ export function createMcpConnectionsStore({
     server: string,
     state:
       | { status: 'needs_auth' }
-      | { status: 'connected'; expiresAt: null; schedules: [] },
+      | { status: 'connected'; expiresAt: null; tasks: [] },
   ): void =>
     store.setState(({ rows }) => ({
       rows: rows.map((row) =>
@@ -109,7 +109,7 @@ export function createMcpConnectionsStore({
       replaceRow(server, {
         status: 'connected',
         expiresAt: null,
-        schedules: [],
+        tasks: [],
       });
       changed();
     },

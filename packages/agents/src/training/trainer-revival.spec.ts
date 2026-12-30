@@ -23,7 +23,7 @@ const TREE = [
 
 interface Case {
   readonly messageAt: Date;
-  readonly scheduleId?: string;
+  readonly trackerTaskId?: string;
   readonly capUsd: number;
   readonly status?: Task['status'];
   readonly mayTrain?: boolean;
@@ -48,14 +48,7 @@ async function revive(facts: Case) {
           content: {
             text: 'One more fix',
             tools: [],
-            schedule:
-              facts.scheduleId === undefined
-                ? null
-                : {
-                    scheduleId: facts.scheduleId,
-                    name: 'Daily',
-                    manual: false,
-                  },
+            trackerTaskId: facts.trackerTaskId,
             sentAt: null,
             files: [],
             mentions: [],
@@ -109,8 +102,8 @@ describe('the revival of a finished trainer by its chat', () => {
       [],
     ],
     [
-      'a new message of a schedule opens nothing',
-      { messageAt: AFTER, scheduleId: 'schedule-1', capUsd: 5 },
+      'a new message of a task at its time opens nothing',
+      { messageAt: AFTER, trackerTaskId: 'task-1', capUsd: 5 },
       /after the next message of the user/,
       [],
     ],

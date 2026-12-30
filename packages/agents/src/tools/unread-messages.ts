@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   AgentMessageKindSchema,
   ASSISTANT_TASK_TYPE,
-  ScheduleMarkSchema,
 } from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { Inbox, type StepMessage } from '@overture-os/runtime';
@@ -16,7 +15,7 @@ const { user_message: userMessage, agent_message: agentMessage } =
 
 /** The marks of a queued user's message that say whose words it holds. */
 const MessageMarksSchema = z.object({
-  schedule: ScheduleMarkSchema.optional(),
+  trackerTaskId: z.string().optional(),
   fromAssistant: z.literal(true).optional(),
 });
 
@@ -44,8 +43,10 @@ export function holdsExternalChange({
   return waiting.some(({ kind, payload }) => {
     if (kind === agentMessage) return inAssistant;
     if (kind !== userMessage) return false;
-    const { schedule, fromAssistant } = MessageMarksSchema.parse(payload);
-    return fromAssistant === true || (inAssistant && schedule === undefined);
+    const { trackerTaskId, fromAssistant } = MessageMarksSchema.parse(payload);
+    return (
+      fromAssistant === true || (inAssistant && trackerTaskId === undefined)
+    );
   });
 }
 

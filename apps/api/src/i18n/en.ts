@@ -19,19 +19,18 @@ export const en = {
       answer: 'Reply ready',
       failure: 'Failed: the agent stopped with an error',
     },
-    /** The body of a schedule's notice: the lead and the reason. */
-    scheduleRefused: {
-      lead: "The schedule didn't run:",
+    /** The body of the notice of a task or an activity: the lead and the reason. */
+    taskRefused: {
+      lead: "The task didn't run:",
       reasons: {
         agent_unavailable: 'the chosen agent is not available to you',
-        conversation_closed:
-          "the conversation was deleted or doesn't accept messages",
+        conversation_closed: "the chat was deleted or doesn't accept messages",
         model_unavailable: 'the model or its provider is not available',
         not_accepted: "the platform didn't accept the message",
         interrupted: 'you stopped the work',
       },
     },
-    /** The notice of a connection to an MCP server; `schedules` is its last line, for one schedule or more. */
+    /** The notice of a connection to an MCP server; `tasks` is its last line, for one task or more. */
     mcpConnection: {
       ended: {
         title: (server: string) => `${server}: connection ended`,
@@ -41,11 +40,11 @@ export const en = {
         title: (server: string) => `${server}: connection ends soon`,
         body: "It ends within 24 hours. Connect the server again so agents don't lose it.",
       },
-      schedules: (names: readonly string[], more: number): string => {
+      tasks: (names: readonly string[], more: number): string => {
         const quoted = names.map((name) => `“${name}”`).join(', ');
         if (names.length + more === 1)
-          return `The schedule ${quoted} may use this server.`;
-        return `Schedules that may use this server: ${quoted}${more === 0 ? '' : ` and ${more} more`}.`;
+          return `The task ${quoted} may use this server.`;
+        return `Tasks that may use this server: ${quoted}${more === 0 ? '' : ` and ${more} more`}.`;
       },
     },
   },

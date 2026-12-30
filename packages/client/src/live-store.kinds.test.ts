@@ -71,8 +71,8 @@ describe('live-store - subscription by kind', () => {
       row: 'notice',
       type: 'notice',
       body: {
-        kind: 'schedule_refused',
-        path: '/schedules/s-1',
+        kind: 'task_refused',
+        path: '/tasks/t-1',
         name: 'Digest',
         refusal: 'not_accepted',
       },

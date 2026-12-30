@@ -201,9 +201,9 @@ export class SteeringTools implements OnModuleInit {
     address: string,
     { ownerId, attendance }: ToolCaller,
   ): Promise<RootSession | ToolRefusal> {
-    if (attendance.kind === 'schedule' && attendance.access !== 'full')
+    if (attendance.kind === 'tracker_task' && attendance.access !== 'full')
       return refused(
-        'This schedule may only read, so it does not act on other conversations. Say in your answer what you would do there.',
+        'This run was started by a task that may only read, so it does not act on other conversations. Say in your answer what you would do there.',
         'unattended',
       );
     const link = parsePath(address);

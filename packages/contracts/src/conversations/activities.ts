@@ -26,7 +26,7 @@ export const ActivitySummarySchema = z.object({
   title: z.string().min(1),
   /** The status shown: the stored one, or `needs_decision` while a card is open in the linked work. */
   status: ActivityStatusSchema,
-  /** The next run of a linked schedule while no linked agent works or waits for the user; `null` otherwise. */
+  /** Its next run; `null` — none is ahead. */
   scheduledAt: z.iso.datetime().nullable(),
   /** Its time is the time of the activity's last change. */
   lastEntry: z.object({ text: z.string(), at: z.iso.datetime() }),
@@ -45,7 +45,6 @@ export const ActivityLinkKindSchema = z.enum([
   'agent',
   'document',
   'task',
-  'schedule',
 ]);
 export type ActivityLinkKind = z.infer<typeof ActivityLinkKindSchema>;
 
@@ -148,7 +147,7 @@ export const ActivityToolArgsSchema = z
       'The new status; without it start gives in_progress and update keeps the status',
     ),
     links: LinksSchema.describe(
-      'What the entry is about: the address or the id of a conversation, an agent, a task or a schedule, the address or the number of a document',
+      'What the entry is about: the address or the id of a conversation, an agent or a task, the address or the number of a document',
     ),
   })
   .superRefine(heldToCall(ActivityCallSchema));

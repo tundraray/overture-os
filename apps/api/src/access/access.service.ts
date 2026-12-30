@@ -137,7 +137,7 @@ export class AccessService implements AccessGate {
     const startedAt = Date.now();
     const platformSpend = payerId === null;
     const month = monthOf(this.clock.now());
-    // One after another: inside a caller's transaction (a schedule's start) every read shares one client.
+    // One after another: inside a caller's transaction (a task's run) every read shares one client.
     const active = await this.identity.isActive(ownerId);
     const catalogued = await this.findModel(model);
     const access = await this.accessOf(ownerId);

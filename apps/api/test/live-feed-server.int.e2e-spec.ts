@@ -548,7 +548,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
            SELECT $1, (SELECT max(seq) FROM app.messages WHERE conversation_id = $1) + g,
                   CASE WHEN g % 2 = 0 THEN 'user_message' ELSE 'tool_sent' END,
                   CASE WHEN g % 2 = 0
-                       THEN jsonb_build_object('text', 'seeded ' || g, 'tools', '[]'::jsonb, 'schedule', NULL,
+                       THEN jsonb_build_object('text', 'seeded ' || g, 'tools', '[]'::jsonb,
                                           'sentAt', '2026-01-01T00:00:00.000Z', 'files', '[]'::jsonb, 'mentions', '[]'::jsonb,
                                           'context', NULL, 'installationId', NULL)
                        ELSE jsonb_build_object('callId', 'seed-' || g, 'startedAt', '2026-01-01T00:00:00.000Z') END,

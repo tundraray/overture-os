@@ -1,10 +1,6 @@
-import { schedulePath } from './schedules';
 import { DocumentIdSchema } from './threads';
 
-/**
- * The addresses of a user's records. The only way they are built and read, by the API and the web; a schedule's is
- * built by `schedulePath`.
- */
+/** The addresses of a user's records. The only way they are built and read, by the API and the web. */
 export const CHAT_PATH_PREFIX = '/chat/';
 export const threadPath = (threadId: string): string =>
   `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
@@ -38,7 +34,7 @@ export type PathTarget =
       readonly rootId: string;
       readonly agentId: string;
     }
-  | { readonly kind: 'task' | 'schedule'; readonly id: string }
+  | { readonly kind: 'task'; readonly id: string }
   | { readonly kind: 'document'; readonly id: number }
   | { readonly kind: 'activity'; readonly rootId: string; readonly id: string };
 
@@ -69,8 +65,6 @@ export function parsePath(path: string): PathTarget | null {
       return { kind: 'chat', rootId: id };
     case trackerTaskPath(id):
       return { kind: 'task', id };
-    case schedulePath(id):
-      return { kind: 'schedule', id };
     default:
       return null;
   }

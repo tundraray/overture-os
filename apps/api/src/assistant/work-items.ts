@@ -1,6 +1,5 @@
 import { isQuestion } from '@overture-os/agents';
 import {
-  ScheduleStateSchema,
   subAgentPath,
   threadPath,
   trackerTaskPath,
@@ -19,7 +18,6 @@ import {
   conversationPlace,
   conversationWorkState,
   runWorkState,
-  scheduleWorkState,
   strengthOf,
   strongest,
   trackerTaskState,
@@ -28,14 +26,14 @@ import {
   type WorkState,
 } from './work-state';
 
-/** The nearest term of an item: the day a task is due, the next run of a schedule or the send of a delayed message. */
+/** The nearest term of an item: the day a task is due, the next run of a task or the send of a delayed message. */
 export type WorkTerm =
   | { readonly kind: 'due'; readonly date: string }
   | { readonly kind: 'next_run' | 'delayed_message'; readonly at: Date };
 
 /** One line of an overview: a record of the top level with everything that works for it. */
 export interface WorkItem extends WorkPlace {
-  readonly kind: 'activity' | 'task' | 'schedule' | 'agent' | 'chat';
+  readonly kind: 'activity' | 'task' | 'agent' | 'chat';
   /** The open subtasks inside a task; 0 for any other item. */
   readonly openSubtasks: number;
   readonly term: WorkTerm | null;
@@ -64,14 +62,14 @@ function groupBy<Row>(
   return groups;
 }
 
-/** Where a conversation is counted: inside a task or a schedule, or as an item of its own. */
+/** Where a conversation is counted: inside a task, or as an item of its own. */
 type Owner =
-  | { readonly kind: 'task' | 'schedule'; readonly id: string }
+  | { readonly kind: 'task'; readonly id: string }
   | { readonly kind: 'self'; readonly quiet: boolean };
 
 /**
- * The one item each conversation belongs to: itself when an activity links to it, its open task, else the active schedule with the nearest term, else the
- * conversation itself. That one is quiet when its task is closed or all its schedules are switched off.
+ * The one item each conversation belongs to: itself when an activity links to it, its open task, else the
+ * conversation itself. That one is quiet when its task is closed.
  */
 function ownersOf(
   records: WorkRecords,
@@ -81,10 +79,6 @@ function ownersOf(
   const tasks = new Map(
     records.taskLinks.map((link) => [link.conversationId, link.taskId]),
   );
-  const schedules = groupBy(
-    records.scheduleLinks,
-    (link) => link.conversationId,
-  );
   return (conversationId) => {
     const isLinked = linked.has(threadPath(conversationId));
     const taskId = tasks.get(conversationId);
@@ -93,18 +87,7 @@ function ownersOf(
       return isLinked
         ? { kind: 'self', quiet: false }
         : { kind: 'task', id: top };
-    const links = schedules.get(conversationId) ?? [];
-    const active = records.schedules.find(({ id }) =>
-      links.some((link) => link.scheduleId === id),
-    );
-    if (active !== undefined)
-      return isLinked
-        ? { kind: 'self', quiet: false }
-        : { kind: 'schedule', id: active.id };
-    const isSwitchedOff =
-      links.length > 0 &&
-      links.every(({ state }) => state === ScheduleStateSchema.enum.paused);
-    return { kind: 'self', quiet: taskId !== undefined || isSwitchedOff };
+    return { kind: 'self', quiet: taskId !== undefined };
   };
 }
 
@@ -262,23 +245,8 @@ function itemsOf(
         inside(task.id),
       ),
     );
-  const schedules = records.schedules.map((schedule): WorkItem => {
-    const own = scheduleWorkState(schedule);
-    return {
-      ...own.place,
-      kind: 'schedule',
-      openSubtasks: 0,
-      term:
-        schedule.nextRunAt === null
-          ? null
-          : { kind: 'next_run', at: schedule.nextRunAt },
-      lastEntry: null,
-      // A refused run is not hidden by what an earlier run left.
-      state: strongest([own, ...inside(schedule.id)]),
-    };
-  });
   return withActivities(
-    [...tasks, ...schedules, ...agentItems(records, namedBefore), ...chats],
+    [...tasks, ...agentItems(records, namedBefore), ...chats],
     records,
     timeZone,
   );
@@ -339,8 +307,7 @@ function apart(all: WorkRecords, link: PathTarget): WorkRecords {
       ({ row }) => link.kind === 'activity' && row.id === link.id,
     ),
   };
-  if (link.kind === 'chat')
-    return { ...records, taskLinks: [], scheduleLinks: [] };
+  if (link.kind === 'chat') return { ...records, taskLinks: [] };
   if (link.kind === 'task')
     return {
       ...records,

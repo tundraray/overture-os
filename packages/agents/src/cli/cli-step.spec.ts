@@ -182,7 +182,6 @@ function conversation(
       content: {
         text: 'Fix the test',
         tools: [],
-        schedule: null,
         sentAt: null,
         files: [],
         mentions: [],

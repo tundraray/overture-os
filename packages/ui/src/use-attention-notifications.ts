@@ -67,25 +67,25 @@ function useNoticeTexts() {
   const refusals = useTranslations('tracker.refusals');
   return (notice: Notice): { title: string; body: string } => {
     switch (notice.kind) {
-      case 'schedule_refused':
+      case 'task_refused':
         return {
           title: notice.name,
-          body: shell('schedule_refused', {
+          body: shell('task_refused', {
             reason: refusals(notice.refusal),
           }),
         };
       case 'mcp_connection': {
-        const { server, event, schedules: named, moreSchedules: more } = notice;
+        const { server, event, tasks, moreTasks: more } = notice;
         const body = shell(`mcp_connection.${event}.body`);
-        const names = named
-          .map((name) => shell('mcp_connection.scheduleName', { name }))
+        const names = tasks
+          .map((name) => shell('mcp_connection.taskName', { name }))
           .join(', ');
         return {
           title: shell(`mcp_connection.${event}.title`, { server }),
           body:
-            named.length === 0
+            tasks.length === 0
               ? body
-              : `${body}\n${shell('mcp_connection.schedules', { count: named.length + more, names, more })}`,
+              : `${body}\n${shell('mcp_connection.tasks', { count: tasks.length + more, names, more })}`,
         };
       }
     }

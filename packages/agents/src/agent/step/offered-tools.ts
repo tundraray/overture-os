@@ -10,13 +10,13 @@ import type { StepContext } from '@overture-os/runtime';
 
 import type { NewHistoryEntry, UserMessageEntry } from '../../session/history';
 import { procedureReadTool } from '../../tools/procedure-read-only';
-import type { Attendance, ToolCaller } from '../../tools/tool';
+import type { Attendance, ToolCaller, TurnWork } from '../../tools/tool';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import { awaitsTrainer } from '../../training/start-trainer';
 import type { BaseAgent } from '../base-agent';
 import { answeredByTheUser, type ToolFacts } from '../rules/call-rule';
 
-import { schedulesOfTurn } from './schedule-grant';
+import { tasksOfTurn } from './turn-tasks';
 
 /** The marks of the root's last message as its own step reads them; a subagent's step has none. */
 export interface MessageMarks {
@@ -71,43 +71,49 @@ export async function messageMarksOf(
 }
 
 /**
- * Who answers the step's cards (`Attendance`): nobody when the agent's own caller says so (a training, a nightly
- * review); in a turn a schedule opened (`schedulesOfTurn`) that schedule, at the level read now by its id and the owner,
- * `read` when the turn has messages of another one too; the user otherwise.
+ * Who answers the step's cards and the tracker tasks its turn works for (`tasksOfTurn`). Nobody answers when the agent's
+ * own caller says so (a training, a nightly review); in a turn a task opened at its time that task does, at the level
+ * read now by its id and the owner, `read` when the turn has messages of another one too; the user otherwise.
  */
-export async function attendanceOf(
+export async function turnWorkOf(
   agent: Pick<
     BaseAgent,
     'promptBlocks' | 'caller' | 'history' | 'tasks' | 'input'
   >,
   ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
   delivered: readonly NewHistoryEntry[],
-): Promise<Attendance> {
+): Promise<TurnWork> {
   const { caller } = agent;
-  if (caller.attendance.kind === 'nobody') return caller.attendance;
-  const [scheduleId, ...others] = await schedulesOfTurn(agent, ctx, delivered);
-  if (scheduleId === undefined) return { kind: 'user' };
-  if (others.length > 0)
-    return {
-      kind: 'schedule',
-      scheduleId,
-      access: TrackerAccessSchema.enum.read,
-      mixed: true,
-    };
+  const { attendance, trackerTaskIds } = caller;
+  if (attendance.kind === 'nobody') return { attendance, trackerTaskIds };
+  const { granting, workingFor } = await tasksOfTurn(agent, ctx, delivered);
+  const [trackerTaskId, ...others] = granting;
+  if (trackerTaskId === undefined)
+    return { attendance: { kind: 'user' }, trackerTaskIds: workingFor };
   return {
-    kind: 'schedule',
-    scheduleId,
-    access: await agent.promptBlocks.scheduleAccess(scheduleId, caller.ownerId),
+    trackerTaskIds: workingFor,
+    attendance: {
+      kind: 'tracker_task',
+      trackerTaskId,
+      ...(others.length > 0
+        ? { access: TrackerAccessSchema.enum.read, mixed: true }
+        : {
+            access: await agent.promptBlocks.taskAccess(
+              trackerTaskId,
+              caller.ownerId,
+            ),
+          }),
+    },
   };
 }
 
-/** What the call of a step is spent on: a schedule's turn counts as the schedule's at either access level. */
+/** What the call of a step is spent on: a task's run at its time counts as the task's at either access level. */
 export function callPurposeOf(
   step: 'model' | 'compaction',
   attendance: Attendance,
 ): ModelCallPurpose {
   if (step === 'compaction') return 'compaction';
-  return attendance.kind === 'schedule' ? 'schedule' : 'turn';
+  return attendance.kind === 'tracker_task' ? 'task_run' : 'turn';
 }
 
 /**

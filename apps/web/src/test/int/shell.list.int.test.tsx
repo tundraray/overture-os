@@ -355,7 +355,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
   });
 
   // Catches: an edit sent without
-  //   its chip or number, a refusal that loses the text, «Edit» on a busy conversation or on a schedule's message.
+  //   its chip or number, a refusal that loses the text, «Edit» on a busy conversation or on a message a task sent at its time.
   it('«Edit» forks with the edited text and the chip and enters the branch; a refusal keeps the text', async () => {
     const RECORD = fixtureId(93);
     const thread = threadSummary({ id: SOURCE, title: 'Payments' });
@@ -378,7 +378,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
         seq: 3,
         content: {
           text: 'Payments summary',
-          schedule: { scheduleId: 's1', name: 'Morning', manual: false },
+          trackerTaskId: 't1',
         },
       }),
       historyEntry({
@@ -441,7 +441,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     const scheduled = screen
       .getByText('Payments summary')
       .closest<HTMLElement>('[data-role="user"]');
-    if (scheduled === null) throw new Error('no schedule message');
+    if (scheduled === null) throw new Error('no message of the task');
     expect(
       within(scheduled).queryByRole('button', { name: 'Edit' }),
     ).toBeNull();

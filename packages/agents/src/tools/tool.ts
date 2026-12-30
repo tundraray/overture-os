@@ -20,7 +20,7 @@ import type {
   AgentToolDefinition,
   SkillRead,
 } from '../session/history-entries';
-import type { ScriptTaskInput } from '../session/task-tree';
+import type { ScriptTaskInput, TrackerWork } from '../session/task-tree';
 import { type RecordHeader } from '../start/record-library';
 import type { RunStart } from '../start/run-definition';
 
@@ -47,30 +47,46 @@ export interface ToolDeclaration {
 }
 
 /**
- * Who answers a card of the caller's run: the user in his own turn; a schedule's run at the schedule's access level;
- * nobody in a training tree or a nightly review. The candidates, the section of the schedule's mode and the tools step
+ * Who answers a card of the caller's run: the user in his own turn; a task's run at its time at the task's access level;
+ * nobody in a training tree or a nightly review. The candidates, the section of the run's mode and the tools step
  * read only this.
  */
 export type Attendance =
   | { readonly kind: 'user' }
   | {
-      readonly kind: 'schedule';
-      /** The schedule whose message started the turn, or the subagent's own start; it grants the calls it sends. */
-      readonly scheduleId: string;
-      /** Its access level, read by its id and the owner: `read` for a deleted or another's schedule, and when `mixed`. */
+      readonly kind: 'tracker_task';
+      /** The tracker task whose message started the turn, or the subagent's own start; it grants the calls it sends. */
+      readonly trackerTaskId: string;
+      /** Its access level, read by its id and the owner: `read` for a deleted or another's task, and when `mixed`. */
       readonly access: TrackerAccess;
-      /** The turn holds messages of other schedules too. */
+      /** The turn holds messages of other tasks too. */
       readonly mixed?: true;
     }
   | { readonly kind: 'nobody' };
 
-/** The schedule a subagent or a background script started by the caller carries; of schedules mixed in one turn none. */
-export function inheritedSchedule(attendance: Attendance): {
-  readonly scheduleId?: string;
-} {
-  return attendance.kind === 'schedule' && attendance.mixed !== true
-    ? { scheduleId: attendance.scheduleId }
-    : {};
+/** Who answers the cards of a turn and the tracker tasks the turn works for. */
+export interface TurnWork {
+  readonly attendance: Attendance;
+  /** Every tracker task whose run the turn serves: a run ends when nothing started for it works. Grants nothing. */
+  readonly trackerTaskIds: readonly string[];
+}
+
+/**
+ * What a subagent or a background script started by the caller carries: all the tasks its turn works for, and the one
+ * whose access holds there; of tasks mixed in one turn none has it.
+ */
+export function inheritedWork({
+  attendance,
+  trackerTaskIds,
+}: TurnWork): TrackerWork {
+  return {
+    ...(attendance.kind === 'tracker_task' && attendance.mixed !== true
+      ? { trackerTaskId: attendance.trackerTaskId }
+      : {}),
+    ...(trackerTaskIds.length === 0
+      ? {}
+      : { trackerTaskIds: [...trackerTaskIds] }),
+  };
 }
 
 /** Whose memory a run sees: built by the agent's kind; `null` — the run has no memory. */
@@ -129,9 +145,11 @@ export interface ToolCaller {
   readonly payerId: string | null;
   /**
    * Who answers the caller's cards. In the agent's own caller `user` or `nobody` by its kind and tree; the steps
-   * read the schedule mark of the root's last message and give a schedule's run as `schedule`.
+   * read what opened the turn and give a task's run at its time as `tracker_task`.
    */
   readonly attendance: Attendance;
+  /** The tracker tasks the caller's turn works for; in the agent's own caller, those of its input. */
+  readonly trackerTaskIds: readonly string[];
   /**
    * The step's list (the owner's `listVisible`, read once on every step by `stepToolsOf`): `read_skill` and a start by
    * name pick their record from it. Empty in the agent's own caller, which no step has read.
@@ -334,7 +352,7 @@ interface AgentToolBase<Args> {
    */
   readonly deferred?: boolean;
   /**
-   * Only the user's own turn calls the tool: a call of a schedule's run is refused `unattended` by the tools step
+   * Only the user's own turn calls the tool: a call of a task's run at its time is refused `unattended` by the tools step
    * before the tool runs.
    */
   readonly attendedOnly?: boolean;

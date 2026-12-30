@@ -247,8 +247,8 @@ const connectionFields = {
 
 /**
  * Row of GET /api/mcp/connections (by server name). `expiresAt` — the known end of the connection, `null` when it
- * renews itself or its end is unknown. `schedules` — names of the user's active schedules that may use the server, the
- * nearest term first; empty for a connected server until the moment of its warning has passed.
+ * renews itself or its end is unknown. `tasks` — titles of the user's tasks with a run ahead that may use the server, the
+ * nearest run first; empty for a connected server until the moment of its warning has passed.
  */
 export const McpConnectionSchema = z.discriminatedUnion('status', [
   z.object({ ...connectionFields, status: z.literal('needs_auth') }),
@@ -256,13 +256,13 @@ export const McpConnectionSchema = z.discriminatedUnion('status', [
     ...connectionFields,
     status: z.literal('connected'),
     expiresAt: z.iso.datetime().nullable(),
-    schedules: z.array(z.string()),
+    tasks: z.array(z.string()),
   }),
   z.object({
     ...connectionFields,
     status: z.literal('ended'),
     endedAt: z.iso.datetime(),
-    schedules: z.array(z.string()),
+    tasks: z.array(z.string()),
   }),
 ]);
 export type McpConnection = z.infer<typeof McpConnectionSchema>;

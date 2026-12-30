@@ -83,7 +83,7 @@ export class StartOperations {
 
   /**
    * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the
-   * first message carries one. A schedule's start carries its mark, which goes to the root's `task` entry, and the
+   * first message carries one. A task's start at its time carries the task, which the root's `task` entry keeps, and the
    * title, written in the transaction that creates the root.
    */
   async start({
@@ -93,7 +93,7 @@ export class StartOperations {
     prompt,
     description,
     tools,
-    schedule,
+    trackerTaskId,
     files,
     mentions,
     screen,
@@ -123,7 +123,7 @@ export class StartOperations {
         installationId,
         ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
         ...(tools === undefined ? {} : { tools }),
-        ...(schedule === undefined ? {} : { schedule }),
+        ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
         ...(files === undefined ? {} : { files }),
         ...(mentions === undefined ? {} : { mentions }),
         ...(screen === undefined ? {} : { screen }),
@@ -269,9 +269,9 @@ export class StartOperations {
             ownerId,
             task.parentId,
             restartStart,
-            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too. The user
-            // restarts it himself, so it has no schedule's permission.
-            { ...agentTaskInputOf(task.input), scheduleId: undefined },
+            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too. It works for the
+            // same tracker tasks, but the user restarts it himself, so it has no permission of theirs.
+            { ...agentTaskInputOf(task.input), trackerTaskId: undefined },
           );
     started.done(created.agentId, task.rootId);
     return created;

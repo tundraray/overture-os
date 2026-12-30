@@ -21,7 +21,6 @@ import { ProjectsModule } from './projects/projects.module';
 import { PushModule } from './push/push.module';
 import { ApiRuntimeModule } from './runtime/api-runtime.module';
 import { readRuntimeSettings } from './runtime/runtime-settings';
-import { SchedulesModule } from './schedules/schedules.module';
 import { SpaceModule } from './space/space.module';
 import { TrackerModule } from './tracker/tracker.module';
 import { TrainingApiModule } from './training/training-api.module';
@@ -52,7 +51,6 @@ import { TrainingApiModule } from './training/training-api.module';
     MemoryApiModule,
     TrainingApiModule,
     ChatModule,
-    SchedulesModule,
     TrackerModule,
     AssistantModule,
     PushModule,

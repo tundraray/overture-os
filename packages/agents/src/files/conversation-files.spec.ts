@@ -26,7 +26,6 @@ function message(files: FileSummary[]): NewHistoryEntry {
     content: {
       text: 'look',
       tools: [],
-      schedule: null,
       sentAt: null,
       files,
       mentions: [],

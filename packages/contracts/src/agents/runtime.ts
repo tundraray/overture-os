@@ -35,11 +35,11 @@ export const TaskEndStatusSchema = TaskStatusSchema.extract([
 export const WaitReasonSchema = z.enum(['messages', 'children', 'human']);
 export type WaitReason = z.infer<typeof WaitReasonSchema>;
 
-/** What a model call was spent on: a turn, a compaction of the history, a schedule's turn with either access level. */
+/** What a model call was spent on: a turn, a compaction of the history, a task's run at its time with either access level. */
 export const ModelCallPurposeSchema = z.enum([
   'turn',
   'compaction',
-  'schedule',
+  'task_run',
 ]);
 export type ModelCallPurpose = z.infer<typeof ModelCallPurposeSchema>;
 

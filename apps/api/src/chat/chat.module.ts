@@ -50,7 +50,7 @@ import { TitleService } from './threads/title.service';
  * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService`
  * registers
  * the pass over delayed messages in the runtime's background passes; a disabled owner's
- * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
+ * delayed message is refused, checked in `IdentityModule` as the runs of tasks do. `LiveHub` hands an attention
  * event of an owner without streams to `PushService`. A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message.
  * Who may write to a conversation with a CLI is asked of `CliAccessService` of `AgentsPortsModule`.

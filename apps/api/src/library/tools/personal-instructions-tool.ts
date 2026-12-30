@@ -28,7 +28,7 @@ const DESCRIPTION = [
  * the card `identity.instructions` shows `{text}`, which the user may edit. On his approval the step sends the
  * call with the arguments of the decision, and the tool writes that text into the caller's own row — no argument
  * names a user. Neither the result nor the log carries the text, only its length; in a
- * schedule's run the call rule refuses it `unattended` before the card.
+ * task's run at its time the call rule refuses it `unattended` before the card.
  */
 @Injectable()
 export class PersonalInstructionsTool implements OnModuleInit {

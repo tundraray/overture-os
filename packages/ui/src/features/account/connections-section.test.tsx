@@ -43,7 +43,7 @@ const JIRA: McpConnection = {
   mode: 'oauth',
   status: 'connected',
   expiresAt: null,
-  schedules: [],
+  tasks: [],
 };
 
 function serveConnections(list: McpConnection[]): void {

@@ -18,7 +18,7 @@ import { catalogueSections, unavailableSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
 import { hiddenMaterialSection } from './message-materials';
 import { modeSections } from './mode-sections';
-import { attendanceOf, messageMarksOf } from './offered-tools';
+import { messageMarksOf, turnWorkOf } from './offered-tools';
 import { skillSections } from './skill-block';
 import { listSections, readLists } from './state-message';
 import { stepToolsOf, type StepTools, type TurnTools } from './turn-tools';
@@ -82,12 +82,12 @@ export async function readStepRequest(
     ctx,
     delivered,
   );
-  const attendance = await attendanceOf(agent, ctx, delivered);
+  const { attendance } = await turnWorkOf(agent, ctx, delivered);
   const instructions = await agent.instructionBlocks(ctx);
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
   const context = await agent.promptBlocks.turnContext(
     ctx,
-    attendance.kind === 'schedule' ? attendance.scheduleId : null,
+    attendance.kind === 'tracker_task' ? attendance.trackerTaskId : null,
   );
   const lists = await readLists(agent, ctx, delivered);
   const lines = await agent.catalogueLines(ctx, tools.listed);

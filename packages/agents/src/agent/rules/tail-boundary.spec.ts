@@ -60,7 +60,6 @@ function userMessage(seq: number): HistoryEntry {
     content: {
       text: 'go on',
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [],
       mentions: [],

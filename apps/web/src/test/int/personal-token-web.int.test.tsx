@@ -33,7 +33,7 @@ const CONNECTED: McpConnection = {
   mode: 'token',
   status: 'connected',
   expiresAt: null,
-  schedules: [],
+  tasks: [],
 };
 const FAILURE = { statusCode: 500, message: 'Internal server error' };
 

@@ -455,7 +455,7 @@
   },
   "instructions": {
     "title": "How to work with me",
-    "description": "Your agents read this text at every step — in chat, in schedules and in training. Only you can see it.",
+    "description": "Your agents read this text at every step — in chat, in tasks and in training. Only you can see it.",
     "empty": "Empty: agents won’t get a personal instruction",
     "placeholder": "For example: I’m an SRE on the payments team. Answer briefly, give commands for bash.",
     "save": "Save",

@@ -10,7 +10,7 @@ import {
 import { BackgroundPasses } from '@overture-os/runtime';
 
 import { AccessModule } from '../access/access.module';
-import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
+import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../chat/due-pass';
 import { ASSISTANT_NAMES } from '../i18n/texts';
 import { IdentityModule } from '../identity/identity.module';
 import { createAppLogger } from '../logging/app-logger';
@@ -101,8 +101,8 @@ export class AgentsModule implements OnModuleInit {
   onModuleInit(): void {
     this.passes.register({
       name: 'mcp-connections',
-      periodMs: SCHEDULE_PASS_PERIOD_MS,
-      pass: () => this.accounts.passDue(SCHEDULE_PASS_BATCH),
+      periodMs: DUE_PASS_PERIOD_MS,
+      pass: () => this.accounts.passDue(DUE_PASS_BATCH),
     });
   }
 }

@@ -644,7 +644,7 @@
     "enabled": "Plugin “{name}” is on. Its agents and skills are in the “+” menu and in your next message.",
     "disabled": "Plugin “{name}” is off.",
     "offTitle": "Turn off “{name}”?",
-    "offBody": "These schedules will stop sending tasks while the plugin is off: {names}",
+    "offBody": "These tasks will stop running at their time while the plugin is off: {titles}",
     "offConfirm": "Turn off"
   },
   "newPlugin": {

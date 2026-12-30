@@ -173,20 +173,6 @@
     "title": "Личная инструкция",
     "args": { "text": "Текст" }
   },
-  "list_schedules": { "title": "Список расписаний", "args": {} },
-  "manage_schedule": {
-    "title": "Расписание",
-    "args": {
-      "action": "Действие",
-      "scheduleId": "Расписание",
-      "name": "Название",
-      "instruction": "Инструкция",
-      "agentId": "Агент",
-      "rule": "Когда",
-      "target": "Ответ",
-      "timeZone": "Часовой пояс"
-    }
-  },
   "list_work": { "title": "Обзор дел", "args": {} },
   "read_work": {
     "title": "Дело",

@@ -248,7 +248,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
           mode: 'token',
           status: 'connected',
           expiresAt: null,
-          schedules: [],
+          tasks: [],
         },
       ]);
 

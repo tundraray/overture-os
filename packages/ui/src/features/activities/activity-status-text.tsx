@@ -4,7 +4,7 @@ import type { ActivitySummary } from '@overture-os/contracts';
 
 import { formatListTime } from '../../formats';
 
-/** The status in words, with the next run of a scheduled activity; one that waits for the user stands out by weight. */
+/** The status in words, with the next run of one in progress; one that waits for the user stands out by weight. */
 export function ActivityStatusText({
   activity: { status, scheduledAt },
 }: {
@@ -12,7 +12,7 @@ export function ActivityStatusText({
 }) {
   const t = useTranslations('shell.panel.activity');
   const format = useFormatter();
-  if (scheduledAt !== null)
+  if (status === 'in_progress' && scheduledAt !== null)
     return t('scheduled', { time: formatListTime(format, scheduledAt) });
   return status === 'needs_decision' ? (
     <span className="font-semibold text-foreground">

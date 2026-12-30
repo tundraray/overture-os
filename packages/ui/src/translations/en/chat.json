@@ -9,8 +9,7 @@
     "fromAgentUnnamed": "From agent",
     "report": "Report",
     "brief": "Brief",
-    "schedule": "On the schedule “{name}”",
-    "scheduleManual": "On the schedule “{name}” · manual run"
+    "task": "By the task “{title}”"
   },
   "copy": "Copy",
   "aside": {

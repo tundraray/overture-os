@@ -281,7 +281,6 @@ const userEntry = {
   content: {
     text: 'leave production alone',
     tools: [],
-    schedule: null,
     sentAt: '2026-12-21T10:00:00.000Z',
     files: [],
     mentions: [],

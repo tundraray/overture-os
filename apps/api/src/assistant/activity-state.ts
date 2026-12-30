@@ -2,11 +2,10 @@ import { isQuestion } from '@overture-os/agents';
 import {
   ActivityStatusSchema,
   parsePath,
-  type ActivitySummary,
+  type ActivityStatus,
   type PathTarget,
 } from '@overture-os/contracts';
 import type {
-  ActiveScheduleRow,
   ActivityListRow,
   TreeTaskRow,
   UnfinishedTaskRow,
@@ -21,8 +20,6 @@ export interface LinkedWork {
   readonly trees: readonly TreeTaskRow[];
   /** The unfinished tasks of those trees. */
   readonly unfinished: readonly UnfinishedTaskRow[];
-  /** The user's active schedules, the nearest term first. */
-  readonly schedules: readonly ActiveScheduleRow[];
 }
 
 export const targetsOf = (links: readonly string[]): PathTarget[] =>
@@ -42,32 +39,20 @@ function tasksAt(
 
 const { in_progress, needs_decision } = ActivityStatusSchema.enum;
 
-/**
- * The status the user sees: only an activity in progress is refined by its linked work. An open card there makes it
- * wait for the user; with nobody at work it is scheduled for the next run of a linked schedule.
- */
-export function shownState(
+/** The status the user sees: an open card in the linked work of an activity in progress makes it wait for the user. */
+export function shownStatus(
   { status, links }: Pick<ActivityListRow, 'status' | 'links'>,
-  { trees, unfinished, schedules }: LinkedWork,
-): Pick<ActivitySummary, 'status' | 'scheduledAt'> {
-  if (status !== in_progress) return { status, scheduledAt: null };
-  const targets = targetsOf(links);
+  { trees, unfinished }: LinkedWork,
+): ActivityStatus {
+  if (status !== in_progress) return status;
   const inside = new Set(
-    targets.flatMap((target) =>
+    targetsOf(links).flatMap((target) =>
       tasksAt(target, trees).map(({ taskId }) => taskId),
     ),
   );
-  const active = unfinished.filter(
-    (task) => inside.has(task.taskId) && !isRootAtRest(task),
+  const asks = unfinished.some(
+    (task) =>
+      inside.has(task.taskId) && !isRootAtRest(task) && isQuestion(task),
   );
-  if (active.some(isQuestion))
-    return { status: needs_decision, scheduledAt: null };
-  const next = schedules.find(({ id }) =>
-    targets.some((target) => target.kind === 'schedule' && target.id === id),
-  );
-  return {
-    status,
-    scheduledAt:
-      active.length > 0 ? null : (next?.nextRunAt?.toISOString() ?? null),
-  };
+  return asks ? needs_decision : status;
 }

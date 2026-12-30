@@ -160,11 +160,11 @@ describe('a direct MCP call the server refused for want of a sign-in', () => {
       end: { outcome: 'auth_required', sent: 1, asked: 0 },
     },
     {
-      name: "asks nobody in a schedule's run",
+      name: "asks nobody in a task's run",
       answers: [NEEDS_SIGN_IN],
       attendance: {
-        kind: 'schedule',
-        scheduleId: 'schedule-1',
+        kind: 'tracker_task',
+        trackerTaskId: 'task-1',
         access: 'full',
       } as const,
       end: { outcome: 'auth_required', sent: 1, asked: 0 },

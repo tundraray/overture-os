@@ -11,7 +11,6 @@ import type {
   ModelChoice,
   ProcedureCallView,
   RunOrigin,
-  ScheduleMark,
   ToolCallState,
 } from '@overture-os/contracts';
 
@@ -55,15 +54,15 @@ export interface StartRequest {
   readonly description: string;
   /** What the user chose for the conversation's first message: it stays on the root's `task` entry; none when absent. */
   readonly tools?: readonly MessageTool[];
-  /** The schedule that starts the conversation: its mark goes to the root's `task` entry. */
-  readonly schedule?: ScheduleMark;
+  /** The tracker task that starts the conversation at its time: the root's `task` entry keeps it. */
+  readonly trackerTaskId?: string;
   /** The files of the first message, the sender's own, checked by the caller; none when absent. */
   readonly files?: readonly FileSummary[];
   /** The mentions of the first message with their snapshots, made by the caller. */
   readonly mentions?: readonly Mention[];
   /** What the user had open when he sent the first message, checked by the caller; no context when absent. */
   readonly screen?: MessageContext['screen'];
-  /** The computer the first message was written on; `null` — the web or a schedule. */
+  /** The computer the first message was written on; `null` — the web or a task at its time. */
   readonly installationId: string | null;
   /** The conversation's title, written in the transaction that creates the root. */
   readonly title?: string;
@@ -151,8 +150,8 @@ export interface SendRequest extends AgentRef {
   readonly text: string;
   /** What the user chose for the message: the model and the history get it with the text; none when absent. */
   readonly tools?: readonly MessageTool[];
-  /** The schedule that sends the message: only the history gets it. */
-  readonly schedule?: ScheduleMark;
+  /** The tracker task that sends the message at its time: only the history gets it. */
+  readonly trackerTaskId?: string;
   /** The user's personal assistant passes the user's words on: the message says so to the model and in the feed. */
   readonly fromAssistant?: true;
   /** The message's files, the sender's own, checked by the caller; none when absent. */
@@ -161,7 +160,7 @@ export interface SendRequest extends AgentRef {
   readonly mentions?: readonly Mention[];
   /** The conversation, its project and what the user had open, checked by the caller; none when absent. */
   readonly context?: MessageContext;
-  /** The computer the message was written on; `null` — the web or a schedule. */
+  /** The computer the message was written on; `null` — the web or a task at its time. */
   readonly installationId: string | null;
 }
 

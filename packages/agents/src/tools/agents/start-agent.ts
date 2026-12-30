@@ -203,7 +203,7 @@ export function createStartAgentTool(
           resolution.kind === 'cli'
             ? await deps.cliAccess.startRefusal(
                 caller.rootId,
-                // Only the user's own message sets a CLI to work: not a schedule and not a training.
+                // Only the user's own message sets a CLI to work: not a task at its time and not a training.
                 caller.attendance.kind === 'user' && caller.trainingId === null
                   ? (installationId ?? null)
                   : null,

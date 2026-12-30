@@ -5,11 +5,11 @@ const passedOn = {
   kind: 'user_message',
   payload: { text: 'only the first one', fromAssistant: true },
 };
-const scheduled = {
+const sentByTask = {
   kind: 'user_message',
   payload: {
     text: 'go',
-    schedule: { scheduleId: 'night', name: 'Night', manual: false },
+    trackerTaskId: 'night',
   },
 };
 const fromParent = { kind: 'agent_message', payload: { text: 'stop at one' } };
@@ -36,15 +36,15 @@ describe('holdsExternalChange', () => {
       chat: false,
     },
     {
-      name: "a schedule's message",
-      waiting: [scheduled],
+      name: 'a message a task sent at its time',
+      waiting: [sentByTask],
       assistant: false,
       chat: false,
     },
     { name: 'a report', waiting: [report], assistant: false, chat: false },
     {
-      name: 'passed-on words behind a report and a schedule',
-      waiting: [report, scheduled, passedOn],
+      name: 'passed-on words behind a report and the message of a task',
+      waiting: [report, sentByTask, passedOn],
       assistant: true,
       chat: true,
     },

@@ -8,7 +8,7 @@ import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
-import { attendanceOf } from '../agent/step/offered-tools';
+import { turnWorkOf } from '../agent/step/offered-tools';
 import { endingOf, isReadOnlyRun } from '../agent/step/tool-step';
 import { actionToolsOf, projectOpenTo } from '../agent/step/turn-tools';
 import { checkAction, refusedRun } from '../apps/action-check';
@@ -196,7 +196,7 @@ export class ActionCalls {
     if (call === undefined) return undefined;
     const caller = {
       ...agent.caller,
-      attendance: await attendanceOf(agent, ctx, []),
+      ...(await turnWorkOf(agent, ctx, [])),
     };
     const verdict = checkAction({
       tool,

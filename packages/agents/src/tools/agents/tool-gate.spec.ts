@@ -98,6 +98,7 @@ const CALLER: ToolCaller = {
   root: true,
   depth: 0,
   run: NO_TOOLS,
+  trackerTaskIds: [],
   servers: [],
   trainingId: null,
   fixedTasks: null,

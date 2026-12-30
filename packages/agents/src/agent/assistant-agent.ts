@@ -23,8 +23,8 @@ import type { RunDefinition, RunStart } from '../start/run-definition';
 
 import { ChatAgent } from './chat-agent';
 import type { InstructionBlocks } from './prompt-blocks';
-import { writtenTurn } from './step/schedule-grant';
 import type { ToldActivities } from './step/state-message';
+import { writtenTurn } from './step/turn-tasks';
 
 /** How many activities the model is told of on every step; `list_work` names every open one. */
 const OPEN_TOLD = 20;

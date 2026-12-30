@@ -37,7 +37,7 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   CLI_AGENT_TASK_TYPE,
 ];
 
-/** The roots that are a user's own live conversations: his schedules, files and documents belong to them. */
+/** The roots that are a user's own live conversations: his files and documents belong to them. */
 export const CONVERSATION_TASK_TYPES: readonly string[] = [
   CHAT_TASK_TYPE,
   ASSISTANT_TASK_TYPE,
@@ -220,7 +220,7 @@ export const ToolRefusalReasonSchema = z.enum([
   'looks_like_instruction',
   /** A memory record is already on another version. */
   'memory_changed',
-  /** A changing call in a scheduled run that nobody is there to confirm. */
+  /** A changing call in a task's run at its time that nobody is there to confirm. */
   'unattended',
   /** A changing call of the root before the user approved its order of steps. */
   'plan_not_approved',

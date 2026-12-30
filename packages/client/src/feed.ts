@@ -176,12 +176,14 @@ export function canForkThread(
   );
 }
 
-/** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
+/** A user's own message sent from the composer: a task or a message of theirs that no task sent at its time. */
 export function isComposerMessage(
   custom: Record<string, unknown> | undefined,
 ): boolean {
   const kind = custom?.['kind'];
-  return (kind === 'task' || kind === 'user') && custom?.['schedule'] == null;
+  return (
+    (kind === 'task' || kind === 'user') && custom?.['trackerTaskId'] == null
+  );
 }
 
 /** A message the arrow up and the star take: the user's own from the composer, with visible text. */

@@ -98,7 +98,7 @@ describe('ToolFallback', () => {
         toolName,
         args: {},
         argsText: '{}',
-        result: 'The schedule may not change this without a confirmation.',
+        result: 'The task may not change this without a confirmation.',
         isError: true,
         artifact: {
           ...AUTH_REQUIRED,
@@ -115,7 +115,7 @@ describe('ToolFallback', () => {
 
       expect(
         screen.getByText(
-          "The schedule isn't allowed to do this — there was no one to approve it",
+          "The task isn't allowed to do this — there was no one to approve it",
         ),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Not saved:/)).toBeNull();

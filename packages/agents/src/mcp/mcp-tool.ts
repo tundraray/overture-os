@@ -49,7 +49,7 @@ export interface ListedMcpTool {
 export interface McpTool extends Omit<ListedMcpTool, 'readOnly'> {
   /**
    * The effective class: the admin's correction, else «changes» while the tool is not reviewed, else the server's
-   * mark; a tool without a mark changes something. Confirmation, read runs and schedules read only this.
+   * mark; a tool without a mark changes something. Confirmation, read runs and tasks at their time read only this.
    */
   readonly readOnly: boolean;
   /** The server's mark as listed. */

@@ -35,7 +35,6 @@ export * from './agent-launch';
 export * from './mcp-connect';
 export { adjacentThread } from './adjacent-thread';
 export * from './shell-route';
-export * from './schedules-api';
 export * from './projects-api';
 export * from './sidebar-store';
 export * from './space-api';

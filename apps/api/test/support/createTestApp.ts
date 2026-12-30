@@ -62,7 +62,7 @@ export interface TestAppOptions {
   providerEndpoints?: { google: string };
   /** Keeps every console line the process writes while the app lives in `TestApp.log` (the secrets scan). */
   captureLog?: boolean;
-  /** Replaces the runtime's `CLOCK`, so the schedules' terms come when a test says (schedules Test Strategy). */
+  /** Replaces the runtime's `CLOCK`, so the terms of tasks come when a test says. */
   clock?: Clock;
   /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process. */
   pushSender?: PushSender;

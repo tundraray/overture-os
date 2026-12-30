@@ -94,7 +94,6 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

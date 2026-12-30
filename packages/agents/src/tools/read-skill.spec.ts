@@ -146,6 +146,7 @@ function callerOf(
     parentId: null,
     root: true,
     depth: 0,
+    trackerTaskIds: [],
     run: {
       version: versionOf(preloaded),
       name: 'Helper',

@@ -81,7 +81,7 @@ function exportFileOf(json: unknown) {
 
 /**
  * The entries as an import writes them: what ties them to the source's other rows or to
- * the source's model stays behind — the computers of the source's owner, the schedule mark, the plan mode and the
+ * the source's model stays behind — the computers of the source's owner, the task that sent a message, the plan mode and the
  * context of a message, the subagent tasks of a
  * delegated call (its children are not in the file, so an open one closes as interrupted like any other call) and
  * the reasoning parts of a model answer: without the source's signature a provider may refuse them on the next turn.
@@ -99,7 +99,7 @@ export function importedEntries(
           content: {
             ...entry.content,
             tools: chosenRecords(entry.content.tools),
-            schedule: null,
+            trackerTaskId: undefined,
             files: filesWithoutOpenDocument(entry.content),
             context: null,
             installationId: null,

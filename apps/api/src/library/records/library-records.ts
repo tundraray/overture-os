@@ -467,7 +467,7 @@ export class LibraryRecords {
   private async named(
     stored: readonly StoredRecord[],
   ): Promise<LibraryRecord[]> {
-    // One after another, as `IdentityDirectory.viewerOf`: a schedule's chip resolves its record inside the trigger's transaction.
+    // One after another, as `IdentityDirectory.viewerOf`: a task's chip resolves its record inside the transaction of the run.
     const roles = await this.identity.roleNames(
       stored.flatMap((record) => record.holders.roleIds),
     );

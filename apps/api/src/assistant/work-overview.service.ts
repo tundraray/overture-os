@@ -19,7 +19,6 @@ import {
   IdentityUsersRepository,
   MessagesRepository,
   RuntimeTasksRepository,
-  SchedulesRepository,
   TrackerTasksRepository,
   type ActivityListRow,
   type RootConversationRow,
@@ -54,8 +53,8 @@ const OPEN_STATUSES = TrackerTaskStatusSchema.exclude([
 /** What an overview is read for. */
 export interface OverviewRequest {
   readonly ownerId: string;
-  /** The schedule whose turn asks, for its time zone; `null` — the user's own turn. */
-  readonly scheduleId: string | null;
+  /** The tracker task whose run at its time asks, for its time zone; `null` — the user's own turn. */
+  readonly trackerTaskId: string | null;
 }
 
 /** When and in what time zone a user's work was read. */
@@ -83,7 +82,6 @@ export class WorkOverviewService {
     private readonly tasks: RuntimeTasksRepository,
     private readonly messages: MessagesRepository,
     private readonly trackerTasks: TrackerTasksRepository,
-    private readonly schedules: SchedulesRepository,
     private readonly delayedMessages: DelayedMessagesRepository,
     private readonly activities: AssistantActivitiesRepository,
     private readonly users: IdentityUsersRepository,
@@ -93,11 +91,11 @@ export class WorkOverviewService {
 
   async overview({
     ownerId,
-    scheduleId,
+    trackerTaskId,
   }: OverviewRequest): Promise<WorkOverview> {
     const [{ readAt, records }, timeZone] = await Promise.all([
       this.read(ownerId),
-      this.timeZone(ownerId, scheduleId),
+      this.timeZone(ownerId, trackerTaskId),
     ]);
     return {
       readAt,
@@ -108,15 +106,18 @@ export class WorkOverviewService {
   }
 
   /** The zone the date section of the turn's request is written in. */
-  async timeZone(ownerId: string, scheduleId: string | null): Promise<string> {
-    const [profile, schedule] = await Promise.all([
+  async timeZone(
+    ownerId: string,
+    trackerTaskId: string | null,
+  ): Promise<string> {
+    const [profile, task] = await Promise.all([
       this.users.turnProfile(ownerId),
-      scheduleId === null
+      trackerTaskId === null
         ? undefined
-        : this.schedules.findOwned(scheduleId, ownerId),
+        : this.trackerTasks.findWork(trackerTaskId, ownerId),
     ]);
     return turnZoneOf({
-      scheduleZone: schedule?.schedule.timeZone ?? null,
+      taskZone: task?.timeZone ?? null,
       userZone: profile?.timeZone ?? null,
       systemZone: Temporal.Now.timeZoneId(),
     }).timeZone;
@@ -129,14 +130,12 @@ export class WorkOverviewService {
     readonly roots: readonly RootConversationRow[];
   }> {
     const readAt = this.clock.now();
-    const [roots, delayed, trackerTasks, schedules, activities] =
-      await Promise.all([
-        this.conversations.roots(ownerId),
-        this.delayedMessages.nextTerms(ownerId),
-        this.trackerTasks.withStatus(ownerId, OPEN_STATUSES),
-        this.schedules.listActive(ownerId),
-        this.activities.listOwned(ownerId),
-      ]);
+    const [roots, delayed, trackerTasks, activities] = await Promise.all([
+      this.conversations.roots(ownerId),
+      this.delayedMessages.nextTerms(ownerId),
+      this.trackerTasks.withStatus(ownerId, OPEN_STATUSES),
+      this.activities.listOwned(ownerId),
+    ]);
     const assistantRoot = roots.find(
       ({ type }) => type === ASSISTANT_TASK_TYPE,
     );
@@ -145,21 +144,19 @@ export class WorkOverviewService {
       new Map(delayed.map((row) => [row.conversationId, row.sendAt])),
     );
     const ids = conversations.map(({ root }) => root.rootId);
-    const [assistant, activityWork, unfinished, taskLinks, scheduleLinks] =
-      await Promise.all([
-        assistantRoot === undefined
-          ? null
-          : this.assistantWork(assistantRoot.rootId, ownerId),
-        assistantRoot === undefined
-          ? []
-          : this.openActivities(activities, assistantRoot.rootId, ownerId),
-        this.tasks.listUnfinished(
-          assistantRoot === undefined ? ids : [...ids, assistantRoot.rootId],
-          ownerId,
-        ),
-        this.trackerTasks.tasksOfConversations(ids, ownerId),
-        this.schedules.listOfConversations(ids, ownerId),
-      ]);
+    const [assistant, activityWork, unfinished, taskLinks] = await Promise.all([
+      assistantRoot === undefined
+        ? null
+        : this.assistantWork(assistantRoot.rootId, ownerId),
+      assistantRoot === undefined
+        ? []
+        : this.openActivities(activities, assistantRoot.rootId, ownerId),
+      this.tasks.listUnfinished(
+        assistantRoot === undefined ? ids : [...ids, assistantRoot.rootId],
+        ownerId,
+      ),
+      this.trackerTasks.tasksOfConversations(ids, ownerId),
+    ]);
     const records = {
       conversations,
       assistant,
@@ -174,8 +171,6 @@ export class WorkOverviewService {
       ),
       trackerTasks,
       taskLinks,
-      schedules,
-      scheduleLinks,
     };
     return { readAt, records, roots };
   }

@@ -37,7 +37,7 @@ import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpRegistry } from './mcp/mcp-registry';
 import { McpSignIn } from './mcp/mcp-sign-in';
 import { MidStepQuestions } from './mcp/mid-step-questions';
-import { ServerSchedules } from './mcp/server-schedules';
+import { ServerTasks } from './mcp/server-tasks';
 import { createEmbeddingClient } from './model/embeddings/embedding-client';
 import { AgentsEmbeddings } from './model/embeddings/embeddings';
 import { createMastraTurnClient } from './model/mastra-turn';
@@ -195,7 +195,7 @@ export class AgentsModule {
         McpElicitations,
         McpSignIn,
         ConnectRequests,
-        ServerSchedules,
+        ServerTasks,
         ScriptChanges,
         UnreadMessages,
         // The sending of MCP calls, the check of a script's calls and the runner of a step's calls.

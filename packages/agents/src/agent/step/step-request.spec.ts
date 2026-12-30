@@ -21,7 +21,6 @@ const WORDS: NewHistoryEntry = {
   content: {
     text: 'go on',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

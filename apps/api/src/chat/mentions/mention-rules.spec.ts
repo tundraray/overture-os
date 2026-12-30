@@ -82,7 +82,6 @@ const message = (
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

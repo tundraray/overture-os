@@ -116,7 +116,11 @@ export async function admitTrainerRevival(
     await deps.modelCalls.sumTasks(runTasks(tree, trainingId)),
   );
   const last = await deps.history.lastMessage(chatId);
-  if (last?.content.schedule === null && last.createdAt > finishedAt) {
+  if (
+    last !== undefined &&
+    last.content.trackerTaskId === undefined &&
+    last.createdAt > finishedAt
+  ) {
     await openSpendWindow(deps, {
       trainingId,
       ownerId,

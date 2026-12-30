@@ -1,22 +1,18 @@
 import type {
-  TrackerRule,
   TrackerTimeInvalidReason,
+  TrackerWhen,
 } from '@overture-os/contracts';
 
 /**
- * The due-time rule of tasks and schedules: terms of a rule in its IANA time zone, counted
+ * The due-time rule of tasks: terms of a rule in its IANA time zone, counted
  * with the `Temporal` built into Node 26. A local time the day does not have (clocks moved forward) becomes
  * the first time that exists after it; a repeated one (clocks moved back) is taken the first time.
  */
 
 /** A time as the rule reads it. */
-export interface RuleInput {
-  readonly rule: TrackerRule;
-  readonly timeZone: string;
+export interface RuleInput extends Readonly<TrackerWhen> {
   /** The moment `every_hours` terms count from: the rule's creation or last change. */
   readonly ruleSetAt: Date;
-  /** The last local day a term may fall on, `YYYY-MM-DD`; `null` — no end. */
-  readonly endDate: string | null;
 }
 
 const HOUR_MS = 3_600_000;

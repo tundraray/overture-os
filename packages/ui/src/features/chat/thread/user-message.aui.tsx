@@ -12,9 +12,7 @@ import { feedThreadIdOf, recordPath } from '@overture-os/client';
 import {
   choosesTrainer,
   chosenRecords,
-  ScheduleMarkSchema,
   type FileSummary,
-  type ScheduleMark,
 } from '@overture-os/contracts';
 
 import {
@@ -29,7 +27,7 @@ import {
   SEARCH_MARK_USER_BUBBLE_CLASS,
   UPPER_THIRD_CLASS,
 } from '../../../search-result';
-import { ScheduleCaption, SourceCaption } from '../../../source-caption';
+import { SourceCaption, TaskCaption } from '../../../source-caption';
 import { UserText } from '../../../user-text';
 import { RecordLabel } from '../../library/record-label';
 import { useMessageFiles } from '../conversation-file';
@@ -48,8 +46,18 @@ import {
 import { AssistantSource, useSourceCaption } from './source-caption';
 import { feedKindOf, ThreadComponentsContext } from './thread-context';
 
-function isScheduleMark(value: unknown): value is ScheduleMark {
-  return ScheduleMarkSchema.safeParse(value).success;
+/**
+ * The title of the tracker task that sent the message at its time; `null` for any other message, for a deleted task and
+ * in the chat the task opened, which its header already names.
+ */
+function useSenderTaskTitle(): string | null {
+  const sentBy = useAuiState(
+    (s): unknown => s.message.metadata.custom['trackerTaskId'],
+  );
+  return useFeedSelector(({ view }) => {
+    if (view?.kind !== 'thread' || view.trackerTask?.id === sentBy) return null;
+    return view.trackerTasks.find(({ id }) => id === sentBy)?.title ?? null;
+  }, null);
 }
 
 /** The message's files over its bubble, addressed by the conversation the feed stands in. */
@@ -67,11 +75,7 @@ export const UserMessage: FC = () => {
   const tools = useMessageTools();
   // The chips of the records the message was sent with.
   const records = chosenRecords(tools);
-  // The schedule that sent the message (`FeedMessageMeta.schedule`).
-  const sentBy = useAuiState(
-    (s): unknown => s.message.metadata.custom['schedule'],
-  );
-  const schedule = isScheduleMark(sentBy) ? sentBy : null;
+  const senderTask = useSenderTaskTitle();
   const fromAssistant = useAuiState(
     (s) => s.message.metadata.custom['fromAssistant'] === true,
   );
@@ -97,8 +101,8 @@ export const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root asChild {...markProps}>
       <UserMessageRoot className={UPPER_THIRD_CLASS}>
-        {schedule !== null && Brief === undefined ? (
-          <ScheduleCaption mark={schedule} />
+        {senderTask !== null && Brief === undefined ? (
+          <TaskCaption title={senderTask} />
         ) : (
           caption !== null && <SourceCaption text={caption} />
         )}

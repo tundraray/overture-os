@@ -220,7 +220,6 @@ export class ConversationCopies {
       ? {
           text: edit.text,
           tools: edit.tools,
-          schedule: null,
           files: editedFiles,
           mentions: edit.mentions,
           screen: edit.screen,
@@ -249,9 +248,6 @@ export class ConversationCopies {
         description: session.description,
         reasoning: turn.reasoning,
         tools: firstEntry.tools,
-        ...(firstEntry.schedule === null
-          ? {}
-          : { schedule: firstEntry.schedule }),
         // An edited first message is sent now; a kept one keeps its time.
         ...(firstEdited || first.content.sentAt === null
           ? {}
@@ -317,7 +313,7 @@ export class ConversationCopies {
    * saved by the new root), the documents of the new root, entries 2…N with their `seq`, kind, call and time, the full
    * results and the tail of a fork with the import's reason. Every old file id in the entries and the results points
    * at its new row, a report's document at its new one. The model is not called; permissions, pending decisions,
-   * schedules and tasks are no entries and stay behind.
+   * tracker tasks are no entries and stay behind.
    */
   async importConversation(request: ImportRequest): Promise<ImportResult> {
     const startedAt = Date.now();

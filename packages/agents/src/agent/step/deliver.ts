@@ -13,7 +13,6 @@ import {
   MessageContextSchema,
   MessageToolSchema,
   RuntimeFailureReasonSchema,
-  ScheduleMarkSchema,
   threadPath,
   type ChildFinishedPayload,
   type ConversationNews,
@@ -47,8 +46,8 @@ const MessagePayloadSchemas = {
     text: z.string(),
     /** What the user chose for the message, carried into its entry as it is. */
     tools: z.array(MessageToolSchema),
-    /** The schedule that sent the message. */
-    schedule: ScheduleMarkSchema.optional(),
+    /** The tracker task that sent the message at its time. */
+    trackerTaskId: z.string().optional(),
     /** The user's words, passed on by their personal assistant. */
     fromAssistant: z.literal(true).optional(),
     /** The message's attachments, carried into its entry as they are. */
@@ -288,7 +287,7 @@ export async function entriesOf(
       const {
         text,
         tools,
-        schedule,
+        trackerTaskId,
         fromAssistant,
         files,
         mentions,
@@ -300,7 +299,7 @@ export async function entriesOf(
         content: {
           text,
           tools,
-          schedule: schedule ?? null,
+          ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
           ...(fromAssistant === undefined ? {} : { fromAssistant }),
           // The time the message waited in the queue from.
           sentAt: message.createdAt.toISOString(),

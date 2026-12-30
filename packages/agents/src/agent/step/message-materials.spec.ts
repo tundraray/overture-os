@@ -102,7 +102,6 @@ describe('the open material of a message the summary covers is a section of the 
     content: {
       text: 'work on it',
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [],
       mentions: [],

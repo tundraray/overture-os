@@ -15,7 +15,7 @@ const JIRA = {
 } as const;
 const ROWS = {
   needs_auth: { ...JIRA, status: 'needs_auth' },
-  connected: { ...JIRA, status: 'connected', expiresAt: null, schedules: [] },
+  connected: { ...JIRA, status: 'connected', expiresAt: null, tasks: [] },
 } satisfies Record<string, McpConnection>;
 
 const createStore = () =>

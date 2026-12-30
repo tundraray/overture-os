@@ -10,7 +10,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import { LIST_WORK_TOOL, READ_WORK_TOOL } from '@overture-os/contracts';
 
-import { scheduleIdOf } from './list-work-tool';
+import { trackerTaskIdOf } from './list-work-tool';
 import { workReadingText } from './work-details-text';
 import { WorkDetailsService } from './work-details.service';
 
@@ -27,7 +27,7 @@ const ReadWorkArgsSchema = z.object({
   link: z
     .string()
     .describe(
-      `The link of the item as ${LIST_WORK_TOOL} writes it: of one of your activities, a conversation, one of your agents, a task or a schedule.`,
+      `The link of the item as ${LIST_WORK_TOOL} writes it: of one of your activities, a conversation, one of your agents or a task.`,
     ),
 });
 
@@ -51,7 +51,7 @@ export class ReadWorkTool implements OnModuleInit {
         const { ownerId, agentId, attendance } = caller;
         const reading = await this.details.read({
           ownerId,
-          scheduleId: scheduleIdOf(attendance),
+          trackerTaskId: trackerTaskIdOf(attendance),
           link,
         });
         const call = { ownerId, agentId, callId };

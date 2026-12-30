@@ -17,7 +17,6 @@ import {
   type NotificationLevel,
   type ReasoningLevel,
   type RunOrigin,
-  type ScheduleMark,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -31,6 +30,8 @@ import { CLOCK, type Clock } from '@overture-os/runtime';
 import type { AccessGate } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
 import type { RunStart } from '../start/run-definition';
+
+import { TrackerWorkSchema } from './task-tree';
 
 /** A field of the answer a `task` call asks its subagent for. */
 export const AnswerFieldSchema = z.strictObject({
@@ -60,11 +61,7 @@ export const AgentTaskInputSchema = z.object({
   procedureReadOnly: z.literal(true).optional(),
   /** A trainer task that runs a test run, not a training. */
   testRun: z.literal(true).optional(),
-  /**
-   * The schedule whose turn started this subagent: its permission holds here until the user writes in the root
-   * conversation. A subagent started in the user's own turn never has it.
-   */
-  scheduleId: z.string().min(1).optional(),
+  ...TrackerWorkSchema.shape,
   /**
    * A nightly review root: the runs of its list — the only runs its `read_run` reads —,
    * whether the administrator's button started it, and the start of the review it belongs to, for its log.
@@ -113,8 +110,8 @@ export interface SessionStart {
   readonly forkedThroughSeq?: number;
   /** At a conversation's root, what the user chose for its first message; none when absent. */
   readonly tools?: readonly MessageTool[];
-  /** At a conversation's root a schedule started, its mark. */
-  readonly schedule?: ScheduleMark;
+  /** At a conversation's root a tracker task started at its time, the task. */
+  readonly trackerTaskId?: string;
   /** The parent's tool call that started this child; absent on a root. */
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
@@ -360,7 +357,9 @@ export class Sessions {
       {
         text: start.prompt,
         tools: [...(start.tools ?? [])],
-        schedule: start.schedule ?? null,
+        ...(start.trackerTaskId === undefined
+          ? {}
+          : { trackerTaskId: start.trackerTaskId }),
         sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],

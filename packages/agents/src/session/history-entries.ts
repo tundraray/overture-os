@@ -51,11 +51,11 @@ const AnswerPartSchema = z.discriminatedUnion('kind', [
 export type AnswerPart = z.infer<typeof AnswerPartSchema>;
 
 /**
- * The permission a call went by without a card, or with the third answer of one: a schedule's, with its id, or the
+ * The permission a call went by without a card, or with the third answer of one: a tracker task's, with its id, or the
  * conversation's.
  */
 export const ToolGrantSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('schedule'), scheduleId: z.string().min(1) }),
+  z.object({ kind: z.literal('tracker_task'), taskId: z.string().min(1) }),
   z.object({ kind: z.literal('conversation') }),
 ]);
 export type ToolGrant = z.infer<typeof ToolGrantSchema>;
@@ -171,28 +171,28 @@ export function attachedFiles(message: {
  */
 export const HistoryContentSchemas = {
   /**
-   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the mark
-   * of the schedule that started it and when it was sent: the start operation's time; a subagent's `sentAt` is `null`.
+   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the
+   * tracker task that started it at its time and when it was sent: the start operation's time; a subagent's `sentAt` is `null`.
    */
   task: z.object({
     ...sentMessageFields,
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
     /**
-     * The computer the assignment came from: an installation of the desktop app, `null` — the web or a schedule. Absent
+     * The computer the assignment came from: an installation of the desktop app, `null` — the web or a task at its time. Absent
      * from an assignment an agent wrote.
      */
     installationId: z.uuid().nullable().optional(),
   }),
   /**
-   * A message of the user, with what he chose for it and the mark of the schedule that sent it; `null` for one typed by
-   * hand. `sentAt` — when its queue row was inserted, not when the agent took it.
+   * A message of the user, with what he chose for it and the tracker task that sent it at its time, absent on one
+   * typed by hand. `sentAt` — when its queue row was inserted, not when the agent took it.
    */
   user_message: z.object({
     ...sentMessageFields,
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
-    /** The computer the message was written on: an installation of the desktop app, `null` — the web or a schedule. */
+    /** The computer the message was written on: an installation of the desktop app, `null` — the web or a task at its time. */
     installationId: z.uuid().nullable(),
   }),
   /** A message of the parent agent. */

@@ -112,7 +112,7 @@ function answeredCount(form: Form, answers: FormAnswers): number {
  * `ask_user`: a card of the kind `agents.question` whose
  * content is the form of the arguments, never edited. The call runs on the user's decision with his answers
  * (`answers` of the input; `null` — he skipped the card), or without a decision when nobody can answer — a
- * training tree, a schedule's run — and then tells the model to act on its own. The answers stay out of the log:
+ * training tree, a task's run at its time — and then tells the model to act on its own. The answers stay out of the log:
  * only the counts of steps, fields and answered go there.
  */
 export function createAskUserTool(deps: {

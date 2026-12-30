@@ -176,7 +176,7 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the user's message in the agent's queue; a schedule's message carries its mark. Inside a transaction the
+   * Puts the user's message in the agent's queue; a message a tracker task sends at its time names the task. Inside a transaction the
    * caller opened the message joins it (the queue's `withTxRetry` catches nothing there), so the caller's other writes
    * and the message commit together.
    */
@@ -185,7 +185,7 @@ export class ControlOperations {
     ownerId,
     text,
     tools = [],
-    schedule,
+    trackerTaskId,
     fromAssistant,
     files = [],
     mentions = [],
@@ -208,7 +208,7 @@ export class ControlOperations {
         payload: {
           ...messagePayload(text, target, parent),
           tools,
-          ...(schedule === undefined ? {} : { schedule }),
+          ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
           ...(fromAssistant === undefined ? {} : { fromAssistant }),
           files,
           mentions,

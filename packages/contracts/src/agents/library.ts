@@ -189,7 +189,7 @@ export const RecordKindSchema = z.enum([
   'app',
 ]);
 export type RecordKind = z.infer<typeof RecordKindSchema>;
-/** The kinds a start, a schedule, a memory and a training take; a skill, a plugin and an app are never among them. */
+/** The kinds a start, a task, a memory and a training take; a skill, a plugin and an app are never among them. */
 export const StartableKindSchema = RecordKindSchema.exclude([
   RecordKindSchema.enum.skill,
   RecordKindSchema.enum.plugin,

@@ -44,7 +44,7 @@ export const CLI_REFUSAL_TEXT: Readonly<
 /** Who may write to a CLI; the upper part provides it as `CLI_ACCESS`. */
 export interface CliAccess {
   /**
-   * Why the conversation's CLI takes no message written on this computer now (`null` — the web or a schedule);
+   * Why the conversation's CLI takes no message written on this computer now (`null` — the web or a task at its time);
    * `null` — it takes it. A conversation with a model takes any.
    */
   refusal(

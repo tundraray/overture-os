@@ -7,6 +7,18 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
+/**
+ * What an agent or a background script carries of the tracker tasks it was started for; both absent for the user's own
+ * turn.
+ */
+export const TrackerWorkSchema = z.object({
+  /** The task whose permission the turn that started it had: it holds here until the user writes in the root. */
+  trackerTaskId: z.string().min(1).optional(),
+  /** Every task it works for: a run of one ends only when it has ended. */
+  trackerTaskIds: z.array(z.string().min(1)).optional(),
+});
+export type TrackerWork = z.infer<typeof TrackerWorkSchema>;
+
 /** A question to a human: a task of the tree that is not an agent. */
 export function isQuestion(task: Pick<Task, 'type'>): boolean {
   return task.type === QUESTION_TASK_TYPE;
@@ -21,8 +33,7 @@ export const ScriptTaskInputSchema = z.object({
   /** The saved script's name; `null` for `run_code`. */
   script: z.string().nullable(),
   startedAt: z.iso.datetime(),
-  /** The schedule whose permission the turn that started the script had; absent for the user's own turn. */
-  scheduleId: z.string().min(1).optional(),
+  ...TrackerWorkSchema.shape,
 });
 export type ScriptTaskInput = z.infer<typeof ScriptTaskInputSchema>;
 

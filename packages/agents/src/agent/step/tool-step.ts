@@ -72,7 +72,7 @@ import { sourcesOfTurn } from '../rules/turn-rules';
 
 import type { CallClosing, DelegatedCall } from './delegation';
 import { entriesOf } from './deliver';
-import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
+import { messageMarksOf, toolFactsOf, turnWorkOf } from './offered-tools';
 import {
   decisionOf,
   isDecided,
@@ -135,7 +135,7 @@ async function answerOf(
 /** The ruling on a call and the facts the step logs with it. */
 interface RuledCall {
   readonly ruling: CallRuling;
-  readonly scheduleId: string | null;
+  readonly trackerTaskId: string | null;
   readonly pair: ToolPair | null;
 }
 
@@ -145,11 +145,11 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
   return server === null ? null : { server, tool };
 }
 
-/** The turn was started by a schedule that may only read. */
+/** The turn was started by a task at its time, and the task may only read. */
 export const isReadOnlyRun = ({
   attendance,
 }: Pick<ToolCaller, 'attendance'>): boolean =>
-  attendance.kind === 'schedule' &&
+  attendance.kind === 'tracker_task' &&
   attendance.access === TrackerAccessSchema.enum.read;
 
 /** Asks the call rule. */
@@ -172,7 +172,8 @@ async function ruleOn(
       attendance,
       conversationPairs,
     }),
-    scheduleId: attendance.kind === 'schedule' ? attendance.scheduleId : null,
+    trackerTaskId:
+      attendance.kind === 'tracker_task' ? attendance.trackerTaskId : null,
     pair,
   };
 }
@@ -381,7 +382,7 @@ export async function runToolStep(
   const decided = parked
     .filter(isDecided)
     .find(({ call }) => openCalls.some(({ callId }) => callId === call.callId));
-  // Straight from the table: the call rule and the tools read the schedule's permission from the caller of this step,
+  // Straight from the table: the call rule and the tools read the task's permission from the caller of this step,
   // plan mode rules the calls below;
   // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
   // state lists. Of the start of the request the step takes only the names no call opens; a script step of a procedure
@@ -389,10 +390,9 @@ export async function runToolStep(
   const { planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
-    attendance:
-      decided === undefined
-        ? await attendanceOf(agent, ctx, [])
-        : { kind: 'user' },
+    ...(await turnWorkOf(agent, ctx, [])),
+    // The user has answered the card of this call himself.
+    ...(decided === undefined ? {} : { attendance: { kind: 'user' } }),
     listed,
     preloadedSkills: skills.preloaded,
     loadedSkills: skills.loaded,
@@ -903,9 +903,9 @@ export async function runToolStep(
       return true;
     }
 
-    // A tool of the user's own turn in a schedule's run: it builds no card, so the call rule never sees it.
+    // A tool of the user's own turn in a task's run: it builds no card, so the call rule never sees it.
     if (
-      caller.attendance.kind === 'schedule' &&
+      caller.attendance.kind === 'tracker_task' &&
       !isMcp(resolved.tool) &&
       resolved.tool.tool.attendedOnly === true
     ) {
@@ -913,7 +913,7 @@ export async function runToolStep(
         callId: call.callId,
         agentId: ctx.taskId,
         rootId: caller.rootId,
-        scheduleId: caller.attendance.scheduleId,
+        trackerTaskId: caller.attendance.trackerTaskId,
         tool: call.tool,
       });
       refuse(call, ATTENDED_ONLY_REFUSAL);
@@ -952,7 +952,7 @@ export async function runToolStep(
       });
     } else {
       // After the rights and the arguments, and after the card's own check.
-      const { ruling, scheduleId, pair } = await ruleOn(
+      const { ruling, trackerTaskId, pair } = await ruleOn(
         agent,
         resolved,
         request.kind,
@@ -961,7 +961,7 @@ export async function runToolStep(
         callId: call.callId,
         agentId: ctx.taskId,
         rootId: caller.rootId,
-        scheduleId,
+        trackerTaskId,
         server: pair?.server ?? null,
         tool: call.tool,
       };

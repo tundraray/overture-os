@@ -33,6 +33,14 @@ export type TrackerTaskRunListRow = {
   readonly unread: boolean;
 };
 
+/** The last run of a task into a conversation, still without an answer. */
+export type UnansweredRunRow = {
+  readonly runId: string;
+  readonly task: typeof trackerTasks.$inferSelect;
+  /** A run of the task opened the conversation. */
+  readonly openedByTask: boolean;
+};
+
 const latest = alias(trackerTaskRuns, 'latest_run');
 
 /** Drizzle queries of `tracker_task_runs`: the runs of the user's tasks and of the assistant's activities. */
@@ -100,8 +108,19 @@ export class TrackerTaskRunsRepository {
     );
   }
 
+  /** The last run of the task, a refused one too. */
+  async last(taskId: string): Promise<TrackerTaskRunRow | undefined> {
+    const [row] = await this.db.client
+      .select()
+      .from(trackerTaskRuns)
+      .where(eq(trackerTaskRuns.taskId, taskId))
+      .orderBy(desc(trackerTaskRuns.createdAt), desc(trackerTaskRuns.id))
+      .limit(1);
+    return row;
+  }
+
   /** The last run of each task that went to the conversation, only while it has no answer. */
-  unansweredIn(conversationId: string): Promise<TrackerTaskRunRow[]> {
+  unansweredIn(conversationId: string): Promise<UnansweredRunRow[]> {
     const last = this.db.client
       .selectDistinctOn([trackerTaskRuns.taskId])
       .from(trackerTaskRuns)
@@ -112,7 +131,15 @@ export class TrackerTaskRunsRepository {
         desc(trackerTaskRuns.id),
       )
       .as('last_run');
-    return this.db.client.select().from(last).where(isNull(last.answerSeq));
+    return this.db.client
+      .select({
+        runId: last.id,
+        task: trackerTasks,
+        openedByTask: sql<boolean>`exists (select 1 from ${trackerTaskRuns} opening where opening.task_id = ${last.taskId} and opening.conversation_id = ${last.conversationId} and opening.opened)`,
+      })
+      .from(last)
+      .innerJoin(trackerTasks, eq(trackerTasks.id, last.taskId))
+      .where(isNull(last.answerSeq));
   }
 
   /** Links the run to the message that answers it; a run that has an answer keeps it. */

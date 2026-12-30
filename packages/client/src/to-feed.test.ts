@@ -1921,7 +1921,6 @@ describe('launchNodesOf', () => {
 });
 
 describe('newDividerSeq', () => {
-  const schedule = { scheduleId: 's1', name: 'Summary', manual: false };
   const ownMessage = (seq: number) =>
     historyEntry({ kind: 'user_message', seq });
   const dividerOf = (
@@ -1943,12 +1942,12 @@ describe('newDividerSeq', () => {
       expected: 4,
     },
     {
-      name: "before a schedule's message in a schedule's conversation",
+      name: 'before a message a task sent at its time in its conversation',
       entries: [
         historyEntry({
           kind: 'task',
           seq: 1,
-          content: { text: 'Summary', tools: [], schedule },
+          content: { text: 'Summary', tools: [], trackerTaskId: 't1' },
         }),
         answer(2),
       ],

@@ -1,7 +1,5 @@
 import type {
-  ActiveScheduleRow,
   ActivityListRow,
-  ConversationScheduleRow,
   ConversationStateFactsRow,
   LatestRunRow,
   RootConversationRow,
@@ -52,8 +50,4 @@ export interface WorkRecords {
     readonly conversationId: string;
     readonly taskId: string;
   }[];
-  /** The active schedules, the nearest term first. */
-  readonly schedules: readonly ActiveScheduleRow[];
-  /** The schedules of any state that answer or answered in those conversations. */
-  readonly scheduleLinks: readonly ConversationScheduleRow[];
 }

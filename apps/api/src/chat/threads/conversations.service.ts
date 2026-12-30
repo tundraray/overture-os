@@ -52,7 +52,6 @@ import {
   type ModelChoice,
   type NotificationLevel,
   type ReasoningLevel,
-  type ScheduleMark,
   type SendMessageResponse,
   type SendThreadMessageRequest,
   type ThreadForksResponse,
@@ -133,7 +132,7 @@ import { TitleService } from './title.service';
 
 /**
  * A message as its sender composed it: the text, the tools, the files, the mentions' references, what he had open and
- * the computer it was written on, `null` — the web, a schedule or an agent.
+ * the computer it was written on, `null` — the web, a task at its time or an agent.
  */
 export type OutgoingMessage = Pick<
   SendThreadMessageRequest,
@@ -620,11 +619,11 @@ export class ConversationsService {
   }
 
   /**
-   * The send of a whole message without a send key: the user's send after its key, a schedule's trigger, the run
-   * of a task. The files it names are the sender's own and the chosen records ones he may use, all checked
+   * The send of a whole message without a send key: the user's send after its key, the run of a task or
+   * of an activity. The files it names are the sender's own and the chosen records ones he may use, all checked
    * before any write: another's or a missing file is 404 `FILE_NOT_FOUND`, a record out of reach 404
    * `RECORD_NOT_FOUND`; so is the right to ask for the test-run trainer (`checkTestRunStart`), also of a delayed
-   * message when it goes out. A schedule's mark goes into the message or the root's `task` entry; `fromAssistant` marks
+   * message when it goes out. `trackerTaskId` of a run at its time goes into the message or the root's `task` entry; `fromAssistant` marks
    * the user's words the assistant passes on to a conversation already begun, which it follows from then on; `title`
    * names a new conversation, `choice` is the model of a first message and
    * `projectId` the project of a new conversation, outside projects without it. The mentions' snapshots are made after
@@ -644,7 +643,7 @@ export class ConversationsService {
       ...referred
     }: OutgoingMessage,
     options: {
-      readonly schedule?: ScheduleMark;
+      readonly trackerTaskId?: string;
       readonly fromAssistant?: true;
       readonly title?: string;
       readonly choice?: ModelChoice;
@@ -661,14 +660,14 @@ export class ConversationsService {
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     const snapshots = await this.snapshots(ownerId, referred);
     const messageFiles = [...files, ...snapshots.files];
-    const { schedule, fromAssistant, ...opening } = options;
+    const { trackerTaskId, fromAssistant, ...opening } = options;
     const delivered = await this.deliver(
       target,
       ownerId,
       text,
       {
         tools,
-        ...(schedule === undefined ? {} : { schedule }),
+        ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
         ...(fromAssistant === undefined ? {} : { fromAssistant }),
         ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
         // A task mention is a snapshot only: it does not link the conversation with the task.
@@ -762,7 +761,7 @@ export class ConversationsService {
     text: string,
     parts: {
       readonly tools: readonly MessageTool[];
-      readonly schedule?: ScheduleMark;
+      readonly trackerTaskId?: string;
       readonly fromAssistant?: true;
       readonly files?: readonly FileSummary[];
       readonly mentions: readonly Mention[];

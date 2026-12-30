@@ -15,7 +15,7 @@ import {
   type CallRuling,
 } from './call-rule';
 
-const SCHEDULE = 'schedule-1';
+const TASK = 'task-1';
 const CREATE_ISSUE = { server: 'tracker', tool: 'create_issue' };
 const DELETE_ISSUE = { server: 'tracker', tool: 'delete_issue' };
 
@@ -30,14 +30,14 @@ function facts(overrides: Partial<CallRuleFacts>): CallRuleFacts {
 }
 
 const run = (access: TrackerAccess): CallRuleFacts['attendance'] => ({
-  kind: 'schedule',
-  scheduleId: SCHEDULE,
+  kind: 'tracker_task',
+  trackerTaskId: TASK,
   access,
 });
 
-const bySchedule: CallRuling = {
+const byTask: CallRuling = {
   kind: 'send',
-  grant: { kind: 'schedule', scheduleId: SCHEDULE },
+  grant: { kind: 'tracker_task', taskId: TASK },
 };
 
 const unattended = expect.objectContaining({
@@ -68,44 +68,44 @@ describe('the call rule of a call that needs a card', () => {
       unattended,
     ],
     [
-      "a read schedule's run sends a deep agent's brief",
+      "a read task's run sends a deep agent's brief",
       facts({
         attendance: run('read'),
         pair: null,
         cardKind: AGENTS_BRIEF_CONFIRMATION,
       }),
-      bySchedule,
+      byTask,
     ],
     [
-      "a read schedule's run sends a question nobody can answer",
+      "a read task's run sends a question nobody can answer",
       facts({
         attendance: run('read'),
         pair: null,
         cardKind: AGENTS_QUESTION_CONFIRMATION,
       }),
-      bySchedule,
+      byTask,
     ],
     [
-      "a full schedule's run sends a changing MCP call",
+      "a full task's run sends a changing MCP call",
       facts({ attendance: run('full') }),
-      bySchedule,
+      byTask,
     ],
     [
-      "a full schedule's run sends a library write",
+      "a full task's run sends a library write",
       facts({
         attendance: run('full'),
         pair: null,
         cardKind: LIBRARY_RECORD_CONFIRMATION,
       }),
-      bySchedule,
+      byTask,
     ],
     [
-      "a read schedule's run refuses a changing MCP call even when the conversation granted it",
+      "a read task's run refuses a changing MCP call even when the conversation granted it",
       facts({ attendance: run('read'), conversationPairs: [CREATE_ISSUE] }),
       unattended,
     ],
     [
-      "a read schedule's run refuses a library write",
+      "a read task's run refuses a library write",
       facts({
         attendance: run('read'),
         pair: null,
@@ -114,7 +114,7 @@ describe('the call rule of a call that needs a card', () => {
       unattended,
     ],
     [
-      "a full schedule's run refuses a card that is not a changing kind",
+      "a full task's run refuses a card that is not a changing kind",
       facts({
         attendance: run('full'),
         pair: null,
@@ -122,12 +122,12 @@ describe('the call rule of a call that needs a card', () => {
       }),
       unattended,
     ],
-    // nobody connects a server in a schedule's run, at any level.
+    // nobody connects a server in a task's run, at any level.
     ...(['read', 'full'] as const).map(
-      (scheduleAccess): [string, CallRuleFacts, CallRuling] => [
-        `a ${scheduleAccess} schedule's run refuses a connection card`,
+      (access): [string, CallRuleFacts, CallRuling] => [
+        `a ${access} task's run refuses a connection card`,
         facts({
-          attendance: run(scheduleAccess),
+          attendance: run(access),
           pair: null,
           cardKind: AGENTS_CONNECT_CONFIRMATION,
         }),

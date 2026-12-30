@@ -30,7 +30,6 @@ const HEADINGS: Record<WorkGroup, string> = {
 export const KINDS: Record<WorkItem['kind'], string> = {
   activity: 'your activity',
   task: 'task',
-  schedule: 'schedule',
   agent: 'your agent',
   chat: 'chat',
 };

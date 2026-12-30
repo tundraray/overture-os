@@ -68,6 +68,12 @@ export type TrackerTaskListRow = {
   readonly conversationOwn: boolean;
 };
 
+/** A task or an activity whose run is ahead: who takes its message. */
+export type AheadTaskRow = Pick<
+  TrackerTaskRow,
+  'id' | 'title' | 'ledBy' | 'agentId'
+>;
+
 /** A task or an activity that wrote or writes into a conversation; `opened` — a run of it opened the conversation. */
 export type ConversationTrackerTaskRow = Pick<
   TrackerTaskRow,
@@ -94,8 +100,8 @@ const mentions = (text: string) => {
 
 /**
  * Drizzle queries of `tracker_tasks`. Every read and write of a task is under its owner. The activities of the
- * assistant in the same table belong to `AssistantActivitiesRepository`; only `listDue`, `hold` and `ofConversation`
- * take both.
+ * assistant in the same table belong to `AssistantActivitiesRepository`; only `findWork`, `listAhead`, `listDue`,
+ * `hold`, `change` and `ofConversation` take both.
  */
 export class TrackerTasksRepository {
   constructor(private readonly db: Db) {}
@@ -120,6 +126,37 @@ export class TrackerTasksRepository {
       .from(trackerTasks)
       .where(ownedTask(id, ownerId));
     return row;
+  }
+
+  /** The owner's task or activity; another owner's is as absent as a missing one. */
+  async findWork(
+    id: string,
+    ownerId: string,
+  ): Promise<TrackerTaskRow | undefined> {
+    const [row] = await this.db.client
+      .select()
+      .from(trackerTasks)
+      .where(and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId)));
+    return row;
+  }
+
+  /** The owner's tasks and activities with a run ahead, the nearest first. */
+  listAhead(ownerId: string): Promise<AheadTaskRow[]> {
+    return this.db.client
+      .select({
+        id: trackerTasks.id,
+        title: trackerTasks.title,
+        ledBy: trackerTasks.ledBy,
+        agentId: trackerTasks.agentId,
+      })
+      .from(trackerTasks)
+      .where(
+        and(
+          eq(trackerTasks.ownerId, ownerId),
+          isNotNull(trackerTasks.nextRunAt),
+        ),
+      )
+      .orderBy(asc(trackerTasks.nextRunAt), asc(trackerTasks.id));
   }
 
   /** The owner's tasks, recently changed first; with `text`, only those that have it in the title or the instruction. */
@@ -226,6 +263,17 @@ export class TrackerTasksRepository {
       .where(eq(trackerTasks.id, id))
       .returning();
     return row;
+  }
+
+  /** Changes a task or an activity the caller has read as its owner's or holds, and raises `updated_at`. */
+  async change(
+    id: string,
+    change: TrackerTaskChange & Partial<Pick<TrackerTaskRow, 'status'>>,
+  ): Promise<void> {
+    await this.db.client
+      .update(trackerTasks)
+      .set({ ...change, updatedAt: sql`now()` })
+      .where(eq(trackerTasks.id, id));
   }
 
   /** Tasks and activities of every owner whose term has come, earliest first. */

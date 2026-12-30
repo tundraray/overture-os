@@ -32,7 +32,6 @@ import {
   type MessageTool,
   type PendingMessage,
   type ProcedureCallView,
-  type ScheduleMark,
   type TestRunSummary,
   type ToolCallState,
   type ToolOutcome,
@@ -116,6 +115,8 @@ export type FeedView = {
       projectId: ConversationView['projectId'];
       /** The tracker task that opened the conversation, its title as of the latest read. */
       trackerTask: ConversationView['trackerTask'];
+      /** The tracker tasks that have run in the conversation, their titles as of the latest read. */
+      trackerTasks: ConversationView['trackerTasks'];
       /** The mention references the user cannot open now, as of the latest read. */
       unavailableMentions: ConversationView['unavailableMentions'];
       /** The `seq` of the read entries whose text is starred. */
@@ -175,6 +176,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       seenThroughSeq: page.seenThroughSeq,
       projectId: page.projectId,
       trackerTask: page.trackerTask,
+      trackerTasks: page.trackerTasks,
       unavailableMentions: page.unavailableMentions,
       starredSeqs: page.starredSeqs,
       delayed: page.delayed,
@@ -484,13 +486,14 @@ export type ToolCallArtifact = {
 
 /**
  * `metadata.custom` of a feed message: the source label, the draft mark, what the user chose for his message and the
- * schedule that sent it.
+ * tracker task that sent it at its time.
  */
 export type FeedMessageMeta =
   | {
       kind: 'task' | 'user';
       tools: readonly MessageTool[];
-      schedule: ScheduleMark | null;
+      /** The tracker task whose run at its time sent the message. */
+      trackerTaskId?: string;
       /** The user's words, passed on by their assistant. */
       fromAssistant?: true;
       /** The files of the message, in their order, without its snapshots'. */
@@ -1094,7 +1097,6 @@ function optimisticMessage(entry: OptimisticEntry): FeedMessage {
     metadata: meta({
       kind: 'user',
       tools: entry.tools ?? [],
-      schedule: null,
       files: entry.attached,
       mentions: (entry.pills ?? []).map((pill) => ({
         ...pill,
@@ -1732,7 +1734,10 @@ function openingMessage(
     metadata: meta({
       kind: entry.kind === 'task' ? 'task' : 'user',
       tools: atRoot ? entry.content.tools : [],
-      schedule: atRoot ? entry.content.schedule : null,
+      ...(atRoot &&
+        entry.content.trackerTaskId !== undefined && {
+          trackerTaskId: entry.content.trackerTaskId,
+        }),
       ...(entry.content.fromAssistant && { fromAssistant: true }),
       ...mentionsAndTiles(entry.content, unavailable),
       ...starred,
@@ -2141,7 +2146,7 @@ export function messageSeqsOf(message: FeedMessageRef): readonly number[] {
 /**
  * The `seq` the new-messages divider stands before: the first entry of the range in the
  * first message among whose entries the range has one and that the user did not send from the composer — a
- * schedule's message counts; null when there is none. The divider stands before the message that draws that entry.
+ * message a task sent at its time counts; null when there is none. The divider stands before the message that draws that entry.
  * `windowStart` — `windowStartOf` the feed: a window that starts after the seen-through mark has no divider, since
  * the first unread message may lie above it.
  */

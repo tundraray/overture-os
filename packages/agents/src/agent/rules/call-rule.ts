@@ -22,7 +22,7 @@ export interface CallRuleFacts {
   readonly pair: ToolPair | null;
   /** The kind of the card the tool built. */
   readonly cardKind: string;
-  /** Who answers the card, with the permission of a schedule's run. */
+  /** Who answers the card, with the permission of a task's run. */
   readonly attendance: Attendance;
   /** The pairs allowed to the conversation (`granted_tools` of the root). */
   readonly conversationPairs: readonly ToolPair[];
@@ -39,14 +39,14 @@ export type CallRuling =
     }
   | { readonly kind: 'card' };
 
-/** What the model reads for a changing call refused in a `read` schedule's run (chat-scheduling, «How the call rule works»). */
+/** What the model reads for a changing call refused in the run of a task that may only read. */
 const READ_ONLY_TEXT =
-  'This run was started by a schedule that may only read, so this call was not made. ' +
+  'This run was started by a task at its time, and the task may only read, so this call was not made. ' +
   'Finish without it and describe in your answer the change it would have made.';
 
-/** What the model reads for any other card refused in a schedule's run. */
+/** What the model reads for any other card refused in a task's run at its time. */
 const PERSON_ONLY_TEXT =
-  'This run was started by a schedule, and only the user can decide this in the conversation, so the call was not made. ' +
+  'This run was started by a task at its time, and only the user can decide this in the conversation, so the call was not made. ' +
   'Finish without it and say in your answer that this needs the user.';
 
 function hasPair(pairs: readonly ToolPair[], pair: ToolPair): boolean {
@@ -55,14 +55,14 @@ function hasPair(pairs: readonly ToolPair[], pair: ToolPair): boolean {
   );
 }
 
-/** The changing kinds of cards, which a schedule with full access sends without asking. */
+/** The changing kinds of cards, which a task with full access sends without asking. */
 const CHANGING_CARDS: readonly string[] = [
   AGENTS_TOOL_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
 ];
 
-/** Cards a schedule's run sends without asking at any level: a deep agent's brief, and a question nobody is there to answer. */
-const UNASKED_IN_SCHEDULE: readonly string[] = [
+/** Cards a task's run sends without asking at any level: a deep agent's brief, and a question nobody is there to answer. */
+const UNASKED_IN_TASK_RUN: readonly string[] = [
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
 ];
@@ -90,27 +90,25 @@ function unattended(text: string): Extract<CallRuling, { kind: 'refuse' }> {
   };
 }
 
-/** The refusal of a changing call in the run of a schedule that may only read. */
+/** The refusal of a changing call in the run of a task that may only read. */
 export const READ_ONLY_REFUSAL = unattended(READ_ONLY_TEXT);
 
 /**
- * What a schedule's run answers a card of this kind with at this access level: the refusal's text, or `null` — the
+ * What a task's run answers a card of this kind with at this access level: the refusal's text, or `null` — the
  * call is sent without the card.
  */
 function cardRefusalText(
   cardKind: string,
-  scheduleAccess: TrackerAccess,
+  access: TrackerAccess,
 ): string | null {
-  if (UNASKED_IN_SCHEDULE.includes(cardKind)) return null;
+  if (UNASKED_IN_TASK_RUN.includes(cardKind)) return null;
   if (!CHANGING_CARDS.includes(cardKind)) return PERSON_ONLY_TEXT;
-  return scheduleAccess === TrackerAccessSchema.enum.full
-    ? null
-    : READ_ONLY_TEXT;
+  return access === TrackerAccessSchema.enum.full ? null : READ_ONLY_TEXT;
 }
 
 /**
- * The rule of a call that needs a card. In a schedule's run: a brief and an `ask_user` question are sent
- * without a card under the schedule's grant at any level; a changing kind of card is sent so at `full` and refused
+ * The rule of a call that needs a card. In a task's run at its time: a brief and an `ask_user` question are sent
+ * without a card under the task's grant at any level; a changing kind of card is sent so at `full` and refused
  * `unattended` at `read`; any other kind is refused `unattended`. In an ordinary run: a pair of the conversation's
  * permission is sent under the conversation's grant, any other call gets its card. Where nobody attends every card is
  * refused `unattended`.
@@ -118,12 +116,12 @@ function cardRefusalText(
 export function callRule(facts: CallRuleFacts): CallRuling {
   const { attendance } = facts;
   if (attendance.kind === 'nobody') return unattended(NOBODY_ATTENDS_TEXT);
-  if (attendance.kind === 'schedule') {
+  if (attendance.kind === 'tracker_task') {
     const refusal = cardRefusalText(facts.cardKind, attendance.access);
     return refusal === null
       ? {
           kind: 'send',
-          grant: { kind: 'schedule', scheduleId: attendance.scheduleId },
+          grant: { kind: 'tracker_task', taskId: attendance.trackerTaskId },
         }
       : unattended(refusal);
   }
@@ -134,7 +132,7 @@ export function callRule(facts: CallRuleFacts): CallRuling {
 }
 
 /**
- * The refusal of a call of a tool only the user's own turn makes (`AgentTool.attendedOnly`) in a schedule's run,
+ * The refusal of a call of a tool only the user's own turn makes (`AgentTool.attendedOnly`) in a task's run,
  * at any level: the tool builds no card, so the tools step asks this instead of `callRule`.
  */
 export const ATTENDED_ONLY_REFUSAL = unattended(PERSON_ONLY_TEXT);

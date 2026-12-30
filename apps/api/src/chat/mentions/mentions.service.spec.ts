@@ -60,7 +60,6 @@ function service(): MentionsService {
           content: {
             text: SECRET,
             tools: [],
-            schedule: null,
             sentAt: null,
             files: [],
             mentions: [],

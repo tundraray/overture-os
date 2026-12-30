@@ -318,7 +318,6 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         '[cc4] at nine, second',
       ]);
       expect(userEntries(sent)[1]?.content).toMatchObject({
-        schedule: null,
         tools: [{ kind: 'plan' }],
         mentions: [
           {

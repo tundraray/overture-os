@@ -9,8 +9,7 @@
     "fromAgentUnnamed": "От агента",
     "report": "Отчёт",
     "brief": "Задание",
-    "schedule": "По расписанию «{name}»",
-    "scheduleManual": "По расписанию «{name}» · вручную"
+    "task": "По задаче «{title}»"
   },
   "copy": "Копировать",
   "aside": {

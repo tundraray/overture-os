@@ -762,23 +762,13 @@ export const AnswerToolCallSchema = z.object({
 });
 export type AnswerToolCall = z.infer<typeof AnswerToolCallSchema>;
 
-/**
- * The mark of a message a schedule sent: the schedule, its name at the time of sending and whether the run was manual.
- * The model never sees it.
- */
-export const ScheduleMarkSchema = z.object({
-  scheduleId: z.string().min(1),
-  name: z.string(),
-  manual: z.boolean(),
-});
-export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
-
 /** What a message to an agent holds wherever it is kept or shown: a `task` or a message of the user. */
 export const sentMessageFields = {
   text: z.string(),
   /** What the user chose for the message, empty without any: its records and plan mode. */
   tools: z.array(MessageToolSchema),
-  schedule: ScheduleMarkSchema.nullable(),
+  /** The tracker task whose run at its time sent the message; the model never sees it. Absent on every other message. */
+  trackerTaskId: z.string().min(1).optional(),
   /** The user's words, passed on by their personal assistant; absent on every other message. */
   fromAssistant: z.literal(true).optional(),
   sentAt: z.iso.datetime().nullable(),
@@ -852,8 +842,8 @@ export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
 
 /**
  * One entry of an agent's history (HistoryEntry) as the agents' `history` returns it: a `model_answer` carries its tool
- * calls. A `task` carries `tools` only at a conversation's root: its first message becomes the root's task. `schedule`
- * marks a message a schedule sent; `null` for one typed by hand. `sentAt` — when the user sent a `task` or a
+ * calls. A `task` carries `tools` only at a conversation's root: its first message becomes the root's task.
+ * `trackerTaskId` marks a message a task sent at its time. `sentAt` — when the user sent a `task` or a
  * `user_message`, ISO 8601 in UTC; `null` on a subagent's `task`. `tools` — what the user chose for the message, empty
  * without any. `files` — the message's attachments, empty without any. `mentions` — its mentions with their snapshots,
  * empty without any.

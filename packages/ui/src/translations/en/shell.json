@@ -177,7 +177,7 @@
       "failure": "Failed: the agent stopped with an error"
     },
     "notice": {
-      "schedule_refused": "The schedule didn't run: {reason}",
+      "task_refused": "The task didn't run: {reason}",
       "mcp_connection": {
         "ended": {
           "title": "{server}: connection ended",
@@ -187,8 +187,8 @@
           "title": "{server}: connection ends soon",
           "body": "It ends within 24 hours. Connect the server again so agents don't lose it."
         },
-        "scheduleName": "“{name}”",
-        "schedules": "{count, plural, =1 {The schedule {names} may use this server.} other {Schedules that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
+        "taskName": "“{name}”",
+        "tasks": "{count, plural, =1 {The task {names} may use this server.} other {Tasks that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
       }
     }
   },
@@ -276,7 +276,7 @@
     },
     "taskNotFound": {
       "title": "Task not found",
-      "description": "It was deleted, or it belongs to another user."
+      "description": "It was deleted or belongs to someone else."
     },
     "taskLoadError": {
       "title": "Couldn't load the task",
@@ -286,7 +286,7 @@
     "toChat": "Go to chat",
     "toList": "Back to list",
     "toLibrary": "Go to library",
-    "toTasks": "Back to tasks",
+    "toTasks": "Go to tasks",
     "appNotFound": {
       "title": "App not found",
       "description": "It was deleted, is no longer shared with you, or never existed."
@@ -318,7 +318,7 @@
     "tabHint": "Delete — close tab",
     "addView": "Open conversation view",
     "loading": "Loading…",
-    "gone": "{item, select, document {This document no longer exists} task {This task no longer exists} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
+    "gone": "{item, select, document {This document no longer exists} task {Task deleted} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",
@@ -393,7 +393,7 @@
       "hint": "To reply or correct something, write in the conversation",
       "empty": "No activities yet. They appear when you give the assistant something to do",
       "gone": "This activity no longer exists",
-      "deletedLink": "{kind, select, document {document deleted} task {task deleted} schedule {schedule deleted} other {chat deleted}}",
+      "deletedLink": "{kind, select, document {document deleted} task {task deleted} other {chat deleted}}",
       "closedLink": "{kind, select, document {document unavailable} other {chat unavailable}}"
     }
   },

@@ -7,7 +7,6 @@ import {
 } from '@overture-os/agents';
 import {
   ActivityStatusSchema,
-  schedulePath,
   subAgentPath,
   TaskStatusSchema,
   threadPath,
@@ -16,7 +15,6 @@ import {
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import type {
-  ActiveScheduleRow,
   ActivityRow,
   LatestRunRow,
   RootConversationRow,
@@ -319,18 +317,5 @@ export function activityWorkState(
     cause: { kind: status === needs_decision ? status : 'idle' },
     at: updatedAt,
     place,
-  };
-}
-
-/** The state of an active schedule by its latest run: a refused one is a failure, else it waits for the next. */
-export function scheduleWorkState(schedule: ActiveScheduleRow): WorkState {
-  const reason = schedule.lastRunRefusal;
-  return {
-    cause:
-      reason === null
-        ? { kind: 'next_run', ran: schedule.lastRunAt !== null }
-        : { kind: 'refused_run', reason },
-    at: schedule.lastRunAt ?? schedule.createdAt,
-    place: { name: schedule.name, path: schedulePath(schedule.id) },
   };
 }

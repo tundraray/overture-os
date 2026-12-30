@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import {
   documentPagePath,
   parsePath,
-  schedulePath,
   subAgentPath,
   threadPath,
   trackerTaskPath,
@@ -13,7 +12,6 @@ import {
 import {
   ConversationsRepository,
   DocumentsRepository,
-  SchedulesRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
 
@@ -38,7 +36,6 @@ function candidatesOf(link: string): readonly LinkTarget[] {
   return isUuid(link)
     ? [
         { kind: 'chat', rootId: link },
-        { kind: 'schedule', id: link },
         { kind: 'task', id: link },
       ]
     : [];
@@ -49,7 +46,6 @@ function candidatesOf(link: string): readonly LinkTarget[] {
 export class ActivityLinksService {
   constructor(
     private readonly conversations: ConversationsRepository,
-    private readonly schedules: SchedulesRepository,
     private readonly trackerTasks: TrackerTasksRepository,
     private readonly documents: DocumentsRepository,
     private readonly access: ItemAccess,
@@ -101,8 +97,6 @@ export class ActivityLinksService {
         return this.conversation('agent', target.agentId, ownerId);
       case 'task':
         return this.task(target.id, ownerId);
-      case 'schedule':
-        return this.schedule(target.id, ownerId);
       case 'document':
         return this.document(target.id, ownerId);
     }
@@ -137,18 +131,6 @@ export class ActivityLinksService {
           kind: 'task',
           title: row.title,
           href: trackerTaskPath(row.id),
-        };
-  }
-
-  private async schedule(id: string, ownerId: string): Promise<ActivityLink> {
-    const row = await this.schedules.findOwned(id, ownerId);
-    return row === undefined
-      ? { state: 'deleted', kind: 'schedule' }
-      : {
-          state: 'open',
-          kind: 'schedule',
-          title: row.schedule.name,
-          href: schedulePath(row.schedule.id),
         };
   }
 

@@ -15,8 +15,8 @@ import type { MessageMarks } from './offered-tools';
 /** The first line of each mode: it names the mode, so the line that ends it says which one is over. */
 export const MODE_HEADINGS = {
   plan: 'Plan mode is on: the user wants to agree on the steps before anything is changed.',
-  schedule:
-    'This run was started by a schedule: the user is not here to answer.',
+  taskRun:
+    'This run was started by a task at its time: the user is not here to answer.',
   trainer:
     'The user chose to create and test a new agent with the trainer for their latest message.',
 } as const;
@@ -28,15 +28,15 @@ const PLAN_TEXT = [
 ].join('\n');
 
 const ACCESS_TEXT: Record<TrackerAccess, string> = {
-  read: `The schedule may only read: a call that changes something on a server or in the library is refused, and ${RUN_CODE_TOOL} runs only with class \`read\`. Finish without such calls and describe in your answer the change you would have made. Your own records are not such a change: keep your task list, and your activities if you lead any, up to date as usual.`,
-  full: 'The schedule has full access: calls that change something on a server or in the library run without a confirmation.',
+  read: `The task may only read: a call that changes something on a server or in the library is refused, and ${RUN_CODE_TOOL} runs only with class \`read\`. Finish without such calls and describe in your answer the change you would have made. Your own records are not such a change: keep your task list, and your activities if you lead any, up to date as usual.`,
+  full: 'The task has full access: calls that change something on a server or in the library run without a confirmation.',
 };
 
-function scheduleText(access: TrackerAccess): string {
+function taskRunText(access: TrackerAccess): string {
   return [
-    MODE_HEADINGS.schedule,
+    MODE_HEADINGS.taskRun,
     ACCESS_TEXT[access],
-    `What only the user can answer or do is refused or stays without an answer: ${ASK_USER_TOOL}, ${CONNECT_SERVER_TOOL}, changes to their schedules, tasks and personal instructions. Do not call these; say in your answer what needs the user.`,
+    `What only the user can answer or do is refused or stays without an answer: ${ASK_USER_TOOL}, ${CONNECT_SERVER_TOOL}, changes to their tasks and personal instructions. Do not call these; say in your answer what needs the user.`,
   ].join('\n');
 }
 
@@ -57,8 +57,8 @@ export function modeSections({
 }): StateSection[] {
   return [
     ...(planMode ? [{ key: 'mode:plan', text: PLAN_TEXT }] : []),
-    ...(attendance.kind === 'schedule'
-      ? [{ key: 'mode:schedule', text: scheduleText(attendance.access) }]
+    ...(attendance.kind === 'tracker_task'
+      ? [{ key: 'mode:task_run', text: taskRunText(attendance.access) }]
       : []),
     ...(awaitsTrainer ? [{ key: 'mode:trainer', text: TRAINER_TEXT }] : []),
   ];

@@ -87,7 +87,7 @@ import {
   isPersonalServer,
   usableServer,
 } from './mcp-tool';
-import { ServerSchedules } from './server-schedules';
+import { ServerTasks } from './server-tasks';
 import { checkServerUrl } from './server-url';
 
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
@@ -99,10 +99,10 @@ export type McpTokenSource = 'list' | 'card' | 'registration';
 /** Why a connection ended: the refresh was refused, the server answered 401, or its known end has passed. */
 type EndReason = 'refresh_refused' | 'unauthorized' | 'expired';
 
-/** What the owner was told of his connection, for the log: the schedules are counted, never named. */
+/** What the owner was told of his connection, for the log: the tasks are counted, never named. */
 interface Told {
   readonly notified: boolean;
-  readonly schedules: number;
+  readonly tasks: number;
 }
 
 /** A personal token to store for the pair «user — server»; never logged. */
@@ -302,8 +302,8 @@ function passedEnd(account: McpAccountRow, now: Date): Date | null {
   return end !== null && end <= now ? end : null;
 }
 
-/** The list names the schedules of a connection that has ended or whose warning moment has passed. */
-function namesSchedules(account: McpAccountRow | undefined): boolean {
+/** The list names the tasks of a connection that has ended or whose warning moment has passed. */
+function namesTasks(account: McpAccountRow | undefined): boolean {
   return (
     account !== undefined &&
     (!isConnected(account) || account.expiryWarning === ExpiryWarning.passed)
@@ -314,7 +314,7 @@ function namesSchedules(account: McpAccountRow | undefined): boolean {
 function connectionOf(
   row: McpServerRow,
   account: McpAccountRow | undefined,
-  schedules: readonly string[],
+  tasks: readonly string[],
 ): McpConnection {
   const server = {
     server: row.name,
@@ -327,7 +327,7 @@ function connectionOf(
       ...server,
       status: 'connected',
       expiresAt: knownEnd(account)?.toISOString() ?? null,
-      schedules: [...schedules],
+      tasks: [...tasks],
     };
   if (account.expiresAt === null)
     throw new Error(`The ended connection to ${row.name} has no time of end`);
@@ -335,7 +335,7 @@ function connectionOf(
     ...server,
     status: 'ended',
     endedAt: account.expiresAt.toISOString(),
-    schedules: [...schedules],
+    tasks: [...tasks],
   };
 }
 
@@ -383,7 +383,7 @@ export class McpAccounts {
     @Inject(McpAccountsRepository)
     private readonly mcpAccountRows: McpAccountsRepository,
     @Inject(ConnectRequests) private readonly requests: ConnectRequests,
-    @Inject(ServerSchedules) private readonly schedules: ServerSchedules,
+    @Inject(ServerTasks) private readonly serverTasks: ServerTasks,
     /** The owner's open questions, the cards an account write closes, and the sender of his live events. */
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
@@ -405,7 +405,7 @@ export class McpAccounts {
 
   /**
    * Enabled `oauth` and `token` servers with at least one tool the gate allows the user, by name, with their
-   * mode and the state of his connection; none for a disabled user. The schedules are read once, and only when a
+   * mode and the state of his connection; none for a disabled user. The tasks are read once, and only when a
    * row names them.
    */
   async connections(ownerId: string): Promise<McpConnection[]> {
@@ -421,13 +421,13 @@ export class McpAccounts {
     );
     const naming = servers
       .map((row) => row.name)
-      .filter((name) => namesSchedules(accounts.get(name)));
-    const schedules: ReadonlyMap<string, readonly string[]> =
+      .filter((name) => namesTasks(accounts.get(name)));
+    const tasks: ReadonlyMap<string, readonly string[]> =
       naming.length === 0
         ? new Map()
-        : await this.schedules.namesByServer(ownerId, naming);
+        : await this.serverTasks.titlesByServer(ownerId, naming);
     return servers.map((row) =>
-      connectionOf(row, accounts.get(row.name), schedules.get(row.name) ?? []),
+      connectionOf(row, accounts.get(row.name), tasks.get(row.name) ?? []),
     );
   }
 
@@ -1060,19 +1060,19 @@ export class McpAccounts {
     event: ConnectionEvent,
   ): Promise<Told> {
     if (!usableServer(server, await this.access.tools(ownerId)))
-      return { notified: false, schedules: 0 };
-    const schedules =
-      (await this.schedules.namesByServer(ownerId, [server.name])).get(
+      return { notified: false, tasks: 0 };
+    const tasks =
+      (await this.serverTasks.titlesByServer(ownerId, [server.name])).get(
         server.name,
       ) ?? [];
     await signalConversation(this.taskRows, {
       ownerId,
       event: {
         type: 'notice',
-        data: connectionNotice(server.name, event, schedules),
+        data: connectionNotice(server.name, event, tasks),
       },
     });
-    return { notified: true, schedules: schedules.length };
+    return { notified: true, tasks: tasks.length };
   }
 
   /** Ends the connection; when its row changed meanwhile, gives the account the user has now, if he has one. */

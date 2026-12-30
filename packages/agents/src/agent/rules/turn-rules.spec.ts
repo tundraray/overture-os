@@ -278,7 +278,6 @@ describe('the answer goes on from a cut-off one', () => {
     content: {
       text: 'And the second one?',
       tools: [],
-      schedule: null,
       sentAt: '2026-12-21T10:00:00.000Z',
       files: [],
       mentions: [],

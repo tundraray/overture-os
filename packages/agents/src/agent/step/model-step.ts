@@ -13,7 +13,7 @@ import {
 
 import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
-import type { RequestTool } from '../../session/history-entries';
+import type { HistoryEntry, RequestTool } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
 import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
 import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
@@ -331,18 +331,23 @@ export async function runModelStep(
   const writeAnswer = async (
     after: readonly NewHistoryEntry[],
     patch: SessionPatch,
-  ): Promise<void> => {
-    await agent.history.append(ctx.taskId, [answerEntry, ...after]);
+  ): Promise<readonly HistoryEntry[]> => {
+    const written = await agent.history.append(ctx.taskId, [
+      answerEntry,
+      ...after,
+    ]);
     await agent.conversationRows.update(ctx.taskId, patch);
+    return written;
   };
   // An answer that ends the root's turn calls the user; a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
-    await writeAnswer([], patch);
-    if (ctx.parentId !== null) return;
+    const [answer] = await writeAnswer([], patch);
+    if (ctx.parentId !== null || answer === undefined) return;
     await agent.attention(ctx, 'answer');
     await agent.news.answered({
       rootId: ctx.rootId,
       ownerId: agentOwner(ctx),
+      answerSeq: answer.seq,
     });
   };
 
@@ -357,7 +362,9 @@ export async function runModelStep(
     );
     return {
       outcome: 'continue',
-      commit: () => writeAnswer([], callPatch),
+      commit: async () => {
+        await writeAnswer([], callPatch);
+      },
     };
   }
 
@@ -427,11 +434,12 @@ export async function runModelStep(
       );
       return {
         outcome: 'continue',
-        commit: () =>
-          writeAnswer(
+        commit: async () => {
+          await writeAnswer(
             [{ kind: 'notice', content: noticeContent(ending) }],
             callPatch,
-          ),
+          );
+        },
       };
     case 'complete':
       ctx.logger.info(

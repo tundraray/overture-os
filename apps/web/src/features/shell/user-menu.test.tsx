@@ -100,7 +100,7 @@ const JIRA: McpConnection = {
   mode: 'oauth',
   status: 'connected',
   expiresAt: null,
-  schedules: [],
+  tasks: [],
 };
 const LINEAR: McpConnection = {
   server: 'linear',
@@ -108,7 +108,7 @@ const LINEAR: McpConnection = {
   mode: 'oauth',
   status: 'ended',
   endedAt: '2026-12-22T14:32:00.000Z',
-  schedules: [],
+  tasks: [],
 };
 
 afterEach(() => {

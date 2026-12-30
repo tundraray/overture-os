@@ -67,9 +67,12 @@ export interface SentFromRow {
   readonly installationId: string | null;
 }
 
-/** The content of an entry without the computers the user's messages were written on and the calls went to. */
-const CONTENT_WITHOUT_COMPUTERS = sql`case
-    when ${inArray(messages.kind, USER_MESSAGE_KINDS)} then ${messages.content} || '{"installationId": null}'
+/**
+ * The content of an entry as a copy of the history holds it: without the computers the user's messages were written on
+ * and the calls went to, and without the task that sent a message.
+ */
+const COPIED_CONTENT = sql`case
+    when ${inArray(messages.kind, USER_MESSAGE_KINDS)} then ${messages.content} - 'trackerTaskId' || '{"installationId": null}'
     when ${messages.kind} = 'action_call' then ${messages.content} #- '{call,installationId}'
     when ${messages.kind} = 'model_answer' then jsonb_set(${messages.content}, '{toolCalls}', coalesce((
       select jsonb_agg(call.value - 'installationId' order by call.ordinality)
@@ -176,7 +179,7 @@ export class MessagesRepository {
 
   /**
    * Copies the entries `fromSeq` … `throughSeq` of one session into another — the same numbers, kinds, content, calls
-   * and times, only without the user's computers; returns how many were copied.
+   * and times, only without the user's computers and the marks of tasks; returns how many were copied.
    */
   async copy(
     fromId: string,
@@ -189,7 +192,7 @@ export class MessagesRepository {
         .select({
           ...getTableColumns(messages),
           conversationId: sql<string>`${toId}::uuid`.as('conversation_id'),
-          content: CONTENT_WITHOUT_COMPUTERS.as('content'),
+          content: COPIED_CONTENT.as('content'),
         })
         .from(messages)
         .where(
@@ -408,7 +411,7 @@ export class MessagesRepository {
       .limit(limit);
   }
 
-  /** The text of the last message the user wrote himself, not a schedule; `undefined` — none. */
+  /** The text of the last message the user wrote himself, not a task at its time; `undefined` — none. */
   async lastTypedText(taskId: string): Promise<string | undefined> {
     const [row] = await this.db.client
       .select({ text: sql<string>`${messageText(messages.content)}` })
@@ -417,7 +420,7 @@ export class MessagesRepository {
         and(
           eq(messages.conversationId, taskId),
           inArray(messages.kind, USER_MESSAGE_KINDS),
-          sql`${messages.content} ->> 'schedule' is null`,
+          sql`${messages.content} ->> 'trackerTaskId' is null`,
         ),
       )
       .orderBy(desc(messages.seq))

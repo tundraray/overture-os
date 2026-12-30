@@ -31,7 +31,6 @@ const writtenMessage = (plan: boolean): UserMessageEntry => ({
   content: {
     text: 'create a task',
     tools: plan ? [{ kind: 'plan' }] : [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -60,7 +59,6 @@ const DELIVERED: NewHistoryEntry = {
   content: {
     text: 'and another one',
     tools: [{ kind: 'plan' }],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

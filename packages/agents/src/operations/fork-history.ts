@@ -60,7 +60,7 @@ export async function readForkRefusal(
  * The last entry a fork inherits: a `throughSeq` on a
  * `task`, a `user_message` or a model answer without calls is that entry; an `edit.seq` on a `task` or a `user_message`
  * is the entry before it, 0 for the first message. `entry` is the source root's entry at the boundary's seq; `null`
- * when there is none or it is of another kind, or when an edit names a message a schedule sent: only the user's
+ * when there is none or it is of another kind, or when an edit names a message a task sent at its time: only the user's
  * own message can be edited (ForkRequest).
  */
 export function inheritedThrough(
@@ -70,7 +70,9 @@ export function inheritedThrough(
   if (entry === undefined) return null;
   const isMessage = entry.kind === 'task' || entry.kind === 'user_message';
   if (boundary.kind === 'edit') {
-    return isMessage && entry.content.schedule === null ? entry.seq - 1 : null;
+    return isMessage && entry.content.trackerTaskId === undefined
+      ? entry.seq - 1
+      : null;
   }
   const isAnswer =
     entry.kind === 'model_answer' && entry.content.toolCalls.length === 0;

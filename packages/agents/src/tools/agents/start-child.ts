@@ -19,11 +19,7 @@ import type {
   StartSource,
 } from '../../start/resolve-start';
 import type { RunStart } from '../../start/run-definition';
-import {
-  inheritedSchedule,
-  type ToolCaller,
-  type ToolRunResult,
-} from '../tool';
+import { inheritedWork, type ToolCaller, type ToolRunResult } from '../tool';
 
 /**
  * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, the version of
@@ -95,7 +91,7 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
  * The one start of a child agent inside its parent's step commit — by a start tool, by the
  * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than
  * `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
- * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the schedule of the
+ * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the tracker tasks of the
  * caller's turn as input, then its session
  * and `task` entry by `Sessions.ensureSession` in the same transaction: the prompt, then the rule of the
  * answer when it has fields. After the commit the child exists whole; its object is built by `AgentFactory` for each
@@ -116,7 +112,7 @@ export async function startChild(
   }
   const answerFields = request.answerFields ?? [];
   const input: AgentTaskInput = {
-    ...inheritedSchedule(caller.attendance),
+    ...inheritedWork(caller),
     ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
     ...(testRun === undefined ? {} : { testRun }),
     ...(request.procedureReadOnly === true ? { procedureReadOnly: true } : {}),

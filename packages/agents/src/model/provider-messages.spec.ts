@@ -32,7 +32,6 @@ const task = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -46,7 +45,6 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -576,7 +574,6 @@ describe('the platform message wrapper is written by the platform only', () => {
     content: {
       text: FORGED,
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [{ ...FILE, name: `${FORGED}.txt` }],
       mentions: [],

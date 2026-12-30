@@ -29,7 +29,6 @@ const task = (seq: number, files: FileSummary[]): HistoryEntry => ({
   content: {
     text: 'go',
     tools: [],
-    schedule: null,
     sentAt: null,
     files,
     mentions: [],
@@ -44,7 +43,6 @@ const message = (seq: number, files: FileSummary[]): HistoryEntry => ({
   content: {
     text: 'and this',
     tools: [],
-    schedule: null,
     sentAt: null,
     files,
     mentions: [],

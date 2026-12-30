@@ -14,7 +14,6 @@ import {
   TRACKER_RUNS_PAGE_SIZE,
   TrackerAccessSchema,
   TrackerRuleSchema,
-  type ToolChoice,
   type TrackerAccess,
   type TrackerNextRunResponse,
   type TrackerRunsPage,
@@ -50,6 +49,7 @@ import {
 } from '../common/opaque-cursor';
 
 import { nextTermAfter, timeProblem, type RuleInput } from './task-rule';
+import { chipOf } from './task-runs.service';
 import {
   answerStart,
   toRun,
@@ -72,23 +72,31 @@ const initialTitle = (instruction: string): string =>
     GENERATED_THREAD_TITLE_MAX_LENGTH,
   );
 
-/** The chip of the task's agent; none for the chat agent. */
-const chipOf = (agentId: string | null): ToolChoice[] =>
-  agentId === null ? [] : [{ kind: 'agent', id: agentId }];
+/** The time columns of a task without a time. */
+const NO_TIME = {
+  rule: null,
+  timeZone: null,
+  ruleSetAt: null,
+  endsOn: null,
+  nextRunAt: null,
+  paused: false,
+} satisfies TrackerTaskChange;
 
-const ruleInput = (
-  { rule, timeZone, endDate }: TrackerWhen,
-  ruleSetAt: Date,
-): RuleInput => ({ rule, timeZone, endDate, ruleSetAt });
+/** A change of the time of an activity and of what its runs may do; `when: null` — it runs no more. */
+export type ActivityTimeChange = Pick<
+  TrackerTaskPatchBody,
+  'paused' | 'access' | 'consent'
+> & { readonly when?: TrackerWhen | null };
 
 /** The rule as written, for comparing a stored one with a new one: jsonb does not keep the key order. */
 const ruleKey = (rule: unknown): string =>
   JSON.stringify(TrackerRuleSchema.parse(rule));
 
 /**
- * The tasks of a user. Another user's task, an activity and an id that is not a UUID answer as a missing task. The
- * state is computed at each read from the time of the task, its last run and the conversation of that run. Every
- * write of a task tells its owner's open screens in the same transaction.
+ * The tasks of a user, and the time and the runs of the activities the assistant leads for them. For the operations of
+ * a task another user's task, an activity and an id that is not a UUID answer as a missing one. The state is computed
+ * at each read from the time of the task, its last run and the conversation of that run. Every write of a task tells
+ * its owner's open screens in the same transaction.
  */
 @Injectable()
 export class TrackerService {
@@ -153,7 +161,7 @@ export class TrackerService {
   nextRun(when: TrackerWhen): TrackerNextRunResponse {
     const now = this.clock.now();
     return {
-      nextRunAt: this.firstRun(ruleInput(when, now), now).toISOString(),
+      nextRunAt: this.firstRun({ ...when, ruleSetAt: now }, now).toISOString(),
     };
   }
 
@@ -169,8 +177,7 @@ export class TrackerService {
       const { title, instruction, agentId, access, newChatPerRun } = patch;
       if (agentId !== undefined && agentId !== task.agentId)
         await this.checkAgent(ownerId, agentId);
-      if (access !== undefined && access !== task.access)
-        this.checkConsent(access, patch.consent);
+      await this.changeAccess(task, patch);
       await this.tasks.update(id, ownerId, {
         title,
         instruction,
@@ -184,8 +191,6 @@ export class TrackerService {
           ? { conversationId: null }
           : {}),
       });
-      if (access !== undefined && access !== task.access)
-        await this.auditAccess(ownerId, id, task.access, access);
       await this.announce(
         ownerId,
         title === undefined || title === task.title
@@ -194,6 +199,29 @@ export class TrackerService {
       );
     });
     return this.get(id, ownerId);
+  }
+
+  /**
+   * Sets, changes or removes the time of the user's activity, pauses or resumes its runs and changes what they may do.
+   * Its message goes to the conversation with the assistant, so it takes no conversation and no agent.
+   */
+  async updateActivityTime(
+    id: string,
+    ownerId: string,
+    change: ActivityTimeChange,
+  ): Promise<void> {
+    const { when, paused } = change;
+    await this.db.transaction(async () => {
+      const activity = await this.ownedActivity(id, ownerId);
+      await this.changeAccess(activity, change);
+      await this.tasks.change(id, {
+        access: change.access,
+        ...(when === null
+          ? NO_TIME
+          : this.timeChange(activity, { when, paused })),
+      });
+      await this.announce(ownerId);
+    });
   }
 
   /** Deletes the task with its runs; its conversations stay, and what is going on in them goes on. */
@@ -213,6 +241,24 @@ export class TrackerService {
     cursor?: string,
   ): Promise<TrackerRunsPage> {
     await this.owned(id, ownerId);
+    return this.pageOfRuns(id, ownerId, cursor);
+  }
+
+  /** A page of the runs of the user's activity, the latest first. */
+  async activityRuns(
+    id: string,
+    ownerId: string,
+    cursor?: string,
+  ): Promise<TrackerRunsPage> {
+    await this.ownedActivity(id, ownerId);
+    return this.pageOfRuns(id, ownerId, cursor);
+  }
+
+  private async pageOfRuns(
+    id: string,
+    ownerId: string,
+    cursor: string | undefined,
+  ): Promise<TrackerRunsPage> {
     const position =
       cursor === undefined
         ? undefined
@@ -281,7 +327,7 @@ export class TrackerService {
   ): Promise<TrackerTaskRow> {
     const { instruction, agentId, when, newChatPerRun, access } = body;
     const now = this.clock.now();
-    const nextRunAt = this.firstRun(ruleInput(when, now), now);
+    const nextRunAt = this.firstRun({ ...when, ruleSetAt: now }, now);
     this.checkConsent(access, body.consent);
     await this.checkAgent(ownerId, agentId);
     return this.db.transaction(async () => {
@@ -324,7 +370,7 @@ export class TrackerService {
       ruleKey(saved.rule) === ruleKey(when.rule) &&
       saved.timeZone === when.timeZone;
     const ruleSetAt = (ruleKept ? task.ruleSetAt : null) ?? now;
-    const input = ruleInput(when, ruleSetAt);
+    const input = { ...when, ruleSetAt };
     const timeKept = ruleKept && saved.endDate === when.endDate;
     const nextRunAt = timeKept
       ? task.paused
@@ -358,6 +404,16 @@ export class TrackerService {
   private checkConsent(access: TrackerAccess, consent?: boolean): void {
     if (access === TrackerAccessSchema.enum.full && consent !== true)
       throw httpError('TRACKER_CONSENT_REQUIRED');
+  }
+
+  /** Checks the consent to another level of access and records the change; without one does nothing. */
+  private async changeAccess(
+    { id, ownerId, access: before }: TrackerTaskRow,
+    { access, consent }: Pick<TrackerTaskPatchBody, 'access' | 'consent'>,
+  ): Promise<void> {
+    if (access === undefined || access === before) return;
+    this.checkConsent(access, consent);
+    await this.auditAccess(ownerId, id, before, access);
   }
 
   /** 404 `RECORD_NOT_FOUND` for an agent the owner's chat may not start. */
@@ -455,6 +511,16 @@ export class TrackerService {
       ? await this.tasks.findListed(id, ownerId)
       : undefined;
     if (row === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
+    return row;
+  }
+
+  /** The owner's activity; 404 `ACTIVITY_NOT_FOUND` otherwise. */
+  private async ownedActivity(
+    id: string,
+    ownerId: string,
+  ): Promise<TrackerTaskRow> {
+    const row = isUuid(id) ? await this.tasks.findWork(id, ownerId) : undefined;
+    if (row?.ledBy !== 'assistant') throw httpError('ACTIVITY_NOT_FOUND');
     return row;
   }
 

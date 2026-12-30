@@ -57,19 +57,19 @@ function noticeTexts(
   texts: ApiTexts['push'],
 ): { title: string; body: string } {
   switch (notice.kind) {
-    case 'schedule_refused': {
-      const { lead, reasons } = texts.scheduleRefused;
+    case 'task_refused': {
+      const { lead, reasons } = texts.taskRefused;
       return { title: notice.name, body: `${lead} ${reasons[notice.refusal]}` };
     }
     case 'mcp_connection': {
-      const { server, event, schedules, moreSchedules } = notice;
+      const { server, event, tasks, moreTasks } = notice;
       const { title, body } = texts.mcpConnection[event];
       return {
         title: title(server),
         body:
-          schedules.length === 0
+          tasks.length === 0
             ? body
-            : `${body}\n${texts.mcpConnection.schedules(schedules, moreSchedules)}`,
+            : `${body}\n${texts.mcpConnection.tasks(tasks, moreTasks)}`,
       };
     }
   }

@@ -17,7 +17,7 @@ export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 
 /** Max length of a chat message after trimming. */
 export const CHAT_MESSAGE_MAX_LENGTH = 20000;
-/** The text of a chat message: also the instruction of a task or a schedule, which is sent as one. */
+/** The text of a chat message: also the instruction of a task, which is sent as one. */
 export const ChatTextSchema = z
   .string()
   .trim()
@@ -69,8 +69,7 @@ export type ThreadForksResponse = z.infer<typeof ThreadForksResponseSchema>;
 export const OUTLINE_TEXT_MAX_CHARS = 200;
 
 /**
- * A row of the conversation outline: a user's message — the first entry, a later message, one a schedule or the tracker
- * sent — or an answer of the main agent. `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without
+ * A row of the conversation outline: a user's message — the first entry, a later message, one a task sent — or an answer of the main agent. `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without
  * text; `files` — the names of the user's attachments in order, empty on an agent row.
  */
 export const OutlineRowSchema = z.object({

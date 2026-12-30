@@ -16,9 +16,9 @@ import {
   McpServersRepository,
   MemoriesRepository,
   MessagesRepository,
-  SchedulesRepository,
   SettingsRepository,
   ToolResultsRepository,
+  TrackerTasksRepository,
   type Database,
 } from '@overture-os/db';
 import {
@@ -239,7 +239,7 @@ async function agentOver(access: AccessGate, session: Session) {
       } as unknown as IdentityUsersRepository,
       // The chat has no memory: its block reads neither.
       new MemoriesRepository(db),
-      new SchedulesRepository(db),
+      new TrackerTasksRepository(db),
       new ConversationTasksRepository(db),
       systemClock,
       { assistantNames: { en: 'Assistant', ru: 'Assistant' } },

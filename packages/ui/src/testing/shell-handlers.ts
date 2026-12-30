@@ -11,7 +11,6 @@ import type {
   ProjectListResponse,
   PromptHistoryResponse,
   RecordSummary,
-  ScheduleListResponse,
   SpendResponse,
   ThreadDocumentsView,
   ThreadFilesResponse,
@@ -46,9 +45,6 @@ export const shellHandlers = [
   ),
   http.get('/api/threads/:threadId/files', () =>
     HttpResponse.json({ files: [] } satisfies ThreadFilesResponse),
-  ),
-  http.get('/api/schedules', () =>
-    HttpResponse.json({ schedules: [] } satisfies ScheduleListResponse),
   ),
   http.get('/api/mentions', () =>
     HttpResponse.json({

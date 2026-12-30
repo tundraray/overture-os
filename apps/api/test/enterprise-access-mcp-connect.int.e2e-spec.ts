@@ -793,7 +793,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           mode: 'oauth',
           status: 'connected',
           expiresAt: null,
-          schedules: [],
+          tasks: [],
         },
       ]);
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual(

@@ -46,7 +46,7 @@ import {
 import { valueResult } from '../results/value-result';
 import { searchTools } from '../search-tools';
 import {
-  inheritedSchedule,
+  inheritedWork,
   refused,
   type AgentTool,
   type BackgroundExecution,
@@ -519,7 +519,7 @@ export class RunCodeTool {
         title: scriptName ?? request.description,
         script: scriptName,
         startedAt,
-        ...inheritedSchedule(caller.attendance),
+        ...inheritedWork(caller),
       },
     };
   }

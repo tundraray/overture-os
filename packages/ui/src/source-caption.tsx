@@ -4,7 +4,7 @@ import { ClockIcon } from 'lucide-react';
 import type { FC, ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { Language, ScheduleMark } from '@overture-os/contracts';
+import type { Language } from '@overture-os/contracts';
 
 import { agentDescription } from './builtin-name';
 import { cn } from './utils';
@@ -55,8 +55,8 @@ export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   </p>
 );
 
-/** "On the schedule “{name}”" with the clock; "· manual run" for a run the user started. */
-export const ScheduleCaption: FC<{ mark: ScheduleMark }> = ({ mark }) => {
+/** "By the task “{title}”" with the clock, above a message the task sent at its time. */
+export const TaskCaption: FC<{ title: string }> = ({ title }) => {
   const t = useTranslations('chat');
   return (
     <p
@@ -64,11 +64,7 @@ export const ScheduleCaption: FC<{ mark: ScheduleMark }> = ({ mark }) => {
       className="text-muted-foreground flex items-center gap-1 text-caption font-medium"
     >
       <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-      <span>
-        {t(mark.manual ? 'caption.scheduleManual' : 'caption.schedule', {
-          name: mark.name,
-        })}
-      </span>
+      <span>{t('caption.task', { title })}</span>
     </p>
   );
 };

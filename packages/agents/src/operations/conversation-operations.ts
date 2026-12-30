@@ -101,7 +101,7 @@ export class ConversationOperations {
 
   /**
    * The last `limit` user messages of a root the caller has already checked as the owner's — `task` and
-   * `user_message` entries, those a schedule or a task sent included — oldest first, as he sees them now.
+   * `user_message` entries, those a task sent included — oldest first, as he sees them now.
    */
   async lastMessages(
     { rootId, ownerId }: Pick<RootSession, 'rootId' | 'ownerId'>,

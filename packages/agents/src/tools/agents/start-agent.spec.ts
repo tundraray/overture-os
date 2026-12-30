@@ -161,10 +161,14 @@ describe('start_agent with the name of a CLI', () => {
   it.each<[string, Situation, string]>([
     ['from the web', {}, 'desktop_required'],
     [
-      'in a run of a schedule',
+      'in a run of a task at its time',
       {
         installationId: DESKTOP,
-        attendance: { kind: 'schedule', scheduleId: 's-1', access: 'full' },
+        attendance: {
+          kind: 'tracker_task',
+          trackerTaskId: 't-1',
+          access: 'full',
+        },
       },
       'desktop_required',
     ],

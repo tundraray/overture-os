@@ -13,8 +13,9 @@ import { trackerTaskEvents, trackerTasks } from '../schema';
 const ACTIVITY_COLUMNS = {
   id: trackerTasks.id,
   title: trackerTasks.title,
-  goal: trackerTasks.description,
+  goal: trackerTasks.instruction,
   status: sql<ActivityStatus>`${trackerTasks.status}`,
+  nextRunAt: trackerTasks.nextRunAt,
   updatedAt: trackerTasks.updatedAt,
 };
 
@@ -24,10 +25,12 @@ export type ActivityRow = {
   readonly title: string;
   readonly goal: string;
   readonly status: ActivityStatus;
+  /** Its next run; null while it is paused and when none is ahead. */
+  readonly nextRunAt: Date | null;
   readonly updatedAt: Date;
 };
 
-/** An activity with the text of its last entry, written at `updatedAt`, and the addresses all its entries link to. */
+/** An activity with the text of its last entry and the addresses all its entries link to. */
 export type ActivityListRow = ActivityRow & {
   readonly lastEntry: string;
   readonly links: readonly string[];
@@ -60,7 +63,7 @@ const OPEN = [in_progress, needs_decision];
 /**
  * Drizzle queries of the assistant's activities and their progress entries, which are rows of `tracker_tasks` and
  * `tracker_task_events` led by the assistant. Every read and write is under the activity's owner. A row is written with
- * an entry in one transaction, so its `updated_at` is the time of the last entry.
+ * an entry in one transaction; a run of the activity and its answer raise `updated_at` too.
  */
 export class AssistantActivitiesRepository {
   constructor(private readonly db: Db) {}
@@ -78,7 +81,7 @@ export class AssistantActivitiesRepository {
         ownerId: row.ownerId,
         ledBy: 'assistant',
         title: row.title,
-        description: row.goal,
+        instruction: row.goal,
         status: row.status,
       })
       .returning(ACTIVITY_COLUMNS);
@@ -99,7 +102,7 @@ export class AssistantActivitiesRepository {
       .update(trackerTasks)
       .set({
         title: change.title,
-        description: change.goal,
+        instruction: change.goal,
         status: change.status,
         updatedAt: sql`now()`,
       })

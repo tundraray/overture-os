@@ -9,7 +9,6 @@ import {
 import {
   AssistantActivitiesRepository,
   RuntimeTasksRepository,
-  SchedulesRepository,
   type ActivityListRow,
   type ActivityRow,
 } from '@overture-os/db';
@@ -18,7 +17,7 @@ import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 
 import { ActivityLinksService } from './activity-links.service';
-import { shownState, targetsOf, type LinkedWork } from './activity-state';
+import { shownStatus, targetsOf, type LinkedWork } from './activity-state';
 
 type Written<Action extends ActivityCall['action']> = Omit<
   Extract<ActivityCall, { action: Action }>,
@@ -34,7 +33,8 @@ function summaryOf(row: ActivityListRow, work: LinkedWork): ActivitySummary {
   return {
     id: row.id,
     title: row.title,
-    ...shownState(row, work),
+    status: shownStatus(row, work),
+    scheduledAt: row.nextRunAt?.toISOString() ?? null,
     lastEntry: { text: row.lastEntry, at: row.updatedAt.toISOString() },
   };
 }
@@ -49,7 +49,6 @@ export class ActivitiesService {
     private readonly activities: AssistantActivitiesRepository,
     private readonly links: ActivityLinksService,
     private readonly tasks: RuntimeTasksRepository,
-    private readonly schedules: SchedulesRepository,
   ) {}
 
   start(
@@ -129,13 +128,10 @@ export class ActivitiesService {
         ),
       ),
     ];
-    const [trees, unfinished, schedules] = await Promise.all([
+    const [trees, unfinished] = await Promise.all([
       this.tasks.listTrees(rootIds, ownerId),
       this.tasks.listUnfinished(rootIds, ownerId),
-      targets.some(({ kind }) => kind === 'schedule')
-        ? this.schedules.listActive(ownerId)
-        : [],
     ]);
-    return { trees, unfinished, schedules };
+    return { trees, unfinished };
   }
 }

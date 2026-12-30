@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ClockIcon, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { assistantApi } from '@overture-os/client';
@@ -130,8 +130,6 @@ function linkIcon(kind: ActivityLinkKind): LucideIcon {
   switch (kind) {
     case 'chat':
       return PANEL_TAB_ICON.beside;
-    case 'schedule':
-      return ClockIcon;
     default:
       return PANEL_TAB_ICON[kind];
   }

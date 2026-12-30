@@ -6,9 +6,6 @@ import {
   AgentMessageKindSchema,
   ASSISTANT_TASK_TYPE,
   parsePath,
-  schedulePath,
-  ScheduleStateSchema,
-  ScheduleTargetSchema,
   trackerTaskPath,
   TrackerTaskStatusSchema,
   type ActivityLink,
@@ -23,7 +20,6 @@ import {
   RuntimeInboxRepository,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
-  SchedulesRepository,
   TrackerTasksRepository,
   type ActivityEntryRow,
   type RootConversationRow,
@@ -58,25 +54,21 @@ const { user_message: userMessage, agent_message: agentMessage } =
   AgentMessageKindSchema.enum;
 
 /** Why nothing goes on in an item and nothing waits. */
-export type WorkRest =
-  'read' | 'stopped' | 'done' | 'failed' | 'cancelled' | 'paused' | 'completed';
+export type WorkRest = 'read' | 'stopped' | 'done' | 'failed' | 'cancelled';
 
 /** Where the answer of the work comes. */
 export type WorkDestination =
-  | { readonly kind: 'assistant' | 'none' | 'new_conversations' }
+  | { readonly kind: 'assistant' | 'none' }
   | { readonly kind: 'conversation'; readonly place: WorkPlace };
 
 export type SpendByShare = Readonly<Record<SpendShare, Spend>>;
 
-/** What an item cost; `shared` — a schedule that writes into a conversation spends as a part of it. */
-export type WorkSpend =
-  | { readonly kind: 'shared' }
-  | {
-      readonly kind: 'own';
-      readonly shares: SpendByShare;
-      /** The models of the item over the user's quota on them now. */
-      readonly overspent: readonly OverspentModel[];
-    };
+/** What an item cost. */
+export interface WorkSpend {
+  readonly shares: SpendByShare;
+  /** The models of the item over the user's quota on them now. */
+  readonly overspent: readonly OverspentModel[];
+}
 
 /** What an activity holds itself, beside the work it links to. */
 export interface ActivityProgress {
@@ -98,13 +90,11 @@ interface FoundItem {
   readonly rest: { readonly kind: WorkRest; readonly at: Date };
   readonly scope: WorkScope;
   readonly destination: WorkDestination;
-  /** The instruction of a schedule, the goal of an activity, or the session that holds the question. */
+  /** The goal of an activity, or the session that holds the question. */
   readonly question:
     | { readonly kind: 'text'; readonly text: string }
     | { readonly kind: 'assignment' | 'last_message'; readonly taskId: string }
     | null;
-  /** How the item spends: as its own work, wholly by a schedule's order, or inside a conversation shared with others. */
-  readonly spending: 'own' | 'schedule' | 'shared';
   /** `null` — the item is not an activity. */
   readonly activity: ActivityProgress | null;
 }
@@ -154,7 +144,6 @@ export class WorkDetailsService {
     private readonly messages: MessagesRepository,
     private readonly steps: ConversationTasksRepository,
     private readonly trackerTasks: TrackerTasksRepository,
-    private readonly schedules: SchedulesRepository,
     private readonly activities: AssistantActivitiesRepository,
     private readonly activityLinks: ActivityLinksService,
     private readonly calls: RuntimeModelCallsRepository,
@@ -165,12 +154,12 @@ export class WorkDetailsService {
   /** `null` — the link names no item of the user: it is of another kind, or the item is missing or another user's. */
   async read({
     ownerId,
-    scheduleId,
+    trackerTaskId,
     link: address,
   }: {
     readonly ownerId: string;
-    /** The schedule whose turn asks, for its time zone; `null` — the user's own turn. */
-    readonly scheduleId: string | null;
+    /** The tracker task whose run at its time asks, for its time zone; `null` — the user's own turn. */
+    readonly trackerTaskId: string | null;
     readonly link: string;
   }): Promise<WorkReading | null> {
     const link = parsePath(address);
@@ -189,11 +178,11 @@ export class WorkDetailsService {
     ];
     const [timeZone, question, details, unread, spend, assistantSpend] =
       await Promise.all([
-        this.overviews.timeZone(ownerId, scheduleId),
+        this.overviews.timeZone(ownerId, trackerTaskId),
         this.questionOf(found.question),
         this.inside(scope, roots),
         this.unreadIn(scope, roots),
-        this.spendOf(ownerId, found),
+        this.spendOf(ownerId, scope),
         assistantId === undefined ? null : this.ownSpend(assistantId),
       ]);
     return {
@@ -229,8 +218,6 @@ export class WorkDetailsService {
         return this.findAgent(link, ownerId, roots);
       case 'task':
         return this.findTask(link.id, ownerId, roots);
-      case 'schedule':
-        return this.findSchedule(link.id, ownerId, roots);
       case 'activity':
         return this.findActivity(link, ownerId, roots);
       case 'document':
@@ -272,7 +259,6 @@ export class WorkDetailsService {
       scope,
       destination: { kind: 'assistant' },
       question: { kind: 'assignment', taskId: run.taskId },
-      spending: 'own',
       activity: null,
     };
   }
@@ -313,49 +299,6 @@ export class WorkDetailsService {
         latest === undefined
           ? null
           : { kind: 'last_message', taskId: latest.rootId },
-      spending: 'own',
-      activity: null,
-    };
-  }
-
-  private async findSchedule(
-    id: string,
-    ownerId: string,
-    roots: Roots,
-  ): Promise<FoundItem | null> {
-    const schedule = (await this.schedules.findOwned(id, ownerId))?.schedule;
-    if (schedule === undefined) return null;
-    const isShared =
-      schedule.target === ScheduleTargetSchema.enum.this_conversation;
-    const started = new Set(
-      isShared ? [] : await this.schedules.runConversations(id),
-    );
-    const target = roots.find(
-      ({ rootId }) => rootId === schedule.conversationId,
-    );
-    return {
-      link: { kind: 'schedule', id },
-      kind: 'schedule',
-      place: { name: schedule.name, path: schedulePath(id) },
-      rest: {
-        kind:
-          schedule.state === ScheduleStateSchema.enum.paused
-            ? 'paused'
-            : 'completed',
-        at: schedule.updatedAt,
-      },
-      scope: await this.conversationsScope(
-        roots.filter(
-          ({ rootId, type }) =>
-            started.has(rootId) && type !== ASSISTANT_TASK_TYPE,
-        ),
-        ownerId,
-      ),
-      destination: isShared
-        ? sharedDestination(target)
-        : { kind: 'new_conversations' },
-      question: { kind: 'text', text: schedule.instruction },
-      spending: isShared ? 'shared' : 'schedule',
       activity: null,
     };
   }
@@ -390,7 +333,6 @@ export class WorkDetailsService {
       scope: unitedScope(linked.flatMap((item) => item?.scope ?? [])),
       destination: { kind: 'assistant' },
       question: { kind: 'text', text: row.goal },
-      spending: 'own',
       activity: {
         status: row.status,
         entries: entries.map(({ text, status, createdAt, links }) => ({
@@ -490,20 +432,14 @@ export class WorkDetailsService {
       .map((task) => placeOf(task, roots));
   }
 
-  private async spendOf(
-    ownerId: string,
-    { scope, spending }: FoundItem,
-  ): Promise<WorkSpend> {
-    if (spending === 'shared') return { kind: 'shared' };
+  private async spendOf(ownerId: string, scope: WorkScope): Promise<WorkSpend> {
     const earlierIds = new Set(scope.earlier.map(({ taskId }) => taskId));
     const taskIds = [...scope.tasks.map(({ taskId }) => taskId), ...earlierIds];
     const calls = await this.calls.sumByPurpose(taskIds);
     return {
-      kind: 'own',
       shares: spendShares(calls, {
         leadIds: new Set(scope.leads.map(({ taskId }) => taskId)),
         earlierIds,
-        startedBySchedule: spending === 'schedule',
       }),
       overspent: await this.access.overspent(ownerId, [
         ...new Set(calls.map(({ model }) => model)),
@@ -516,7 +452,6 @@ export class WorkDetailsService {
     return spendShares(await this.calls.sumByPurpose([rootId]), {
       leadIds: new Set([rootId]),
       earlierIds: new Set(),
-      startedBySchedule: false,
     });
   }
 }
@@ -540,17 +475,6 @@ function chatItem(
     scope: conversationScope(tree),
     destination: { kind: 'conversation', place },
     question: { kind: 'last_message', taskId: rootId },
-    spending: 'own',
     activity: null,
   };
-}
-
-/** The conversation a schedule writes into; `undefined` — the user cannot open it. */
-function sharedDestination(
-  root: RootConversationRow | undefined,
-): WorkDestination {
-  if (root === undefined) return { kind: 'none' };
-  return root.type === ASSISTANT_TASK_TYPE
-    ? { kind: 'assistant' }
-    : { kind: 'conversation', place: conversationPlace(root) };
 }

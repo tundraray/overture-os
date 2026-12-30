@@ -6,8 +6,6 @@ import {
   MentionOptionsResponseSchema,
   NOTEPAD_CREATE_TOOL,
   PromptHistoryResponseSchema,
-  ScheduleRunViewSchema,
-  ScheduleViewSchema,
   SendMessageResponseSchema,
   ThreadDocumentsViewSchema,
   ThreadFilesResponseSchema,
@@ -16,9 +14,10 @@ import {
   type ConversationView,
   type HistoryEntry,
   type MentionRef,
-  type ScheduleBody,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
+import { ConversationsService } from '../src/chat/threads/conversations.service';
 
 import {
   allowRole,
@@ -183,7 +182,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   let harness: TestApp;
   let admin: Session;
   let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations, tasks and schedules by cascade. */
+  /** Every user the file made: deleted in `afterAll`, their conversations and tasks by cascade. */
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
@@ -517,7 +516,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   );
 
   it(
-    'the history lists each own sent text once, starred first, by pages; schedule messages stay out',
+    'the history lists each own sent text once, starred first, by pages; a message a task sent at its time stays out',
     async () => {
       const a = await user();
       const b = await user();
@@ -526,7 +525,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       replies.on('[cc3]', { text: 'CC3 ok.' });
       const weekly = '[cc3] send the weekly report';
       const queue = '[cc3] check the queue';
-      const scheduled = '[cc3] scheduled instruction';
+      const instruction = '[cc3] instruction of a task';
 
       // The oldest: twenty texts of their own conversation
       const fillers = Array.from(
@@ -537,7 +536,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       for (const filler of fillers) await api.send(fillerThread, filler);
       await untilIdle(api, fillerThread, fillers.length);
 
-      // The same text in two conversations, another user's too; a schedule's message
+      // The same text in two conversations, another user's too; a message of a task at its time
       const { id: first } = await api.createThread();
       await api.send(first, queue);
       await untilIdle(api, first, 1);
@@ -549,28 +548,18 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const { id: bThread } = await apiB.createThread();
       await apiB.send(bThread, weekly);
       await untilIdle(apiB, bThread, 1);
-      const schedule = await expectBody(
-        api.raw('post', '/schedules', {
-          instruction: scheduled,
-          agentId: null,
-          rule: { kind: 'once', date: '2099-01-01', time: '09:00' },
-          timeZone: 'UTC',
-          target: 'this_conversation',
-          conversationId: second,
-          language: 'en',
-          access: 'read',
-        } satisfies ScheduleBody),
-        201,
-        ScheduleViewSchema,
-      );
-      await expectBody(
-        api.raw('post', `/schedules/${schedule.id}/run`),
-        200,
-        ScheduleRunViewSchema,
-      );
+      const trackerTaskId = randomUUID();
+      await harness.app
+        .get(ConversationsService)
+        .sendWithoutKey(
+          second,
+          a.id,
+          { text: instruction, tools: [], installationId: null },
+          { trackerTaskId },
+        );
       const secondView = await untilIdle(api, second, 2);
-      expect(entryWith(secondView, scheduled).content).toMatchObject({
-        schedule: expect.objectContaining({ scheduleId: schedule.id }),
+      expect(entryWith(secondView, instruction).content).toMatchObject({
+        trackerTaskId,
         files: [],
         mentions: [],
       });

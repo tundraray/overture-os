@@ -2,18 +2,17 @@ import type { SendRefusal } from '@overture-os/contracts';
 
 import { noticesRefusal } from './refusal-notice';
 
-// A schedule refused again for the same reason must not notify every term, and a new reason must not stay silent.
+// A task refused again for the same reason must not notify every term, and a new reason must not stay silent.
 describe('noticesRefusal', () => {
   it.each<{
     name: string;
     refusal: SendRefusal;
-    manual?: boolean;
     previous: { refusal: SendRefusal | null } | undefined;
     ownerActive?: boolean;
     expected: boolean;
   }>([
     {
-      name: 'the first trigger is refused',
+      name: 'the first run is refused',
       refusal: 'agent_unavailable',
       previous: undefined,
       expected: true,
@@ -31,17 +30,10 @@ describe('noticesRefusal', () => {
       expected: true,
     },
     {
-      name: 'after a trigger without a reason, sent or with its conversation gone',
+      name: 'after a sent run',
       refusal: 'agent_unavailable',
       previous: { refusal: null },
       expected: true,
-    },
-    {
-      name: 'a manual trigger',
-      refusal: 'agent_unavailable',
-      manual: true,
-      previous: undefined,
-      expected: false,
     },
     {
       name: 'the owner is disabled',
@@ -52,10 +44,8 @@ describe('noticesRefusal', () => {
     },
   ])(
     '$name → $expected',
-    ({ refusal, manual = false, previous, ownerActive = true, expected }) => {
-      expect(noticesRefusal({ refusal, manual, previous, ownerActive })).toBe(
-        expected,
-      );
+    ({ refusal, previous, ownerActive = true, expected }) => {
+      expect(noticesRefusal({ refusal, previous, ownerActive })).toBe(expected);
     },
   );
 });

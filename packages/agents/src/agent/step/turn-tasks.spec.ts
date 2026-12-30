@@ -1,22 +1,19 @@
-import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
-
 import type { NewHistoryEntry } from '../../session/history';
 
-import { attendanceOf } from './offered-tools';
+import { turnWorkOf } from './offered-tools';
 
 const ROOT = 'root-1';
 const SUBAGENT = 'agent-2';
 const SCRIPT = 'script-3';
 const AT = new Date('2026-12-30T01:00:00.000Z');
 
-/** A message of the root: of a schedule, or typed by the user (`null`). */
-const message = (scheduleId: string | null): NewHistoryEntry => ({
+/** A message of the root: of a task at its time, or typed by the user (`null`). */
+const message = (trackerTaskId: string | null): NewHistoryEntry => ({
   kind: 'user_message',
   content: {
     text: 'go',
     tools: [],
-    schedule:
-      scheduleId === null ? null : { scheduleId, name: 'Night', manual: false },
+    ...(trackerTaskId === null ? {} : { trackerTaskId }),
     sentAt: null,
     files: [],
     mentions: [],
@@ -60,59 +57,57 @@ interface Case {
   readonly history?: readonly NewHistoryEntry[];
   readonly delivered?: readonly NewHistoryEntry[];
   readonly taskId?: string;
-  /** The schedule in the input of the subagent or the script. */
+  /** The tracker task in the input of the subagent or the script. */
   readonly startedBy?: string;
   readonly expected: object;
 }
 
 const USER = { kind: 'user' };
-const NIGHT = { kind: 'schedule', scheduleId: 'night', access: 'full' };
+const NIGHT = {
+  kind: 'tracker_task',
+  trackerTaskId: 'night',
+  access: 'full',
+};
 
-/** The attendance of a step over a history the database would hold; every schedule has full access. */
-function attendance(given: Case) {
+/** The attendance of a step over a history the database would hold; every task has full access. */
+async function attendance(given: Case) {
   const { history = [], delivered = [], taskId = ROOT, startedBy } = given;
   const entries = history.map((entry, index) => ({
     ...entry,
     seq: index + 1,
     createdAt: AT,
   }));
-  const input = startedBy === undefined ? {} : { scheduleId: startedBy };
+  const input = startedBy === undefined ? {} : { trackerTaskId: startedBy };
   const agent = {
-    caller: { attendance: { kind: 'user' }, ownerId: 'user-1' },
+    caller: {
+      attendance: { kind: 'user' },
+      trackerTaskIds: [],
+      ownerId: 'user-1',
+    },
     input: taskId === ROOT ? {} : input,
-    promptBlocks: { scheduleAccess: async () => 'full' },
+    promptBlocks: { taskAccess: async () => 'full' },
     history: {
       cardsPageBefore: async (_id: string, before = Infinity, limit: number) =>
         entries.filter(({ seq }) => seq < before).slice(-limit),
     },
     tasks: {
-      get: async (id: string) => ({
-        taskId: id,
-        ...(id === SCRIPT
-          ? {
-              type: CODE_RUN_TASK_TYPE,
-              input: {
-                callId: 'c0',
-                title: 'Count errors',
-                script: null,
-                startedAt: AT.toISOString(),
-                ...input,
-              },
-            }
-          : { type: 'agent', input }),
-      }),
+      listTree: async () => [
+        { taskId: SUBAGENT, input },
+        { taskId: SCRIPT, input },
+      ],
     },
-  } as unknown as Parameters<typeof attendanceOf>[0];
-  return attendanceOf(
+  } as unknown as Parameters<typeof turnWorkOf>[0];
+  const work = await turnWorkOf(
     agent,
     { taskId, rootId: ROOT, ownerId: 'user-1' },
     delivered,
   );
+  return work.attendance;
 }
 
-// Red if a changing call of the user's own work goes without his card under a schedule's permission, or if a schedule's
+// Red if a changing call of the user's own work goes without his card under a task's permission, or if a task's
 // night run stops on a card nobody sees.
-describe("a schedule's permission", () => {
+describe("a task's permission", () => {
   it.each<Case>([
     {
       name: 'holds in the turn its message starts',
@@ -142,17 +137,17 @@ describe("a schedule's permission", () => {
       expected: USER,
     },
     {
-      name: "is not inherited by a fork made in the middle of the schedule's turn",
+      name: "is not inherited by a fork made in the middle of the task's turn",
       history: [message('night'), answer(1), result, forked],
       delivered: [message(null)],
       expected: USER,
     },
     {
-      name: 'only reads when schedules mix in one turn',
+      name: 'only reads when tasks mix in one turn',
       history: [message('night'), answer(1), message('hourly')],
       expected: {
-        kind: 'schedule',
-        scheduleId: 'night',
+        kind: 'tracker_task',
+        trackerTaskId: 'night',
         access: 'read',
         mixed: true,
       },
@@ -195,7 +190,7 @@ describe("a schedule's permission", () => {
       expected: NIGHT,
     },
     {
-      name: "is not in the turn the user's message starts while the agent only waits on a card of the schedule's turn",
+      name: "is not in the turn the user's message starts while the agent only waits on a card of the task's turn",
       history: [message('night'), answer(1), openCard],
       delivered: [message(null)],
       expected: USER,

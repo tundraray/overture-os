@@ -13,7 +13,6 @@ const sentAtTen = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: AT.toISOString(),
     files: [],
     mentions: [],

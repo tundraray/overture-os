@@ -82,7 +82,7 @@ export interface ActionCheckFacts {
   readonly args: unknown;
   /**
    * Who calls. The model's call has a rule of its own: whether its steps wait for approval. A CLI plans by its own rules.
-   * `readOnlyRun` — a schedule that may only read started the turn; it does not bind the user, who presses a button
+   * `readOnlyRun` — a task that may only read started the turn; it does not bind the user, who presses a button
    * himself.
    */
   readonly source:
