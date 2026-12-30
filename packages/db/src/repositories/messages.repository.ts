@@ -3,6 +3,7 @@ import {
   OUTLINE_TEXT_MAX_CHARS,
   RUN_CODE_TOOL,
   SCRIPT_TOOL_PREFIX,
+  type ToolOutcome,
   ToolOutcomeSchema,
   type ToolSource,
 } from '@overture-os/contracts';
@@ -130,22 +131,28 @@ const ENTRY_COLUMNS = {
 
 const isResult = eq(messages.kind, 'tool_result');
 
+/** The result of a call of the built-in tool with one of these outcomes. */
+const isBuiltinResult = (tool: string, ...outcomes: ToolOutcome[]) =>
+  and(
+    isResult,
+    sql`${messages.content} ->> 'tool' = ${tool}`,
+    sql`${messages.content} ->> 'server' is null`,
+    inArray(sql`${messages.content} ->> 'outcome'`, outcomes),
+  );
+
 /**
  * The result of a single call of the tool that ran: a built-in tool with `description` (not a list) that
  * ended with the subagent's answer or its failure — a refusal and an interrupt before it was sent ran nothing.
  */
-function isSingleTaskResult(tool: string) {
-  return and(
-    isResult,
-    sql`${messages.content} ->> 'tool' = ${tool}`,
-    sql`${messages.content} ->> 'server' is null`,
-    sql`${messages.content} -> 'args' -> 'description' is not null`,
-    inArray(sql`${messages.content} ->> 'outcome'`, [
+const isSingleTaskResult = (tool: string) =>
+  and(
+    isBuiltinResult(
+      tool,
       ToolOutcomeSchema.enum.success,
       ToolOutcomeSchema.enum.tool_error,
-    ]),
+    ),
+    sql`${messages.content} -> 'args' -> 'description' is not null`,
   );
-}
 
 /**
  * Drizzle queries of `messages`: an append-only history whose `seq` grows within the session (Invariant 5). Tool calls
@@ -552,7 +559,7 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          inArray(messages.kind, ['task', 'user_message']),
+          inArray(messages.kind, USER_MESSAGE_KINDS),
         ),
       );
     const card = alias(messages, 'card');
@@ -572,10 +579,7 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          isResult,
-          sql`${messages.content} ->> 'tool' = ${tool}`,
-          sql`${messages.content} ->> 'server' is null`,
-          sql`${messages.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
+          isBuiltinResult(tool, ToolOutcomeSchema.enum.success),
           sql`coalesce((${cardSeq}), ${messages.seq}) > (${lastMessageSeq})`,
         ),
       )
@@ -591,10 +595,7 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          eq(messages.kind, 'tool_result'),
-          sql`${messages.content} ->> 'tool' = ${tool}`,
-          sql`${messages.content} ->> 'server' is null`,
-          sql`${messages.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
+          isBuiltinResult(tool, ToolOutcomeSchema.enum.success),
         ),
       )
       .orderBy(desc(messages.seq))

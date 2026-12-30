@@ -29,7 +29,7 @@ import {
 import { z } from 'zod';
 import { AuditLog, PASSWORD_SET } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
-import { decodeCursor, encodeCursor } from '../../common/opaque-cursor';
+import { decodeCursor, pageOf } from '../../common/opaque-cursor';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import {
   checkNewPassword,
@@ -65,11 +65,7 @@ function toAdminUserSummary(
 /** Opaque list cursor: base64url of `{ n: name, i: id }` of the last user of the page. */
 const UserCursorSchema = z.strictObject({ n: z.string(), i: z.uuid() });
 
-function encodeUserCursor(user: UserListPosition): string {
-  return encodeCursor({ n: user.name, i: user.id });
-}
-
-/** A cursor of `encodeUserCursor`; anything else is 400 VALIDATION_FAILED with `invalid_cursor`. */
+/** The position in a cursor of the list; anything else is 400 VALIDATION_FAILED with `invalid_cursor`. */
 function decodeUserCursor(cursor: string): UserListPosition {
   const { n, i } = decodeCursor(cursor, UserCursorSchema, () =>
     httpError('VALIDATION_FAILED', IdentityValidationReason.INVALID_CURSOR),
@@ -142,15 +138,12 @@ export class UsersService {
       status,
       limit: ADMIN_USER_PAGE_SIZE + 1,
     });
-    const page = rows.slice(0, ADMIN_USER_PAGE_SIZE);
-    const last = page.at(-1);
-    return {
-      page,
-      nextCursor:
-        rows.length > ADMIN_USER_PAGE_SIZE && last !== undefined
-          ? encodeUserCursor(last)
-          : null,
-    };
+    return pageOf(
+      rows,
+      ADMIN_USER_PAGE_SIZE,
+      ({ name, id }) =>
+        ({ n: name, i: id }) satisfies z.infer<typeof UserCursorSchema>,
+    );
   }
 
   /** The user with where his admin right comes from. 404 USER_NOT_FOUND. */

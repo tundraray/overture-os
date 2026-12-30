@@ -44,6 +44,7 @@ import {
   DelayedMessagesRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
+  TrainingsRepository,
 } from '@overture-os/db';
 import {
   Inbox,
@@ -102,6 +103,7 @@ export class AgentControlService {
     private readonly taskRows: RuntimeTasksRepository,
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    private readonly trainings: TrainingsRepository,
     private readonly cliAccess: CliAccessService,
     @Inject(ConversationFiles)
     private readonly files: Pick<ConversationFiles, 'ownSummaries'>,
@@ -326,7 +328,7 @@ export class AgentControlService {
     const task = await asAgent(this.seenTask(agentId, ownerId));
     if (
       task.parentId === null &&
-      (await this.training.ofConversation(agentId)) === undefined
+      (await this.trainings.find(agentId)) === undefined
     )
       throw agentNotFound();
     return { stopped: await this.control.stop({ agentId, ownerId }) };

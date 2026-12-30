@@ -142,6 +142,7 @@ export {
 export { StartOperations } from './operations/start-operations';
 export {
   CONVERSATION_CHANGE_CHANNEL,
+  signalChange,
   signalConversation,
 } from './session/conversation-signal';
 export {

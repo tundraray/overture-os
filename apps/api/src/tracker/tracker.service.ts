@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
-import { AgentsError, signalConversation } from '@overture-os/agents';
+import { AgentsError, signalChange } from '@overture-os/agents';
 import {
   type ConversationState,
   type TrackerCommentBody,
@@ -73,7 +73,7 @@ export class TrackerService {
     private readonly tasks: TrackerTasksRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
     @Inject(AgentsRepository) private readonly agents: AgentsRepository,
@@ -392,16 +392,13 @@ export class TrackerService {
     return row;
   }
 
-  /** `change` `summary` of each conversation to its owner, sent when the open transaction commits (KD-1). */
+  /** `change` `summary` of each conversation to its owner, sent when the open transaction commits. */
   private async signalSummary(
     ownerId: string,
     conversationIds: readonly string[],
   ): Promise<void> {
     for (const threadId of conversationIds)
-      await signalConversation(this.signals, {
-        ownerId,
-        event: { type: 'change', data: { threadId, kind: 'summary' } },
-      });
+      await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
   }
 
   /** The state of each live conversation, from one read of the facts (KD-6). */

@@ -39,7 +39,7 @@ import { AgentsError } from '../errors';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { connectMismatch } from '../tools/connect-server';
 import { hasOpenDelegation } from '../session/call-state';
-import { signalConversation } from '../session/conversation-signal';
+import { signalChange } from '../session/conversation-signal';
 import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
 
@@ -166,7 +166,7 @@ export class ControlOperations {
       'grantTool'
     >,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
   ) {
@@ -504,12 +504,10 @@ export class ControlOperations {
           await this.audit(
             conversationGrantEntry('granted', { ownerId, rootId, pair }),
           );
-          await signalConversation(this.signals, {
+          await signalChange(this.signals, {
             ownerId,
-            event: {
-              type: 'change',
-              data: { threadId: rootId, kind: 'summary' },
-            },
+            threadId: rootId,
+            kind: 'summary',
           });
         }
         return { outcome: 'resolved', allowed: { ...allowed, changed } };

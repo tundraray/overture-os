@@ -7,7 +7,7 @@ import type {
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../../common/opaque-cursor';
 import { isUuid } from '../../common/is-uuid';
 import { httpError } from '../../common/api-error';
@@ -81,16 +81,12 @@ export function attentionPage(
     cursor === undefined
       ? sorted
       : sorted.filter(({ position }) => compare(position, cursor) > 0);
-  const page = rest.slice(0, size);
-  const last = page.at(-1);
+  const { page, nextCursor } = pageOf(rest, size, ({ position }) => position);
   const count = (state: AttentionState) =>
     sorted.filter(({ item }) => item.state === state).length;
   return {
     threads: page.map(({ item }) => item),
-    nextCursor:
-      rest.length > size && last !== undefined
-        ? encodeCursor(last.position)
-        : null,
+    nextCursor,
     counts: {
       waitingForYou: count('waiting_for_you'),
       newAnswer: count('new_answer'),

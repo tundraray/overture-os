@@ -22,7 +22,7 @@ import {
 } from '@overture-os/db';
 import { z } from 'zod';
 import { apiError } from '../common/api-error';
-import { decodeCursor, encodeCursor } from '../common/opaque-cursor';
+import { decodeCursor, pageOf } from '../common/opaque-cursor';
 
 const ActionCursorSchema = z.strictObject({
   sentMicros: z.number().int().nonnegative(),
@@ -89,18 +89,22 @@ export class ActionsService {
       after,
       ADMIN_ACTION_PAGE_SIZE + 1,
     );
-    const shown = rows.slice(0, ADMIN_ACTION_PAGE_SIZE);
+    const { page, nextCursor } = pageOf(
+      rows,
+      ADMIN_ACTION_PAGE_SIZE,
+      ({ sentMicros, conversationId, seq }) =>
+        ({ sentMicros, conversationId, seq }) satisfies SentChangePosition,
+    );
     const calls = await this.codeCalls.externalOfRuns(
-      shown
+      page
         .filter(({ tool, server }) => isCodeRunCall(tool, server))
         .map(({ conversationId, callId }) => ({
           taskId: conversationId,
           callId,
         })),
     );
-    const last = shown.at(-1);
     return {
-      actions: shown.map((row) =>
+      actions: page.map((row) =>
         toAdminAction(
           row,
           calls.filter(
@@ -109,14 +113,7 @@ export class ActionsService {
           ),
         ),
       ),
-      nextCursor:
-        last === undefined || rows.length === shown.length
-          ? null
-          : encodeCursor({
-              sentMicros: last.sentMicros,
-              conversationId: last.conversationId,
-              seq: last.seq,
-            } satisfies SentChangePosition),
+      nextCursor,
     };
   }
 }

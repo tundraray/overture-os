@@ -27,7 +27,6 @@ import {
   Db,
   IdentityUsersRepository,
   type OwnedScheduleRow,
-  type ScheduleChange,
   type ScheduleRow,
   type ScheduleRunListRow,
   SchedulesRepository,
@@ -39,7 +38,7 @@ import { isUuid } from '../common/is-uuid';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../common/opaque-cursor';
 import { LibraryService } from '../library/library.service';
 import { nextTermAfter, ruleProblem } from './schedule-rule';
@@ -84,11 +83,7 @@ const RunCursorSchema = z.strictObject({
   i: z.string().refine(isUuid),
 });
 
-function encodeRunCursor(row: ScheduleRunListRow): string {
-  return encodeCursor({ d: row.run.dueAt.getTime(), i: row.run.id });
-}
-
-/** Parses a cursor of `encodeRunCursor`; anything else → 400 `INVALID_CURSOR`. */
+/** Parses a cursor of the history; anything else → 400 `INVALID_CURSOR`. */
 function decodeRunCursor(cursor: string): { dueAt: Date; id: string } {
   const { d, i } = decodeCursor(cursor, RunCursorSchema, () =>
     httpError('INVALID_CURSOR'),
@@ -289,7 +284,10 @@ export class SchedulesService {
   async pause(id: string, ownerId: string): Promise<ScheduleView> {
     const { schedule } = await this.owned(id, ownerId);
     if (schedule.state === 'active')
-      await this.change(id, ownerId, { state: 'paused', nextRunAt: null });
+      await this.schedules.update(id, ownerId, {
+        state: 'paused',
+        nextRunAt: null,
+      });
     return this.get(id, ownerId);
   }
 
@@ -303,7 +301,7 @@ export class SchedulesService {
     if (!resumable(schedule)) throw httpError('SCHEDULE_NOT_RUNNABLE');
     if (schedule.state === 'paused') {
       const next = nextTermAfter(ruleInput(schedule), this.clock.now());
-      await this.change(
+      await this.schedules.update(
         id,
         ownerId,
         next === null
@@ -333,15 +331,15 @@ export class SchedulesService {
       SCHEDULE_RUNS_PAGE_SIZE + 1,
       after,
     );
-    const page = rows.slice(0, SCHEDULE_RUNS_PAGE_SIZE);
-    const last = page.at(-1);
-    return {
-      runs: page.map(toRunView),
-      nextCursor:
-        rows.length > SCHEDULE_RUNS_PAGE_SIZE && last
-          ? encodeRunCursor(last)
-          : null,
-    };
+    const { page, nextCursor } = pageOf(
+      rows,
+      SCHEDULE_RUNS_PAGE_SIZE,
+      ({ run }) =>
+        ({ d: run.dueAt.getTime(), i: run.id }) satisfies z.infer<
+          typeof RunCursorSchema
+        >,
+    );
+    return { runs: page.map(toRunView), nextCursor };
   }
 
   /** «Run now» (FR-11, DC-4): the trigger service's manual trigger of the owner's schedule. */
@@ -374,14 +372,6 @@ export class SchedulesService {
       : undefined;
     if (row === undefined) throw httpError('SCHEDULE_NOT_FOUND');
     return row;
-  }
-
-  private async change(
-    id: string,
-    ownerId: string,
-    change: ScheduleChange,
-  ): Promise<void> {
-    await this.db.transaction(() => this.schedules.update(id, ownerId, change));
   }
 
   /**

@@ -11,7 +11,7 @@ import {
   inRootLaunchSet,
   descriptionOf,
   type RootSession,
-  signalConversation,
+  signalChange,
   toRootSession,
   ShownMessages,
   ViewOperations,
@@ -71,6 +71,7 @@ import {
   DelayedMessagesRepository,
   IdentityUsersRepository,
   MessagesRepository,
+  NOW_MS,
   ProjectsRepository,
   type RootPosition,
   RuntimeModelCallsRepository,
@@ -78,6 +79,7 @@ import {
   SendKeysRepository,
   TrackerTasksRepository,
   type TrainingRow,
+  TrainingsRepository,
 } from '@overture-os/db';
 import {
   Inbox,
@@ -89,6 +91,7 @@ import {
 import { AccessService } from '../../access/access.service';
 import { AuditLog } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
+import { pageOf } from '../../common/opaque-cursor';
 import { LibraryService } from '../../library/library.service';
 import {
   chatStatus,
@@ -111,7 +114,7 @@ import {
   toWindowFields,
   nextTurnOf,
 } from './conversation-view';
-import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
+import { decodeThreadCursor, threadPosition } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { fileNamesTitle } from './title-rules';
@@ -186,22 +189,6 @@ function pageRequest(cursor: string | undefined): {
   return { limit, after: { at: new Date(position.u), rootId: position.i } };
 }
 
-/** The page of roots read by {@link pageRequest} and the cursor of the next one over the time the page is ordered by. */
-function pageOf(
-  roots: readonly RootSession[],
-  timeOf: (root: RootSession) => Date,
-): { page: RootSession[]; nextCursor: string | null } {
-  const page = roots.slice(0, THREAD_PAGE_SIZE);
-  const last = page.at(-1);
-  return {
-    page,
-    nextCursor:
-      roots.length > THREAD_PAGE_SIZE && last
-        ? encodeRowCursor(timeOf(last), last.rootId)
-        : null,
-  };
-}
-
 /** The archive time of a root of the archive page: the page reads only archived roots. */
 function archivedAtOf(root: RootSession): Date {
   if (root.archivedAt === null)
@@ -259,7 +246,7 @@ export class ConversationsService {
     /** The conversation's delayed messages for its view (composer-context KD-6). */
     @Inject(DelayedMessagesRepository)
     private readonly delayedRows: DelayedMessagesRepository,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
     /** Whether the root answered since its last compaction (context-compaction KD-10). */
@@ -270,6 +257,7 @@ export class ConversationsService {
     private readonly modelCalls: RuntimeModelCallsRepository,
     /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    private readonly trainings: TrainingsRepository,
     private readonly cliAccess: CliAccessService,
     /** The titles of the tools allowed to the conversation. */
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
@@ -296,7 +284,8 @@ export class ConversationsService {
       (await this.conversations.datePage(ownerId, pageRequest(cursor))).map(
         toRootSession,
       ),
-      (root) => root.updatedAt,
+      THREAD_PAGE_SIZE,
+      (root) => threadPosition(root.updatedAt, root.rootId),
     );
     if (cursor !== undefined) {
       const item = await this.listItems(page);
@@ -362,7 +351,8 @@ export class ConversationsService {
       (await this.conversations.archivePage(ownerId, pageRequest(cursor))).map(
         toRootSession,
       ),
-      archivedAtOf,
+      THREAD_PAGE_SIZE,
+      (root) => threadPosition(archivedAtOf(root), root.rootId),
     );
     return { threads: page.map(toThreadSummary), nextCursor };
   }
@@ -856,8 +846,8 @@ export class ConversationsService {
     if (root.executor === null) {
       if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
     } else await this.cliAccess.check(threadId, parts.installationId);
-    // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
-    const trainingRow = await this.training.ofConversation(threadId);
+    // A trainer's conversation: the check and the spend window commit with the message.
+    const trainingRow = await this.trainings.find(threadId);
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
@@ -874,7 +864,9 @@ export class ConversationsService {
         context: { projectId: root.projectId, threadId, screen },
       });
     });
-    await this.conversations.touchRoot(threadId, ownerId);
+    await this.conversations.updateRoot(threadId, ownerId, {
+      updatedAt: NOW_MS,
+    });
     return {
       messageId,
       created: false,
@@ -896,8 +888,11 @@ export class ConversationsService {
     // A CLI's model comes with a message, by the CLI's own name.
     if (executor !== null) throw httpError('VALIDATION_FAILED');
     await this.checkChoice(ownerId, choice);
-    if (!(await this.conversations.setNextChoice(threadId, ownerId, choice)))
-      throw httpError('THREAD_NOT_FOUND');
+    const saved = await this.conversations.updateRoot(threadId, ownerId, {
+      nextModel: choice.model,
+      nextReasoning: choice.reasoning,
+    });
+    if (!saved) throw httpError('THREAD_NOT_FOUND');
     return choice;
   }
 
@@ -953,7 +948,7 @@ export class ConversationsService {
   }
 
   /**
-   * PUT /api/threads/seen (attention-push KD-3): raises the mark to the last entry, as {@link markSeen} without a number,
+   * PUT /api/threads/seen: raises the mark to the last entry, as {@link markSeen} without a number,
    * of every conversation of the owner the centre shows with a new answer or a failure, in the archive too, with each
    * one's `summary` — all in one transaction. A conversation waiting for him is not touched.
    */
@@ -964,22 +959,19 @@ export class ConversationsService {
         roots.map((root) => root.rootId),
         QUESTION_TASK_TYPE,
       );
-      let count = 0;
-      for (const rootFacts of facts) {
+      const unseen = facts.filter((rootFacts) => {
         const state = conversationState(rootFacts);
-        if (state !== 'new_answer' && state !== 'failed') continue;
-        if (
-          !(await this.conversations.markSeen(
-            rootFacts.rootId,
-            ownerId,
-            undefined,
-          ))
-        )
-          continue;
-        await this.signalSummary(rootFacts.rootId, ownerId);
-        count += 1;
+        return state === 'new_answer' || state === 'failed';
+      });
+      for (const { rootId } of unseen) {
+        await this.conversations.markSeen(rootId, ownerId, undefined);
+        await signalChange(this.signals, {
+          ownerId,
+          threadId: rootId,
+          kind: 'summary',
+        });
       }
-      return count;
+      return unseen.length;
     });
     this.logger.info('conversations marked seen', { ownerId, marked });
   }
@@ -994,14 +986,18 @@ export class ConversationsService {
       isUuid(threadId) &&
       (await this.db.transaction(async () => {
         if (!(await update())) return false;
-        await this.signalSummary(threadId, ownerId);
+        await signalChange(this.signals, {
+          ownerId,
+          threadId,
+          kind: 'summary',
+        });
         return true;
       }));
     if (!updated) throw httpError('THREAD_NOT_FOUND');
   }
 
   /**
-   * Flow 4 of live-feed design-server.md: writes the owner's own level of the conversation, `null` — as the owner's
+   * Writes the owner's own level of the conversation, `null` — as the owner's
    * default, with the conversation's `summary` event in the same transaction. A malformed, missing, deleted or
    * foreign id is `THREAD_NOT_FOUND`, and nothing is written or sent.
    */
@@ -1011,12 +1007,14 @@ export class ConversationsService {
     level: NotificationLevel | null,
   ): Promise<void> {
     await this.updateWithSummary(threadId, ownerId, () =>
-      this.conversations.setNotificationLevel(threadId, ownerId, level),
+      this.conversations.updateRoot(threadId, ownerId, {
+        notificationLevel: level,
+      }),
     );
   }
 
   /**
-   * PUT /threads/:threadId/place (history-organisation KD-1, KD-4): pinned now and out of its section, in the
+   * PUT /threads/:threadId/place: pinned now and out of its section, in the
    * user's section and unpinned, or in the dates groups; the archive mark stays. Another's, missing or malformed
    * section is 404 `SECTION_NOT_FOUND` and the place stays; the same commit sends `summary`.
    */
@@ -1027,28 +1025,22 @@ export class ConversationsService {
   ): Promise<void> {
     await this.ownedOrdinary(threadId, ownerId);
     const sectionId = place.place === 'section' ? place.sectionId : null;
-    const written = await this.db.transaction(async () => {
+    await this.updateWithSummary(threadId, ownerId, async () => {
       if (
         sectionId !== null &&
         (!isUuid(sectionId) ||
           (await this.sectionRows.find(sectionId, ownerId)) === undefined)
       )
         throw httpError('SECTION_NOT_FOUND');
-      if (
-        !(await this.conversations.setPlace(threadId, ownerId, {
-          pinned: place.place === 'pinned',
-          sectionId,
-        }))
-      )
-        return false;
-      await this.signalSummary(threadId, ownerId);
-      return true;
+      return this.conversations.updateRoot(threadId, ownerId, {
+        pinnedAt: place.place === 'pinned' ? NOW_MS : null,
+        sectionId,
+      });
     });
-    if (!written) throw httpError('THREAD_NOT_FOUND');
   }
 
   /**
-   * PUT /threads/:threadId/archived (history-organisation KD-1, KD-4): archives the conversation now or takes it out;
+   * PUT /threads/:threadId/archived: archives the conversation now or takes it out;
    * its place stays. The same commit sends `summary`.
    */
   async setArchived(
@@ -1058,7 +1050,9 @@ export class ConversationsService {
   ): Promise<void> {
     await this.ownedOrdinary(threadId, ownerId);
     await this.updateWithSummary(threadId, ownerId, () =>
-      this.conversations.setArchived(threadId, ownerId, archived),
+      this.conversations.updateRoot(threadId, ownerId, {
+        archivedAt: archived ? NOW_MS : null,
+      }),
     );
   }
 
@@ -1077,7 +1071,7 @@ export class ConversationsService {
       await this.auditLog.record(
         conversationGrantEntry('revoked', { ownerId, rootId: threadId, pair }),
       );
-      await this.signalSummary(threadId, ownerId);
+      await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
       return true;
     });
     this.logger.info('conversation tool revoked', {
@@ -1086,14 +1080,6 @@ export class ConversationsService {
       server: pair.server,
       tool: pair.tool,
       changed,
-    });
-  }
-
-  /** The owner's live `summary` of the conversation, delivered when the open transaction commits (live-feed). */
-  private signalSummary(threadId: string, ownerId: string): Promise<void> {
-    return signalConversation(this.signals, {
-      ownerId,
-      event: { type: 'change', data: { threadId, kind: 'summary' } },
     });
   }
 
@@ -1115,7 +1101,7 @@ export class ConversationsService {
    */
   async retry(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
-    const trainingRow = await this.training.ofConversation(threadId);
+    const trainingRow = await this.trainings.find(threadId);
     if (trainingRow !== undefined)
       await this.training.admit(trainingRow, ownerId, 'retry');
     await this.control.retry({ agentId: threadId, ownerId });
@@ -1134,7 +1120,7 @@ export class ConversationsService {
     installationId: string | null,
   ): Promise<void> {
     await this.owned(threadId, ownerId);
-    if ((await this.training.ofConversation(threadId)) !== undefined)
+    if ((await this.trainings.find(threadId)) !== undefined)
       throw httpError('COMPACT_NOT_AVAILABLE');
     await this.cliAccess.check(threadId, installationId);
     await this.control.compact({ agentId: threadId, ownerId });
@@ -1190,7 +1176,7 @@ export class ConversationsService {
         limit: HISTORY_PAGE_SIZE,
       }),
       this.inbox.listPending(threadId, ownerId),
-      this.training.ofConversation(threadId),
+      this.trainings.find(threadId),
       this.trackerTasks.findByConversation(threadId),
       this.conversations.find(threadId),
       this.delayedRows.listOfConversation(threadId, ownerId),
@@ -1316,7 +1302,7 @@ export class ConversationsService {
     );
     const testRun =
       own.training === undefined && trainer !== undefined
-        ? await this.training.ofConversation(trainer.agentId)
+        ? await this.trainings.find(trainer.agentId)
         : undefined;
     if (testRun === undefined || testRun.description === null)
       return this.training.conversationTraining(own.training, {

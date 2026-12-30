@@ -1,4 +1,7 @@
-import type { ConversationChangeSignal } from '@overture-os/contracts';
+import type {
+  ConversationChangeSignal,
+  LiveChangeKind,
+} from '@overture-os/contracts';
 import type { RuntimeTasksRepository } from '@overture-os/db';
 
 /**
@@ -18,4 +21,20 @@ export function signalConversation(
   signal: ConversationChangeSignal,
 ): Promise<void> {
   return rows.notify(CONVERSATION_CHANGE_CHANNEL, signal);
+}
+
+/** The `change` event of a conversation to its owner, sent as {@link signalConversation} sends it. */
+export function signalChange(
+  rows: Pick<RuntimeTasksRepository, 'notify'>,
+  change: {
+    readonly ownerId: string;
+    readonly threadId: string;
+    readonly kind: LiveChangeKind;
+  },
+): Promise<void> {
+  const { ownerId, threadId, kind } = change;
+  return signalConversation(rows, {
+    ownerId,
+    event: { type: 'change', data: { threadId, kind } },
+  });
 }

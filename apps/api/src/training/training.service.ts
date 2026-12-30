@@ -478,11 +478,6 @@ export class TrainingService {
     }
   }
 
-  /** The `trainings` row of a trainer, by its conversation; `undefined` — the conversation is no trainer's. */
-  ofConversation(trainerId: string): Promise<TrainingRow | undefined> {
-    return this.trainings.find(trainerId);
-  }
-
   /** The `trainings` row of the training the agent belongs to (`trainingIdOf`); `undefined` — none. */
   async ofAgent(
     agentId: string,

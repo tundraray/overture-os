@@ -16,7 +16,7 @@ import { z } from 'zod';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../../common/opaque-cursor';
 import { parseHeadline, snippetOf } from './search-snippet';
 import { httpError } from '../../common/api-error';
@@ -108,18 +108,19 @@ export class ConversationSearchService {
         hasCursor: position !== undefined,
         count: Math.min(rows.length, SEARCH_PAGE_SIZE),
       });
-    const page = rows.slice(0, SEARCH_PAGE_SIZE);
-    const last = page.at(-1);
+    const { page, nextCursor } = pageOf(
+      rows,
+      SEARCH_PAGE_SIZE,
+      (row) =>
+        ({
+          u: new Date(row.at).getTime(),
+          i: row.key,
+          ...(loose ? { l: true } : {}),
+        }) satisfies SearchCursor,
+    );
     return {
       matches: page.map(toMatch),
-      nextCursor:
-        rows.length > SEARCH_PAGE_SIZE && last
-          ? encodeCursor({
-              u: new Date(last.at).getTime(),
-              i: last.key,
-              ...(loose ? { l: true } : {}),
-            } satisfies SearchCursor)
-          : null,
+      nextCursor,
     };
   }
 }

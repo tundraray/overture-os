@@ -16,6 +16,7 @@ import {
   DocumentsRepository,
   FilesRepository,
   MessagesRepository,
+  NOW_MS,
   RuntimeTasksRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
@@ -27,7 +28,7 @@ import { ConversationFiles } from '../files/conversation-files';
 import { exceedsFileLimit } from '../files/file-rules';
 import { interruptedResults } from '../session/call-records';
 import { hasOpenDelegation, openCalls } from '../session/call-state';
-import { signalConversation } from '../session/conversation-signal';
+import { signalChange } from '../session/conversation-signal';
 import {
   EXPORT_FORMAT,
   exportedEntries,
@@ -188,7 +189,7 @@ export class ConversationOperations {
     @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     /** A fork by an edit gets the edited message in the transaction that creates it (improvements Flow 3). */
     @Inject(Inbox) private readonly inbox: Pick<Inbox, 'enqueue'>,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
     /** A fork reads the version of the source's session. */
@@ -313,7 +314,7 @@ export class ConversationOperations {
 
   /**
    * Sets the title by hand and moves the root session up, with the conversation's `summary` event in the same
-   * transaction (live-feed design-server.md, KD-2); `undefined` as in `root`.
+   * transaction; `undefined` as in `root`.
    */
   renameRoot(
     rootId: string,
@@ -321,7 +322,11 @@ export class ConversationOperations {
     title: string,
   ): Promise<RootSession | undefined> {
     return this.writeTitle(rootId, ownerId, () =>
-      this.sessionRows.renameRoot(rootId, ownerId, title),
+      this.sessionRows.updateRoot(rootId, ownerId, {
+        title,
+        titleSetByHand: true,
+        updatedAt: NOW_MS,
+      }),
     );
   }
 
@@ -347,7 +352,11 @@ export class ConversationOperations {
   ): Promise<RootSession | undefined> {
     return this.db.transaction(async () => {
       if (!(await write())) return undefined;
-      await this.signalSummary(rootId, ownerId);
+      await signalChange(this.signals, {
+        ownerId,
+        threadId: rootId,
+        kind: 'summary',
+      });
       const row = await this.sessionRows.root(rootId, ownerId);
       return row === undefined ? undefined : toRootSession(row);
     });
@@ -365,7 +374,12 @@ export class ConversationOperations {
         ownerId,
         title,
       );
-      if (titled) await this.signalSummary(rootId, ownerId);
+      if (titled)
+        await signalChange(this.signals, {
+          ownerId,
+          threadId: rootId,
+          kind: 'summary',
+        });
       return titled;
     });
   }
@@ -388,24 +402,14 @@ export class ConversationOperations {
         },
         async () => {
           await this.tasks.deleteTree(rootId, ownerId);
-          await signalConversation(this.signals, {
+          await signalChange(this.signals, {
             ownerId,
-            event: {
-              type: 'change',
-              data: { threadId: rootId, kind: 'deleted' },
-            },
+            threadId: rootId,
+            kind: 'deleted',
           });
         },
       ),
     );
-  }
-
-  /** The conversation's list row changed (title or level): its `summary` event to the owner. */
-  private signalSummary(rootId: string, ownerId: string): Promise<void> {
-    return signalConversation(this.signals, {
-      ownerId,
-      event: { type: 'change', data: { threadId: rootId, kind: 'summary' } },
-    });
   }
 
   /**

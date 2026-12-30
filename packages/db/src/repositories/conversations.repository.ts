@@ -16,7 +16,11 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  alias,
+  type AnyPgColumn,
+  type PgUpdateSetSource,
+} from 'drizzle-orm/pg-core';
 import {
   ASSISTANT_TASK_TYPE,
   CONVERSATION_TASK_TYPES,
@@ -26,7 +30,6 @@ import {
   TaskStatusSchema,
   WaitReasonSchema,
   type ModelChoice,
-  type NotificationLevel,
   type ToolPair,
 } from '@overture-os/contracts';
 import type { Db } from '../db';
@@ -127,14 +130,20 @@ export interface RootConversationRow {
   readonly executor: string | null;
 }
 
-/**
- * The place of a root in its owner's list (history-organisation KD-1): pinned now, in the section `sectionId`, or
- * neither — the dates groups.
- */
-export interface RootPlace {
-  readonly pinned: boolean;
-  readonly sectionId: string | null;
-}
+/** The fields of a root its owner's actions change (`updateRoot`): a value or an SQL expression over the row. */
+export type RootPatch = Pick<
+  PgUpdateSetSource<typeof conversations>,
+  | 'archivedAt'
+  | 'nextModel'
+  | 'nextReasoning'
+  | 'notificationLevel'
+  | 'pinnedAt'
+  | 'sectionId'
+  | 'seenThroughSeq'
+  | 'title'
+  | 'titleSetByHand'
+  | 'updatedAt'
+>;
 
 /**
  * The facts of a root's tree its list state is read from (improvements design-server.md, «How the conversation
@@ -222,10 +231,10 @@ export interface SessionPatch {
 const TASK_ENTRY_SEQ = 1;
 
 /**
- * The list time is written truncated to milliseconds: the list cursor keeps it in ms, so the order of
- * the rows and the cursor's comparison read the same value.
+ * The time to write into a root's columns: truncated to milliseconds, because the list cursor keeps it in ms, so the
+ * order of the rows and the cursor's comparison read the same value.
  */
-const NOW_MS = sql<Date>`date_trunc('milliseconds', now())`;
+export const NOW_MS = sql<Date>`date_trunc('milliseconds', now())`;
 
 /**
  * A root's row: a conversation without a parent (data-model design-schema.md KD-1). The condition of
@@ -520,18 +529,19 @@ export class ConversationsRepository {
   }
 
   /**
-   * Saves the owner's choice for the next turn of his live root (turn-context KD-2); `false` for a missing, deleted or
-   * another owner's root, and nothing is written then.
+   * Writes the fields of the owner's live root, with `onlyIf` — only when the row meets it too; `false` for a
+   * missing, deleted or another owner's root, and nothing is written then.
    */
-  async setNextChoice(
+  async updateRoot(
     rootId: string,
     ownerId: string,
-    choice: ModelChoice,
+    patch: RootPatch,
+    onlyIf?: SQL,
   ): Promise<boolean> {
     const rows = await this.db.client
       .update(conversations)
-      .set({ nextModel: choice.model, nextReasoning: choice.reasoning })
-      .where(ownedLiveRoot(rootId, ownerId))
+      .set(patch)
+      .where(and(ownedLiveRoot(rootId, ownerId), onlyIf))
       .returning({ id: conversations.id });
     return rows.length > 0;
   }
@@ -853,9 +863,9 @@ export class ConversationsRepository {
 
   /**
    * Raises the owner's live root's «seen through» mark to `throughSeq`, cut to the root's last entry, or without it to
-   * the last entry (read-marks KD-1); the mark never goes down. `false` for a missing or another owner's root.
+   * the last entry; the mark never goes down. `false` as in {@link updateRoot}.
    */
-  async markSeen(
+  markSeen(
     rootId: string,
     ownerId: string,
     throughSeq: number | undefined,
@@ -865,143 +875,50 @@ export class ConversationsRepository {
       throughSeq === undefined
         ? lastEntry
         : sql`least(${throughSeq}::int, ${lastEntry})`;
-    const rows = await this.db.client
-      .update(conversations)
-      .set({
-        seenThroughSeq: sql`greatest(${conversations.seenThroughSeq}, ${target})`,
-      })
-      .where(ownedLiveRoot(rootId, ownerId))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
+    return this.updateRoot(rootId, ownerId, {
+      seenThroughSeq: sql`greatest(${conversations.seenThroughSeq}, ${target})`,
+    });
   }
 
   /**
-   * Lowers the owner's live root's «seen through» mark to just before the main agent's last answer (read-marks KD-2);
-   * the mark never goes up, and a root without such an answer keeps it. `false` for a missing or another owner's root.
+   * Lowers the owner's live root's «seen through» mark to just before the main agent's last answer; the mark never goes
+   * up, and a root without such an answer keeps it. `false` as in {@link updateRoot}.
    */
-  async markUnread(rootId: string, ownerId: string): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({
-        seenThroughSeq: sql`least(${conversations.seenThroughSeq}, coalesce(${lastAnswerSeq} - 1, ${conversations.seenThroughSeq}))`,
-      })
-      .where(ownedLiveRoot(rootId, ownerId))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
+  markUnread(rootId: string, ownerId: string): Promise<boolean> {
+    return this.updateRoot(rootId, ownerId, {
+      seenThroughSeq: sql`least(${conversations.seenThroughSeq}, coalesce(${lastAnswerSeq} - 1, ${conversations.seenThroughSeq}))`,
+    });
   }
 
   /**
-   * Writes the owner's live root's own notification level (`null` — the owner's default); `false` for a missing,
-   * deleted or another owner's root, and nothing is written then.
+   * Replaces the title with a generated one and moves the root session up, unless the owner set it by hand; `false`
+   * then, and as in {@link updateRoot}.
    */
-  async setNotificationLevel(
-    rootId: string,
-    ownerId: string,
-    level: NotificationLevel | null,
-  ): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({ notificationLevel: level })
-      .where(ownedLiveRoot(rootId, ownerId))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
-  }
-
-  /**
-   * Puts the owner's live root in its place (history-organisation KD-1): pinned now and out of its section, in the
-   * section, or in the dates groups; the archive mark stays. `false` for a missing, deleted or another owner's root.
-   */
-  async setPlace(
-    rootId: string,
-    ownerId: string,
-    place: RootPlace,
-  ): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({
-        pinnedAt: place.pinned ? NOW_MS : null,
-        sectionId: place.sectionId,
-      })
-      .where(ownedLiveRoot(rootId, ownerId))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
-  }
-
-  /**
-   * Archives the owner's live root now or takes it out of the archive; the place stays. `false` for a missing,
-   * deleted or another owner's root.
-   */
-  async setArchived(
-    rootId: string,
-    ownerId: string,
-    archived: boolean,
-  ): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({ archivedAt: archived ? NOW_MS : null })
-      .where(ownedLiveRoot(rootId, ownerId))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
-  }
-
-  /** `updated_at = now()`: the owner's root session moves to the top of the list. */
-  async touchRoot(rootId: string, ownerId: string): Promise<void> {
-    await this.db.client
-      .update(conversations)
-      .set({ updatedAt: NOW_MS })
-      .where(ownedLiveRoot(rootId, ownerId));
-  }
-
-  /**
-   * Sets the owner's title by hand and moves the root session up; `false` for a missing or another owner's one.
-   */
-  async renameRoot(
+  retitleRoot(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({ title, titleSetByHand: true, updatedAt: NOW_MS })
-      .where(ownedLiveRoot(rootId, ownerId))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
-  }
-
-  /**
-   * Replaces the title with a generated one and moves the root session up (read-marks KD-5), unless the owner set it
-   * by hand; `false` then, and for a missing or another owner's root.
-   */
-  async retitleRoot(
-    rootId: string,
-    ownerId: string,
-    title: string,
-  ): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({ title, updatedAt: NOW_MS })
-      .where(
-        and(
-          ownedLiveRoot(rootId, ownerId),
-          eq(conversations.titleSetByHand, false),
-        ),
-      )
-      .returning({ id: conversations.id });
-    return rows.length > 0;
+    return this.updateRoot(
+      rootId,
+      ownerId,
+      { title, updatedAt: NOW_MS },
+      eq(conversations.titleSetByHand, false),
+    );
   }
 
   /** Writes a generated title only into an empty one; `true` when it was written. */
-  async titleRootIfEmpty(
+  titleRootIfEmpty(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<boolean> {
-    const rows = await this.db.client
-      .update(conversations)
-      .set({ title })
-      .where(and(ownedLiveRoot(rootId, ownerId), eq(conversations.title, '')))
-      .returning({ id: conversations.id });
-    return rows.length > 0;
+    return this.updateRoot(
+      rootId,
+      ownerId,
+      { title },
+      eq(conversations.title, ''),
+    );
   }
 
   /**

@@ -19,7 +19,7 @@ import { z } from 'zod';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../../common/opaque-cursor';
 import { parseHeadline } from '../search/search-snippet';
 import { ownedRoot } from '../threads/owned-root';
@@ -126,19 +126,20 @@ export class PromptsService {
         hasCursor: position !== undefined,
         count: Math.min(rows.length, SEARCH_PAGE_SIZE),
       });
-    const page = rows.slice(0, SEARCH_PAGE_SIZE);
-    const last = page.at(-1);
+    const { page, nextCursor } = pageOf(
+      rows,
+      SEARCH_PAGE_SIZE,
+      (row) =>
+        ({
+          s: row.starred,
+          u: new Date(row.at).getTime(),
+          i: row.key,
+          ...(loose ? { l: true } : {}),
+        }) satisfies PromptCursor,
+    );
     return {
       prompts: page.map(toPrompt),
-      nextCursor:
-        rows.length > SEARCH_PAGE_SIZE && last
-          ? encodeCursor({
-              s: last.starred,
-              u: new Date(last.at).getTime(),
-              i: last.key,
-              ...(loose ? { l: true } : {}),
-            } satisfies PromptCursor)
-          : null,
+      nextCursor,
     };
   }
 
