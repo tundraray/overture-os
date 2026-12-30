@@ -83,6 +83,7 @@ import { TrainerFooter } from '../training/trainer-footer';
 import { TrainingBlock } from '../training/training-block';
 import { TrainingCompact, TrainingRoundLine } from '../training/training-card';
 import { TrainingLine } from '../training/training-line';
+import { DOCUMENT_PARTS } from './shell-document';
 
 /** A document card's tab; none for a document without a number yet and for an inherited one, which stays with the source conversation. */
 const documentTab = (
@@ -246,6 +247,7 @@ export const createShellSlots = (sections: ShellSections): ShellSlots => ({
   TrainingLine,
   TrainingBlock,
   SelfLearningField,
+  document: DOCUMENT_PARTS,
   feedWidgets: FEED_WIDGETS,
   feedParts: feedPartComponents(FEED_WIDGETS),
   feedTools: feedToolkit(FEED_WIDGETS),

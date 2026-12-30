@@ -1,39 +1,12 @@
 'use client';
-import {
-  createContext,
-  useContext,
-  type ComponentType,
-  type ReactNode,
-} from 'react';
-import { type DocumentApi } from '@overture-os/client';
-import type { TranslationValues } from 'use-intl';
+import type { ComponentType, ReactNode } from 'react';
 import { isNotFound } from '../admin-errors';
-import { useAppPlatform } from '../app-platform';
+import { useShellServices } from '../lib/shell/shell-services';
 import { useReloadOnReconnect } from '../lib/shell/use-reload-on-reconnect';
 import { useReloadOnThreadChange } from '../session-task-list';
 import type { Resource } from '../use-resource';
 import type { BlockEditor } from './block-editor/block-editor';
-import type { BLOCK_KIND_NAMES } from './block-editor/block-kinds';
-import type { LeaveGuard } from './leave-guard';
-import type { EditDrafts } from './edit-drafts';
 
-type MessageKey =
-  | 'announce.copied'
-  | 'announce.proposalArrived'
-  | 'announce.saved'
-  | 'announce.versionRestored'
-  | 'announce.changesAccepted'
-  | 'announce.changesRejected'
-  | 'agents.documents.editor.blocks.moved'
-  | 'agents.documents.editor.blocks.deleted';
-export type DocumentAnnounce = (
-  key: MessageKey,
-  values?: Record<
-    string,
-    | TranslationValues[string]
-    | { message: (typeof BLOCK_KIND_NAMES)[keyof typeof BLOCK_KIND_NAMES] }
-  >,
-) => void;
 export type CommentTextProps = {
   editor: BlockEditor;
   textVersion: number | string;
@@ -59,29 +32,16 @@ export type CommentOptions = {
   updatedAt: string | undefined;
   onTextChanged: () => void;
 };
-export type DocumentPlatform = {
-  apiClient: DocumentApi;
-  editDrafts: EditDrafts;
-  leaveGuard: LeaveGuard;
-  announcer: { getState(): { announce: DocumentAnnounce } };
-  useCommentsUI: (options: CommentOptions) => DocumentComments | null;
-};
-
-export type DocumentMarkup = {
+/** What a document draws of the chat: the shell gives it, the chat stands above the documents. */
+export type DocumentParts = {
   Markdown: ComponentType<{ text: string }>;
   CodeHeader: ComponentType<{
     language: string | undefined;
     readCode: () => string | undefined;
   }>;
+  useCommentsUI: (options: CommentOptions) => DocumentComments;
 };
-export const DocumentMarkupContext = createContext<DocumentMarkup | null>(null);
-function useDocumentMarkup() {
-  const markup = useContext(DocumentMarkupContext);
-  if (!markup) throw new Error('A document needs its Markdown renderer.');
-  return markup;
-}
-export const useDocumentPlatform = (): DocumentPlatform =>
-  useAppPlatform().document;
+
 /**
  * Reads again on the changes of the conversation `threadId`, and on every opening of the live stream without one,
  * unless what it read is gone.
@@ -106,7 +66,7 @@ export function useRetryRead({ error, reload }: Resource<unknown>) {
 }
 /** A document's text drawn by the app's Markdown. */
 export function DocumentText({ text }: { text: string }) {
-  const { Markdown } = useDocumentMarkup();
+  const { Markdown } = useShellServices().slots.document;
   return <Markdown text={text} />;
 }
 /** The header of a code block in a document, as the app's Markdown draws it. */
@@ -114,34 +74,18 @@ export function DocumentCodeHeader(props: {
   language: string | undefined;
   readCode: () => string | undefined;
 }) {
-  const { CodeHeader } = useDocumentMarkup();
+  const { CodeHeader } = useShellServices().slots.document;
   return <CodeHeader {...props} />;
 }
 export type DocumentTextComments = {
-  comments: DocumentComments | null;
+  comments: DocumentComments;
   openList: (() => void) | null;
 };
-/** A document's text with its comments, where it takes any. */
+/** A document's text with its comments. */
 export function DocumentCommentedText({
   comments,
   openList,
   ...props
 }: DocumentTextComments & CommentTextProps) {
-  return comments ? comments.wrapText(props, openList) : props.children;
-}
-export function isDocumentRequestError(
-  cause: unknown,
-): cause is { code?: string; status?: number; kind?: string } {
-  return (
-    typeof cause === 'object' &&
-    cause !== null &&
-    ('code' in cause || 'kind' in cause)
-  );
-}
-export function describeDocumentError(error: {
-  code?: string;
-  status?: number;
-  kind?: string;
-}) {
-  return { code: error.code, status: error.status, kind: error.kind };
+  return comments.wrapText(props, openList);
 }

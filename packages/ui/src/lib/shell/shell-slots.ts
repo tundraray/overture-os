@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode, Ref } from 'react';
 import type { Toolkit } from '@assistant-ui/react';
 import type { SeedTarget } from '@overture-os/client';
 import type { ConversationTraining } from '@overture-os/contracts';
+import type { DocumentParts } from '../../documents/document-parts';
 import type {
   FeedWidgets,
   feedPartComponents,
@@ -50,8 +51,8 @@ export type ShellSections = {
 };
 
 /**
- * What one area renders of another that may not import it: the feed widget registry and the views of the trainings,
- * filled by the shell (`features/shell/shell-slots.tsx`), and what the app gives.
+ * What one area renders of another that may not import it: the feed widget registry, the views of the trainings and
+ * what documents draw of the chat, filled by the shell (`features/shell/shell-slots.tsx`), and what the app gives.
  */
 export type ShellSlots = ShellSections & {
   /** Chat: the footer of a trainer's conversation around its composer. */
@@ -62,6 +63,8 @@ export type ShellSlots = ShellSections & {
   TrainingBlock: ComponentType<TrainingBlockProps>;
   /** Library: the self-learning switch of a deep agent's editor. */
   SelfLearningField: ComponentType<SelfLearningFieldProps>;
+  /** Documents: the chat's Markdown and comments. */
+  document: DocumentParts;
   /** Chat: the feed widget registry, part and decision kind to its views — chat's, training's, schedules', apps', tracker's. */
   feedWidgets: FeedWidgets;
   /** Chat: the feed's `data-*` parts for assistant-ui, derived once from `feedWidgets`. */

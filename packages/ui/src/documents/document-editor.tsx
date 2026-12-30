@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { isNotFound } from '../admin-errors';
 import { useLogger } from '../app-platform';
+import { useShellServices } from '../lib/shell/shell-services';
 import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { flushSync } from 'react-dom';
@@ -47,11 +48,12 @@ import {
   DocumentCommentedText,
   type DocumentTextComments,
   DocumentText,
-  describeDocumentError as describeApiError,
-  isDocumentRequestError as isApiRequestError,
-  useDocumentPlatform,
-} from './document-platform';
-import type { EditableDocument } from '@overture-os/client';
+} from './document-parts';
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import { useSavedShown } from './use-saved-shown';
 import type { EditDraft } from './edit-drafts';
 
@@ -116,7 +118,7 @@ export function DocumentEditor({
   const tEditor = useTranslations('agents.documents.editor');
   const format = useFormatter();
   const authorOf = useVersionAuthor();
-  const { apiClient, editDrafts } = useDocumentPlatform();
+  const { apiClient, editDrafts } = useShellServices();
   const logger = useLogger();
   const { editor, saving, baseVersion } = draft;
   const changed = useStore(editor.state, (state) => state.changed);

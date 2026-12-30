@@ -63,9 +63,6 @@ const testAppPlatform = (
   McpReturnScope: ({ children }) => children,
   useMcpSignIn: () => ({ href: '/sign-in', failed: false }),
   uploadFile: unexpected('uploadFile'),
-  get document() {
-    return unexpected('document')();
-  },
   logger: silentLogger,
   ...overrides,
 });

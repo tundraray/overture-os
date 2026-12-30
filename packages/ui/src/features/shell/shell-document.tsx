@@ -3,10 +3,8 @@
 import type {
   CommentOptions,
   DocumentComments,
-  DocumentMarkup,
-  DocumentPlatform,
-} from '../../documents/document-platform';
-import type { ShellServices } from '../../lib/shell/shell-services';
+  DocumentParts,
+} from '../../documents/document-parts';
 import { CommentedText } from '../chat/comments/commented-text';
 import { CommentsList } from '../chat/comments/comments-list';
 import { useComments } from '../chat/comments/use-comments';
@@ -37,21 +35,9 @@ function useCommentsUI(options: CommentOptions): DocumentComments {
   };
 }
 
-export const DOCUMENT_MARKUP: DocumentMarkup = {
+/** What documents draw of the chat. */
+export const DOCUMENT_PARTS: DocumentParts = {
   Markdown: DocumentMarkdown,
   CodeHeader: CodeBlockHeader,
-};
-
-/** What an open document takes from the shell. */
-export const shellDocument = ({
-  apiClient,
-  announcer,
-  editDrafts,
-  leaveGuard,
-}: ShellServices): DocumentPlatform => ({
-  apiClient,
-  announcer,
-  editDrafts,
-  leaveGuard,
   useCommentsUI,
-});
+};

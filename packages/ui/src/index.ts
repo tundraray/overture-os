@@ -92,7 +92,6 @@ export {
   hasSectionScreen,
 } from './features/shell/section-screens';
 export { useOpenPath } from './features/shell/notifications/use-open-path';
-export { shellDocument } from './features/shell/shell-document';
 export { useThreadTitles } from './features/shell/use-thread-titles';
 export { useConversationName } from './lib/shell/use-assistant';
 export { UserMenu } from './features/shell/user-menu';

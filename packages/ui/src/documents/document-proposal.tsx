@@ -4,6 +4,7 @@ import { Button } from '../button';
 import { cn } from '../utils';
 import { useMemo, useState, type RefObject } from 'react';
 import { useLogger } from '../app-platform';
+import { useShellServices } from '../lib/shell/shell-services';
 import { ArrowLeft, Hand } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
@@ -11,12 +12,11 @@ import { CAPTION } from './form-parts';
 import { diffTextLines, keptText } from './line-diff';
 import { DiffSummary, TextDiff } from './text-diff';
 import { isAccessLost } from './document-access';
-import type { EditableDocument } from '@overture-os/client';
-import { useDocumentPlatform } from './document-platform';
 import {
-  describeDocumentError as describeApiError,
-  isDocumentRequestError as isApiRequestError,
-} from './document-platform';
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 
 const DECIDE_EVENT = '[web-feed] document proposal';
 
@@ -128,7 +128,7 @@ export function ProposalView({
   const t = useTranslations('agents.documents');
   const tDiff = useTranslations('common.textDiff');
   const format = useFormatter();
-  const { apiClient } = useDocumentPlatform();
+  const { apiClient } = useShellServices();
   const logger = useLogger();
   const { proposal, proposalText } = document;
   // The time the view opened on: a later one is «updated» (text-diff.md, «Обновилось»).

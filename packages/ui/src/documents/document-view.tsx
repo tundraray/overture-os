@@ -20,8 +20,8 @@ import {
   DocumentCommentedText,
   type DocumentTextComments,
   DocumentText,
-  useDocumentPlatform,
-} from './document-platform';
+} from './document-parts';
+import { useShellServices } from '../lib/shell/shell-services';
 import { useFollowUp } from '../lib/shell/use-follow-up';
 import { TabReloadError } from '../tab-state';
 import type { BlockEditor } from './block-editor/block-editor';
@@ -113,8 +113,9 @@ export function useDocumentView({
 }): DocumentView {
   const t = useTranslations('agents.documents');
 
-  const { apiClient, editDrafts, leaveGuard, announcer, useCommentsUI } =
-    useDocumentPlatform();
+  const { apiClient, editDrafts, leaveGuard, announcer, slots } =
+    useShellServices();
+  const { useCommentsUI } = slots.document;
   const read = useResource(
     () => apiClient.getDocument(documentId),
     String(documentId),
@@ -253,7 +254,7 @@ export function useDocumentView({
     comments,
     openList: wide ? null : () => setView({ name: 'comments' }),
   };
-  const list = comments?.list(
+  const list = comments.list(
     threadId,
     () => setView({ name: 'document' }),
     () => toText('text'),
@@ -279,7 +280,7 @@ export function useDocumentView({
           onGiveUp={giveUp}
         />
       );
-    if (document.access === 'comment' && comments !== null)
+    if (document.access === 'comment')
       return (
         <CommentOnlyText
           key={document.updatedAt}
@@ -380,7 +381,7 @@ export function useDocumentView({
                 {textOf(document)}
               </div>
             </div>
-            {wide && commented && comments !== null && (
+            {wide && commented && (
               <aside
                 aria-label={t('comments.title')}
                 className="sticky top-0 max-h-[calc(100dvh-6rem)] w-70 shrink-0 self-start overflow-y-auto"
@@ -418,7 +419,7 @@ export function useDocumentView({
     openVersions: () => setView({ name: 'versions', from: null }),
     leave,
     comments:
-      commented && comments !== null && !wide
+      commented && !wide
         ? {
             count: comments.count,
             open: () => setView({ name: 'comments' }),
@@ -450,7 +451,7 @@ function useCreateEditor(): (
   editable: boolean,
 ) => Promise<BlockEditor> {
   const t = useTranslations('agents.documents');
-  const { announcer } = useDocumentPlatform();
+  const { announcer } = useShellServices();
   const logger = useLogger();
   return async (markdown, editable) => {
     const { createBlockEditor } = await import('./block-editor/block-editor');
@@ -492,7 +493,7 @@ function useDraftEditor({
   /** An editor asked for by the user stands in place. */
   onStarted: () => void;
 }) {
-  const { editDrafts } = useDocumentPlatform();
+  const { editDrafts } = useShellServices();
   const logger = useLogger();
   const createEditor = useCreateEditor();
   const hasDraft = useStore(
@@ -647,7 +648,7 @@ export function Writing() {
 
 /** Copies the saved text of a document and says so to a screen reader. */
 export function useCopyText(): (text: string) => void {
-  const { announcer } = useDocumentPlatform();
+  const { announcer } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   useEffect(() => {
     if (isCopied) announcer.getState().announce('announce.copied');

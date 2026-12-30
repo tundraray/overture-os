@@ -13,7 +13,7 @@ import {
   CODE_BLOCK_CLASS,
   CODE_BLOCK_WRAPPER_CLASS,
 } from '../../markdown-classes';
-import { DocumentText, DocumentCodeHeader } from '../document-platform';
+import { DocumentText, DocumentCodeHeader } from '../document-parts';
 import { reportFenceTitle } from '../report-fence-title';
 
 /** Text the eye does not see: a formula next to it is drawn in its line and not as a formula of its own. */
