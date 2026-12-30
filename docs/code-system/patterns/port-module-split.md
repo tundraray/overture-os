@@ -28,3 +28,4 @@
 - [design-library.md](../../features/custom-agents/design-library.md) — `LibraryModule` и `LibraryApiModule` (KD-6)
 - [design-runtime.md](../../features/custom-agents/design-runtime.md) — порт `RecordLibrary`, который реализует `LibraryService`
 - [app-builder/design-api.md](../../features/app-builder/design-api.md) — `AppsModule` только с маршрутами и регистрацией инструментов: импортирует `AgentsModule` и `LibraryModule`, портов не даёт (KD-4)
+- [design-local-runs.md](../../features/hybrid-workspace/design-local-runs.md) — `DesktopModule` даёт порт `LOCAL_ACTIONS` и держит маршруты канала сам: сервисы `agents` им не нужны, делить модуль незачем (KD-4)
