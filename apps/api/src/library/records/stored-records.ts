@@ -39,7 +39,7 @@ export interface StoredRecord {
   readonly updatedAt: Date;
   readonly body: RecordBody;
   readonly holders: StoredHolders;
-  /** The plugin the record belongs to, with its key when it is a shipped one; `null` — none (plugins KD-2). */
+  /** The plugin the record belongs to, with its key when it is a shipped one; `null` — none. */
   readonly plugin: {
     readonly id: string;
     readonly name: string;

@@ -218,7 +218,7 @@ function ownSource(db: Db, viewer: LibraryViewer): SQL {
 }
 
 /**
- * The third source (plugins KD-3): the records of a plugin that is not deleted, that the viewer owns or holds or that
+ * The third source: the records of a plugin that is not deleted, that the viewer owns or holds or that
  * has no owner — a shipped one, open to everyone — and has turned on. The version join keeps only the records its release names, each in the named version;
  * the record's deletion mark does not count, except that a deleted record gives way to a record not deleted of
  * the same name the release also names.

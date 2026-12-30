@@ -218,10 +218,7 @@ function viewFields(
     mine: isMine(record, context.viewerId),
     author: record.author,
     audience: audienceOf(record, context, canEdit),
-    plugin: record.plugin && {
-      id: record.plugin.id,
-      name: record.plugin.name,
-    },
+    plugin: record.plugin,
     ...pluginFields(record, context, plugin, leader ? view : 'release'),
     canEdit,
     canShare: personal || (leader && record.body.kind === 'plugin'),

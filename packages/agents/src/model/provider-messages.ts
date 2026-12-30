@@ -459,7 +459,7 @@ function answerCalls(
  * goes after the answer's last result, so no message stands between a call and its result.
  * Records of state are not messages: the model sees a call and its result, not the call's state records, and
  * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
- * message (turn-context KD-5). A press of a button is no call of the model: once closed, it is a platform note where its
+ * message. A press of a button is no call of the model: once closed, it is a platform note where its
  * result stands.
  */
 export function buildProviderMessages(

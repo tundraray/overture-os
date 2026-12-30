@@ -1,5 +1,10 @@
 'use client';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import {
+  useFormatter,
+  useLocale,
+  useMessages,
+  useTranslations,
+} from 'use-intl';
 import {
   Bot,
   LayoutGrid,
@@ -19,6 +24,7 @@ import {
 } from '@overture-os/contracts';
 import { canUseInChat } from '@overture-os/client';
 import { builtinName } from './builtin-name';
+import { pluginName } from './plugin-action';
 import { ComposerActionRow } from './composer-add-menu';
 import {
   DropdownMenuGroup,
@@ -89,6 +95,7 @@ export type ChatRecordRow = {
 
 export function useComposerRecords(records: Iterable<RecordSummary>) {
   const locale = useLocale();
+  const { common } = useMessages();
   const tLibrary = useTranslations('library');
   const rows = [...records].filter(canUseInChat).map((record) => ({
     chip: {
@@ -101,7 +108,9 @@ export function useComposerRecords(records: Iterable<RecordSummary>) {
     source:
       record.plugin === null
         ? null
-        : tLibrary('label.plugin', { name: record.plugin.name }),
+        : tLibrary('label.plugin', {
+            name: pluginName(common.builtinNames, record.plugin),
+          }),
     manual: !record.offerInChat,
   }));
   return {

@@ -789,13 +789,13 @@ export const ToolResultEntrySchema = entry(
     recorded: z.array(z.string()).optional(),
     startedAt: z.iso.datetime().nullable(),
     finishedAt: z.iso.datetime().nullable(),
-    /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
+    /** The file a `save_file` call saved; `null` for every other call. */
     file: FileSummarySchema.nullable(),
-    /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
+    /** The `ui://` widget the listing of the called MCP tool named; absent for every other call. */
     resourceUri: z.string().optional(),
     /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
     app: AppRefSchema.optional(),
-    /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
+    /** The call's sources by ascending number; empty without any. */
     sources: z.array(ToolSourceSchema),
   }),
 );

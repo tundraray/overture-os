@@ -92,7 +92,7 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
       { callTool } as unknown as McpApps,
       consentRows,
       {
-        shippedPluginOf: () => Promise.resolve(undefined),
+        shippedPlugins: () => Promise.resolve([]),
       } as unknown as LibraryService,
       {} as PluginActionsService,
     ),

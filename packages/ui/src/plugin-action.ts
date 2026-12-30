@@ -1,19 +1,16 @@
-import {
-  type CalledAction,
-  pluginActionToolName,
-} from '@overture-os/contracts';
+import { pluginActionToolName } from '@overture-os/contracts';
 import { hasMessage } from './has-message';
 import { toolCallLabels, type ToolLabels } from './tool-labels';
 
 /**
- * The name of a shipped plugin in the page's language by its key, else the name given with it. `names` is the page's
- * catalogue (`useMessages().common.builtinNames`).
+ * The name of a plugin in the page's language: a shipped one's by its key, any other as it is given. `names` is the
+ * page's catalogue (`useMessages().common.builtinNames`).
  */
 export function pluginName(
   names: Readonly<Record<string, string>>,
-  { key, name }: CalledAction['plugin'],
+  { key, name }: { key: string | null; name: string },
 ): string {
-  return hasMessage(names, key) ? names[key] : name;
+  return key !== null && hasMessage(names, key) ? names[key] : name;
 }
 
 /**

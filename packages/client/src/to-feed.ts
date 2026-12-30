@@ -1602,7 +1602,7 @@ const launchDocumentParts = (
     ),
   );
 
-/** A call joins its turn with what it gave; a call that waits for the user stands under the chain (KD-2). */
+/** A call joins its turn with what it gave; a call that waits for the user stands under the chain. */
 function addCall(
   turn: Turn,
   call: AnswerToolCall,

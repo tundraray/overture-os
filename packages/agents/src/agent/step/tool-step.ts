@@ -195,14 +195,14 @@ interface RuledCall {
   readonly granted: GrantFacts;
 }
 
-/** The server–tool pair of an MCP tool; `null` for a tool of the platform, which no permission can name (KD-2). */
+/** The server–tool pair of an MCP tool; `null` for a tool of the platform, which no permission can name. */
 function pairOf(resolved: ResolvedCall): ToolPair | null {
   const { server, tool } = callTarget(resolved.tool);
   return server === null ? null : { server, tool };
 }
 
 /**
- * Reads the facts of the call rule now: in a schedule's run (chat-scheduling KD-4) its mark and its access level, which
+ * Reads the facts of the call rule now: in a schedule's run its mark and its access level, which
  * the step read with the caller's attendance; and the pairs allowed to the conversation.
  */
 async function grantFactsOf(
@@ -221,7 +221,7 @@ async function grantFactsOf(
   return { pair, scheduleId, scheduleAccess, conversationPairs };
 }
 
-/** Asks the call rule by the facts read now (improvements design-server.md KD-1, KD-2). */
+/** Asks the call rule by the facts read now. */
 async function ruleOn(
   agent: Pick<BaseAgent, 'conversationRows'>,
   resolved: ResolvedCall,
@@ -775,7 +775,7 @@ export async function runToolStep(
     };
   };
 
-  /** Closes the call `refused`; KD-1: the model reads why from the result's text. */
+  /** Closes the call `refused`; the model reads why from the result's text. */
   const refuse = (
     call: CallState,
     reason: ToolRefusalReason,
@@ -1227,7 +1227,7 @@ export async function runToolStep(
               continue;
             }
             if (ruling.kind === 'card') return askUser(call, request);
-            // The card's content is the decision, as in a training; the decision carries the grant (KD-3).
+            // The card's content is the decision, as in a training; the decision carries the grant.
             send = await sendGranted(
               resolved,
               callContext,

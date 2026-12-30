@@ -105,7 +105,7 @@ const BORIS = currentUser({
 });
 const ANYA = { id: fixtureId(1), name: 'Anna Smith', disabled: false };
 /** The plugin Anna leads: a colleague's record reaches Bob only through it. */
-const SRE_TOOLS = { id: fixtureId(100), name: 'sre-tools' };
+const SRE_TOOLS = { id: fixtureId(100), name: 'sre-tools', key: null };
 const RECIPIENT_NOTE =
   'The “sre-tools” plugin is led by Anna Smith. Its agents and skills work with your permissions and connected accounts. Changes in systems happen only after you confirm them. New versions arrive by themselves when the lead releases them.';
 const HAIKU = 'anthropic/claude-haiku-4-5';

@@ -1028,8 +1028,14 @@ const recordViewFields = {
   /** `null` — a system record. */
   author: RecordAuthorSchema.nullable(),
   audience: RecordAudienceSchema,
-  /** The plugin the record belongs to; `null` — not a plugin's record. */
-  plugin: z.object({ id: IdSchema, name: z.string() }).nullable(),
+  /** The plugin the record belongs to, with its key when it is a shipped one; `null` — not a plugin's record. */
+  plugin: z
+    .object({
+      id: IdSchema,
+      name: z.string(),
+      key: PluginKeySchema.nullable(),
+    })
+    .nullable(),
   /** Whether the viewer turned the plugin on; `null` — not a plugin. */
   enabled: z.boolean().nullable(),
   /** `null` — not a plugin. */

@@ -209,7 +209,7 @@ type CompositionRow = PluginComposition['records'][number];
  * The plugin's page `/library/<id>` (plugins UXRD Screen 5; plugin-record.md; design-web.md KD-1 – KD-3): to whom
  * the server gives `canEdit` — the lead and an administrator — the base, the release block, the composition, the
  * systems and the versions; to a recipient the reading of what the plugin holds with its switch. The flags decide
- * every control: the server checks each action (KD-10). A plugin shipped with the platform reads the same to everyone:
+ * every control: the server checks each action. A plugin shipped with the platform reads the same to everyone:
  * its switch, what it holds and its actions.
  */
 export function PluginPage({
@@ -976,8 +976,8 @@ function Versions({
 }
 
 /**
- * PL-07: the recipient reads the plugin — MC-22 and what the plugin holds. No lead's controls, versions or unreleased
- * records (AC-17.2).
+ * The recipient reads the plugin: who leads it and what it holds. No lead's controls, versions or unreleased
+ * records.
  */
 function RecipientPlugin({
   plugin,
@@ -996,8 +996,8 @@ function RecipientPlugin({
 }
 
 /**
- * What a plugin holds, to read: the description, the records by kind (links only while the plugin is on, AC-24.1) and
- * the systems with "not available to you" (AC-19.3).
+ * What a plugin holds, to read: the description, the records by kind (links only while the plugin is on) and
+ * the systems with "not available to you".
  */
 function PluginDefinition({
   plugin,

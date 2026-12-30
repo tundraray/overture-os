@@ -47,7 +47,7 @@ import { recordCardOf } from '@overture-os/client';
 
 /**
  * The third answer stands only on the action card of an MCP tool or of a plugin's action — the server takes it on no
- * other (KD-6): a code run and an agent's script come without either, a brief and a record card are other kinds.
+ * other: a code run and an agent's script come without either, a brief and a record card are other kinds.
  */
 const allowsInConversation = (confirmation: Confirmation): boolean =>
   confirmation.kind === AGENTS_TOOL_CONFIRMATION &&

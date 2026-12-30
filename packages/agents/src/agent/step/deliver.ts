@@ -241,7 +241,7 @@ function scriptNotice(
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
  * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
- * it waits for (turn-context KD-6). A press of a button is an `action_call`, with its interrupted result right after it
+ * it waits for. A press of a button is an `action_call`, with its interrupted result right after it
  * when an `interrupt` came later. A question and a script have no session, so only a
  * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
@@ -419,7 +419,7 @@ export async function writeDelivered(
 /**
  * Whether the step's messages hold more than an `interrupt`: a question's `child_finished` is no more than it
  * (the tool step reads the answer), so an interrupt with it still only closes the calls and waits. Nor is a
- * `compact`, a command and not a message to the agent (context-compaction KD-8): it leaves the `interrupted` mark. Nor
+ * `compact`, a command and not a message to the agent: it leaves the `interrupted` mark. Nor
  * is a press the interrupt closed.
  */
 export async function hasOtherMessages(

@@ -50,6 +50,17 @@ const hasEnded = (view: ActionCallView): view is EndedPress =>
 
 /** How long after a request that got no answer it is sent again. */
 const LOST_REQUEST_RETRY_MS = 3000;
+/**
+ * The request got no answer of the server: the network failed, or a proxy before the server answered in its place, a
+ * 5xx without an error code.
+ */
+const isUnanswered = (error: unknown): boolean =>
+  isApiRequestError(error) &&
+  (error.kind === 'network' ||
+    (error.status !== undefined &&
+      error.status >= 500 &&
+      error.code === undefined));
+
 /** The least time between two reads of one press. */
 const REREAD_INTERVAL_MS = 500;
 
@@ -92,7 +103,7 @@ export function pressPluginAction({
         if (hasEnded(view)) end(() => resolve(view));
         else onQueued(view.call === null);
       } catch (error) {
-        if (isApiRequestError(error) && error.kind === 'network')
+        if (isUnanswered(error))
           retry = setTimeout(request, LOST_REQUEST_RETRY_MS);
         else end(() => reject(error));
       }

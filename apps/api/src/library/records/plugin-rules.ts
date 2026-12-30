@@ -14,7 +14,7 @@ interface OwnedRecord {
 
 /**
  * The actor leads the plugin (KD-7): an administrator, or the plugin's owner with the right to lead plugins. A
- * record of a plugin is owned by the plugin's owner (KD-2), so the same rule answers for the plugin's records. Nobody
+ * record of a plugin is owned by the plugin's owner, so the same rule answers for the plugin's records. Nobody
  * leads a shipped plugin, which has no owner: only a migration changes it.
  */
 export function leadsPlugin(

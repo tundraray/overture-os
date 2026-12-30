@@ -58,41 +58,50 @@ afterEach(() => vi.useRealTimers());
 // Catches a press that a lost answer turns into a second run of the action, one that never learns its end after the
 // queue, and one that goes on asking once it has ended.
 describe('pressPluginAction', () => {
-  it('repeats a lost press with its call id, waits in the queue and ends with the call', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    const pressed: unknown[] = [];
-    let state: ActionCallView = QUEUED;
-    server.use(
-      http.post('/api/threads/t1/actions', async ({ request }) => {
-        pressed.push(await request.json());
-        return pressed.length === 1
-          ? HttpResponse.error()
-          : HttpResponse.json(QUEUED, { status: 202 });
-      }),
-      http.get(`/api/threads/t1/actions/${BODY.callId}`, () =>
-        HttpResponse.json(state),
-      ),
-    );
-    const { live, emit, listeners } = testLive();
-    const onQueued = vi.fn();
+  it.each([
+    ['a network failure', () => HttpResponse.error()],
+    [
+      'a 500 of the proxy',
+      () => HttpResponse.text('Internal Server Error', { status: 500 }),
+    ],
+  ])(
+    'repeats a press lost to %s with its call id, waits in the queue and ends with the call',
+    async (_, lost) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      const pressed: unknown[] = [];
+      let state: ActionCallView = QUEUED;
+      server.use(
+        http.post('/api/threads/t1/actions', async ({ request }) => {
+          pressed.push(await request.json());
+          return pressed.length === 1
+            ? lost()
+            : HttpResponse.json(QUEUED, { status: 202 });
+        }),
+        http.get(`/api/threads/t1/actions/${BODY.callId}`, () =>
+          HttpResponse.json(state),
+        ),
+      );
+      const { live, emit, listeners } = testLive();
+      const onQueued = vi.fn();
 
-    const press = pressPluginAction({
-      live,
-      threadId: 't1',
-      body: BODY,
-      onQueued,
-    });
-    await vi.waitFor(() => expect(pressed).toHaveLength(1));
-    await vi.waitFor(async () => {
+      const press = pressPluginAction({
+        live,
+        threadId: 't1',
+        body: BODY,
+        onQueued,
+      });
+      await vi.waitFor(() => expect(pressed).toHaveLength(1));
+      await vi.waitFor(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(onQueued).toHaveBeenCalledWith(true);
+      });
+      expect(pressed).toEqual([BODY, BODY]);
+
+      state = ENDED;
+      emit();
       await vi.advanceTimersByTimeAsync(1000);
-      expect(onQueued).toHaveBeenCalledWith(true);
-    });
-    expect(pressed).toEqual([BODY, BODY]);
-
-    state = ENDED;
-    emit();
-    await vi.advanceTimersByTimeAsync(1000);
-    await expect(press).resolves.toMatchObject({ value: { id: 1 } });
-    expect(listeners.size).toBe(0);
-  });
+      await expect(press).resolves.toMatchObject({ value: { id: 1 } });
+      expect(listeners.size).toBe(0);
+    },
+  );
 });

@@ -292,7 +292,11 @@ const renderPlugin = (
       <AppView
         record={{
           ...COLLEAGUES_APP,
-          plugin: { id: 'plugin-1', name: 'Project folder' },
+          plugin: {
+            id: 'plugin-1',
+            name: 'Project folder',
+            key: 'project_folder',
+          },
           consented: true,
           content: { program: NOTES_PROGRAM, functions: [], actions: [] },
         }}

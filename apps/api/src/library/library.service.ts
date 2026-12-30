@@ -798,19 +798,6 @@ export class LibraryService {
     );
   }
 
-  /** The shipped plugin the app belongs to, as the viewer has it; `undefined` — the app is of no shipped plugin. */
-  async shippedPluginOf(
-    viewerId: string,
-    appId: string,
-  ): Promise<ShippedPlugin | undefined> {
-    // Read past the viewer's list, which holds no app of a plugin he turned off.
-    const app = isUuid(appId) ? await this.records.panelOne(appId) : undefined;
-    if (app === undefined || !isShipped(app)) return undefined;
-    return (await this.shippedPlugins(viewerId)).find(
-      (plugin) => plugin.appId === appId,
-    );
-  }
-
   /** The one app a shipped plugin's release names, in the version it names. */
   private async shippedApp(
     release: PluginContent,

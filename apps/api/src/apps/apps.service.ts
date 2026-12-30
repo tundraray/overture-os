@@ -61,19 +61,28 @@ export class AppsService {
   ) {}
 
   async visibleApp(viewerId: string, appId: string): Promise<VisibleApp> {
+    return (
+      (await this.findVisible(viewerId, appId)) ?? this.missing(viewerId, appId)
+    );
+  }
+
+  /** `undefined` — no app the viewer sees. */
+  private async findVisible(
+    viewerId: string,
+    appId: string,
+  ): Promise<VisibleApp | undefined> {
     const record = await this.records.visibleOne(
       await this.identity.viewerOf(viewerId),
       appId,
     );
-    if (record?.body.kind === 'app')
-      return {
-        id: record.id,
-        ownerId: record.ownerId,
-        shipped: isShipped(record),
-        version: record.version,
-        content: record.body.content,
-      };
-    return this.missing(viewerId, appId);
+    if (record?.body.kind !== 'app') return undefined;
+    return {
+      id: record.id,
+      ownerId: record.ownerId,
+      shipped: isShipped(record),
+      version: record.version,
+      content: record.body.content,
+    };
   }
 
   /** A visible app whose store and MCP tools are called directly: any but a shipped plugin's, which answers as missing. */
@@ -103,13 +112,12 @@ export class AppsService {
     );
   }
 
-  /** The visible app whose calls the viewer may run; otherwise 403 APP_CONSENT_REQUIRED, audited. */
-  private async runnableApp(
+  /** Throws 403 APP_CONSENT_REQUIRED, audited, when the viewer may not run the app's calls. */
+  private async requireConsent(
     viewerId: string,
-    appId: string,
-  ): Promise<VisibleApp> {
-    const app = await this.personalApp(viewerId, appId);
-    if (await this.consented(viewerId, app)) return app;
+    app: VisibleApp,
+  ): Promise<void> {
+    if (await this.consented(viewerId, app)) return;
     await this.auditLog.record({
       kind: 'access_denied',
       actor: viewerId,
@@ -162,20 +170,24 @@ export class AppsService {
       readonly signal: AbortSignal;
     },
   ): Promise<AppFunctionResult | null> {
-    const plugin = await this.library.shippedPluginOf(
-      call.viewerId,
-      call.appId,
-    );
-    if (plugin !== undefined)
+    const { viewerId, appId } = call;
+    const app = await this.findVisible(viewerId, appId);
+    // The viewer's list holds no app of a shipped plugin he turned off.
+    if (app === undefined || app.shipped) {
+      const plugin = (await this.library.shippedPlugins(viewerId)).find(
+        (candidate) => candidate.appId === appId,
+      );
+      if (plugin === undefined) return this.missing(viewerId, appId);
       return appFunctionResult(await this.pluginActions.read(plugin, call));
-    const app = await this.runnableApp(call.viewerId, call.appId);
+    }
+    await this.requireConsent(viewerId, app);
     const fn = app.content.functions.find(
       (candidate) => candidate.name === call.functionName,
     );
     if (fn === undefined) throw httpError('APP_FUNCTION_NOT_FOUND');
     return appFunctionResult(
       await this.functions.run({
-        scope: { appId: app.id, viewerId: call.viewerId },
+        scope: { appId: app.id, viewerId },
         fn,
         input: call.args,
         signal: call.signal,
@@ -187,7 +199,8 @@ export class AppsService {
   async callTool(
     call: AppCall & { readonly tool: string },
   ): Promise<McpAppToolResult> {
-    const app = await this.runnableApp(call.viewerId, call.appId);
+    const app = await this.personalApp(call.viewerId, call.appId);
+    await this.requireConsent(call.viewerId, app);
     const parts = mcpToolNameParts(call.tool);
     if (parts === null) throw httpError('VALIDATION_FAILED');
     const answer = await this.mcpApps.callTool(

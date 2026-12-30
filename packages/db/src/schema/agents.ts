@@ -30,7 +30,7 @@ export const agents = app.table(
     id: uuid('id').primaryKey().defaultRandom(),
     /** `agent`, `deep_agent`, `skill`, `plugin` or `app`; never changes. */
     kind: text('kind').notNull(),
-    /** Null — a system agent, a shipped plugin or a record of one (an exception to the owner rule, design-agents.md). */
+    /** Null — a system agent, a shipped plugin or a record of one. */
     ownerId: uuid('owner_id').references(() => identityUsers.id, {
       onDelete: 'cascade',
     }),
