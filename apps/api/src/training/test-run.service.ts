@@ -11,8 +11,6 @@ import {
 import {
   SessionTaskStatusSchema,
   TaskStatusSchema,
-  type TestRunPlan,
-  type TestRunTest,
   type TestRunView,
   type TrainingActivated,
 } from '@overture-os/contracts';
@@ -347,20 +345,6 @@ export class TestRunService {
     if (row === undefined)
       throw new Error(`Test run ${trainerId} has no training row`);
     return row;
-  }
-
-  /** `offer_agent`: the user took the offered agent. */
-  take(testRunId: string, agentId: string): Promise<void> {
-    return this.trainings.take(testRunId, agentId);
-  }
-
-  /** `propose_plan`: writes the confirmed plan and the tests it names. */
-  setPlan(
-    testRunId: string,
-    plan: TestRunPlan,
-    tests: TestRunTest[],
-  ): Promise<void> {
-    return this.trainings.setPlan(testRunId, plan, tests);
   }
 
   /**

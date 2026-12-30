@@ -13,7 +13,15 @@ interface Run {
 /** The end of the turn of a deep agent built anew for this step, as every step builds it. */
 async function endOf(text: string, run: Run) {
   const agent = Object.assign(Object.create(DeepAgent.prototype), {
-    finalSubagent: run.finalSubagent ?? null,
+    launch: {
+      run: {
+        version: {
+          kind: 'deep_agent',
+          content: { finalSubagent: run.finalSubagent ?? null },
+        },
+        subagent: null,
+      },
+    },
     tasks: {
       listTree: async () => [],
       get: async () => ({

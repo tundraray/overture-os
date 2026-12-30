@@ -32,7 +32,7 @@ import {
   type TrainerPlanCard,
   TrainingSkillUnavailableErrorSchema,
 } from '@overture-os/contracts';
-import type { TrainingRow } from '@overture-os/db';
+import { type TrainingRow, TrainingsRepository } from '@overture-os/db';
 import { z } from 'zod';
 import { errorCodeOf } from '../common/api-error';
 import type { ChatContext, ChatReview } from '../library/library.types';
@@ -252,7 +252,7 @@ const refused = (text: string): Refusal => ({
  * declared only by the trainer in its test-run mode: `library_overview` reads; `offer_agent` and `propose_plan` run
  * only once the user approved their cards: the first takes the offered agent, the second writes the plan and its tests;
  * `create_agent` builds exactly that plan. The name and the servers are checked by the rules of `create_record` on
- * behalf of the starter outside the transaction; the row is written in the step's commit by `TestRunService`.
+ * behalf of the starter outside the transaction; the test run's row is written in the step's commit.
  */
 function createTestRunTools(deps: {
   readonly chatLibrary: LibraryChatService;
@@ -260,6 +260,7 @@ function createTestRunTools(deps: {
   readonly registry: McpRegistry;
   readonly settings: SettingsService;
   readonly testRuns: TestRunService;
+  readonly trainings: TrainingsRepository;
   readonly logger: Logger;
 }) {
   const logger = deps.logger.child({ service: 'training.test_run_tools' });
@@ -362,7 +363,9 @@ function createTestRunTools(deps: {
       (await launchableAgent(caller.ownerId, args.agentId)) !== undefined,
     async execute({ args, caller, callId, prepared }) {
       if (!prepared) return refused(NOT_LAUNCHABLE);
-      await deps.testRuns.take(caller.agentId, args.agentId);
+      await deps.trainings.update(caller.agentId, {
+        takenAgentId: args.agentId,
+      });
       logger.info('agent taken', {
         testRunId: caller.agentId,
         callId,
@@ -414,11 +417,10 @@ function createTestRunTools(deps: {
       },
     },
     async execute({ args: { tests, ...plan }, caller, callId }) {
-      await deps.testRuns.setPlan(
-        caller.agentId,
+      await deps.trainings.update(caller.agentId, {
         plan,
-        tests.map((test) => ({ ...test, rounds: [] })),
-      );
+        tests: tests.map((test) => ({ ...test, rounds: [] })),
+      });
       logger.info('plan confirmed', {
         testRunId: caller.agentId,
         callId,
@@ -567,6 +569,7 @@ export class TestRunToolsRegistration implements OnModuleInit {
     private readonly chatLibrary: LibraryChatService,
     private readonly settings: SettingsService,
     private readonly testRuns: TestRunService,
+    private readonly trainings: TrainingsRepository,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -577,6 +580,7 @@ export class TestRunToolsRegistration implements OnModuleInit {
       registry: this.mcpRegistry,
       settings: this.settings,
       testRuns: this.testRuns,
+      trainings: this.trainings,
       logger: this.logger,
     });
     for (const tool of tools) this.registry.register(tool);

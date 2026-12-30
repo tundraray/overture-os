@@ -68,7 +68,6 @@ const scripts = [
 const parent = {
   callId: 'parent',
   args: { input: { customer: 'A' } },
-  result: null,
 };
 
 function operation(

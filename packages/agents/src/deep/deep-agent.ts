@@ -16,7 +16,7 @@ import {
 } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
-import { type AgentTask, BaseAgent } from '../agent/base-agent';
+import { BaseAgent } from '../agent/base-agent';
 import { withCoreAgentPolicy } from '../agent/core-policy';
 import { entriesOf, reportOf } from '../agent/step/deliver';
 import type { TurnTools } from '../agent/step/turn-tools';
@@ -41,13 +41,15 @@ import {
   type ProcedureDecision,
 } from './procedures/procedure';
 import type { SessionTool } from '../tools/tool-registry';
+import type { DeepAgentVersion } from './deep-definition';
 import type { TaskArgs } from './delegation-rules';
 import type { AgentTool } from '../tools/tool';
 import {
-  createDelegations,
+  checkDelegations,
+  closeWithResult,
   createTaskTool,
-  type Delegations,
-  type TaskCall,
+  delegationClosings,
+  openDelegations,
 } from './task-delegation';
 import { agentOwner, type AgentState } from '../agent/agent-state';
 
@@ -83,22 +85,33 @@ export class DeepAgent extends BaseAgent {
   @Inject(MASK_SECRETS)
   private readonly maskProcedureSecrets!: (text: string) => string;
 
+  /** The run's version: a deep agent's own, not one of its subagents. */
+  get version(): DeepAgentVersion {
+    const { version, subagent } = this.run;
+    if (version.kind !== 'deep_agent' || subagent !== null)
+      throw new Error(
+        `Agent ${this.task.taskId} runs as a deep agent on ${version.kind} version ${version.id}`,
+      );
+    return version;
+  }
+
   /** The task tool and the procedures of this run's immutable version. */
   override get kindOwnTools(): readonly AgentTool[] {
-    const { version } = this.run;
-    return version.kind === 'deep_agent'
-      ? [...TASK_TOOL_OF_KIND, ...version.content.procedures.map(procedureTool)]
-      : TASK_TOOL_OF_KIND;
+    return [
+      ...TASK_TOOL_OF_KIND,
+      ...this.version.content.procedures.map(procedureTool),
+    ];
   }
 
   private procedureOf(
     call: Pick<CallState, 'tool' | 'server'>,
   ): ProcedureDefinition | undefined {
     const name = procedureNameOf(call.tool, call.server);
-    const { version } = this.run;
-    return name === null || version.kind !== 'deep_agent'
+    return name === null
       ? undefined
-      : version.content.procedures.find((procedure) => procedure.name === name);
+      : this.version.content.procedures.find(
+          (procedure) => procedure.name === name,
+        );
   }
 
   override operationValue(
@@ -117,10 +130,13 @@ export class DeepAgent extends BaseAgent {
         : this.procedureOf(parent)?.operations.find(
             ({ id }) => id === origin.operationId,
           );
-    const { version } = this.run;
-    if (operation === undefined || version.kind !== 'deep_agent')
+    if (operation === undefined)
       return { kind: 'invalid', reason: 'operation definition is missing' };
-    const value = projectOperation(operation, version.content.scripts, raw);
+    const value = projectOperation(
+      operation,
+      this.version.content.scripts,
+      raw,
+    );
     if (value.kind !== 'valid' || operation.kind !== 'task') return value;
     return {
       kind: 'valid',
@@ -261,49 +277,22 @@ export class DeepAgent extends BaseAgent {
     return {
       outcome: 'continue',
       commit: async () => {
-        const closed = await this.callRecords.close(this.caller, active, {
-          outcome: result.kind === 'completed' ? 'success' : 'tool_error',
-          resultText: text,
+        await closeWithResult(this, {
+          call: active,
+          ending: {
+            outcome: result.kind === 'completed' ? 'success' : 'tool_error',
+            resultText: text,
+          },
+          stored,
         });
-        if (closed !== undefined && stored !== undefined)
-          await this.callRecords.storeResult(ctx.taskId, active.callId, stored);
         await this.history.append(ctx.taskId, await entriesOf(this, ctx));
       },
     };
   }
 
-  /** The subagent whose answer ends the run, from the version; `null` — the deep agent's own answer does. */
-  private finalSubagent: string | null = null;
-
-  /** The delegations of `task`; built in `start`. */
-  private delegations!: Delegations;
-
-  /** The shared start, then the version must be a deep agent's own: its final subagent is read from it. */
-  override async start(task: AgentTask): Promise<void> {
-    await super.start(task);
-    // The settings of large results are read for each `task` ending (tool-result-reading R-5).
-    this.delegations = createDelegations({
-      sessions: this.sessions,
-      history: this.history,
-      messageRows: this.messageRows,
-      callRecords: this.callRecords,
-      resultSettings: () => this.promptBlocks.toolResultSettings(),
-      maxDepth: this.config.maxDepth,
-      files: this.files,
-    });
-    const { version, subagent } = this.run;
-    if (version.kind !== 'deep_agent' || subagent !== null) {
-      throw new Error(
-        `Agent ${this.task.taskId} runs as a deep agent on ${version.kind} version ${version.id}`,
-      );
-    }
-    this.finalSubagent = version.content.finalSubagent;
-  }
-
   /**
    * The step after their start closes the sent `task` calls, never as `unknown`: each subagent by its
-   * `child_finished` this step delivers, one without it as still running (data-model/design-runtime.md, KD-2,
-   * the `task` tool contract).
+   * `child_finished` this step delivers, one without it as still running.
    */
   override async closeDelegated(
     ctx: StepContext,
@@ -311,8 +300,9 @@ export class DeepAgent extends BaseAgent {
     state: AgentState,
   ): Promise<CallClosing[]> {
     if (calls.length === 0) return [];
-    const results = await this.delegations.closings(
-      { taskId: ctx.taskId, ownerId: agentOwner(ctx), logger: ctx.logger },
+    const results = await delegationClosings(
+      this,
+      ctx.logger,
       calls,
       finishedChildren(ctx),
     );
@@ -325,9 +315,9 @@ export class DeepAgent extends BaseAgent {
               result.stored?.value ?? result.ending.resultText,
             )
           : undefined;
-      return this.delegations.close(this.caller, {
-        ...result,
-        stored: procedureStoredResult(procedureValue, result.stored) ?? null,
+      return closeWithResult(this, {
+        call: result.call,
+        stored: procedureStoredResult(procedureValue, result.stored),
         ending: {
           ...result.ending,
           ...(procedureValue === undefined ? {} : { procedureValue }),
@@ -345,7 +335,7 @@ export class DeepAgent extends BaseAgent {
   }
 
   /**
-   * The `task` calls of the answer, checked together once every other call is closed (KD-4): a refusal is
+   * The `task` calls of the answer, checked together once every other call is closed: a refusal is
    * closed with its text; the accepted ones start their subagents in the commit, and the step waits for them.
    */
   override async delegate({
@@ -387,19 +377,11 @@ export class DeepAgent extends BaseAgent {
       };
     }
     // The schema checked the arguments against the session's `task`, as its declaration describes it.
-    const taskCalls: TaskCall[] = calls.map(({ call, args }) => ({
-      call,
-      args: args as TaskArgs,
-    }));
-    const decision = await this.delegations.decide(caller, taskCalls);
-    const refusals = decision.refused.map((refusal) => {
-      const call = taskCalls.find(
-        (candidate) => candidate.call.callId === refusal.callId,
-      )?.call;
-      if (call === undefined)
-        throw new Error(
-          `Refused task call ${refusal.callId} is not of this step`,
-        );
+    const decision = await checkDelegations(
+      this,
+      calls.map(({ call, args }) => ({ call, args: args as TaskArgs })),
+    );
+    const refusals = decision.refused.map(({ call, ...refusal }) => {
       ctx.logger.info('task delegation refused', {
         agentId: ctx.taskId,
         rootId: ctx.rootId,
@@ -423,7 +405,7 @@ export class DeepAgent extends BaseAgent {
         agentId: ctx.taskId,
         rootId: ctx.rootId,
         ownerId: ctx.ownerId,
-        callId: accepted.callId,
+        callId: accepted.call.callId,
         subagent: accepted.subagent,
         form: accepted.form.kind,
         tasks: accepted.form.kind === 'single' ? 1 : accepted.form.items.length,
@@ -437,15 +419,10 @@ export class DeepAgent extends BaseAgent {
         decision.accepted.length === 0
           ? null
           : (effects) =>
-              this.delegations.open({
+              openDelegations(this, {
                 effects,
                 caller,
                 accepted: decision.accepted,
-                procedureCallIds: new Set(
-                  calls
-                    .filter(({ call }) => call.origin.kind === 'procedure')
-                    .map(({ call }) => call.callId),
-                ),
                 logger: ctx.logger,
               }),
     };
@@ -463,7 +440,8 @@ export class DeepAgent extends BaseAgent {
   ): Promise<TurnEnd> {
     const end = await super.endOfTurn(ctx, answer);
     const byDocument =
-      end.ending.kind === 'empty_answer' && this.finalSubagent === null;
+      end.ending.kind === 'empty_answer' &&
+      this.version.content.finalSubagent === null;
     if (end.ending.kind !== 'complete' && !byDocument) return end;
     const document = answer.continues
       ? undefined
@@ -489,15 +467,14 @@ export class DeepAgent extends BaseAgent {
   }
 
   /**
-   * How the last finished single `task` of the final subagent ended, and its last message (DC-4; deep-agents
-   * design-task.md KD-6): its call's result names the subagent's task, whose outcome its task keeps
-   * (`TaskControl.get`). Read by kind, not from the step's entries: the result may stand before the last
+   * How the last finished single `task` of the final subagent ended, and its last message: its call's result names the
+   * subagent's task, whose outcome its task keeps (`TaskControl.get`). Read by kind, not from the step's entries: the result may stand before the last
    * compaction. `null` — the version names no final subagent, and the deep agent's own answer ends the run.
    */
   protected override async finalAnswer(
     ctx: StepContext,
   ): Promise<FinalAnswer | null> {
-    const subagent = this.finalSubagent;
+    const subagent = this.version.content.finalSubagent;
     if (subagent === null) return null;
     return { subagent, report: await this.finalSubagentReport(ctx, subagent) };
   }

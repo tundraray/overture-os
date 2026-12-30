@@ -484,7 +484,7 @@ export async function runTestRunStep(
       }
     if (judgeResolution?.kind === 'refused')
       await auditStartRefusal(trainer.audit, judgeResolution);
-    await trainer.trainingRows.writeTests(row.id, tests);
+    await trainer.trainingRows.update(row.id, { tests });
     for (const decided of judged)
       ctx.logger.info('test judged', {
         trainingId: row.id,

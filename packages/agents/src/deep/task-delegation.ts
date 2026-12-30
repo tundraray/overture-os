@@ -8,22 +8,16 @@ import {
   ToolFileIdsSchema,
   type FileSummary,
 } from '@overture-os/contracts';
-import type { MessagesRepository, StoredToolResult } from '@overture-os/db';
+import type { StoredToolResult } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import type { ConversationFiles } from '../files/conversation-files';
 import { descriptionLine } from '../start/chat-listing';
 import type { CallState } from '../session/call-state';
 import type { HistoryEntry } from '../session/history-entries';
-import type { RunStart } from '../start/run-definition';
-import type {
-  CallEnding,
-  CallingAgent,
-  CallRecords,
-} from '../session/call-records';
+import type { CallEnding } from '../session/call-records';
 import type { History } from '../session/history';
-import { AnswerFieldSchema, type Sessions } from '../session/sessions';
+import { AnswerFieldSchema } from '../session/sessions';
 import {
   childTooDeep,
   startChild,
@@ -36,11 +30,8 @@ import type {
   ToolDeclaration,
 } from '../tools/tool';
 import { briefOfTask, type DeepAgentBrief } from '../start/brief';
-import {
-  type DeepAgentVersion,
-  delegationTeam,
-  subagentStart,
-} from './deep-definition';
+import type { DeepAgent } from './deep-agent';
+import { delegationTeam, subagentStart } from './deep-definition';
 import {
   type AcceptedDelegation,
   type DelegationCall,
@@ -160,11 +151,11 @@ function loggedTaskArgs({
 }
 
 /**
- * `task` as the registry holds it (deep-agents/design-task.md KD-4): its schema, description and log rule; a deep
- * agent sees it by its declaration — its subagents, and the fields its flags allow (DC-6). Its
+ * `task` as the registry holds it: its schema, description and log rule; a deep
+ * agent sees it by its declaration — its subagents, and the fields its flags allow. Its
  * calls never run one by one — the tool step hands all `task` calls of an answer to `DeepAgent`, which checks
- * them together and starts their subagents as awaited children through `Delegations` — so `execute` is never
- * reached.
+ * them together (`checkDelegations`) and starts their subagents as awaited children (`openDelegations`) — so
+ * `execute` is never reached.
  */
 export function createTaskTool(): InCommitAgentTool<TaskArgs> {
   return {
@@ -188,85 +179,11 @@ export function createTaskTool(): InCommitAgentTool<TaskArgs> {
   };
 }
 
-/** A `task` call the step checked: its record and its parsed arguments. */
-export interface TaskCall {
-  readonly call: CallState;
-  readonly args: TaskArgs;
-}
-
 /** How a sent `task` call closes: its ending and the full result to store. */
 export interface DelegationClosing {
   readonly call: CallState;
   readonly ending: CallEnding;
-  readonly stored: StoredToolResult | null;
-}
-
-/** What `DeepAgent` asks of `task` (KD-4, KD-5). */
-export interface Delegations {
-  /** Checks the `task` calls of one answer together, outside any transaction. */
-  decide(
-    caller: ToolCaller,
-    calls: readonly TaskCall[],
-  ): Promise<DelegationDecision>;
-  /**
-   * In the step's commit: each subagent an awaited child with its session and assignment, and the `tool_sent` of
-   * each accepted call with its task ids. The step then ends with `wait`, and the runtime wakes the agent by the rule of awaited children.
-   */
-  open(input: {
-    readonly effects: StepEffects;
-    readonly caller: ToolCaller;
-    readonly accepted: readonly AcceptedDelegation[];
-    readonly procedureCallIds?: ReadonlySet<string>;
-    readonly logger: Logger;
-  }): Promise<void>;
-  /**
-   * The endings of the sent `task` calls in the step after their start, outside any transaction: each subagent
-   * by its `child_finished` of this step (`finished`, by child task id), one without it as still running
-   * (data-model/design-runtime.md, the `task` tool contract).
-   */
-  closings(
-    ctx: {
-      readonly taskId: string;
-      readonly ownerId: string;
-      readonly logger: Logger;
-    },
-    calls: readonly CallState[],
-    finished: ReadonlyMap<string, ChildFinishedPayload>,
-  ): Promise<DelegationClosing[]>;
-  /** In the step's commit: the call's `tool_result` and its stored result. */
-  close(
-    agent: CallingAgent,
-    closing: DelegationClosing,
-  ): Promise<HistoryEntry | undefined>;
-}
-
-export interface DelegationsDeps {
-  /** The session of each subagent, the `tool_sent` and the closing of each call. */
-  readonly sessions: Sessions;
-  readonly history: History;
-  /** How many single assignments each subagent already got (`maxRuns`). */
-  readonly messageRows: Pick<MessagesRepository, 'singleTaskRuns'>;
-  readonly callRecords: CallRecords;
-  /** The threshold of a stored result, as for an MCP result (tool-result-reading R-5). */
-  readonly resultSettings: () => Promise<SettingsValue<'tool_result_settings'>>;
-  /** `AGENT_MAX_DEPTH`. */
-  readonly maxDepth: number;
-  /** The caller's files, read only for an answer whose calls name files (conversation-files DC-11). */
-  readonly files: Pick<ConversationFiles, 'ofAgent'>;
-}
-
-/** The deep agent's run of the caller: `task` is a deep agent's tool. */
-function deepAgentOf(caller: ToolCaller): {
-  readonly run: RunStart;
-  readonly version: DeepAgentVersion;
-} {
-  const { run } = caller;
-  if (run.version.kind !== 'deep_agent' || run.subagent !== null) {
-    throw new Error(
-      `Agent ${caller.agentId} calls task without a deep agent's version`,
-    );
-  }
-  return { run, version: run.version };
+  readonly stored: StoredToolResult | undefined;
 }
 
 /** The brief of a deep agent `start_deep_agent` started: its first entry; `null` for any other task. */
@@ -320,188 +237,208 @@ function partsOf(accepted: AcceptedDelegation): {
   }));
 }
 
-export function createDelegations(deps: DelegationsDeps): Delegations {
-  const { resultSettings, maxDepth } = deps;
-  const { sessions, history, messageRows, callRecords } = deps;
-
-  /** The ending of a single call: the answer, a long one stored; any other end as an error. */
-  function singleEnding(
-    call: CallState,
-    childTaskId: string,
-    end: SubagentEnd,
-    settings: SettingsValue<'tool_result_settings'>,
-  ): Pick<DelegationClosing, 'ending' | 'stored'> {
-    if (end.answer === null) {
-      return {
-        ending: {
-          outcome: ToolOutcomeSchema.enum.tool_error,
-          resultText: end.line ?? '',
-          childTaskId,
-        },
-        stored: null,
-      };
-    }
-    const { text, stored = null } = resultForModel(
-      call.callId,
-      { value: end.answer, text: end.answer },
-      settings,
-    );
+/** The ending of a single call: the answer, a long one stored; any other end as an error. */
+function singleEnding(
+  call: CallState,
+  childTaskId: string,
+  end: SubagentEnd,
+  settings: SettingsValue<'tool_result_settings'>,
+): DelegationClosing {
+  if (end.answer === null) {
     return {
-      ending: { outcome: 'success', resultText: text, childTaskId },
-      stored,
-    };
-  }
-
-  /** The ending of a list call: the table, the full one stored when it is cut (KD-5). */
-  function listEnding(
-    call: CallState,
-    args: TaskArgs,
-    ends: readonly SubagentEnd[],
-  ): Pick<DelegationClosing, 'ending' | 'stored'> {
-    const items = (args.items ?? []).map(itemText);
-    const table = resultTable({
-      rows: ends.map((end, index) => ({ ...end, item: items[index] ?? '' })),
-      answerFields: (args.answerFields ?? []).map((field) => field.name),
-      callId: call.callId,
-      maxChars: TASK_TABLE_MAX_CHARS,
-    });
-    return {
+      call,
       ending: {
-        outcome: 'success',
-        resultText: table.text,
+        outcome: ToolOutcomeSchema.enum.tool_error,
+        resultText: end.line ?? '',
+        childTaskId,
       },
-      stored: table.cut ? { value: table.full, text: table.full } : null,
+      stored: undefined,
     };
   }
-
+  const { text, stored } = resultForModel(
+    call.callId,
+    { value: end.answer, text: end.answer },
+    settings,
+  );
   return {
-    async decide(caller, calls) {
-      const deepAgent = deepAgentOf(caller);
-      const runs = await messageRows.singleTaskRuns(caller.agentId, TASK_TOOL);
-      const namesFiles = calls.some(
-        ({ args }) =>
-          (args.files ?? []).length > 0 ||
-          (args.items ?? []).some((item) => typeof item !== 'string'),
-      );
-      const visibleFiles = namesFiles
-        ? await deps.files.ofAgent(caller.agentId)
-        : [];
-      const delegationCalls: DelegationCall[] = calls.map(({ call, args }) => ({
-        callId: call.callId,
-        args,
-      }));
-      return decideDelegations({
-        calls: delegationCalls,
-        team: delegationTeam(deepAgent.version.content),
-        singleRuns: new Map(runs.map((row) => [row.subagent, row.runs])),
-        childTooDeep: childTooDeep(caller.depth, maxDepth),
-        visibleFiles,
-      });
-    },
-
-    async open({ effects, caller, accepted, procedureCallIds, logger }) {
-      const deepAgent = deepAgentOf(caller);
-      const brief = await briefOf(history, caller.agentId);
-      const children = accepted.flatMap((delegation) =>
-        partsOf(delegation).map(({ description, body, files }) => {
-          const run = subagentStart(deepAgent.run, delegation);
-          if (run === null)
-            throw new Error(
-              `Subagent ${delegation.subagent} left the team of ${caller.agentId}`,
-            );
-          const request: StartChildRequest = {
-            run,
-            prompt: assignmentOf(brief, body),
-            description,
-            files,
-            awaited: true,
-            answerFields: delegation.answerFields,
-            ...(procedureCallIds?.has(delegation.callId) === true
-              ? { procedureReadOnly: true }
-              : {}),
-          };
-          return { delegation, request };
-        }),
-      );
-      const taskIds: string[] = [];
-      for (const { delegation, request } of children) {
-        const taskId = await startChild(
-          { sessions, maxDepth },
-          { effects, caller, callId: delegation.callId },
-          request,
-        );
-        taskIds.push(taskId);
-        logger.info('task delegation started', {
-          agentId: caller.agentId,
-          rootId: caller.rootId,
-          ownerId: caller.ownerId,
-          callId: delegation.callId,
-          taskId,
-          subagent: delegation.subagent,
-          name: delegation.name,
-          versionId: request.run.version.id,
-          version: deepAgent.version.number,
-          model: request.run.model,
-          files: request.files?.map((file) => file.id) ?? [],
-        });
-      }
-
-      let next = 0;
-      const startedAt = new Date().toISOString();
-      for (const delegation of accepted) {
-        const count = partsOf(delegation).length;
-        const callTasks = taskIds.slice(next, next + count);
-        next += count;
-        await history.append(caller.agentId, [
-          {
-            kind: 'tool_sent',
-            content: {
-              callId: delegation.callId,
-              startedAt,
-              taskIds: callTasks,
-            },
-          },
-        ]);
-      }
-    },
-
-    async closings(ctx, calls, finished) {
-      const settings = await resultSettings();
-      return calls.map((call) => {
-        const taskIds = call.delegation?.taskIds ?? [];
-        const ends = taskIds.map((taskId) => subagentEnd(finished.get(taskId)));
-        const args = TaskArgsSchema.parse(call.args);
-        const [childTaskId] = taskIds;
-        const [end] = ends;
-        const single =
-          args.description !== undefined &&
-          ends.length === 1 &&
-          childTaskId !== undefined &&
-          end !== undefined;
-        const { ending, stored } = single
-          ? singleEnding(call, childTaskId, end, settings)
-          : listEnding(call, args, ends);
-        for (const [index, taskId] of taskIds.entries()) {
-          ctx.logger.info('task delegation closed', {
-            agentId: ctx.taskId,
-            ownerId: ctx.ownerId,
-            callId: call.callId,
-            taskId,
-            subagent: args.subagentType,
-            status: ends[index]?.status ?? null,
-            reason: finished.get(taskId)?.failure?.reason ?? null,
-          });
-        }
-        return { call, ending, stored };
-      });
-    },
-
-    async close(agent, { call, ending, stored }) {
-      const closed = await callRecords.close(agent, call, ending);
-      if (closed === undefined) return undefined;
-      if (stored !== null)
-        await callRecords.storeResult(agent.agentId, call.callId, stored);
-      return closed;
-    },
+    call,
+    ending: { outcome: 'success', resultText: text, childTaskId },
+    stored,
   };
+}
+
+/** The ending of a list call: the table, the full one stored when it is cut. */
+function listEnding(
+  call: CallState,
+  args: TaskArgs,
+  ends: readonly SubagentEnd[],
+): DelegationClosing {
+  const items = (args.items ?? []).map(itemText);
+  const table = resultTable({
+    rows: ends.map((end, index) => ({ ...end, item: items[index] ?? '' })),
+    answerFields: (args.answerFields ?? []).map((field) => field.name),
+    callId: call.callId,
+    maxChars: TASK_TABLE_MAX_CHARS,
+  });
+  return {
+    call,
+    ending: { outcome: 'success', resultText: table.text },
+    stored: table.cut ? { value: table.full, text: table.full } : undefined,
+  };
+}
+
+/** Checks the `task` calls of one answer together, outside any transaction. */
+export async function checkDelegations(
+  agent: DeepAgent,
+  calls: readonly DelegationCall[],
+): Promise<DelegationDecision> {
+  const { agentId, depth } = agent.caller;
+  const runs = await agent.messageRows.singleTaskRuns(agentId, TASK_TOOL);
+  const namesFiles = calls.some(
+    ({ args }) =>
+      (args.files ?? []).length > 0 ||
+      (args.items ?? []).some((item) => typeof item !== 'string'),
+  );
+  return decideDelegations({
+    calls,
+    team: delegationTeam(agent.version.content),
+    singleRuns: new Map(runs.map((row) => [row.subagent, row.runs])),
+    childTooDeep: childTooDeep(depth, agent.runtimeTools.maxDepth),
+    visibleFiles: namesFiles ? await agent.files.ofAgent(agentId) : [],
+  });
+}
+
+/**
+ * In the step's commit: each subagent an awaited child with its session and assignment, and the `tool_sent` of
+ * each accepted call with its task ids. The step then ends with `wait`, and the runtime wakes the agent by the rule
+ * of awaited children. `caller` is the step's own: a schedule's permission goes on to the subagents from it.
+ */
+export async function openDelegations(
+  agent: DeepAgent,
+  {
+    effects,
+    caller,
+    accepted,
+    logger,
+  }: {
+    readonly effects: StepEffects;
+    readonly caller: ToolCaller;
+    readonly accepted: readonly AcceptedDelegation[];
+    readonly logger: Logger;
+  },
+): Promise<void> {
+  const brief = await briefOf(agent.history, caller.agentId);
+  const children = accepted.flatMap((delegation) =>
+    partsOf(delegation).map(({ description, body, files }) => {
+      const run = subagentStart(agent.run, delegation);
+      if (run === null)
+        throw new Error(
+          `Subagent ${delegation.subagent} left the team of ${caller.agentId}`,
+        );
+      const request: StartChildRequest = {
+        run,
+        prompt: assignmentOf(brief, body),
+        description,
+        files,
+        awaited: true,
+        answerFields: delegation.answerFields,
+        ...(delegation.call.origin.kind === 'procedure'
+          ? { procedureReadOnly: true }
+          : {}),
+      };
+      return { delegation, request };
+    }),
+  );
+  const taskIds: string[] = [];
+  for (const { delegation, request } of children) {
+    const { callId } = delegation.call;
+    const taskId = await startChild(
+      { sessions: agent.sessions, maxDepth: agent.runtimeTools.maxDepth },
+      { effects, caller, callId },
+      request,
+    );
+    taskIds.push(taskId);
+    logger.info('task delegation started', {
+      agentId: caller.agentId,
+      rootId: caller.rootId,
+      ownerId: caller.ownerId,
+      callId,
+      taskId,
+      subagent: delegation.subagent,
+      name: delegation.name,
+      versionId: request.run.version.id,
+      version: agent.version.number,
+      model: request.run.model,
+      files: request.files?.map((file) => file.id) ?? [],
+    });
+  }
+
+  let next = 0;
+  const startedAt = new Date().toISOString();
+  for (const delegation of accepted) {
+    const count = partsOf(delegation).length;
+    const callTasks = taskIds.slice(next, next + count);
+    next += count;
+    await agent.history.append(caller.agentId, [
+      {
+        kind: 'tool_sent',
+        content: {
+          callId: delegation.call.callId,
+          startedAt,
+          taskIds: callTasks,
+        },
+      },
+    ]);
+  }
+}
+
+/**
+ * The endings of the sent `task` calls in the step after their start, outside any transaction: each subagent
+ * by its `child_finished` of this step (`finished`, by child task id), one without it as still running.
+ */
+export async function delegationClosings(
+  agent: DeepAgent,
+  logger: Logger,
+  calls: readonly CallState[],
+  finished: ReadonlyMap<string, ChildFinishedPayload>,
+): Promise<DelegationClosing[]> {
+  const settings = await agent.promptBlocks.toolResultSettings();
+  const { agentId, ownerId } = agent.caller;
+  return calls.map((call) => {
+    const taskIds = call.delegation?.taskIds ?? [];
+    const ends = taskIds.map((taskId) => subagentEnd(finished.get(taskId)));
+    const args = TaskArgsSchema.parse(call.args);
+    for (const [index, taskId] of taskIds.entries()) {
+      logger.info('task delegation closed', {
+        agentId,
+        ownerId,
+        callId: call.callId,
+        taskId,
+        subagent: args.subagentType,
+        status: ends[index]?.status ?? null,
+        reason: finished.get(taskId)?.failure?.reason ?? null,
+      });
+    }
+    const [childTaskId] = taskIds;
+    const [end] = ends;
+    const single =
+      args.description !== undefined &&
+      ends.length === 1 &&
+      childTaskId !== undefined &&
+      end !== undefined;
+    return single
+      ? singleEnding(call, childTaskId, end, settings)
+      : listEnding(call, args, ends);
+  });
+}
+
+/** In the step's commit: the call's `tool_result` and its stored result; `undefined` when the call was closed already. */
+export async function closeWithResult(
+  { callRecords, caller }: Pick<DeepAgent, 'callRecords' | 'caller'>,
+  { call, ending, stored }: DelegationClosing,
+): Promise<HistoryEntry | undefined> {
+  const closed = await callRecords.close(caller, call, ending);
+  if (closed !== undefined && stored !== undefined)
+    await callRecords.storeResult(caller.agentId, call.callId, stored);
+  return closed;
 }

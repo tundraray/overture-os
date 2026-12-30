@@ -129,7 +129,7 @@ function bind(
 /** All execution progress comes from the immutable definition and committed records. */
 export function nextProcedureAction(
   procedure: ProcedureDefinition,
-  parent: Pick<CallState, 'callId' | 'args' | 'result'>,
+  parent: Pick<CallState, 'callId' | 'args'>,
   calls: readonly CallState[],
   agentId: string,
 ): ProcedureDecision {
@@ -140,23 +140,18 @@ export function nextProcedureAction(
     reason,
     completed,
   });
-  if (parent.result !== null) return fail(null, 'procedure already closed');
   const args = inputSchema(procedure).safeParse(parent.args);
   if (!args.success) return fail(null, 'invalid procedure input');
   const input = z.record(z.string(), z.json()).parse(args.data.input);
-  const own = calls.filter(
-    (call) =>
-      call.origin.kind === 'procedure' &&
-      call.origin.procedureCallId === parent.callId,
-  );
   const previous = new Map<string, Values>();
-  const byOperation = new Map<string, CallState>();
-  for (const call of own) {
-    if (call.origin.kind !== 'procedure') continue;
-    if (byOperation.has(call.origin.operationId))
-      return fail(call.origin.operationId, 'duplicate operation in history');
-    byOperation.set(call.origin.operationId, call);
-  }
+  const byOperation = new Map(
+    calls.flatMap((call) =>
+      call.origin.kind === 'procedure' &&
+      call.origin.procedureCallId === parent.callId
+        ? [[call.origin.operationId, call] as const]
+        : [],
+    ),
+  );
 
   for (const operation of procedure.operations) {
     const existing = byOperation.get(operation.id);
