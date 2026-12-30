@@ -409,34 +409,26 @@ export class McpRegistry {
     if ((await this.mcpServerRows.find(name)) !== undefined)
       throw nameTaken(name);
     this.requireSecureUrl(url);
-    if (input.mode === 'token') return this.registerWithToken(input);
-    if (input.mode === 'shared') rememberSecret(input.sharedToken);
-    else if (input.oauthClientSecret !== undefined)
-      rememberSecret(input.oauthClientSecret);
-    const row: NewMcpServerRow =
-      input.mode === 'shared'
-        ? {
-            name,
-            url,
-            mode,
-            note,
-            enabled: true,
-            tools: await this.listChecked(
-              name,
-              url,
-              bearer('shared', input.sharedToken),
-            ),
-            sharedToken: input.sharedToken,
-          }
-        : {
-            name,
-            url,
-            mode,
-            note,
-            ...(await this.oauthClientOf(input)),
-          };
-    const inserted = await this.mcpServerRows.insert(row);
-    if (inserted === undefined) throw nameTaken(name);
+    const checked = await this.checkedFieldsOf(input);
+    const inserted = await this.db.transaction(async () => {
+      const row = await this.mcpServerRows.insert({
+        name,
+        url,
+        mode,
+        note,
+        ...checked,
+      });
+      if (row === undefined) throw nameTaken(name);
+      if (input.mode === 'token') {
+        await this.accounts.storeToken({
+          ownerId: input.adminId,
+          server: name,
+          token: input.token,
+          source: 'registration',
+        });
+      }
+      return row;
+    });
     return {
       view: viewOf(inserted),
       before: null,
@@ -444,36 +436,36 @@ export class McpRegistry {
     };
   }
 
-  /** A `token` server checked with the admin's token, then stored enabled together with his account. */
-  private async registerWithToken(
-    input: Extract<McpServerRegistration, { readonly mode: 'token' }>,
-  ): Promise<McpServerWrite> {
-    const { name, url, mode, note = '', token, adminId } = input;
-    rememberSecret(token);
-    const tools = await this.listChecked(name, url, bearer('token', token));
-    const inserted = await this.db.transaction(async () => {
-      const row = await this.mcpServerRows.insert({
-        name,
-        url,
-        mode,
-        note,
-        enabled: true,
-        tools,
-      });
-      if (row === undefined) throw nameTaken(name);
-      await this.accounts.storeToken({
-        ownerId: adminId,
-        server: name,
-        token,
-        source: 'registration',
-      });
-      return row;
-    });
-    return {
-      view: viewOf(inserted),
-      before: null,
-      after: auditStateOf(inserted, false),
-    };
+  /** The columns the server's check fills: the tools its token lists, or its OAuth client. */
+  private async checkedFieldsOf(
+    input: McpServerRegistration,
+  ): Promise<Omit<NewMcpServerRow, 'name' | 'url' | 'mode' | 'note'>> {
+    const { name, url } = input;
+    switch (input.mode) {
+      case 'shared': {
+        const { sharedToken } = input;
+        rememberSecret(sharedToken);
+        const tools = await this.listChecked(
+          name,
+          url,
+          bearer('shared', sharedToken),
+        );
+        return { enabled: true, tools, sharedToken };
+      }
+      case 'token': {
+        rememberSecret(input.token);
+        const tools = await this.listChecked(
+          name,
+          url,
+          bearer('token', input.token),
+        );
+        return { enabled: true, tools };
+      }
+      case 'oauth':
+        if (input.oauthClientSecret !== undefined)
+          rememberSecret(input.oauthClientSecret);
+        return this.oauthClientOf(input);
+    }
   }
 
   /**

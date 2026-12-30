@@ -20,6 +20,9 @@ import { signalConversation } from '../../session/conversation-signal';
 import type { HistoryEntry, RequestTool } from '../../session/history-entries';
 import {
   modelDeniedEntry,
+  type ModelError,
+  modelErrorMessage,
+  type ModelNotStarted,
   type ModelRefusal,
   modelRefusalMessage,
   refusalFields,
@@ -273,8 +276,8 @@ export function failResult(input: {
  * writes what the step owes and sets the session's overflow mark, by which the next step compacts (context-compaction
  * KD-1); `last_input_tokens` stays the provider's count. No turn is counted, the step continues.
  */
-export function overflowResult(input: {
-  readonly agent: Pick<BaseAgent, 'history' | 'sessions'>;
+function overflowResult(input: {
+  readonly agent: Pick<BaseAgent, 'history' | 'conversationRows'>;
   readonly ctx: StepContext;
   readonly stepKind: string;
   readonly startedAt: number;
@@ -307,7 +310,10 @@ export function overflowResult(input: {
     outcome: 'continue',
     commit: async () => {
       await agent.history.append(ctx.taskId, await input.writeEntries());
-      await agent.sessions.overflowed(ctx.taskId, input.patch);
+      await agent.conversationRows.update(ctx.taskId, {
+        ...input.patch,
+        overflowed: true,
+      });
     },
   };
 }
@@ -348,6 +354,57 @@ export async function refusedResult(input: {
     message: `Agent ${ctx.taskId}: ${modelRefusalMessage(agentOwner(ctx), model, refusal)}`,
     writeEntries: input.writeEntries,
     patch: input.patch,
+  });
+}
+
+/**
+ * Ends a step whose model call gave no answer, for a model and a compaction step alike: a refusal of `AccessGate` and
+ * a provider error fail the agent; the first context overflow only marks the session and the step continues.
+ */
+export async function failedCallResult(input: {
+  readonly agent: Pick<
+    BaseAgent,
+    'history' | 'sessions' | 'conversationRows' | 'attention' | 'audit'
+  >;
+  readonly ctx: StepContext;
+  readonly stepKind: string;
+  readonly startedAt: number;
+  readonly session: Pick<Session, 'model' | 'lastInputTokens' | 'overflowed'>;
+  readonly result: ModelError | ModelNotStarted;
+  /** Writes the entries the step still owes and returns them. */
+  readonly writeEntries: () => Promise<readonly NewHistoryEntry[]>;
+  /** The session fields the step still owes; a failure resets the turn counter over them. */
+  readonly patch: SessionPatch;
+}): Promise<StepResult> {
+  const { result, ...step } = input;
+  const { agent, ctx, session } = step;
+  if (result.kind === 'not_started') {
+    return refusedResult({
+      ...step,
+      model: session.model,
+      refusal: result.verdict,
+      audit: agent.audit,
+    });
+  }
+  if (
+    result.reason === FAILURE_REASONS.context_overflow &&
+    !session.overflowed
+  ) {
+    return overflowResult(step);
+  }
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, step.stepKind, step.startedAt, 'fail', {
+      reason: result.reason,
+      provider: result.provider,
+      statusCode: result.statusCode,
+    }),
+  );
+  return failResult({
+    ...step,
+    reason: result.reason,
+    model: session.model,
+    message: modelErrorMessage(session.model, result),
   });
 }
 

@@ -198,7 +198,7 @@ export class ConversationOperations {
       messageRows,
       toolResultRows: resultRows,
       sessionTaskRows,
-      sessions,
+      conversationRows: sessionRows,
       logger: this.logger,
     };
     this.starting = {
@@ -537,7 +537,7 @@ export class ConversationOperations {
       },
       after: async (forkId) => {
         if (firstEdited) {
-          await this.sessions.forkMarked(forkId, {
+          await this.sessionRows.update(forkId, {
             forkedFromId: threadId,
             forkedThroughSeq: 0,
             // Read through its `task` entry, seq 1: its last entry now (Data Model).
@@ -558,7 +558,10 @@ export class ConversationOperations {
           ownerId,
           source.title ?? '',
         );
-        await this.sessions.titleMarkCopied(forkId, source.titleSetByHand);
+        // A title typed by hand stays protected in the fork.
+        await this.sessionRows.update(forkId, {
+          titleSetByHand: source.titleSetByHand,
+        });
         if (edit !== undefined && !firstEdited)
           await this.inbox.enqueue({
             recipientId: forkId,

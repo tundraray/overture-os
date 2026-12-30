@@ -313,16 +313,6 @@ function toSession(row: ConversationRow): Session {
   };
 }
 
-/** Where a fork's history comes from and the entry it is read through (create-and-test KD-3, read-marks). */
-export interface ForkMark {
-  /** Absent for a history loaded from an export file (history-organisation KD-6). */
-  readonly forkedFromId?: string;
-  readonly forkedThroughSeq: number;
-  readonly seenThroughSeq: number;
-  /** The source's input size, for a fork that copied the history; absent for one that copied nothing. */
-  readonly lastInputTokens?: number | null;
-}
-
 /**
  * The sessions of agents as the package makes and reads them, over the queries of
  * `ConversationsRepository`, inside the caller's transaction: a row is made from the task input and
@@ -434,7 +424,7 @@ export class Sessions {
     return new Map(rows.map((row) => [row.id, toSession(row)]));
   }
 
-  // The named transitions of the session row; a patch a step built itself is written to the repository as built.
+  // The transitions several steps make; any other patch goes to the repository as its caller built it.
 
   /** An `interrupt` and no other message: marked "interrupted", the turn counter reset (KD-3). */
   interrupted(taskId: string, prelude: SessionPatch): Promise<void> {
@@ -453,55 +443,5 @@ export class Sessions {
       closed: true,
       overflowed: false,
     });
-  }
-
-  /** A provider overflow (runtime-fixes KD-5): the overflow mark set, by which the next step compacts. */
-  overflowed(taskId: string, patch: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, { ...patch, overflowed: true });
-  }
-
-  /**
-   * The step's debt written before the model call (runtime-fixes KD-1): the prelude's fields, a start of the requests
-   * just built and the turn counter.
-   */
-  turnPrepared(
-    taskId: string,
-    base: SessionPatch,
-    turns: number,
-  ): Promise<void> {
-    return this.rows.update(taskId, { ...base, turns });
-  }
-
-  /**
-   * A compaction written (context-compaction KD-7): no input size until the next call, the overflow mark cleared, the
-   * start of the requests cleared, so the next model step builds it from the state then.
-   */
-  compacted(
-    taskId: string,
-    prelude: SessionPatch | undefined,
-    turns: number,
-  ): Promise<void> {
-    return this.rows.update(taskId, {
-      ...prelude,
-      turns,
-      lastInputTokens: null,
-      requestStart: null,
-      overflowed: false,
-    });
-  }
-
-  /** A summary not taken (context-compaction KD-7): `last_input_tokens` stays, the overflow mark is cleared. */
-  compactionFailed(taskId: string, patch: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, { ...patch, overflowed: false });
-  }
-
-  /** The fork's mark. */
-  forkMarked(taskId: string, mark: ForkMark): Promise<void> {
-    return this.rows.update(taskId, { ...mark });
-  }
-
-  /** A copy of the source's hand mark of the title (read-marks): a title typed by hand stays protected. */
-  titleMarkCopied(taskId: string, titleSetByHand: boolean): Promise<void> {
-    return this.rows.update(taskId, { titleSetByHand });
   }
 }

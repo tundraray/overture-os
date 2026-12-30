@@ -6,7 +6,6 @@ import {
 import type { SessionPatch } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 
-import { modelErrorMessage } from '../../model/model-client';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -16,12 +15,11 @@ import type { StepRequest } from './step-request';
 import {
   auditRefusal,
   FAILURE_REASONS,
+  failedCallResult,
   failResult,
   stepLogFields,
-  overflowResult,
   previewEntries,
   providerMessagesOf,
-  refusedResult,
   type StepPrelude,
 } from './step-common';
 import { agentOwner, type SessionHistory } from '../agent-state';
@@ -265,11 +263,6 @@ export async function runCompactionStep(
   const writePrelude = async (): Promise<readonly NewHistoryEntry[]> =>
     prelude === undefined ? [] : prelude.write();
 
-  // The entries a step that compacts nothing still owes: the prelude, then the delivered messages.
-  const writeOwedEntries = async (): Promise<NewHistoryEntry[]> => [
-    ...(await writePrelude()),
-    ...delivered,
-  ];
   if (manual && result.kind !== 'answer') {
     if (result.kind === 'not_started')
       await auditRefusal(audit, ctx, session.model, result.verdict);
@@ -292,34 +285,6 @@ export async function runCompactionStep(
       patch: { ...prelude?.patch, turns },
     });
   }
-  if (result.kind === 'not_started') {
-    return refusedResult({
-      agent,
-      ctx,
-      stepKind: STEP_KIND,
-      startedAt,
-      model: session.model,
-      refusal: result.verdict,
-      audit,
-      writeEntries: writeOwedEntries,
-      patch: { ...prelude?.patch },
-    });
-  }
-  if (
-    result.kind === 'model_error' &&
-    result.reason === FAILURE_REASONS.context_overflow &&
-    !session.overflowed
-  ) {
-    return overflowResult({
-      agent,
-      ctx,
-      stepKind: STEP_KIND,
-      startedAt,
-      session,
-      writeEntries: writeOwedEntries,
-      patch: { ...prelude?.patch, turns },
-    });
-  }
   // The model declined to write the summary: no message of the user is at fault, so the conversation goes on whole.
   if (
     result.kind === 'model_error' &&
@@ -336,23 +301,17 @@ export async function runCompactionStep(
       patch: { ...prelude?.patch, turns },
     });
   }
-  if (result.kind === 'model_error') {
-    ctx.logger.info(
-      'agent step finished',
-      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
-        reason: result.reason,
-        provider: result.provider,
-        statusCode: result.statusCode,
-      }),
-    );
-    return failResult({
+  if (result.kind !== 'answer') {
+    return failedCallResult({
       agent,
       ctx,
-      reason: result.reason,
-      model: session.model,
-      message: modelErrorMessage(session.model, result),
-      writeEntries: writeOwedEntries,
-      patch: { ...prelude?.patch },
+      stepKind: STEP_KIND,
+      startedAt,
+      session,
+      result,
+      // The entries a step that compacts nothing still owes: the prelude, then the delivered messages.
+      writeEntries: async () => [...(await writePrelude()), ...delivered],
+      patch: { ...prelude?.patch, turns },
     });
   }
 
@@ -428,7 +387,14 @@ export async function runCompactionStep(
         },
         ...delivered,
       ]);
-      await agent.sessions.compacted(ctx.taskId, prelude?.patch, turns);
+      // No input size until the next call, and the next model step builds its start from the state then.
+      await agent.conversationRows.update(ctx.taskId, {
+        ...prelude?.patch,
+        turns,
+        lastInputTokens: null,
+        requestStart: null,
+        overflowed: false,
+      });
     },
   };
 }
@@ -498,7 +464,10 @@ function failedCompaction(input: {
     outcome: 'continue',
     commit: async () => {
       await agent.history.append(ctx.taskId, await writeEntries());
-      await agent.sessions.compactionFailed(ctx.taskId, input.patch);
+      await agent.conversationRows.update(ctx.taskId, {
+        ...input.patch,
+        overflowed: false,
+      });
     },
   };
 }

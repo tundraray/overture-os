@@ -12,7 +12,6 @@ import {
 } from '@overture-os/runtime';
 
 import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
-import { modelErrorMessage } from '../../model/model-client';
 import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool } from '../../session/history-entries';
@@ -24,12 +23,11 @@ import { stepEntries, type StepRequest } from './step-request';
 import { addressOf } from './turn-tools';
 import {
   FAILURE_REASONS,
+  failedCallResult,
   failResult,
   stepLogFields,
-  overflowResult,
   previewEntries,
   providerMessagesOf,
-  refusedResult,
   type StepPrelude,
 } from './step-common';
 import { startText } from '../rules/request-start';
@@ -186,7 +184,6 @@ export async function runModelStep(
   request: StepRequest,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
-  const { audit } = agent;
   const startedAt = Date.now();
   // The run's definition comes from its version only, never from the library now (ADR-0017; KD-6).
   const { answerFields: askedFields } = agent.input;
@@ -233,13 +230,11 @@ export async function runModelStep(
       ctx.taskId,
       stepEntries(await writePrelude(), request),
     );
-    await agent.sessions.turnPrepared(
-      ctx.taskId,
-      state.kind === 'built'
-        ? { ...basePatch, requestStart: state.start }
-        : basePatch,
+    await agent.conversationRows.update(ctx.taskId, {
+      ...basePatch,
+      ...(state.kind === 'built' ? { requestStart: state.start } : {}),
       turns,
-    );
+    });
   });
   if (debt.outcome === 'fenced') {
     ctx.logger.info(
@@ -279,49 +274,14 @@ export async function runModelStep(
   );
   if (result === undefined) return { outcome: 'continue' };
 
-  if (result.kind === 'not_started') {
-    return refusedResult({
-      agent,
-      ctx,
-      stepKind: STEP_KIND,
-      startedAt,
-      model: session.model,
-      refusal: result.verdict,
-      audit,
-      writeEntries: writtenBeforeCall,
-      patch: {},
-    });
-  }
-  if (
-    result.kind === 'model_error' &&
-    result.reason === FAILURE_REASONS.context_overflow &&
-    !session.overflowed
-  ) {
-    return overflowResult({
+  if (result.kind !== 'answer') {
+    return failedCallResult({
       agent,
       ctx,
       stepKind: STEP_KIND,
       startedAt,
       session,
-      writeEntries: writtenBeforeCall,
-      patch: {},
-    });
-  }
-  if (result.kind === 'model_error') {
-    ctx.logger.info(
-      'agent step finished',
-      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
-        reason: result.reason,
-        provider: result.provider,
-        statusCode: result.statusCode,
-      }),
-    );
-    return failResult({
-      agent,
-      ctx,
-      reason: result.reason,
-      model: session.model,
-      message: modelErrorMessage(session.model, result),
+      result,
       writeEntries: writtenBeforeCall,
       patch: {},
     });

@@ -57,16 +57,10 @@ const MessagePayloadSchemas = {
     context: MessageContextSchema.nullable(),
     /** The computer the message was written on, carried into its entry as it is. */
     installationId: z.uuid().nullable(),
-    resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
     text: z.string(),
     fromAgentId: z.string(),
-    resume: ResumeMarkSchema.optional(),
-  }),
-  /** The user's command to compact the root's history (context-compaction KD-8): only the `resume` mark. */
-  compact: z.object({
-    resume: ResumeMarkSchema.optional(),
   }),
   /** A subagent waits for the user (turn-context KD-6): which one and what its first open card asks. */
   child_waiting: z.object({
@@ -76,7 +70,6 @@ const MessagePayloadSchemas = {
   /** What happened in a conversation the assistant follows. */
   conversation_news: z.object({
     news: ConversationNewsSchema,
-    resume: ResumeMarkSchema.optional(),
   }),
 } as const;
 
@@ -145,22 +138,37 @@ const {
   conversation_news: conversationNews,
 } = AgentMessageKindSchema.enum;
 
+/** A message of an agent's queue with its payload parsed; an agent's queue holds only these eight kinds. */
+const QueueMessageSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal(userMessage),
+    payload: MessagePayloadSchemas.user_message,
+    createdAt: z.date(),
+  }),
+  z.object({
+    kind: z.literal(agentMessage),
+    payload: MessagePayloadSchemas.agent_message,
+  }),
+  z.object({
+    kind: z.literal(CHILD_FINISHED_KIND),
+    payload: ChildFinishedPayloadSchema,
+  }),
+  z.object({
+    kind: z.literal(childWaiting),
+    payload: MessagePayloadSchemas.child_waiting,
+  }),
+  z.object({
+    kind: z.literal(conversationNews),
+    payload: MessagePayloadSchemas.conversation_news,
+  }),
+  z.object({ kind: z.enum([interrupt, retry, compact]) }),
+]);
+
+const ResumeCarrierSchema = z.object({ resume: ResumeMarkSchema.optional() });
+
 /** The `resume` mark of a message, if it carries one: a message of the user or of an agent, a `compact` or news. */
 export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
-  if (message.kind === userMessage) {
-    return MessagePayloadSchemas.user_message.parse(message.payload).resume;
-  }
-  if (message.kind === agentMessage) {
-    return MessagePayloadSchemas.agent_message.parse(message.payload).resume;
-  }
-  if (message.kind === compact) {
-    return MessagePayloadSchemas.compact.parse(message.payload).resume;
-  }
-  if (message.kind === conversationNews) {
-    return MessagePayloadSchemas.conversation_news.parse(message.payload)
-      .resume;
-  }
-  return undefined;
+  return ResumeCarrierSchema.parse(message.payload).resume;
 }
 
 /** The user's message in the queue as he sent it; `undefined` — a message of another kind. */
@@ -263,30 +271,17 @@ export async function entriesOf(
   ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'type' | 'input' | 'messages'>,
   closedChildren: ReadonlySet<string> = new Set(),
 ): Promise<NewHistoryEntry[]> {
-  const { messages } = ctx;
+  const messages = ctx.messages.map((message) =>
+    QueueMessageSchema.parse(message),
+  );
   const reports = takesChildReports(ctx);
-  const notices = new Map<string, ChildFinishedPayload>();
-  for (const message of messages) {
-    if (message.kind === CHILD_FINISHED_KIND) {
-      notices.set(
-        message.messageId,
-        ChildFinishedPayloadSchema.parse(message.payload),
-      );
-    }
-  }
-  const waiting = new Map<string, ChildWaitingPayload>();
-  for (const message of messages) {
-    if (message.kind === childWaiting) {
-      waiting.set(
-        message.messageId,
-        MessagePayloadSchemas.child_waiting.parse(message.payload),
-      );
-    }
-  }
-  const children = await agent.sessions.getMany([
-    ...[...notices.values()].map((notice) => notice.taskId),
-    ...[...waiting.values()].map((notice) => notice.agentId),
-  ]);
+  const children = await agent.sessions.getMany(
+    messages.flatMap((message) => {
+      if (message.kind === CHILD_FINISHED_KIND) return [message.payload.taskId];
+      if (message.kind === childWaiting) return [message.payload.agentId];
+      return [];
+    }),
+  );
 
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
@@ -300,7 +295,7 @@ export async function entriesOf(
         mentions,
         context,
         installationId,
-      } = MessagePayloadSchemas.user_message.parse(message.payload);
+      } = message.payload;
       entries.push({
         kind: 'user_message',
         content: {
@@ -317,17 +312,13 @@ export async function entriesOf(
         },
       });
     } else if (message.kind === agentMessage) {
-      const { text, fromAgentId } = MessagePayloadSchemas.agent_message.parse(
-        message.payload,
-      );
+      const { text, fromAgentId } = message.payload;
       entries.push({
         kind: 'agent_message',
         content: { text, agentId: fromAgentId },
       });
     } else if (message.kind === CHILD_FINISHED_KIND) {
-      const notice = notices.get(message.messageId);
-      if (notice === undefined)
-        throw new Error(`Notice ${message.messageId} was not parsed`);
+      const notice = message.payload;
       if (closedChildren.has(notice.taskId)) continue;
       const child = children.get(notice.taskId);
       if (child === undefined) {
@@ -343,30 +334,18 @@ export async function entriesOf(
       // taken above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
     } else if (message.kind === childWaiting) {
-      const notice = waiting.get(message.messageId);
-      if (notice === undefined)
-        throw new Error(`Notice ${message.messageId} was not parsed`);
+      const notice = message.payload;
       const description = children.get(notice.agentId)?.description ?? '';
       entries.push({
         kind: 'notice',
         content: { text: childWaitingText(notice, description) },
       });
     } else if (message.kind === conversationNews) {
-      const { news } = MessagePayloadSchemas.conversation_news.parse(
-        message.payload,
-      );
+      const { news } = message.payload;
       entries.push({
         kind: 'notice',
         content: { text: newsText(news), news },
       });
-    } else if (
-      message.kind !== interrupt &&
-      message.kind !== retry &&
-      message.kind !== compact
-    ) {
-      throw new Error(
-        `Unknown message kind "${message.kind}" in the queue of an agent`,
-      );
     }
   }
   return entries;
