@@ -274,7 +274,6 @@ export class Trainer extends BaseAgent {
       continues: prelude?.patch.closed === false,
       turnEnded: true,
       goesOnFromCut: false,
-      remindedOfReport: false,
     });
     if (ending.kind === 'empty_answer') return undefined;
     const result = this.answeredResult(ctx, ending);

@@ -5,18 +5,12 @@ import {
 } from '@overture-os/contracts';
 
 import type { FinalSubagentReport } from '../step/delegation';
-import type { CallState } from '../../session/call-state';
 import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryContent,
   HistoryEntry,
 } from '../../session/history-entries';
 import type { DocumentRow } from '@overture-os/db';
-
-/** A call with its result. */
-type ClosedCall = CallState & {
-  readonly result: NonNullable<CallState['result']>;
-};
 
 /** The entry is the chat's request to go on from the cut-off answer right before it. */
 export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
@@ -38,17 +32,6 @@ export function lastWord(
  */
 export function goesOnFromCut(entries: readonly HistoryEntry[]): boolean {
   return asksToGoOn(lastWord(entries));
-}
-
-/** A deep agent was asked for its report document since its last start or continuation. */
-export function remindedOfReport(entries: readonly HistoryEntry[]): boolean {
-  return (
-    entries.findLast(
-      (entry) =>
-        (entry.kind === 'notice' && entry.content.asksReport === true) ||
-        (entry.kind === 'event' && entry.content.event === 'continued'),
-    )?.kind === 'notice'
-  );
 }
 
 /** What the model has to answer: words, reports, results, and a summary that took the place of them. */
@@ -100,22 +83,6 @@ export function sourcesOfTurn(entries: readonly HistoryEntry[]): number {
   );
 }
 
-/**
- * The closed calls of the agent's current turn, which the repeat rule counts: the calls requested after the last entry
- * of the visible history that ends a turn. A cut-off answer the chat goes on from ends none: the user reads it and the
- * rest as one answer.
- */
-export function closedCallsOfTurn(state: {
-  readonly entries: readonly HistoryEntry[];
-  readonly calls: readonly CallState[];
-}): ClosedCall[] {
-  const turnEnd = lastTurnEnd(state.entries);
-  return state.calls.filter(
-    (call): call is ClosedCall =>
-      call.answerSeq > turnEnd && call.result !== null,
-  );
-}
-
 export interface EndOfTurnInput {
   /** Children of the agent that have not finished. */
   readonly unfinishedChildren: number;
@@ -142,14 +109,13 @@ export type EndOfTurn =
   /**
    * The agent may not finish yet: the notice goes to history, the outcome is `continue`, and it is a turn.
    * `missingReport` — the final subagent whose completed report is lacking, when that is its reason; `goesOn` — the
-   * chat goes on from its cut-off answer; `asksReport` — a deep agent is asked for its report document.
+   * chat goes on from its cut-off answer.
    */
   | {
       readonly kind: 'notice';
       readonly text: string;
       readonly missingReport?: string;
       readonly goesOn?: true;
-      readonly asksReport?: true;
     }
   /** The agent is done; `report` is its outcome for the parent, `document` — a deep agent's report document. */
   | {
@@ -198,16 +164,15 @@ export function isBlank(text: string): boolean {
 type NoticeEnding = Extract<EndOfTurn, { kind: 'notice' }>;
 
 /**
- * The content of the `notice` history entry of a notice outcome: its text for the model and, for the feed line
- * (uxrd.md MC-15), the name of the final subagent whose report is lacking, when that is its reason; the mark
- * of a request to go on; the mark of a request for the report document; each key is absent for every other notice.
+ * The content of the `notice` history entry of a notice outcome: its text for the model and, for the feed line, the name
+ * of the final subagent whose report is lacking, when that is its reason; the mark of a request to go on; each key is
+ * absent for every other notice.
  */
 export function noticeContent(ending: NoticeEnding): HistoryContent<'notice'> {
   const content: HistoryContent<'notice'> = { text: ending.text };
   if (ending.missingReport !== undefined)
     content.missingReport = ending.missingReport;
   if (ending.goesOn !== undefined) content.goesOn = ending.goesOn;
-  if (ending.asksReport !== undefined) content.asksReport = ending.asksReport;
   return content;
 }
 

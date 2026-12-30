@@ -56,11 +56,6 @@ const { refused } = ToolOutcomeSchema.enum;
 /** `task`, the deep agent's own tool (design-task.md KD-6): its calls run through the tool step, never alone. */
 const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 
-/** The one reminder an answer gets when its run has no report document. */
-export const REPORT_DOCUMENT_NOTICE =
-  'You cannot finish yet: this run has no report document written since it started or was continued. ' +
-  'Write the full result as a notepad document marked as the report, a large one in parts, or change the report this run already has; then end with a short message that names the document.';
-
 /** The `child_finished` of the step's messages, by child task id. */
 function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
   const finished = new Map<string, ChildFinishedPayload>();
@@ -458,10 +453,9 @@ export class DeepAgent extends BaseAgent {
 
   /**
    * The shared end of turn first; a `complete` then looks for a report document written since the run's last
-   * start or continuation. Without one a notice asks for it once; the next such answer ends the run with its text
-   * and no document. A step that continues the run never has a document: its `continued` event is not written yet.
-   * Without a final subagent the document is the result, so once it is written an empty answer ends the run too;
-   * otherwise an empty answer fails.
+   * start or continuation. Without one the answer ends the run with its text and no document. A step that continues the
+   * run never has a document: its `continued` event is not written yet. Without a final subagent the document is the
+   * result, so once it is written an empty answer ends the run too; otherwise an empty answer fails.
    */
   override async endOfTurn(
     ctx: StepContext,
@@ -485,25 +479,13 @@ export class DeepAgent extends BaseAgent {
       };
     if (isBlank(answer.text))
       return { ...end, ending: { kind: 'empty_answer' } };
-    const run = {
+    ctx.logger.info('deep agent finished without a report document', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
       ownerId: ctx.ownerId,
       stepNo: ctx.stepNo,
-    };
-    if (answer.remindedOfReport) {
-      ctx.logger.info('deep agent finished without a report document', run);
-      return end;
-    }
-    ctx.logger.info('deep agent reminded of the report document', run);
-    return {
-      ...end,
-      ending: {
-        kind: 'notice',
-        text: REPORT_DOCUMENT_NOTICE,
-        asksReport: true,
-      },
-    };
+    });
+    return end;
   }
 
   /**

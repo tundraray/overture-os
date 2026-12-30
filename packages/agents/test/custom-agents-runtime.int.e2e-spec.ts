@@ -948,9 +948,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
         // Then: no "answer through the final subagent" notice; the root receives the deep agent's answer as the run's report
         expect(
           (await historyOf(harness, first.deepAgentId, boris)).filter(
-            (entry) =>
-              entry.kind === 'notice' &&
-              !entry.content.text.includes('no report document'),
+            (entry) => entry.kind === 'notice',
           ),
         ).toEqual([]);
         const firstReports = await waitFor(

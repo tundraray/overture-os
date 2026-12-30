@@ -37,7 +37,6 @@ import {
   type EndOfTurn,
   type EndOfTurnInput,
   goesOnFromCut,
-  remindedOfReport,
   noticeContent,
 } from '../rules/turn-rules';
 import { agentOwner, type SessionHistory } from '../agent-state';
@@ -114,8 +113,7 @@ export interface ChildrenInFlight {
  * What the agent knows of the model's answer without tool calls when it ends its turn; `continues` — this step
  * continues the finished agent (its prelude writes `continued`), read only by `DeepAgent`; `turnEnded` — the agent's
  * previous answer had no calls, so nobody waited for it when the step began, and `goesOnFromCut` — the model was asked
- * to go on from a cut-off answer (`goesOnFromCut` in `turn-rules.ts`), both read only by `ChatAgent`;
- * `remindedOfReport` — the run was already asked for its report document, read only by `DeepAgent`.
+ * to go on from a cut-off answer (`goesOnFromCut` in `turn-rules.ts`), both read only by `ChatAgent`.
  */
 export type TurnAnswer = Pick<
   EndOfTurnInput,
@@ -124,7 +122,6 @@ export type TurnAnswer = Pick<
   readonly continues: boolean;
   readonly turnEnded: boolean;
   readonly goesOnFromCut: boolean;
-  readonly remindedOfReport: boolean;
 };
 
 /** How a turn ends, with the children the agent counted for it (the step log names them). */
@@ -416,7 +413,6 @@ export async function runModelStep(
       view.entries.findLast((entry) => entry.kind === 'model_answer')?.content
         .toolCalls.length === 0,
     goesOnFromCut: goesOnFromCut(entries),
-    remindedOfReport: remindedOfReport(entries),
   });
 
   switch (ending.kind) {

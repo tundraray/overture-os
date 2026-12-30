@@ -185,7 +185,7 @@ function dialog(name: string, tasks: readonly string[]): ScriptedAnswer[] {
 
 /**
  * The runs of one test: on a version with the proposed prompt `proposed`, on version 1 `calls` first (when given) and then
- * `base`. The report document is the double's.
+ * `base`.
  */
 function scriptTest(
   task: string,

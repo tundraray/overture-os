@@ -59,7 +59,6 @@ const model = (
 ): Source => ({
   kind: 'model',
   readOnlyRun: false,
-  repeat: { kind: 'run' },
   planMode: false,
   ...facts,
 });
@@ -81,11 +80,6 @@ it.each<
   ]
 >([
   ['a changing action of an agent runs at once', {}, { kind: 'run' }],
-  [
-    'the third same call is refused',
-    { source: model({ repeat: { kind: 'refuse', callIds: ['a', 'b'] } }) },
-    refused('repeated_call'),
-  ],
   [
     'a changing action waits for the approved steps',
     { source: model({ planMode: true }) },

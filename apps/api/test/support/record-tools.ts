@@ -6,6 +6,7 @@ import {
   AGENTS_BRIEF_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
   LibraryRecordCardSchema,
+  NOTEPAD_CREATE_TOOL,
   type AgentNode,
   type Confirmation,
   type ConversationView,
@@ -37,6 +38,19 @@ export function recordToolCall(
   args: Readonly<Record<string, unknown>> = {},
 ): ScriptedToolCall {
   return { tool, args };
+}
+
+/** A deep agent's scripted call that writes `text` as the report document of its run. */
+export function reportCall(text: string): ScriptedToolCall {
+  return {
+    tool: NOTEPAD_CREATE_TOOL,
+    args: {
+      title: 'Report',
+      description: 'The result of the run',
+      text,
+      report: true,
+    },
+  };
 }
 
 /** The content as the chat sends it: the whole record of its kind without `selfLearning`, `scripts` and `skills`. */

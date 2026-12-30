@@ -1,12 +1,11 @@
-import { foldCalls } from '../../session/call-state';
 import type { HistoryEntry } from '../../session/history-entries';
 import {
-  closedCallsOfTurn,
   type EndOfTurn,
   type EndOfTurnInput,
   goesOnFromCut,
   endOfTurn,
   noticeContent,
+  sourcesOfTurn,
 } from './turn-rules';
 
 // KD-2, end of turn, DC-3, DC-4 (final subagent, design-runtime.md KD-5), Invariant 4, Notes 6: an
@@ -183,8 +182,8 @@ describe('a subagent asked for answer fields', () => {
   });
 });
 
-// The repeat rule and the source numbers count from the turn's start: a call of an earlier turn is not a repeat.
-describe('the closed calls of the current turn', () => {
+// Catches: source numbers that go on from an earlier turn, or start again at 1 inside one displayed answer.
+describe('the numbered sources of the current turn', () => {
   const answer = (seq: number, ...callIds: string[]): HistoryEntry => ({
     seq,
     kind: 'model_answer',
@@ -216,12 +215,12 @@ describe('the closed calls of the current turn', () => {
       text: 'none',
       startedAt: null,
       finishedAt: null,
-      sources: [],
+      sources: [{ number: 1, title: 'Incidents', url: 'https://example.com' }],
       file: null,
     },
   });
 
-  it('leaves out the calls of an earlier turn and the open calls', () => {
+  it('leaves out the sources of an earlier turn', () => {
     const entries = [
       answer(1, 'c1', 'c2'),
       result(2, 'c1'),
@@ -231,13 +230,10 @@ describe('the closed calls of the current turn', () => {
       result(7, 'c3'),
     ];
 
-    const calls = closedCallsOfTurn({ entries, calls: foldCalls(entries) });
-
-    expect(calls.map((call) => call.callId)).toEqual(['c3']);
+    expect(sourcesOfTurn(entries)).toBe(1);
   });
 
-  // Catches: source numbers that start again at 1 inside one displayed answer.
-  it('keeps the calls before a cut-off answer the chat goes on from', () => {
+  it('keeps the sources before a cut-off answer the chat goes on from', () => {
     const entries: HistoryEntry[] = [
       answer(1, 'c1'),
       result(2, 'c1'),
@@ -252,9 +248,7 @@ describe('the closed calls of the current turn', () => {
       result(6, 'c2'),
     ];
 
-    const calls = closedCallsOfTurn({ entries, calls: foldCalls(entries) });
-
-    expect(calls.map((call) => call.callId)).toEqual(['c1', 'c2']);
+    expect(sourcesOfTurn(entries)).toBe(2);
   });
 });
 

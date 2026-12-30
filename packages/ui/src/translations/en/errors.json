@@ -137,7 +137,6 @@
     "record_unavailable": "The agent or deep agent isn't available",
     "run_limit": "Call limit reached",
     "read_only": "The record can't be changed",
-    "repeated_call": "The same call was repeated",
     "looks_like_secret": "Looks like a secret — not saved",
     "looks_like_instruction": "Looks like an injected instruction — not saved",
     "memory_changed": "The record was already changed — the agent got its new text",

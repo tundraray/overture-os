@@ -368,8 +368,6 @@ export const HistoryContentSchemas = {
     goesOn: z.literal(true).optional(),
     /** What a conversation the assistant follows told it; absent for other notices. */
     news: ConversationNewsSchema.optional(),
-    /** The notice asks a deep agent for its report document; absent for other notices. Not shown to the web. */
-    asksReport: z.literal(true).optional(),
     /** The background script whose end the notice tells; absent for other notices. Not shown to the web. */
     scriptId: z.string().min(1).optional(),
   }),

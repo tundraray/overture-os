@@ -124,10 +124,9 @@ export interface AccessDeniedEntry {
 }
 
 /**
- * An MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the same call: kept
- * apart from `access_denied`.
+ * An MCP call whose arguments are invalid for the tool's schema: kept apart from `access_denied`.
  */
-export interface ToolCallRefusedEntry {
+interface ToolCallRefusedEntry {
   readonly kind: 'tool_call_refused';
   readonly actor: string;
   readonly objectType: 'tool';

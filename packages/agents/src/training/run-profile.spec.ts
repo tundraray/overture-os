@@ -119,7 +119,6 @@ describe('the profile of a run', () => {
     ],
     ['refused run_limit', result('refused', 'run_limit'), 'limits'],
     ['refused depth_limit', result('refused', 'depth_limit'), 'limits'],
-    ['refused repeated_call', result('refused', 'repeated_call'), 'limits'],
     ['refused no_access', result('refused', 'no_access'), 'refusals'],
     ['rejected', result('rejected'), 'refusals'],
     [
