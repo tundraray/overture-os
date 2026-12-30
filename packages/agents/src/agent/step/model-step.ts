@@ -1,6 +1,7 @@
 import {
   CHILD_FINISHED_KIND,
   isCodeRunCall,
+  MESSAGE_CONVERSATION_TOOL,
   RecordToolSchema,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
@@ -48,6 +49,7 @@ const STEP_KIND = 'model';
 const REACHES_AGENT: ReadonlySet<string> = new Set([
   RecordToolSchema.enum.start_agent,
   RecordToolSchema.enum.message_agent,
+  MESSAGE_CONVERSATION_TOOL,
 ]);
 
 /**

@@ -187,10 +187,12 @@ function useLibraryRecords() {
   return useComposerRecords(records?.values() ?? [], useCliUnavailable());
 }
 
-/** The records the target's composer offers; the assistant works without skills, so there `skills` is `null`. */
+/** The records the target's composer offers; the assistant works without skills, so there `skills` is `null`, and in no project, so a CLI cannot start. */
 export function useChatRecords(target: SeedTarget) {
   const { agents, skills } = useLibraryRecords();
-  return { agents, skills: useIsAssistant(target) ? null : skills };
+  return useIsAssistant(target)
+    ? { agents: agents.filter((agent) => agent.cli === null), skills: null }
+    : { agents, skills };
 }
 
 /** The agents a task or a schedule may be given to: a CLI works only in a conversation. */

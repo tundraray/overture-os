@@ -12,6 +12,7 @@ import type { Logger } from '@overture-os/common';
 import {
   CHAT_TASK_TYPE,
   ChatTextSchema,
+  CLI_AGENT_TASK_TYPE,
   FOLLOW_CONVERSATION_TOOL,
   LIST_WORK_TOOL,
   MESSAGE_CONVERSATION_TOOL,
@@ -29,18 +30,24 @@ import type { ConversationsService } from '../chat/threads/conversations.service
 import { counted, linkTo } from './work-overview-text';
 import { conversationPlace, isRootAtRest } from './work-state';
 
+const CLI_RULE =
+  'A conversation with Codex or Claude Code is written to only from its own chat, and you cannot follow it.';
+
 const MESSAGE_DESCRIPTION = [
   "Pass the user's words to another conversation of theirs. The message is sent at once, without a card, and the agent there works on it with the rights of that conversation.",
   'Write the message so that it is clear without this conversation, with every condition that stays in force.',
   `The answer says that the message is accepted, not that it is read: ${READ_WORK_TOOL} shows whether it still waits unread.`,
   'From then on you follow the conversation: it tells you when its work ends, fails or needs the user.',
+  CLI_RULE,
 ].join('\n');
 
 const STOP_DESCRIPTION =
   'Stop the work of another conversation of the user: its agent, all its sub-agents and scripts, its open cards included. The conversation stays, and a new message starts it again.';
 
-const FOLLOW_DESCRIPTION =
-  'Follow another conversation of the user, or stop following it. A conversation you follow tells you once when its work ends or fails, and each time it needs the user.';
+const FOLLOW_DESCRIPTION = [
+  'Follow another conversation of the user, or stop following it. A conversation you follow tells you once when its work ends or fails, and each time it needs the user.',
+  CLI_RULE,
+].join('\n');
 
 const LinkSchema = z
   .string()
@@ -63,6 +70,12 @@ const NO_CONVERSATION: Refused = {
   kind: 'refused',
   reason: 'invalid_arguments',
   text: `The user has no such conversation. Take the link from ${LIST_WORK_TOOL} or ask the user which conversation they mean.`,
+};
+
+const CLI_CONVERSATION: Refused = {
+  kind: 'refused',
+  reason: 'invalid_arguments',
+  text: `${CLI_RULE} Give the user its link.`,
 };
 
 const done = (text: string): ToolRunResult => ({
@@ -91,7 +104,7 @@ export function createSteeringTools(options: {
   const { conversationOps, chats, control, conversations, tasks } = options;
   const logger = options.logger.child({ service: 'assistant.steering' });
 
-  /** The user's ordinary conversation at the link; any other link gets one answer, so it tells nothing of its record. */
+  /** The user's conversation at the link, with a model or with a CLI; any other link gets one answer, so it tells nothing of its record. */
   async function targetOf(
     address: string,
     { ownerId, attendance }: ToolCaller,
@@ -107,7 +120,20 @@ export function createSteeringTools(options: {
       link?.kind === 'chat'
         ? await conversationOps.root(link.rootId, ownerId)
         : undefined;
-    return root?.type === CHAT_TASK_TYPE ? root : NO_CONVERSATION;
+    return root?.type === CHAT_TASK_TYPE || root?.type === CLI_AGENT_TASK_TYPE
+      ? root
+      : NO_CONVERSATION;
+  }
+
+  /** The conversation at the link that takes the assistant's words and tells it the news: one with a model. */
+  async function chatOf(
+    address: string,
+    caller: ToolCaller,
+  ): Promise<RootSession | Refused> {
+    const target = await targetOf(address, caller);
+    return 'type' in target && target.type === CLI_AGENT_TASK_TYPE
+      ? CLI_CONVERSATION
+      : target;
   }
 
   const message: InCommitAgentTool<z.infer<typeof MessageArgsSchema>> = {
@@ -116,14 +142,14 @@ export function createSteeringTools(options: {
     argsSchema: MessageArgsSchema,
     mode: 'in_commit',
     loggedArgs: ({ link, message: text }) => ({ link, chars: text.length }),
-    async execute({ args, caller, callId }) {
-      const target = await targetOf(args.link, caller);
+    async execute({ args, caller, callId, installationId }) {
+      const target = await chatOf(args.link, caller);
       if ('kind' in target) return target;
       const sent = await chats
         .sendWithoutKey(
           target.rootId,
           caller.ownerId,
-          { text: args.message, installationId: null },
+          { text: args.message, installationId: installationId ?? null },
           { fromAssistant: true },
         )
         .catch((error: unknown) => {
@@ -185,7 +211,7 @@ export function createSteeringTools(options: {
     argsSchema: FollowArgsSchema,
     mode: 'in_commit',
     async execute({ args, caller }) {
-      const target = await targetOf(args.link, caller);
+      const target = await chatOf(args.link, caller);
       if ('kind' in target) return target;
       await conversations.setFollowedByAssistant(target.rootId, args.follow);
       return done(
