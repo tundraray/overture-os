@@ -39,16 +39,18 @@ export function refusalText(
 
 /**
  * Why a plugin's action did not run or does not run now: the one set of texts of its call in the feed, its button and
- * the plugin's page. `null` — the reason has no text. `plugin` — the plugin's name in the page's language.
+ * the plugin's page; a reason that is not known or has no text reads as a refusal of the platform. `plugin` — the
+ * plugin's name in the page's language.
  */
-function actionReasonText(
+export function actionReasonText(
   t: ErrorsTranslator,
-  reason: ToolRefusalReason,
+  reason: ToolRefusalReason | null,
   plugin: string,
-): string | null {
+): string {
+  if (reason === null) return t('platformRefusal');
   return hasMessage(errorMessages.actionUnavailable, reason)
     ? t(`actionUnavailable.${reason}`, { plugin })
-    : refusalText(t, reason, null);
+    : (refusalText(t, reason, null) ?? t('platformRefusal'));
 }
 
 const RefusalDetailSchema = z.object({ model: z.string() });
@@ -124,9 +126,7 @@ export function reasonLine(
   }
 
   if (outcome === 'refused' && plugin !== null) {
-    const reason = refusalReasonOf(artifact);
-    const text = reason === null ? null : actionReasonText(t, reason, plugin);
-    return { content: text ?? t('platformRefusal') };
+    return { content: actionReasonText(t, refusalReasonOf(artifact), plugin) };
   }
 
   if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {

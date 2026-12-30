@@ -7,6 +7,7 @@ import {
   type AppCallBody,
   type AppConsentBody,
   type AppConsentState,
+  type AppFunctionCallBody,
   type AppFunctionResult,
   type AppStoreRecord,
   type McpAppToolResult,
@@ -93,16 +94,19 @@ export const appsApi = {
       path: recordRoute(appId, collection, id),
       method: 'DELETE',
     }),
-  /** Runs a function of the app's current version with the arguments as its `input`. */
+  /**
+   * Runs a function of the app's current version with the arguments as its `input`; `threadId` — the conversation the
+   * tab of a plugin's app is open in.
+   */
   runFunction: (
     appId: string,
     name: string,
-    args: Record<string, unknown>,
+    { args, threadId }: AppFunctionCallBody,
   ): Promise<AppFunctionResult> =>
     apiRequest({
       path: `${appRoute(appId)}/code/${encodeURIComponent(name)}`,
       method: 'POST',
-      body: { args } satisfies AppCallBody,
+      body: { args, threadId } satisfies AppFunctionCallBody,
       schema: AppFunctionResultSchema,
     }),
   /** Calls a read-only MCP tool `mcp__<server>__<tool>` with the viewer's rights. */

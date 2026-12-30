@@ -49,6 +49,7 @@ import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView } from './main-view';
+import { usePluginActions } from '../../lib/shell/use-plugin-actions';
 import { PanelTabs } from './workspace/panel-tabs';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
@@ -235,11 +236,12 @@ function PanelContentData({
   const { panel } = useShellServices();
   const threadId = useStore(panel, (state) => state.threadId);
   const documents = useThreadDocuments(threadId);
+  const plugins = usePluginActions(threadId);
   const run = useFeedSelector(selectRun, null);
   const focus = useFeedSelector(selectFocus, null);
   return (
     <PanelTabs
-      data={{ threadId, chatTasks, documents, run, focus }}
+      data={{ threadId, chatTasks, documents, plugins, run, focus }}
       onHide={onHide}
     />
   );

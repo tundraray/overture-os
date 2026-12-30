@@ -26,6 +26,8 @@ export function isFixable(failure: CallFailure): boolean {
   switch (failure.kind) {
     case 'refused':
       return failure.reason === 'not_read_only';
+    case 'plugin_action':
+      return false;
     case 'limit':
       return true;
     case 'error':

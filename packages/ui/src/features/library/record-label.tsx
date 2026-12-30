@@ -261,13 +261,14 @@ function RecordChip({
 }
 
 /**
- * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record
+ * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, one shipped with the platform has the "built-in" badge, a plugin's record its plugin, one's own record
  * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
  * came with the platform the "built-in" badge, another record without an owner the "system" one; `null` — a chip whose row is not read yet.
  */
 function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   const word = (text: string): Source => ({ text, badge: false });
   if (data.kind === 'plugin') {
+    if (data.builtin) return { text: t('label.builtin'), badge: true };
     if (data.mine && data.canEdit) return word(t('label.leadYou'));
     return data.author == null
       ? null

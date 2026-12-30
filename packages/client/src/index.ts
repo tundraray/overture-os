@@ -41,6 +41,7 @@ export * from './sidebar-store';
 export * from './space-api';
 export * from './tracker-api';
 export * from './apps-api';
+export * from './plugin-actions-api';
 export { startTimer } from './timer';
 export * from './waiting-title';
 export * from './to-feed';

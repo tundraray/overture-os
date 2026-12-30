@@ -43,6 +43,10 @@
     "notDone": "Not done: {reason}",
     "saved": "Saved",
     "deleted": "Deleted",
+    "queued": "Waiting in queue",
+    "stopped": "Stopped",
+    "done": "Done",
+    "startChat": "Start a chat first",
     "toChatDescription": "Sends a message to the conversation",
     "sentToChat": "Sent to the conversation",
     "toChatFailed": "Couldn't send. Try again."

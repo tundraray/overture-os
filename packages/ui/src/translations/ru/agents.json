@@ -76,6 +76,7 @@
   },
   "decision": {
     "byChat": "Чат хочет выполнить:",
+    "byUser": "Вы запускаете действие:",
     "byAgent": "Агент «<link>{description}</link>» хочет выполнить:",
     "groupAction": "Нужно решение: {tool}",
     "groupBrief": "Задание: {question}",

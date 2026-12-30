@@ -1,12 +1,25 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CallOutcome } from './call-outcome';
 
+/** Hears whether a pressed action waits in the conversation's queue. */
+export type OnQueued = (queued: boolean) => void;
+
 /** A call of the program that started, and its outcome once it ends. */
 export type StartedCall = {
   name: string;
   outcome: Promise<CallOutcome>;
-  /** Before the call ends: its outcome is a control's own, and blocks reading the same call do not get it. */
-  claim: () => void;
+  /**
+   * In the same task as the call's start: a control pressed it, so the outcome is the control's own, and blocks
+   * reading the same call do not get it.
+   */
+  claim: (onQueued: OnQueued) => void;
+};
+
+/** The side of a started call that runs it. */
+type RunningCall = {
+  /** What the control that claimed the call listens with; `null` — a query of the screen. */
+  claimedBy: () => OnQueued | null;
+  end: (outcome: CallOutcome) => void;
 };
 
 /**
@@ -22,8 +35,7 @@ export type CallLogState = {
   unavailable: boolean;
   /** A call was answered that the viewer has not consented to the app's version. */
   consentRequired: boolean;
-  /** A call starts; the returned function takes its outcome when it ends. */
-  start: (name: string, args: unknown) => (outcome: CallOutcome) => void;
+  start: (name: string, args: unknown) => RunningCall;
 };
 
 export type CallLog = StoreApi<CallLogState>;
@@ -40,21 +52,25 @@ export function createCallLog(): CallLog {
     consentRequired: false,
     start: (name, args) => {
       const ended = Promise.withResolvers<CallOutcome>();
-      let claimed = false;
-      const claim = () => {
-        claimed = true;
+      let claimedBy: OnQueued | null = null;
+      const claim = (onQueued: OnQueued) => {
+        claimedBy = onQueued;
       };
       set({ lastCall: { name, outcome: ended.promise, claim } });
-      return (outcome) => {
-        set((state) => ({
-          outcomes: claimed
-            ? state.outcomes
-            : { ...state.outcomes, [callKey(name, args)]: outcome },
-          unavailable: state.unavailable || outcome.kind === 'unavailable',
-          consentRequired:
-            state.consentRequired || outcome.kind === 'consent_required',
-        }));
-        ended.resolve(outcome);
+      return {
+        claimedBy: () => claimedBy,
+        end: (outcome) => {
+          set((state) => ({
+            outcomes:
+              claimedBy === null
+                ? { ...state.outcomes, [callKey(name, args)]: outcome }
+                : state.outcomes,
+            unavailable: state.unavailable || outcome.kind === 'unavailable',
+            consentRequired:
+              state.consentRequired || outcome.kind === 'consent_required',
+          }));
+          ended.resolve(outcome);
+        },
       };
     },
   }));

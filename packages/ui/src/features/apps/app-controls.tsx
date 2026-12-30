@@ -37,6 +37,7 @@ import {
   useTriggerAction,
   type ActionPlan,
   type ActionStep,
+  type ParseResult,
   type StateField,
 } from '@openuidev/react-lang';
 import type { FormField } from '@overture-os/contracts';
@@ -58,6 +59,30 @@ export const isActionPlan = (action: unknown): action is ActionPlan =>
   'steps' in action &&
   Array.isArray(action.steps);
 
+/** The program's Mutation an action's step runs; `undefined` — the step runs none. */
+export function mutationOf(
+  step: ActionStep | undefined,
+  program: ParseResult | null,
+): ParseResult['mutationStatements'][number] | undefined {
+  if (step?.type !== 'run' || step.refType !== 'mutation') return undefined;
+  return program?.mutationStatements.find(
+    (statement) => statement.statementId === step.statementId,
+  );
+}
+
+/** Why the first of the plugin's actions the plan runs does not work now; `null` — all work, or the app is personal. */
+function useUnavailableReason(plan: ActionPlan | undefined): string | null {
+  const { plugin, program } = useAppScreen();
+  if (plugin === null) return null;
+  for (const step of plan?.steps ?? []) {
+    // The name of an action is a literal of the program.
+    const tool = mutationOf(step, program)?.toolAST;
+    const reason = tool?.k === 'Str' ? plugin.unavailable(tool.v) : null;
+    if (reason !== null) return reason;
+  }
+  return null;
+}
+
 /** «Not saved: {reason}» of a failed write. */
 export function useNotSavedText(): (failure: CallFailure) => string {
   const t = useTranslations('apps');
@@ -68,6 +93,10 @@ export function useNotSavedText(): (failure: CallFailure) => string {
 /** The action of a form or a button in progress and the change that failed in the last one. */
 type ActionRun = {
   busy: boolean;
+  /** The running step is a plugin's action that waits in the conversation's queue. */
+  queued: boolean;
+  /** The conversation was stopped before the last pressed action ran. */
+  stopped: boolean;
   failure: PlacedFailure | null;
   /** Runs the steps in order, each with `trigger`; true when every change they made succeeded. */
   run: (
@@ -81,20 +110,34 @@ type ActionRun = {
  * renderer starts a Mutation's call before the trigger returns, so the call last started right then is the step's own,
  * whatever queries run beside it; no new call means the Mutation already runs from another press. A change that failed
  * or did not start stops the steps after it. A record that failed to save keeps what was entered; a saved one is
- * announced once, also when a function or a tool after it failed, so a second press does not save it again.
+ * announced once, also when a function or a tool after it failed, so a second press does not save it again. Waiting in
+ * the queue, a stop and the end of a plugin's action are announced once each.
  */
 function useActionRun(onSaved: () => void): ActionRun {
-  const { log } = useAppScreen();
+  const { log, plugin } = useAppScreen();
   const { announcer } = useShellServices();
   const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const [failure, setFailure] = useState<PlacedFailure | null>(null);
   return {
     busy,
+    queued,
+    stopped,
     failure,
     run: async (steps, trigger) => {
       let saved = false;
+      let ran = false;
       let done = true;
+      let waiting = false;
+      const onQueued = (next: boolean): void => {
+        if (next === waiting) return;
+        waiting = next;
+        setQueued(next);
+        if (next) announcer.getState().announce('apps.control.queued');
+      };
       setBusy(true);
+      setStopped(false);
       setFailure(null);
       try {
         for (const step of steps) {
@@ -110,9 +153,10 @@ function useActionRun(onSaved: () => void): ActionRun {
             done = false;
             break;
           }
-          started.claim();
+          started.claim(onQueued);
           await triggered;
           const outcome = await started.outcome;
+          onQueued(false);
           const call = callKindOf(started.name);
           const write =
             call.kind === 'store' && call.operation !== 'store_list';
@@ -122,12 +166,17 @@ function useActionRun(onSaved: () => void): ActionRun {
               statement: step.statementId,
               call: started.name,
             });
+          if (outcome.kind === 'stopped') {
+            setStopped(true);
+            announcer.getState().announce('apps.control.stopped');
+          }
           if (outcome.kind !== 'ok') {
             done = false;
             if (write) saved = false;
             break;
           }
           saved ||= write;
+          ran ||= plugin !== null;
         }
       } finally {
         setBusy(false);
@@ -136,6 +185,7 @@ function useActionRun(onSaved: () => void): ActionRun {
         announcer.getState().announce('apps.control.saved');
         onSaved();
       }
+      if (ran && done) announcer.getState().announce('apps.control.done');
       return done;
     },
   };
@@ -210,6 +260,7 @@ function ActionError({ failure }: { failure: PlacedFailure }) {
   const t = useTranslations('apps');
   const notSaved = useNotSavedText();
   const store = callKindOf(failure.call).kind === 'store';
+  const reason = failureReason(t, failure);
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <p
@@ -218,7 +269,9 @@ function ActionError({ failure }: { failure: PlacedFailure }) {
       >
         {store
           ? notSaved(failure)
-          : t('control.notDone', { reason: failureReason(t, failure) })}
+          : failure.kind === 'plugin_action'
+            ? reason
+            : t('control.notDone', { reason })}
       </p>
       {!store && <FixFailureButton failure={failure} />}
     </div>
@@ -276,6 +329,8 @@ export function AppForm({
  * A button of the program. In a form it is the form's `default` submit button, and Enter in a field presses it;
  * elsewhere it is `outline`, with its own error line under it. A button whose action sends to the conversation runs
  * its other steps first and sends only when every change they made succeeded; focus comes back to it while it is on screen.
+ * In a plugin's app the button keeps the focus while it is unavailable or runs, and says why it is unavailable or that
+ * it waits in the queue or was stopped.
  */
 export function AppButton({
   label,
@@ -294,7 +349,10 @@ export function AppButton({
   const chat = useChatSend();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const descriptionId = useId();
+  const reasonId = useId();
+  const { plugin } = useAppScreen();
   const plan = isActionPlan(action) ? action : undefined;
+  const unavailable = useUnavailableReason(plan);
   const messages = plan === undefined ? [] : chatMessagesOf(plan);
   const toChat = messages.length > 0;
   const busy = actionRun.busy || chat.busy;
@@ -320,20 +378,38 @@ export function AppButton({
         ref={buttonRef}
         type={form === null ? 'button' : 'submit'}
         variant={form === null ? 'outline' : 'default'}
-        className="self-start"
-        aria-describedby={toChat ? descriptionId : undefined}
+        className="self-start aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        aria-describedby={
+          unavailable !== null ? reasonId : toChat ? descriptionId : undefined
+        }
+        focusableWhenDisabled={plugin !== null}
         disabled={
-          streaming || plan === undefined || busy || (toChat && !chat.available)
+          streaming ||
+          plan === undefined ||
+          busy ||
+          unavailable !== null ||
+          (toChat && !chat.available)
         }
         onClick={() => plan !== undefined && void press(plan.steps)}
       >
-        {busy ? (
+        {busy && !actionRun.queued ? (
           <StatusGlyph Icon={LoaderCircleIcon} spinning />
         ) : (
           toChat && <MessageSquareShareIcon aria-hidden />
         )}
-        {label}
+        {actionRun.queued ? t('queued') : label}
       </Button>
+      {unavailable !== null && (
+        <p
+          id={reasonId}
+          className="text-muted-foreground text-caption break-words"
+        >
+          {unavailable}
+        </p>
+      )}
+      {unavailable === null && actionRun.stopped && (
+        <p className="text-muted-foreground text-caption">{t('stopped')}</p>
+      )}
       {toChat && (
         <span id={descriptionId} className="sr-only">
           {t('toChatDescription')}

@@ -1,3 +1,13 @@
+import {
+  ActionCallBodySchema,
+  ActionCallViewSchema,
+  type ActionCallBody,
+  type ActionCallView,
+  type PluginActions,
+  type ToolOutcome,
+  type ToolResultEntry,
+} from '@overture-os/contracts';
+import { historyEntry } from '@overture-os/contracts/testing';
 import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -57,6 +67,7 @@ describe('AppView', () => {
       <ShellServicesProvider>
         <AppView
           record={COLLEAGUES_APP}
+          plugin={null}
           onUnavailable={() => {}}
           toChat={null}
           toField={() => {}}
@@ -133,6 +144,7 @@ describe("AppView: a button's function fails while a block's query to it succeed
             consented: true,
             content: { program: RECOUNT_PROGRAM, functions: [], actions: [] },
           }}
+          plugin={null}
           onUnavailable={() => {}}
           toChat={toChat}
           toField={toField}
@@ -196,6 +208,7 @@ describe('AppView: a form saves a record and the function after it fails', () =>
               actions: [],
             },
           }}
+          plugin={null}
           onUnavailable={() => {}}
           toChat={null}
           toField={() => {}}
@@ -214,4 +227,173 @@ describe('AppView: a form saves a record and the function after it fails', () =>
     await waitFor(() => expect(title).toHaveValue(''));
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
+});
+
+const NOTES_PROGRAM = [
+  'root = App("Notes", [count, addButton])',
+  'notes = Query("notes", {}, {total: "0"})',
+  'count = Metrics([{label: "Total", value: notes.total}])',
+  'add = Mutation("notes", {text: "Buy milk"})',
+  'addButton = Button("Add", Action([@Run(add), @Run(notes)]))',
+].join('\n');
+
+const NOTES_PLUGIN: PluginActions = {
+  pluginId: 'plugin-1',
+  key: 'project_folder',
+  name: 'Project folder',
+  enabled: true,
+  appId: 'app-1',
+  tab: true,
+  actions: [
+    {
+      name: 'notes',
+      title: 'Notes',
+      description: '',
+      inputs: [],
+      changes: true,
+      availability: { available: true },
+    },
+  ],
+};
+
+const pressEnd = (
+  end: Partial<ToolResultEntry['content']> & { outcome: ToolOutcome },
+  callId: string,
+): ActionCallView => {
+  const call = {
+    callId,
+    tool: 'plugin__project_folder__notes',
+    server: null,
+    args: {},
+  };
+  return ActionCallViewSchema.parse({
+    call: { ...call, state: 'done' },
+    result: historyEntry({
+      seq: 2,
+      kind: 'tool_result',
+      content: { ...call, ...end },
+    }),
+  });
+};
+
+const renderPlugin = (
+  plugin: PluginActions,
+  threadId: string | null,
+): { reads: unknown[] } => {
+  const reads: unknown[] = [];
+  server.use(
+    http.post('/api/apps/app-1/code/notes', async ({ request }) => {
+      reads.push(await request.json());
+      return HttpResponse.json({ value: { total: String(reads.length) } });
+    }),
+  );
+  render(
+    <ShellServicesProvider>
+      <AppView
+        record={{
+          ...COLLEAGUES_APP,
+          plugin: { id: 'plugin-1', name: 'Project folder' },
+          consented: true,
+          content: { program: NOTES_PROGRAM, functions: [], actions: [] },
+        }}
+        plugin={{ actions: plugin, threadId }}
+        onUnavailable={() => {}}
+        toChat={null}
+        toField={() => {}}
+      />
+    </ShellServicesProvider>,
+  );
+  return { reads };
+};
+
+// A Query and a Mutation of one name reach the client alike. Catches a button that reads instead of running its
+// action, a query of the screen that runs one, and an end of the press that its button does not show.
+describe("AppView: a button of a shipped plugin's app", () => {
+  it.each([
+    { end: { outcome: 'success' as const }, shown: null, readsAfter: 2 },
+    {
+      end: { outcome: 'interrupted' as const },
+      shown: 'Stopped',
+      readsAfter: 1,
+    },
+    {
+      end: {
+        outcome: 'refused' as const,
+        refusalReason: 'plugin_off' as const,
+      },
+      shown: 'The plugin “Project folder” is off',
+      readsAfter: 1,
+    },
+  ])(
+    'runs the action, and $end.outcome shows «$shown»',
+    async ({ end, shown, readsAfter }) => {
+      const user = userEvent.setup();
+      const presses: ActionCallBody[] = [];
+      server.use(
+        http.post('/api/threads/t1/actions', async ({ request }) => {
+          const body = ActionCallBodySchema.parse(await request.json());
+          presses.push(body);
+          return HttpResponse.json(pressEnd(end, body.callId));
+        }),
+      );
+      const { reads } = renderPlugin(NOTES_PLUGIN, 't1');
+      expect(await screen.findByText('1')).toBeInTheDocument();
+      expect(reads).toEqual([{ args: {}, threadId: 't1' }]);
+
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+
+      if (shown !== null)
+        expect(await screen.findByText(shown)).toBeInTheDocument();
+      await waitFor(() => expect(reads).toHaveLength(readsAfter));
+      expect(presses).toMatchObject([
+        {
+          plugin: 'project_folder',
+          action: 'notes',
+          args: { text: 'Buy milk' },
+        },
+      ]);
+      const button = screen.getByRole('button', { name: 'Add' });
+      await waitFor(() =>
+        expect(button).toHaveAttribute('aria-disabled', 'false'),
+      );
+      expect(button).toHaveFocus();
+    },
+  );
+
+  it.each([
+    {
+      name: 'an action that needs Desktop',
+      threadId: null,
+      availability: {
+        available: false as const,
+        reason: 'desktop_required' as const,
+      },
+      reason: 'Available in Desktop',
+    },
+    {
+      name: 'a new chat',
+      threadId: null,
+      availability: { available: true as const },
+      reason: 'Start a chat first',
+    },
+  ])(
+    'stays in place with the reason: $name',
+    async ({ threadId, availability, reason }) => {
+      const user = userEvent.setup();
+      const actions = NOTES_PLUGIN.actions.map((action) => ({
+        ...action,
+        availability,
+      }));
+      const { reads } = renderPlugin({ ...NOTES_PLUGIN, actions }, threadId);
+      const button = await screen.findByRole('button', { name: 'Add' });
+      await waitFor(() => expect(button).toHaveAccessibleDescription(reason));
+
+      button.focus();
+      expect(button).toHaveFocus();
+      // A press would ask an undeclared route or read the screen again.
+      await user.keyboard('{Enter}');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(reads).toHaveLength(1);
+    },
+  );
 });

@@ -21,7 +21,7 @@ export function WaitingStack({
   return (
     <WaitingStackView
       stack={stack}
-      rootAgentId={view.kind === 'thread' ? view.chat.rootAgentId : null}
+      view={view}
       renderCard={(decision, byChat) => {
         const Card = feedWidgets[decision.kind].waiting;
         return (

@@ -1,0 +1,162 @@
+'use client';
+
+import { useMemo } from 'react';
+import { useMessages, useTranslations } from 'use-intl';
+import {
+  AppPathSegmentSchema,
+  AppsErrorCodeSchema,
+  ToolRefusalReasonSchema,
+  type PluginActions,
+  type ToolRefusalReason,
+} from '@overture-os/contracts';
+import {
+  appsApi,
+  isApiRequestError,
+  pressPluginAction,
+  type EndedPress,
+} from '@overture-os/client';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { pluginName } from '../../plugin-action';
+import { actionReasonText } from '../../tool-reason';
+import type { OnQueued } from './call-log';
+import type { CallOutcome } from './call-outcome';
+
+/** A shipped plugin whose app a tab shows, and the conversation the tab is open in; `null` — a new chat. */
+export type OpenPlugin = { actions: PluginActions; threadId: string | null };
+
+/** A plugin's call that ended without a value; `refused` — for what it asked, not for a fault. */
+export class PluginCallError extends Error {
+  constructor(
+    readonly outcome: CallOutcome,
+    readonly refused: boolean,
+  ) {
+    super('A plugin call ended without a value');
+  }
+}
+
+/** Runs a call of a plugin's program: a call a control claims is a press of the action, any other reads for the screen. */
+export type PluginCalls = (
+  name: string,
+  args: Record<string, unknown>,
+  claimedBy: () => OnQueued | null,
+) => Promise<unknown>;
+
+/** What the buttons of a plugin's app read of the plugin. */
+export type PluginScreen = {
+  /** Why a button that runs `action` does not work now; `null` — it works. */
+  unavailable: (action: string) => string | null;
+};
+
+/** The plugin's side of its open app, in the page's language; `null` — a personal app. */
+export function usePluginApp(
+  plugin: OpenPlugin | null,
+): { calls: PluginCalls; screen: PluginScreen } | null {
+  const { live } = useShellServices();
+  const { common } = useMessages();
+  const t = useTranslations('apps.control');
+  const tErrors = useTranslations('errors');
+  const tChat = useTranslations('chat.tool');
+  return useMemo(() => {
+    if (plugin === null) return null;
+    const { threadId } = plugin;
+    const { key, appId, name, actions } = plugin.actions;
+    const reasonText = (reason: ToolRefusalReason | null): string =>
+      actionReasonText(
+        tErrors,
+        reason,
+        pluginName(common.builtinNames, { key, name }),
+      );
+    const refusal = (reason: ToolRefusalReason | null): PluginCallError =>
+      new PluginCallError(
+        { kind: 'plugin_action', text: reasonText(reason) },
+        true,
+      );
+
+    /** The error of a press whose call did not succeed, as its button shows it. */
+    const pressFailure = ({ result }: EndedPress): PluginCallError => {
+      const { outcome, refusalReason, text } = result.content;
+      switch (outcome) {
+        case 'interrupted':
+          return new PluginCallError({ kind: 'stopped' }, true);
+        case 'refused':
+          return refusal(refusalReason);
+        case 'rejected':
+          return new PluginCallError(
+            {
+              kind: 'plugin_action',
+              text: t('notDone', { reason: tChat('outcome.rejected') }),
+            },
+            true,
+          );
+        case 'unknown':
+          return new PluginCallError(
+            { kind: 'plugin_action', text: tChat('unknownAction') },
+            false,
+          );
+        default:
+          return new PluginCallError(
+            {
+              kind: 'error',
+              reason: text === null ? { cause: 'other' } : { text },
+            },
+            false,
+          );
+      }
+    };
+
+    const press = async (
+      action: string,
+      args: Record<string, unknown>,
+      onQueued: OnQueued,
+    ): Promise<unknown> => {
+      if (threadId === null)
+        throw new Error('An action is pressed without a conversation');
+      const ended = await pressPluginAction({
+        live,
+        threadId,
+        body: { callId: crypto.randomUUID(), plugin: key, action, args },
+        onQueued,
+      });
+      const { outcome } = ended.result.content;
+      if (outcome === 'success' || outcome === 'empty')
+        return ended.value ?? null;
+      throw pressFailure(ended);
+    };
+
+    return {
+      calls: async (name, args, claimedBy) => {
+        // The control that started the call claims it before this task ends.
+        await Promise.resolve();
+        const onQueued = claimedBy();
+        try {
+          if (onQueued !== null) return await press(name, args, onQueued);
+          const read = await appsApi.runFunction(
+            appId,
+            AppPathSegmentSchema.parse(name),
+            { args, ...(threadId === null ? {} : { threadId }) },
+          );
+          return read.value;
+        } catch (error) {
+          if (!isApiRequestError(error)) throw error;
+          if (error.code === AppsErrorCodeSchema.enum.PLUGIN_OFF)
+            throw refusal('plugin_off');
+          if (error.code === AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE)
+            throw refusal(
+              ToolRefusalReasonSchema.safeParse(error.reason).data ?? null,
+            );
+          throw error;
+        }
+      },
+      screen: {
+        unavailable: (action) => {
+          const availability = actions.find(
+            (item) => item.name === action,
+          )?.availability;
+          if (availability?.available === false)
+            return reasonText(availability.reason);
+          return threadId === null ? t('startChat') : null;
+        },
+      },
+    };
+  }, [plugin, live, common, t, tErrors, tChat]);
+}

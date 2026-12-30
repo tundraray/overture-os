@@ -1,6 +1,7 @@
 import {
   BUILTIN_ROLE_KEY,
   EVERYONE_ROLE_KEY,
+  PluginKeySchema,
   seededBuiltinKey,
   trainerRunOf,
 } from '@overture-os/contracts';
@@ -33,12 +34,15 @@ const TRAINER_RUN_NAMES = {
 
 /**
  * A built-in name in the page's language (design-web.md, KD-6; UXRD MC-7): a built-in record or role still
- * under its seeded name shows the catalogue's name in `locale`; a name an administrator gave shows as it is.
+ * under its seeded name shows the catalogue's name in `locale`; a name an administrator gave shows as it is. Nobody
+ * renames a plugin shipped with the product, so it always shows the catalogue's name.
  */
 function seededNameIn(
   named: { builtinKey: string | null; name: string },
   locale: Locale,
 ): string {
+  const plugin = PluginKeySchema.safeParse(named.builtinKey);
+  if (plugin.success) return BUILTIN_NAMES[locale][plugin.data];
   const key = seededBuiltinKey(named);
   return key === null ? named.name : BUILTIN_NAMES[locale][key];
 }

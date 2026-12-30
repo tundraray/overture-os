@@ -221,6 +221,8 @@ function StateView({
           failure={state}
         />
       );
+    case 'plugin_action':
+      return <StateLine Icon={LockIcon} text={state.text} onRetry={onRetry} />;
     case 'limit':
       return (
         <StateLine

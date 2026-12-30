@@ -45,7 +45,12 @@ function ReadApp({ read }: { read: Resource<AppRecord | null> }) {
   useReloadOnReconnect(read);
   useReloadOnReconnect({ reload: libraryIndex.refresh });
   const record = read.data;
-  if (isNotFound(read.error) || record === null)
+  // A plugin's app has no page of its own: it opens in the panel of a conversation.
+  if (
+    isNotFound(read.error) ||
+    record === null ||
+    (record !== undefined && record.plugin !== null)
+  )
     return <ThreadNotice variant="app-not-found" />;
   if (read.status === 'error')
     return <ThreadNotice variant="app-load-error" onRetry={read.reload} />;
@@ -100,6 +105,7 @@ function AppPageView({
         <AppView
           key={record.version}
           record={record}
+          plugin={null}
           onUnavailable={onUnavailable}
           toChat={toChat}
           toField={toField}

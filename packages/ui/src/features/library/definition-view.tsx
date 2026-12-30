@@ -107,15 +107,18 @@ export function DefinitionView({
 /** The note to the recipient (definition-view.md, part 12; plugins MC-22). */
 export function RecipientNoteView({ note }: { note: RecipientNote }) {
   const t = useTranslations('library');
+  return <RecordNote>{t('definition.recipient', note)}</RecordNote>;
+}
+
+/** A framed note over a record's definition: what its reader should know of it. */
+export function RecordNote({ children }: { children: ReactNode }) {
   return (
     <div
       role="note"
       className="bg-info-subtle border-info-border flex gap-2 rounded-md border p-3"
     >
       <Info aria-hidden className="text-info mt-px size-4 shrink-0" />
-      <p className="text-foreground text-caption font-medium">
-        {t('definition.recipient', note)}
-      </p>
+      <p className="text-foreground text-caption font-medium">{children}</p>
     </div>
   );
 }

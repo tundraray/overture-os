@@ -24,6 +24,8 @@ export type FailureCause =
 /** A failed call as a block or a control shows it. */
 export type CallFailure =
   | { kind: 'refused'; reason: McpAppRefusalReason; tool: string }
+  /** How a plugin's action or reading ended without success: `text` — the whole sentence. */
+  | { kind: 'plugin_action'; text: string }
   | { kind: 'limit'; reason: 'timeout' | 'memory'; timeoutSeconds: number }
   | { kind: 'error'; reason: { text: string } | { cause: FailureCause } };
 
@@ -35,12 +37,14 @@ export type PlacedFailure = CallFailure & CallPlace;
 
 /**
  * How a call of the program ended. `unavailable` — the app is gone for the viewer, and the whole screen says so;
- * `consent_required` — the viewer has not consented to the app's version, and the consent screen comes back.
+ * `consent_required` — the viewer has not consented to the app's version, and the consent screen comes back; `stopped`
+ * — the conversation was stopped before a pressed action ran.
  */
 export type CallOutcome =
   | { kind: 'ok' }
   | { kind: 'unavailable' }
   | { kind: 'consent_required' }
+  | { kind: 'stopped' }
   | CallFailure;
 
 const OK: CallOutcome = { kind: 'ok' };
@@ -50,6 +54,7 @@ const toolName = (call: string): string => call.replace(/^mcp__.*?__/, '');
 
 const FAILURE_CAUSE: Record<string, FailureCause> = {
   APP_FUNCTION_NOT_FOUND: 'function_not_found',
+  ACTION_NOT_FOUND: 'function_not_found',
   APP_RECORD_NOT_FOUND: 'record_gone',
   VALIDATION_FAILED: 'invalid_call',
 };
@@ -144,6 +149,7 @@ export type BlockState =
 
 const SEVERITY: Record<CallFailure['kind'], number> = {
   refused: 3,
+  plugin_action: 3,
   limit: 2,
   error: 1,
 };

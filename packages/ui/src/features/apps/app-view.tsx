@@ -31,6 +31,7 @@ import {
   type ToField,
 } from './app-screen-context';
 import { createCallLog } from './call-log';
+import { usePluginApp, type OpenPlugin } from './plugin-calls';
 import { createSendGate } from './send-gate';
 import { useShellServices } from '../../lib/shell/shell-services';
 
@@ -56,11 +57,14 @@ function droppedStatements(errors: readonly OpenUIError[]): string[] {
  */
 export function AppView({
   record,
+  plugin,
   onUnavailable,
   toChat,
   toField,
 }: {
   record: AppRecord;
+  /** The shipped plugin the app belongs to; null — a personal app. */
+  plugin: OpenPlugin | null;
   onUnavailable: () => void;
   /** Sends a text to the host's conversation; null — none to send to. The screen asks first for a colleague's app. */
   toChat: ToChat | null;
@@ -84,6 +88,7 @@ export function AppView({
       {gate.running ? (
         <AppBody
           record={record}
+          plugin={plugin}
           onUnavailable={onUnavailable}
           onConsentRequired={() => dispatch('required')}
           toChat={toChat}
@@ -106,12 +111,14 @@ export function AppView({
  */
 function AppBody({
   record,
+  plugin,
   onUnavailable,
   onConsentRequired,
   toChat,
   toField,
 }: {
   record: AppRecord;
+  plugin: OpenPlugin | null;
   onUnavailable: () => void;
   onConsentRequired: () => void;
   toChat: ToChat | null;
@@ -122,9 +129,16 @@ function AppBody({
   const [log] = useState(createCallLog);
   const [sendGate] = useState(() => createSendGate({ mine }));
   const logger = useLogger();
+  const pluginApp = usePluginApp(plugin);
   const client = useMemo(
-    () => appCallClient({ appId, log, logger }),
-    [appId, log, logger],
+    () =>
+      appCallClient({
+        appId,
+        plugin: pluginApp?.calls ?? null,
+        log,
+        logger,
+      }),
+    [appId, pluginApp, log, logger],
   );
   const [program, setProgram] = useState<ParseResult | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
@@ -147,6 +161,7 @@ function AppBody({
     () => ({
       client,
       log,
+      plugin: pluginApp?.screen ?? null,
       program,
       send:
         toChat === null
@@ -155,7 +170,18 @@ function AppBody({
       fix: mine ? { appName: name, toField } : null,
       cardWaiting: pending !== null,
     }),
-    [client, log, program, toChat, sendGate, mine, name, toField, pending],
+    [
+      client,
+      log,
+      pluginApp,
+      program,
+      toChat,
+      sendGate,
+      mine,
+      name,
+      toField,
+      pending,
+    ],
   );
   return (
     <AppScreenContext.Provider value={screen}>

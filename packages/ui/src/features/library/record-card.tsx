@@ -112,7 +112,8 @@ export function RecordCard({
           summary={record}
           href={href}
           showSource={showSource}
-          showVersion={record.kind === 'plugin'}
+          // A plugin shipped with the platform has no versions for its user.
+          showVersion={record.kind === 'plugin' && record.builtinKey === null}
         />
       }
       menu={menu}

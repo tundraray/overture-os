@@ -13,7 +13,8 @@ import type { Confirmation } from '@overture-os/contracts';
 import { WaitingFrameContext } from './card-parts';
 import { useHeightFollow } from './use-height-follow';
 import { prefersReducedMotion } from './motion';
-import { askedByChat, waitingSource } from './waiting-title';
+import type { FeedView } from '@overture-os/client';
+import { askerOf, waitingSource, type Asker } from './waiting-title';
 import { useAgentDescription, useWaitingTitle } from './use-waiting-title';
 import { formatListTime } from './formats';
 import { WAITING_GLYPH } from './tool-outcome';
@@ -249,14 +250,14 @@ function StackRow({
 
 /** Part 4: the head — the waiting icon, who asks and the card's title on one line, the time and the chevron. */
 function WaitingHead({
-  byChat,
+  asker,
   decision,
   id,
   bodyId,
   expanded,
   onToggle,
 }: {
-  byChat: boolean;
+  asker: Asker;
   decision: Confirmation;
   id: string;
   bodyId: string;
@@ -265,7 +266,7 @@ function WaitingHead({
 }) {
   const t = useTranslations();
   const format = useFormatter();
-  const source = waitingSource(byChat, decision, useAgentDescription(decision));
+  const source = waitingSource(asker, decision, useAgentDescription(decision));
   const title = useWaitingTitle(decision);
   const look = WAITING_GLYPH;
   return (
@@ -310,12 +311,12 @@ function WaitingHead({
 
 /** One card of the stack: the stack gives the head and the opening, the registry entry of its kind the rest. */
 function WaitingItem({
-  byChat,
+  asker,
   item,
   stack,
   renderCard,
 }: {
-  byChat: boolean;
+  asker: Asker;
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
   item: StackItem;
   stack: WaitingStackModel;
@@ -333,7 +334,7 @@ function WaitingItem({
         fold: () => stack.fold(decision.decisionId),
         head: (
           <WaitingHead
-            byChat={byChat}
+            asker={asker}
             decision={decision}
             id={stack.headId(decision.decisionId)}
             bodyId={bodyId}
@@ -343,7 +344,7 @@ function WaitingItem({
         ),
       }}
     >
-      {renderCard(decision, byChat)}
+      {renderCard(decision, asker !== 'agent')}
     </WaitingFrameContext.Provider>
   );
 }
@@ -355,11 +356,11 @@ function WaitingItem({
  */
 export function WaitingStackView({
   stack,
-  rootAgentId,
+  view,
   renderCard,
 }: {
   stack: WaitingStackModel;
-  rootAgentId: string | null;
+  view: FeedView | null;
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
 }) {
   const t = useTranslations('chat.waitingStack');
@@ -377,7 +378,7 @@ export function WaitingStackView({
           open={stack.expanded === item.decision.decisionId}
         >
           <WaitingItem
-            byChat={askedByChat(item.decision, rootAgentId)}
+            asker={askerOf(item.decision, view)}
             item={item}
             stack={stack}
             renderCard={renderCard}

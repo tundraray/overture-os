@@ -144,7 +144,7 @@ function ThreadOverview({
     <OverviewColumn>
       <WaitingWidget
         widget={waiting}
-        rootAgentId={view?.chat.rootAgentId ?? null}
+        view={view}
         reveal={(decisionId) => {
           closeShelf();
           feedTargets.open({

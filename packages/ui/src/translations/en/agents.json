@@ -76,6 +76,7 @@
   },
   "decision": {
     "byChat": "Chat wants to run:",
+    "byUser": "You are running an action:",
     "byAgent": "Agent “<link>{description}</link>” wants to run:",
     "groupAction": "Decision needed: {tool}",
     "groupBrief": "Brief: {question}",
