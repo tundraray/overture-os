@@ -101,6 +101,7 @@ export function registerBridge(
   const project = z.tuple([z.uuid()]);
   handle('readProject', project, actions.readProject);
   handle('chooseProjectFolder', project, actions.chooseProjectFolder);
+  handle('chooseProjectFile', project, actions.chooseProjectFile);
   handle(
     'saveProjectSidebar',
     z.tuple([z.uuid(), ProjectPreferencesSchema]),

@@ -32,6 +32,13 @@ export type DesktopSession =
   | { status: 'signed-out'; expired: boolean }
   | { status: 'reconnecting' };
 
+/** The file the employee picked for the conversation. */
+export type ProjectFileChoice =
+  /** The path is relative to the project's folder, its parts divided by `/`. */
+  | { status: 'chosen'; path: string }
+  | { status: 'cancelled' }
+  | { status: 'outside' };
+
 /** What the window cannot do itself: the sign-in and the employee's computer. Every other request goes to the server. */
 export type DesktopActions = {
   setUnsavedChangesPrompt: (
@@ -59,6 +66,8 @@ export type DesktopActions = {
   readProject: (projectId: string) => Promise<ProjectOnComputer>;
   /** Opens the system's window; `null` — closed without a choice, and the folder stays. */
   chooseProjectFolder: (projectId: string) => Promise<string | null>;
+  /** Opens the system's window in the project's folder; the file itself is not read. */
+  chooseProjectFile: (projectId: string) => Promise<ProjectFileChoice>;
   saveProjectSidebar: (
     projectId: string,
     change: ProjectPreferences,

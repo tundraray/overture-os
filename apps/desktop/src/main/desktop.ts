@@ -34,6 +34,7 @@ import {
   readProject,
 } from './employee-projects';
 import { readInstallationId } from './installation';
+import { placeInFolder } from './project-folder/folder-path';
 import { sendUpload } from './upload';
 
 declare global {
@@ -488,6 +489,30 @@ export function createDesktop(
         folder: chosen,
       }));
       return chosen;
+    },
+    async chooseProjectFile(projectId) {
+      const { userId } = activeSession();
+      const owner = BrowserWindow.fromWebContents(window);
+      if (!owner) return { status: 'cancelled' };
+      const { folder } = await readProject(userId, projectId);
+      if (folder === null)
+        throw new DesktopError('The project has no folder on this computer.');
+      const { canceled, filePaths } = await dialog.showOpenDialog(owner, {
+        properties: ['openFile'],
+        defaultPath: folder,
+      });
+      const [chosen] = filePaths;
+      if (canceled || chosen === undefined || profile?.id !== userId)
+        return { status: 'cancelled' };
+      const place = await placeInFolder(folder, chosen).catch(
+        (error: NodeJS.ErrnoException) => {
+          // The original message holds the full path, which must not reach the log.
+          throw new Error(`Chosen file not checked: ${error.code}`);
+        },
+      );
+      if (place) return { status: 'chosen', path: place.path };
+      logger.info('file outside the project folder refused', { projectId });
+      return { status: 'outside' };
     },
     saveProjectSidebar: async (projectId, change) =>
       changeProject(activeSession().userId, projectId, (project) => ({

@@ -37,6 +37,7 @@ const desktop: Desktop = {
   setAttention: (attention) => invoke('setAttention', attention),
   readProject: (projectId) => invoke('readProject', projectId),
   chooseProjectFolder: (projectId) => invoke('chooseProjectFolder', projectId),
+  chooseProjectFile: (projectId) => invoke('chooseProjectFile', projectId),
   saveProjectSidebar: (projectId, change) =>
     invoke('saveProjectSidebar', projectId, change),
   onNotificationClick: (listener) => subscribe('notificationClick', listener),
