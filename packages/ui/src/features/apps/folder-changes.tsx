@@ -29,6 +29,7 @@ import { FileName, fileKindIcon } from '../../conversation-file';
 import { FolderName, FolderRow } from '../../folder-row';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { mayChangeFiles } from '../../project-folder-call';
+import { failedText } from '../../server-text';
 import { Skeleton } from '../../skeleton';
 import { StatusGlyph } from '../../status-glyph';
 import { useResource, type Resource } from '../../use-resource';
@@ -36,7 +37,7 @@ import { cn } from '../../utils';
 import { useFeedSelector } from '../chat/feed/feed-context';
 import { sourceId, StateLine, useBlockState } from './app-block';
 import { useAppScreen } from './app-screen-context';
-import { isFailure, type CallFailure } from './call-outcome';
+import { isFailure, type CallFailure, type CallOutcome } from './call-outcome';
 import { failureReason } from './failure-reason';
 import type { PluginScreen } from './plugin-calls';
 
@@ -252,7 +253,7 @@ function ChooseFolder({
 
 /** Where a file is on its way to the conversation. */
 type Adding =
-  { kind: 'adding' } | { kind: 'added' } | { kind: 'failed'; text: string };
+  { kind: 'adding' } | { kind: 'added' } | { kind: 'failed'; text: ReactNode };
 
 type FileAdding = {
   /** By the path of the file; a file nobody added has none. */
@@ -267,6 +268,7 @@ type FileAdding = {
 /** Adds files by the plugin's action, the same one the agent calls; each result is announced once. */
 function useFileAdding(plugin: PluginScreen, action: string): FileAdding {
   const t = useTranslations('apps');
+  const tErrors = useTranslations('errors');
   const { client, log } = useAppScreen();
   const { announcer } = useShellServices();
   const [states, setStates] = useState<Readonly<Record<string, Adding>>>({});
@@ -287,13 +289,15 @@ function useFileAdding(plugin: PluginScreen, action: string): FileAdding {
     if (outcome.kind === 'ok') {
       put({ kind: 'added' });
       announcer.getState().announce('apps.folder.added');
-    } else
-      put({
-        kind: 'failed',
-        text: isFailure(outcome)
-          ? failureReason(t, outcome)
-          : t('control.stopped'),
-      });
+    } else put({ kind: 'failed', text: failureText(outcome) });
+  };
+
+  /** The tool's own text is English, so it follows a translated lead. */
+  const failureText = (outcome: CallOutcome): ReactNode => {
+    if (!isFailure(outcome)) return t('control.stopped');
+    return outcome.kind === 'error' && 'text' in outcome.reason
+      ? failedText(tErrors, 'action', outcome.reason.text)
+      : failureReason(t, outcome);
   };
 
   return {
@@ -468,7 +472,7 @@ const Reason = ({ id, text }: { id: string; text: string | null }) =>
     </p>
   );
 
-const Failure = ({ text }: { text: string }) => (
+const Failure = ({ text }: { text: ReactNode }) => (
   <p role="alert" className="text-destructive text-caption break-words">
     {text}
   </p>

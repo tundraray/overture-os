@@ -216,9 +216,13 @@ describe("the project folder's tab", () => {
     renderTab({ addError: 'The file is larger than 20 MB' });
     const row = within(await rowOf('totals.csv'));
     await user.click(row.getByRole('button'));
-    expect(await row.findByRole('alert')).toHaveTextContent(
-      'The file is larger than 20 MB',
+    const alert = await row.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      "Couldn't do it: The file is larger than 20 MB",
     );
+    expect(
+      within(alert).getByText('The file is larger than 20 MB'),
+    ).toHaveAttribute('lang', 'en');
     expect(row.getByRole('button')).toHaveAttribute('aria-disabled', 'false');
   });
 

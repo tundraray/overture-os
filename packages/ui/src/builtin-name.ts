@@ -17,6 +17,14 @@ const BUILTIN_NAMES: Record<Locale, Messages['common']['builtinNames']> = {
   ru: ruCommon.builtinNames,
 };
 
+const BUILTIN_DESCRIPTIONS: Record<
+  Locale,
+  Messages['common']['builtinDescriptions']
+> = {
+  en: enCommon.builtinDescriptions,
+  ru: ruCommon.builtinDescriptions,
+};
+
 const runNamesIn = (
   locale: Locale,
   trainerRuns: Messages['common']['trainerRuns'],
@@ -63,6 +71,20 @@ export function builtinName(
   if (prefix !== null && named.name.startsWith(prefix))
     return named.name.slice(prefix.length);
   return seededNameIn(named, locale);
+}
+
+/**
+ * The description of a record in the page's language: a plugin shipped with the product is described by the
+ * catalogue, as it is named; any other record by its stored text.
+ */
+export function builtinDescription(
+  record: { builtinKey: string | null; description: string },
+  locale: Locale,
+): string {
+  const plugin = PluginKeySchema.safeParse(record.builtinKey);
+  return plugin.success
+    ? BUILTIN_DESCRIPTIONS[locale][plugin.data]
+    : record.description;
 }
 
 /** The longest agent's name: an unnamed agent is described by its whole task, and its name is that text's start. */

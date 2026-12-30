@@ -1,14 +1,15 @@
 'use client';
 
 import type { MouseEvent, ReactNode, Ref } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import {
   LoaderCircle,
   MoreHorizontalIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { RecordSummary } from '@overture-os/contracts';
+import { LanguageSchema, type RecordSummary } from '@overture-os/contracts';
 import { useAppPlatform } from '../../app-platform';
+import { builtinDescription } from '../../builtin-name';
 import { Button } from '../../button';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { DropdownMenuTrigger } from '../../dropdown-menu';
@@ -102,6 +103,7 @@ export function RecordCard({
   children: ReactNode;
 }) {
   const t = useTranslations('library');
+  const locale = LanguageSchema.parse(useLocale());
   return (
     <GridCard
       Icon={RECORD_KIND_ICON[record.kind]}
@@ -121,7 +123,7 @@ export function RecordCard({
       {/* The icon shows the kind; only a screen reader hears it in words. */}
       <p className="text-foreground line-clamp-3 text-ui break-words">
         <span className="sr-only">{t('kind', { kind: record.kind })} · </span>
-        {record.description}
+        {builtinDescription(record, locale)}
       </p>
       {children}
     </GridCard>

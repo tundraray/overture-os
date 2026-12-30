@@ -17,7 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
+import { builtinDescription, builtinName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
 import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
@@ -1008,6 +1008,7 @@ function PluginDefinition({
 }) {
   const t = useTranslations('library');
   const tPage = useTranslations('library.pluginPage');
+  const locale = LanguageSchema.parse(useLocale());
   const records = plugin.composition?.records ?? [];
   const missing = new Set(
     plugin.missingRights.flatMap((right) => right.servers),
@@ -1018,7 +1019,7 @@ function PluginDefinition({
   return (
     <dl className="flex flex-col gap-3 text-ui">
       <DefinitionLine term={t('fields.description')}>
-        {plugin.description}
+        {builtinDescription(plugin, locale)}
       </DefinitionLine>
       {COMPOSITION_KINDS.map((kind) => {
         const rows = records.filter((record) => record.kind === kind);

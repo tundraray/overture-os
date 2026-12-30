@@ -35,6 +35,9 @@
     "everyone": "All users",
     "project_folder": "Project folder"
   },
+  "builtinDescriptions": {
+    "project_folder": "Works with the files and programs of the project folder on your computer: finds, reads and writes files, runs programs, adds files to the conversation and shows uncommitted changes."
+  },
   "trainerRuns": {
     "pairJudge": "Judge of pair {pair} of attempt {attempt}",
     "test": "Test {test}",
