@@ -4,8 +4,6 @@ import {
   Button,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   cn,
   StateBadge,
   isNotFound,
@@ -18,7 +16,6 @@ import {
   describeRefusal,
   FormError,
   FormNote,
-  RECORD_TABS,
   ActionsMenu,
   SavingSwitch,
   useShellServices,
@@ -29,7 +26,6 @@ import {
   RecordPlaceholder,
 } from '@overture-os/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
@@ -52,7 +48,7 @@ import {
 import { logger } from '@/lib/logger';
 import { takeAdminConnectReturn } from '@/features/account/connect-return';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ChangedDot } from '../levels/level-select';
+import { RecordTabList } from '../record-tab-list';
 import { SecretField } from '@/components/secret-field';
 import { ServerAccessTab, useServerAccess } from './server-access-tab';
 import { serverModeLabel, ServerStatusBadge } from './server-list';
@@ -106,7 +102,6 @@ export function ServerPage({
   const titles = useAdminTitles();
   const t = useTranslations('admin.servers.page');
   const tTabs = useTranslations('admin.servers.tabs');
-  const tLevels = useTranslations('admin.levels');
   const tErrors = useTranslations('errors');
   const router = useRouter();
   const { navigate } = useShellServices();
@@ -266,26 +261,12 @@ export function ServerPage({
         {toolsNotice !== null && <FormError>{toolsNotice}</FormError>}
       </div>
       <Tabs value={tab} className="mt-6 gap-4">
-        <TabsList variant="line" className={RECORD_TABS.list}>
-          {SERVER_TABS.map((value) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              nativeButton={false}
-              className={RECORD_TABS.tab}
-              // Same page: a plain link, so the leave guard does not ask (access-level-editor, leaving with changes).
-              render={<Link href={tabHref(name, value)} />}
-            >
-              {tTabs(value)}
-              {value === 'access' && access.draft.changedCount > 0 && (
-                <>
-                  <ChangedDot />
-                  <span className="sr-only"> {tLevels('tabChanged')}</span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <RecordTabList
+          tabs={SERVER_TABS}
+          label={(value) => tTabs(value)}
+          href={(value) => tabHref(name, value)}
+          changedTab={access.draft.changedCount > 0 ? 'access' : null}
+        />
         <TabsContent value={tab}>
           {tab === 'tools' ? (
             <ServerToolsTab

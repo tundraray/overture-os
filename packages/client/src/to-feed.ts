@@ -1,5 +1,3 @@
-import { openDecisions, recordCardOf } from './waiting-title';
-import { cliOf } from './cli-view';
 import {
   ChatRecordToolSchema,
   CliToolSchema,
@@ -49,6 +47,43 @@ import {
   parsePartialJsonObject,
   type ReadonlyJSONObject,
 } from 'assistant-stream/utils';
+
+import { openDecisions, recordCardOf } from './waiting-title';
+import { cliOf } from './cli-view';
+import { createdDocumentCard, reportDocumentOf } from './document-feed';
+import {
+  FEED_PART,
+  canForkThread,
+  isActive,
+  isComposerMessage,
+  mentionsAndTiles,
+  messageOf,
+  seqPartId,
+  turnTimes,
+  type TurnTime,
+  type MessageMention,
+} from './feed';
+import { windowMarks } from './history';
+import {
+  fileNamesOf,
+  stringField,
+  toolProgress,
+  toolResultsOf,
+  draftToolProgress,
+  decisionsByCallOf,
+  type ToolResult,
+  savesFile,
+  type PermissionDecision,
+} from './tool-progress';
+import {
+  isChatFailureReason,
+  isCliReplyFailure,
+  type ChatFailureReason,
+  type CliReplyFailure,
+} from './chat-failure-reason';
+import type { Draft, DraftCall, ReasoningTime } from './draft';
+import type { Pill } from './composer-choices';
+import type { LaunchReport, LaunchData } from './agent-launch';
 
 /**
  * The feed rule (design-web.md, KD-3, KD-4): pure functions from what the
@@ -371,40 +406,6 @@ export type ToolCallOf = {
   readonly mcp?: { readonly app?: { readonly resourceUri: string } };
 };
 
-import { createdDocumentCard, reportDocumentOf } from './document-feed';
-import {
-  FEED_PART,
-  canForkThread,
-  isActive,
-  isComposerMessage,
-  mentionsAndTiles,
-  messageOf,
-  seqPartId,
-  turnTimes,
-  type TurnTime,
-  type MessageMention,
-} from './feed';
-import { windowMarks } from './history';
-import {
-  fileNamesOf,
-  stringField,
-  toolProgress,
-  toolResultsOf,
-  draftToolProgress,
-  decisionsByCallOf,
-  type ToolResult,
-  savesFile,
-  type PermissionDecision,
-} from './tool-progress';
-import {
-  isChatFailureReason,
-  isCliReplyFailure,
-  type ChatFailureReason,
-  type CliReplyFailure,
-} from './chat-failure-reason';
-import type { Draft, DraftCall, ReasoningTime } from './draft';
-import type { Pill } from './composer-choices';
-import type { LaunchReport, LaunchData } from './agent-launch';
 const isLaunchReport = (value: unknown): value is LaunchReport =>
   isJsonObject(value) &&
   typeof value['agentId'] === 'string' &&
@@ -517,26 +518,16 @@ export type ToolCallArtifact = {
  */
 export type FeedMessageMeta =
   | {
-      kind: 'task';
+      kind: 'task' | 'user';
       tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
       /** The user's words, passed on by their assistant. */
       fromAssistant?: true;
-      /** The files of the message, in their order (conversation-files AC-09.1, DC-9), without its snapshots' (DC-5). */
+      /** The files of the message, in their order, without its snapshots'. */
       files: readonly FileSummary[];
-      /** The pills of the message (composer-context MN-03). */
+      /** The pills of the message. */
       mentions: readonly MessageMention[];
-      /** The message's text is starred (composer-context KD-6). */
-      starred?: true;
-    }
-  | {
-      kind: 'user';
-      tools: readonly MessageTool[];
-      schedule: ScheduleMark | null;
-      /** The user's words, passed on by their assistant. */
-      fromAssistant?: true;
-      files: readonly FileSummary[];
-      mentions: readonly MessageMention[];
+      /** The message's text is starred. */
       starred?: true;
     }
   | {
@@ -993,15 +984,6 @@ function partsMessage(
   };
 }
 
-/** The feed line of a deep agent's refused answer; null for a notice meant for the model only. */
-function answerRefusedOf(
-  content: NoticeContent,
-  createdAt: string,
-): AnswerRefusedPartData | null {
-  const { missingReport } = content;
-  return missingReport === undefined ? null : { missingReport, createdAt };
-}
-
 /**
  * The line a notice gives (MC-15, trainer-continue KD-5): a training's result is the trainer's line, a refusal over a
  * lacking final report names the subagent; null for a notice meant for the model only.
@@ -1015,10 +997,10 @@ function noticeLineOf(
       name: FEED_PART.trainingRound,
       data: { createdAt, result: content.trainingRound },
     };
-  const refused = answerRefusedOf(content, createdAt);
-  return refused === null
+  const { missingReport } = content;
+  return missingReport === undefined
     ? null
-    : { name: FEED_PART.answerRefused, data: refused };
+    : { name: FEED_PART.answerRefused, data: { missingReport, createdAt } };
 }
 
 /** A test run card as `testRunCardsOf` places it; the answer of its call gives its time. */
@@ -1846,29 +1828,6 @@ function openingMessage(
   };
 }
 
-/**
- * What a subagent's report draws in its turn (KD-9, Invariant 5): nothing while its agent's launch call is in the
- * feed — the block shows the report as a handoff — else only the document it names, in its place (KD-5).
- */
-function reportDocument(
-  entry: Extract<HistoryEntry, { kind: 'child_report' }>,
-  {
-    inheritedThrough,
-    launched,
-  }: { inheritedThrough: number; launched: ReadonlyMap<string, string> },
-): DataPart | null {
-  const named = entry.content.document;
-  if (named === null || launched.has(entry.content.agentId)) return null;
-  return {
-    name: FEED_PART.document,
-    data: {
-      documentId: named.id,
-      title: named.title,
-      inherited: entry.seq <= inheritedThrough,
-    },
-  };
-}
-
 /** The turn's message once the turn closes (KD-1); null — the next entry finds no turn open. */
 function closeTurn(
   turn: Turn | null,
@@ -1922,15 +1881,20 @@ function placeEntry(
       messages.push(openingMessage(view, entry));
       return newTurn(entry.seq, entry.createdAt);
     case 'child_report': {
-      // The report wakes the agent inside its open turn: only the document it may name joins the turn.
+      // The report wakes the agent inside its open turn: only the document it names joins the turn, and only while its
+      // agent's launch call, whose block shows the report, is not in the feed.
       const current = turnAt();
       current.seqs.push(entry.seq);
-      const document = reportDocument(entry, {
-        inheritedThrough: context.inheritedThrough,
-        launched: feed.launched,
-      });
+      const document = feed.launched.has(entry.content.agentId)
+        ? null
+        : reportDocumentOf(entry, context.inheritedThrough);
       if (document !== null)
-        current.parts.push(dataPart(seqPartId(entry.seq), document));
+        current.parts.push(
+          dataPart(seqPartId(entry.seq), {
+            name: FEED_PART.document,
+            data: document,
+          }),
+        );
       return current;
     }
     case 'model_answer': {
@@ -2316,8 +2280,6 @@ export function newDividerSeq(
   }
   return null;
 }
-
-/** Every agent of the tree in one list, the nested right after their parent. */
 
 /** A background script that still runs. */
 export type RunningScript = Extract<BackgroundScript, { state: 'running' }>;
