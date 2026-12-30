@@ -9,8 +9,8 @@ import {
 } from '@overture-os/contracts';
 
 /**
- * Why a place does not let a model be chosen: its provider or its own switch, a
- * user's quota used up, or no tool calling.
+ * Why a place does not let a model be chosen: its provider or its own switch, a user's quota used up, or no tool
+ * calling.
  */
 export type ModelChoiceReason =
   ModelUnavailableReason | 'quota_exhausted' | 'tools_not_supported';
@@ -44,10 +44,9 @@ export function choiceReason(
 }
 
 /**
- * The choice that goes to the server for `model` at `level`: `level`
- * when the model has it, else the model's recommended level — `off` for a model without levels or one the list no
- * longer holds. The server refuses any other level (`reasoning_not_supported`). One rule for a started conversation's
- * save and a new conversation's first message.
+ * The choice that goes to the server for `model` at `level`: `level` when the model has it, else the model's
+ * recommended level — `off` for a model without levels or one the list no longer holds. The server refuses any other
+ * level (`reasoning_not_supported`). One rule for a started conversation's save and a new conversation's first message.
  */
 export function choiceFor(
   models: readonly MyModel[],
@@ -76,10 +75,10 @@ const byNameWorkingFirst = (a: MenuModel, b: MenuModel): number =>
   a.model.name.localeCompare(b.model.name);
 
 /**
- * The menu's models (model-picker.md items 6, 7, 9): main models on top, working first, by name;
- * the rest for «More models». Without main models `main` is empty and `others` holds every model — the list on top,
- * with no «More models»; with only main models `others` is empty, and there is no «More models» either. A disabled
- * model is gone, except the conversation's own; the conversation's model that does not work stands first on top.
+ * The menu's models: main models on top, working first, by name; the rest for «More models». Without main models
+ * `main` is empty and `others` holds every model — the list on top, with no «More models»; with only main models
+ * `others` is empty, and there is no «More models» either. A disabled model is gone, except the conversation's own; the
+ * conversation's model that does not work stands first on top.
  */
 export function modelMenu(
   models: readonly MyModel[],
@@ -104,7 +103,7 @@ export function modelMenu(
   };
 }
 
-/** A level of the «Depth» submenu with its marks (model-picker.md, items 14 and 15). */
+/** A level of the «Depth» submenu with its marks. */
 export type DepthItem = {
   level: ModelReasoningLevel;
   recommended: boolean;
@@ -132,9 +131,8 @@ export function depthItems(
 }
 
 /**
- * Display formatters shared by the sub-agent's chat, the feed and the tool-call block: one place decides
- * how a model, a duration and a failure reason read (agent-status.md, tool-call.md, UXRD MC-8).
- * Status labels and the composer placeholder are the `agents` messages.
+ * Display formatters shared by the sub-agent's chat, the feed and the tool-call block: one place decides how a model, a
+ * duration and a failure reason read. Status labels and the composer placeholder are the `agents` messages.
  */
 
 /** The model family of `formatModel` with its first letter capital: a name, not a phrase. */
@@ -145,8 +143,8 @@ function capitalize(text: string): string {
 const MODEL_FAMILY = /(?:^|\/)claude-([a-z]+)-/;
 
 /**
- * What a place that already reads the models knows: the models with
- * their titles and the default chat model — its id, `null` while none is chosen, absent when not read.
+ * What a place that already reads the models knows: the models with their titles and the default chat model — its id,
+ * `null` while none is chosen, absent when not read.
  */
 export type ModelNames = {
   models: readonly { model: string; name: string }[];

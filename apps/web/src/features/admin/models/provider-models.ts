@@ -11,8 +11,8 @@ import {
 } from '@overture-os/ui';
 
 /**
- * The provider's model list, pure parts: which fields of a review row the
- * administrator must fill, and where the server's refusal of "Add" is shown.
+ * The provider's model list, pure parts: which fields of a review row the administrator must fill, and where the
+ * server's refusal of "Add" is shown.
  */
 
 /**
@@ -74,7 +74,7 @@ const isBlank = (text: string): boolean => text.trim() === '';
 
 type RequiredField = PriceField | 'dimensions';
 
-/** The fields MK-03 calls required: the four prices of a chat model, the input price and dimensions of embeddings. */
+/** The required fields: the four prices of a chat model, the input price and dimensions of embeddings. */
 function requiredFields(values: ModelValues): RequiredField[] {
   return values.purpose === 'chat'
     ? [...PRICE_FIELDS]
@@ -84,7 +84,7 @@ function requiredFields(values: ModelValues): RequiredField[] {
 const valueOf = (values: ModelValues, field: RequiredField): string =>
   field === 'dimensions' ? values.dimensions : values.prices[field];
 
-/** MK-03, "needs input": a required field of the row is empty. */
+/** "Needs input": a required field of the row is empty. */
 export const needsInput = (values: ModelValues): boolean =>
   requiredFields(values).some((field) => isBlank(valueOf(values, field)));
 

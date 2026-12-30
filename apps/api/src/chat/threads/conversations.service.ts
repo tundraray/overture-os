@@ -201,15 +201,13 @@ function archivedAtOf(root: RootSession): Date {
 }
 
 /**
- * Conversations over agents (2, 6): a conversation is the root session of the
- * library record `chat`, and its id is the root's. The user's permanent conversation with the
- * assistant is the root session of the record `assistant` under the id issued with his account. It appears with its
- * first
- * message — `create` only hands out an id. Agents are reached only through the operations of the agents package; a
- * message's record chip is checked in the library. An id without a live root session of the user
- * — never used, deleted, or another user's — is `THREAD_NOT_FOUND` on every route; only a never
- * used id starts a conversation with the first send. A deleted conversation answers as a missing one
- * everywhere, the send included: its rows stay and keep its id taken.
+ * Conversations over agents: a conversation is the root session of the library record `chat`, and its id is the root's.
+ * The user's permanent conversation with the assistant is the root session of the record `assistant` under the id
+ * issued with his account. It appears with its first message — `create` only hands out an id. Agents are reached only
+ * through the operations of the agents package; a message's record chip is checked in the library. An id without a live
+ * root session of the user — never used, deleted, or another user's — is `THREAD_NOT_FOUND` on every route; only a
+ * never used id starts a conversation with the first send. A deleted conversation answers as a missing one everywhere,
+ * the send included: its rows stay and keep its id taken.
  */
 @Injectable()
 export class ConversationsService {
@@ -274,12 +272,11 @@ export class ConversationsService {
   }
 
   /**
-   * GET /api/threads: a page of the dates groups, last changed first
-   * (`THREAD_PAGE_SIZE`, `nextCursor`), without the pinned, sectioned and archived conversations. Without a cursor it
-   * also carries every pinned conversation and every section of the user with its conversations, all outside the
-   * archive; with one both are `null`. Each conversation has its state: the
-   * facts of all of them are read in one query. `filter=attention` reads the notification centre instead
-   * ({@link attention}).
+   * GET /api/threads: a page of the dates groups, last changed first (`THREAD_PAGE_SIZE`, `nextCursor`), without the
+   * pinned, sectioned and archived conversations. Without a cursor it also carries every pinned conversation and every
+   * section of the user with its conversations, all outside the archive; with one both are `null`. Each conversation
+   * has its state: the facts of all of them are read in one query. `filter=attention` reads the notification centre
+   * instead ({@link attention}).
    */
   async list(
     ownerId: string,
@@ -349,8 +346,8 @@ export class ConversationsService {
   }
 
   /**
-   * GET /api/archive: a page of the user's archived conversations,
-   * last archived first (`THREAD_PAGE_SIZE`, `nextCursor` over the archive time), without a state.
+   * GET /api/archive: a page of the user's archived conversations, last archived first (`THREAD_PAGE_SIZE`,
+   * `nextCursor` over the archive time), without a state.
    */
   async archive(ownerId: string, cursor?: string): Promise<ArchiveResponse> {
     const { page, nextCursor } = pageOf(
@@ -425,12 +422,10 @@ export class ConversationsService {
   }
 
   /**
-   * Flow 1 of design-fork.md and Flow 3 of improvements design-server.md: forks the owner's conversation — whole or
-   * through the message `throughSeq` into a new one waiting for a message, or before the message `edit.seq` with the
-   * edited text, which the fork answers. The edit's tools and what the user had open are checked first, as a send's.
-   * A boundary on no message it
-   * may end at is 400 `VALIDATION_FAILED`, a refusal by the tree 409 `FORK_REFUSED` with its reason, a refused start
-   * 409 `START_REFUSED`; nothing is created.
+   * Forks the owner's conversation — whole or through the message `throughSeq` into a new one waiting for a message, or
+   * before the message `edit.seq` with the edited text, which the fork answers. The edit's tools and what the user had
+   * open are checked first, as a send's. A boundary on no message it may end at is 400 `VALIDATION_FAILED`, a refusal
+   * by the tree 409 `FORK_REFUSED` with its reason, a refused start 409 `START_REFUSED`; nothing is created.
    */
   async fork(
     threadId: string,
@@ -441,7 +436,7 @@ export class ConversationsService {
     await this.ownedOrdinary(threadId, ownerId);
     const tools = await this.resolvedTools(ownerId, edit?.tools);
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
-    // The edit's snapshots are made anew, in new files; a refused fork leaves those files unsent (DD Risks).
+    // The edit's snapshots are made anew, in new files; a refused fork leaves those files unsent.
     const edited =
       edit === undefined
         ? undefined
@@ -482,8 +477,8 @@ export class ConversationsService {
   }
 
   /**
-   * The outline of the owner's conversation, archived or not: a row per user
-   * message and per answer of the main agent with text or without calls, by `seq`.
+   * The outline of the owner's conversation, archived or not: a row per user message and per answer of the main agent
+   * with text or without calls, by `seq`.
    */
   async outline(
     threadId: string,
@@ -518,10 +513,10 @@ export class ConversationsService {
   }
 
   /**
-   * Flow 4 of history-organisation: the export file into a new conversation of the user of the session, who owns
-   * it whoever wrote the file. Not an export file is 400 IMPORT_INVALID, a file inside larger than the
-   * current limit 413 IMPORT_FILE_TOO_LARGE with the first such file, a refused start 409 START_REFUSED; nothing is
-   * created then. Returns the new conversation's summary.
+   * Imports the export file into a new conversation of the user of the session, who owns it whoever wrote the file. Not
+   * an export file is 400 IMPORT_INVALID, a file inside larger than the current limit 413 IMPORT_FILE_TOO_LARGE with
+   * the first such file, a refused start 409 START_REFUSED; nothing is created then. Returns the new conversation's
+   * summary.
    */
   async importConversation(
     ownerId: string,
@@ -559,14 +554,12 @@ export class ConversationsService {
   }
 
   /**
-   * The user's send: one
-   * transaction takes the send key first, then sends the message without a key. A key this user has already sent
-   * is a repeat: `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after
-   * it runs anew. The title starts after the commit, for a new send only. A first message may carry the model
-   * and level of the new conversation: a refused choice is 409 `MODEL_REFUSED`, and nothing is
-   * created. A model without a level gets the model's recommended level. `projectId` is
-   * the project a first message starts the conversation in. A conversation with a model takes neither `agentId` nor
-   * `cli`: 400 `VALIDATION_FAILED`.
+   * The user's send: one transaction takes the send key first, then sends the message without a key. A key this user
+   * has already sent is a repeat: `messageId` null and nothing is created. A refusal rolls the key back with the rest,
+   * so a send after it runs anew. The title starts after the commit, for a new send only. A first message may carry the
+   * model and level of the new conversation: a refused choice is 409 `MODEL_REFUSED`, and nothing is created. A model
+   * without a level gets the model's recommended level. `projectId` is the project a first message starts the
+   * conversation in. A conversation with a model takes neither `agentId` nor `cli`: 400 `VALIDATION_FAILED`.
    */
   async send(
     threadId: string,
@@ -627,23 +620,18 @@ export class ConversationsService {
   }
 
   /**
-   * The send of a whole message without a send key: the user's send after its key, a
-   * schedule's trigger, the tracker's delegation and comment. The files it
-   * names are the sender's own and the chosen records ones he may use, all checked before any write: another's or a
-   * missing
-   * file is 404 `FILE_NOT_FOUND`, a record out of reach 404 `RECORD_NOT_FOUND`; so is the right to ask for the
-   * test-run trainer (`checkTestRunStart`), also of a delayed message when it goes out. A schedule's
-   * mark goes into the message or the root's `task` entry; `fromAssistant` marks the user's words the assistant
-   * passes on to
-   * a conversation already begun, which it follows from then on; `title` names a new conversation, `trackerTask`
-   * marks its
-   * root's input, `choice` is the model of a first message and `projectId` the project of a new conversation, outside
-   * projects without it. The mentions' snapshots are made after those checks,
-   * each after its owner check; an unavailable one is no error. What the user had open is checked too, and one
-   * closed to him refuses the send (`ScreensService`); without it the message carries its conversation alone. No
-   * title generation starts. It opens no
-   * transaction: inside the caller's every write of the send — the snapshot files too — joins it, so the caller
-   * commits the message with its own rows.
+   * The send of a whole message without a send key: the user's send after its key, a schedule's trigger, the tracker's
+   * delegation and comment. The files it names are the sender's own and the chosen records ones he may use, all checked
+   * before any write: another's or a missing file is 404 `FILE_NOT_FOUND`, a record out of reach 404
+   * `RECORD_NOT_FOUND`; so is the right to ask for the test-run trainer (`checkTestRunStart`), also of a delayed
+   * message when it goes out. A schedule's mark goes into the message or the root's `task` entry; `fromAssistant` marks
+   * the user's words the assistant passes on to a conversation already begun, which it follows from then on; `title`
+   * names a new conversation, `trackerTask` marks its root's input, `choice` is the model of a first message and
+   * `projectId` the project of a new conversation, outside projects without it. The mentions' snapshots are made after
+   * those checks, each after its owner check; an unavailable one is no error. What the user had open is checked too,
+   * and one closed to him refuses the send (`ScreensService`); without it the message carries its conversation alone.
+   * No title generation starts. It opens no transaction: inside the caller's every write of the send — the snapshot
+   * files too — joins it, so the caller commits the message with its own rows.
    */
   async sendWithoutKey(
     threadId: string,
@@ -756,19 +744,18 @@ export class ConversationsService {
   }
 
   /**
-   * the first message creates the root, with the conversation's id and the text as its task (`messageId` null);
-   * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation has no
-   * title yet and gets one, which the assistant's never does; `opening` — the title, the tracker mark, the model
-   * choice and the project of a new conversation: a running one refuses a choice and another project than its own
-   * with 400 `VALIDATION_FAILED`, but the assistant's, which
-   * another device may have begun meanwhile, goes on without the choice; a new one checks both first,
-   * a project the owner does not see is 404 `PROJECT_NOT_FOUND`, and any project of a new conversation with the
-   * assistant 409 `ASSISTANT_CONVERSATION`. With `cliAgentId` the new conversation, never the assistant's, is with that
-   * agent's CLI, and its title is there at once; `cliChoice` is what such a conversation runs from its next turn on. A
-   * root the start procedure refuses is `START_REFUSED` from `agents`, and
+   * The first message creates the root, with the conversation's id and the text as its task (`messageId` null); any
+   * later one goes into the root's queue and moves the conversation up. `untitled` — the conversation has no title yet
+   * and gets one, which the assistant's never does; `opening` — the title, the tracker mark, the model choice and the
+   * project of a new conversation: a running one refuses a choice and another project than its own with 400
+   * `VALIDATION_FAILED`, but the assistant's, which another device may have begun meanwhile, goes on without the
+   * choice; a new one checks both first, a project the owner does not see is 404 `PROJECT_NOT_FOUND`, and any project
+   * of a new conversation with the assistant 409 `ASSISTANT_CONVERSATION`. With `cliAgentId` the new conversation,
+   * never the assistant's, is with that agent's CLI, and its title is there at once; `cliChoice` is what such a
+   * conversation runs from its next turn on. A root the start procedure refuses is `START_REFUSED` from `agents`, and
    * no conversation appears. The target is {@link sendTarget}'s: an id taken after it was read makes `start` get
-   * `TASK_EXISTS`, and `owned()` answers. A send to a conversation deleted meanwhile is
-   * `AGENT_NOT_FOUND` of `agents`: the delete and the send take turns on the root task's lock.
+   * `TASK_EXISTS`, and `owned()` answers. A send to a conversation deleted meanwhile is `AGENT_NOT_FOUND` of `agents`:
+   * the delete and the send take turns on the root task's lock.
    */
   private async deliver(
     { threadId, existing, assistant }: SendTarget,
@@ -909,8 +896,8 @@ export class ConversationsService {
   }
 
   /**
-   * The recommended level of the model by the user's verdict (model-catalogue runtime KD-3); `off` on a refusal,
-   * which the choice check then answers with its reason.
+   * The recommended level of the model by the user's verdict; `off` on a refusal, which the choice check then answers
+   * with its reason.
    */
   private async recommendedLevel(
     ownerId: string,
@@ -934,9 +921,9 @@ export class ConversationsService {
   }
 
   /**
-   * Flow 4 of improvements design-server.md: raises the owner's «seen through» mark of the conversation to
-   * `throughSeq`, or without it to its last entry, never down and never past its last entry. The
-   * same commit sends `summary`. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`.
+   * Raises the owner's «seen through» mark of the conversation to `throughSeq`, or without it to its last entry, never
+   * down and never past its last entry. The same commit sends `summary`. A malformed, missing, deleted or foreign id is
+   * `THREAD_NOT_FOUND`.
    */
   async markSeen(
     threadId: string,
@@ -1009,9 +996,9 @@ export class ConversationsService {
   }
 
   /**
-   * Writes the owner's own level of the conversation, `null` — as the owner's
-   * default, with the conversation's `summary` event in the same transaction. A malformed, missing, deleted or
-   * foreign id is `THREAD_NOT_FOUND`, and nothing is written or sent.
+   * Writes the owner's own level of the conversation, `null` — as the owner's default, with the conversation's
+   * `summary` event in the same transaction. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`, and
+   * nothing is written or sent.
    */
   async setNotificationLevel(
     threadId: string,
@@ -1026,9 +1013,9 @@ export class ConversationsService {
   }
 
   /**
-   * PUT /threads/:threadId/place: pinned now and out of its section, in the
-   * user's section and unpinned, or in the dates groups; the archive mark stays. Another's, missing or malformed
-   * section is 404 `SECTION_NOT_FOUND` and the place stays; the same commit sends `summary`.
+   * PUT /threads/:threadId/place: pinned now and out of its section, in the user's section and unpinned, or in the
+   * dates groups; the archive mark stays. Another's, missing or malformed section is 404 `SECTION_NOT_FOUND` and the
+   * place stays; the same commit sends `summary`.
    */
   async setPlace(
     threadId: string,
@@ -1052,8 +1039,8 @@ export class ConversationsService {
   }
 
   /**
-   * PUT /threads/:threadId/archived: archives the conversation now or takes it out;
-   * its place stays. The same commit sends `summary`.
+   * PUT /threads/:threadId/archived: archives the conversation now or takes it out; its place stays. The same commit
+   * sends `summary`.
    */
   async setArchived(
     threadId: string,
@@ -1095,7 +1082,7 @@ export class ConversationsService {
     });
   }
 
-  /** interrupts the root's step; `not_active` when the root is not active. */
+  /** Interrupts the root's step; `not_active` when the root is not active. */
   async interrupt(
     threadId: string,
     ownerId: string,
@@ -1120,11 +1107,11 @@ export class ConversationsService {
   }
 
   /**
-   * POST /threads/:threadId/compact: puts the user's command to compact the
-   * history in the root's queue. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409
-   * `COMPACT_NOT_AVAILABLE` before anything is written; so is a root the message did not wake or that failed, checked
-   * by `ControlOperations.compact` in the transaction that writes the message. A CLI compacts its own context, so the
-   * command is refused as a message to it would be.
+   * POST /threads/:threadId/compact: puts the user's command to compact the history in the root's queue. A malformed,
+   * missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409 `COMPACT_NOT_AVAILABLE` before anything is
+   * written; so is a root the message did not wake or that failed, checked by `ControlOperations.compact` in the
+   * transaction that writes the message. A CLI compacts its own context, so the command is refused as a message to it
+   * would be.
    */
   async compact(
     threadId: string,
@@ -1139,7 +1126,7 @@ export class ConversationsService {
   }
 
   /**
-   * the root's tree is stopped and marked deleted together with the root session, in one
+   * The root's tree is stopped and marked deleted together with the root session, in one
    * transaction; the rows stay. A conversation deleted meanwhile is `AGENT_NOT_FOUND` of `agents`.
    */
   async delete(threadId: string, ownerId: string): Promise<void> {
@@ -1240,7 +1227,7 @@ export class ConversationsService {
         waitReason: root.waitReason,
         // The root's last call after its last compaction: the compaction clears it.
         contextTokens: conversation.lastInputTokens,
-        // The step's own rule, by the model of the next turn (Invariant 4).
+        // The step's own rule, by the model of the next turn.
         compactionThreshold:
           cli === null
             ? compactionThreshold(
@@ -1330,9 +1317,8 @@ export class ConversationsService {
   }
 
   /**
-   * The view's `compactable`: whether its tree works, the root's
-   * status, whether it is a training, whether the root answered since its last compaction, and whether a sent `task`
-   * call of the root is still open.
+   * The view's `compactable`: whether its tree works, the root's status, whether it is a training, whether the root
+   * answered since its last compaction, and whether a sent `task` call of the root is still open.
    */
   private async compactable(
     threadId: string,
@@ -1385,11 +1371,10 @@ export class ConversationsService {
   }
 
   /**
-   * The chip of a chosen record: a skill of the user's list with any flag,
-   * or an agent his main chat may start (the one launch-set rule of `agents`). An invisible, another's
-   * personal, a disabled agent, a record of another kind than the choice, a deleted or missing one and an id that is
-   * not a UUID (`resolve`
-   * answers it without a query) answer alike: 404 RECORD_NOT_FOUND of the library.
+   * The chip of a chosen record: a skill of the user's list with any flag, or an agent his main chat may start (the one
+   * launch-set rule of `agents`). An invisible, another's personal, a disabled agent, a record of another kind than the
+   * choice, a deleted or missing one and an id that is not a UUID (`resolve` answers it without a query) answer alike:
+   * 404 RECORD_NOT_FOUND of the library.
    */
   private async chipOf(
     ownerId: string,

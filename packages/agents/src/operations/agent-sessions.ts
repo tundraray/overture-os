@@ -21,11 +21,10 @@ import type { DeepAgentBrief } from '../start/brief';
 import type { ToolDisplay } from '../tools/tool';
 
 /**
- * The requests and results of the agent operations over the runtime (Contract,
- * Security; plan Notes 1, 2): `StartOperations`, `ControlOperations` and `ViewOperations`. Each
- * operation calls a runtime operation with `ownerId` first — it checks the owner — and reads `agent_*`
- * only after it, so another owner's agent answers exactly as a missing one. Every
- * operation is logged with its ids and outcome.
+ * The requests and results of the agent operations over the runtime: `StartOperations`, `ControlOperations` and
+ * `ViewOperations`. Each operation calls a runtime operation with `ownerId` first — it checks the owner — and reads
+ * `agent_*` only after it, so another owner's agent answers exactly as a missing one. Every operation is logged with
+ * its ids and outcome.
  */
 
 /** The root of a conversation with a CLI of the user's computer. */
@@ -56,7 +55,7 @@ export interface StartRequest {
   readonly description: string;
   /** What the user chose for the conversation's first message: it stays on the root's `task` entry; none when absent. */
   readonly tools?: readonly MessageTool[];
-  /** The schedule that starts the conversation: its mark goes to the root's `task` entry (schedules KD-5). */
+  /** The schedule that starts the conversation: its mark goes to the root's `task` entry. */
   readonly schedule?: ScheduleMark;
   /** The files of the first message, the sender's own, checked by the caller; none when absent. */
   readonly files?: readonly FileSummary[];
@@ -66,7 +65,7 @@ export interface StartRequest {
   readonly screen?: MessageContext['screen'];
   /** The computer the first message was written on; `null` — the web or a schedule. */
   readonly installationId: string | null;
-  /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
+  /** The conversation's title, written in the transaction that creates the root. */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input. */
   readonly trackerTask?: true;
@@ -80,8 +79,8 @@ export interface StartRequest {
 }
 
 /**
- * Where a fork ends: through the message `throughSeq`, or before the user's
- * message `seq`, which the fork gets as `text` with its tools and the files of that message, and answers.
+ * Where a fork ends: through the message `throughSeq`, or before the user's message `seq`, which the fork gets as
+ * `text` with its tools and the files of that message, and answers.
  */
 export type ForkBoundary =
   | { readonly kind: 'through'; readonly throughSeq: number }
@@ -136,9 +135,8 @@ export type ImportResult =
     };
 
 /**
- * A fork of the owner's conversation: the new one, why not now,
- * `not_a_message` — the boundary names no entry it may end at — or `empty_edit` — an edit without text of a message
- * without files; nothing is made but the first.
+ * A fork of the owner's conversation: the new one, why not now, `not_a_message` — the boundary names no entry it may
+ * end at — or `empty_edit` — an edit without text of a message without files; nothing is made but the first.
  */
 export type ForkResult =
   | { readonly kind: 'forked'; readonly threadId: string }
@@ -155,7 +153,7 @@ export interface SendRequest extends AgentRef {
   readonly text: string;
   /** What the user chose for the message: the model and the history get it with the text; none when absent. */
   readonly tools?: readonly MessageTool[];
-  /** The schedule that sends the message: only the history gets it (schedules KD-5). */
+  /** The schedule that sends the message: only the history gets it. */
   readonly schedule?: ScheduleMark;
   /** The user's personal assistant passes the user's words on: the message says so to the model and in the feed. */
   readonly fromAssistant?: true;

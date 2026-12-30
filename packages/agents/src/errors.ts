@@ -1,6 +1,6 @@
 import type { StartRefusedError } from '@overture-os/contracts';
 
-/** Error codes of agents operations (Error handling; design-runtime.md, Error handling). */
+/** Error codes of agents operations. */
 export type AgentsErrorCode =
   /** The agent does not exist or belongs to another owner. */
   | 'AGENT_NOT_FOUND'

@@ -93,7 +93,7 @@ const NOTE_INT2_A = { orderId: 'ORD-2001', text: 'INT-2 A: grandchild note' };
 const NOTE_INT2_B = { orderId: 'ORD-2002', text: 'INT-2 B: helper note' };
 const NOTE_INT4 = { orderId: 'ORD-4001', text: "INT-4: the owner's note" };
 
-/** the notes of the allowed pair (two in the conversation, one in its fork) and the note of `run_code`. */
+/** The notes of the allowed pair (two in the conversation, one in its fork) and the note of `run_code`. */
 const NOTE_UC9_FIRST = { orderId: 'ORD-9101', text: 'UC-9: the first note' };
 const NOTE_UC9_SECOND = { orderId: 'ORD-9102', text: 'UC-9: the second note' };
 const NOTE_UC9_CODE = { orderId: 'ORD-9103', text: 'UC-9: a note by code' };
@@ -306,7 +306,7 @@ interface RouteCall {
 }
 
 /**
- * the route called with `foreignId` answers exactly as with an id that exists for nobody — the
+ * The route called with `foreignId` answers exactly as with an id that exists for nobody — the
  * same status and the same whole body — and that answer is 404 with `code`.
  */
 async function expectSameAsMissing(
@@ -388,10 +388,9 @@ const THREAD_NOT_FOUND_BODY = {
 };
 
 /**
- * the rows of the owner's tree that a foreign call could change — the conversation, which is its
- * root session row (with its row version), the tasks, their queues, histories and questions (question tasks with
- * their answers). Read through the harness pool: the
- * rows the plan's test names.
+ * The rows of the owner's tree that a foreign call could change — the conversation, which is its root session row (with
+ * its row version), the tasks, their queues, histories and questions (question tasks with their answers). Read through
+ * the harness pool.
  */
 async function treeSnapshot(
   harness: TestApp,
@@ -445,7 +444,7 @@ async function ledgerCalls(
 }
 
 /**
- * the `tool_decision` records of one agent's history as `[approved, grant]`, in order (`grant`
+ * The `tool_decision` records of one agent's history as `[approved, grant]`, in order (`grant`
  * `null` when the user decided alone). Read through the harness pool: the API shows no grant.
  */
 async function decisionGrants(
@@ -464,7 +463,7 @@ async function decisionGrants(
   ]);
 }
 
-/** the pairs a conversation's root allows (`conversations.granted_tools`). */
+/** The pairs a conversation's root allows (`conversations.granted_tools`). */
 async function grantedTools(
   harness: TestApp,
   conversationId: string,
@@ -500,9 +499,9 @@ const OWNER_ROOT_SESSIONS = `FROM app.conversations s
        JOIN app.agents a ON a.id = v.agent_id
        WHERE s.owner_id = $1 AND s.parent_id IS NULL AND a.builtin_key = 'chat'`;
 
-describe('agent-platform / chat - integration (real AppModule + real Postgres + real MCP fixture, scripted model)', () => {
-  // One boot of `AppModule` per file (plan Notes 4): two apps with workers over one database would step
-  // each other's tasks with the wrong model double.
+describe('agent chat: integration (real AppModule + real Postgres + real MCP fixture, scripted model)', () => {
+  // One boot of `AppModule` per file: two apps with workers over one database would step each other's tasks with the
+  // wrong model double.
   let harness: TestApp;
   /** The run's role of the file's users; deleted with the model in `afterAll`. */
   let roleId: string | undefined;
@@ -582,7 +581,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   }, TEST_TIMEOUT_MS);
 
   it(
-    'INT-1 A: the first message creates the root with its text as the task, the answer arrives as delta events from offset 0 followed by a tree note, the history holds one answer and no draft, the next message goes to the same root, and an interrupt of the free chat is not_active',
+    'the first message creates the root with its text as the task, the answer arrives as delta events from offset 0 followed by a tree note, the history holds one answer and no draft, the next message goes to the same root, and an interrupt of the free chat is not_active',
     async () => {
       // Given: the id of a new conversation (nothing is written before its first message) and a stream watching it
       const api = chatApi(harness.app, INT1.a);
@@ -696,7 +695,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-1 B: a background agent's tool confirmation and report reach the open stream as tree notes, the decision resolves, the chat answers the report by itself, and a reload returns exactly what the live reads produced",
+    "a background agent's tool confirmation and report reach the open stream as tree notes, the decision resolves, the chat answers the report by itself, and a reload returns exactly what the live reads produced",
     async () => {
       // Given: the chat reads a trace, starts a writer from the general agent record and answers; the writer asks to
       // create an incident note (held for confirmation), the chat answers the notice that the writer waits, and,
@@ -903,7 +902,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-1 E: a new stream opens with ready, and after the hub's LISTEN connection is cut the stream gets ready again and notes resume without duplicated or lost entries",
+    "a new stream opens with ready, and after the hub's LISTEN connection is cut the stream gets ready again and notes resume without duplicated or lost entries",
     async () => {
       // Given: a conversation with one answered message, read live through a first stream
       const api = chatApi(harness.app, INT1.e);
@@ -1031,7 +1030,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    'INT-1 F: two first messages sent together create one root, one is the task and the other sits in its queue',
+    'two first messages sent together create one root, one is the task and the other sits in its queue',
     async () => {
       // Given: the id of a new conversation; either message may become the task
       const api = chatApi(harness.app, INT1.f);
@@ -1087,7 +1086,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    'INT-2 A: a conversation lists its agents without the root, and the awaiting count includes deep requests and drops resolved ones',
+    'a conversation lists its agents without the root, and the awaiting count includes deep requests and drops resolved ones',
     async () => {
       // Given: three conversations of one owner — the first with a parent-child pair (the grandchild asks
       // for a confirmation) and a second agent, the second with three agents (one held working), and
@@ -1225,7 +1224,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-2 B: an agent page returns its entries, pending, own requests and children, a fork's inherited history stops at the fork point, and a run view exists only for a deep agent",
+    "an agent page returns its entries, pending, own requests and children, a fork's inherited history stops at the fork point, and a run view exists only for a deep agent",
     async () => {
       // Given: the chat starts a reader and a fork of itself, then asks for a research brief; the
       // reader reads a trace (held), starts a helper that asks for a confirmation (the reader answers the notice
@@ -1339,7 +1338,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         });
         held.release();
 
-        // Then: the helper's request is on the helper's page only, and the helper names its parent (A-2)
+        // Then: the helper's request is on the helper's page only, and the helper names its parent
         const helperStarted = await waitFor(
           () => api.agentPage(readerId),
           (page) =>
@@ -1490,7 +1489,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-2 C: the agent routes message, interrupt, stop and restart give the documented outcomes and codes, and the chat's list, message and stop tools act on the conversation's own agents",
+    "the agent routes message, interrupt, stop and restart give the documented outcomes and codes, and the chat's list, message and stop tools act on the conversation's own agents",
     async () => {
       // Given: a worker that started a sub-agent (held) and reads a trace (held on the fixture)
       const api = chatApi(harness.app, INT2.c);
@@ -1829,7 +1828,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    'INT-3 B: the generated title is written only into an empty title, a failure leaves it empty and the next send retries, and the title call is a ledger row without a task',
+    'the generated title is written only into an empty title, a failure leaves it empty and the next send retries, and the title call is a ledger row without a task',
     async () => {
       // Given: three conversations, each answered by the chat; the title model's script changes per case
       const api = chatApi(harness.app, INT3.b);
@@ -1938,7 +1937,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         );
         titleHeld.open();
 
-        // Then: the generated title does not overwrite the user's (Invariant 2); its call is still a ledger row
+        // Then: the generated title does not overwrite the user's; its call is still a ledger row
         await untilIdle(
           api,
           renamed.id,
@@ -1956,8 +1955,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           withoutTask: 3,
         });
 
-        // Then: every title call was made from the conversation's first message, the next send's generation
-        // included (Notes 5(c)); the failing prompt appears once per generation
+        // Then: every title call was made from the conversation's first message, the next send's generation included;
+        // the failing prompt appears once per generation
         expect(
           titles.calls
             .filter((call) => call.prompt.includes('INT-3 B'))
@@ -1978,7 +1977,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-3 C: deleting a conversation with a working agent removes the agent for every route, stops its tool and model calls, and leaves the month's spend unchanged",
+    "deleting a conversation with a working agent removes the agent for every route, stops its tool and model calls, and leaves the month's spend unchanged",
     async () => {
       // Given: the chat starts a reader whose read call is held on the fixture; the reader would read a
       // second trace next and the chat would answer its report

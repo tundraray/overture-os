@@ -103,9 +103,8 @@ type ProviderModelsDialogProps = {
 };
 
 /**
- * "Load models" of a provider — the steps "Pick" and "Review" in one window. The window's body
- * mounts with the window and goes with it, so each opening reads the provider's list anew and keeps no ticks or
- * edits (Invariant 1).
+ * "Load models" of a provider — the steps "Pick" and "Review" in one window. The window's body mounts with the window
+ * and goes with it, so each opening reads the provider's list anew and keeps no ticks or edits.
  */
 export function ProviderModelsDialog({
   open,
@@ -207,7 +206,7 @@ function ProviderModelsBody({
       return next;
     });
     setStep('review');
-    // UXRD Accessibility: the first empty required field drawn in a row, else "Add".
+    // Focus goes to the first empty required field drawn in a row, else "Add".
     focusNext.current = () =>
       document.querySelector<HTMLElement>(
         `[data-review="${idPrefix}"] [data-required-empty]`,
@@ -453,7 +452,7 @@ type PickStepProps = {
   close: () => void;
 };
 
-/** the provider's list with the filter, ticks, the counter and "Next". */
+/** The provider's list with the filter, ticks, the counter and "Next". */
 function PickStep({
   provider,
   list,
@@ -534,7 +533,7 @@ function PickStep({
   );
 }
 
-/** "Models loaded: {N}" once per answer of the provider (UXRD Accessibility); the outcome is logged here. */
+/** "Models loaded: {N}" once per answer of the provider; the outcome is logged here. */
 function useLoadedAnnouncement(loaded: ProviderModelsLoad | undefined): void {
   const { announcer } = useShellServices();
   useEffect(() => {

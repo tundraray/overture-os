@@ -176,9 +176,9 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the user's message in the agent's queue; a schedule's message carries its mark (schedules KD-5).
-   * Inside a transaction the caller opened the message joins it (the queue's `withTxRetry` catches nothing
-   * there), so the caller's other writes and the message commit together.
+   * Puts the user's message in the agent's queue; a schedule's message carries its mark. Inside a transaction the
+   * caller opened the message joins it (the queue's `withTxRetry` catches nothing there), so the caller's other writes
+   * and the message commit together.
    */
   async send({
     agentId,
@@ -194,8 +194,8 @@ export class ControlOperations {
   }: SendRequest): Promise<{ messageId: string }> {
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
-    // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
-    // read and the write is a known low risk.
+    // A message to a stopped agent carries the `resume` mark; the window between this read and the write is a known low
+    // risk.
     const parent =
       target.status === stopped
         ? await parentOf(this.tasks, target, ownerId)
@@ -222,12 +222,10 @@ export class ControlOperations {
   }
 
   /**
-   * Retries the failed turn of a conversation's root: the `retry` message with `revive` wakes
-   * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable
-   * (`isRetryable`) in the row the message's insert held, and the message woke it: a second retry or a message that
-   * came
-   * first has woken the root already, so the whole transaction rolls back.
-   * In a training tree only its root is retried, as on `send`.
+   * Retries the failed turn of a conversation's root: the `retry` message with `revive` wakes the root as a new message
+   * would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable (`isRetryable`) in the row
+   * the message's insert held, and the message woke it: a second retry or a message that came first has woken the root
+   * already, so the whole transaction rolls back. In a training tree only its root is retried, as on `send`.
    */
   async retry({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
@@ -272,12 +270,11 @@ export class ControlOperations {
 
   /**
    * Puts the user's command to compact the history in the queue of a conversation's root: the `compact` message with
-   * `revive` wakes the root as a new message would and writes no history
-   * entry; to a stopped root it carries the `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE`
-   * unless the message woke the root and the row its insert held was not `failed`: a working root, one waiting on a
-   * card, or one a message woke first stays as it is, and the whole transaction rolls back with the message. Nor
-   * when the root has no model answer since its last compaction or a sent `task` call still open.
-   * In a training tree only its root takes it, as on `send`.
+   * `revive` wakes the root as a new message would and writes no history entry; to a stopped root it carries the
+   * `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE` unless the message woke the root and the row its
+   * insert held was not `failed`: a working root, one waiting on a card, or one a message woke first stays as it is,
+   * and the whole transaction rolls back with the message. Nor when the root has no model answer since its last
+   * compaction or a sent `task` call still open. In a training tree only its root takes it, as on `send`.
    */
   async compact({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>

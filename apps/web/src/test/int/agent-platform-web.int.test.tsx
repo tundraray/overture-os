@@ -525,7 +525,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
 });
 
 describe('Agent platform web: the queue tray and "Interrupt"', () => {
-  it('an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with MC-27', async () => {
+  it('an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with the send error', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
     const firstEntries = [
       historyEntry({
@@ -691,14 +691,14 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
 });
 
 describe('Agent platform web: the decision card', () => {
-  it('an edited brief is sent with its deep agent; a failed decline shows MC-19 and the same button retries', async () => {
+  it('an edited brief is sent with its deep agent; a failed decline shows an error and the same button retries', async () => {
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
       question: 'Why does the export fail?',
       boundaries: 'Only logs for the week',
       result: 'Short report',
     };
-    // The call hands the deep agent a file the card does not show: an edited brief sends it back (conversation-files).
+    // The call hands the deep agent a file the card does not show: an edited brief sends it back.
     const brief = confirmation({
       decisionId: 'd-brief',
       agentId: 'root',
@@ -1210,7 +1210,7 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
   });
 });
 
-describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
+describe('Agent platform web: the stream drops and comes back', () => {
   it('the connection line shows and goes, the re-read after `ready` adds one entry with no repeats, and the tray and the decision card stay', async () => {
     // Arrange: the chat works with a message in the queue and a background agent's open request
     const queued = 'Add the quarter totals';

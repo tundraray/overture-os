@@ -35,7 +35,7 @@ import { useResource } from '@/hooks/use-resource';
 export type GrantHolderRef =
   { kind: 'role'; id: string } | { kind: 'user'; id: string };
 
-/** the models the holder already has with this effect; the dialog offers them as "already given". */
+/** The models the holder already has with this effect; the dialog offers them as "already given". */
 function heldModels(
   grants: readonly Grant[],
   effect: GrantEffect,
@@ -68,7 +68,7 @@ type GrantDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   holder: GrantHolderRef;
-  /** `deny` only for a user (MC-25 "Deny a model"). */
+  /** `deny` only for a user ("Deny a model"). */
   effect: GrantEffect;
   /** The holder's grants: models already held with `effect` are offered as "already given". */
   grants: readonly Grant[];
@@ -76,7 +76,7 @@ type GrantDialogProps = {
   onSaved: () => void;
 };
 
-/** one dialog for a role's grant, a personal grant and a personal deny. */
+/** One dialog for a role's grant, a personal grant and a personal deny. */
 export function GrantDialog({
   open,
   onOpenChange,

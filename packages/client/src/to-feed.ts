@@ -87,8 +87,8 @@ import {
 import { openDecisions, recordCardOf } from './waiting-title';
 
 /**
- * The feed rule: pure functions from what the
- * FeedStore holds to assistant-ui messages, the tray and the controls. Nothing here reads a store.
+ * The feed rule: pure functions from what the FeedStore holds to assistant-ui messages, the tray and the controls.
+ * Nothing here reads a store.
  */
 
 // ---------------------------------------------------------------------------------------------------
@@ -106,7 +106,7 @@ export type FeedView = {
   | {
       kind: 'thread';
       threadId: string;
-      /** The conversation's summary: the fork's source and boundary (create-and-test KD-9). */
+      /** The conversation's summary: the fork's source and boundary. */
       thread: ConversationView['thread'];
       chat: ConversationView['chat'];
       entries: readonly HistoryEntry[];
@@ -226,7 +226,7 @@ export type OptimisticEntry = {
   text: string;
   /** How many files the message carries. */
   files: number;
-  /** The accepted message's files in their order, shown on it until the re-read (conversation-files DD §C3); none while it waits. */
+  /** The accepted message's files in their order, shown on it until the re-read; none while it waits. */
   attached: readonly FileSummary[];
   /** Not sent yet: it waits for its files or for a message before it; a re-read never retires it. */
   waiting: boolean;
@@ -295,7 +295,7 @@ export type TrainingCardPartData = {
 /** The trainer's line with a training's result, from the `notice` entry's `trainingRound`. */
 export type TrainingRoundPartData = {
   createdAt: string;
-  /** null — the trainer found nothing to improve. */
+  /** Null — the trainer found nothing to improve. */
   result: TrainingRound | null;
 };
 
@@ -353,7 +353,7 @@ export type AppBuildData = {
 /** The program text an app card previews: a whole program, or a patch over the current program of `appId`. */
 export type AppPreviewSource =
   { program: string } | { appId: string; patch: string };
-/** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name. */
+/** The event's `model` is the model of a `failed` event's call, which the quota and provider lines name. */
 export type EventPartData = Extract<
   HistoryEntry,
   { kind: 'event' }
@@ -436,17 +436,16 @@ export function launchOf({
 }
 
 /**
- * `error` of the reply error block TH-08: the root's failure reason and the model of the failed call from
- * the `failed` event — the conversation's model is the next turn's, not necessarily the one that
- * failed; `null` reads without the name. A failed turn of a CLI adds the words of the program and the time its limit is
- * lifted.
+ * `error` of the reply error block: the root's failure reason and the model of the failed call from the `failed` event
+ * — the conversation's model is the next turn's, not necessarily the one that failed; `null` reads without the name. A
+ * failed turn of a CLI adds the words of the program and the time its limit is lifted.
  */
 export type ReplyErrorData = {
   reason: ChatFailureReason | CliReplyFailure;
   model: string | null;
 } & Pick<EventPartData, 'detail' | 'resetAt'>;
 
-/** `artifact` of a `tool-call` part: what tool-call.md shows besides arguments and result. */
+/** `artifact` of a `tool-call` part: what the tool-call block shows besides arguments and result. */
 export type ToolCallArtifact = {
   state: ToolCallState;
   outcome: ToolOutcome | null;
@@ -494,8 +493,8 @@ export type ToolCallArtifact = {
    */
   savedRecord?: ChipRecord | null;
   /**
-   * The file a file tool's call names (§C3): `save_file`'s `name`, `read_file`'s file among the
-   * summaries the feed holds; absent or null for other tools and when the feed does not know the file.
+   * The file a file tool's call names: `save_file`'s `name`, `read_file`'s file among the summaries the feed holds;
+   * absent or null for other tools and when the feed does not know the file.
    */
   fileName?: string | null;
   /**
@@ -514,8 +513,8 @@ export type ToolCallArtifact = {
 };
 
 /**
- * `metadata.custom` of a feed message: the source label, the draft mark, what
- * the user chose for his message and the schedule that sent it (schedules SH-07).
+ * `metadata.custom` of a feed message: the source label, the draft mark, what the user chose for his message and the
+ * schedule that sent it.
  */
 export type FeedMessageMeta =
   | {
@@ -539,7 +538,7 @@ export type FeedMessageMeta =
   | {
       /** A turn's message: everything the agent did in the turn and its final answer. */
       kind: 'answer';
-      /** in a sub-agent's chat a turn that ends in an answer without tool calls is the agent's report. */
+      /** In a sub-agent's chat a turn that ends in an answer without tool calls is the agent's report. */
       report: boolean;
       /** The `seq` of every entry the message draws, in order. */
       seqs: readonly number[];
@@ -794,8 +793,8 @@ function toolCallPart(
 }
 
 /**
- * `mcp.app` of a call's part: the `ui://` widget its result names and the
- * server's name, only on a successful MCP call; the library draws such a part with the MCP App slot.
+ * `mcp.app` of a call's part: the `ui://` widget its result names and the server's name, only on a successful MCP call;
+ * the library draws such a part with the MCP App slot.
  */
 function mcpAppOf(
   call: AnswerToolCall,
@@ -1063,10 +1062,9 @@ type TrainingCards = {
 };
 
 /**
- * The training cards of a training's own conversation by where they stand (Invariant 4): the first one at the
- * start of the feed, which only a window holding the history's start shows; each next one right after the `retrain`
- * call that succeeded. A `notice` with `trainingRound` gives its result to the card before it. None outside a
- * training's root.
+ * The training cards of a training's own conversation by where they stand: the first one at the start of the feed,
+ * which only a window holding the history's start shows; each next one right after the `retrain` call that succeeded. A
+ * `notice` with `trainingRound` gives its result to the card before it. None outside a training's root.
  */
 function trainingCardsOf(
   view: FeedView,
@@ -1557,9 +1555,9 @@ type CallContext = {
 };
 
 /**
- * What stands right after a call, in the order of KD-5: its sources, the file `save_file` saved, the test run cards
- * and the training card
- * it started. The documents of the agents a step launched stand after its last launch call (`launchDocumentParts`).
+ * What stands right after a call, in order: its sources, the file `save_file` saved, the test run cards and the
+ * training card it started. The documents of the agents a step launched stand after its last launch call
+ * (`launchDocumentParts`).
  */
 function resultParts(
   call: AnswerToolCall,
@@ -1716,8 +1714,7 @@ function addAnswer(
   const { reasoning, toolCalls } = entry.content;
   const { id, text } = messageOf(entry);
   turn.seqs.push(entry.seq);
-  // the model's reasoning stands before its answer. Only a reasoning the feed saw live has a
-  // duration (Invariant 5).
+  // the model's reasoning stands before its answer. Only a reasoning the feed saw live has a duration.
   if (reasoning !== null) {
     const timing = context.reasoningTimes.get(entry.seq);
     turn.parts.push({

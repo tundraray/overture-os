@@ -473,7 +473,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
   );
 
   it(
-    'UC-2 / improvements UC-7: after the owner writes, the allowed pair asks a card; terms queue marked messages while it waits or the agent answers',
+    'after the owner writes, the allowed pair asks a card; terms queue marked messages while it waits or the agent answers',
     async () => {
       const start = at('2030-04-01T08:00:00Z');
       clock.set(start);

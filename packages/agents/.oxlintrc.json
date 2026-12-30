@@ -16,11 +16,11 @@
           },
           {
             "group": ["@sentry/*", "@sentry/**"],
-            "message": "ADR-0004: packages log through the logger of @overture-os/common; Sentry stays in the applications."
+            "message": "packages log through the logger of @overture-os/common; Sentry stays in the applications."
           },
           {
             "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-            "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+            "message": "a package is imported only through its single entry `.` (or `./testing`)."
           }
         ]
       }
@@ -37,11 +37,11 @@
             "patterns": [
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger of @overture-os/common; Sentry stays in the applications."
+                "message": "packages log through the logger of @overture-os/common; Sentry stays in the applications."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }

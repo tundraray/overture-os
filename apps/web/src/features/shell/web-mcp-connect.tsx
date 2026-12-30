@@ -59,8 +59,8 @@ export function useDesktopConnectReturn(
 const ConnectReturnContext = createContext<string | null>(null);
 
 /**
- * the OAuth return into the conversation, taken off the address once. `connected` is the MC-8 notice — the
- * card has already left the stack; a failure is returned for the card of that server to show its error line.
+ * The OAuth return into the conversation, taken off the address once. `connected` shows the notice — the card has
+ * already left the stack; a failure is returned for the card of that server to show its error line.
  */
 function useChatConnectReturn(): string | null {
   const t = useTranslations('account.connections');

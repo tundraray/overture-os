@@ -26,10 +26,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 
 import { ModelProvidersAdminService } from './model-providers-admin.service';
 
-/**
- * The model provider registry for an administrator (design-core.md of model-providers, Contract
- * Definitions): each route calls `ModelProvidersAdminService`.
- */
+/** The model provider registry for an administrator: each route calls `ModelProvidersAdminService`. */
 @Controller('admin/model-providers')
 @AdminOnly()
 export class AdminModelProvidersController {

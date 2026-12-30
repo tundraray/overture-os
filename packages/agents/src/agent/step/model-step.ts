@@ -75,9 +75,9 @@ async function callUnlessAborted<T>(
 const writtenBeforeCall = async (): Promise<readonly NewHistoryEntry[]> => [];
 
 /**
- * The journal fields of an answered model call: the tools the model was shown,
- * the tools it chose in order, how many calls are direct and how many are `run_code`, and the cut-off
- * flag. Names only — never argument values. Calls made from inside a script are not counted here.
+ * The journal fields of an answered model call: the tools the model was shown, the tools it chose in order, how many
+ * calls are direct and how many are `run_code`, and the cut-off flag. Names only — never argument values. Calls made
+ * from inside a script are not counted here.
  */
 function answerFields(
   tools: readonly RequestTool[],
@@ -104,7 +104,7 @@ function answerFields(
 export interface ChildrenInFlight {
   /** Children not finished yet. */
   readonly unfinished: number;
-  /** `child_finished` notices pending beyond this step's messages (Notes 6). */
+  /** `child_finished` notices pending beyond this step's messages. */
   readonly pending: number;
 }
 
@@ -129,7 +129,7 @@ export interface TurnEnd {
   readonly inFlight: ChildrenInFlight;
 }
 
-/** Children not finished yet, and `child_finished` notices pending beyond this step's messages (Notes 6). */
+/** Children not finished yet, and `child_finished` notices pending beyond this step's messages. */
 export async function childrenInFlight(
   agent: Pick<BaseAgent, 'tasks' | 'inbox'>,
   ctx: StepContext,
@@ -152,30 +152,25 @@ export async function childrenInFlight(
 }
 
 /**
- * The model step of an agent, called by `BaseAgent.modelStep` (step choice
- * d3–d4, end of turn, Flow 1, Flow 2, DC-1, DC-3, DC-4, Invariants 4, 6): the delivered
- * messages, one model call, the answer with its open calls. `request` — what the step read of the state and the tools
- * (`readStepRequest`); `prelude` — what the agent writes first (continuation, interrupt).
+ * The model step of an agent, called by `BaseAgent.modelStep`: the delivered messages, one model call, the answer with
+ * its open calls. `request` — what the step read of the state and the tools (`readStepRequest`); `prelude` — what the
+ * agent writes first (continuation, interrupt).
  *
  * - The turn limit spent → `fail` `turn_limit`, the delivered messages written before the `failed` event; the model is
  *   told nothing, so neither a start nor a change is written.
  * - Otherwise the step's entries (`stepEntries`), their session fields and a start just built are written by
- *   `ctx.guardWithDelivery` before the call; fenced → `continue` without a call or a write.
- *   Then the model of the session
- *   (Invariant 6) gets the history and the step's tools. A provider that keeps failing → `fail`
- *   `model_error`; a call `AccessGate` refused → `fail` with the verdict's reason, the model not called.
- *   Each failure closes the session and resets the turn counter.
- * - An answer with calls is written with them: they are open (`requested`) until their results;
- *   `continue`, the tool step runs them. An answer without calls ends the turn (`endOfTurn`): `wait`, a notice and
- *   `continue`, or
- *   `complete` with `{ report, document }`, the session closed and its counter reset; or, where the turn needed an
- *   answer
- *   and the model gave an empty one, `fail` `empty_answer`, the answer not written. How the turn ends is the agent's
- *   (`endOfTurn`), as is the turn counter after the delivered
- *   messages (`turnsAfterDelivery`).
- * - The first provider overflow (`context_overflow` with the session's mark clear) → `continue`: the commit sets
- *   the mark, so the next step compacts with previews, or fails with `context_overflow`
- *   when a compaction had no answer after it; with the mark set it fails like any `model_error`.
+ *   `ctx.guardWithDelivery` before the call; fenced → `continue` without a call or a write. Then the model of the
+ *   session gets the history and the step's tools. A provider that keeps failing → `fail` `model_error`; a call
+ *   `AccessGate` refused → `fail` with the verdict's reason, the model not called. Each failure closes the session and
+ *   resets the turn counter.
+ * - An answer with calls is written with them: they are open (`requested`) until their results; `continue`, the tool
+ *   step runs them. An answer without calls ends the turn (`endOfTurn`): `wait`, a notice and `continue`, or `complete`
+ *   with `{ report, document }`, the session closed and its counter reset; or, where the turn needed an answer and the
+ *   model gave an empty one, `fail` `empty_answer`, the answer not written. How the turn ends is the agent's
+ *   (`endOfTurn`), as is the turn counter after the delivered messages (`turnsAfterDelivery`).
+ * - The first provider overflow (`context_overflow` with the session's mark clear) → `continue`: the commit sets the
+ *   mark, so the next step compacts with previews, or fails with `context_overflow` when a compaction had no answer
+ *   after it; with the mark set it fails like any `model_error`.
  * - Every commit writes the turn counter and `last_input_tokens` of the call, and clears the overflow mark.
  */
 export async function runModelStep(

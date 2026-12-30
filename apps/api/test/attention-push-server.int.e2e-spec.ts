@@ -247,7 +247,7 @@ describe('attention-push server', () => {
     TEST_TIMEOUT_MS,
   );
 
-  describe('INT-2 POST /api/push/test: the outcome and the row per answer of the push service', () => {
+  describe('POST /api/push/test: the outcome and the row per answer of the push service', () => {
     it.each([
       {
         name: 'own device, accepted',
@@ -568,7 +568,7 @@ describe('attention-push server', () => {
     TEST_TIMEOUT_MS,
   );
 
-  describe('INT-5 the subscription rows over sign-out, disabling and the end of a sign-in', () => {
+  describe('the subscription rows over sign-out, disabling and the end of a sign-in', () => {
     it.each([
       {
         name: 'sign-out on the device without a cookie, with its endpoint',

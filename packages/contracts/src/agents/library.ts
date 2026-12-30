@@ -26,10 +26,9 @@ import {
 } from './typed-fields';
 
 /**
- * Library of agents and deep agents (Contract Definitions). Lengths and shapes
- * answered 400 live here; rules that carry a `reason` (all servers outside a system record, a role
- * the owner is not in, a holder that does not exist) are the service's, because the pipe's 400 has
- * no `reason`.
+ * Library of agents and deep agents. Lengths and shapes answered 400 live here; rules that carry a `reason` (all
+ * servers outside a system record, a role the owner is not in, a holder that does not exist) are the service's, because
+ * the pipe's 400 has no `reason`.
  */
 
 export const RECORD_NAME_MAX_LENGTH = 80;
@@ -46,10 +45,7 @@ export const SUBAGENT_MAX_RUNS_MAX = 20;
 export const GENERAL_PURPOSE_SUBAGENT = 'general-purpose';
 export const RECORD_MAX_TURNS_MIN = 1;
 export const RECORD_MAX_TURNS_MAX = 200;
-/**
- * A skill's version: the main instruction and each part's
- * text, their sum, the parts and the scripts.
- */
+/** A skill's version: the main instruction and each part's text, their sum, the parts and the scripts. */
 export const SKILL_TEXT_MAX_LENGTH = 20_000;
 export const SKILL_TOTAL_TEXT_MAX_LENGTH = 100_000;
 export const SKILL_PARTS_MAX = 10;
@@ -62,8 +58,8 @@ export const RECORD_SKILLS_MAX = 5;
 export const INSTRUCTIONS_MAX_LENGTH = 4_000;
 
 /**
- * Keys of the default agents, one per task type: every enabled user
- * sees them, their audience is fixed and they cannot be deleted.
+ * Keys of the default agents, one per task type: every enabled user sees them, their audience is fixed and they cannot
+ * be deleted.
  */
 export const BuiltinKeySchema = z.enum([
   'chat',
@@ -115,9 +111,8 @@ export const BUILTIN_ROLE_KEY = BuiltinRoleKindSchema.enum.super_admin;
 export const EVERYONE_ROLE_KEY = BuiltinRoleKindSchema.enum.everyone;
 
 /**
- * The names the built-in rows migration gives the built-in records by `builtinKey` and the built-in roles by
- * kind (i18n design-web.md, KD-6; UXRD MC-7). A name equal to its seeded one was not renamed: the web shows it
- * in the page's language from its catalogue.
+ * The names the built-in rows migration gives the built-in records by `builtinKey` and the built-in roles by kind. A
+ * name equal to its seeded one was not renamed: the web shows it in the page's language from its catalogue.
  */
 export const BUILTIN_NAMES = {
   [CHAT_BUILTIN_KEY]: 'Main chat',
@@ -183,9 +178,8 @@ export const RecordNameTakenReasonSchema = z.enum(['own', 'system']);
 export type RecordNameTakenReason = z.infer<typeof RecordNameTakenReasonSchema>;
 
 /**
- * `skill` is a library record that never starts; neither does `plugin`, the
- * record that holds a plugin's records and servers, nor `app`, a mini-app the
- * user opens.
+ * `skill` is a library record that never starts; neither does `plugin`, the record that holds a plugin's records and
+ * servers, nor `app`, a mini-app the user opens.
  */
 export const RecordKindSchema = z.enum([
   'agent',
@@ -249,10 +243,7 @@ const IsoDateSchema = z.iso.datetime();
 /** The version of a record. */
 export const VersionSchema = z.number().int().positive();
 
-/**
- * The record chip of a message: shown next to its text. A skill's chip
- * starts nothing; the model reads the skill.
- */
+/** The record chip of a message: shown next to its text. A skill's chip starts nothing; the model reads the skill. */
 export const ChipRecordSchema = z.object({
   id: IdSchema,
   kind: RecordKindSchema,
@@ -362,7 +353,7 @@ const SubagentSchema = z.object({
 });
 export type Subagent = z.infer<typeof SubagentSchema>;
 
-/** A saved script of a deep agent's version (Contract Definitions). */
+/** A saved script of a deep agent's version. */
 export const ScriptSchema = z.object({
   name: ScriptNameSchema,
   /** When to call the script and what it returns. */
@@ -393,7 +384,7 @@ export const TryScriptArgsSchema = ScriptSchema.pick({
 });
 export type TryScriptArgs = z.infer<typeof TryScriptArgsSchema>;
 
-/** A procedure is a versioned linear sequence of read scripts and named subagents (agent-procedures DD). */
+/** A procedure is a versioned linear sequence of read scripts and named subagents. */
 const ProcedureNameSchema = ScriptNameSchema;
 const ProcedureValueRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('input'), field: ProcedureNameSchema }),
@@ -794,8 +785,8 @@ export const PLUGIN_RECORDS_MAX = 50;
 export const PLUGIN_SERVERS_MAX = 20;
 
 /**
- * A plugin's version, its release: each record of the plugin with the id of the
- * version the release names, and the registry servers the lead added himself.
+ * A plugin's version, its release: each record of the plugin with the id of the version the release names, and the
+ * registry servers the lead added himself.
  */
 export const PluginContentSchema = z.object({
   records: z
@@ -1186,17 +1177,17 @@ export type NameCandidate = {
   author: RecordAuthor | null;
 };
 
-/** The rank of KD-5: the viewer's own agent, then a colleague's, then a system one. */
+/** The rank of a name: the viewer's own agent, then a colleague's, then a system one. */
 function nameRank(record: NameCandidate): number {
   if (record.mine) return 0;
   return record.author === null ? 2 : 1;
 }
 
 /**
- * The agents a name starts — the one place of the rule for the start, the
- * tool listings and the web: of the records of one kind and one name without case, the viewer's own, else the
- * colleague's that comes first, else the system one. `records` come in the order of the library list, agents
- * of one name earliest created first. A record only the platform starts (`isPlatformStarted`) never wins a name.
+ * The agents a name starts — the one place of the rule for the start, the tool listings and the web: of the records of
+ * one kind and one name without case, the viewer's own, else the colleague's that comes first, else the system one.
+ * `records` come in the order of the library list, agents of one name earliest created first. A record only the
+ * platform starts (`isPlatformStarted`) never wins a name.
  */
 export function nameWinners<T extends NameCandidate>(
   records: Iterable<T>,
@@ -1269,9 +1260,9 @@ export function contentParts(
 }
 
 /**
- * Answer of `version(versionId)` (port `RecordLibrary`): an immutable version
- * a run is started on, with its agent's id and kind and the parsed content, read without a visibility check.
- * A skill never starts, so a run's version is never a skill's.
+ * Answer of `version(versionId)` (port `RecordLibrary`): an immutable version a run is started on, with its agent's id
+ * and kind and the parsed content, read without a visibility check. A skill never starts, so a run's version is never a
+ * skill's.
  */
 export type AgentVersion = {
   id: string;

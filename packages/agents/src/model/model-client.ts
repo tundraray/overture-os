@@ -72,9 +72,7 @@ import {
 } from './providers/provider-registry';
 import { tokensOfBytes, utf8Bytes } from './token-estimate';
 
-/**
- * The output limit of a call to a model the catalogue gives no limit (model-catalogue PRD Constraints).
- */
+/** The output limit of a call to a model the catalogue gives no limit. */
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 
 /**
@@ -122,7 +120,7 @@ export interface ModelCallRequest {
   readonly taskId: string;
   /** The definition's name: the id of the request agent Mastra builds. */
   readonly agentName: string;
-  /** The session's model (`anthropic/…`), an id of the model catalogue (Invariant 6). */
+  /** The session's model (`anthropic/…`), an id of the model catalogue. */
   readonly model: string;
   /**
    * The level the step runs on; the call reasons at it only when the catalogue marks the model.
@@ -213,8 +211,8 @@ export type ModelFailureReason = Extract<
 >;
 
 /**
- * The provider is not ready (no request was sent), or it rejected the one request.
- * Not a refusal of rights: nothing is audited.
+ * The provider is not ready (no request was sent), or it rejected the one request. Not a refusal of rights: nothing is
+ * audited.
  */
 export interface ModelError {
   readonly kind: 'model_error';
@@ -422,8 +420,8 @@ function fileRefsOf(messages: readonly AgentTurnMessage[]): FileSummary[] {
 }
 
 /**
- * Each attachment by the rule of kind: the bytes of the files the rule lets through
- * are read by `read`, once per file; a file that cannot be read gets its line with the reason, and the call goes on.
+ * Each attachment by the rule of kind: the bytes of the files the rule lets through are read by `read`, once per file;
+ * a file that cannot be read gets its line with the reason, and the call goes on.
  */
 async function resolveFiles(
   files: readonly FileSummary[],
@@ -561,15 +559,14 @@ function isBilled(cut: {
 }
 
 /**
- * The only place the package calls the model. The model wrapper of KD-6 and KD-3: one streamed
- * request through the turn client, never repeated — a provider error ends the call —
- * and one token ledger row when the request is billed, by its own statement, so it stays when the step is
- * lost. An answered request is recorded with the provider's usage; one cut by a cancel, or by a failure
- * after its answer began, with an estimate, so a call interrupted before its answer ends still counts
- * against the quota. A request the provider rejected before any output is not billed and leaves no row
- * (`isBilled`); a failed request whose provider reported usage is recorded with it. Each
- * text and reasoning part of an agent's answer goes to `onTextDelta` with its kind and its running `offset`, and the
- * text of the running answer with the time of its first part is held by task until the call ends.
+ * The only place the package calls the model. The model wrapper: one streamed request through the turn client, never
+ * repeated — a provider error ends the call — and one token ledger row when the request is billed, by its own
+ * statement, so it stays when the step is lost. An answered request is recorded with the provider's usage; one cut by a
+ * cancel, or by a failure after its answer began, with an estimate, so a call interrupted before its answer ends still
+ * counts against the quota. A request the provider rejected before any output is not billed and leaves no row
+ * (`isBilled`); a failed request whose provider reported usage is recorded with it. Each text and reasoning part of an
+ * agent's answer goes to `onTextDelta` with its kind and its running `offset`, and the text of the running answer with
+ * the time of its first part is held by task until the call ends.
  */
 @Injectable()
 export class ModelClient {
@@ -579,7 +576,7 @@ export class ModelClient {
   private readonly heldCalls = new Map<string, HeldCall>();
 
   constructor(
-    /** The seam of the model: Mastra in production, a scripted double in tests (plan Notes 9). */
+    /** The seam of the model: Mastra in production, a scripted double in tests. */
     @Inject(AGENT_TURN_CLIENT)
     private readonly turnClient: AgentTurnModelClient,
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
@@ -628,7 +625,7 @@ export class ModelClient {
     }
     const connected = await this.connectionOf(request.model, request.logger);
     if (connected.kind === 'model_error') return connected;
-    // The stored level stays; the call goes on a level of the model (model-catalogue runtime KD-1).
+    // The stored level stays; the call goes on a level of the model.
     const reasoning = sentReasoningLevel(
       request.reasoning,
       verdict.reasoningLevels,
@@ -692,7 +689,7 @@ export class ModelClient {
     const { generation, callId, durationMs } = result;
     const { usage } = generation;
     const cutOff = CUT_OFF_REASONS.has(generation.finishReason);
-    // The level and the number of reasoning parts; never their text (turn-context Security).
+    // The level and the number of reasoning parts; never their text.
     request.logger.info('model call answered', {
       model: request.model,
       firstTokenMs:
@@ -728,13 +725,12 @@ export class ModelClient {
   }
 
   /**
-   * One call of the default chat model (`AccessGate.defaultChatModel`) without tools and outside any task:
-   * the same verdict, provider readiness, single request and cancel as `call`, a ledger row without
-   * `taskId`, no text parts to the hook. No default chat model rejects with `ModelNotConfiguredError`
-   * before anything else. A provider that is not ready or rejects the request rejects with an error that
-   * names the reason, and so does a stream closed before the end of the text. A
-   * refused call rejects before the call: a disabled owner with `OwnerDisabledError`, any other refusal
-   * with `ModelRefusedError` after its `access_denied` record.
+   * One call of the default chat model (`AccessGate.defaultChatModel`) without tools and outside any task: the same
+   * verdict, provider readiness, single request and cancel as `call`, a ledger row without `taskId`, no text parts to
+   * the hook. No default chat model rejects with `ModelNotConfiguredError` before anything else. A provider that is not
+   * ready or rejects the request rejects with an error that names the reason, and so does a stream closed before the
+   * end of the text. A refused call rejects before the call: a disabled owner with `OwnerDisabledError`, any other
+   * refusal with `ModelRefusedError` after its `access_denied` record.
    */
   async completeText(request: CompleteTextRequest): Promise<string> {
     const logger = this.logger.child({ ownerId: request.ownerId });
@@ -767,7 +763,7 @@ export class ModelClient {
     const connected = await this.connectionOf(model, logger);
     if (connected.kind === 'model_error')
       throw new Error(modelErrorMessage(model, connected));
-    // A text completion asks for no reasoning; the rule lifts it to the model's lowest level (runtime KD-3).
+    // A text completion asks for no reasoning; the rule lifts it to the model's lowest level.
     const reasoning = sentReasoningLevel('off', verdict.reasoningLevels);
     // Reasoning shares the limit with the answer, so a call that reasons takes the model's limit.
     const maxOutputTokens =
@@ -815,8 +811,7 @@ export class ModelClient {
 
   /**
    * The call's messages with their file references resolved by the rule of kind, on the vision and PDF marks of this
-   * call's verdict and the thresholds of the provider's kind; the log
-   * names each file and how it goes, never its bytes.
+   * call's verdict and the thresholds of the provider's kind; the log names each file and how it goes, never its bytes.
    */
   private async withFiles(
     messages: readonly AgentTurnMessage[],

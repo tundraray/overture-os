@@ -69,11 +69,11 @@ async function parentState(
   return { status: task.status, waitReason: task.waitReason };
 }
 
-describe('data-model / runtime - UC-1 awaited children (in-process runtime + real Postgres)', () => {
+describe('awaited children (in-process runtime + real Postgres)', () => {
   afterAll(closeRuntimeDb);
 
   it(
-    'UC-1 run 1: one of three awaited children ends, then the other two at once: the parent is queued once, after both, and its step gets three child_finished',
+    'one of three awaited children ends, then the other two at once: the parent is queued once, after both, and its step gets three child_finished',
     async () => {
       const parentType = uniqueType('uc1a-parent');
       const childType = uniqueType('uc1a-child');
@@ -181,7 +181,7 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
   );
 
   it(
-    'UC-1 run 2: a child fails at once with the end of another: one wake-up right after the failure with the note, no child row written by it, no repeated transaction; the old group no longer wakes the parent that waits for a new one',
+    'a child fails at once with the end of another: one wake-up right after the failure with the note, no child row written by it, no repeated transaction; the old group no longer wakes the parent that waits for a new one',
     async () => {
       const parentType = uniqueType('uc1b-parent');
       const childType = uniqueType('uc1b-child');

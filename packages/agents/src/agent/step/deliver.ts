@@ -41,13 +41,13 @@ import type { BaseAgent } from '../base-agent';
 
 import { failedEvent } from './step-common';
 
-/** Payloads of the queue messages the package sends (plan Notes 3). */
+/** Payloads of the queue messages the package sends. */
 const MessagePayloadSchemas = {
   user_message: z.object({
     text: z.string(),
     /** What the user chose for the message, carried into its entry as it is. */
     tools: z.array(MessageToolSchema),
-    /** The schedule that sent the message (schedules KD-5). */
+    /** The schedule that sent the message. */
     schedule: ScheduleMarkSchema.optional(),
     /** The user's words, passed on by their personal assistant. */
     fromAssistant: z.literal(true).optional(),
@@ -212,8 +212,7 @@ async function childReport(
 
 /**
  * The `notice` of a background script's end: its title, its outcome and what a call's result would say, the script's
- * external changes included, in the data
- * envelope — a script's title and result are text a model or a server wrote.
+ * external changes included, in the data envelope — a script's title and result are text a model or a server wrote.
  */
 async function scriptNotice(
   agent: Pick<BaseAgent, 'scriptChanges'>,
@@ -251,20 +250,17 @@ async function scriptNotice(
 }
 
 /**
- * The history entries of the messages a step delivers, in queue order, each kind with its source tag: `user_message`
- * of the user, `agent_message` with the
- * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
- * description, tool call count, duration and the failure's text cut for the model. An `interrupt` writes nothing
- * here: the step writes the
- * `interrupted` event; nor does a `retry`, which only wakes a failed root to run its turn again; nor does a
- * `compact`, the user's command the step carries out by compacting;
- * nor does the `child_finished` of a child whose `task` call this step closes
- * (`closedChildren`): the call's result already carries it; nor that of a question: the tool step
- * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
- * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting`
- * is a `notice` naming it and what
- * it waits for. A `conversation_news` is a `notice` with the news. A question and a script have no session, so only a
- * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
+ * The history entries of the messages a step delivers, in queue order, each kind with its source tag: `user_message` of
+ * the user, `agent_message` with the parent's `agentId`, and the runtime's `child_finished` as a `child_report` with
+ * the child's description, tool call count, duration and the failure's text cut for the model. An `interrupt` writes
+ * nothing here: the step writes the `interrupted` event; nor does a `retry`, which only wakes a failed root to run its
+ * turn again; nor does a `compact`, the user's command the step carries out by compacting; nor does the
+ * `child_finished` of a child whose `task` call this step closes (`closedChildren`): the call's result already carries
+ * it; nor that of a question: the tool step reads the answer, and a stopped question has none. The end of a background
+ * script is a `notice` with its outcome, not a report. A training's conversation takes no `child_report`
+ * (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what it waits for. A
+ * `conversation_news` is a `notice` with the news. A question and a script have no session, so only a child without one
+ * is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
 export async function entriesOf(
   agent: Pick<

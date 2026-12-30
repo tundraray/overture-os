@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Registry of model providers (design-core.md of model-providers, Contract Definitions). */
+/** Registry of model providers. */
 
 /** Max length of a provider name: the first part of the ids of its models. */
 export const MODEL_PROVIDER_NAME_MAX_LENGTH = 32;

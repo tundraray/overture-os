@@ -78,13 +78,12 @@ export class LibrarySave {
   ) {}
 
   /**
-   * The one save path of POST and PUT (user and panel) and of the chat's save: visibility →
-   * the right to change → the rule → the versioned write and its audit event in one transaction. An edit
-   * writes two rows: a new version by the author, and the agent pointed
-   * at it with its name and description, only while the version the edit started from is still active. A
-   * refusal writes nothing. With no transaction open the write opens its own; inside the caller's
-   * transaction it is a savepoint, so a refusal after a write rolls back only the save and the caller's
-   * transaction goes on.
+   * The one save path of POST and PUT (user and panel) and of the chat's save: visibility → the right to change → the
+   * rule → the versioned write and its audit event in one transaction. An edit writes two rows: a new version by the
+   * author, and the agent pointed at it with its name and description, only while the version the edit started from is
+   * still active. A refusal writes nothing. With no transaction open the write opens its own; inside the caller's
+   * transaction it is a savepoint, so a refusal after a write rolls back only the save and the caller's transaction
+   * goes on.
    */
   async save(request: SaveRequest): Promise<SaveResult> {
     const check = await this.checkSave(request);
@@ -334,10 +333,7 @@ export class LibrarySave {
     return this.records.detail(result.record, author, actor, scope, facts);
   }
 
-  /**
-   * The one record a user route (visibility) or a panel route and a plugin's lead (panel condition, plugins
-   * KD-8) may touch.
-   */
+  /** The one record a user route (visibility) or a panel route and a plugin's lead (panel condition) may touch. */
   private readOne(
     scope: SaveScope,
     viewer: LibraryViewer,

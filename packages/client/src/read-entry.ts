@@ -3,7 +3,7 @@ import type { HistoryEntry } from '@overture-os/contracts';
 import type { FeedSource } from './feed-source';
 import type { ThreadsApiClient } from './threads-api-client';
 
-/** One history entry and whether a fork copied it from its source (KD-9 of create-and-test). */
+/** One history entry and whether a fork copied it from its source. */
 type ReadEntry = { entry: HistoryEntry; inherited: boolean };
 
 /**

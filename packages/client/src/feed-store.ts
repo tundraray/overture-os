@@ -142,7 +142,7 @@ export type FeedState = {
   view: FeedView | null;
   /** The greatest `seq` read: the next re-read continues after it. */
   lastSeq: number;
-  /** The last load of an earlier window failed: the feed shows MC-1 with "Retry" in place of the button. */
+  /** The last load of an earlier window failed: the feed shows the error with "Retry" in place of the button. */
   earlierFailed: boolean;
   /** The last re-read failed: `view` is what an earlier read brought, null when none did. */
   refreshFailed: boolean;
@@ -165,9 +165,9 @@ export type FeedState = {
   /** The work that runs now was started by `compact`. */
   compacting: boolean;
   /**
-   * The last message the server did not accept: the composer returns its text with the refusal's notice
-   * under the field — MC-16 for a library refusal (an unavailable record, a refused first message), else MC-27.
-   * The chips go back to `composerSeed` through the composer's send.
+   * The last message the server did not accept: the composer returns its text with the refusal's notice under the field
+   * — its own for a library refusal (an unavailable record, a refused first message), else the general one. The chips
+   * go back to `composerSeed` through the composer's send.
    */
   sendFailure: FailedMessage | null;
 };
@@ -235,8 +235,8 @@ export type FeedStore = StoreApi<FeedState> & {
   /** Speaks for this feed: the beside conversation is heard only while focus is in the panel. */
   announcer: FeedAnnouncer;
   /**
-   * The first read takes the last window of the history, and its failure is the screen's load error; a later one
-   * reads on from `lastSeq`, and its failure keeps the view (Error handling).
+   * The first read takes the last window of the history, and its failure is the screen's load error; a later one reads
+   * on from `lastSeq`, and its failure keeps the view.
    */
   load: () => Promise<void>;
   /**
@@ -252,16 +252,14 @@ export type FeedStore = StoreApi<FeedState> & {
   /** Takes a part of the observed model call: the answer's text, the reasoning or a tool call's arguments. */
   applyDelta: (part: LiveDelta) => void;
   /**
-   * Rejects when the server did not accept the message. `tools` — what the user chose in the
-   * composer (Invariant 4): a message without any sends no `tools` field. `quiet` — a card's button sent it: a refusal
-   * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
-   * level a new conversation's first message starts on. `files` — the message's tiles; a message without files sends
-   * no `files`
-   * field. `pills` — the field's pills. A composer's messages go in the order they were sent (Invariant 2): one whose
-   * files
-   * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
-   * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
-   * `sendFailure`, and the ones after it go on without it.
+   * Rejects when the server did not accept the message. `tools` — what the user chose in the composer: a message
+   * without any sends no `tools` field. `quiet` — a card's button sent it: a refusal stays on the card and never
+   * returns the text to the composer. `choice` — the model and level a new conversation's first message starts on.
+   * `files` — the message's tiles; a message without files sends no `files` field. `pills` — the field's pills. A
+   * composer's messages go in the order they were sent: one whose files still upload, or that follows such a one,
+   * waits in the tray and goes once its files and the messages before it are done; it resolves or rejects when it went
+   * or did not. A message that did not go leaves its text and tiles in `sendFailure`, and the ones after it go on
+   * without it.
    */
   send: (text: string, options?: SendOptions) => Promise<void>;
   /**
@@ -270,15 +268,14 @@ export type FeedStore = StoreApi<FeedState> & {
    */
   chooseModel: (choice: ModelChoice) => Promise<void>;
   /**
-   * Stars the conversation's message `seq`, or takes the star off every message with its text, then re-reads the
-   * stars of the whole window, since taking one off may clear others. Rejects
-   * when the server did not take it; a failed re-read keeps this message's new mark and is only logged.
+   * Stars the conversation's message `seq`, or takes the star off every message with its text, then re-reads the stars
+   * of the whole window, since taking one off may clear others. Rejects when the server did not take it; a failed
+   * re-read keeps this message's new mark and is only logged.
    */
   setStar: (seq: number, starred: boolean) => Promise<void>;
   /**
-   * Delays the field's message to `sendAt`: past the send queue and without an optimistic
-   * entry (Invariant 3). Re-reads the conversation after the answer, so the block «Scheduled» shows the row; rejects
-   * when the server did not take it.
+   * Delays the field's message to `sendAt`: past the send queue and without an optimistic entry. Re-reads the
+   * conversation after the answer, so the block «Scheduled» shows the row; rejects when the server did not take it.
    */
   delay: (message: DelayedFieldMessage) => Promise<void>;
   /**
@@ -299,9 +296,8 @@ export type FeedStore = StoreApi<FeedState> & {
    */
   retry: () => Promise<void>;
   /**
-   * Compacts the conversation root's history for the model, then re-reads the view.
-   * A 409 `COMPACT_NOT_AVAILABLE` means the screen is behind the server: no error, the re-read hides the command.
-   * Rejects on another failure.
+   * Compacts the conversation root's history for the model, then re-reads the view. A 409 `COMPACT_NOT_AVAILABLE` means
+   * the screen is behind the server: no error, the re-read hides the command. Rejects on another failure.
    */
   compact: () => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
@@ -430,7 +426,7 @@ export function createFeedStore({
       : api.getAgentPage(source.agentId, query);
 
   // Every read of the store waits in this one queue, so the answers of a re-read, an earlier window and a jump to an
-  // entry never interleave (live-feed §C3). A job's rejection still reaches its caller through `next`.
+  // entry never interleave. A job's rejection still reaches its caller through `next`.
   let tail: Promise<void> = Promise.resolve();
   function inQueue(job: () => Promise<void>): Promise<void> {
     const next = tail.then(job);
@@ -587,7 +583,7 @@ export function createFeedStore({
         ?.getState()
         .noteProjects([{ id: view.threadId, projectId: view.projectId }]);
     setHistory('ready');
-    // MC-25 only from a re-read: the first load announces nothing.
+    // Announced only after a re-read: the first load announces nothing.
     if (refreshing && before.view !== null) announce(before.view, view, added);
   }
 
@@ -824,7 +820,7 @@ export function createFeedStore({
           createsConversation &&
           !get().optimistic.some((entry) => entry.waiting),
         context: {
-          // A message for the trainer is refused as its start (create-and-test MC-3).
+          // A message for the trainer is refused as its start.
           where: choosesTrainer(tools) ? 'test_run' : where,
           // A refused skill chip names its skill; a refusal of several records names none.
           ...(record !== undefined &&
@@ -879,7 +875,7 @@ export function createFeedStore({
       try {
         await Promise.all([ahead, ...tiles.map((tile) => tile.outcome)]);
       } catch (error) {
-        // The upload's own failure is logged where it ended (composer-files); here the message is dropped.
+        // The upload's own failure is logged where it ended; here the message is dropped.
         logger.warn('feed message not sent: upload failed', {
           ...ids,
           files: tiles.length,
@@ -902,7 +898,7 @@ export function createFeedStore({
         { sendKey, call, quiet: false, waitingId, createsConversation },
       );
     })();
-    // A message that failed early still holds the ones after it until the ones before it are done (Invariant 2).
+    // A message that failed early still holds the ones after it until the ones before it are done.
     outbox = Promise.allSettled([ahead, posted]);
     return posted.then(() => reads.request());
   }
@@ -1028,7 +1024,7 @@ export function createFeedStore({
       };
       if (options.cli?.start !== undefined)
         set({ startingCli: options.cli.start.cli });
-      // A card's button sends at once, out of the composer's order, under a key of its own (create-and-test KD-4).
+      // A card's button sends at once, out of the composer's order, under a key of its own.
       if (options.quiet === true)
         return post(message, {
           sendKey: crypto.randomUUID(),

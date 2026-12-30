@@ -12,7 +12,7 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 const EXIT_ANIMATION_MS = 100;
 
 /**
- * jsdom has no Web Animations, so base-ui unmounts a closed drawer at once. A browser keeps it mounted for the
+ * Jsdom has no Web Animations, so base-ui unmounts a closed drawer at once. A browser keeps it mounted for the
  * exit transition and returns focus (`finalFocus`) only after it ends — later than the frame in which the shell
  * focuses its target. Every element here reports one finite animation that finishes after EXIT_ANIMATION_MS.
  */
@@ -105,7 +105,7 @@ describe('AppSidebar — mobile shelf', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
-  it('SB-03 «New chat» in the drawer closes it and focuses the page h1, not «Menu»', async () => {
+  it('«New chat» in the drawer closes it and focuses the page h1, not «Menu»', async () => {
     server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/', width: 375, pointer: 'coarse' });

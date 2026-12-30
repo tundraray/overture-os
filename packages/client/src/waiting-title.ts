@@ -64,9 +64,9 @@ const PERMISSION_TITLE = {
 } as const;
 
 /**
- * The title of a waiting card (message-queue.md, part 4): an action's tool, a brief's "Brief · {name}", a record
- * card's action, the first question asked, the personal instruction card's title. The stack's head and MC-7 read it.
- * `view` — the feed the decision waits in: a CLI's plan is titled by the CLI.
+ * The title of a waiting card: an action's tool, a brief's "Brief · {name}", a record card's action, the first
+ * question asked, the personal instruction card's title. The stack's head and the announcement read it. `view` — the
+ * feed the decision waits in: a CLI's plan is titled by the CLI.
  */
 export function waitingTitleOf(
   decision: Confirmation,
@@ -106,7 +106,7 @@ export function waitingTitleOf(
         : { message: RECORD_HEADING[card.action], values: { name } };
     }
     case AGENTS_QUESTION_CONFIRMATION: {
-      // question-card.md, part 3: the form's title, else the question or the title of its first step.
+      // The form's title, else the question or the title of its first step.
       const asked = FormSchema.safeParse(decision.content);
       if (!asked.success) return tool;
       const [first] = asked.data.steps;
@@ -115,7 +115,7 @@ export function waitingTitleOf(
         (first.kind === 'choice' ? first.question : first.title)
       );
     }
-    // question-card.md, part 3: a server's request is titled by the called tool.
+    // A server's request is titled by the called tool.
     case AGENTS_ELICITATION_CONFIRMATION:
       return tool;
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:

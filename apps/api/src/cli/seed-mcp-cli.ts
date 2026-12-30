@@ -128,9 +128,9 @@ async function connectAdminAccount(
 }
 
 /**
- * Entry of `pnpm --filter api seed:mcp` (design-mcp-connect.md KD-7, UC-5; run from `dist`): a client of
- * the running API that registers the fixture servers in the developer's registry as the administrator
- * and connects his account on `backoffice`. Needs the fixture process (`pnpm --filter
+ * Entry of `pnpm --filter api seed:mcp` (run from `dist`): a client of the running API that registers the fixture
+ * servers in the developer's registry as the administrator and connects his account on `backoffice`. Needs the fixture
+ * process (`pnpm --filter
  * @overture-os/mcp-fixture start`).
  */
 async function main(): Promise<void> {

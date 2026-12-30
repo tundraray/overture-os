@@ -91,10 +91,10 @@ function describeError(error: unknown): Record<string, unknown> {
 }
 
 /**
- * The provider half of Flow 1 (C3 api): authorization code with PKCE, `state` and `nonce` over
- * `openid-client`; the one-time sign-in request in `identity_login_requests`; the ID token checked by
- * issuer, audience, signature and `nonce`. The client configuration is the only thing kept in memory,
- * per provider and version, so an edit of the provider acts from the next sign-in.
+ * The provider half of a sign-in: authorization code with PKCE, `state` and `nonce` over `openid-client`; the one-time
+ * sign-in request in `identity_login_requests`; the ID token checked by issuer, audience, signature and `nonce`. The
+ * client configuration is the only thing kept in memory, per provider and version, so an edit of the provider acts from
+ * the next sign-in.
  */
 @Injectable()
 export class OidcSignIn {

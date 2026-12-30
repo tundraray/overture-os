@@ -20,9 +20,9 @@ import { UsersSection } from './users/users-section';
 type AdminScreenProps = { section: AdminSection; page: AdminPage };
 
 /**
- * The section screen of a panel address; mounted by `AdminGate` for an administrator only. Every panel page
- * opened — from the menu, the sidebar, a row, a form or a deleted record — gets the focus on its `h1` (UXRD
- * Accessibility), or on a setting form's heading its address names, here and nowhere else.
+ * The section screen of a panel address; mounted by `AdminGate` for an administrator only. Every panel page opened —
+ * from the menu, the sidebar, a row, a form or a deleted record — gets the focus on its `h1` or on a setting form's
+ * heading its address names, here and nowhere else.
  */
 export function AdminScreen({ section, page }: AdminScreenProps) {
   const pageKey =
@@ -36,7 +36,7 @@ export function AdminScreen({ section, page }: AdminScreenProps) {
     const at = [section, page.kind, pageKey, hash].join('|');
     if (focusedFor.current === at) return;
     focusedFor.current = at;
-    // A new system record's editor leads focus to its field "Name" (Accessibility).
+    // A new system record's editor leads focus to its field "Name".
     if (page.kind === 'new' && page.recordKind !== undefined) return;
     // A setting form's anchor (the palette's «Settings») leads focus to the form's heading instead.
     focusShellTarget(hashFocusTarget(hash) ?? 'page-title', logger);

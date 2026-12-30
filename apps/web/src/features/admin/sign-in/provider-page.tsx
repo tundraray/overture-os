@@ -36,7 +36,7 @@ import {
   ProviderEnabledSwitch,
 } from './providers-table';
 
-/** the standard OAuth/OIDC field names, the same in every language (i18n uxrd.md KD-7). */
+/** The standard OAuth/OIDC field names, the same in every language. */
 const STANDARD_LABEL = {
   issuer: 'Issuer',
   clientId: 'Client ID',
@@ -49,7 +49,7 @@ type ProviderValues = {
   /** Only an `oidc` provider shows the field. */
   issuer: string;
   clientId: string;
-  /** The replacement of the client secret; `undefined` while there is none (Invariant 3). */
+  /** The replacement of the client secret; `undefined` while there is none. */
   clientSecret: string | undefined;
 };
 
@@ -83,7 +83,8 @@ const isPublicUrlRequired = (error: unknown): boolean =>
   error.code === IdentityErrorCode.PUBLIC_URL_REQUIRED;
 
 /**
- * client secret as a `SecretField`, and the values to copy into the app at the provider.
+ * A provider's page: the switch, the button's name, the settings of the provider's type with the client secret as a
+ * `SecretField`, and the values to copy into the app at the provider.
  */
 export function ProviderPage({ id }: { id: string }) {
   const titles = useAdminTitles();

@@ -41,7 +41,7 @@ import {
 
 type PriceTexts = ModelValues['prices'];
 
-/** an embedding model is priced by its input only. */
+/** An embedding model is priced by its input only. */
 const EMBEDDING_PRICES = PRICE_FIELDS.filter(
   (field) => field === 'inputUsdPerMTok',
 );
@@ -203,7 +203,7 @@ export function chatFieldsOf(values: ModelValues) {
 }
 
 /**
- * the whole id `{provider}/{name at the provider}` and only the fields of the purpose — the server refuses a
+ * The whole id `{provider}/{name at the provider}` and only the fields of the purpose — the server refuses a
  * field of the other purpose. A field left empty is not sent: its absence means none.
  */
 export function createBodyOf(values: ModelValues): CreateCatalogModelBody {
@@ -296,7 +296,7 @@ const PURPOSE_ERROR_KEYS = [
 ];
 
 /**
- * a purpose change takes away the other purpose's fields with what was typed in them; a chat model starts as
+ * A purpose change takes away the other purpose's fields with what was typed in them; a chat model starts as
  * a new one.
  */
 export function setPurpose(
@@ -409,7 +409,7 @@ export function EmbeddingPrice({ form }: { form: AdminFormApi<ModelValues> }) {
   );
 }
 
-/** a chat model's capabilities, each a checkbox with its hint. */
+/** A chat model's capabilities, each a checkbox with its hint. */
 type CapabilityMark = 'toolCalling' | 'vision' | 'pdfInput';
 
 function CapabilityField({
@@ -450,9 +450,8 @@ function CapabilityField({
 }
 
 /**
- * MK-04, item 3: the six levels as checkbox pills in two rows, ascending; each the depth word and the platform's name
- * of the level in Mono, so the administrator matches it with the provider's page. None ticked — the model does not
- * reason.
+ * The six levels as checkbox pills in two rows, ascending; each the depth word and the platform's name of the level in
+ * Mono, so the administrator matches it with the provider's page. None ticked — the model does not reason.
  */
 function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
   const t = useTranslations('admin.models.dialog');
@@ -507,7 +506,7 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
   );
 }
 
-/** a chat model's fields after its name — description, capabilities, levels, window and output limit. */
+/** A chat model's fields after its name — description, capabilities, levels, window and output limit. */
 export function ChatModelFields({ form }: { form: AdminFormApi<ModelValues> }) {
   const t = useTranslations('admin.models.dialog');
   const { values } = form;

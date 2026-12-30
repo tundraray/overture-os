@@ -10,10 +10,10 @@ import type { MemoryTarget, ToolRunResult } from '../tools/tool';
 import type { ToolExecution } from '../tools/tool-execution';
 
 /**
- * The training a task belongs to: the nearest `trainer` task on the way from
- * the task itself up to its root; `null` — none. A training's trainer is a root, a test run's is the sub-agent of a
- * chat, so the chat and its other sub-agents belong to none. A task's parent and type never change, so the answer is
- * the same on creation, after a restart and on a revival.
+ * The training a task belongs to: the nearest `trainer` task on the way from the task itself up to its root; `null` —
+ * none. A training's trainer is a root, a test run's is the sub-agent of a chat, so the chat and its other sub-agents
+ * belong to none. A task's parent and type never change, so the answer is the same on creation, after a restart and on
+ * a revival.
  */
 export async function trainingIdOf(
   tasks: Pick<TaskControl, 'get'>,
@@ -25,10 +25,9 @@ export async function trainingIdOf(
 }
 
 /**
- * Place 5 of the training mark: a
- * message, a retry or an interrupt reaches only a trainer that is a conversation's root; whether its conversation
- * takes one is `apps/api`'s rule, checked before. Any other task of a training — a replay, the trainer of a test run —
- * answers as a missing agent.
+ * Place 5 of the training mark: a message, a retry or an interrupt reaches only a trainer that is a conversation's
+ * root; whether its conversation takes one is `apps/api`'s rule, checked before. Any other task of a training — a
+ * replay, the trainer of a test run — answers as a missing agent.
  */
 export async function trainingMember(
   tasks: Pick<TaskControl, 'get'>,
@@ -56,10 +55,7 @@ export function takesChildReports(task: Pick<Task, 'type' | 'input'>): boolean {
   );
 }
 
-/**
- * The memory of a training tree's run (design-training.md KD-3, place 4): it has no user and changes nothing,
- * so it reads the agent's memory only.
- */
+/** The memory of a training tree's run: it has no user and changes nothing, so it reads the agent's memory only. */
 export function trainingMemory(agentId: string): MemoryTarget {
   return { agentId, userId: null, writes: false, agentScope: true };
 }
@@ -67,9 +63,9 @@ export function trainingMemory(agentId: string): MemoryTarget {
 const [REMEMBER_TOOL, , FORGET_TOOL] = MEMORY_TOOLS;
 
 /**
- * A memory change of a run whose memory does not write — a training tree's (`trainingMemory`, place 4) or another's
- * personal record (`memoryTarget`): not written or checked, it ends `recorded` with the text a real change answers;
- * `null` — the call runs (a read, or a memory that writes).
+ * A memory change of a run whose memory does not write — a training tree's (`trainingMemory`) or another's personal
+ * record (`memoryTarget`): not written or checked, it ends `recorded` with the text a real change answers; `null` — the
+ * call runs (a read, or a memory that writes).
  */
 export function recordedMemoryCall(
   tool: string,
@@ -84,8 +80,8 @@ export function recordedMemoryCall(
 }
 
 /**
- * Place 2 of the training mark: a changing MCP call of a training is not sent and
- * ends `recorded`; `null` — the call goes out.
+ * Place 2 of the training mark: a changing MCP call of a training is not sent and ends `recorded`; `null` — the call
+ * goes out.
  */
 export function recordedMcpCall(
   call: McpCall,

@@ -22,7 +22,7 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 const renderRu = (ui: ReactNode) =>
   render(<TestIntlProvider locale="ru">{ui}</TestIntlProvider>);
 
-/** DD «Локализация» stop-list. */
+/** English strings that must not appear on a localised screen. */
 const STOP_LIST = [
   'Send',
   'Copy',
@@ -130,7 +130,7 @@ function ThreadHarness({
   );
 }
 
-describe('Scaffold localisation (UXRD 10.2): key screens carry no English strings', () => {
+describe('Scaffold localisation: key screens carry no English strings', () => {
   it('new chat and the conversation menus', async () => {
     const user = userEvent.setup();
     server.use(

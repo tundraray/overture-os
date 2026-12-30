@@ -234,7 +234,7 @@ export const trackerPath = (label?: string): string =>
     ? TRACKER_PATH
     : `${TRACKER_PATH}?${TRACKER_LABEL_PARAM}=${encodeURIComponent(label)}`;
 
-/** The only way a tracker task's path is built; an unknown or foreign id shows TT-12 there. */
+/** The only way a tracker task's path is built; an unknown or foreign id shows "not found" there. */
 
 /** The only way a panel section list path is built. */
 export const adminPath = (section: AdminSection): string =>

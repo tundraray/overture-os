@@ -137,7 +137,7 @@ export class TrainingOperations {
         run: resolution.run,
         prompt: firstMessage,
         description: title,
-        // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
+        // The trainer reasons at the model's lowest level; its agents inherit it.
         reasoning: 'off',
       },
       after: async (trainingId) => {

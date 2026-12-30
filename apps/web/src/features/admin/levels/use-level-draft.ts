@@ -37,7 +37,7 @@ export type LevelDraft<L extends string, M> = {
   /** The row as the screen shows it: the draft, otherwise the saved value. */
   value: (key: string) => LevelValue<L, M>;
   isChanged: (key: string) => boolean;
-  /** Changed rows, not marks: a row with a new level and new marks is one (access-level-editor, States). */
+  /** Changed rows, not marks: a row with a new level and new marks is one. */
   changedCount: number;
   setLevel: (key: string, level: L) => void;
   setMarks: (key: string, marks: M) => void;
@@ -59,9 +59,9 @@ export type LevelDraftState<R, L extends string, M> = {
 };
 
 /**
- * The draft of a level tab: it lives on the page, so switching tabs keeps
- * it, and while it has changes the shell's `leaveGuard` asks MC-37 before leaving. "Save" sends only the
- * changed rows and takes the answer as the saved rows until the next read; a refusal leaves every change on screen.
+ * The draft of a level tab: it lives on the page, so switching tabs keeps it, and while it has changes the shell's
+ * `leaveGuard` asks before leaving. "Save" sends only the changed rows and takes the answer as the saved rows until the
+ * next read; a refusal leaves every change on screen.
  */
 export function useLevelDraft<R, L extends string, M>({
   read,

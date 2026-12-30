@@ -64,12 +64,10 @@ export function isChatModel(model: CatalogModel): model is ChatCatalogModel {
 }
 
 /**
- * The access gate (C3 api, KD-1..KD-3; model-providers design-core.md KD-4..KD-6):
- * answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`, `mayTrainOwnAgents`) and the user's
- * reads ("My
- * access", the model choice). Every answer reads the user (`isActive`), his roles with his rights in one query
- * and — only for a model with a quota — the month's spend, without a cache; the rules are `effectiveAccess` and
- * `modelVerdict` alone. The admin operations are `AccessAdminService`.
+ * The access gate: answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`, `mayTrainOwnAgents`)
+ * and the user's reads ("My access", the model choice). Every answer reads the user (`isActive`), his roles with his
+ * rights in one query and — only for a model with a quota — the month's spend, without a cache; the rules are
+ * `effectiveAccess` and `modelVerdict` alone. The admin operations are `AccessAdminService`.
  */
 @Injectable()
 export class AccessService implements AccessGate {
@@ -213,11 +211,10 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * "My access": the chat models allowed to the user now, by name, with the month's spend, whether the
-   * model may be called now (`unavailableReason`: a disabled model, then its provider's readiness, model-catalogue
-   * KD-4) and what it can do; embedding models are never listed.
-   * `startModel` — the model a new conversation starts on without a choice, by the chain of a start with the model
-   * of the `chat` agent's active version (`chatModel`, read by the controller) and no caller.
+   * "My access": the chat models allowed to the user now, by name, with the month's spend, whether the model may be
+   * called now (`unavailableReason`: a disabled model, then its provider's readiness) and what it can do; embedding
+   * models are never listed. `startModel` — the model a new conversation starts on without a choice, by the chain of a
+   * start with the model of the `chat` agent's active version (`chatModel`, read by the controller) and no caller.
    */
   async myModels(
     ownerId: string,
@@ -378,9 +375,8 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The grants of the roles the user holds, "All users" among them, and his own: the roles first, then the rows in
-   * one query. `superAdmin` — he is in the
-   * built-in "Super administrator" role, read from the same roles.
+   * The grants of the roles the user holds, "All users" among them, and his own: the roles first, then the rows in one
+   * query. `superAdmin` — he is in the built-in "Super administrator" role, read from the same roles.
    */
   private async grantRowsOf(
     ownerId: string,

@@ -230,12 +230,12 @@ function callsBy(
   ];
 }
 
-describe('agent-platform / runtime - integration (in-process runtime + real Postgres)', () => {
+describe('runtime: integration (in-process runtime + real Postgres)', () => {
   afterAll(closeRuntimeDb);
 
   // Catches: a child's notification reviving a stopped or completed parent; a revive message not queueing it.
   it(
-    "INT-2 D: a child's finish notification does not revive a stopped or completed parent; a message with revive does",
+    "a child's finish notification does not revive a stopped or completed parent; a message with revive does",
     async () => {
       const ownerId = await newUser();
       const parentType = uniqueType('int2d-parent');
@@ -405,7 +405,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: a waiting task left over a pending message; a message delivered twice or out of order.
   it(
-    'INT-2 E: messages racing the end of a step and an interrupt, 100 times, never leave a waiting task over a pending message and never deliver twice or out of order',
+    'messages racing the end of a step and an interrupt, 100 times, never leave a waiting task over a pending message and never deliver twice or out of order',
     async () => {
       const ownerId = await newUser();
       const type = uniqueType('int2e');
@@ -513,7 +513,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: a revive message lost by the step that completes the task, or the parent not told.
   it(
-    'INT-2 F: a revive message that arrives during the step that completes the task notifies the parent once and queues the same task again with both messages in order',
+    'a revive message that arrives during the step that completes the task notifies the parent once and queues the same task again with both messages in order',
     async () => {
       const ownerId = await newUser();
       const parentType = uniqueType('int2f-parent');
@@ -610,7 +610,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: the late result of a cut-off step applied over the interrupt.
   it(
-    'INT-3 A: interrupting a running step with a message changes the status in the command, refuses the late result, keeps intent and ledger rows, and the next step gets the message without the loss flag',
+    'interrupting a running step with a message changes the status in the command, refuses the late result, keeps intent and ledger rows, and the next step gets the message without the loss flag',
     async () => {
       const ownerId = await newUser();
       const type = uniqueType('int3a');
@@ -744,7 +744,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: a stop leaving a descendant or a question unfinished, or telling the parent twice or never.
   it(
-    'INT-3 B: stopping a child closes it, its question and its grandchild, tells the parent once, and leaves the parent running',
+    'stopping a child closes it, its question and its grandchild, tells the parent once, and leaves the parent running',
     async () => {
       const ownerId = await newUser();
       const parentType = uniqueType('int3b-parent');
@@ -881,7 +881,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: a child created between the stop's tree read and its commit running under a stopped parent.
   it(
-    'INT-3 C: stop racing a spawn and a create never leaves an unfinished task in the tree and answers PARENT_FINISHED to the loser',
+    'stop racing a spawn and a create never leaves an unfinished task in the tree and answers PARENT_FINISHED to the loser',
     async () => {
       const ownerId = await newUser();
       const parentType = uniqueType('int3c-parent');
@@ -1068,7 +1068,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: a month spend that takes a boundary second or another owner's calls.
   it(
-    "INT-5 B: the month spend is the owner's own sum for the UTC month, excluding the boundary seconds on either side and other owners",
+    "the month spend is the owner's own sum for the UTC month, excluding the boundary seconds on either side and other owners",
     async () => {
       const ownerA = await newUser();
       const ownerB = await newUser();
@@ -1144,7 +1144,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: a deletion that loses ledger rows or leaves the tree reachable to its owner; a row without its tokens or with another model's price.
   it(
-    'INT-5 D: deleting the task tree keeps its rows marked deleted, answers as missing to its own owner, and leaves the ledger and the month spend unchanged',
+    'deleting the task tree keeps its rows marked deleted, answers as missing to its own owner, and leaves the ledger and the month spend unchanged',
     async () => {
       const ownerId = await newUser();
       const rootType = uniqueType('int5d-root');

@@ -79,7 +79,7 @@ const RECURSIVE = {
   },
 };
 
-describe('builds the model description of an MCP tool from its stored shape (DC-1..3)', () => {
+describe('builds the model description of an MCP tool from its stored shape', () => {
   it.each([
     [
       'a nested object with an array of objects and a nullable field',

@@ -49,10 +49,10 @@ export const AnswerFieldSchema = z.strictObject({
 });
 
 /**
- * The input of an agent task: only what the conversation does not hold —
- * for a subagent a `task` call started, the fields its answer must have. The version, the name, the team
- * member, the model, the description, the fork point and the start call live on the conversation's row; the
- * assignment and the tools are its `task` entry. The row is written in the transaction that creates the task.
+ * The input of an agent task: only what the conversation does not hold — for a subagent a `task` call started, the
+ * fields its answer must have. The version, the name, the team member, the model, the description, the fork point and
+ * the start call live on the conversation's row; the assignment and the tools are its `task` entry. The row is written
+ * in the transaction that creates the task.
  */
 export const AgentTaskInputSchema = z.object({
   answerFields: z.array(AnswerFieldSchema).optional(),
@@ -101,8 +101,8 @@ export function startOfText(text: string, maxLength: number): string {
 }
 
 /**
- * The description a text gives: its start. Of a root — of its first message;
- * of a card of the assistant — of what its turn began with.
+ * The description a text gives: its start. Of a root — of its first message; of a card of the assistant — of what its
+ * turn began with.
  */
 export function descriptionOf(text: string): string {
   return startOfText(text, DESCRIPTION_LENGTH);
@@ -118,17 +118,17 @@ export interface SessionStart {
   readonly forkedThroughSeq?: number;
   /** At a conversation's root, what the user chose for its first message; none when absent. */
   readonly tools?: readonly MessageTool[];
-  /** At a conversation's root a schedule started, its mark (schedules KD-5). */
+  /** At a conversation's root a schedule started, its mark. */
   readonly schedule?: ScheduleMark;
-  /** The parent's tool call that started this child; absent on a root (data-model design-schema.md R3). */
+  /** The parent's tool call that started this child; absent on a root. */
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
   readonly sentAt?: string;
   /** An imported conversation: the time of its first entry in the export file; otherwise now. */
   readonly firstEntryAt?: Date;
   /**
-   * At a conversation's root, the reasoning level of its model; absent — the model's
-   * recommended level (model-catalogue runtime KD-3). A subagent takes its parent's level instead.
+   * At a conversation's root, the reasoning level of its model; absent — the model's recommended level. A subagent
+   * takes its parent's level instead.
    */
   readonly reasoning?: ReasoningLevel;
   /** The files of the first message; none when absent. */
@@ -330,13 +330,12 @@ export class Sessions {
   ) {}
 
   /**
-   * Creates the session and its `task` entry with `seq` 1 unless the session exists (plan Notes 11): every
-   * starter calls it in the transaction that creates the task; `ON CONFLICT DO NOTHING` keeps a repeat
-   * of that transaction safe. The version, the name, the team member and the model come from the start, the
-   * reasoning level from `startLevel`, the parent and the root from the task; `first_run` is set when the owner had
-   * no earlier conversation with the
-   * version's agent. A root session starts with an empty title and its list time. The root's `task` entry is sent
-   * at the start's time; a subagent's has no send time.
+   * Creates the session and its `task` entry with `seq` 1 unless the session exists: every starter calls it in the
+   * transaction that creates the task; `ON CONFLICT DO NOTHING` keeps a repeat of that transaction safe. The version,
+   * the name, the team member and the model come from the start, the reasoning level from `startLevel`, the parent and
+   * the root from the task; `first_run` is set when the owner had no earlier conversation with the version's agent. A
+   * root session starts with an empty title and its list time. The root's `task` entry is sent at the start's time; a
+   * subagent's has no send time.
    */
   async ensureSession(task: SessionTask, start: SessionStart): Promise<void> {
     const { taskId, ownerId } = task;
@@ -362,7 +361,7 @@ export class Sessions {
         projectId: start.projectId ?? null,
         cli: start.cli ?? null,
       },
-      // The tools of a conversation's first message stay on the root's task (plan Notes 9a).
+      // The tools of a conversation's first message stay on the root's task.
       {
         text: start.prompt,
         tools: [...(start.tools ?? [])],
@@ -387,9 +386,9 @@ export class Sessions {
   }
 
   /**
-   * The level a session starts on (model-catalogue runtime KD-3): a subagent's is its parent's stored level; a
-   * root's is the start's level, else the recommended level of its model's verdict, `off` on a refusal (the
-   * step ends on that refusal anyway). The verdict is read in the caller's transaction.
+   * The level a session starts on: a subagent's is its parent's stored level; a root's is the start's level, else the
+   * recommended level of its model's verdict, `off` on a refusal (the step ends on that refusal anyway). The verdict is
+   * read in the caller's transaction.
    */
   private async startLevel(
     task: SessionTask,

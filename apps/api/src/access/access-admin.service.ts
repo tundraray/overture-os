@@ -91,9 +91,8 @@ function ruleInputOf(grant: Grant, quotaUsd: number | null): GrantRuleInput {
 }
 
 /**
- * The admin operations of `access` (C3 api; model-providers design-core.md KD-4..KD-6): the model
- * catalogue, the default models and the model grants. An admin write and its `admin_change` record are one
- * transaction. The gate and the user's reads are `AccessService`.
+ * The admin operations of `access`: the model catalogue, the default models and the model grants. An admin write and
+ * its `admin_change` record are one transaction. The gate and the user's reads are `AccessService`.
  */
 @Injectable()
 export class AccessAdminService {
@@ -224,9 +223,9 @@ export class AccessAdminService {
   }
 
   /**
-   * PUT /api/admin/model-defaults: each value is a catalogue model of its purpose or `null` (* Invariant 3), checked
-   * before the write in the transaction in which `SettingsService` writes the key with its
-   * `admin_change` record. 422 MODEL_DEFAULT_INVALID with the rejected id.
+   * PUT /api/admin/model-defaults: each value is a catalogue model of its purpose or `null`, checked before the write
+   * in the transaction in which `SettingsService` writes the key with its `admin_change` record. 422
+   * MODEL_DEFAULT_INVALID with the rejected id.
    */
   async setModelDefaults(
     actorId: string,
@@ -364,8 +363,8 @@ export class AccessAdminService {
   }
 
   /**
-   * `admin_change` with the before and after samples in the transaction of the write it records (* Contract
-   * Definitions), as identity does: a write without its record is rolled back.
+   * `admin_change` with the before and after samples in the transaction of the write it records, as identity does: a
+   * write without its record is rolled back.
    */
   private audit(
     actorId: string,

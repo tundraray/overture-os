@@ -19,16 +19,16 @@ import {
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 
-/** the texts the table, the new form and the provider page share. */
+/** The texts the table, the new form and the provider page share. */
 type SignInTranslator = ReturnType<typeof useTranslations<'admin.signIn'>>;
 
-/** the provider types of the first version as the panel names them — the same in every language. */
+/** The provider types of the first version as the panel names them — the same in every language. */
 export const PROVIDER_TYPE_LABEL: Readonly<Record<ProviderType, string>> = {
   google: 'Google',
   oidc: 'OIDC',
 };
 
-/** under "Type" of the new form and under the header of a Google provider's page. */
+/** Under "Type" of the new form and under the header of a Google provider's page. */
 export function GoogleWarning() {
   const t = useTranslations('admin.signIn');
   return <FormWarning>{t('googleWarning')}</FormWarning>;
@@ -43,8 +43,8 @@ type ProviderEnabledSwitchProps = {
 };
 
 /**
- * "On" of a provider, in its table row and on its page. A refused enable (`PROVIDER_INCOMPLETE`,
- * `PUBLIC_URL_REQUIRED`) puts the switch back with its MC-27 text under it.
+ * "On" of a provider, in its table row and on its page. A refused enable (`PROVIDER_INCOMPLETE`, `PUBLIC_URL_REQUIRED`)
+ * puts the switch back with the reason under it.
  */
 export function ProviderEnabledSwitch({
   provider,
@@ -79,7 +79,7 @@ const columns = (t: SignInTranslator): readonly DataTableColumn[] => [
   { header: t('enabled') },
 ];
 
-/** the password sign-in is always on; it is not in the response and not a link. */
+/** The password sign-in is always on; it is not in the response and not a link. */
 const passwordRow = (t: SignInTranslator): DataTableRow => ({
   key: 'password',
   name: t('password'),
@@ -92,7 +92,7 @@ const passwordRow = (t: SignInTranslator): DataTableRow => ({
   ],
 });
 
-/** the sign-in methods — the password row, then the providers in creation order as link rows. */
+/** The sign-in methods — the password row, then the providers in creation order as link rows. */
 export function ProvidersTable() {
   const headingId = useId();
   const t = useTranslations('admin.signIn');

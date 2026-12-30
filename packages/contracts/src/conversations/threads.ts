@@ -6,7 +6,7 @@ import { CliExecutorSchema, ToolRefusalReasonSchema } from '../agents/agents';
 
 import { ItemPersonSchema, ItemThreadIdSchema } from './items';
 
-/** Page size of GET /api/threads (user decision 2026-10-28). */
+/** Page size of GET /api/threads. */
 export const THREAD_PAGE_SIZE = 20;
 /** Page size of GET /api/threads?filter=attention. */
 export const ATTENTION_PAGE_SIZE = 50;
@@ -19,10 +19,9 @@ export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 export const ThreadIdSchema = z.string().min(1).max(255);
 
 /**
- * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat").
- * `forkable` — its root is a chat; `forkedFrom` — the source of a fork (`title: null` once deleted or untitled)
- * and the last inherited entry, `threadId: null` and `title: null` when the history came from an export file;
- * `forkCount` — its live forks (create-and-test design-fork.md);
+ * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat"). `forkable` — its root is a
+ * chat; `forkedFrom` — the source of a fork (`title: null` once deleted or untitled) and the last inherited entry,
+ * `threadId: null` and `title: null` when the history came from an export file; `forkCount` — its live forks;
  * `notificationLevel` — the conversation's own level, `null` — the user's default.
  */
 export const ThreadSummarySchema = z.object({
@@ -61,10 +60,9 @@ export type ThreadForksResponse = z.infer<typeof ThreadForksResponseSchema>;
 export const OUTLINE_TEXT_MAX_CHARS = 200;
 
 /**
- * A row of the conversation outline: a user's
- * message — the first entry, a later message, one a schedule or the tracker sent — or an answer of the main agent.
- * `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without text; `files` — the names of the
- * user's attachments in order, empty on an agent row.
+ * A row of the conversation outline: a user's message — the first entry, a later message, one a schedule or the tracker
+ * sent — or an answer of the main agent. `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without
+ * text; `files` — the names of the user's attachments in order, empty on an agent row.
  */
 export const OutlineRowSchema = z.object({
   seq: z.number().int().positive(),
@@ -97,8 +95,8 @@ export const ThreadListQuerySchema = PageQuerySchema.extend({
 export type ThreadListQuery = z.infer<typeof ThreadListQuerySchema>;
 
 /**
- * What a conversation of the list is doing: a question
- * open in its tree, the root or an agent under it working, or the last answer / failure after the seen mark.
+ * What a conversation of the list is doing: a question open in its tree, the root or an agent under it working, or the
+ * last answer / failure after the seen mark.
  */
 export const ConversationStateSchema = z.enum([
   'waiting_for_you',
@@ -149,15 +147,13 @@ export const AttentionCountsSchema = z.object({
 export type AttentionCounts = z.infer<typeof AttentionCountsSchema>;
 
 /**
- * Response of GET /api/threads: `threads` — a page of the dates groups,
- * newest `updatedAt` first, at most THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a
- * cursor `pinned` holds every pinned conversation outside the archive, last pinned first, and `sections` every section
- * of the user in his order; with a cursor both are `null`; `counts` and `assistant` are `null`. The assistant's
- * conversation is in none of them.
- * With `filter=attention`: `threads` — the conversations waiting for the user, with a new
- * answer, then failed, each group newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are
- * `null`, `counts` counts each group over every page, and `assistant` is the state of the assistant's conversation,
- * whichever page its row is on.
+ * Response of GET /api/threads: `threads` — a page of the dates groups, newest `updatedAt` first, at most
+ * THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a cursor `pinned` holds every pinned
+ * conversation outside the archive, last pinned first, and `sections` every section of the user in his order; with a
+ * cursor both are `null`; `counts` and `assistant` are `null`. The assistant's conversation is in none of them. With
+ * `filter=attention`: `threads` — the conversations waiting for the user, with a new answer, then failed, each group
+ * newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are `null`, `counts` counts each group
+ * over every page, and `assistant` is the state of the assistant's conversation, whichever page its row is on.
  */
 export const ThreadListResponseSchema = z
   .object({
@@ -176,8 +172,8 @@ export const ThreadListResponseSchema = z
 export type ThreadListResponse = z.infer<typeof ThreadListResponseSchema>;
 
 /**
- * Response of GET /api/archive: the user's archived conversations,
- * last archived first, at most THREAD_PAGE_SIZE, without a state; `nextCursor` as of GET /api/threads.
+ * Response of GET /api/archive: the user's archived conversations, last archived first, at most THREAD_PAGE_SIZE,
+ * without a state; `nextCursor` as of GET /api/threads.
  */
 export const ArchiveResponseSchema = z.object({
   threads: z.array(ThreadSummarySchema).max(THREAD_PAGE_SIZE),
@@ -250,9 +246,8 @@ export type ConversationSearchResponse = z.infer<
 >;
 
 /**
- * Query of GET /api/prompts (Contract Definitions): `q` — the search words, up to
- * 200 characters, blank after trimming — as without it; `threadId` — only this conversation; `cursor` — the previous
- * page's `nextCursor`.
+ * Query of GET /api/prompts: `q` — the search words, up to 200 characters, blank after trimming — as without it;
+ * `threadId` — only this conversation; `cursor` — the previous page's `nextCursor`.
  */
 export const PromptHistoryQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
@@ -262,9 +257,9 @@ export const PromptHistoryQuerySchema = z.object({
 export type PromptHistoryQuery = z.infer<typeof PromptHistoryQuerySchema>;
 
 /**
- * One sent text («Строка истории»): `marks` — the found words of `q` in `text`, empty without `q`; `threadId` and
- * `seq` — its last message, which a star is put on and taken off by; `threadTitle` — that conversation's title, `''`
- * until one is written; `sentAt` — when that message was sent; `starred` — the text is starred.
+ * One sent text: `marks` — the found words of `q` in `text`, empty without `q`; `threadId` and `seq` — its last
+ * message, which a star is put on and taken off by; `threadTitle` — that conversation's title, `''` until one is
+ * written; `sentAt` — when that message was sent; `starred` — the text is starred.
  */
 export const PromptHistoryRowSchema = z.object({
   text: z.string().min(1),
@@ -299,8 +294,7 @@ export type RenameThreadRequest = z.infer<typeof RenameThreadRequestSchema>;
 
 /**
  * Body of PUT /api/threads/:threadId/seen: the last history entry of the root the web has shown; without it — the
- * root's last entry. The mark never goes down, and a number past the last entry
- * becomes the last entry.
+ * root's last entry. The mark never goes down, and a number past the last entry becomes the last entry.
  */
 export const MarkSeenRequestSchema = z.object({
   throughSeq: z.number().int().min(0).optional(),
@@ -402,8 +396,8 @@ export const ForkRefusalReasonSchema = z.enum([
 export type ForkRefusalReason = z.infer<typeof ForkRefusalReasonSchema>;
 
 /**
- * Error body produced by NestJS HttpException. `errorCode` is set by the API;
- * `reason` is the machine-readable cause where an operation names one.
+ * Error body produced by NestJS HttpException. `errorCode` is set by the API; `reason` is the machine-readable cause
+ * where an operation names one.
  */
 export const ApiErrorSchema = z.object({
   statusCode: z.number().int(),

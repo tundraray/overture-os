@@ -154,21 +154,19 @@ interface StepInput {
 }
 
 /**
- * The trainer's code step of a training round (Flows 1–2): no call of the
- * trainer's model.
+ * The trainer's code step of a training round: no call of the trainer's model.
  *
- * - A step that delivers a `retry` first resets the runs a stop cut off:
- *   they start again in this step.
- * - The base: each task's replay on the base version starts as a child; a deleted past task or a refused start
- *   excludes the task with its reason, and no replay starts when too few tasks are left for a check. Once every
- *   replay has ended, attempt 1 opens if enough tasks are left for a
- *   check and the window's rest covers the base replays' spend, else the round ends `low_coverage` or `budget`.
- * - An open attempt the model closed without a version, or whose proposal reached the reserve, leaves the
- *   attempts and the round ends `nothing_to_improve` or `budget`.
+ * - A step that delivers a `retry` first resets the runs a stop cut off: they start again in this step.
+ * - The base: each task's replay on the base version starts as a child; a deleted past task or a refused start excludes
+ *   the task with its reason, and no replay starts when too few tasks are left for a check. Once every replay has
+ *   ended, attempt 1 opens if enough tasks are left for a check and the window's rest covers the base replays' spend,
+ *   else the round ends `low_coverage` or `budget`.
+ * - An open attempt the model closed without a version, or whose proposal reached the reserve, leaves the attempts and
+ *   the round ends `nothing_to_improve` or `budget`.
  * - An attempt with a version: its replays start at the positions of the base replays; a judge starts on each pair
  *   whose replays both ended — blind, on one answer when the other gave no result, none when neither did; a finished
- *   judge's assessments are written. When the last pair is decided the outcome is written once, with the threshold
- *   and drop read then, and the next attempt opens or the round ends.
+ *   judge's assessments are written. When the last pair is decided the outcome is written once, with the threshold and
+ *   drop read then, and the next attempt opens or the round ends.
  * - The round's end, its summary task and its `notice` are written in one commit, and the trainer completes.
  *
  * Only this step writes the round's lists and steps of one task never overlap, so a step repeated after a lost commit

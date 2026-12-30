@@ -11,7 +11,7 @@ import type {
 import type { PushApi } from '@/features/shell/notifications/push-api';
 import type { logger as appLogger } from '@/lib/logger';
 
-/** design-web.md, Contract Definitions: name, value, path and a year's life of the offer cookie. */
+/** Name, value, path and a year's life of the offer cookie. */
 const OFFER_COOKIE = 'aos_notify_offer';
 const OFFER_COOKIE_VALUE = 'dismissed';
 const OFFER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -40,7 +40,7 @@ function base64Url(buffer: ArrayBuffer): string {
     .replace(/=+$/, '');
 }
 
-/** A connection step that failed; the log names the step, never an endpoint or a key (DD Invariant 4). */
+/** A connection step that failed; the log names the step, never an endpoint or a key. */
 class ConnectStepError extends Error {
   constructor(
     readonly step: string,
@@ -78,9 +78,8 @@ function readOfferDismissed(): boolean {
 }
 
 /**
- * Browser permission, the offer and the device's connection to push, read by the offer, the "Notifications" section
- * and a conversation's submenu. The
- * permission is read at creation, after the browser's answer and on `refresh`.
+ * Browser permission, the offer and the device's connection to push, read by the offer, the "Notifications" section and
+ * a conversation's submenu. The permission is read at creation, after the browser's answer and on `refresh`.
  */
 export function createNotificationsStore({
   logger,
@@ -180,7 +179,7 @@ export function createNotificationsStore({
     }
     logger.info('push: test sent', { outcome });
     if (outcome !== 'gone') return outcome;
-    // Other tabs of this browser see the disconnection on return through the subscription check (DD DC-6).
+    // Other tabs of this browser see the disconnection on return through the subscription check.
     state.setState({ device: 'failed' });
     try {
       await held.unsubscribe();

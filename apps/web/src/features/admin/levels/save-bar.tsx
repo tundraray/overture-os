@@ -22,7 +22,7 @@ import type { DraftStatus } from './use-level-draft';
 /** The number of changes is announced this long after the last change, not on every press. */
 const ANNOUNCE_DELAY_MS = 1000;
 
-/** Ctrl+S / Cmd+S saves while the focus is inside the editor (access-level-editor, Accessibility). */
+/** Ctrl+S / Cmd+S saves while the focus is inside the editor. */
 export function saveOnShortcut(
   event: KeyboardEvent,
   save: () => Promise<void>,
@@ -54,8 +54,8 @@ type SaveBarProps = {
 };
 
 /**
- * Part 11 of access-level-editor: the bottom panel of the page container; it keeps its height. On the
- * left the state, on the right "Discard" and "Save"; a refused save shows MC-37 above it.
+ * The bottom panel of the page container; it keeps its height. On the left the state, on the right "Discard" and
+ * "Save"; a refused save shows its error above it.
  */
 export function SaveBar({
   unit,
@@ -73,7 +73,7 @@ export function SaveBar({
   const idle = changedCount === 0 || saving;
 
   return (
-    // D-20: the bar is the bottom panel of the panel's page container, under its scroller.
+    // The bar is the bottom panel of the panel's page container, under its scroller.
     <PageFooter>
       <div className="flex flex-col gap-2">
         {status === 'failed' && error !== null && (

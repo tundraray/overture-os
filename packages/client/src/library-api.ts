@@ -42,9 +42,8 @@ import {
 import { apiRequest } from './api-request';
 
 /**
- * The user's library client: one function per route of
- * design-library.md, each one `apiRequest` parsed by the contract schema. The user is never sent:
- * the server takes them from the session.
+ * The user's library client: one function per library route, each one `apiRequest` parsed by the contract schema. The
+ * user is never sent: the server takes them from the session.
  */
 
 const recordRoute = (id: string): string =>
@@ -69,8 +68,8 @@ export const libraryApi = {
       schema: RecordDetailSchema,
     }),
   /**
-   * `body.version` is the version the edit started from (Invariant 2). On a plugin it is a release: the server builds
-   * the records from the plugin's own and takes the name, description and the servers the lead added.
+   * `body.version` is the version the edit started from. On a plugin it is a release: the server builds the records
+   * from the plugin's own and takes the name, description and the servers the lead added.
    */
   save: (id: string, body: UpdateLibraryBody): Promise<RecordDetail> =>
     apiRequest({
@@ -110,7 +109,7 @@ export const libraryApi = {
       body: { enabled } satisfies PluginEnabled,
       schema: PluginEnabledSchema,
     }),
-  /** `language` is the page's: the copy mark and an unrenamed built-in name are written in it (i18n Flow 4). */
+  /** `language` is the page's: the copy mark and an unrenamed built-in name are written in it. */
   copy: (id: string, language: Language): Promise<CopyResult> =>
     apiRequest({
       path: `${recordRoute(id)}/copy`,
@@ -258,8 +257,8 @@ export const systemLibraryApi = {
 };
 
 /**
- * `user` — the owner in the library; `system` — the administrator on a company record in the panel:
- * the whole registry with "All systems", the whole model catalogue, no owner's phrases (record-editor.md).
+ * `user` — the owner in the library; `system` — the administrator on a company record in the panel: the whole registry
+ * with "All systems", the whole model catalogue, no owner's phrases.
  */
 export type EditorMode = 'user' | 'system';
 

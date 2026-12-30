@@ -265,9 +265,9 @@ async function startDeepAgentRun(
   return { rootId, deepAgentId: await startedChild(harness, rootId) };
 }
 
-describe('custom-agents / runtime - agents package (real runtime + Postgres, scripted model, library double)', () => {
+describe('library agents at run time: agents package (real runtime + Postgres, scripted model, library double)', () => {
   it(
-    'INT-1 A: a started agent keeps the version it started on across an edit of its record and of the chat and a server restart, while the next start, a new conversation and a restart from scratch take the new version',
+    'a started agent keeps the version it started on across an edit of its record and of the chat and a server restart, while the next start, a new conversation and a restart from scratch take the new version',
     async () => {
       // Given: Anna's agent R in version 1 (no tools, the default model), shared with Boris and offered in the chat;
       // Boris's root on chat version 1 starts R; the child's first model call will be held
@@ -480,7 +480,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   );
 
   it(
-    'INT-1 B: a subagent and a fork restart on their own snapshot without asking the library, and a restart refused for a deleted record or a withdrawn model names its reason and creates no agent',
+    'a subagent and a fork restart on their own snapshot without asking the library, and a restart refused for a deleted record or a withdrawn model names its reason and creates no agent',
     async () => {
       // Given: a deep agent record with the subagent `planner`; an agent record
       // `forker` that forks itself; a `leaf` record. The root starts the deep agent, the forker and the leaf;
@@ -723,7 +723,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   );
 
   it(
-    'INT-2 A: a deep agent runs on one copy of its whole team whatever the author edits, ends with its own answer, and the next run takes the new version',
+    'a deep agent runs on one copy of its whole team whatever the author edits, ends with its own answer, and the next run takes the new version',
     async () => {
       // Given: Anna's deep agent version 1, open to Boris and offered in his chat
       const boris = await newUser();

@@ -149,11 +149,10 @@ function loggedTaskArgs({
 }
 
 /**
- * `task` as the registry holds it: its schema, description and log rule; a deep
- * agent sees it by its declaration — its subagents, and the fields its flags allow. Its
- * calls never run one by one — the tool step hands all `task` calls of an answer to `DeepAgent`, which checks
- * them together (`checkDelegations`) and starts their subagents as awaited children (`openDelegations`) — so
- * `execute` is never reached.
+ * `task` as the registry holds it: its schema, description and log rule; a deep agent sees it by its declaration — its
+ * subagents, and the fields its flags allow. Its calls never run one by one — the tool step hands all `task` calls of
+ * an answer to `DeepAgent`, which checks them together (`checkDelegations`) and starts their subagents as awaited
+ * children (`openDelegations`) — so `execute` is never reached.
  */
 export function createTaskTool(): InCommitAgentTool<TaskArgs> {
   return {
@@ -194,8 +193,8 @@ async function briefOf(
 }
 
 /**
- * The one `task` entry of a subagent (C3): the brief of the deep agent's start, then the description or the
- * instruction with the item. `startChild` adds the rule of the answer when fields are named.
+ * The one `task` entry of a subagent: the brief of the deep agent's start, then the description or the instruction with
+ * the item. `startChild` adds the rule of the answer when fields are named.
  */
 function assignmentOf(brief: DeepAgentBrief | null, body: string): string {
   const briefLines =

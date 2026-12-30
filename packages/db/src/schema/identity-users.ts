@@ -20,7 +20,7 @@ import { createdAt, externalText, isOneOf } from './helpers';
 export const identityUsers = app.table(
   'identity_users',
   {
-    /** Issued by the server, never taken from a provider (Invariant 3). */
+    /** Issued by the server, never taken from a provider. */
     id: uuid('id').primaryKey().defaultRandom(),
     email: externalText('email').notNull(),
     /** Empty string when there is no name. */
@@ -33,7 +33,7 @@ export const identityUsers = app.table(
     /** Personal admin right, besides admin roles. */
     isAdmin: boolean('is_admin').notNull().default(false),
     lastSignInAt: timestamp('last_sign_in_at', { withTimezone: true }),
-    /** The chosen interface language; null while the user has not chosen one (i18n KD-4). */
+    /** The chosen interface language; null while the user has not chosen one. */
     language: text('language'),
     /** The user's own colour theme; null — as in the organisation. */
     theme: text('theme'),
@@ -45,9 +45,9 @@ export const identityUsers = app.table(
     instructions: externalText('instructions').notNull().default(''),
     /** The browser's IANA time zone; null until the web reports it. Checked on write. */
     timeZone: text('time_zone'),
-    /** Id of the newest "What's new" entry the user has seen; null until the window was opened (news-and-tour KD-1). */
+    /** Id of the newest "What's new" entry the user has seen; null until the window was opened. */
     newsSeenId: text('news_seen_id'),
-    /** When the user finished or skipped the first-run tour; null — not yet (news-and-tour KD-1). */
+    /** When the user finished or skipped the first-run tour; null — not yet. */
     tourDoneAt: timestamp('tour_done_at', { withTimezone: true }),
     /**
      * Id of the user's permanent assistant conversation. No foreign key: the id is issued before its row, the

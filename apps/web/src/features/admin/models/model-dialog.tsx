@@ -91,7 +91,7 @@ function updateBodyOf(
   };
 }
 
-/** MP-06, adding: provider, purpose, the name at the provider with the id it makes. */
+/** Adding a model: provider, purpose, the name at the provider with the id it makes. */
 function NewModelHead({
   form,
   providers,
@@ -146,7 +146,7 @@ function NewModelHead({
         {...form.field('provider')}
         label={t('dialog.provider')}
         value={values.provider}
-        // The MC-7 error text doubles as the prompt of the empty field.
+        // The error text doubles as the prompt of the empty field.
         emptyText={fieldErrorText(tErrors, 'modelProviderRequired')}
         options={providerOptions}
         onChange={chooseProvider}
@@ -258,8 +258,8 @@ const DEFAULT_OF: Readonly<Record<ModelPurpose, keyof ModelDefaults>> = {
 };
 
 /**
- * The notice after models were added: "Make default" when a purpose of them has no default model yet,
- * the chat first; the MP-01 form holds the value, so the action only takes the admin to its field.
+ * The notice after models were added: "Make default" when a purpose of them has no default model yet, the chat first;
+ * the default models form holds the value, so the action only takes the admin to its field.
  */
 export function notifyAdded(
   t: ModelsTranslator,
@@ -288,9 +288,9 @@ export function notifyAdded(
 }
 
 /**
- * "Add model" and "Edit" — one dialog form. A taken id is the error of the field
- * "Model name at the provider"; a provider gone meanwhile or one that serves no embeddings is the form's error
- * (`describeAdminError`); a model removed meanwhile (`MODEL_NOT_FOUND`) re-reads the section.
+ * "Add model" and "Edit" — one dialog form. A taken id is the error of the field "Model name at the provider"; a
+ * provider gone meanwhile or one that serves no embeddings is the form's error (`describeAdminError`); a model removed
+ * meanwhile (`MODEL_NOT_FOUND`) re-reads the section.
  */
 export function ModelDialog({
   open,

@@ -12,7 +12,7 @@ export type ThreadListEntry = {
   remoteId: string | undefined;
   title: string | undefined;
   activityAt: number;
-  /** The row's menu offers "Fork chat" (create-and-test FK-01). */
+  /** The row's menu offers "Fork chat". */
   forkable: boolean;
   /**
    * Where the history came from: a fork shows the branch icon, a conversation imported from an export file the
@@ -39,9 +39,9 @@ export type MarkItems = { read: boolean; unread: boolean };
 export type Mark = keyof MarkItems;
 
 /**
- * A conversation on screen offers neither: the user sees its answers as they come; nor does one where the main
- * agent has not answered yet. "Read" takes off a "new answer"
- * or "failed" mark; "unread" brings one back on a conversation without a mark.
+ * A conversation on screen offers neither: the user sees its answers as they come; nor does one where the main agent
+ * has not answered yet. "Read" takes off a "new answer" or "failed" mark; "unread" brings one back on a conversation
+ * without a mark.
  */
 export function markItemsOf({
   state,

@@ -20,7 +20,7 @@ function serveShell(): void {
   );
 }
 
-describe('NavRail — HD-02 sidebar toggle', () => {
+describe('NavRail — sidebar toggle', () => {
   it('«Sidebar» collapses the card to the rail alone and reports it in aria-expanded', async () => {
     serveShell();
     const user = userEvent.setup();

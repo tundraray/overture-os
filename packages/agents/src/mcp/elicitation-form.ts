@@ -88,7 +88,7 @@ function atLeastOne(count: number | undefined): number | undefined {
   return count !== undefined && count >= 1 ? count : undefined;
 }
 
-/** One property as a field of the form by AC-04.1, or why it is not one. */
+/** One property as a field of the form, or why it is not one. */
 function fieldOf(
   id: string,
   property: PrimitiveSchemaDefinition,

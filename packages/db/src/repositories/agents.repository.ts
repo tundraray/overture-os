@@ -324,12 +324,11 @@ function panelQueryCondition(query: AgentPanelQuery): SQL | undefined {
 }
 
 /**
- * Drizzle queries of `agents` and `agent_versions`: the only place that reads and writes them; their holders
- * are read and written by `SharesRepository`. Agents are read under the visibility procedure by {@link findVisible},
- * and under the panel condition
- * by {@link findInPanel}, which never finds a personal agent; each with a version. A deleted
- * agent answers as a missing one in both, except a record of a plugin its release still names. The admin right takes
- * no part in either. Authors and holders come by id: their names live in `identity`.
+ * Drizzle queries of `agents` and `agent_versions`: the only place that reads and writes them; their holders are read
+ * and written by `SharesRepository`. Agents are read under the visibility procedure by {@link findVisible}, and under
+ * the panel condition by {@link findInPanel}, which never finds a personal agent; each with a version. A deleted agent
+ * answers as a missing one in both, except a record of a plugin its release still names. The admin right takes no part
+ * in either. Authors and holders come by id: their names live in `identity`.
  */
 export class AgentsRepository {
   constructor(private readonly db: Db) {}
@@ -401,8 +400,8 @@ export class AgentsRepository {
   }
 
   /**
-   * The default agent with this key and its active version, without a visibility check (data-model
-   * design-agents.md, port `RecordLibrary`): it exists always and is never deleted.
+   * The default agent with this key and its active version, without a visibility check (port `RecordLibrary`): it
+   * exists always and is never deleted.
    */
   async findBuiltin(builtinKey: string): Promise<AgentRecordRow | undefined> {
     const [row] = await this.where(eq(agents.builtinKey, builtinKey));
@@ -601,10 +600,9 @@ export class AgentsRepository {
   }
 
   /**
-   * Adds a version with the agent's next number; the agent row and its pointer stay. `number_taken` —
-   * a concurrent write took the number; it comes from the database and aborts the transaction it ran in. The
-   * author is a user or a training; a skill version a training
-   * writes has no hypothesis.
+   * Adds a version with the agent's next number; the agent row and its pointer stay. `number_taken` — a concurrent
+   * write took the number; it comes from the database and aborts the transaction it ran in. The author is a user or a
+   * training; a skill version a training writes has no hypothesis.
    */
   async createVersion(
     version: {

@@ -25,9 +25,8 @@ const ChildEndSchema = AgentStatusSchema.extract([
 ]);
 
 /**
- * One reasoning part of a model answer as stored: its text, the
- * provider metadata it goes back with (Anthropic's signature) or `null`, and the catalogue id of the model that
- * wrote it — the part goes back only to that model.
+ * One reasoning part of a model answer as stored: its text, the provider metadata it goes back with (Anthropic's
+ * signature) or `null`, and the catalogue id of the model that wrote it — the part goes back only to that model.
  */
 const ReasoningPartSchema = z.object({
   text: z.string(),
@@ -166,16 +165,14 @@ export function attachedFiles(message: {
 }
 
 /**
- * The content of a history entry by its kind: the `content`
- * of an `messages` row. A tool call is an item of its `model_answer`; what happened to it are the
- * later call records with its `callId` (`CALL_RECORD_KINDS`), and its state is which of them exist
- * (`foldCalls`). Nothing is updated in place.
+ * The content of a history entry by its kind: the `content` of an `messages` row. A tool call is an item of its
+ * `model_answer`; what happened to it are the later call records with its `callId` (`CALL_RECORD_KINDS`), and its state
+ * is which of them exist (`foldCalls`). Nothing is updated in place.
  */
 export const HistoryContentSchemas = {
   /**
-   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the
-   * mark of the schedule that started it (schedules KD-5) and when it was sent: the start operation's time; a
-   * subagent's `sentAt` is `null`.
+   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the mark
+   * of the schedule that started it and when it was sent: the start operation's time; a subagent's `sentAt` is `null`.
    */
   task: z.object({
     ...sentMessageFields,
@@ -188,9 +185,8 @@ export const HistoryContentSchemas = {
     installationId: z.uuid().nullable().optional(),
   }),
   /**
-   * A message of the user, with what he chose for it and the mark
-   * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
-   * when the agent took it.
+   * A message of the user, with what he chose for it and the mark of the schedule that sent it; `null` for one typed by
+   * hand. `sentAt` — when its queue row was inserted, not when the agent took it.
    */
   user_message: z.object({
     ...sentMessageFields,
@@ -242,8 +238,8 @@ export const HistoryContentSchemas = {
   /** A call of a plugin's action by the CLI of the conversation. */
   action_call: z.object({ call: ActionCallSchema }),
   /**
-   * The call was put before the user: written in the commit that asks the question
-   * and ends the step; `questionId` — the question's task.
+   * The call was put before the user: written in the commit that asks the question and ends the step; `questionId` —
+   * the question's task.
    */
   tool_confirmation: z.object({
     callId: z.string(),
@@ -352,7 +348,7 @@ export type HistoryContent<K extends HistoryEntryKind> = z.infer<
   (typeof HistoryContentSchemas)[K]
 >;
 
-/** One entry of an agent's history: append-only, `seq` grows within the session (Invariant 5). */
+/** One entry of an agent's history: append-only, `seq` grows within the session. */
 export type HistoryEntry = {
   readonly [K in HistoryEntryKind]: {
     readonly seq: number;

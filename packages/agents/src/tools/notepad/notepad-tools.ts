@@ -140,9 +140,8 @@ const LIST_DESCRIPTION =
 const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this user, most recently changed first; read one with notepad_read.`;
 
 /**
- * The notepad the caller works in: the whole tree for a
- * conversation's root, the deep agent's run for itself and for the subagent it started. Only from the caller, never
- * from the arguments.
+ * The notepad the caller works in: the whole tree for a conversation's root, the deep agent's run for itself and for
+ * the subagent it started. Only from the caller, never from the arguments.
  */
 function scopeOf(caller: ToolCaller): NotepadScope {
   if (caller.root) return { rootId: caller.rootId };
@@ -222,10 +221,9 @@ function proposed(
 }
 
 /**
- * The six notepad tools. Each runs
- * in the step's commit, so a document changes with the call's `tool_result` or not at all. The notepad comes from
- * the caller; a document number of the arguments is looked up only in that notepad or under the KD-6 rule of past
- * documents. A write lands only when the document is unchanged since the tool read it.
+ * The six notepad tools. Each runs in the step's commit, so a document changes with the call's `tool_result` or not at
+ * all. The notepad comes from the caller; a document number of the arguments is looked up only in that notepad or under
+ * the rule of past documents. A write lands only when the document is unchanged since the tool read it.
  */
 export function createNotepadTools(deps: {
   readonly documentRows: DocumentsRepository;

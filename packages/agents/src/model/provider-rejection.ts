@@ -1,9 +1,8 @@
 import type { ProviderAdapter } from './providers/adapters';
 
 /**
- * The named reason of a provider rejection (* runtime-fixes design-steps.md KD-4 for `context_overflow`).
- * `provider_error` is any other status: the chat
- * reports it as `model_error`, the embeddings as it is.
+ * The named reason of a provider rejection. `provider_error` is any other status: the chat reports it as
+ * `model_error`, the embeddings as it is.
  */
 export type ProviderRejectionReason =
   | 'provider_key_rejected'

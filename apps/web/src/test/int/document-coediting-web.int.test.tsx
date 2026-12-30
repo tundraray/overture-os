@@ -224,7 +224,7 @@ async function typeText(
   await user.paste(text);
 }
 
-describe('document-coediting / web - integration (jsdom + MSW)', () => {
+describe('document co-editing: web integration (jsdom + MSW)', () => {
   // Catches: a draft lost when its tab is left or the panel is hidden; a
   //   closing path (×, Delete) that closes without the question; a question that names the
   //   other document, or «Leave» that closes the wrong tab or drops the other draft; «Stay» that closes anyway; the
@@ -477,7 +477,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(conversation.writes).toHaveLength(1);
   });
 
-  it('the card marks a waiting proposal live; after a save «Accept» asks first; a proposal gone shows MC-6', async () => {
+  it('the card marks a waiting proposal live; after a save «Accept» asks first; a proposal gone shows the notice', async () => {
     const conversation = serveConversation([
       document({
         id: 7,

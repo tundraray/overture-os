@@ -86,7 +86,7 @@ export function sourcesOfTurn(entries: readonly HistoryEntry[]): number {
 export interface EndOfTurnInput {
   /** Children of the agent that have not finished. */
   readonly unfinishedChildren: number;
-  /** `child_finished` messages pending in the inbox and not among the messages of this step (Notes 6). */
+  /** `child_finished` messages pending in the inbox and not among the messages of this step. */
   readonly pendingChildNotices: number;
   /** The subagent whose answer ends the run (`finalAnswer` of the agent); `null` — the agent's own answer does. */
   readonly finalSubagent: string | null;
@@ -127,14 +127,11 @@ export type EndOfTurn =
   | { readonly kind: 'empty_answer' };
 
 /**
- * The outcome of an answer without tool calls (end of turn, DC-3, DC-4, Invariant 4;
- * design-runtime.md KD-5), for every agent but the chat, which has its own rule (`ChatAgent`): an agent with
- * unfinished children or an undelivered
- * child notice waits; with a final subagent, only the `completed` answer of its last
- * single `task` ends the deep agent and becomes its report; otherwise the
- * answer text is the report — unless the answer was cut off before its end, or misses or adds a field of the answer
- * the `task` call named: then a notice asks for it again. A blank text is no answer to remind of anything: the
- * turn fails.
+ * The outcome of an answer without tool calls (end of turn), for every agent but the chat, which has its own rule
+ * (`ChatAgent`): an agent with unfinished children or an undelivered child notice waits; with a final subagent, only
+ * the `completed` answer of its last single `task` ends the deep agent and becomes its report; otherwise the answer
+ * text is the report — unless the answer was cut off before its end, or misses or adds a field of the answer the `task`
+ * call named: then a notice asks for it again. A blank text is no answer to remind of anything: the turn fails.
  */
 export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
   if (input.unfinishedChildren > 0 || input.pendingChildNotices > 0)

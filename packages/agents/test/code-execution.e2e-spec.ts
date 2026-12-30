@@ -210,7 +210,7 @@ function historyOfRun(run: ScenarioRun, resultLine: string): string[] {
   ];
 }
 
-describe('E2E-1: a server restart in the middle of a run (killed process, second instance)', () => {
+describe('a server restart in the middle of a run (killed process, second instance)', () => {
   // User Journey: the user's agent is running a script that calls tools; the server dies mid-run and is started again
   // a run of either class interrupted by a restart does not repeat by itself, and the agent gets the cause and the
   // warning that some calls may have been carried out.
@@ -223,7 +223,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
   // @dependency: full-system (two OS processes, Postgres, runtime, agents, code-runner executor, MCP fixture)
   // @complexity: high
   it(
-    'E2E-1 row A: AC-10.2 a read run killed mid-call ends "interrupted" by the restart and is not executed again',
+    'a read run killed mid-call ends "interrupted" by the restart and is not executed again',
     async () => {
       // Given: the fixture holds the first get_trace of the script; the first API process runs the read run
       const scene = await openScene((latch) => [
@@ -266,7 +266,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
   );
 
   it(
-    'E2E-1 row B: AC-10.2 a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
+    'a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
     async () => {
       // Given: the fixture holds the first note of the script; the user approves the write run
       const scene = await openScene((latch) => [

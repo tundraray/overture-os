@@ -75,7 +75,7 @@ type LibrarySectionProps = {
 };
 
 /**
- * the panel's "Library", tabs "System" and "Plugins" over one read. Each tab is an
+ * The panel's "Library", tabs "System" and "Plugins" over one read. Each tab is an
  * address, so a reload and "Back" return it; a system record opens its page in the panel, a plugin its page
  * in the library; "New record" on "System" opens a new system agent or skill. Mounted by
  * `AdminScreen` only, under `AdminGate`.
@@ -114,7 +114,7 @@ function LibraryRecord({ id }: { id: string }) {
   // A plugin and an app have pages of their own in the library, never in the panel.
   if (record.data.kind === 'plugin' || record.data.kind === 'app')
     return <ThreadNotice variant="record-not-found" section="library" />;
-  // A system record: AL-02, the administrator edits it.
+  // A system record: the administrator edits it.
   return <SystemRecordPage record={record.data} created={created} />;
 }
 

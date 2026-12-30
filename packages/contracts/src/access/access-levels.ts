@@ -74,10 +74,9 @@ function covers(
 }
 
 /**
- * The coverage rule («How the tool check works», checks 2–5): a switched-off tool is
- * refused for everyone, the super-administrator included; then the super-administrator has every tool; then a
- * personal deny — `denied` or a deny mark — beats every role; then the tool is available when a role's level
- * or the personal level covers it.
+ * The coverage rule: a switched-off tool is refused for everyone, the super-administrator included; then the
+ * super-administrator has every tool; then a personal deny — `denied` or a deny mark — beats every role; then the tool
+ * is available when a role's level or the personal level covers it.
  */
 export function toolCoverage(input: CoverageInput): ToolCoverage {
   const { tool, personal } = input;
@@ -123,7 +122,7 @@ export const LevelsInvalidReasonSchema = z.enum([
 ]);
 export type LevelsInvalidReason = z.infer<typeof LevelsInvalidReasonSchema>;
 
-/** A tool of a server as a level tab shows it: `readOnly` is the effective class (access-levels «LevelTool»). */
+/** A tool of a server as a level tab shows it: `readOnly` is the effective class. */
 export const LevelToolSchema = McpToolViewSchema.pick({
   name: true,
   title: true,
@@ -195,7 +194,7 @@ export type UserServerLevel = z.infer<typeof UserServerLevelSchema>;
 
 /** Response of GET and PUT /api/admin/users/:id/levels. */
 export const UserLevelsSchema = z.object({
-  /** In "Super administrator": his personal levels are kept but do not act (uxrd EA-01). */
+  /** In "Super administrator": his personal levels are kept but do not act. */
   superAdmin: z.boolean(),
   servers: z.array(UserServerLevelSchema),
 });

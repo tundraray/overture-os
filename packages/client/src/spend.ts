@@ -5,7 +5,7 @@ import type { SpendResponse } from '@overture-os/contracts';
 import { describeApiError } from './api-request';
 import type { ThreadsApiClient } from './threads-api-client';
 
-/** SP-01 as the user block reads it; the block words it. */
+/** The month's spend as the user block reads it; the block words it. */
 export type SpendState =
   | { kind: 'loading' }
   | { kind: 'ready'; spend: SpendResponse }

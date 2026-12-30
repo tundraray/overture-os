@@ -25,13 +25,13 @@ async function saveTimeZone(timeZone: string): Promise<void> {
   await apiRequest({ path: '/api/auth/me/time-zone', method: 'PUT', body });
 }
 
-/** 204; the newest "What's new" entry the user has seen (news-and-tour KD-1). */
+/** 204; the newest "What's new" entry the user has seen. */
 async function saveNewsSeen(newsSeenId: string): Promise<void> {
   const body: NewsSeenBody = { newsSeenId };
   await apiRequest({ path: '/api/auth/me/news-seen', method: 'PUT', body });
 }
 
-/** 204; the user finished or skipped the first-run tour (news-and-tour KD-1). */
+/** 204; the user finished or skipped the first-run tour. */
 async function saveTourDone(): Promise<void> {
   await apiRequest({ path: '/api/auth/me/tour-done', method: 'PUT' });
 }

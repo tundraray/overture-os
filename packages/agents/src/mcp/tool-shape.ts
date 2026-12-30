@@ -93,7 +93,7 @@ function compoundOf(schema: unknown): 'union' | 'intersection' | null {
   return several('type') ? 'union' : null;
 }
 
-/** Writes the shape text of a stored schema by the rules of design-core.md. */
+/** Writes the shape text of a stored schema. */
 class ShapeText {
   constructor(
     private readonly writer: ShapeWriter,
@@ -236,8 +236,7 @@ function definitionsOf(root: Schema): Definitions {
 
 /**
  * The shape block of a declared `outputSchema`: the header, the TypeScript-style text and, when the text reached the
- * limit, the mark. The text stops
- * being read at the limit and is cut at the end of the last whole field.
+ * limit, the mark. The text stops being read at the limit and is cut at the end of the last whole field.
  */
 export function shapeBlockOf(
   outputSchema: Readonly<Record<string, unknown>>,

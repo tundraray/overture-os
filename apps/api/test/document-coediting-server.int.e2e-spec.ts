@@ -196,7 +196,7 @@ function documentSignals(events: readonly SseEvent[], threadId: string) {
   }).length;
 }
 
-describe('document-coediting / server - integration (real AppModule + real Postgres, scripted model)', () => {
+describe('document co-editing: server integration (real AppModule + real Postgres, scripted model)', () => {
   let admin: Session;
   let roleId: string | undefined;
   /** Every user the file made: deleted in `afterAll`, their conversations and documents by cascade. */
@@ -564,7 +564,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   );
 
   it(
-    '. DC-9: the chat agent and the user edit one document through versions and one proposal; foreign readers get the saved text',
+    'the chat agent and the user edit one document through versions and one proposal; foreign readers get the saved text',
     async () => {
       const session = await user();
       const api = chatApi(harness.app, session);
@@ -820,7 +820,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         ).errorCode,
       ).toBe('DOCUMENT_NOT_FOUND');
 
-      // One signal per committed operation: two saves, the accept, the revert and the reject (Invariant 5)
+      // One signal per committed operation: two saves, the accept, the revert and the reject
       await stream.until(
         (events) => documentSignals(events, threadId) >= 5,
         'five documents signals',

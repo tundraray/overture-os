@@ -9,10 +9,7 @@ import {
   ProviderRefusalReasonSchema,
 } from './model-providers';
 
-/**
- * Model catalogue, model defaults, grants and "My access" (design-access.md and design-core.md of
- * model-providers, Contract Definitions).
- */
+/** Model catalogue, model defaults, grants and "My access". */
 
 export const MODEL_NAME_MAX_LENGTH = 80;
 export const MODEL_DESCRIPTION_MAX_LENGTH = 500;
@@ -193,9 +190,9 @@ export function ascendingLevels(
 }
 
 /**
- * The level a call goes on (model-catalogue runtime KD-1): `off` (no reasoning setting) for a model
- * without levels; the requested level when the model has it; else the nearest model level below it,
- * or the model's lowest level when none is below. `off` is below every level.
+ * The level a call goes on: `off` (no reasoning setting) for a model without levels; the requested level when the model
+ * has it; else the nearest model level below it, or the model's lowest level when none is below. `off` is below every
+ * level.
  */
 export function sentReasoningLevel(
   requested: ReasoningLevel,
@@ -211,8 +208,8 @@ export function sentReasoningLevel(
 }
 
 /**
- * The level a new conversation starts on (model-catalogue runtime KD-3): `medium` when the model has
- * it, else its lowest level; `off` for a model without levels.
+ * The level a new conversation starts on: `medium` when the model has it, else its lowest level; `off` for a model
+ * without levels.
  */
 export function recommendedReasoningLevel(
   levels: readonly ModelReasoningLevel[],
@@ -258,10 +255,7 @@ const MainMarkSchema = z.boolean();
 /** The model may be called; a disabled model is refused by the access verdict. */
 const EnabledMarkSchema = z.boolean();
 
-/**
- * The model sees images: image bytes go into its calls; `false` by
- * default. An embedding model has no such field.
- */
+/** The model sees images: image bytes go into its calls; `false` by default. An embedding model has no such field. */
 const VisionMarkSchema = z.boolean();
 
 const embeddingModelFields = {
@@ -601,7 +595,7 @@ export type ModelChoice = z.infer<typeof ModelChoiceSchema>;
 
 /**
  * Why a model choice is refused (`reason` of 409 MODEL_REFUSED): the `AccessGate` verdict on the model, the
- * `unavailableReason` (`model_disabled` among them), or a level the model does not have (model-catalogue runtime KD-7).
+ * `unavailableReason` (`model_disabled` among them), or a level the model does not have.
  */
 export const ModelRefusedReasonSchema = z.enum([
   ...AgentFailureReasonSchema.extract([

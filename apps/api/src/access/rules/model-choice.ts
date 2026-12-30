@@ -15,9 +15,8 @@ export interface ModelChoiceInput {
 }
 
 /**
- * Why the user may not choose the model and level for a conversation: the
- * verdict's reason, then the provider's, then a level the model does not have — one outside its levels, or `off`
- * on a model with levels (model-catalogue runtime KD-7); `null` — the choice stands.
+ * Why the user may not choose the model and level for a conversation: the verdict's reason, then the provider's, then a
+ * level the model does not have — one outside its levels, or `off` on a model with levels; `null` — the choice stands.
  */
 export function modelChoiceRefusal(
   input: ModelChoiceInput,

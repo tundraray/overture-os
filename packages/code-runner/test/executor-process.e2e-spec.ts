@@ -33,7 +33,7 @@ const BROKEN_ENTRY = path.join(CHILD_ROOT, 'broken-entry.ts');
 /** All a test entry may read: its own directory and the executor-side modules it imports. */
 const READ_PATHS = [CHILD_ROOT, path.join(PACKAGE_ROOT, 'src', 'executor')];
 
-/** a run ends no later than this after its time limit, whatever the executor does. */
+/** A run ends no later than this after its time limit, whatever the executor does. */
 const END_AFTER_LIMIT_MS = 5000;
 
 /** Variables of the API process that must never reach the executor: the provider key, the database, the MCP servers' env, and a sentinel. */
@@ -98,7 +98,7 @@ function closed(server: net.Server): Promise<void> {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
-describe('E2E-2: the executor process is a second barrier and cannot take the API down', () => {
+describe('the executor process is a second barrier and cannot take the API down', () => {
   describe('group A: hostile Node code in the executor process', () => {
     const PROBE_LIMITS: RunLimits = {
       timeoutMs: 10_000,
@@ -223,7 +223,7 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       ['write_file_outside', 'ERR_ACCESS_DENIED'],
       ['write_file_own_dir', 'ERR_ACCESS_DENIED'],
     ])(
-      'E2E-2 group A: NFR-06 the Node-level attempt %s is refused (%s) in the production-flag executor process',
+      'the Node-level attempt %s is refused (%s) in the production-flag executor process',
       async (attempt, code) => {
         expect(await probe(attempt)).toEqual({ refused: true, code });
         expectNothingReached();
@@ -231,7 +231,7 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
     );
 
     // the environment of the executor is empty (Linux) or the OS variables libuv adds (Windows).
-    it('E2E-2 group A: AC-02.2 the executor environment holds no platform, MCP or sentinel variable', async () => {
+    it('the executor environment holds no platform, MCP or sentinel variable', async () => {
       const outcome = await probe('print_env');
 
       expect(outcome.refused).toBe(false);
@@ -302,7 +302,7 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       ['oversized_frame', 'protocol'],
       ['unknown_operation', 'protocol'],
     ])(
-      'E2E-2 group B: NFR-03 a %s executor ends the run with %s within 5 s of the limit, leaves no process, and the host runs the next start',
+      'a %s executor ends the run with %s within 5 s of the limit, leaves no process, and the host runs the next start',
       async (mode, reason) => {
         const host = brokenHost(1);
         const startedAt = Date.now();
@@ -322,7 +322,7 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
 
     // no free slot under the process-wide limit -> `busy` at once, no executor spawned.
     // Catches: a start over the limit that spawns a process anyway or waits for a slot.
-    it('E2E-2 group B: DC-13 a start with no free slot ends with busy at once and spawns no executor', async () => {
+    it('a start with no free slot ends with busy at once and spawns no executor', async () => {
       const host = brokenHost(1);
       const abort = new AbortController();
       const hanging = start(host, 'hang', {

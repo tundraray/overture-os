@@ -8,7 +8,7 @@ import type { CurrentUserStore } from './current-user';
 import { sourceKeyOf, type FeedSource } from './feed-source';
 import { isNewChatTarget } from './new-chat-target';
 
-/** The panel's element id: the target of HD-04 `aria-controls`. */
+/** The panel's element id: the target of the panel button's `aria-controls`. */
 export const WORKSPACE_ID = 'workspace-panel';
 
 const SourceSchema = z.discriminatedUnion('kind', [
@@ -17,10 +17,9 @@ const SourceSchema = z.discriminatedUnion('kind', [
 ]) satisfies z.ZodType<FeedSource>;
 
 /**
- * A tab of the conversation's panel: a view of the conversation —
- * one tab per conversation — or an item, one tab per set of params. The params are the item's key and the name its
- * card or list showed, never its content: the pill shows that name and reads nothing, and keeps it once the
- * item is gone.
+ * A tab of the conversation's panel: a view of the conversation — one tab per conversation — or an item, one tab per
+ * set of params. The params are the item's key and the name its card or list showed, never its content: the pill shows
+ * that name and reads nothing, and keeps it once the item is gone.
  */
 const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schema') }),
@@ -36,8 +35,8 @@ const TabSchema = z.discriminatedUnion('kind', [
   /** What the assistant works on, in its own conversation only: the list, or one activity by its id. */
   z.object({ kind: z.literal('activity'), activityId: z.string().nullable() }),
   /**
-   * Another conversation of the user beside the one on screen: one per panel,
-   * its key is its kind. No name: the pill reads the conversation's current title.
+   * Another conversation of the user beside the one on screen: one per panel, its key is its kind. No name: the pill
+   * reads the conversation's current title.
    */
   z.object({ kind: z.literal('beside'), threadId: z.string() }),
   /** A document by its number alone: a colleague's one names no conversation. */
@@ -56,8 +55,8 @@ const TabSchema = z.discriminatedUnion('kind', [
     name: z.string(),
   }),
   /**
-   * The MCP App widget of a call: its feed's source and the call's `callId`; the widget's name for the
-   * pill and its server for the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
+   * The MCP App widget of a call: its feed's source and the call's `callId`; the widget's name for the pill and its
+   * server for the pill's tooltip.
    */
   z.object({
     kind: z.literal('mcp_app'),
@@ -130,7 +129,7 @@ export function tabKey(tab: PanelTab): string {
 }
 
 /**
- * «Сохранённые вкладки»: the tabs in order, the selected tab's key — null for the pinned Overview, which is never among
+ * Saved tabs: the tabs in order, the selected tab's key — null for the pinned Overview, which is never among
  * the tabs — and whether the panel is open.
  */
 const SavedPanelSchema = z.object({
@@ -299,9 +298,9 @@ type PanelLogger = {
 };
 
 /**
- * The panel of the conversation on screen (shell-store pattern, «Исключение»): its tabs, the
- * selected one and whether it is open, written whole to the conversation's key of `storage` after every change and
- * read when the conversation on screen changes. The Next server never reads it: the state starts empty.
+ * The panel of the conversation on screen: its tabs, the selected one and whether it is open, written whole to the
+ * conversation's key of `storage` after every change and read when the conversation on screen changes. The Next server
+ * never reads it: the state starts empty.
  */
 export function createPanelStore({
   logger,

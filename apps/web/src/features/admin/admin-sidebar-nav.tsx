@@ -56,8 +56,8 @@ const ICON: Readonly<Record<AdminSection, LucideIcon>> = {
 };
 
 /**
- * The panel's sections in sidebar order (the agents and deep agents section — AL-01; the organisation's
- * instruction — agent-guidance OI-01; "Appearance" — theming TP-03; the journal of external actions).
+ * The panel's sections in sidebar order (the agents and deep agents section, the organisation's instruction,
+ * "Appearance", the journal of external actions).
  */
 const ADMIN_SECTIONS: readonly AdminSectionEntry[] = ADMIN_SECTION_IDS.map(
   (section) => ({
@@ -72,8 +72,7 @@ const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2'] as const;
 
 /**
  * "Back to chat", the "Admin panel" label and the panel's sections in place of "New chat", the sections and the
- * history.
- * Rows are 28 px like SB-06; the selected section is the `--state-active` fill alone.
+ * history. Rows are 28 px like those of the main sidebar; the selected section is the `--state-active` fill alone.
  */
 export function AdminSidebarNav({
   loading,

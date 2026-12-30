@@ -75,9 +75,8 @@ export type ServerAccessState = {
 };
 
 /**
- * The roles' levels on one server and their draft, owned by the server's page so switching tabs keeps unsaved
- * changes. The role list gives the "Super administrator" row and the roles to add
- * (access-levels «ServerAccess»).
+ * The roles' levels on one server and their draft, owned by the server's page so switching tabs keeps unsaved changes.
+ * The role list gives the "Super administrator" row and the roles to add.
  */
 export function useServerAccess(server: string): ServerAccessState {
   const read = useResource(async (): Promise<AccessRead> => {
@@ -123,9 +122,9 @@ type AccessRole = {
 const table = SERVER_ROLES_TABLE;
 
 /**
- * access-level-editor, variant for the server's roles — "Super administrator" first with "All" and no choice,
- * then "All users" when it has access, then the other roles with access by name; "Give roles access" adds roles
- * at "Read only", and the save bar sends the changed roles only.
+ * The server's roles: "Super administrator" first with "All" and no choice, then "All users" when it has access, then
+ * the other roles with access by name; "Give roles access" adds roles at "Read only", and the save bar sends the
+ * changed roles only.
  */
 export function ServerAccessTab({
   server,
@@ -341,7 +340,7 @@ export function ServerAccessTab({
   );
 }
 
-/** Part 3 first cell of the server's roles: the role's name and, under it, who it reaches. */
+/** The first cell of the server's roles: the role's name and, under it, who it reaches. */
 function RoleName({
   role,
   name,
@@ -372,8 +371,8 @@ function RoleName({
 }
 
 /**
- * "Give roles access": a popover with the search and a checkbox per role that has "None" here; "Add ({n})" puts
- * them in the table at "Read only". With every role already shown the button is `aria-disabled` with MC-39.
+ * "Give roles access": a popover with the search and a checkbox per role that has "None" here; "Add ({n})" puts them in
+ * the table at "Read only". With every role already shown the button is `aria-disabled` with the reason.
  */
 function GrantRoles({
   roles,

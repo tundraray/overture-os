@@ -21,8 +21,8 @@ import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 
 /**
- * `/admin/library/<id>` of a system record: AL-02, the record editor in mode `system` for an agent or
- * a skill; a company deep agent opens in its card.
+ * `/admin/library/<id>` of a system record: the record editor in mode `system` for an agent or a skill; a company deep
+ * agent opens in its card.
  */
 export function SystemRecordPage({
   record,
@@ -36,7 +36,7 @@ export function SystemRecordPage({
   return <SystemEditor start={{ saved: record }} created={created} />;
 }
 
-/** `/admin/library/new/<kind>`: deep-agents DA-14, the empty editor of a new system agent or skill. */
+/** `/admin/library/new/<kind>`: the empty editor of a new system agent or skill. */
 export function NewSystemRecordPage({ kind }: { kind: FormKind }) {
   const created = useCreatedHandoff(adminNewPath('library', kind));
   return <SystemEditor start={{ blank: kind }} created={created} />;

@@ -184,9 +184,9 @@ async function startWriterUntilConfirmation(
   return { agentId, decisionId: open.decisionId };
 }
 
-describe('agent-platform / agents - integration (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
+describe('agents: integration (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
   it(
-    "INT-1 A: two children start in one step and work at once, a grandchild reports to its own parent, reports reach a free parent as its next turn and a busy one on the next step, and each model call is one ledger row on the session's model",
+    "two children start in one step and work at once, a grandchild reports to its own parent, reports reach a free parent as its next turn and a busy one on the next step, and each model call is one ledger row on the session's model",
     async () => {
       // Given: a root that starts two general-purpose children in one answer (child one from a record on the chosen
       // model), then holds a read call on the fixture; child one reads and reports, child two starts a grandchild and
@@ -444,7 +444,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-1 B: messages sent to an agent while its read call runs stand in the history after that result in the order sent, the next model call sees them, and a message to a waiting root starts its turn',
+    'messages sent to an agent while its read call runs stand in the history after that result in the order sent, the next model call sees them, and a message to a waiting root starts its turn',
     async () => {
       // Given: a root whose read call is held on the fixture
       const ownerId = await newUser();
@@ -549,7 +549,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-1 C: an agent that hits its turn limit fails with turn_limit and tells its parent, is continued by a message in the same session with a full limit, and a finished agent restarts as a new one with the same definition, task, model and parent',
+    'an agent that hits its turn limit fails with turn_limit and tells its parent, is continued by a message in the same session with a full limit, and a finished agent restarts as a new one with the same definition, task, model and parent',
     async () => {
       // Given: under a parent, an agent with maxTurns 2 whose script always asks for a tool; the parent starts it
       const ownerId = await newUser();
@@ -686,7 +686,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    "INT-1 F: a revive message that arrives during a child's last step finishes the task, notifies the parent once and requeues the task with that message",
+    "a revive message that arrives during a child's last step finishes the task, notifies the parent once and requeues the task with that message",
     async () => {
       // Given: a child the root started holds its last model call, which answers text without calls
       const ownerId = await newUser();
@@ -775,7 +775,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-2 A: interrupting an agent with a call in flight shows interrupted in the command, closes the call, waits without a model call until a message comes, and marks a call already sending as unknown',
+    'interrupting an agent with a call in flight shows interrupted in the command, closes the call, waits without a model call until a message comes, and marks a call already sending as unknown',
     async () => {
       // Given: two agents of one owner, each with a call held on the fixture: a read call and a confirmed
       // create_incident_note already sending
@@ -953,7 +953,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-2 B: stopping an agent stops its child and grandchild, closes their calls and confirmations, writes the stop entries, calls the model no more, and tells the parent once',
+    'stopping an agent stops its child and grandchild, closes their calls and confirmations, writes the stop entries, calls the model no more, and tells the parent once',
     async () => {
       // Given: P (a root) has child R; R holds its model call and has child C; C has a pending confirmation of
       // create_incident_note and an open read call; C has grandchild G whose read call is held on the fixture.
@@ -1162,7 +1162,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-3 C: a mutating call sends nothing and shows the user one request with agent, tool and arguments; approving it after the server restarted on another instance sends the call exactly once and the agent continues',
+    'a mutating call sends nothing and shows the user one request with agent, tool and arguments; approving it after the server restarted on another instance sends the call exactly once and the agent continues',
     async () => {
       // Given: a writer awaiting confirmation of create_incident_note on the first instance
       const ownerId = await newUser();
@@ -1305,7 +1305,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-3 D: rejecting sends nothing, records the rejection and the agent continues',
+    'rejecting sends nothing, records the rejection and the agent continues',
     async () => {
       // Given: a writer awaiting confirmation of create_incident_note
       const ownerId = await newUser();
@@ -1379,7 +1379,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-3 E: a step lost after the intent leaves the mutating call unknown and sent at most once, runs the open read call once more and delivers the message once',
+    'a step lost after the intent leaves the mutating call unknown and sent at most once, runs the open read call once more and delivers the message once',
     async () => {
       // Given: on instance A (one slot, a sweeper that never passes again) a writer
       // whose one answer is create_incident_note, then a read call; the note is held on the fixture
@@ -1609,7 +1609,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-3 F: a failing MCP server becomes a transport_failure result in the history and the agent carries on',
+    'a failing MCP server becomes a transport_failure result in the history and the agent carries on',
     async () => {
       // Given: the `logs` server drops the connection on the agent's first read call; the agent reads again afterwards
       const ownerId = await newUser();

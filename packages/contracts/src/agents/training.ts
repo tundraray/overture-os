@@ -13,9 +13,9 @@ import {
 import { SessionTaskStatusSchema, TaskStatusSchema } from './runtime';
 
 /**
- * The trainer's own tools; `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes
- * last. `retrain` starts a new round of a training; `list_models` lists the
- * chat models the trainer's owner may use now, with prices and features.
+ * The trainer's own tools; `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes last. `retrain` starts
+ * a new round of a training; `list_models` lists the chat models the trainer's owner may use now, with prices and
+ * features.
  */
 export const TRAINER_TOOLS = [
   'past_tasks',
@@ -30,7 +30,7 @@ export const TRAINER_TOOLS = [
 
 /**
  * Runs per run of its deep agent of a subagent the trainer creates (`create_agent`) or adds (`propose_version`): the
- * code's constant, no setting holds it (create-and-test KD-3).
+ * code's constant, no setting holds it.
  */
 export const CREATED_SUBAGENT_MAX_RUNS = 3;
 
@@ -711,9 +711,8 @@ export const TestRunPhaseSchema = z.enum([
 export type TestRunPhase = z.infer<typeof TestRunPhaseSchema>;
 
 /**
- * Why a trainer takes no message now: the reason of 409
- * `TRAINER_NOT_ACCEPTING`; none — it takes one. `test_run` — the trainer of a test run never does: the user answers
- * its cards.
+ * Why a trainer takes no message now: the reason of 409 `TRAINER_NOT_ACCEPTING`; none — it takes one. `test_run` — the
+ * trainer of a test run never does: the user answers its cards.
  */
 export const TrainerClosedReasonSchema = z.enum([
   'working',

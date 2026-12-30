@@ -8,7 +8,7 @@ import {
 import {
   DATABASE_CONNECTION,
   Db,
-  // oxlint-disable-next-line no-restricted-imports -- the db package's one LISTEN, not a table (KD-6 bans tables).
+  // oxlint-disable-next-line no-restricted-imports -- the db package's one LISTEN, not a table (tables are banned here).
   listenChannel,
   RuntimeTasksRepository,
   SettingsRepository,
@@ -71,13 +71,11 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 }
 
 /**
- * Execution of steps. A tick — at least every `RUNTIME_POLL_MS`, sooner on any
- * NOTIFY of `runtime_tree` or when a slot frees — claims while slots (`RUNTIME_CONCURRENCY`) are
- * free the oldest `queued` task of a type registered here: a plain read, then the guarded claim
- * re-checks `queued`. Each step runs its handler outside any
- * transaction with a signal (a stop or an interrupt, step limit, shutdown) and ends in the commit
- * transaction, or — exception, step limit, shutdown — in a guarded write that
- * raises the attempt, so that a late result and `guard` of the step are fenced (Invariant 1).
+ * Execution of steps. A tick — at least every `RUNTIME_POLL_MS`, sooner on any NOTIFY of `runtime_tree` or when a slot
+ * frees — claims while slots (`RUNTIME_CONCURRENCY`) are free the oldest `queued` task of a type registered here: a
+ * plain read, then the guarded claim re-checks `queued`. Each step runs its handler outside any transaction with a
+ * signal (a stop or an interrupt, step limit, shutdown) and ends in the commit transaction, or — exception, step limit,
+ * shutdown — in a guarded write that raises the attempt, so that a late result and `guard` of the step are fenced.
  */
 @Injectable()
 export class Dispatcher {
@@ -223,12 +221,10 @@ export class Dispatcher {
   // ---------------------------------------------------------------------------------------------
 
   /**
-   * Claims the oldest ready task in one transaction: `running`, `attempt + 1`,
-   * and the pending messages. An agent whose owner already runs as many agents as the limit, read in this
-   * transaction, is skipped; one process claims one step at a time, so the count
-   * holds until the commit. The step is entered among the running ones
-   * before the claim commits, so the recovery sweeper never takes a step of this process for a
-   * lost one.
+   * Claims the oldest ready task in one transaction: `running`, `attempt + 1`, and the pending messages. An agent whose
+   * owner already runs as many agents as the limit, read in this transaction, is skipped; one process claims one step
+   * at a time, so the count holds until the commit. The step is entered among the running ones before the claim
+   * commits, so the recovery sweeper never takes a step of this process for a lost one.
    */
   private async claimNext(): Promise<ClaimedTask | undefined> {
     const {

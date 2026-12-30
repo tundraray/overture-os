@@ -38,7 +38,7 @@ import { runName } from './support/mcp-servers';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** The three kinds, in the order of rows A, B, C. */
+/** The three kinds, in the order the tests take them. */
 const KINDS: readonly ModelProviderKind[] = [
   'anthropic',
   'gemini',
@@ -81,7 +81,7 @@ const ROWS: Readonly<Record<ModelProviderKind, KindRow>> = {
   },
 };
 
-/** The key row D stores on row A's provider between two calls. */
+/** The key stored on the first provider between two calls. */
 const REPLACED_KEY = 'mp-fake-anthropic-key-2';
 
 /** The catalogue price of every model of the test: input 1, cache read 0.125, output 5 USD per million tokens. */
@@ -309,7 +309,7 @@ function keyOutsideItsHeader(
   );
 }
 
-describe('model-providers / core - agents integration (real Postgres, provider faked on the wire)', () => {
+describe('model providers: agents integration (real Postgres, provider faked on the wire)', () => {
   /** Run in reverse order by `afterAll`, each also when the one before fails. */
   const cleanups: (() => Promise<void>)[] = [];
   /** Every text part of every agent's answer, in arrival order. */
@@ -366,7 +366,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       sharedToken: FIXTURE_SHARED_TOKEN,
     });
     cleanups.push(() => removeServer(harness.agents, SCHEMA_SERVER));
-    // Providers named for the run, each at its fake's address: never a real `anthropic` row (plan Notes 10).
+    // Providers named for the run, each at its fake's address: never a real `anthropic` row.
     for (const kind of KINDS) {
       const row = ROWS[kind];
       await harness.agents.providers.create({
@@ -397,11 +397,10 @@ describe('model-providers / core - agents integration (real Postgres, provider f
 
   /**
    * Runs the reader on `kind`'s provider: the fake streams a text in two parts with a `load_tools` call of `get_trace`
-   * (its schema is in the request from the next step on), then a text in two parts with the
-   * `get_trace` call, then, after the tool result, a closing text in two parts. Asserts what rows A-C share — the
-   * stream, the tool call returning
-   * to the agent, one ledger row per call at the catalogue price, every request on this kind's fake only with the
-   * stored key in its header and nowhere else, no key in the log — and returns this kind's requests.
+   * (its schema is in the request from the next step on), then a text in two parts with the `get_trace` call, then,
+   * after the tool result, a closing text in two parts. Asserts what the three kinds share — the stream, the tool call
+   * returning to the agent, one ledger row per call at the catalogue price, every request on this kind's fake only with
+   * the stored key in its header and nowhere else, no key in the log — and returns this kind's requests.
    */
   async function readTraceOn(
     kind: ModelProviderKind,
@@ -494,7 +493,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     ],
     ['openai_compatible', { model: 'local-fake' }],
   ])(
-    'INT-1 A, C (%s): the reader streams, calls its tool and costs the cache split, every request goes with the stored key to the stored address only, in the form of its kind',
+    '%s: the reader streams, calls its tool and costs the cache split, every request goes with the stored key to the stored address only, in the form of its kind',
     async (kind, body) => {
       const [first] = await readTraceOn(kind);
 
@@ -504,7 +503,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   );
 
   it(
-    'INT-1 B: on a `gemini` provider the reader streams, calls its tool and costs the cache split; the tool schemas carry none of the keywords Gemini rejects, `const` goes as `enum`, and no cache mark',
+    'on a `gemini` provider the reader streams, calls its tool and costs the cache split; the tool schemas carry none of the keywords Gemini rejects, `const` goes as `enum`, and no cache mark',
     async () => {
       const [first, afterLoad] = await readTraceOn('gemini');
 
@@ -530,7 +529,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   );
 
   it(
-    'INT-1 D: a key the administrator replaces between two calls of the same agent goes with the next call, without a restart',
+    'a key the administrator replaces between two calls of the same agent goes with the next call, without a restart',
     async () => {
       const { harness, fakes } = opened();
       const row = ROWS.anthropic;
@@ -584,7 +583,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   );
 
   it(
-    'INT-1 E: a stop while a `gemini` provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
+    'a stop while a `gemini` provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
     async () => {
       const { harness, fakes } = opened();
       const kind = 'gemini';

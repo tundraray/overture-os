@@ -108,9 +108,9 @@ function rowOf(
 }
 
 /**
- * the users in the server's order, 50 a page with "Show more", searched by name, login and
- * email. The search reads 300 ms after the last keystroke, and an answer for an older text never shows.
- * "Create account" opens AD-16; a created account reads the list again.
+ * The users in the server's order, 50 a page with "Show more", searched by name, login and email. The search reads 300
+ * ms after the last keystroke, and an answer for an older text never shows. "Create account" opens the new account
+ * dialog; a created account reads the list again.
  */
 export function UserList() {
   const titles = useAdminTitles();
@@ -135,8 +135,8 @@ export function UserList() {
   ];
 
   /**
-   * A failed "Show more": a cursor the server no longer accepts reads the plan's Notes 6 text; any other
-   * failure is a read failure, not a refused save, so it does not take `describeAdminError`'s "Couldn't save".
+   * A failed "Show more": a cursor the server no longer accepts reads its own text; any other failure is a read
+   * failure, not a refused save, so it does not take `describeAdminError`'s "Couldn't save".
    */
   const loadMoreFailed = isListChanged(list.loadMoreError)
     ? tErrors('admin.listChanged')
@@ -148,7 +148,7 @@ export function UserList() {
     (items) => ({
       rows: items.map((user) => rowOf(user, { t, format, locale })),
       // Always "No one found": an empty list without a search is unreachable, the administrator reading
-      // it is a user, so the Empty state is never drawn and has no text of its own in MC-22.
+      // it is a user, so the Empty state is never drawn and has no text of its own.
       empty: { Icon: SearchXIcon, title: t('noMatches') },
       noMatches: t('noMatches'),
       more: resourceTableMore(list, loadMoreFailed),

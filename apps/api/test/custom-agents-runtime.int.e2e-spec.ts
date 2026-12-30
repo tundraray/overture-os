@@ -413,7 +413,7 @@ async function rootSessions(
 // The library
 // ---------------------------------------------------------------------------------------------------------------
 
-describe('custom-agents / runtime - API integration (real AppModule + real Postgres + real library, scripted model)', () => {
+describe('library agents at run time: API integration (real AppModule + real Postgres + real library, scripted model)', () => {
   beforeAll(async () => {
     // One live app with workers; the rows make their own users, roles and records.
     harness = await boot();
@@ -450,7 +450,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   }, TEST_TIMEOUT_MS);
 
   it(
-    'INT-3 A: the chat starts from the default agent `chat` by key for a user with no role, and `deep-research`, a built-in record every user sees, starts through its brief',
+    'the chat starts from the default agent `chat` by key for a user with no role, and `deep-research`, a built-in record every user sees, starts through its brief',
     async () => {
       const chat = BUILTIN.chat;
       const deepResearch = BUILTIN.deepResearch;
@@ -541,7 +541,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   );
 
   it(
-    "INT-3 B: the chat lists and starts a colleague's record by name for the runner's real roles, the plugin enablement and the model on every step, refuses a chip it may not launch, and a refused start or restart answers with the model",
+    "the chat lists and starts a colleague's record by name for the runner's real roles, the plugin enablement and the model on every step, refuses a chip it may not launch, and a refused start or restart answers with the model",
     async () => {
       // Given: SRE allows R's model and is R's audience; every user's chat model comes from Chat, so a change of
       // SRE touches R only. Gleb is in Payments.

@@ -47,7 +47,7 @@ import { RoleToolsTab, useRoleLevels } from './role-tools-tab';
 
 const ADMIN_RIGHT_LOG_EVENT = 'admin: role admin right';
 
-/** "Tools" lives at the role's own address; the others after it (access-levels C3 web, addresses). */
+/** "Tools" lives at the role's own address; the others after it. */
 type RoleTab = 'tools' | AdminRecordTab<'roles'>;
 const ROLE_TABS: readonly RoleTab[] = ['tools', 'models', 'rights', 'members'];
 
@@ -61,7 +61,7 @@ const isBuiltinRefusal = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === IdentityErrorCode.BUILTIN_ROLE;
 
 /**
- * a role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
+ * A role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
  * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes.
  * "Super administrator" has no menu; "All users" has only "Create a copy".
  */
@@ -202,9 +202,8 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
 }
 
 /**
- * AD-06 "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them
- * all, on and unavailable;
- * "All users" has none and never can.
+ * "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and
+ * unavailable; "All users" has none and never can.
  */
 function RightsTab({
   role,
@@ -263,7 +262,7 @@ function RightsTab({
   );
 }
 
-/** AD-06 "Members": read only, each name links to the user's page. */
+/** "Members": read only, each name links to the user's page. */
 function MembersTab({ members }: { members: RoleDetail['members'] }) {
   const t = useTranslations('admin');
   const rows: DataTableRow[] = members.map((member) => ({

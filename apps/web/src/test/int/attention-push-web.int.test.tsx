@@ -206,7 +206,7 @@ describe('attention-push web', () => {
       device: CONNECTED,
     },
   ])(
-    'x, DC-6, DC-7: the test answers $test -> a $role and the device line',
+    'the test answers $test -> a $role and the device line',
     async ({ test, role, result, device }) => {
       const user = userEvent.setup();
       const browser = setBrowser({ permission: 'granted' });
@@ -289,7 +289,7 @@ describe('attention-push web', () => {
     );
   });
 
-  it('x, DC-10, DC-11: the title and the icon follow one count, 99+ over 99, nothing at zero or outside the shell', async () => {
+  it('the title and the icon follow one count, 99+ over 99, nothing at zero or outside the shell', async () => {
     let awaiting = 2;
     let reads = 0;
     useApi();

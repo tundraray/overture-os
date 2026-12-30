@@ -246,7 +246,7 @@ function mismatchText(
     : `the ${what} field ${field.name} is missing or not of type ${field.type}`;
 }
 
-/** What one code run executes: `run_code`'s script, a saved script or a draft (self-learning scripts KD-5). */
+/** What one code run executes: `run_code`'s script, a saved script or a draft. */
 export interface CodeRunRequest {
   readonly code: string;
   readonly runClass: RunCodeArgs['class'];

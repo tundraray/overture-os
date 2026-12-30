@@ -56,7 +56,7 @@ import { useRecordDialog } from './use-record-dialog';
 
 const CHECK_EVENT = 'admin: model provider check';
 
-/** the line under the row once the server answered the check; `checkedAt` is the formatted time. */
+/** The line under the row once the server answered the check; `checkedAt` is the formatted time. */
 function checkResultOf(
   t: ModelsTranslator,
   name: string,
@@ -92,7 +92,7 @@ function checkResultOf(
   }
 }
 
-/** MC-6, design-web, where it differs from the UXRD: the check never reached an answer about the provider. */
+/** The check never reached an answer about the provider. */
 function checkRefusalOf(
   t: ModelsTranslator,
   name: string,
@@ -111,7 +111,7 @@ function checkRefusalOf(
   };
 }
 
-/** the consequence of switching off the provider of a default model; empty — no confirmation needed. */
+/** The consequence of switching off the provider of a default model; empty — no confirmation needed. */
 function offConsequences(
   t: ModelsTranslator,
   provider: ModelProviderView,
@@ -137,7 +137,9 @@ function offConsequences(
   return phrases;
 }
 
-/** MC-3 "Key": the key's last four, "Key needed" when the kind needs one (`keyRequired` from `core`), or "no key". */
+/**
+ * The "Key" cell: the key's last four, "Key needed" when the kind needs one (`keyRequired` from `core`), or "no key".
+ */
 function KeyCell({ provider }: { provider: ModelProviderView }) {
   const t = useTranslations('admin.models.providers');
   if (provider.apiKeySet) {
@@ -175,9 +177,8 @@ type ModelProvidersTableProps = {
 };
 
 /**
- * the model providers in the server's order with key, models count and "On";
- * "Load models" opens the provider's model list; the «⋯» menu edits, checks the connection and removes. A check's
- * outcome is this table's state for as long as
+ * The model providers in the server's order with key, models count and "On"; "Load models" opens the provider's model
+ * list; the «⋯» menu edits, checks the connection and removes. A check's outcome is this table's state for as long as
  * the page is open, and re-reads nothing.
  */
 export function ModelProvidersTable({
@@ -253,7 +254,7 @@ export function ModelProvidersTable({
     }
   };
 
-  /** The notice's "Check connection" (UXRD Accessibility): focus goes to the row's «⋯», then the check runs. */
+  /** The notice's "Check connection": focus goes to the row's «⋯», then the check runs. */
   const checkFromNotice = (name: string): void => {
     sectionRef.current
       ?.querySelector<HTMLElement>(
@@ -293,7 +294,6 @@ export function ModelProvidersTable({
     toast.success(t('providers.removed'));
   };
 
-  // UXRD MC-3.
   const columns: readonly DataTableColumn[] = [
     { header: t('providers.provider') },
     { header: t('providers.kind') },

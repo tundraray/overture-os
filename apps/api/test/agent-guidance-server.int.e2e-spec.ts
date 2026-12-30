@@ -139,7 +139,7 @@ function untilAnswered(
   );
 }
 
-describe('agent-guidance / server - integration (real AppModule + real Postgres, scripted model)', () => {
+describe('instructions, questions and skills: server integration (real AppModule + real Postgres, scripted model)', () => {
   let harness: TestApp;
   let admin: Session;
   let roleId: string | undefined;
@@ -352,7 +352,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   );
 
   it(
-    '6, chat-forms AC-01.4: a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers or the skip reach the model',
+    'a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers or the skip reach the model',
     async () => {
       const a = await user();
       const b = await user();
@@ -612,25 +612,19 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   }
 
   // ------------------------------------------------------------------------------------------------------------
-  // AC (Tests: isolation): the chat and
+  // Isolation: the chat and
   //   an agent read a skill of the user's own list and are refused a colleague's private one; the catalogue names only
-  //   the list's
-  //   skills; a skill's script is a tool from the step after its read and runs; a colleague's private skill cannot be
-  //   attached by id;
-  //   a skill's name starts no skill; a plugin's agent starts by `<plugin>:<name>`, and the skill it preloads that left
-  //   the plugin is
-  //   skipped with a log line, its text never read for the recipient.
-  // Catches: (1) `read_skill` or the catalogue reading past the task owner's list (a colleague's private skill, in the
-  // chat or an agent);
-  //   (2) a foreign skill attached to one's own agent by id; (3) a preload read by id past the list - through a
-  //   colleague's agent shared
-  //   in a plugin; (4) the script tool of a read skill not wired to the run; (5) a skill's text run as an agent's
-  //   prompt; (6) a plugin's
-  //   agent not reachable by its list name. Reading a part, a skill with auto-invocation off and its chip are rows of
-  //   `read-skill.spec.ts`
-  //   and `chat-listing.spec.ts`; the script offer before and after a read is a row of `skill-block.spec.ts`.
+  //   the list's skills; a skill's script is a tool from the step after its read and runs; a colleague's private skill
+  //   cannot be attached by id; a skill's name starts no skill; a plugin's agent starts by `<plugin>:<name>`, and the
+  //   skill it preloads that left the plugin is skipped with a log line, its text never read for the recipient.
+  //   Catches: (1) `read_skill` or the catalogue reading past the task owner's list (a colleague's private skill, in
+  //   the chat or an agent); (2) a foreign skill attached to one's own agent by id; (3) a preload read by id past the
+  //   list - through a colleague's agent shared in a plugin; (4) the script tool of a read skill not wired to the run;
+  //   (5) a skill's text run as an agent's prompt; (6) a plugin's agent not reachable by its list name. Reading a part,
+  //   a skill with auto-invocation off and its chip are rows of `read-skill.spec.ts` and `chat-listing.spec.ts`; the
+  //   script offer before and after a read is a row of `skill-block.spec.ts`.
   it(
-    'INT-4 skills: read_skill, the catalogue and the preload follow the owner list in the chat, an agent and a plugin agent; a foreign skill is neither read nor attached',
+    'skills: read_skill, the catalogue and the preload follow the owner list in the chat, an agent and a plugin agent; a foreign skill is neither read nor attached',
     async () => {
       const a = await user();
       const b = await user();
@@ -886,7 +880,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   );
 
   it(
-    'INT-5 generative-ui: the chat present call keeps its report in the history; a malformed report is refused naming the field',
+    'the chat present call keeps its report in the history; a malformed report is refused naming the field',
     async () => {
       const a = await user();
       const apiA = chatApi(harness.app, a);

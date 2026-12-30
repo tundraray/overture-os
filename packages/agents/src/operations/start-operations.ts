@@ -36,10 +36,9 @@ import { AgentStarts, type StartedRun } from './agent-starts';
 import { agentNotFound, agentTask, asAgent } from './operation-support';
 
 /**
- * Where a restart takes its version: an
- * agent or a root starts anew on the active version of the same agent, as the owner sees it now, under the
- * restarted conversation's name; a subagent and a forked child restart on the version, name and model of the
- * restarted conversation. A forked root starts anew like any root.
+ * Where a restart takes its version: an agent or a root starts anew on the active version of the same agent, as the
+ * owner sees it now, under the restarted conversation's name; a subagent and a forked child restart on the version,
+ * name and model of the restarted conversation. A forked root starts anew like any root.
  */
 function restartSource(run: RunStart, session: Session): StartSource {
   if (
@@ -84,10 +83,9 @@ export class StartOperations {
 
   /**
    * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the
-   * first message
-   * carries one. A schedule's start carries its mark, which goes to the root's `task`
-   * entry, and the title, written in the transaction that creates the root. A tracker
-   * delegation's start puts its mark into the root's task input.
+   * first message carries one. A schedule's start carries its mark, which goes to the root's `task` entry, and the
+   * title, written in the transaction that creates the root. A tracker delegation's start puts its mark into the root's
+   * task input.
    */
   async start({
     agentId,
@@ -204,7 +202,7 @@ export class StartOperations {
 
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
+    // Nothing of a training is restarted.
     if ((await trainingIdOf(this.tasks, task)) !== null)
       throw agentNotFound(agentId);
     if (task.type === CLI_AGENT_TASK_TYPE && task.parentId === null)

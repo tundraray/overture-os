@@ -440,7 +440,7 @@ async function closeDeepResearch(
 
 const ANSWER_RUN_TASK = 'Write the answer of the limits check.';
 
-describe('deep-agents / agent-types - the brief and the deep agent run (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
+describe('deep agents: the brief and the deep agent run (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
   it(
     'a brief waits without starting anything, a confirmed or corrected one starts exactly one deep agent whose only input is that brief, an empty correction is refused and keeps the request open, and a decline starts nothing',
     async () => {
@@ -453,7 +453,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
       const harness = await createDeepAgentsHarness(model);
       const deepAgentId = harness.library.add(deepResearchRecord());
       try {
-        // Row A "confirm with a corrected question" (Invariants 1-2).
+        // Confirm with a corrected question.
         const coordinatorA = model.script(
           {
             task: '{"question":"Why did card payments fail yesterday between 10:00 and 12:00 UTC (A)?","boundaries":"payments service only, no refunds","result":"causes with the evidence for each"}',
@@ -589,7 +589,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           1,
         );
 
-        // Row B "correction with an empty question": refused, the request stays open, nothing starts; a valid approval starts one.
+        // A correction with an empty question: refused, the request stays open, nothing starts; a valid approval starts one.
         const coordinatorB = model.script(
           {
             task: '{"question":"Which merchants saw declined payments last week (B)?","boundaries":"","result":""}',
@@ -658,7 +658,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           1,
         );
 
-        // Row C "decline": no coordinator ever, the call closes as rejected and the root's next input holds it.
+        // Decline: no coordinator ever, the call closes as rejected and the root's next input holds it.
         const c = await rootWithWaitingBrief(harness, model, ownerC, {
           task: 'How many payments timed out today? (C)',
           firstReply: 'Root reply one (C): all payment methods?',
@@ -705,7 +705,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
   );
 
   it(
-    "INT-2 A: the deep-research deep agent runs plan, two gather subagents at once and the answer, refuses the second plan, goes on after a failed gather subagent, hands the root the answer subagent's text as the run's report, and reads back as one run",
+    "the deep-research deep agent runs plan, two gather subagents at once and the answer, refuses the second plan, goes on after a failed gather subagent, hands the root the answer subagent's text as the run's report, and reads back as one run",
     async () => {
       const model = createScriptedModel();
       const ownerId = await newUser();
@@ -874,7 +874,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
   );
 
   it(
-    'INT-3 B: a deep agent that finishes in text while the answer subagent has failed twice gets a notice each time, the run ends failed by the turn limit and the root is told with status and reason',
+    'a deep agent that finishes in text while the answer subagent has failed twice gets a notice each time, the run ends failed by the turn limit and the root is told with status and reason',
     async () => {
       const model = createScriptedModel();
       const ownerId = await newUser();

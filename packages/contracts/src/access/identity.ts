@@ -54,7 +54,7 @@ export const ProviderCheckFailure = {
 export type ProviderCheckFailure =
   (typeof ProviderCheckFailure)[keyof typeof ProviderCheckFailure];
 
-/** `error` query parameter of the /login redirect after a failed provider sign-in (uxrd MC-3). */
+/** `error` query parameter of the /login redirect after a failed provider sign-in. */
 export const SignInErrorSchema = z.enum([
   'cancelled',
   'failed',
@@ -120,11 +120,11 @@ export const DesktopExchangeBodySchema = z.strictObject({
 });
 export type DesktopExchangeBody = z.infer<typeof DesktopExchangeBodySchema>;
 
-/** The interface languages a user can choose (i18n design-web.md). */
+/** The interface languages a user can choose. */
 export const LanguageSchema = z.enum(['en', 'ru']);
 export type Language = z.infer<typeof LanguageSchema>;
 
-/** The cookie the API writes with the user's language and the Next server reads (i18n design-web.md). */
+/** The cookie the API writes with the user's language and the Next server reads. */
 export const LOCALE_COOKIE = 'aos_locale';
 
 /** The built-in colour themes in card order. */
@@ -135,8 +135,8 @@ export type ThemeId = z.infer<typeof ThemeIdSchema>;
 export const THEME_COOKIE = 'aos_theme';
 
 /**
- * Which events the web notifies the user about: `all`, decisions and
- * failures only, or none. The user's default and a conversation's own level take these values.
+ * Which events the web notifies the user about: `all`, decisions and failures only, or none. The user's default and a
+ * conversation's own level take these values.
  */
 export const NotificationLevelSchema = z.enum([
   'all',
@@ -192,7 +192,7 @@ export const CurrentUserSchema = z.object({
   timeZone: z.string().nullable(),
   /** The largest conversation file, in megabytes. */
   maxFileMb: z.number().int().positive(),
-  /** When the user was created, ISO 8601 UTC: the web compares the tour's release and entry dates with it (news-and-tour KD-2). */
+  /** When the user was created, ISO 8601 UTC: the web compares the tour's release and entry dates with it. */
   createdAt: z.iso.datetime(),
   /** Id of the newest "What's new" entry the user has seen; null until the window was opened. */
   newsSeenId: z.string().nullable(),
@@ -223,7 +223,7 @@ export type TimeZoneBody = z.infer<typeof TimeZoneBodySchema>;
 export const ThemeBodySchema = z.object({ theme: ThemeIdSchema.nullable() });
 export type ThemeBody = z.infer<typeof ThemeBodySchema>;
 
-/** Body of PUT /api/auth/me/news-seen: the newest entry the user has seen; not checked against the list (news-and-tour). */
+/** Body of PUT /api/auth/me/news-seen: the newest entry the user has seen; not checked against the list. */
 export const NewsSeenBodySchema = z.object({
   newsSeenId: z.string().min(1).max(100),
 });
@@ -529,9 +529,8 @@ function isAmbiguous(character: string): boolean {
 }
 
 /**
- * The web path to return to after sign-in (design Contract Definitions): a path that starts with exactly
- * one `/`; anything else, a missing value included, becomes `/`, so the redirect never leaves the web.
- * The one definition for the API and the web.
+ * The web path to return to after sign-in: a path that starts with exactly one `/`; anything else, a missing value
+ * included, becomes `/`, so the redirect never leaves the web. The one definition for the API and the web.
  */
 export function nextPath(next: unknown): string {
   if (

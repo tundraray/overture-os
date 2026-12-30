@@ -197,9 +197,8 @@ function headerFields(
 }
 
 /**
- * The fields of a row and a page: the one who leads a plugin
- * sees its records under their own names, anyone else under `plugin:name`. `view` — what the one who leads a plugin
- * gets of its composition; anyone else gets the release.
+ * The fields of a row and a page: the one who leads a plugin sees its records under their own names, anyone else under
+ * `plugin:name`. `view` — what the one who leads a plugin gets of its composition; anyone else gets the release.
  */
 function viewFields(
   record: LibraryRecord,
@@ -263,8 +262,8 @@ function pluginFields(
 }
 
 /**
- * Whoever may change the record and the panel see the audience whole; anyone else only the roles they are in,
- * without `everyone` and `users` (a plugin's holder: plugins design-plugins.md).
+ * Whoever may change the record and the panel see the audience whole; anyone else only the roles they are in, without
+ * `everyone` and `users` (a plugin's holder).
  */
 function audienceOf(
   record: LibraryRecord,

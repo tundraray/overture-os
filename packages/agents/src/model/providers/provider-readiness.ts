@@ -14,8 +14,8 @@ export interface ProviderReadinessInput {
 }
 
 /**
- * design-core.md, Terms: the first condition that holds, in the order `missing`,
- * `disabled`, `key_missing`, `ready` — so a disabled provider without a key is `disabled`.
+ * The first condition that holds, in the order `missing`, `disabled`, `key_missing`, `ready` — so a disabled provider
+ * without a key is `disabled`.
  */
 export function providerReadiness(
   provider: ProviderReadinessInput | null,

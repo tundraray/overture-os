@@ -156,8 +156,7 @@ function authorOf(user: UserName): RecordAuthor {
 
 /**
  * What the library's services share: the reads of records — the repository's two conditions with authors and holders
- * named through `IdentityDirectory` — who
- * looks, the delete and the audit event.
+ * named through `IdentityDirectory` — who looks, the delete and the audit event.
  */
 @Injectable()
 export class LibraryRecords {
@@ -500,8 +499,7 @@ export class LibraryRecords {
   // ---------- Writes ----------
 
   /**
-   * Marks the record deleted unless it is a default agent:
-   * its versions stay for the conversations that run on them.
+   * Marks the record deleted unless it is a default agent: its versions stay for the conversations that run on them.
    */
   async deleteChecked(actorId: string, record: LibraryRecord): Promise<void> {
     const decision = decideDelete(record);
@@ -511,7 +509,7 @@ export class LibraryRecords {
     await this.audit(actorId, 'library_delete', record, null);
   }
 
-  /** One event per action, in the action's transaction, with the KD-7 sample only; `extra` joins the after sample. */
+  /** One event per action, in the action's transaction, with the audit sample only; `extra` joins the after sample. */
   audit(
     actorId: string,
     kind: LibraryAuditKind,

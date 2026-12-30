@@ -49,16 +49,16 @@ export const FILES_AND_CODE: readonly string[] = [
 ];
 
 /**
- * The common own tools of the agents (tool-declaration.md): they work over the agent's own state and come with its
- * class — its declaration names them (`BaseAgent.kindTools`, the definition's tools); no role rights apply to them.
- * A kind's own tools (the trainer's, `read_run`, `task`) are built by its class (`BaseAgent.kindOwnTools`). Built
- * once; each tool reads its caller from the call.
+ * The common own tools of the agents: they work over the agent's own state and come with its class — its declaration
+ * names them (`BaseAgent.kindTools`, the definition's tools); no role rights apply to them. A kind's own tools (the
+ * trainer's, `read_run`, `task`) are built by its class (`BaseAgent.kindOwnTools`). Built once; each tool reads its
+ * caller from the call.
  */
 @Injectable()
 export class OwnTools {
   /** The common tools a declaration names: `ask_user`, `read_skill`, `propose_steps`, memory, notepad. */
   readonly named: readonly AgentTool[];
-  /** `read_tool_result` and `search_tool_result` (tool-result-reading R-2): every agent has them. */
+  /** `read_tool_result` and `search_tool_result`: every agent has them. */
   readonly reading: readonly AgentTool[];
   /** `read_file` and `save_file`: given when the declaration names them (`FILES_AND_CODE`). */
   readonly files: readonly AgentTool[];
@@ -101,7 +101,7 @@ export class OwnTools {
       // Declared by a deep agent with self-learning on and each of its subagents.
       ...createMemoryTools({ records: memoryRecords, maskSecrets }),
       createSearchMemoryTool({ search: memorySearch }),
-      // Declared by every deep agent and its subagents and by the chat.
+      // Declared by every deep agent, its subagents and the chat.
       ...createNotepadTools({
         documentRows,
         documents,
@@ -117,9 +117,9 @@ export class OwnTools {
 }
 
 /**
- * The own tools of an agent's turn: those its declaration names among the common ones and its kind's
- * (`kindOwnTools`), in its order, then the reading tools, then the file tools and `run_code` it names, with the tool
- * of each script the declaration owns while it names `run_code` (self-learning scripts KD-4).
+ * The own tools of an agent's turn: those its declaration names among the common ones and its kind's (`kindOwnTools`),
+ * in its order, then the reading tools, then the file tools and `run_code` it names, with the tool of each script the
+ * declaration owns while it names `run_code`.
  */
 export function ownToolsOf(
   own: Pick<OwnTools, 'named' | 'reading' | 'files' | 'codeRun'>,

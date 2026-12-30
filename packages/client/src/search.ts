@@ -20,12 +20,12 @@ export type SearchState = {
   /** The field's text as typed. */
   query: string;
   status: SearchStatus;
-  /** Matches of the last applied answer, newest first; they stay while a new search runs (UXRD Screen 5). */
+  /** Matches of the last applied answer, newest first; they stay while a new search runs. */
   matches: readonly ConversationMatch[];
   nextCursor: string | null;
   loadingMore: boolean;
   loadMoreFailed: boolean;
-  /** `matchKey` of the last opened match (the opened state, search-result.md); lives until the field is cleared. */
+  /** `matchKey` of the last opened match; lives until the field is cleared. */
   openedKey: string | null;
   /** The conversation searched alone: the find bar's; null — every conversation. */
   threadId: string | null;
@@ -63,7 +63,7 @@ type SearchInput = {
   archived?: boolean;
 };
 
-/** Identifies a found place: one place is one match (DD KD-5). */
+/** Identifies a found place: one place is one match. */
 export function matchKey(match: ConversationMatch): string {
   return [
     match.place,
@@ -80,8 +80,8 @@ export const isSearchActive = (state: SearchState): boolean =>
   trimmed(state.query).length >= SEARCH_MIN_LENGTH;
 
 /**
- * Store of a conversation search (DD KD-7): field text, matches and the opened match. The shell has an instance per
- * place that searches; an opened match goes to the shared feed target.
+ * Store of a conversation search: field text, matches and the opened match. The shell has an instance per place that
+ * searches; an opened match goes to the shared feed target.
  */
 export function createSearchStore({
   api,
@@ -147,7 +147,7 @@ export function createSearchStore({
       if (number !== requestNo) return;
       const matches = placesOf(page.matches);
       set({ status: 'ready', matches, nextCursor: page.nextCursor });
-      // The find bar opens the newest match at once, and with none drops the old mark (conversation-find.md, States).
+      // The find bar opens the newest match at once, and with none drops the old mark.
       if (get().threadId === null) return;
       const [newest] = matches;
       if (newest === undefined) {
@@ -156,7 +156,7 @@ export function createSearchStore({
       } else open(newest, 1);
     } catch (error) {
       if (number !== requestNo) return;
-      // The query text is the user's own words: never logged (DD §Security).
+      // The query text is the user's own words: never logged.
       logger.warn('conversation search failed', {
         durationMs: Math.round(performance.now() - started),
         ...describeApiError(error),
@@ -226,7 +226,7 @@ export function createSearchStore({
   function open(match: ConversationMatch, position: number): void {
     set({ openedKey: matchKey(match) });
     if (match.place === 'title') {
-      // A title match opens its conversation as usual: no feed target, so the open is logged here (DD §Security).
+      // A title match opens its conversation as usual: no feed target, so the open is logged here.
       logger.info('conversation search match opened', {
         place: match.place,
         position,

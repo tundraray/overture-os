@@ -13,8 +13,8 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { AccessAdminService } from './access-admin.service';
 
 /**
- * The default chat and embedding models for an administrator (design-core.md of model-providers, Contract
- * Definitions). The service checks and audits the change in one transaction.
+ * The default chat and embedding models for an administrator. The service checks and audits the change in one
+ * transaction.
  */
 @Controller('admin/model-defaults')
 @AdminOnly()

@@ -19,7 +19,7 @@ import { ModelsRepository } from '@overture-os/db';
 import { AuditLog } from '../audit/audit-log';
 import { apiError } from '../common/api-error';
 
-/** HTTP status of each refusal of `AgentsProviders` (design-core.md of model-providers, Error handling). */
+/** HTTP status of each refusal of `AgentsProviders`. */
 const STATUS_OF: Record<ModelProviderErrorCode, number> = {
   MODEL_PROVIDER_NOT_FOUND: 404,
   MODEL_PROVIDER_NAME_TAKEN: 409,
@@ -98,10 +98,9 @@ async function recordProviderChange(
 }
 
 /**
- * The model provider registry for an administrator (design-core.md of model-providers, Contract
- * Definitions). Every write goes through `AgentsProviders` and is audited after it as `admin_change` on
- * `model_provider`; no answer carries a key value, only `apiKeySet` and `apiKeyLast4`. The provider's
- * catalogue models are read here from `ModelsRepository`: the registry does not read the catalogue.
+ * The model provider registry for an administrator. Every write goes through `AgentsProviders` and is audited after it
+ * as `admin_change` on `model_provider`; no answer carries a key value, only `apiKeySet` and `apiKeyLast4`. The
+ * provider's catalogue models are read here from `ModelsRepository`: the registry does not read the catalogue.
  */
 @Injectable()
 export class ModelProvidersAdminService {
@@ -176,8 +175,7 @@ export class ModelProvidersAdminService {
 
   /**
    * The provider's model list with the stored address and key, each model marked `inCatalogue`. Nothing is written,
-   * neither a row nor an audit entry; a refusal of the provider comes in
-   * `result`. 404 MODEL_PROVIDER_NOT_FOUND.
+   * neither a row nor an audit entry; a refusal of the provider comes in `result`. 404 MODEL_PROVIDER_NOT_FOUND.
    */
   async models(name: string): Promise<ProviderModelsLoad> {
     const load = await providerAnswer(this.providers.loadModels(name));

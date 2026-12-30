@@ -59,8 +59,8 @@ export type ProviderStart =
   | { ok: false; reason: 'provider_unavailable' };
 
 /**
- * An opened session with the user's interface language, for the `aos_locale` cookie (i18n KD-2), and his
- * effective theme — his own, without it the organisation's — for the `aos_theme` cookie.
+ * An opened session with the user's interface language, for the `aos_locale` cookie, and his effective theme — his own,
+ * without it the organisation's — for the `aos_theme` cookie.
  */
 export interface SignedIn extends OpenedSession {
   language: Language | null;
@@ -78,10 +78,9 @@ export type ProviderSignIn =
   | { ok: false; reason: SignInError };
 
 /**
- * Where every way of signing in meets (C3 api): refuses a disabled provider, a provider answer
- * without an email and a disabled user, finds the user by email or creates one without
- * roles, opens the session, records the sign-in time, and writes the attempt to the audit with its
- * real reason.
+ * Where every way of signing in meets: refuses a disabled provider, a provider answer without an email and a disabled
+ * user, finds the user by email or creates one without roles, opens the session, records the sign-in time, and writes
+ * the attempt to the audit with its real reason.
  */
 @Injectable()
 export class SignInService {
@@ -161,8 +160,8 @@ export class SignInService {
   }
 
   /**
-   * 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike;
-   * 401 ACCOUNT_DISABLED only after the right password of a disabled user (Invariant 2).
+   * 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike; 401 ACCOUNT_DISABLED only after the right
+   * password of a disabled user.
    */
   async signInWithPassword(login: string, password: string): Promise<SignedIn> {
     const attempt: Attempt = { method: 'password', startedAt: Date.now() };
@@ -176,7 +175,7 @@ export class SignInService {
     return opened;
   }
 
-  /** Flow 1, start: a disabled or unknown provider is refused with `provider_unavailable`. */
+  /** Starts a provider sign-in: a disabled or unknown provider is refused with `provider_unavailable`. */
   async startWithProvider(
     providerId: string,
     next: string,
@@ -211,8 +210,8 @@ export class SignInService {
   }
 
   /**
-   * Flow 1, return: the user with the ID token's email ignoring case, or a new one without roles
-   * (JIT); every refusal carries its reason (Failure handling).
+   * Finishes a provider sign-in: the user with the ID token's email ignoring case, or a new one without roles (JIT);
+   * every refusal carries its reason.
    */
   async signInWithProvider(
     callback: ReturnFromProvider,

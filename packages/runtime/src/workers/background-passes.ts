@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
 /**
- * A periodic pass of an upper layer (schedules KD-3): the runtime runs it in its own `WorkerLoop` together with
- * its workers and knows nothing of what it does.
+ * A periodic pass of an upper layer: the runtime runs it in its own `WorkerLoop` together with its workers and knows
+ * nothing of what it does.
  */
 export interface BackgroundPass {
   /** Name in the log; unique among the passes. */

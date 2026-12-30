@@ -40,7 +40,7 @@ type RowState = {
 };
 
 /**
- * are given by levels.
+ * Are given by levels.
  */
 export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   const t = useTranslations('admin.grants');
@@ -75,7 +75,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
       return { ...current, pending };
     });
 
-  /** UXRD Notes 9: "Remove" sends at once, with no confirmation; the same dialog gives the grant back. */
+  /** "Remove" sends at once, with no confirmation; the same dialog gives the grant back. */
   async function remove(grant: Grant): Promise<void> {
     setRowError(grant.id, null);
     setRowPending(grant.id, true);
@@ -124,7 +124,6 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   };
 
   const ready = grants.status === 'ready';
-  // UXRD MC-24, MC-38.
   const columns: readonly DataTableColumn[] = [
     { header: t('dialog.model') },
     { header: t('kind') },

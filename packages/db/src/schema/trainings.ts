@@ -24,11 +24,10 @@ import { externalJsonb, externalText } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * One training of one agent. The id is its `trainer` task
- * and that task's conversation: a training's root, or the sub-agent of a chat in a test run; who started it and when
- * are theirs. Conversation and
- * version ids in its lists have no foreign key — the ADR-0024 exception for slot lists: conversations are never deleted
- * physically, and a version goes only with its agent, which takes the row with it.
+ * One training of one agent. The id is its `trainer` task and that task's conversation: a training's root, or the
+ * sub-agent of a chat in a test run; who started it and when are theirs. Conversation and version ids in its lists have
+ * no foreign key — an exception made for slot lists: conversations are never deleted physically, and a version goes
+ * only with its agent, which takes the row with it.
  */
 export const trainings = app.table(
   'trainings',

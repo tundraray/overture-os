@@ -237,7 +237,7 @@ async function proposedOverShared(document: CreatedDocument) {
 
 const PROPOSAL = { text: 'Edited.\n\nBody.', authorId: WRITER, base: 2 };
 
-describe('NotepadDocuments: versions of a write (Flows 1 and 2)', () => {
+describe('NotepadDocuments: versions of a write', () => {
   it.each([
     {
       case: 'a write — version 2 changed, its author the writing agent',

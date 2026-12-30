@@ -92,9 +92,9 @@ function pushServiceOf(endpoint: string): string {
 }
 
 /**
- * Push to the user's devices (C3): the platform's VAPID pair, the browsers'
- * subscriptions and the sends through `PushSender`. Every outcome is logged with the subscription's id and the push
- * service's host; the endpoint, the browser's keys and the private key never are (Security Considerations).
+ * Push to the user's devices: the platform's VAPID pair, the browsers' subscriptions and the sends through
+ * `PushSender`. Every outcome is logged with the subscription's id and the push service's host; the endpoint, the
+ * browser's keys and the private key never are.
  */
 @Injectable()
 export class PushService {
@@ -176,9 +176,9 @@ export class PushService {
   }
 
   /**
-   * The order of design-server.md C3, stopping at the first "no": the owner's subscriptions, the conversation
-   * (`root` finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the
-   * payload in each subscription's language goes to all devices at once.
+   * The checks before a push, in order, stopping at the first "no": the owner's subscriptions, the conversation (`root`
+   * finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the payload in
+   * each subscription's language goes to all devices at once.
    */
   private async deliverAttention(
     ownerId: string,

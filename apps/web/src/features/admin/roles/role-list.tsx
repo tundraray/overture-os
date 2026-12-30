@@ -55,13 +55,13 @@ function toRow(
       </span>,
       // "All users" holds every user: no count, the word "all".
       role.memberCount ?? t('everyoneCount'),
-      // The "Admins" column: a word for yes, a dash for no (plan Notes 6).
+      // The "Admins" column: a word for yes, a dash for no.
       role.isAdmin ? t('isAdmin') : t('notAdmin'),
     ],
   };
 }
 
-/** By the name the screen shows, case-insensitive, from the first letter (AD-05 "Find a role"). */
+/** By the name the screen shows, case-insensitive, from the first letter ("Find a role"). */
 function visibleRows(
   roles: Roles,
   { query, locale, t }: { query: string; locale: Locale; t: RolesTranslator },
@@ -75,7 +75,7 @@ function visibleRows(
   });
 }
 
-/** the roles list with its search and "Create role". */
+/** The roles list with its search and "Create role". */
 export function RoleList() {
   const titles = useAdminTitles();
   const t = useTranslations('admin.roles');

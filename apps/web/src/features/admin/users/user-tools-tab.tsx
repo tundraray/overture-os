@@ -63,8 +63,8 @@ const sameMarks = (a: Marks, b: Marks): boolean =>
   );
 
 /**
- * The marks a personal "Selected" starts with (access-level-editor, the user's servers): what the role's start
- * would mark, "Allowed"; after "Denied" every tool "Denied".
+ * The marks a personal "Selected" starts with: what the role's start would mark, "Allowed"; after "Denied" every tool
+ * "Denied".
  */
 function personalPickStart(
   tools: readonly LevelTool[] | null,
@@ -158,7 +158,7 @@ type UserToolsTabProps = {
   levels: UserLevelsState;
 };
 
-/** the user's "Tools" — personal levels, effective access and where it comes from. */
+/** The user's "Tools" — personal levels, effective access and where it comes from. */
 export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   const t = useTranslations('admin.users.tools');
   const tLevels = useTranslations('admin.levels');
@@ -253,7 +253,7 @@ function UserLevelTable({
   );
 }
 
-/** A level's name as MC-37 gives it, the same on every screen. */
+/** A level's name is the same on every screen. */
 function useLevelName(): (level: UserLevel) => string {
   const t = useTranslations('admin.levels');
   return (level) =>

@@ -187,7 +187,7 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
   // fixture (logs), logger, ScriptedModel, Postgres
   // @complexity: high
   it(
-    'INT-1 row A: AC-01.1 a read run counts the full result by callId, reaches the second page, and the model gets only the returned value',
+    'a read run counts the full result by callId, reaches the second page, and the model gets only the returned value',
     async () => {
       // Given: the agent reads a quarter of an hour of logs directly (500 records, more than the slice), then runs a read script
       // that reads that result by the callId of the cut mark, takes page two from code, prints the count and returns errors per service
@@ -214,8 +214,8 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
         if (searchCallId === undefined || runCallId === undefined)
           throw new Error('the model made no two tool calls');
 
-        // Then: the model saw the wrapper, not the answer: its size and the direct call's callId with readResult (* tool-result-reading R-1), and the answer only by its start and its end - `totalMatched`, the last key of
-        // the canonical JSON, is there
+        // Then: the model saw the wrapper, not the answer: its size and the direct call's callId with readResult, and
+        // the answer only by its start and its end - `totalMatched`, the last key of the canonical JSON, is there
         const seenWrapper = toolOutputOf(
           script.calls[1]?.messages ?? [],
           searchCallId,
@@ -239,8 +239,8 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
           [],
         );
 
-        // Then: the model got only the returned value: the count equals the fixture's totalMatched,
-        // and nothing of the script's output reached any model call (Invariant 7)
+        // Then: the model got only the returned value: the count equals the fixture's totalMatched, and nothing of the
+        // script's output reached any model call
         const lastInput = script.calls[2]?.messages ?? [];
         expect(toolOutputOf(lastInput, runCallId)).toBe(
           seenRunResult(
@@ -363,7 +363,7 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
   // ScriptedModel
   // @complexity: medium
   it(
-    'INT-1 row B: AC-07.4 the call and memory limits end the run with the error text the model sees on its next turn (rows: 201 calls, Promise.all of 300, readResult past 64 MiB)',
+    'the call and memory limits end the run with the error text the model sees on its next turn (rows: 201 calls, Promise.all of 300, readResult past 64 MiB)',
     async () => {
       // Given: the agent reads a large page directly, then runs three scripts at the production limits (200 calls, 64 MiB):
       // 201 calls in a row, each refused and caught; `Promise.all` of 300 read calls; `readResult` of that page 1000 times (about 120 MB)
@@ -666,7 +666,7 @@ describe('a write run - nothing moves before the decision, and only the confirme
   // (backoffice), tool calls in `messages`
   // @complexity: high
   it(
-    'INT-2 row A: AC-05.3 the request waits with the journal empty and carries script and "Can call"; approve runs the three calls once, with no new request',
+    'the request waits with the journal empty and carries script and "Can call"; approve runs the three calls once, with no new request',
     async () => {
       // Given: a write run of three notes; the fixture holds the first note until the test releases it
       const prompt = 'Write three incident notes';
@@ -737,7 +737,7 @@ describe('a write run - nothing moves before the decision, and only the confirme
         ).toEqual({ outcome: 'resolved' });
 
         // Then: while the script's first note is at the server, the run's row is in `sending`: the run started only
-        // after the intent was written (Invariant 3)
+        // after the intent was written
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
@@ -809,7 +809,7 @@ describe('a write run - nothing moves before the decision, and only the confirme
   // @dependency: run_code tool, CodeCalls.call, decision list "Can call", tool calls in `messages`, MCP fixture, logger
   // @complexity: high
   it(
-    'INT-2 row E: AC-03.7 a confirmed script calling a tool absent from the confirmed list is refused not_in_confirmed_script and the server never sees it',
+    'a confirmed script calling a tool absent from the confirmed list is refused not_in_confirmed_script and the server never sees it',
     async () => {
       // Given: a write script that creates the three notes, then calls `search_logs` by a name built from two parts at run time
       const prompt = 'Write three notes, then read the logs by a built name';
@@ -902,7 +902,7 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
   // @dependency: run_code tool, CodeCalls.call, MCP access table, tool calls in `messages`, MCP fixture
   // @complexity: high
   it(
-    'INT-3 row A: AC-03.1 each refused call from code (built-in, invented, outside the definition, not permitted, changing in read) gets its reason and an audit row, and the server journal stays empty',
+    'each refused call from code (built-in, invented, outside the definition, not permitted, changing in read) gets its reason and an audit row, and the server journal stays empty',
     async () => {
       // Given: the definition names `logs` and `backoffice`; user A may use `logs` only, user W both. A's read script
       // asks for `start_agent`, `run_code`, an invented name, a `tracker` tool (a server outside the definition) and a
@@ -1056,7 +1056,7 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
   // @dependency: readResult, tool_results, session and owner lookup, CodeRunner (real process)
   // @complexity: medium
   it(
-    'INT-3 row C: AC-04.3 readResult answers one "result not found" for a foreign session, another agent, an invented id, a failed call and a concurrent run',
+    'readResult answers one "result not found" for a foreign session, another agent, an invented id, a failed call and a concurrent run',
     async () => {
       // Given: users A and B may read `logs`. B's agent reads one record directly (its full result is stored). A's first
       // agent reads one record directly, then runs a script that leaves a global and calls `search_logs` with a page the
@@ -1301,7 +1301,7 @@ async function heldRunOf(held: HeldRunner, script: string): Promise<HeldRun> {
 
 describe('a run that is cancelled or limited - interrupt, stop, the per-user limit', () => {
   it(
-    'INT-4 row A: AC-10.1 interrupting the agent mid-run: no further call reaches the server, no executor process remains, the run and its audit row end "interrupted"',
+    'interrupting the agent mid-run: no further call reaches the server, no executor process remains, the run and its audit row end "interrupted"',
     async () => {
       // Given: a read script that calls `search_logs` ten times in a row; the fixture holds the third call
       const prompt = 'Read in a loop, then be interrupted';
@@ -1348,11 +1348,11 @@ describe('a run that is cancelled or limited - interrupt, stop, the per-user lim
           'the interrupted event of the agent',
         );
 
-        // Then: the executor process is gone (Invariant 6)
+        // Then: the executor process is gone
         await untilExecutorExited(harness, runCallId);
         expect(() => process.kill(pid, 0)).toThrow();
 
-        // Then: the run and its open audit row ended "interrupted"; the two answered calls keep their outcome (Invariant 4)
+        // Then: the run and its open audit row ended "interrupted"; the two answered calls keep their outcome
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
@@ -1397,7 +1397,7 @@ describe('a run that is cancelled or limited - interrupt, stop, the per-user lim
   );
 
   it(
-    'INT-4 row B: AC-10.1 stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row "interrupted"',
+    'stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row "interrupted"',
     async () => {
       // Given: a confirmed write run of three notes; the fixture holds the first note
       const prompt = 'Write three notes, then be stopped';
@@ -1442,11 +1442,11 @@ describe('a run that is cancelled or limited - interrupt, stop, the per-user lim
           'stopped',
         );
 
-        // Then: the executor process is gone (Invariant 6)
+        // Then: the executor process is gone
         await untilExecutorExited(harness, runCallId);
         expect(() => process.kill(pid, 0)).toThrow();
 
-        // Then: the note that may have reached the server is "unknown" (Invariant 4); the stop closed the run row too
+        // Then: the note that may have reached the server is "unknown"; the stop closed the run row too
         const closedCalls = await waitFor(
           () => codeCallRowsOf(harness.db, agentId, runCallId),
           (rows) => rows.every((row) => row.outcome !== null),
@@ -1492,7 +1492,7 @@ describe('a run that is cancelled or limited - interrupt, stop, the per-user lim
   );
 
   it(
-    'INT-4 row C: AC-07.6 the third concurrent run of a user is refused, another user is served, and any end of a run frees the slot',
+    'the third concurrent run of a user is refused, another user is served, and any end of a run frees the slot',
     async () => {
       // Given: users A and B may read `logs`; the substituted runner holds every run; at most 2 runs of one user, 4 in all
       const userA = await newUser();

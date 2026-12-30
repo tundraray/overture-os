@@ -117,7 +117,7 @@ describe('live-feed web', () => {
     expect(reads.filter((read) => read.includes('/history'))).toEqual([]);
   });
 
-  it('the last window opens with the load-earlier button; a failure shows MC-1 with retry, and the retry puts the earlier window above', async () => {
+  it('the last window opens with the load-earlier button; a failure shows the error with retry, and the retry puts the earlier window above', async () => {
     const thread = threadSummary({ id: 't-long', title: 'Long one' });
     const older = [
       historyEntry({ kind: 'task', seq: 1, content: { text: 'Beginning' } }),
@@ -201,7 +201,7 @@ describe('live-feed web', () => {
     ).toBeNull();
   });
 
-  it('the row keeps the old mark with MC-9 after an error and takes the saved level after 204', async () => {
+  it('the row keeps the old mark with the error after an error and takes the saved level after 204', async () => {
     const thread = threadSummary({ id: 'a', title: 'Release plan' });
     let listReads = 0;
     let status = 500;

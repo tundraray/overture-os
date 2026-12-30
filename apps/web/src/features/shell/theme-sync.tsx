@@ -10,10 +10,10 @@ import { logger } from '@/lib/logger';
 import { chooseTheme } from '@/lib/theme';
 
 /**
- * Theming KD-4: the page was painted from a stale `aos_theme` (the theme changed on another device or in the
- * organisation). Once the user is read and the effective theme differs from the page's, it is applied through
- * `chooseTheme`, which also renews the cookie — once per shell mount. Only that first read decides: a later change
- * of the store is a save of the theme section or the "Appearance" section, which apply the theme themselves.
+ * The page was painted from a stale `aos_theme` (the theme changed on another device or in the organisation). Once the
+ * user is read and the effective theme differs from the page's, it is applied through `chooseTheme`, which also renews
+ * the cookie — once per shell mount. Only that first read decides: a later change of the store is a save of the theme
+ * section or the "Appearance" section, which apply the theme themselves.
  */
 export function ThemeSync({ currentUser }: { currentUser: CurrentUserStore }) {
   const user = useStore(currentUser, (state) => state.user);

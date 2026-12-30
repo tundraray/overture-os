@@ -19,7 +19,7 @@ export const isProviderFailureReason = (
 ): reason is ProviderFailureReason =>
   PROVIDER_FAILURE_REASONS.some((known) => known === reason);
 
-/** Failure reasons of the conversation's root that read as the reply error block TH-08. */
+/** Failure reasons of the conversation's root that read as the reply error block. */
 const CHAT_FAILURE_REASONS = [
   'model_error',
   'model_refused',

@@ -105,9 +105,8 @@ function activationRefusal(
 }
 
 /**
- * The library for the user and for the `runtime` part.
- * Records are read only through the repository's two conditions — visibility and the panel's — and an invisible
- * record answers as a missing one. A write and its audit event are one
+ * The library for the user and for the `runtime` part. Records are read only through the repository's two conditions —
+ * visibility and the panel's — and an invisible record answers as a missing one. A write and its audit event are one
  * transaction; the facts of the agents package come in as input, so the module does not import `AgentsModule`. The
  * admin panel is `LibraryPanelService`, the main chat's record tools `LibraryChatService`.
  */
@@ -485,10 +484,10 @@ export class LibraryService {
   }
 
   /**
-   * PUT /api/library/:id/audience: who a personal record or a plugin is shared with (Invariant
-   * 7), read, decided and written with `library_audience` in one transaction; the version stays. 404 — unseen, 403
-   * RECORD_READ_ONLY — not the owner of the personal record and not the lead of the plugin, a system record or a
-   * record of a plugin, 403 ADMIN_REQUIRED — a non-administrator changed "all" or the roles, 422 `holder_not_found`.
+   * PUT /api/library/:id/audience: who a personal record or a plugin is shared with, read, decided and written with
+   * `library_audience` in one transaction; the version stays. 404 — unseen, 403 RECORD_READ_ONLY — not the owner of the
+   * personal record and not the lead of the plugin, a system record or a record of a plugin, 403 ADMIN_REQUIRED — a
+   * non-administrator changed "all" or the roles, 422 `holder_not_found`.
    */
   async setAudience(
     actor: LibraryActor,
@@ -653,10 +652,9 @@ export class LibraryService {
   }
 
   /**
-   * GET /api/library/choices: the servers usable to the user, the model of a new record — the
-   * replacement of Flow 3 applied to the default chat model: itself when allowed, else the first
-   * allowed, else itself; `null` while none is chosen — and "Maximum steps" of a new record
-   * from the library's settings.
+   * GET /api/library/choices: the servers usable to the user, the model of a new record — the copy rule's model
+   * replacement applied to the default chat model: itself when allowed, else the first allowed, else itself; `null`
+   * while none is chosen — and "Maximum steps" of a new record from the library's settings.
    */
   async choices(
     actor: LibraryActor,
@@ -678,11 +676,10 @@ export class LibraryService {
   }
 
   /**
-   * The access rule of /api/library/:id/memory: open to the author of a personal deep agent, to an admin on a
-   * built-in one, and to the lead of a
-   * plugin's one (`leadsPlugin`), which is read in the panel. A deep agent neither visible nor opened by the
-   * panel, missing, or an agent — 404 RECORD_NOT_FOUND; visible but not open — 403 MEMORY_FORBIDDEN, as for a
-   * plugin's recipient. Writes nothing.
+   * The access rule of /api/library/:id/memory: open to the author of a personal deep agent, to an admin on a built-in
+   * one, and to the lead of a plugin's one (`leadsPlugin`), which is read in the panel. A deep agent neither visible
+   * nor opened by the panel, missing, or an agent — 404 RECORD_NOT_FOUND; visible but not open — 403 MEMORY_FORBIDDEN,
+   * as for a plugin's recipient. Writes nothing.
    */
   async memoryTarget(
     actor: LibraryActor,
@@ -703,10 +700,9 @@ export class LibraryService {
   }
 
   /**
-   * The deep agent of /api/library/:id/training: the one the actor sees, or one in the panel for a holder of the
-   * right to train any
-   * agent and for the lead of a plugin's agent — then in its active version, the draft a training's version
-   * replaces. Missing, deleted, invisible, not a deep agent — 404 RECORD_NOT_FOUND. Whether the actor may train
+   * The deep agent of /api/library/:id/training: the one the actor sees, or one in the panel for a holder of the right
+   * to train any agent and for the lead of a plugin's agent — then in its active version, the draft a training's
+   * version replaces. Missing, deleted, invisible, not a deep agent — 404 RECORD_NOT_FOUND. Whether the actor may train
    * it is `canTrain`'s. Writes nothing.
    */
   async trainingTarget(

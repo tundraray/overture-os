@@ -30,10 +30,9 @@ import {
 import type { RunStart } from './run-definition';
 
 /**
- * Where a start takes its version. Only
- * `builtin` and `record` ask the library; the others repeat a start the run already holds. A call by name
- * goes through `resolveNamedStart`. A deep agent's team members are not started here: `task` takes them from
- * the deep agent's run.
+ * Where a start takes its version. Only `builtin` and `record` ask the library; the others repeat a start the run
+ * already holds. A call by name goes through `resolveNamedStart`. A deep agent's team members are not started here:
+ * `task` takes them from the deep agent's run.
  */
 export type StartSource =
   /**
@@ -80,8 +79,8 @@ export interface StartDeps {
 }
 
 /**
- * Why a start is refused: `model` is the refused model on a model or provider refusal, otherwise
- * `null` — also for `model_not_configured`, where the chain of KD-3 ends without a model.
+ * Why a start is refused: `model` is the refused model on a model or provider refusal, otherwise `null` — also for
+ * `model_not_configured`, where the model chain ends without a model.
  */
 export interface StartRefusal {
   readonly kind: 'refused';
@@ -149,14 +148,13 @@ const MODEL_NOT_CONFIGURED: StartRefusal = {
 };
 
 /**
- * The one start procedure: source → visibility for the starter → version, name and model →
- * the model's rights → its provider. It runs before the transaction that starts the run and writes nothing:
- * a refused model comes back with its `access_denied` record, which the caller writes once that refusal is
- * its outcome; a provider refusal and `model_not_configured` have none.
- * The model is chosen here, once, by the chain of KD-3: the version's, else
- * the caller's, else — only at a root — the system model; a model inherited from the caller is checked like
- * any other. A spent quota does not stop the start — the run fails at its first call; a disabled
- * owner rejects with `OwnerDisabledError`.
+ * The one start procedure: source → visibility for the starter → version, name and model → the model's rights → its
+ * provider. It runs before the transaction that starts the run and writes nothing: a refused model comes back with its
+ * `access_denied` record, which the caller writes once that refusal is its outcome; a provider refusal and
+ * `model_not_configured` have none. The model is chosen here, once, by the model chain: the version's, else the
+ * caller's, else — only at a root — the system model; a model inherited from the caller is checked like any other. A
+ * spent quota does not stop the start — the run fails at its first call; a disabled owner rejects with
+ * `OwnerDisabledError`.
  */
 export async function resolveStart(
   { ownerId, source, callerModel }: StartRequest,
@@ -326,9 +324,9 @@ async function startOf(
 }
 
 /**
- * The model of a start by the chain of KD-3: the version's, else the caller's, else the
- * default chat model, read only when both are missing — at a root; `null` — none is set. "My access" names the model
- * a new conversation starts on by it.
+ * The model of a start by the model chain: the version's, else the caller's, else the default chat model, read only
+ * when both are missing — at a root; `null` — none is set. "My access" names the model a new conversation starts on by
+ * it.
  */
 export async function chainModel(chain: {
   readonly versionModel: string | null;
@@ -341,8 +339,8 @@ export async function chainModel(chain: {
 }
 
 /**
- * The start of an agent the library gave the starter: its active version under its name, and the user's chosen
- * model or else the model by the chain of KD-3.
+ * The start of an agent the library gave the starter: its active version under its name, and the user's chosen model or
+ * else the model by the model chain.
  */
 async function startOfRecord(
   record: ResolvedAgent | null,
@@ -397,8 +395,8 @@ function startReasonOf(
 }
 
 /**
- * The readiness of the model's provider: a provider that is missing,
- * disabled or without its key refuses the start with the model; not a refusal of rights, so no record.
+ * The readiness of the model's provider: a provider that is missing, disabled or without its key refuses the start with
+ * the model; not a refusal of rights, so no record.
  */
 async function providerRefusal(
   model: string,

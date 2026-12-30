@@ -78,7 +78,7 @@ export class MentionsService {
 
   /**
    * The mentions of the references in their order: a snapshot of at most `MENTION_INLINE_MAX_CHARS` in the entry, a
-   * longer one written as the owner's conversation file named by UXRD MC-5.
+   * longer one written as the owner's conversation file.
    */
   async snapshots(
     ownerId: string,
@@ -110,7 +110,7 @@ export class MentionsService {
         text: file === undefined ? mentioned.text : null,
         fileId: file?.id ?? null,
       });
-      // The snapshot's text never goes to the log (Security Considerations).
+      // The snapshot's text never goes to the log.
       this.logger.info('mention snapshot', {
         ownerId,
         ref,

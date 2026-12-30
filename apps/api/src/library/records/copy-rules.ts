@@ -42,11 +42,9 @@ export type CopyPlan = Omit<CopyResult, 'record'> & {
 };
 
 /**
- * The copier's copy of a record: a free name, the servers usable
- * to the copier (all of them for "all systems"), each model replaced by the four steps of Flow 3, and
- * only the agents and the skills the copier sees, each skill pinned to the version he may attach; what fell out or
- * was replaced is
- * listed. A skill is copied as it is.
+ * The copier's copy of a record: a free name, the servers usable to the copier (all of them for "all systems"), each
+ * model replaced by the rule for an unavailable model, and only the agents and the skills the copier sees, each skill
+ * pinned to the version he may attach; what fell out or was replaced is listed. A skill is copied as it is.
  */
 export function planCopy(input: CopyInput): CopyPlan {
   const name = copyName(
@@ -146,7 +144,7 @@ function copyServers(
 }
 
 /**
- * kept when allowed, else the default chat model when chosen and allowed, else the first
+ * Kept when allowed, else the default chat model when chosen and allowed, else the first
  * allowed, else kept.
  */
 export function replaceModel(

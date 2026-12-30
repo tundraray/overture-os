@@ -127,10 +127,9 @@ export class ToolRunner {
   }
 
   /**
-   * The question (`effects.ask`) of the call; `agents.tool_confirmation` for an MCP tool. A tool with
-   * `review` is asked first, outside any transaction: its refusal is the answer and no request is made; its card is
-   * the request's content. Without `review` the content is the tool's
-   * `content(args, tools)` — `tools` the step's tools.
+   * The question (`effects.ask`) of the call; `agents.tool_confirmation` for an MCP tool. A tool with `review` is asked
+   * first, outside any transaction: its refusal is the answer and no request is made; its card is the request's
+   * content. Without `review` the content is the tool's `content(args, tools)` — `tools` the step's tools.
    */
   async confirmationRequest(
     call: ResolvedCall,
@@ -215,10 +214,9 @@ export class ToolRunner {
   }
 
   /**
-   * The execution of a call whose tool threw unexpectedly: `tool_error`
-   * with the error's safe text (a failed query gives only the database's message), masked and cut, for the model to
-   * decide what to do next; the error is logged whole with the
-   * call's id.
+   * The execution of a call whose tool threw unexpectedly: `tool_error` with the error's safe text (a failed query
+   * gives only the database's message), masked and cut, for the model to decide what to do next; the error is logged
+   * whole with the call's id.
    */
   toolError(call: ResolvedCall, error: unknown, logger: Logger): ToolExecution {
     logger.error('tool threw; the call ends as a tool error', {
@@ -233,14 +231,12 @@ export class ToolRunner {
   }
 
   /**
-   * Sends a confirmed call once: first the `tool_sent` intent through `ctx.guard`; `fenced`, or a
-   * call no longer awaiting confirmation, is not sent (Invariant 2). A changing MCP call or plugin action that unread
-   * messages hold is
-   * refused in the same transaction, without an intent. `editedArgs` are the arguments the
-   * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
-   * the tool in its input, `outside` or `in_commit`. `answers` — the
-   * user's answers of the decision, given to an `outside` tool. `grant` — the
-   * conversation's, for the third answer «allow in this conversation»: the decision carries it.
+   * Sends a confirmed call once: first the `tool_sent` intent through `ctx.guard`; `fenced`, or a call no longer
+   * awaiting confirmation, is not sent. A changing MCP call or plugin action that unread messages hold is refused in
+   * the same transaction, without an intent. `editedArgs` are the arguments the user edited; they replace the call's.
+   * `confirmed` — `content` of the resolved request, given to the tool in its input, `outside` or `in_commit`.
+   * `answers` — the user's answers of the decision, given to an `outside` tool. `grant` — the conversation's, for the
+   * third answer «allow in this conversation»: the decision carries it.
    */
   sendConfirmed(
     call: ResolvedCall,
@@ -258,9 +254,9 @@ export class ToolRunner {
   }
 
   /**
-   * Sends a call that needs a decision without asking anyone, as `sendConfirmed` with `confirmed` the card's
-   * content: a training tree's, whose intent is written alone (self-learning design-training.md KD-3, place 1),
-   * or one a permission allows (`grant`), whose intent comes with the decision «confirmed» carrying it.
+   * Sends a call that needs a decision without asking anyone, as `sendConfirmed` with `confirmed` the card's content: a
+   * training tree's, whose intent is written alone, or one a permission allows (`grant`), whose intent comes with the
+   * decision «confirmed» carrying it.
    */
   sendUnasked(
     call: ResolvedCall,

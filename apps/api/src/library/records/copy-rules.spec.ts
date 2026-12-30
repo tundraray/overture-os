@@ -72,7 +72,7 @@ function copy(fields: Partial<CopyInput>): CopyInput {
 
 const LONG_NAME = 'a'.repeat(80);
 
-describe("copy rule: a free name with the copy suffix, the copier's servers, each model replaced by the four steps of Flow 3, agents the copier does not see dropped and listed", () => {
+describe("copy rule: a free name with the copy suffix, the copier's servers, each model replaced by the rule for an unavailable model, agents the copier does not see dropped and listed", () => {
   it.each<{ name: string; input: CopyInput; expected: unknown }>([
     {
       name: 'step 1: a model allowed to the copier stays',
@@ -90,7 +90,7 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
       }),
     },
     {
-      name: 'AC-05.4: the first allowed model in "My access" order',
+      name: 'the first allowed model in "My access" order',
       input: copy({ allowedModels: [BORIS_FIRST, BORIS_SECOND] }),
       expected: expect.objectContaining({
         body: agent({ model: BORIS_FIRST }),
@@ -98,7 +98,7 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
       }),
     },
     {
-      name: 'AC-05.5: without allowed models the model stays',
+      name: 'without allowed models the model stays',
       input: copy({ allowedModels: [] }),
       expected: expect.objectContaining({ body: agent(), replacedModels: [] }),
     },
@@ -121,7 +121,7 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
       }),
     },
     {
-      name: 'DC-6: all servers become the servers usable to the copier',
+      name: 'all servers become the servers usable to the copier',
       input: copy({
         body: agent({ servers: ['*'] }),
         usableServers: ['sentry', 'gitlab'],
@@ -132,7 +132,7 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
       }),
     },
     {
-      name: 'DC-7: agents the copier does not see are dropped and listed',
+      name: 'agents the copier does not see are dropped and listed',
       input: copy({ body: agent({ agents: [AGENT_SEEN, AGENT_HIDDEN] }) }),
       expected: expect.objectContaining({
         body: agent({ agents: [AGENT_SEEN] }),
@@ -140,24 +140,24 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
       }),
     },
     {
-      name: 'DC-5: the copy suffix',
+      name: 'the copy suffix',
       input: copy({}),
       expected: expect.objectContaining({ name: 'payment review — copy' }),
     },
     {
-      name: 'DC-5: the least free number, case aside',
+      name: 'the least free number, case aside',
       input: copy({
         takenNames: ['Payment review — copy', 'payment review — copy 3'],
       }),
       expected: expect.objectContaining({ name: 'payment review — copy 2' }),
     },
     {
-      name: 'DC-5: a long name is cut so the suffix fits in 80',
+      name: 'a long name is cut so the suffix fits in 80',
       input: copy({ name: LONG_NAME }),
       expected: expect.objectContaining({ name: `${'a'.repeat(73)} — copy` }),
     },
     {
-      name: 'DC-5: a long name with a number is cut to 80',
+      name: 'a long name with a number is cut to 80',
       input: copy({
         name: LONG_NAME,
         takenNames: [`${'a'.repeat(73)} — copy`],

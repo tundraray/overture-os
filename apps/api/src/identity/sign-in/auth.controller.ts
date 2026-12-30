@@ -131,7 +131,7 @@ export class AuthController {
     setSessionCookie(res, session.token);
   }
 
-  /** Flow 1, start: 302 to the provider with the `aos_login` cookie, or to the login page. */
+  /** Starts a provider sign-in: 302 to the provider with the `aos_login` cookie, or to the login page. */
   @Public()
   @Get('sign-in/:providerId')
   async startProviderSignIn(
@@ -151,7 +151,10 @@ export class AuthController {
     res.redirect(302, started.authorizationUrl.href);
   }
 
-  /** Flow 1, return: 302 to `{FRONTEND_ORIGIN}{next}` with the session cookie, or to the login page with the reason. */
+  /**
+   * The return from the provider: 302 to `{FRONTEND_ORIGIN}{next}` with the session cookie, or to the login page with
+   * the reason.
+   */
   @Public()
   @Get('oauth/:providerId/callback')
   async providerCallback(
@@ -197,8 +200,8 @@ export class AuthController {
   }
 
   /**
-   * The user of the session with his own theme and the organisation's; the `aos_locale` cookie follows his
-   * choice (i18n KD-2), the theme cookie is the web's to keep.
+   * The user of the session with his own theme and the organisation's; the `aos_locale` cookie follows his choice, the
+   * theme cookie is the web's to keep.
    */
   @Get('me')
   async me(

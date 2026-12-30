@@ -334,10 +334,9 @@ export interface SubagentEnd {
 }
 
 /**
- * How a subagent of a call stands, from its `child_finished` delivered in the closing step (data-model
- * design-runtime.md, the `task` tool contract): `completed` — its report; `failed` — the reason
- * and the failure's text cut for the model; `stopped`; without a `child_finished` in this step — still
- * running, its report coming later as a message.
+ * How a subagent of a call stands, from its `child_finished` delivered in the closing step: `completed` — its report;
+ * `failed` — the reason and the failure's text cut for the model; `stopped`; without a `child_finished` in this step —
+ * still running, its report coming later as a message.
  */
 export function subagentEnd(
   finished: ChildFinishedPayload | undefined,
@@ -421,11 +420,10 @@ function render(
 }
 
 /**
- * The result of a list delegation (the `task` tool contract): a table of number,
- * item, status and the answer or the reason — with answer fields, a column per field and one for the reason.
- * A table longer than `maxChars` keeps every row: each answer cell is cut to an equal share and the items to
- * a line, and a last line says the full table is read with `read_tool_result` by the call's id. `full` is the
- * whole table, stored when it is cut.
+ * The result of a list delegation (the `task` tool contract): a table of number, item, status and the answer or the
+ * reason — with answer fields, a column per field and one for the reason. A table longer than `maxChars` keeps every
+ * row: each answer cell is cut to an equal share and the items to a line, and a last line says the full table is read
+ * with `read_tool_result` by the call's id. `full` is the whole table, stored when it is cut.
  */
 export function resultTable(input: {
   readonly rows: readonly TableRow[];

@@ -17,11 +17,11 @@
           },
           {
             "group": ["@mastra/*", "@mastra/**"],
-            "message": "ADR-0004: Mastra is declared by packages/agents only."
+            "message": "Mastra is declared by packages/agents only."
           },
           {
             "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-            "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+            "message": "a package is imported only through its single entry `.` (or `./testing`)."
           }
         ]
       }
@@ -38,11 +38,11 @@
             "patterns": [
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }

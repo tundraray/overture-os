@@ -59,8 +59,8 @@ import {
 } from './tracker';
 
 /**
- * The chat API of the agent platform (Contract Definitions): conversations, agents,
- * decisions, spend and the live stream. Every time field is an ISO string: bodies are JSON.
+ * The chat API of the agent platform: conversations, agents, decisions, spend and the live stream. Every time field is
+ * an ISO string: bodies are JSON.
  */
 
 /** Max length of a chat message after trimming. */
@@ -256,9 +256,8 @@ export const MentionOptionsQuerySchema = z.object({
 export type MentionOptionsQuery = z.infer<typeof MentionOptionsQuerySchema>;
 
 /**
- * Response of GET /api/mentions: the user's own live conversations,
- * documents of their trees and tasks of any status, each group recently changed first. A `null` title — not
- * titled yet.
+ * Response of GET /api/mentions: the user's own live conversations, documents of their trees and tasks of any status,
+ * each group recently changed first. A `null` title — not titled yet.
  */
 export const MentionOptionsResponseSchema = z.object({
   conversations: z
@@ -373,9 +372,8 @@ const NEEDS_TEXT_OR_FILES = {
 };
 
 /**
- * The fields of every send. `sendKey` is the send's key: one key is one send of
- * the user, a repeat of it creates nothing. `files` — the sender's uploaded files in the order of their tiles; `text`
- * may be empty only with files.
+ * The fields of every send. `sendKey` is the send's key: one key is one send of the user, a repeat of it creates
+ * nothing. `files` — the sender's uploaded files in the order of their tiles; `text` may be empty only with files.
  */
 const sendFields = {
   text: MessageTextSchema,
@@ -422,8 +420,8 @@ export type SendThreadMessageRequest = z.infer<
 >;
 
 /**
- * Body of POST /threads/:threadId/delayed (composer-context Contract Definitions): the message as a send composes it
- * and `sendAt` — its term, ISO 8601 with an offset.
+ * Body of POST /threads/:threadId/delayed: the message as a send composes it and `sendAt` — its term, ISO 8601 with an
+ * offset.
  */
 export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
   text: true,
@@ -451,8 +449,8 @@ export const DelayedMessageContentSchema = z.object({
 export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
 
 /**
- * A delayed message of a conversation (composer-context «Отложенное сообщение»): `sendAt` — its term in UTC;
- * `refusal` — `null` while it waits, otherwise why its send was refused.
+ * A delayed message of a conversation: `sendAt` — its term in UTC; `refusal` — `null` while it waits, otherwise why its
+ * send was refused.
  */
 export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
   id: IdSchema,
@@ -473,11 +471,10 @@ export const SendDelayedResponseSchema = z.object({
 export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 
 /**
- * Body of POST /threads/:threadId/fork, optional: at most one of `throughSeq` —
- * the message the fork inherits the history through — and `edit` — the user's message `seq` replaced by `text`
- * (with its `tools`, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
- * edited message's, and its `text` may be empty only when that message has files, which
- * the server checks.
+ * Body of POST /threads/:threadId/fork, optional: at most one of `throughSeq` — the message the fork inherits the
+ * history through — and `edit` — the user's message `seq` replaced by `text` (with its `tools`, as a send). Neither
+ * forks the whole conversation. The edit carries no files: the fork takes the edited message's, and its `text` may be
+ * empty only when that message has files, which the server checks.
  */
 export const ForkRequestSchema = z
   .object({
@@ -613,9 +610,8 @@ export type AwaitingCount = z.infer<typeof AwaitingCountSchema>;
 // Agents
 
 /**
- * The record a run started from, as it was at the start:
- * `author` is `null` for a system record, `subagent` is the subagent's name for a run of a subagent.
- * The record's live state the web reads from GET /api/library by `recordId`.
+ * The record a run started from, as it was at the start: `author` is `null` for a system record, `subagent` is the
+ * subagent's name for a run of a subagent. The record's live state the web reads from GET /api/library by `recordId`.
  */
 export const RunOriginSchema = z.object({
   recordId: IdSchema,
@@ -774,8 +770,8 @@ export const AnswerToolCallSchema = z.object({
 export type AnswerToolCall = z.infer<typeof AnswerToolCallSchema>;
 
 /**
- * The mark of a message a schedule sent (schedules KD-5): the schedule, its name at the time of sending and
- * whether the run was manual. The model never sees it.
+ * The mark of a message a schedule sent: the schedule, its name at the time of sending and whether the run was manual.
+ * The model never sees it.
  */
 export const ScheduleMarkSchema = z.object({
   scheduleId: z.string().min(1),
@@ -862,12 +858,11 @@ export const ToolResultEntrySchema = entry(
 export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
 
 /**
- * One entry of an agent's history (HistoryEntry) as the agents' `history` returns it:
- * a `model_answer` carries its tool calls. A `task` carries `tools` only at a conversation's root: its
- * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
- * by hand. `sentAt` — when the user sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
- * `task`. `tools` — what the user chose for the message, empty without any. `files` — the
- * message's attachments, empty without any. `mentions` — its mentions with their snapshots,
+ * One entry of an agent's history (HistoryEntry) as the agents' `history` returns it: a `model_answer` carries its tool
+ * calls. A `task` carries `tools` only at a conversation's root: its first message becomes the root's task. `schedule`
+ * marks a message a schedule sent; `null` for one typed by hand. `sentAt` — when the user sent a `task` or a
+ * `user_message`, ISO 8601 in UTC; `null` on a subagent's `task`. `tools` — what the user chose for the message, empty
+ * without any. `files` — the message's attachments, empty without any. `mentions` — its mentions with their snapshots,
  * empty without any.
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
@@ -911,8 +906,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       /** The final subagent whose completed report a deep agent's refused answer lacked; absent for other notices. */
       missingReport: z.string().min(1).optional(),
       /**
-       * The outcome of a training round: its version's counts, or `null` when
-       * the trainer found nothing to improve; absent for other notices.
+       * The outcome of a training round: its version's counts, or `null` when the trainer found nothing to improve;
+       * absent for other notices.
        */
       trainingRound: TrainingRoundSchema.nullable().optional(),
       /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
@@ -950,8 +945,7 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 /**
  * The fields `endsTurn` reads: the storage form of `agents` and the screen form `HistoryEntry` both pass without
- * mapping (chat-elements, «Правило конца хода `endsTurn`»). A platform message is not among them: it is in no feed
- * and ends no turn.
+ * mapping. A platform message is not among them: it is in no feed and ends no turn.
  */
 export type TurnEndInput =
   | {
@@ -980,10 +974,9 @@ const TURN_END_EVENTS: readonly HistoryEvent[] = [
 ];
 
 /**
- * The entry ends an agent's turn: an answer without tool calls, unless a CLI's sub-agent gave it, or
- * an `interrupted`, `stopped` or `failed` event. A turn is the entries after the last entry this holds for; the tools
- * step and the feed both split
- * history by it.
+ * The entry ends an agent's turn: an answer without tool calls, unless a CLI's sub-agent gave it, or an `interrupted`,
+ * `stopped` or `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed
+ * both split history by it.
  */
 export function endsTurn(entry: TurnEndInput): boolean {
   if (entry.kind === 'model_answer')
@@ -1089,7 +1082,7 @@ export type ConfirmationStatus = z.infer<typeof ConfirmationStatusSchema>;
 const ConfirmationShape = {
   decisionId: z.string().min(1),
   agentId: z.string().min(1),
-  /** The tool call that asked: an `ask_user` row finds its decision by it (chat-forms, «Операции»). */
+  /** The tool call that asked: an `ask_user` row finds its decision by it. */
   callId: z.string().min(1),
   /** The card is answered on another computer of the user, not by the client that reads it; absent otherwise. */
   otherDesktop: z.literal(true).optional(),
@@ -1236,10 +1229,9 @@ export const RecordFocusSchema = z.object({
 export type RecordFocus = z.infer<typeof RecordFocusSchema>;
 
 /**
- * The training an agent belongs to: the trained agent, the training — its
- * trainer's id — and whether this is the trainer itself rather than a replay below it. `null` outside a training, the
- * chat that started a test run included. In a test run
- * (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
+ * The training an agent belongs to: the trained agent, the training — its trainer's id — and whether this is the
+ * trainer itself rather than a replay below it. `null` outside a training, the chat that started a test run included.
+ * In a test run (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
  */
 export const ConversationTrainingSchema = z
   .object({
@@ -1368,10 +1360,7 @@ export const DeepAgentRunViewSchema = z.object({
 });
 export type DeepAgentRunView = z.infer<typeof DeepAgentRunViewSchema>;
 
-/**
- * One task of a session's list (Contract «`GET /api/agents/:agentId/tasks`»): its number in the session counts
- * from 1 and is never reused.
- */
+/** One task of a session's list: its number in the session counts from 1 and is never reused. */
 export const SessionTaskViewSchema = z.object({
   id: z.number().int().positive(),
   subject: z.string().min(1),
@@ -1382,8 +1371,8 @@ export const SessionTaskViewSchema = z.object({
 export type SessionTaskView = z.infer<typeof SessionTaskViewSchema>;
 
 /**
- * Status of a delegation, not of a task of the list: `running` —
- * the subagent's runtime task is queued, running or waiting; `cancelled` — it was stopped.
+ * Status of a delegation, not of a task of the list: `running` — the subagent's runtime task is queued, running or
+ * waiting; `cancelled` — it was stopped.
  */
 export const DelegationStatusSchema = z.enum([
   'running',
@@ -1425,9 +1414,9 @@ export type AgentTasksView = z.infer<typeof AgentTasksViewSchema>;
 // Live stream
 
 /**
- * What changed in a conversation, by what the web rereads for it: an agent's
- * records (`entries`, with `agentId`), the conversation's state, its list row, its deletion, or the user's change of
- * one of its documents or the deletion of one of its files (`documents`).
+ * What changed in a conversation, by what the web rereads for it: an agent's records (`entries`, with `agentId`), the
+ * conversation's state, its list row, its deletion, or the user's change of one of its documents or the deletion of one
+ * of its files (`documents`).
  */
 export const LiveChangeKindSchema = z.enum([
   'entries',

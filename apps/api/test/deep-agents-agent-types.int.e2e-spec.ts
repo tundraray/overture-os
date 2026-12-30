@@ -189,7 +189,7 @@ function stateOf(record: RecordDetail): unknown {
   };
 }
 
-describe('deep-agents / agent-types - the chat is a second door into the library and opens it only as far as the user could', () => {
+describe('record tools: the chat is a second door into the library and opens it only as far as the user could', () => {
   beforeAll(async () => {
     harness = await createTestApp({
       workers: true,
@@ -228,7 +228,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   }, TEST_TIMEOUT_MS);
 
   it(
-    'INT-1 A "rights": the chat refuses before any card a plugin record (read_only), a built-in record to a user (admin_only) and its delete to the administrator (builtin); nothing changes',
+    '"rights": the chat refuses before any card a plugin record (read_only), a built-in record to a user (admin_only) and its delete to the administrator (builtin); nothing changes',
     async () => {
       // Given: A leads plugins and gives B his plugin with the deep agent R; B and A turned it on (only a turned-on plugin's
       //   record is in A's own list, so his chat sees it: one not turned on answers as a missing record)
@@ -311,7 +311,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-1 B "no leak": a private record of another user answers as a missing one to read and edit, and list_records holds only what the user sees',
+    '"no leak": a private record of another user answers as a missing one to read and edit, and list_records holds only what the user sees',
     async () => {
       // Given: B's private record; B's plugin with R3 given to A and turned on, and a second plugin given to A but not turned on; A's own record
       const role = await newRole('records-int1b');
@@ -410,7 +410,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-1 C "servers": list_records names the server the user may use with only the tools he has a right to, and reads the rights at each call',
+    '"servers": list_records names the server the user may use with only the tools he has a right to, and reads the rights at each call',
     async () => {
       // Given: A's role may call only `search_logs` of the logs server and has no grant on the back office
       const roleC = await newRole('records-int1c');
@@ -468,7 +468,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-1 D "rule wiring": create_record with a server the user may not use is refused server_not_allowed with the path and the server, before any card',
+    '"rule wiring": create_record with a server the user may not use is refused server_not_allowed with the path and the server, before any card',
     async () => {
       // Given: A without any right on the back office
       const roleD = await newRole('records-int1d');
@@ -498,7 +498,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-2 A "reject": a rejected card saves nothing, the next approved card saves exactly one record with the id that card carried and the flag off',
+    '"reject": a rejected card saves nothing, the next approved card saves exactly one record with the id that card carried and the flag off',
     async () => {
       const role = await newRole('records-int2a');
       const a = await newUser([role]);
@@ -579,7 +579,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-2 C "stale version": a card made stale by an edit through the library is refused version_conflict, and the library\'s edit stays',
+    '"stale version": a card made stale by an edit through the library is refused version_conflict, and the library\'s edit stays',
     async () => {
       // Given: A's own deep agent R in version 3
       const role = await newRole('records-int2c');

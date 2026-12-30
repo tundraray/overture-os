@@ -58,7 +58,7 @@ function warningOf(
   return `${notWorking} ${t(`defaults.${purpose}.consequence`)}`;
 }
 
-/** The three reads together: the fields' options come from the catalogue and the providers (design-web, where it differs from the UXRD). */
+/** The three reads together: the fields' options come from the catalogue and the providers. */
 function loadState(
   t: ModelsTranslator,
   resources: readonly Resource<unknown>[],
@@ -81,7 +81,7 @@ type ModelDefaultsFormProps = {
   reloadAll: () => void;
 };
 
-/** the chat and the embedding model by default, the first block of "Models". */
+/** The chat and the embedding model by default, the first block of "Models". */
 export function ModelDefaultsForm({
   defaults,
   providers,

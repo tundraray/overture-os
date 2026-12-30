@@ -27,15 +27,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -56,15 +56,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -85,15 +85,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -114,15 +114,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -143,15 +143,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -172,15 +172,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -201,15 +201,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -230,15 +230,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -259,15 +259,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -288,15 +288,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -317,15 +317,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -346,15 +346,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -375,15 +375,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }
@@ -404,15 +404,15 @@
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger they receive; Sentry stays in the applications."
+                "message": "packages log through the logger they receive; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }

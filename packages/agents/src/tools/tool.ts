@@ -27,9 +27,9 @@ import type { RunStart } from '../start/run-definition';
 import type { ConnectableServer, SessionTool } from './tool-registry';
 
 /**
- * What an agent declares of its tools — plain data its class makes from its definition. It selects the agent's
- * tools in all three groups (tool-declaration.md): the runtime tools and the agent's own tools by the names in
- * `tools`, the external ones from the registry by those names and by `servers`.
+ * What an agent declares of its tools — plain data its class makes from its definition. It selects the agent's tools in
+ * all three groups: the runtime tools and the agent's own tools by the names in `tools`, the external ones from the
+ * registry by those names and by `servers`.
  */
 export interface ToolDeclaration {
   /** Registry server names, or `*` for every server: they narrow the external tools the owner may use. */
@@ -42,10 +42,7 @@ export interface ToolDeclaration {
   readonly startable: readonly string[];
   /** The agent may give the same work for a list of items. */
   readonly listDelegation: boolean;
-  /**
-   * The saved scripts the agent owns: each is a `script__<name>` tool of its own (self-learning scripts KD-4), given
-   * with `run_code`.
-   */
+  /** The saved scripts the agent owns: each is a `script__<name>` tool of its own, given with `run_code`. */
   readonly scripts: DeepAgentContent['scripts'];
 }
 
@@ -119,9 +116,8 @@ export interface ToolCaller {
   /** Set by the task's immutable input, never by a model's arguments. */
   readonly procedureReadOnly?: true;
   /**
-   * The caller's task list is fixed (the trainer's pool, design-task-list.md «Список тренера»): no task is created
-   * or deleted, and the tasks with these numbers, and any above them, are moved by code only; `null` — an ordinary
-   * list.
+   * The caller's task list is fixed (the trainer's pool): no task is created or deleted, and the tasks with these
+   * numbers, and any above them, are moved by code only; `null` — an ordinary list.
    */
   readonly fixedTasks: readonly number[] | null;
   /** Whose memory the caller sees, as its kind built it; `null` — none. */
@@ -330,7 +326,7 @@ interface AgentToolBase<Args> {
    * owner's rights or library is never here: the model is told of it by a section of the state.
    */
   describe?(declaration: ToolDeclaration): ToolDescription<Args>;
-  /** A conversation's root gets the tool without naming it, and nobody else does (Invariant 4). */
+  /** A conversation's root gets the tool without naming it, and nobody else does. */
   readonly rootOnly?: boolean;
   /**
    * The model sees the tool only as a line of the list of tools it may load, as an MCP tool, until a `load_tools` call
@@ -347,10 +343,9 @@ interface AgentToolBase<Args> {
    */
   readonly readOnly?: boolean;
   /**
-   * What of the call's arguments may go to the log, which reaches Sentry: a tool whose arguments carry
-   * a prompt, a record's content or a brief names only the fields that identify the call
-   * (Logging). Without it the arguments are logged whole. It gets only arguments that
-   * fit `argsSchema`; of any other the log holds the keys.
+   * What of the call's arguments may go to the log, which reaches Sentry: a tool whose arguments carry a prompt, a
+   * record's content or a brief names only the fields that identify the call (Logging). Without it the arguments are
+   * logged whole. It gets only arguments that fit `argsSchema`; of any other the log holds the keys.
    */
   loggedArgs?(args: Args): Record<string, unknown>;
 }
@@ -384,9 +379,8 @@ export interface OutsideAgentTool<Args> extends AgentToolBase<Args> {
 }
 
 /**
- * A tool of any of the three groups (tool-declaration.md): a runtime tool, an agent's own tool or a tool `apps/api`
- * registers in the registry. `execute`, `content` and `describe` are methods, so a tool with concrete arguments is
- * an `AgentTool`.
+ * A tool of any of the three groups: a runtime tool, an agent's own tool or a tool `apps/api` registers in the
+ * registry. `execute`, `content` and `describe` are methods, so a tool with concrete arguments is an `AgentTool`.
  */
 export type AgentTool<Args = unknown> =
   InCommitAgentTool<Args> | OutsideAgentTool<Args>;

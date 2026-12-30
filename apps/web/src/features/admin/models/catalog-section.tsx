@@ -52,17 +52,14 @@ const embeddingPriceCells = (
       : '—',
   );
 
-/** the catalogue by id, so the models of one provider stand together. */
+/** The catalogue by id, so the models of one provider stand together. */
 const byId = (
   models: readonly CatalogModel[],
   locale: string,
 ): CatalogModel[] =>
   [...models].sort((a, b) => a.id.localeCompare(b.id, locale));
 
-/**
- * enterprise-access MC-30 with model-providers MC-7: the removal body names the personal denies removed with
- * the model, and a default model adds its consequence.
- */
+/** The removal body names the personal denies removed with the model, and a default model adds its consequence. */
 function removeBodyOf(
   t: ModelsTranslator,
   model: CatalogModel,
@@ -85,7 +82,7 @@ function Truncated({ text }: { text: string }) {
   );
 }
 
-/** what turning off a default model stops; `null` — the model is no default. */
+/** What turning off a default model stops; `null` — the model is no default. */
 function offConsequence(
   t: ModelsTranslator,
   model: CatalogModel,
@@ -106,7 +103,7 @@ type CatalogSectionProps = {
 };
 
 /**
- * the model catalogue with provider, purpose and prices, "Add model", "Edit" and
+ * The model catalogue with provider, purpose and prices, "Add model", "Edit" and
  * "Remove from catalog". The data come from `ModelsScreen`.
  */
 export function CatalogSection({
@@ -130,7 +127,7 @@ export function CatalogSection({
     try {
       await adminApi.models.remove(model.id);
     } catch (error) {
-      // design-admin.md, Error handling: a model already gone is the outcome asked for; the re-read shows it.
+      // A model already gone is the outcome asked for; the re-read shows it.
       if (
         !isApiRequestError(error) ||
         error.code !== AccessErrorCode.MODEL_NOT_FOUND
@@ -143,7 +140,7 @@ export function CatalogSection({
     toast.success(t('catalog.removed'));
   };
 
-  /** one field saved in place; the section is read again after the answer, a refusal stays at the switch. */
+  /** One field saved in place; the section is read again after the answer, a refusal stays at the switch. */
   const saveField = async (
     model: CatalogModel,
     body: { main: boolean } | { enabled: boolean },
@@ -170,7 +167,7 @@ export function CatalogSection({
   };
 
   /**
-   * the window or the output limit in the page's number format; «not set» without one; «—» for
+   * The window or the output limit in the page's number format; «not set» without one; «—» for
    * an embedding model.
    */
   const tokensCell = (key: string, tokens: number | null | undefined) => {

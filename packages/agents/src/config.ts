@@ -28,19 +28,19 @@ const positiveInteger = (fallback: number) =>
   );
 
 /**
- * Runtime settings of design-agents.md: env names and defaults. Model providers, their keys and the
- * default models live in the database, never here.
+ * Runtime settings: env names and defaults. Model providers, their keys and the default models live in the database,
+ * never here.
  */
 const AgentsEnvSchema = z.object({
   AGENT_MAX_DEPTH: positiveInteger(4),
   MCP_CALL_TIMEOUT_MS: positiveInteger(60_000),
-  // design-code-execution.md, Runtime settings.
+  // Limits of code execution.
   CODE_RUN_TIMEOUT_MS: positiveInteger(600_000),
   CODE_RUN_MEMORY_MB: positiveInteger(512),
   CODE_RUN_MAX_TOOL_CALLS: positiveInteger(200),
   CODE_RUN_MAX_CONCURRENT: positiveInteger(16),
   CODE_RUN_MAX_CONCURRENT_PER_USER: positiveInteger(4),
-  // Development is anything but `production`, unset included (plan Notes 10).
+  // Development is anything but `production`, unset included.
   NODE_ENV: z.preprocess(unsetWhenEmpty, z.string().optional()),
 });
 
@@ -88,11 +88,10 @@ export interface CodeRunConfig {
 }
 
 /**
- * Parses Runtime settings of the agents package. `variables` are the environment variables the
- * composition root hands over, `NODE_ENV` among them; it adds the assistant's names itself (the package reads no
- * environment). An
- * invalid value throws naming the variable — the start stops. Rights and model prices are not settings: they
- * come from the access gate.
+ * Parses the runtime settings of the agents package. `variables` are the environment variables the composition root
+ * hands over, `NODE_ENV` among them; it adds the assistant's names itself (the package reads no environment). An
+ * invalid value throws naming the variable — the start stops. Rights and model prices are not settings: they come from
+ * the access gate.
  */
 export function parseAgentsConfig(
   variables: Readonly<Record<string, unknown>>,
