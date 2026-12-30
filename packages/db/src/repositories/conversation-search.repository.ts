@@ -327,9 +327,8 @@ export class ConversationSearchRepository {
 
   /**
    * `sent` — the owner's own messages at live roots: the match repeats the index expression and its kinds word for
-   * word, so the planner proves the partial index; a schedule's message, an empty text and the start message of a
-   * tracker task's conversation are left out, a forwarded tracker comment stays. `latest` keeps the last
-   * message of each text.
+   * word, so the planner proves the partial index; a schedule's message and an empty text are left
+   * out. `latest` keeps the last message of each text.
    */
   private promptsQuery(input: SentTextInput): SQL {
     const searched = input.query !== undefined;
@@ -367,7 +366,6 @@ export class ConversationSearchRepository {
           ${inThread}
           and ${messageText(entry.content)} <> ''
           and jsonb_typeof(${entry.content} -> 'schedule') is distinct from 'object'
-          and not (${entry.kind} = ${literal('task')} and (${task.input} ->> 'trackerTask') is not null)
       ),
       latest as (
         select distinct on (sent.text) sent.* from sent

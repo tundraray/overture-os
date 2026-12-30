@@ -6,7 +6,7 @@ import type {
   ToolRegistry,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
-import { CHAT_TASK_TYPE, type ScheduleAccess } from '@overture-os/contracts';
+import { CHAT_TASK_TYPE, type TrackerAccess } from '@overture-os/contracts';
 import type {
   ConversationsRepository,
   RuntimeTasksRepository,
@@ -19,7 +19,7 @@ import { SteeringTools } from './steering-tools';
 const TARGET = '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40';
 
 /** Runs one tool in a turn of a schedule: its result and the actions that reached the target conversation. */
-async function runScheduled(toolName: string, access: ScheduleAccess) {
+async function runScheduled(toolName: string, access: TrackerAccess) {
   const reached: string[] = [];
   const logger = { child: () => logger, info: () => undefined };
   const registered: InCommitAgentTool<unknown>[] = [];

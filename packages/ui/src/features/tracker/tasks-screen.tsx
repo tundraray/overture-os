@@ -13,7 +13,7 @@ import { useResource } from '../../use-resource';
 
 import { ListSkeleton, TaskList } from './task-list';
 
-/** The user's tasks, recently changed first; read on open and on any conversation's state, row or deletion. */
+/** The user's tasks, recently changed first; read on open, on a change of the tasks and on any conversation's change. */
 export function TasksScreen() {
   const t = useTranslations('tracker.list');
   const list = useResource(trackerApi.list, 'tracker', 'tracker');
@@ -28,7 +28,7 @@ export function TasksScreen() {
       ) : list.data === undefined ? (
         <ListSkeleton />
       ) : (
-        <TaskList tasks={list.data.tasks} />
+        <TaskList tasks={list.data} />
       )}
     </PageContainer>
   );

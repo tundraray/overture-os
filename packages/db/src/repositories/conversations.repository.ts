@@ -5,6 +5,7 @@ import {
   eq,
   getTableColumns,
   gt,
+  gte,
   ilike,
   inArray,
   isNotNull,
@@ -43,6 +44,7 @@ import {
   identityUsers,
   messages,
   runtimeTasks,
+  trackerTaskRuns,
   type ConversationCli,
 } from '../schema';
 import { storableJson } from '../schema/helpers';
@@ -286,13 +288,16 @@ const ANSWER = [
   sql`jsonb_array_length(entry.content -> 'toolCalls') = 0 and entry.content -> 'parentCallId' is null`,
 ] as const;
 
-/**
- * A history entry that is a `failed` event the owner has not seen: the search stops at his «seen through» mark, so a
- * read history is not walked.
- */
-const UNSEEN_FAILURE = [
+/** A history entry that is a `failed` event. */
+const FAILURE = [
   HistoryEntryKindSchema.enum.event,
-  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed} and entry.seq > ${conversations.seenThroughSeq}`,
+  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed}`,
+] as const;
+
+/** A {@link FAILURE} the owner has not seen: the search stops at his «seen through» mark, so a read history is not walked. */
+const UNSEEN_FAILURE = [
+  FAILURE[0],
+  sql`${FAILURE[1]} and entry.seq > ${conversations.seenThroughSeq}`,
 ] as const;
 
 /** The seq of the conversation's last answer without calls; `null` — none. */
@@ -810,6 +815,43 @@ export class ConversationsRepository {
       .leftJoinLateral(answer, sql`true`)
       .leftJoinLateral(failure, sql`true`)
       .where(and(inArray(conversations.id, [...rootIds]), isRoot));
+  }
+
+  /**
+   * Why the work of these runs of tasks failed, by the id of the run: the reason of the last failure in the run's
+   * conversation before the next run of the same task there. A run whose conversation answered after its failure, or
+   * did not fail, is absent.
+   */
+  async runFailures(runIds: readonly string[]): Promise<Map<string, string>> {
+    if (runIds.length === 0) return new Map();
+    const nextRun = sql`(select min(next_run.created_at) from ${trackerTaskRuns} next_run where next_run.task_id = ${trackerTaskRuns.taskId} and next_run.conversation_id = ${trackerTaskRuns.conversationId} and next_run.created_at > ${trackerTaskRuns.createdAt})`;
+    const entry = alias(messages, 'entry');
+    const ending = this.db.client
+      .select({ kind: entry.kind, content: entry.content })
+      .from(entry)
+      .where(
+        and(
+          eq(entry.conversationId, trackerTaskRuns.conversationId),
+          gte(entry.createdAt, trackerTaskRuns.createdAt),
+          sql`${entry.createdAt} < coalesce(${nextRun}, 'infinity')`,
+          or(
+            and(eq(entry.kind, FAILURE[0]), FAILURE[1]),
+            and(eq(entry.kind, ANSWER[0]), ANSWER[1]),
+          ),
+        ),
+      )
+      .orderBy(desc(entry.seq))
+      .limit(1)
+      .as('ending');
+    const rows = await this.db.client
+      .select({
+        id: trackerTaskRuns.id,
+        reason: sql<string>`${ending.content} ->> 'reason'`,
+      })
+      .from(trackerTaskRuns)
+      .innerJoinLateral(ending, eq(ending.kind, FAILURE[0]))
+      .where(inArray(trackerTaskRuns.id, [...runIds]));
+    return new Map(rows.map(({ id, reason }) => [id, reason]));
   }
 
   /** The place of the owner's conversation or agent `taskId`, deleted ones too; `undefined` — he has none with this id. */

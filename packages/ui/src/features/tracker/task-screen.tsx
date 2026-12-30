@@ -23,7 +23,7 @@ import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
 export function TaskScreen({ id }: { id: string }) {
   const { navigate } = useAppPlatform();
   const followUp = useFollowUp();
-  const task = useLiveTask(id, null);
+  const task = useLiveTask(id);
 
   if (isNotFound(task.error)) return <ThreadNotice variant="task-not-found" />;
   if (task.status === 'error')
@@ -60,7 +60,7 @@ function PageTaskHeader({ taskId, title, badge, actions }: TaskHeaderParts) {
   );
 }
 
-/** Loading: the instruction and two conversations as skeletons. */
+/** Loading: the instruction and the last answer as skeletons. */
 function TaskSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-3">

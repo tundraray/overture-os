@@ -12,11 +12,11 @@ import { ShellLink } from '../../shell-link';
 import { Skeleton } from '../../skeleton';
 import { cn } from '../../utils';
 
-import { TrackerStatusLabel } from './tracker-status';
+import { TaskStateLabel } from './tracker-status';
 
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'];
 
-/** The tasks as rows of a title and a status, or the empty state. */
+/** The tasks as rows of a title and a state, or the empty state. */
 export function TaskList({ tasks }: { tasks: readonly TrackerTaskSummary[] }) {
   const t = useTranslations('tracker.list');
   if (tasks.length === 0) return <EmptyList />;
@@ -34,7 +34,7 @@ export function TaskList({ tasks }: { tasks: readonly TrackerTaskSummary[] }) {
             >
               {task.title}
             </span>
-            <TrackerStatusLabel status={task.status} />
+            <TaskStateLabel state={task.state} />
           </ShellLink>
         </li>
       ))}

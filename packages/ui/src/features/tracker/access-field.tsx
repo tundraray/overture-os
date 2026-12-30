@@ -4,8 +4,8 @@ import type { RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import {
-  ScheduleAccessSchema,
-  type ScheduleAccess,
+  TrackerAccessSchema,
+  type TrackerAccess,
 } from '@overture-os/contracts';
 
 import { AdminRadioField } from '../../admin-form';
@@ -14,10 +14,10 @@ import { CAPTION } from '../../documents/form-parts';
 import { cn } from '../../utils';
 
 export type AccessFieldProps = {
-  value: ScheduleAccess;
+  value: TrackerAccess;
   /** The consent to "Full access"; every new choice of the access clears it. */
   consent: boolean;
-  onChange: (access: ScheduleAccess, consent: boolean) => void;
+  onChange: (access: TrackerAccess, consent: boolean) => void;
   /** Takes focus when the form is saved without the consent. */
   consentRef: RefObject<HTMLButtonElement | null>;
   /** The id of the line that asks for the consent: the form's save button is described by it. */
@@ -41,7 +41,7 @@ export function AccessField({
         label={t('label')}
         value={value}
         onChange={(access) => onChange(access, false)}
-        options={ScheduleAccessSchema.options.map((access) => ({
+        options={TrackerAccessSchema.options.map((access) => ({
           value: access,
           label: t(access),
           hint: t(`${access}Hint`),

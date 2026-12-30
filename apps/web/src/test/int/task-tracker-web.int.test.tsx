@@ -87,23 +87,22 @@ describe('task-tracker web', () => {
   });
 
   it('a failed background re-read keeps the task on screen, and the next one shows the new data', async () => {
-    const task = (description: string): TrackerTaskView =>
+    const task = (instruction: string): TrackerTaskView =>
       TrackerTaskViewSchema.parse({
         id: TASK_ID,
         title: 'Fix the payment',
-        description,
-        status: 'todo',
-        priority: 'none',
-        dueDate: null,
-        labels: [],
-        parent: null,
-        subtaskCounts: { done: 0, total: 0 },
-        subtasks: [],
-        createdAt: '2026-10-28T10:00:00.000Z',
-        updatedAt: '2026-10-28T10:00:00.000Z',
-        conversations: [],
-        feed: [{ kind: 'created', at: '2026-10-28T10:00:00.000Z' }],
-        forwardTo: null,
+        instruction,
+        state: 'not_scheduled',
+        when: null,
+        nextRunAt: null,
+        paused: false,
+        agent: null,
+        conversation: null,
+        unread: false,
+        lastRefusal: null,
+        newChatPerRun: false,
+        access: 'read',
+        lastRun: null,
       });
     const answers: (() => Response)[] = [
       () => HttpResponse.json(task('Fails on 3DS')),

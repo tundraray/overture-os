@@ -1,7 +1,7 @@
 'use client';
 
 import { MoreHorizontalIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
@@ -21,24 +21,14 @@ import { FormError } from '../../form-feedback';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { failedText } from '../../server-text';
 import { useResource, type Resource } from '../../use-resource';
+import { DocumentMarkdown } from '../chat/content/document-markdown';
 
-import { TaskConversations } from './task-conversations';
-import { TrackerStatusLabel } from './tracker-status';
+import { TaskStateLabel } from './tracker-status';
 
-/**
- * The task as both frames show it: read on open, on the records of its own conversations and on any conversation's
- * state, row or deletion. `conversationId` — the conversation whose panel shows the task: its new records re-read it
- * too, so a change the chat made in words shows.
- */
-export function useLiveTask(
-  id: string,
-  conversationId: string | null,
-): Resource<TrackerTaskView> {
+/** The task as both frames show it: read on open, on a change of the user's tasks and on any conversation's change. */
+export function useLiveTask(id: string): Resource<TrackerTaskView> {
   const task = useResource(() => trackerApi.get(id), id, 'tracker');
-  useReloadOnAnyChange(task.reload, [
-    ...(task.data?.conversations.map(({ id: own }) => own) ?? []),
-    ...(conversationId === null ? [] : [conversationId]),
-  ]);
+  useReloadOnAnyChange(task.reload);
   return task;
 }
 
@@ -51,7 +41,7 @@ export type TaskHeaderParts = {
 };
 
 /**
- * The task's body, shared by the page and the panel tab: its instruction, its conversations and the deletion dialog.
+ * The task's body, shared by the page and the panel tab: its instruction, the last answer and the deletion dialog.
  * The frame draws the header from `header` and decides where a deletion leads.
  */
 export function TaskBody({
@@ -66,6 +56,7 @@ export function TaskBody({
   const t = useTranslations('tracker.task');
   const tErrors = useTranslations('errors');
   const logger = useLogger();
+  const answerId = useId();
   const [deleting, setDeleting] = useState(false);
 
   async function remove(): Promise<void> {
@@ -90,7 +81,7 @@ export function TaskBody({
       {header({
         taskId: task.id,
         title: task.title,
-        badge: <TrackerStatusLabel status={task.status} />,
+        badge: <TaskStateLabel state={task.state} />,
         actions: (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -112,13 +103,16 @@ export function TaskBody({
           </DropdownMenu>
         ),
       })}
-      {task.description.trim() !== '' && (
-        <p className="max-w-160 text-ui whitespace-pre-wrap wrap-break-word text-foreground">
-          {task.description}
-        </p>
-      )}
-      {task.conversations.length > 0 && (
-        <TaskConversations conversations={task.conversations} />
+      <p className="max-w-160 text-ui whitespace-pre-wrap wrap-break-word text-foreground">
+        {task.instruction}
+      </p>
+      {task.lastRun?.answer != null && (
+        <section aria-labelledby={answerId} className="flex flex-col gap-2">
+          <h2 id={answerId} className="text-ui font-medium">
+            {t('lastAnswer')}
+          </h2>
+          <DocumentMarkdown text={task.lastRun.answer.text} />
+        </section>
       )}
       <ConfirmDialog
         open={deleting}

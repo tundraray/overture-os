@@ -12,9 +12,7 @@ import {
   ASK_USER_TOOL,
   CREATE_RECORD_TOOL,
   LIST_SCHEDULES_TOOL,
-  LIST_TASKS_TOOL,
   MANAGE_SCHEDULE_TOOL,
-  MANAGE_TASK_TOOL,
   RUN_CODE_TOOL,
   ScheduleListResponseSchema,
   ScheduleRunsPageSchema,
@@ -23,8 +21,8 @@ import {
   SET_PERSONAL_INSTRUCTIONS_TOOL,
   type ConversationView,
   type ScheduleBody,
-  type ScheduleRule,
   type ScheduleRunsPage,
+  type TrackerRule,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { fixtureCallsOf } from '@overture-os/mcp-fixture';
@@ -148,7 +146,7 @@ function pass(): Promise<boolean> {
 }
 
 function body(
-  fields: Partial<ScheduleBody> & { rule: ScheduleRule },
+  fields: Partial<ScheduleBody> & { rule: TrackerRule },
 ): ScheduleBody {
   return {
     instruction: `Instruction ${randomUUID()}`,
@@ -591,7 +589,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     async () => {
       const start = at('2030-05-06T08:00:00Z');
       clock.set(start);
-      const hourly: ScheduleRule = { kind: 'every_hours', hours: 1 };
+      const hourly: TrackerRule = { kind: 'every_hours', hours: 1 };
 
       // The chip agent: a plugin record its lead releases, the administrator gives the plugin to the role and Anna
       //   turns it on; then the administrator takes the plugin from the role
@@ -843,7 +841,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         'UC-6: the daily report conversation',
         'Ready.',
       );
-      const nineDaily: ScheduleRule = { kind: 'daily', time: '09:00' };
+      const nineDaily: TrackerRule = { kind: 'daily', time: '09:00' };
       const here = await schedules.create(
         body({
           name: 'Here',
@@ -1117,7 +1115,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       clock.set(start);
       const anna = chatApi(harness.app, await user());
       const schedules = schedulesOf(anna);
-      const hourly: ScheduleRule = { kind: 'every_hours', hours: 1 };
+      const hourly: TrackerRule = { kind: 'every_hours', hours: 1 };
 
       // A schedule that allows nothing; its run asks for the changing tool and for a `run_code` write
       const unallowed = 'UC-4: note the failures without permission';
@@ -1223,13 +1221,11 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       const atFull = deletedScript.calls[1]!;
       const everyTool = [
         MANAGE_SCHEDULE_TOOL,
-        MANAGE_TASK_TOOL,
         ASK_USER_TOOL,
         SET_PERSONAL_INSTRUCTIONS_TOOL,
         CREATE_NOTE,
         CREATE_RECORD_TOOL,
         LIST_SCHEDULES_TOOL,
-        LIST_TASKS_TOOL,
         RUN_CODE_TOOL,
       ];
       for (const run of [atRead, atFull]) {

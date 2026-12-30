@@ -5,7 +5,7 @@ import type {
   ConversationStateFactsRow,
   LatestRunRow,
   RootConversationRow,
-  TrackerTaskListRow,
+  TrackerTaskRow,
   UnfinishedTaskRow,
 } from '@overture-os/db';
 
@@ -46,7 +46,7 @@ export interface WorkRecords {
   /** Those of them that wait for a free place among the user's running agents. */
   readonly waitingForSlot: ReadonlySet<string>;
   /** The open tracker tasks and subtasks. */
-  readonly trackerTasks: readonly TrackerTaskListRow[];
+  readonly trackerTasks: readonly TrackerTaskRow[];
   /** The tracker task of any status each of those conversations was delegated by. */
   readonly taskLinks: readonly {
     readonly conversationId: string;

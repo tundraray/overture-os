@@ -3,9 +3,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
-  ScheduleAccessSchema,
-  type ScheduleAccess,
+  TrackerAccessSchema,
   type SettingsValue,
+  type TrackerAccess,
 } from '@overture-os/contracts';
 import {
   ConversationTasksRepository,
@@ -173,11 +173,11 @@ export class PromptBlocks {
   async scheduleAccess(
     scheduleId: string,
     ownerId: string,
-  ): Promise<ScheduleAccess> {
+  ): Promise<TrackerAccess> {
     const schedule = await this.scheduleRows.findOwned(scheduleId, ownerId);
     return schedule === undefined
-      ? ScheduleAccessSchema.enum.read
-      : ScheduleAccessSchema.parse(schedule.schedule.access);
+      ? TrackerAccessSchema.enum.read
+      : TrackerAccessSchema.parse(schedule.schedule.access);
   }
 
   /** The settings of large results: the compaction's previews and a `task` ending's threshold (tool-result-reading R-5). */

@@ -11,11 +11,8 @@ import {
   EDIT_APP_TOOL,
   endsTurn,
   FileSummarySchema,
-  parseTaskDoneLine,
-  parseTaskLine,
   ProcedureCallViewSchema,
   TASK_LIST_TOOLS,
-  TaskToolActionSchema,
   type AgentNode,
   type AgentPageView,
   type AgentStatus,
@@ -36,7 +33,6 @@ import {
   type PendingMessage,
   type ProcedureCallView,
   type ScheduleMark,
-  type TaskToolAction,
   type TestRunSummary,
   type ToolCallState,
   type ToolOutcome,
@@ -118,7 +114,7 @@ export type FeedView = {
       seenThroughSeq: number;
       /** The project of the conversation; `null` — outside projects. */
       projectId: ConversationView['projectId'];
-      /** The tracker task the conversation is linked to, its title as of the latest read. */
+      /** The tracker task that opened the conversation, its title as of the latest read. */
       trackerTask: ConversationView['trackerTask'];
       /** The mention references the user cannot open now, as of the latest read. */
       unavailableMentions: ConversationView['unavailableMentions'];
@@ -297,18 +293,6 @@ export type TrainingRoundPartData = {
 
 /** The plan card carries nothing: it shows the conversation's current list. */
 export type PlanCardData = Record<string, never>;
-/** The task card of a successful `manage_task` call, read from the call and its result. */
-export type TaskCardData = {
-  /** The task of the call: the first line of its result, `Task <id>: <title>`. */
-  taskId: string;
-  title: string;
-  /** The call's `args.action`: the card's result word. */
-  action: TaskToolAction;
-  /** The result's second line says the comment went to the agent too. */
-  forwarded: boolean;
-  /** The agent of a delegation by the result's second line: its name, `null` — the chat agent; absent otherwise. */
-  agent?: string | null;
-};
 /**
  * Where an app's build group of a turn stands: writing while the turn runs, fixing
  * errors after an `invalid_arguments` refusal, saved by its last call, not saved when the turn ended on a refusal, and
@@ -827,36 +811,6 @@ export function mcpAppCallOf(
     firstTaskListCall: false,
   });
   return part.mcp === undefined ? null : part;
-}
-
-/** The result text of a built-in call that succeeded; null for an MCP call, before the result and for any other outcome. */
-function successText({ result, artifact }: ToolCallOf): string | null {
-  return isJsonObject(artifact) &&
-    artifact['server'] === null &&
-    artifact['outcome'] === 'success' &&
-    typeof result === 'string'
-    ? result
-    : null;
-}
-
-/**
- * The task card of a `manage_task` call; null before the result, for a call that did not succeed
- * and for a result whose first line names no task — those stay the call's row.
- */
-export function taskCardOf(call: ToolCallOf): TaskCardData | null {
-  const text = successText(call);
-  if (text === null) return null;
-  const named = parseTaskLine(text);
-  const action = TaskToolActionSchema.safeParse(
-    stringField(call.args, 'action'),
-  );
-  if (named === null || !action.success) return null;
-  return {
-    taskId: named.id,
-    title: named.title,
-    action: action.data,
-    ...parseTaskDoneLine(text),
-  };
 }
 
 /**

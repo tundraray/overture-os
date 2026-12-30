@@ -24,6 +24,7 @@ import {
   type StartRefusedError,
   type ThreadsErrorCode,
   type TrackerErrorCode,
+  type TrackerTimeInvalidReason,
   type TrainerClosedReason,
   type TrainingErrorCode,
 } from '@overture-os/contracts';
@@ -193,13 +194,10 @@ const API_ERRORS: Record<
 
   // Tracker.
   TRACKER_TASK_NOT_FOUND: { status: 404, message: 'Task not found' },
-  TRACKER_NO_CONVERSATION: {
-    status: 409,
-    message: 'The task has no live conversation',
-  },
-  TRACKER_NESTED_SUBTASK: {
-    status: 409,
-    message: 'A subtask cannot have subtasks',
+  TRACKER_TIME_INVALID: { status: 400, message: 'The time is not valid' },
+  TRACKER_CONSENT_REQUIRED: {
+    status: 400,
+    message: 'Full access needs the consent of the user',
   },
 
   // The assistant's activities.
@@ -273,6 +271,7 @@ interface ApiErrorReasons {
   MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;
+  TRACKER_TIME_INVALID: TrackerTimeInvalidReason;
 }
 
 type ReasonOf<C extends ApiErrorCode> = C extends keyof ApiErrorReasons

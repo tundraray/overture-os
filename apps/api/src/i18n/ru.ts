@@ -1,34 +1,7 @@
-import { TRACKER_REPORT_TOOL } from '@overture-os/contracts';
-
 import type { ApiTexts } from './en';
 
 export const ru: ApiTexts = {
   assistant: 'Ассистент',
-  task: {
-    task: 'Задача из трекера',
-    title: 'Название',
-    description: 'Описание',
-    status: 'Статус',
-    priority: 'Приоритет',
-    dueDate: 'Срок',
-    labels: 'Метки',
-    parent: 'Родительская задача',
-    parentDescription: 'Описание родительской задачи',
-    subtasks: 'Подзадачи',
-    comments: 'Последние комментарии',
-    you: 'вы',
-    chat: 'чат',
-  },
-  taskStart: {
-    workWithAgent:
-      'Запусти над задачей агента из чипа и перенеси его итог на задачу.',
-    workAlone: 'Поработай над задачей сам.',
-    rules: [
-      `Отчитывайся на задаче вызовом ${TRACKER_REPORT_TOOL}: комментарий о ходе работы;`,
-      'статус in_review, когда работа готова, needs_decision, когда нужно решение пользователя.',
-      'Задача меняется только этими вызовами.',
-    ],
-  },
   training: {
     title: (agent) => `Обучение «${agent}»`,
     firstMessage: (agent, version, goal) =>

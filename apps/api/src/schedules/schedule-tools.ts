@@ -19,10 +19,10 @@ import {
   LIST_SCHEDULES_TOOL,
   MANAGE_SCHEDULE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
-  ScheduleAccessSchema,
   ScheduleCallSchema,
   SchedulesErrorCodeSchema,
   ScheduleToolArgsSchema,
+  TrackerAccessSchema,
   type ScheduleBody,
   type ScheduleCall,
   type ScheduleToolArgs,
@@ -280,7 +280,7 @@ export class ScheduleTools implements OnModuleInit {
         timeZone: call.timeZone ?? was.timeZone,
         ...place,
         language: was.language,
-        access: ScheduleAccessSchema.enum.read,
+        access: TrackerAccessSchema.enum.read,
       },
     };
   }
@@ -301,7 +301,7 @@ export class ScheduleTools implements OnModuleInit {
             timeZone: call.timeZone ?? defaults.timeZone,
             ...(await this.placeOf(call.target, caller)),
             language: defaults.language,
-            access: ScheduleAccessSchema.enum.read,
+            access: TrackerAccessSchema.enum.read,
           },
           'chat_tool',
         );
@@ -324,7 +324,7 @@ export class ScheduleTools implements OnModuleInit {
           body,
           'chat_tool',
         );
-        const accessDropped = was.access === ScheduleAccessSchema.enum.full;
+        const accessDropped = was.access === TrackerAccessSchema.enum.full;
         return {
           text: [
             headLine(view),

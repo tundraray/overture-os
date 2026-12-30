@@ -3,10 +3,10 @@ import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import {
   LanguageSchema,
-  ScheduleAccessSchema,
   SchedulePauseReasonSchema,
   ScheduleStateSchema,
   ScheduleTargetSchema,
+  TrackerAccessSchema,
 } from '@overture-os/contracts';
 
 import { agents } from './agents';
@@ -23,7 +23,7 @@ import { identityUsers } from './identity-users';
 
 /**
  * A user's schedule: the instruction, the
- * agent, the rule in its time zone and where a run answers. The rule is checked by `ScheduleRuleSchema` of
+ * agent, the rule in its time zone and where a run answers. The rule is checked by `TrackerRuleSchema` of
  * `@overture-os/contracts`, which the service parses. The conversation it was created in is a key without
  * cascade: a conversation is deleted by a mark.
  */
@@ -48,7 +48,7 @@ export const schedules = app.table(
     /** The conversation a `this_conversation` run answers in; null with `new_conversation`. */
     conversationId: uuid('conversation_id').references(() => conversations.id),
     /** What a run does without a person. */
-    access: text('access').notNull().default(ScheduleAccessSchema.enum.read),
+    access: text('access').notNull().default(TrackerAccessSchema.enum.read),
     state: text('state').notNull(),
     pausedBecause: text('paused_because'),
     /** The next term; null while paused and once completed (rule 4). */
@@ -78,7 +78,7 @@ export const schedules = app.table(
     ),
     check(
       'schedules_access_check',
-      isOneOf(t.access, ScheduleAccessSchema.options),
+      isOneOf(t.access, TrackerAccessSchema.options),
     ),
     check(
       'schedules_state_check',

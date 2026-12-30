@@ -75,6 +75,8 @@ function eventFields(event: ConversationChangeSignal['event']) {
       return { kind: event.data.event, threadId: event.data.threadId };
     case 'notice':
       return { kind: event.data.kind, path: event.data.path };
+    case 'tasks':
+      return {};
   }
 }
 

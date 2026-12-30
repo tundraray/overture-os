@@ -34,7 +34,7 @@
     },
     "conversationNote": "Чат · {time}",
     "documentNote": "Документ · {conversation}",
-    "taskNote": "Задача · {status}",
+    "taskNote": "Задача",
     "searching": "Ищем…",
     "nothingFound": "Ничего не нашлось",
     "loadFailed": "Не удалось загрузить чаты, документы и задачи",

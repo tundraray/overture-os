@@ -13,11 +13,10 @@ import {
   ActivityToolArgsSchema,
   AGENTS_TOOL_CONFIRMATION,
   MANAGE_ACTIVITY_TOOL,
-  MANAGE_TASK_TOOL,
   parsePath,
   type ActivityCall,
+  type ActivityDeletionContent,
   type ActivityToolArgs,
-  type TaskConfirmationContent,
 } from '@overture-os/contracts';
 import {
   AssistantActivitiesRepository,
@@ -29,7 +28,7 @@ import { ActivityLinksService } from './activity-links.service';
 
 const DESCRIPTION = [
   'Keep your activities: the goals of the user you work on over time. The user follows them on the tab "Activity" and cannot edit them there.',
-  `They are not the tasks of the user, which ${MANAGE_TASK_TOOL} changes, and not your own list of steps, which task_create and task_update keep.`,
+  'They are not the tasks of the user, which he keeps on the page "Tasks", and not your own list of steps, which task_create and task_update keep.',
   'start opens an activity with its title, goal and first entry. update writes an entry and changes the fields you name. Both are done at once.',
   'delete removes an activity with its entries after the user confirms it on a card; what the entries link to stays.',
   'links names what the entry is about, by its address or by the id a tool gave you. The result says how many links are kept: one to nothing the user can open is left out.',
@@ -70,11 +69,7 @@ export class ManageActivityTool implements OnModuleInit {
         const row =
           id === undefined ? undefined : await this.rows.findOwned(id, ownerId);
         if (row === undefined) return NOT_FOUND;
-        const content: TaskConfirmationContent = {
-          action: 'delete',
-          title: row.title,
-          subtasks: 0,
-        };
+        const content: ActivityDeletionContent = { title: row.title };
         return { kind: 'card', content };
       },
     },

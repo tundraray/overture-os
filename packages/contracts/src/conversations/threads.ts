@@ -15,6 +15,15 @@ export const THREAD_TITLE_MAX_LENGTH = 200;
 /** Max length of a generated thread title. */
 export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 
+/** Max length of a chat message after trimming. */
+export const CHAT_MESSAGE_MAX_LENGTH = 20000;
+/** The text of a chat message: also the instruction of a task or a schedule, which is sent as one. */
+export const ChatTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CHAT_MESSAGE_MAX_LENGTH);
+
 /** Thread id as it appears in /api/threads/:threadId and /chat/:threadId. */
 export const ThreadIdSchema = z.string().min(1).max(255);
 

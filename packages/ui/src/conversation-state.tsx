@@ -101,8 +101,8 @@ export function ConversationStateGlyph({
 }
 
 /**
- * A conversation's state as an icon with its label beside it in the state's colour: a tracker task's row and its
- * conversations. Decorative — the row says the state in its own name.
+ * A conversation's state as an icon with its label beside it in the state's colour: a row of a project's page.
+ * Decorative — the row says the state in its own name.
  */
 export function ConversationStateLabel({
   state,

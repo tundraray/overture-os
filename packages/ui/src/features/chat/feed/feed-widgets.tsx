@@ -26,7 +26,6 @@ import {
   type PanelTab,
   type PlanCardData,
   type PROCEDURE_TOOL,
-  type TaskCardData,
   type ToolCallOf,
 } from '@overture-os/client';
 import type {
@@ -37,7 +36,6 @@ import type {
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
   Form,
-  MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
   ProcedureCallView,
@@ -67,7 +65,6 @@ type FeedToolData = {
   [ASK_USER_TOOL]: Form;
   [CREATE_APP_TOOL]: AppBuildData;
   [EDIT_APP_TOOL]: AppBuildData;
-  [MANAGE_TASK_TOOL]: TaskCardData;
   [NOTEPAD_CREATE_TOOL]: DocumentPartData | NewDocumentData;
   [PRESENT_TOOL]: GenerativeUISpec;
   [PROCEDURE_TOOL]: ProcedureCallView;

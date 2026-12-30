@@ -58,8 +58,8 @@ function refusalReason(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Why the title call gave no title, for the log of a new title (read-marks, Security Considerations). */
-function failureReason(error: unknown): string {
+/** Why the title call gave no title, for the log. */
+export function failureReason(error: unknown): string {
   if (error instanceof ModelNotConfiguredError) return error.reason;
   return refusalReason(error) ?? 'model_failed';
 }
@@ -253,10 +253,7 @@ export class TitleService {
   }
 
   /** The title model's answer over the messages' texts, oldest first, normalized; `''` when no usable title remains. */
-  private async modelTitle(
-    ownerId: string,
-    texts: readonly string[],
-  ): Promise<string> {
+  async modelTitle(ownerId: string, texts: readonly string[]): Promise<string> {
     const { prompt, sent } = buildTitlePrompt(texts);
     const answer = await this.model.completeText({
       ownerId,

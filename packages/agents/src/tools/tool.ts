@@ -7,11 +7,11 @@ import type {
   FileSummary,
   FormAnswers,
   RefusalDetail,
-  ScheduleAccess,
   SkillVersion,
   ToolInterruption,
   ToolOutcome,
   ToolRefusalReason,
+  TrackerAccess,
 } from '@overture-os/contracts';
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
@@ -58,7 +58,7 @@ export type Attendance =
       /** The schedule whose message started the turn, or the subagent's own start; it grants the calls it sends. */
       readonly scheduleId: string;
       /** Its access level, read by its id and the owner: `read` for a deleted or another's schedule, and when `mixed`. */
-      readonly access: ScheduleAccess;
+      readonly access: TrackerAccess;
       /** The turn holds messages of other schedules too. */
       readonly mixed?: true;
     }

@@ -1,9 +1,9 @@
-import type { ScheduleRule } from '@overture-os/contracts';
+import type { TrackerRule } from '@overture-os/contracts';
 
-import { nextTermAfter, ruleProblem, termsThrough } from './schedule-rule';
+import { nextTermAfter, termsThrough, timeProblem } from './task-rule';
 
 // The due-time rule: the four kinds, the week, a time zone whose clocks move,
-// the terms missed while the server was down, and rules a schedule may not have.
+// the terms missed while the server was down, and times a task may not have.
 
 const MOSCOW = 'Europe/Moscow'; // UTC+3, no clock changes
 const BERLIN = 'Europe/Berlin'; // 2026-03-29 02:00 → 03:00, 2026-10-25 03:00 → 02:00
@@ -11,29 +11,33 @@ const BERLIN = 'Europe/Berlin'; // 2026-03-29 02:00 → 03:00, 2026-10-25 03:00 
 const at = (iso: string) => new Date(iso);
 const RULE_SET_AT = at('2026-11-25T10:00:00Z');
 
-function next(rule: ScheduleRule, timeZone: string, moment: string) {
+function next(rule: TrackerRule, timeZone: string, moment: string) {
   return (
     nextTermAfter(
-      { rule, timeZone, ruleSetAt: RULE_SET_AT },
+      { rule, timeZone, ruleSetAt: RULE_SET_AT, endDate: null },
       at(moment),
     )?.toISOString() ?? null
   );
 }
 
 function missed(
-  rule: ScheduleRule,
+  rule: TrackerRule,
   timeZone: string,
   expected: string,
   now: string,
 ) {
   return termsThrough(
-    { rule, timeZone, ruleSetAt: RULE_SET_AT },
+    { rule, timeZone, ruleSetAt: RULE_SET_AT, endDate: null },
     at(expected),
     at(now),
   ).map((term) => term.toISOString());
 }
 
-const daily9: ScheduleRule = { kind: 'daily', time: '09:00' };
+function problem(rule: TrackerRule, timeZone: string) {
+  return timeProblem({ rule, timeZone, endDate: null });
+}
+
+const daily9: TrackerRule = { kind: 'daily', time: '09:00' };
 
 describe('the due-time rule', () => {
   it.each<[string, () => unknown, unknown]>([
@@ -166,39 +170,19 @@ describe('the due-time rule', () => {
     ],
     [
       'invalid: unknown time zone',
-      () =>
-        ruleProblem(daily9, 'Mars/Olympus', at('2026-11-25T00:00:00Z')) !==
-        null,
-      true,
-    ],
-    [
-      'invalid: once in the past',
-      () =>
-        ruleProblem(
-          { kind: 'once', date: '2026-11-24', time: '09:00' },
-          MOSCOW,
-          at('2026-11-25T00:00:00Z'),
-        ) !== null,
-      true,
+      () => problem(daily9, 'Mars/Olympus'),
+      'unknown_time_zone',
     ],
     [
       'invalid: a date the calendar lacks',
       () =>
-        ruleProblem(
-          { kind: 'once', date: '2027-02-30', time: '09:00' },
-          MOSCOW,
-          at('2026-11-25T00:00:00Z'),
-        ) !== null,
-      true,
+        problem({ kind: 'once', date: '2027-02-30', time: '09:00' }, MOSCOW),
+      'no_such_date',
     ],
     [
-      'valid: once ahead',
+      'valid: once',
       () =>
-        ruleProblem(
-          { kind: 'once', date: '2026-12-01', time: '09:00' },
-          MOSCOW,
-          at('2026-11-25T00:00:00Z'),
-        ),
+        problem({ kind: 'once', date: '2026-12-01', time: '09:00' }, MOSCOW),
       null,
     ],
   ])('%s', (_name, actual, expected) => {

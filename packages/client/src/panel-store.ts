@@ -87,7 +87,7 @@ const TabSchema = z.discriminatedUnion('kind', [
     agentId: z.string(),
     name: z.string(),
   }),
-  /** A tracker task from its card in the feed. */
+  /** A task opened from the overview. */
   z.object({
     kind: z.literal('task'),
     taskId: z.string(),

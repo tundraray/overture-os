@@ -1,8 +1,11 @@
 import {
+  TrackerNextRunResponseSchema,
   TrackerTaskListResponseSchema,
   TrackerTaskViewSchema,
+  type TrackerNextRunResponse,
   type TrackerTaskListResponse,
   type TrackerTaskView,
+  type TrackerWhen,
 } from '@overture-os/contracts';
 
 import { apiRequest } from './api-request';
@@ -15,14 +18,19 @@ const taskRoute = (id: string): string =>
   `${TASKS_ROUTE}/${encodeURIComponent(id)}`;
 
 export const trackerApi = {
-  /** The tasks of every status, recently changed first. */
+  /** The tasks in every state, recently changed first. */
   list: (): Promise<TrackerTaskListResponse> =>
-    apiRequest({
-      path: `${TASKS_ROUTE}?status=all`,
-      schema: TrackerTaskListResponseSchema,
-    }),
+    apiRequest({ path: TASKS_ROUTE, schema: TrackerTaskListResponseSchema }),
   get: (id: string): Promise<TrackerTaskView> =>
     apiRequest({ path: taskRoute(id), schema: TrackerTaskViewSchema }),
   remove: (id: string): Promise<void> =>
     apiRequest({ path: taskRoute(id), method: 'DELETE' }),
+  /** The nearest run of a time; writes nothing. */
+  nextRun: (when: TrackerWhen): Promise<TrackerNextRunResponse> =>
+    apiRequest({
+      path: `${TASKS_ROUTE}/next-run`,
+      method: 'POST',
+      body: when,
+      schema: TrackerNextRunResponseSchema,
+    }),
 };

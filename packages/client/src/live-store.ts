@@ -62,6 +62,8 @@ export type LiveStore = StoreApi<LiveState> & {
   ) => () => void;
   onAttention: (listener: (attention: LiveAttention) => void) => () => void;
   onNotice: (listener: (notice: Notice) => void) => () => void;
+  /** A task of the user was created, changed, renamed or deleted. */
+  onTasks: (listener: () => void) => () => void;
   onDelta: (listener: (delta: LiveDelta) => void) => () => void;
 };
 
@@ -92,6 +94,7 @@ const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'change',
   'attention',
   'notice',
+  'tasks',
   'delta',
   'ping',
 ];
@@ -179,6 +182,7 @@ export function createLiveStore({
   }>();
   const attentionListeners = new Set<(attention: LiveAttention) => void>();
   const noticeListeners = new Set<(notice: Notice) => void>();
+  const tasksListeners = new Set<() => void>();
   const deltaListeners = new Set<(delta: LiveDelta) => void>();
 
   let source: LiveEventSource | null = null;
@@ -277,6 +281,9 @@ export function createLiveStore({
         break;
       case 'notice':
         for (const listener of noticeListeners) listener(frame.data);
+        break;
+      case 'tasks':
+        for (const listener of tasksListeners) listener();
         break;
       case 'delta':
         for (const listener of deltaListeners) listener(frame.data);
@@ -416,6 +423,7 @@ export function createLiveStore({
       subscribe(attentionListeners, listener),
     onNotice: (listener: (notice: Notice) => void) =>
       subscribe(noticeListeners, listener),
+    onTasks: (listener: () => void) => subscribe(tasksListeners, listener),
     onDelta: (listener: (delta: LiveDelta) => void) =>
       subscribe(deltaListeners, listener),
   });

@@ -4,13 +4,13 @@ import {
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
-  ScheduleAccessSchema,
   ToolRefusalReasonSchema,
+  TrackerAccessSchema,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
-  type ScheduleAccess,
   type ToolPair,
   type ToolRefusalReason,
+  type TrackerAccess,
 } from '@overture-os/contracts';
 
 import type { ToolGrant } from '../../session/history-entries';
@@ -99,11 +99,11 @@ export const READ_ONLY_REFUSAL = unattended(READ_ONLY_TEXT);
  */
 function cardRefusalText(
   cardKind: string,
-  scheduleAccess: ScheduleAccess,
+  scheduleAccess: TrackerAccess,
 ): string | null {
   if (UNASKED_IN_SCHEDULE.includes(cardKind)) return null;
   if (!CHANGING_CARDS.includes(cardKind)) return PERSON_ONLY_TEXT;
-  return scheduleAccess === ScheduleAccessSchema.enum.full
+  return scheduleAccess === TrackerAccessSchema.enum.full
     ? null
     : READ_ONLY_TEXT;
 }

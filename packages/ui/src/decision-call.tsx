@@ -4,13 +4,12 @@ import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import {
+  ActivityDeletionContentSchema,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   isCodeRunCall,
   MANAGE_ACTIVITY_TOOL,
-  MANAGE_TASK_TOOL,
   ProposeStepsArgsSchema,
   RunCodeConfirmationContentSchema,
-  TaskConfirmationContentSchema,
   type Confirmation,
   type RunCodeConfirmationContent,
 } from '@overture-os/contracts';
@@ -38,60 +37,31 @@ export function runCodeContentOf(
 }
 
 /**
- * A `manage_task` delete or delegation, or the deletion of an activity, as rows: the action, the record, the count of
- * its subtasks or the agent and the note, from the content its `review` gave. Null for any other request and for
- * content outside the contract: the card then shows the raw arguments.
+ * The deletion of an activity as rows: the action and the activity, from the content its `review` gave. Null for any
+ * other request and for content outside the contract: the card then shows the raw arguments.
  */
-export function taskRowsOf(
+export function activityDeletionRowsOf(
   confirmation: Confirmation,
   labels: Readonly<Record<string, string>>,
-  subtasksLabel: string,
 ): ValueRow[] | null {
-  const ofActivity = confirmation.tool === MANAGE_ACTIVITY_TOOL;
   if (
-    (confirmation.tool !== MANAGE_TASK_TOOL && !ofActivity) ||
+    confirmation.tool !== MANAGE_ACTIVITY_TOOL ||
     confirmation.server !== null
   )
     return null;
-  const content = TaskConfirmationContentSchema.safeParse(confirmation.content);
-  if (!content.success) {
-    return null;
-  }
-  const card = content.data;
-  const text = (key: string, label: string, value: string): ValueRow => ({
-    key,
-    label,
-    value: { kind: 'text', text: value },
-  });
-  const subject = ofActivity ? 'activity' : 'taskId';
-  const head: ValueRow[] = [
+  const content = ActivityDeletionContentSchema.safeParse(confirmation.content);
+  if (!content.success) return null;
+  return [
     {
       key: 'action',
       label: labels.action ?? 'action',
-      value: {
-        kind: 'message',
-        key: ofActivity ? 'taskCard.deleteActivity' : `taskCard.${card.action}`,
-      },
+      value: { kind: 'message', key: 'deleteActivity' },
     },
-    text(subject, labels[subject] ?? subject, card.title),
-  ];
-  if (card.action === 'delete')
-    return card.subtasks === 0
-      ? head
-      : [...head, text('subtasks', subtasksLabel, String(card.subtasks))];
-  return [
-    ...head,
     {
-      key: 'agentId',
-      label: labels.agentId ?? 'agentId',
-      value:
-        card.agent === null
-          ? { kind: 'message', key: 'taskCard.chatAgent' }
-          : { kind: 'text', text: card.agent },
+      key: 'activity',
+      label: labels.activity ?? 'activity',
+      value: { kind: 'text', text: content.data.title },
     },
-    ...(card.note === null
-      ? []
-      : [text('note', labels.note ?? 'note', card.note)]),
   ];
 }
 

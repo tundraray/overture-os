@@ -273,7 +273,6 @@ function useMentionOptions(
 function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
   const t = useTranslations('chat.mention');
   const conversationName = useConversationName();
-  const tStatus = useTranslations('tracker.status');
   const format = useFormatter();
   if (data === null) return [];
   const row = (
@@ -329,7 +328,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
       row(
         'tasks',
         { ref: { kind: 'task', id: task.id }, title: task.title },
-        t('taskNote', { status: tStatus(task.status) }),
+        t('taskNote'),
       ),
     ),
   ];

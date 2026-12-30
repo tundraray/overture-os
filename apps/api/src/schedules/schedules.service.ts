@@ -7,13 +7,13 @@ import {
   LanguageSchema,
   SCHEDULE_NAME_MAX_LENGTH,
   SCHEDULE_RUNS_PAGE_SIZE,
-  ScheduleAccessSchema,
   SchedulePauseReasonSchema,
-  ScheduleRuleSchema,
   ScheduleStateSchema,
   ScheduleTargetSchema,
   SendRefusalSchema,
   StartableKindSchema,
+  TrackerAccessSchema,
+  TrackerRuleSchema,
   type Language,
   type ScheduleAgent,
   type ScheduleBody,
@@ -44,8 +44,8 @@ import {
   pageOf,
 } from '../common/opaque-cursor';
 import { LibraryService } from '../library/library.service';
+import { nextTermAfter, timeProblem } from '../tracker/task-rule';
 
-import { nextTermAfter, ruleProblem } from './schedule-rule';
 import {
   isLiveConversation,
   ruleInput,
@@ -121,7 +121,7 @@ const savedColumns = (body: ScheduleBody, conversationId: string | null) => ({
 
 /** The rule as written, for comparing a stored one with a new one: jsonb does not keep the key order. */
 const ruleKey = (rule: unknown): string =>
-  JSON.stringify(ScheduleRuleSchema.parse(rule));
+  JSON.stringify(TrackerRuleSchema.parse(rule));
 
 /** Through what the user saves a schedule: the schedule form, or the chat's `manage_schedule` on his behalf. */
 export type ScheduleSavedThrough = 'form' | 'chat_tool';
@@ -220,12 +220,12 @@ export class SchedulesService {
         name: schedule.name,
         instruction: schedule.instruction,
         agentId: schedule.agentId,
-        rule: ScheduleRuleSchema.parse(schedule.rule),
+        rule: TrackerRuleSchema.parse(schedule.rule),
         timeZone: schedule.timeZone,
         target: ScheduleTargetSchema.parse(schedule.target),
         conversationId: schedule.conversationId,
         language: LanguageSchema.parse(schedule.language),
-        access: ScheduleAccessSchema.parse(schedule.access),
+        access: TrackerAccessSchema.parse(schedule.access),
       },
       conversationDeleted: !conversationOpen,
     };
@@ -386,7 +386,7 @@ export class SchedulesService {
     now: Date,
   ): Promise<string | null> {
     this.checkRule(body, now);
-    if (body.access === ScheduleAccessSchema.enum.full && body.consent !== true)
+    if (body.access === TrackerAccessSchema.enum.full && body.consent !== true)
       throw invalidSchedule(
         'consent: full access is given only with the consent of the user',
       );
@@ -412,7 +412,7 @@ export class SchedulesService {
     after: ScheduleBody['access'],
     through: ScheduleSavedThrough,
   ): Promise<void> {
-    const { full } = ScheduleAccessSchema.enum;
+    const { full } = TrackerAccessSchema.enum;
     if (before !== full && after !== full) return;
     await this.auditLog.record({
       kind: 'schedule_access',
@@ -431,8 +431,9 @@ export class SchedulesService {
     { rule, timeZone }: Pick<ScheduleBody, 'rule' | 'timeZone'>,
     now: Date,
   ): void {
-    const problem = ruleProblem(rule, timeZone, now);
+    const problem = timeProblem({ rule, timeZone, endDate: null });
     if (problem !== null) throw invalidSchedule(problem);
+    this.firstTerm({ rule, timeZone }, now);
   }
 
   /** The first term after `now` of a rule `checkRule` passed; `ruleSetAt` defaults to now. */
@@ -445,7 +446,7 @@ export class SchedulesService {
     now: Date,
   ): Date {
     const term = nextTermAfter(
-      { rule, timeZone, ruleSetAt: ruleSetAt ?? now },
+      { rule, timeZone, ruleSetAt: ruleSetAt ?? now, endDate: null },
       now,
     );
     if (term === null) throw invalidSchedule('rule: the time is in the past');
@@ -507,7 +508,7 @@ export class SchedulesService {
       id: schedule.id,
       name: schedule.name,
       instruction: schedule.instruction,
-      rule: ScheduleRuleSchema.parse(schedule.rule),
+      rule: TrackerRuleSchema.parse(schedule.rule),
       timeZone: schedule.timeZone,
       target: ScheduleTargetSchema.parse(schedule.target),
       createdAt: schedule.createdAt.toISOString(),
@@ -523,7 +524,7 @@ export class SchedulesService {
       ),
       nextRunAt: schedule.nextRunAt?.toISOString() ?? null,
       lastRun: lastRun === undefined ? null : toRunView(lastRun),
-      access: ScheduleAccessSchema.parse(schedule.access),
+      access: TrackerAccessSchema.parse(schedule.access),
     };
   }
 }

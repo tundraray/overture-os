@@ -1,17 +1,22 @@
-import type { ScheduleRule } from '@overture-os/contracts';
+import type {
+  TrackerRule,
+  TrackerTimeInvalidReason,
+} from '@overture-os/contracts';
 
 /**
- * The due-time rule of schedules: terms of a rule in its IANA time zone, counted
+ * The due-time rule of tasks and schedules: terms of a rule in its IANA time zone, counted
  * with the `Temporal` built into Node 26. A local time the day does not have (clocks moved forward) becomes
  * the first time that exists after it; a repeated one (clocks moved back) is taken the first time.
  */
 
-/** A schedule as the rule reads it. */
+/** A time as the rule reads it. */
 export interface RuleInput {
-  readonly rule: ScheduleRule;
+  readonly rule: TrackerRule;
   readonly timeZone: string;
   /** The moment `every_hours` terms count from: the rule's creation or last change. */
   readonly ruleSetAt: Date;
+  /** The last local day a term may fall on, `YYYY-MM-DD`; `null` — no end. */
+  readonly endDate: string | null;
 }
 
 const HOUR_MS = 3_600_000;
@@ -38,6 +43,12 @@ function plainDate(date: string): Temporal.PlainDate | undefined {
   }
 }
 
+/** The day of a moment in the time zone. */
+const localDay = (moment: Date, timeZone: string): Temporal.PlainDate =>
+  Temporal.Instant.fromEpochMilliseconds(moment.getTime())
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDate();
+
 /** The instant of a local date and time: a skipped time → the first existing after it, a repeated one → the first. */
 function localInstant(
   date: Temporal.PlainDate,
@@ -62,9 +73,7 @@ function nextOnDays(
   timeZone: string,
   moment: Date,
 ): Date | null {
-  const start = Temporal.Instant.fromEpochMilliseconds(moment.getTime())
-    .toZonedDateTimeISO(timeZone)
-    .toPlainDate();
+  const start = localDay(moment, timeZone);
   for (let offset = 0; offset < WEEK_SPAN_DAYS; offset += 1) {
     const date = start.add({ days: offset });
     if (!days.includes(date.dayOfWeek)) continue;
@@ -75,25 +84,23 @@ function nextOnDays(
 }
 
 /**
- * Why the rule cannot be a schedule's, or `null`: an unknown time zone, a date the calendar lacks, or a `once`
- * term not after `now`. The shape of the rule is the contract schema's.
+ * Why no term of the time can be counted, or `null`: an unknown time zone or a date the calendar lacks. The shape of
+ * the rule is the contract schema's.
  */
-export function ruleProblem(
-  rule: ScheduleRule,
-  timeZone: string,
-  now: Date,
-): string | null {
-  if (!knownTimeZone(timeZone)) return 'timeZone: unknown time zone';
-  if (rule.kind !== 'once') return null;
-  const date = plainDate(rule.date);
-  if (date === undefined) return 'rule.date: no such date';
-  return localInstant(date, rule.time, timeZone).getTime() > now.getTime()
-    ? null
-    : 'rule: the time is in the past';
+export function timeProblem({
+  rule,
+  timeZone,
+  endDate,
+}: Omit<RuleInput, 'ruleSetAt'>): TrackerTimeInvalidReason | null {
+  if (!knownTimeZone(timeZone)) return 'unknown_time_zone';
+  const dates = [rule.kind === 'once' ? rule.date : null, endDate];
+  if (dates.some((date) => date !== null && plainDate(date) === undefined))
+    return 'no_such_date';
+  return null;
 }
 
-/** The first term of the schedule strictly after `moment`; `null` when it has none (`once` past its term). */
-export function nextTermAfter(
+/** The first term of the rule strictly after `moment`, whatever the end date. */
+function nextOfRule(
   { rule, timeZone, ruleSetAt }: RuleInput,
   moment: Date,
 ): Date | null {
@@ -115,6 +122,14 @@ export function nextTermAfter(
       return new Date(ruleSetAt.getTime() + count * period);
     }
   }
+}
+
+/** The first term strictly after `moment`; `null` when it has none: `once` past its term or the end date passed. */
+export function nextTermAfter(input: RuleInput, moment: Date): Date | null {
+  const term = nextOfRule(input, moment);
+  if (term === null || input.endDate === null) return term;
+  const day = localDay(term, input.timeZone).toString();
+  return day <= input.endDate ? term : null;
 }
 
 /**

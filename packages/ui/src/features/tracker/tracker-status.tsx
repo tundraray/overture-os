@@ -1,38 +1,38 @@
 'use client';
 
 import {
-  ChartPieIcon,
   CircleCheckIcon,
   CircleHelpIcon,
   CircleIcon,
+  CirclePauseIcon,
   CircleSlashIcon,
   CircleXIcon,
+  ClockIcon,
   ContrastIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { ActivityStatus, TrackerTaskStatus } from '@overture-os/contracts';
+import type { ActivityStatus, TrackerTaskState } from '@overture-os/contracts';
 
 import { FadeSlot } from '../../status-glyph';
 import { cn } from '../../utils';
 
-/** A status of a task of the user or of an activity of the assistant. */
-export type ShownStatus = TrackerTaskStatus | ActivityStatus;
+/** A state of a task of the user or a status of an activity of the assistant. */
+type ShownStatus = TrackerTaskState | ActivityStatus;
 
 type StatusLook = { Icon: LucideIcon; tone: string };
 
-/**
- * One circle per status, told apart by its fill or sign. The icon set has no circle filled by a half or by three
- * quarters: "In progress" takes `Contrast`, "In review" the pie with a quarter out.
- */
+/** One round sign per status, told apart by its fill or mark. */
 const STATUS_LOOK: Record<ShownStatus, StatusLook> = {
-  todo: { Icon: CircleIcon, tone: 'text-muted-foreground' },
+  waiting_for_you: { Icon: CircleHelpIcon, tone: 'text-approval' },
   in_progress: { Icon: ContrastIcon, tone: 'text-info' },
-  in_review: { Icon: ChartPieIcon, tone: 'text-success' },
   needs_decision: { Icon: CircleHelpIcon, tone: 'text-approval' },
   done: { Icon: CircleCheckIcon, tone: 'text-success' },
   failed: { Icon: CircleXIcon, tone: 'text-destructive' },
+  paused: { Icon: CirclePauseIcon, tone: 'text-muted-foreground' },
+  scheduled: { Icon: ClockIcon, tone: 'text-muted-foreground' },
+  not_scheduled: { Icon: CircleIcon, tone: 'text-muted-foreground' },
   cancelled: { Icon: CircleSlashIcon, tone: 'text-muted-foreground' },
 };
 
@@ -48,13 +48,13 @@ export function TrackerStatusGlyph({ status }: { status: ShownStatus }) {
   );
 }
 
-/** A task's status: the icon and its word. */
-export function TrackerStatusLabel({ status }: { status: TrackerTaskStatus }) {
-  const t = useTranslations('tracker.status');
+/** A task's state: the icon and its word. */
+export function TaskStateLabel({ state }: { state: TrackerTaskState }) {
+  const t = useTranslations('tracker.state');
   return (
     <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
-      <TrackerStatusGlyph status={status} />
-      {t(status)}
+      <TrackerStatusGlyph status={state} />
+      {t(state)}
     </span>
   );
 }

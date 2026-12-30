@@ -198,29 +198,6 @@
     "title": "Follow a conversation",
     "args": { "link": "Conversation", "follow": "Follow" }
   },
-  "list_tasks": {
-    "title": "Task list",
-    "args": { "status": "Status", "label": "Label" }
-  },
-  "manage_task": {
-    "title": "Task",
-    "args": {
-      "action": "Action",
-      "taskId": "Task",
-      "title": "Title",
-      "description": "Description",
-      "parentId": "Parent task",
-      "status": "Status",
-      "priority": "Priority",
-      "dueDate": "Due date",
-      "addLabels": "Add labels",
-      "removeLabels": "Remove labels",
-      "comment": "Comment",
-      "forward": "Send to the agent",
-      "agentId": "Agent",
-      "note": "Note"
-    }
-  },
   "manage_activity": {
     "title": "Activity",
     "args": {

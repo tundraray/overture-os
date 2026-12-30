@@ -26,7 +26,6 @@ import {
   feedViewOf,
   newDividerSeq,
   statusOf,
-  taskCardOf,
   trayEntries,
   waitingDecisions,
   type AnswerRefusedPartData,
@@ -163,17 +162,6 @@ function sourced(
 
 const seconds = (ms: number): number =>
   (ms - Date.parse(fixtureTime(0))) / 1000;
-
-/** A built-in call with `args` that succeeded with `result`, as its part carries it. */
-const succeeded = (
-  args: Record<string, unknown>,
-  result: string,
-): ToolCallOf => ({
-  toolName: 'tool',
-  args,
-  result,
-  artifact: { server: null, outcome: 'success' },
-});
 
 /** A model answer at `seq` with text and finished calls `calls` (callId, tool, the agents a launch started). */
 function answer(
@@ -1310,54 +1298,6 @@ describe('the feed build', () => {
         ? Reflect.get(Object(call.artifact), 'savedRecord')
         : undefined,
     ).toEqual(saved);
-  });
-
-  it.each<{
-    name: string;
-    read: (call: ToolCallOf) => unknown;
-    call: ToolCallOf;
-    card: unknown;
-  }>([
-    {
-      name: 'a successful manage_task call',
-      read: taskCardOf,
-      call: succeeded(
-        { action: 'change' },
-        'Task t-1: Alerts: prod\nChanged. Status: done.',
-      ),
-      card: {
-        taskId: 't-1',
-        title: 'Alerts: prod',
-        action: 'change',
-        forwarded: false,
-      },
-    },
-    {
-      name: 'a delegated task',
-      read: taskCardOf,
-      call: succeeded(
-        { action: 'delegate', taskId: 't-1', agentId: 'a-1' },
-        'Task t-1: Alerts\nDelegated to agent "Log analyst". Status: in_progress.',
-      ),
-      card: {
-        taskId: 't-1',
-        title: 'Alerts',
-        action: 'delegate',
-        forwarded: false,
-        agent: 'Log analyst',
-      },
-    },
-    {
-      name: 'a refused manage_task call',
-      read: taskCardOf,
-      call: {
-        ...succeeded({ action: 'change' }, 'Refused'),
-        artifact: { server: null, outcome: 'refused' },
-      },
-      card: null,
-    },
-  ])('$name', ({ read, call, card }) => {
-    expect(read(call)).toEqual(card);
   });
 
   // Catches: a card with an empty title or without text, a card left by a part that was cut off, and a written document

@@ -82,13 +82,13 @@ function service(): MentionsService {
           ? ({
               id,
               title: 'Secret task',
-              description: SECRET,
-              status: 'todo',
+              description: '',
+              status: null,
               priority: 'none',
               dueDate: null,
               labels: [],
               parentId: null,
-              instruction: '',
+              instruction: SECRET,
               agentId: null,
               rule: null,
               timeZone: null,
@@ -106,9 +106,6 @@ function service(): MentionsService {
             } satisfies TrackerTaskRow)
           : undefined,
       ),
-    subtasks: () => Promise.resolve([]),
-    events: () => Promise.resolve([]),
-    links: () => Promise.resolve([]),
   } as unknown as TrackerTasksRepository;
   const files = {
     maxFileMb: () => Promise.resolve(10),

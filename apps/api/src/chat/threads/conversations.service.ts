@@ -620,13 +620,13 @@ export class ConversationsService {
   }
 
   /**
-   * The send of a whole message without a send key: the user's send after its key, a schedule's trigger, the tracker's
-   * delegation and comment. The files it names are the sender's own and the chosen records ones he may use, all checked
+   * The send of a whole message without a send key: the user's send after its key, a schedule's trigger, the run
+   * of a task. The files it names are the sender's own and the chosen records ones he may use, all checked
    * before any write: another's or a missing file is 404 `FILE_NOT_FOUND`, a record out of reach 404
    * `RECORD_NOT_FOUND`; so is the right to ask for the test-run trainer (`checkTestRunStart`), also of a delayed
    * message when it goes out. A schedule's mark goes into the message or the root's `task` entry; `fromAssistant` marks
    * the user's words the assistant passes on to a conversation already begun, which it follows from then on; `title`
-   * names a new conversation, `trackerTask` marks its root's input, `choice` is the model of a first message and
+   * names a new conversation, `choice` is the model of a first message and
    * `projectId` the project of a new conversation, outside projects without it. The mentions' snapshots are made after
    * those checks, each after its owner check; an unavailable one is no error. What the user had open is checked too,
    * and one closed to him refuses the send (`ScreensService`); without it the message carries its conversation alone.
@@ -647,7 +647,6 @@ export class ConversationsService {
       readonly schedule?: ScheduleMark;
       readonly fromAssistant?: true;
       readonly title?: string;
-      readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
       readonly cliAgentId?: string;
@@ -672,7 +671,7 @@ export class ConversationsService {
         ...(schedule === undefined ? {} : { schedule }),
         ...(fromAssistant === undefined ? {} : { fromAssistant }),
         ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
-        // A task mention is a snapshot only: no tracker mark, no task link.
+        // A task mention is a snapshot only: it does not link the conversation with the task.
         mentions: snapshots.mentions,
         screen: snapshots.screen,
         installationId,
@@ -746,7 +745,7 @@ export class ConversationsService {
   /**
    * The first message creates the root, with the conversation's id and the text as its task (`messageId` null); any
    * later one goes into the root's queue and moves the conversation up. `untitled` — the conversation has no title yet
-   * and gets one, which the assistant's never does; `opening` — the title, the tracker mark, the model choice and the
+   * and gets one, which the assistant's never does; `opening` — the title, the model choice and the
    * project of a new conversation: a running one refuses a choice and another project than its own with 400
    * `VALIDATION_FAILED`, but the assistant's, which another device may have begun meanwhile, goes on without the
    * choice; a new one checks both first, a project the owner does not see is 404 `PROJECT_NOT_FOUND`, and any project
@@ -772,7 +771,6 @@ export class ConversationsService {
     },
     opening: {
       readonly title?: string;
-      readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
       readonly cliAgentId?: string;
@@ -1138,7 +1136,7 @@ export class ConversationsService {
    * The conversation as the web reads it (ConversationView): the chat status, a window of
    * the root's history, its queue, the decisions of the whole tree in every status, the
    * agents under the root, the root's background scripts and the record in focus, read
-   * from a selection of the root's history, the tracker task linked to it, read after the owner check, and its
+   * from a selection of the root's history, the tasks that wrote or write into it, read after the owner check, and its
    * delayed messages by term: a deleted conversation is missing, so its rows show nowhere.
    */
   async view(
@@ -1176,7 +1174,7 @@ export class ConversationsService {
       }),
       this.inbox.listPending(threadId, ownerId),
       this.trainings.find(threadId),
-      this.trackerTasks.findByConversation(threadId),
+      this.trackerTasks.ofConversation(threadId),
       this.conversations.find(threadId),
       this.delayedRows.listOfConversation(threadId, ownerId),
       this.modelCalls.sumTree(threadId),
@@ -1185,6 +1183,7 @@ export class ConversationsService {
     if (root === undefined || conversation === undefined)
       throw new Error(`Conversation ${threadId} has no view of its root`);
     const nextTurn = nextTurnOf(conversation);
+    const opener = tracked.find(({ opened }) => opened);
     const decisions = confirmations.map((confirmation) =>
       toConfirmation(confirmation, views),
     );
@@ -1259,9 +1258,12 @@ export class ConversationsService {
       }),
       seenThroughSeq: owned.seenThroughSeq,
       trackerTask:
-        tracked === undefined
-          ? null
-          : { id: tracked.task.id, title: tracked.task.title },
+        opener === undefined ? null : { id: opener.id, title: opener.title },
+      trackerTasks: tracked.map(({ id, title, ledBy }) => ({
+        id,
+        title,
+        ledBy,
+      })),
       unavailableMentions,
       starredSeqs,
       delayed: await shownDelayed(this.shownMessages, ownerId, delayed),

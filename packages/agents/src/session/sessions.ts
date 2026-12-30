@@ -66,11 +66,6 @@ export const AgentTaskInputSchema = z.object({
    */
   scheduleId: z.string().min(1).optional(),
   /**
-   * A chat root a tracker delegation opened: its chat declares `tracker_report`. Set once at the
-   * start and never removed; a fork and a restart start without it.
-   */
-  trackerTask: z.literal(true).optional(),
-  /**
    * A nightly review root: the runs of its list — the only runs its `read_run` reads —,
    * whether the administrator's button started it, and the start of the review it belongs to, for its log.
    */

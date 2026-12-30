@@ -54,7 +54,7 @@ import { FileTab } from '../../chat/file-tab';
 import { FilesTab } from '../../chat/files-tab';
 import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
 import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
-import { TaskTab } from '../../tracker/task-card';
+import { TaskTab } from '../../tracker/task-tab';
 import { RunTab } from '../../training/run-tab';
 
 import { BesideName, BesideTabBody } from './beside-tab';
@@ -324,7 +324,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
           // Another task's tab starts a fresh read, without the previous task's state.
           key={tab.taskId}
           taskId={tab.taskId}
-          conversationId={usePanelData().threadId}
           onClose={onClose}
         />
       );

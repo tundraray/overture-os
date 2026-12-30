@@ -288,7 +288,7 @@ export class WorkDetailsService {
     const linked = new Set(
       await this.trackerTasks.conversationIds([
         id,
-        ...subtasks.map((row) => row.task.id),
+        ...subtasks.map((subtask) => subtask.id),
       ]),
     );
     const conversations = roots.filter(({ rootId }) => linked.has(rootId));

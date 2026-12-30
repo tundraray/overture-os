@@ -1,0 +1,1 @@
+ALTER TABLE "app"."tracker_tasks" ALTER COLUMN "status" DROP NOT NULL;

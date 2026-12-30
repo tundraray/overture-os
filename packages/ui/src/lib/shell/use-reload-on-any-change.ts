@@ -6,9 +6,8 @@ import { useShellServices } from './shell-services';
 import { useCoalescedReload } from './use-coalesced-reload';
 
 /**
- * While a screen is open it re-reads on any conversation's state, row or deletion, on every notice and on every
- * reconnect. What changes the tracker's list — an agent's work on a task — writes into a conversation, so this shows
- * it without a reload.
+ * While a screen is open it re-reads on any conversation's state, row or deletion, on a change of the user's tasks, on
+ * every notice and on every reconnect.
  * `entriesOf` — the conversations whose own records, without those of their sub-agents, re-read it too.
  */
 export function useReloadOnAnyChange(
@@ -30,6 +29,7 @@ export function useReloadOnAnyChange(
             request,
           ),
         ),
+      live.onTasks(request),
       live.onNotice(request),
       live.onReady(request),
     ],

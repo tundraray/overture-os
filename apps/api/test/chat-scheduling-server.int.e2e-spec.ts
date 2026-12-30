@@ -10,8 +10,8 @@ import {
   ScheduleViewSchema,
   type ConversationView,
   type ScheduleBody,
-  type ScheduleRule,
   type ScheduleView,
+  type TrackerRule,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
@@ -33,8 +33,8 @@ const TEST_TIMEOUT_MS = 120_000;
 /** The model of the file's built-in records: the chat runs on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 /** Terms no pass of the test's lifetime reaches. */
-const FAR: ScheduleRule = { kind: 'once', date: '2099-01-01', time: '09:00' };
-const FARTHER: ScheduleRule = {
+const FAR: TrackerRule = { kind: 'once', date: '2099-01-01', time: '09:00' };
+const FARTHER: TrackerRule = {
   kind: 'once',
   date: '2099-02-02',
   time: '10:00',

@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'use-intl';
 
-import type { FeedView } from '@overture-os/client';
+import { trackerApi, type FeedView } from '@overture-os/client';
 
 import {
   OverviewList,
@@ -13,18 +13,18 @@ import {
   type WidgetItems,
 } from '../../overview-widget';
 import { TRACKER_ICON } from '../../tracker-icon';
+import { useResource } from '../../use-resource';
 import { usePanelControls } from '../chat/cards/compact-card';
 import { useOpenTab } from '../chat/feed/feed-context';
 
-import { useTrackerTask } from './task-card';
 import { TrackerStatusGlyph } from './tracker-status';
 
-/** The tracker task a conversation works on, as its view names it. */
+/** The task that opened a conversation, as its view names it. */
 type LinkedTask = NonNullable<
   Extract<FeedView, { kind: 'thread' }>['trackerTask']
 >;
 
-/** «Task»: the tracker task the conversation works on, its title from the view at once; no count. */
+/** «Task»: the task that opened the conversation, its title from the view at once; no count. */
 export function TaskWidget({ widget }: { widget: WidgetItems<LinkedTask> }) {
   const t = useTranslations('shell.panel.overview');
   return (
@@ -38,17 +38,16 @@ export function TaskWidget({ widget }: { widget: WidgetItems<LinkedTask> }) {
   );
 }
 
-/** The task's row: its status icon comes with one read of the task while the row stands; the row opens its tab. */
+/** The task's row: its state icon comes with one read of the task while the row stands; the row opens its tab. */
 function TaskRow({ task }: { task: LinkedTask }) {
-  const tStatus = useTranslations('tracker.status');
+  const tState = useTranslations('tracker.state');
   const openTask = useOpenTab('task');
   const controls = usePanelControls();
-  const status = useTrackerTask(task.id).data?.status;
+  const state = useResource(() => trackerApi.get(task.id), task.id, 'tracker')
+    .data?.state;
   const row = (
     <RowLine
-      icon={
-        status === undefined ? null : <TrackerStatusGlyph status={status} />
-      }
+      icon={state === undefined ? null : <TrackerStatusGlyph status={state} />}
       text={task.title}
       aside=""
     />
@@ -57,10 +56,7 @@ function TaskRow({ task }: { task: LinkedTask }) {
   return (
     <button
       type="button"
-      aria-label={rowName(
-        task.title,
-        status === undefined ? '' : tStatus(status),
-      )}
+      aria-label={rowName(task.title, state === undefined ? '' : tState(state))}
       aria-controls={controls}
       onClick={(event) =>
         openTask(

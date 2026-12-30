@@ -50,12 +50,14 @@ import { NoticeSchema, SendRefusalSchema } from './notices';
 import { ScreenSchema } from './screen';
 import {
   ApiErrorSchema,
+  CHAT_MESSAGE_MAX_LENGTH,
+  ChatTextSchema,
   DocumentRefSchema,
   ThreadSummarySchema,
 } from './threads';
 import {
   ConversationTrackerTaskSchema,
-  TrackerTaskStatusSchema,
+  ConversationTrackerTasksSchema,
 } from './tracker';
 
 /**
@@ -63,8 +65,6 @@ import {
  * an ISO string: bodies are JSON.
  */
 
-/** Max length of a chat message after trimming. */
-export const CHAT_MESSAGE_MAX_LENGTH = 20000;
 /** Max number of history entries in one window or page. */
 export const HISTORY_PAGE_SIZE = 100;
 
@@ -126,12 +126,6 @@ export type SetPersonalInstructionsArgs = z.infer<
   typeof SetPersonalInstructionsArgsSchema
 >;
 
-/** The text of a chat message: also a schedule's instruction, which is sent as one. */
-export const ChatTextSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(CHAT_MESSAGE_MAX_LENGTH);
 /** The text of a message that may carry files instead: it may be empty. */
 const MessageTextSchema = z.string().trim().max(CHAT_MESSAGE_MAX_LENGTH);
 const SeqSchema = z.number().int().nonnegative();
@@ -285,7 +279,6 @@ export const MentionOptionsResponseSchema = z.object({
       z.object({
         id: IdSchema,
         title: z.string(),
-        status: TrackerTaskStatusSchema,
         updatedAt: z.iso.datetime(),
       }),
     )
@@ -1306,8 +1299,8 @@ export const ConversationViewSchema = z.object({
   training: ConversationTrainingSchema,
   /** The root's «seen through» mark at the moment of reading: the web puts the unread divider after it. */
   seenThroughSeq: SeqSchema,
-  /** The tracker task the conversation is linked to, with its current title; `null` — none. */
   trackerTask: ConversationTrackerTaskSchema,
+  trackerTasks: ConversationTrackerTasksSchema,
   /** The mention references of the window the user cannot open now. */
   unavailableMentions: z.array(MentionRefSchema),
   /** The `seq` of the window's messages whose text is starred. */
@@ -1453,6 +1446,12 @@ const LiveNoticeEventSchema = z.object({
   data: NoticeSchema,
 });
 
+/** A task of the user was created, changed, deleted or got its title. */
+const LiveTasksEventSchema = z.object({
+  type: z.literal('tasks'),
+  data: z.object({}),
+});
+
 /**
  * What a part of a running model call is: the answer's text, the model's reasoning, or the raw JSON text of a tool
  * call's arguments.
@@ -1493,6 +1492,7 @@ export const LiveEventSchema = z.discriminatedUnion('type', [
   LiveChangeEventSchema,
   LiveAttentionEventSchema,
   LiveNoticeEventSchema,
+  LiveTasksEventSchema,
   z.object({ type: z.literal('delta'), data: LiveDeltaSchema }),
   z.object({ type: z.literal('ping'), data: z.object({}) }),
 ]);
@@ -1519,6 +1519,7 @@ export const ConversationChangeSignalSchema = z.object({
     LiveChangeEventSchema,
     LiveAttentionEventSchema,
     LiveNoticeEventSchema,
+    LiveTasksEventSchema,
   ]),
 });
 export type ConversationChangeSignal = z.infer<

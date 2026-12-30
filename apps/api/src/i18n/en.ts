@@ -1,35 +1,6 @@
-import { TRACKER_REPORT_TOOL } from '@overture-os/contracts';
-
 export const en = {
   /** The assistant's name while its user gave it none; it repeats the web's text. */
   assistant: 'Assistant',
-  /** The text of a tracker task. */
-  task: {
-    task: 'Task from the tracker',
-    title: 'Title',
-    description: 'Description',
-    status: 'Status',
-    priority: 'Priority',
-    dueDate: 'Due date',
-    labels: 'Labels',
-    parent: 'Parent task',
-    parentDescription: 'Parent task description',
-    subtasks: 'Subtasks',
-    comments: 'Last comments',
-    you: 'you',
-    chat: 'chat',
-  },
-  /** What the first message of a task's conversation asks for. */
-  taskStart: {
-    workWithAgent:
-      'Start the agent of the chip on this task and carry its result over to the task.',
-    workAlone: 'Work on this task yourself.',
-    rules: [
-      `Report on the task with ${TRACKER_REPORT_TOOL}: a comment on how the work goes;`,
-      'status in_review when the work is done, needs_decision when the user must decide something.',
-      'The task changes only through these calls.',
-    ],
-  },
   /** The title and the first message of a training's conversation; the trainer answers in the message's language. */
   training: {
     title: (agent: string) => `Training "${agent}"`,

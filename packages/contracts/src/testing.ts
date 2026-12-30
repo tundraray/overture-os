@@ -303,6 +303,7 @@ export function conversationView(
       ...(overrides.entries ?? []).map((entry) => entry.seq),
     ),
     trackerTask: null,
+    trackerTasks: [],
     unavailableMentions: [],
     starredSeqs: [],
     delayed: [],

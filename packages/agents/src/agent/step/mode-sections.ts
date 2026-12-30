@@ -4,7 +4,7 @@ import {
   PROPOSE_STEPS_TOOL,
   RUN_CODE_TOOL,
   START_TRAINER_TOOL,
-  type ScheduleAccess,
+  type TrackerAccess,
 } from '@overture-os/contracts';
 
 import type { StateSection } from '../../session/history-entries';
@@ -27,12 +27,12 @@ const PLAN_TEXT = [
   `If the request needs changes, read what you need, then propose the order of steps with ${PROPOSE_STEPS_TOOL}; once the user approves it, act. If no change is needed, answer in text.`,
 ].join('\n');
 
-const ACCESS_TEXT: Record<ScheduleAccess, string> = {
+const ACCESS_TEXT: Record<TrackerAccess, string> = {
   read: `The schedule may only read: a call that changes something on a server or in the library is refused, and ${RUN_CODE_TOOL} runs only with class \`read\`. Finish without such calls and describe in your answer the change you would have made. Your own records are not such a change: keep your task list, and your activities if you lead any, up to date as usual.`,
   full: 'The schedule has full access: calls that change something on a server or in the library run without a confirmation.',
 };
 
-function scheduleText(access: ScheduleAccess): string {
+function scheduleText(access: TrackerAccess): string {
   return [
     MODE_HEADINGS.schedule,
     ACCESS_TEXT[access],

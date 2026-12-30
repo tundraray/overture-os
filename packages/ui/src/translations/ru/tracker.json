@@ -1,25 +1,15 @@
 {
-  "status": {
-    "todo": "К выполнению",
+  "state": {
     "in_progress": "В работе",
-    "in_review": "На проверке",
-    "needs_decision": "Нужно решение",
-    "done": "Готово",
-    "cancelled": "Отменена"
+    "waiting_for_you": "Ждёт вас",
+    "failed": "Сбой",
+    "paused": "На паузе",
+    "scheduled": "Запланирована",
+    "not_scheduled": "Не запланирована",
+    "done": "Готово"
   },
   "caption": "По задаче «{title}»",
   "captionText": "По задаче «<name>{title}</name>»",
-  "chatCard": {
-    "create": "Создана",
-    "change": "Изменена",
-    "comment": "Добавлен комментарий",
-    "forwarded": "Комментарий передан агенту",
-    "delete": "Удалена",
-    "delegatedTo": "Поручена агенту «{name}»",
-    "delegatedChat": "Поручена агенту чата",
-    "deleted": "Задача удалена",
-    "openLabel": "Открыть задачу «{name}»"
-  },
   "tab": {
     "details": "Подробнее"
   },
@@ -35,11 +25,8 @@
     "deleteTitle": "Удалить задачу?",
     "deleteBody": "Задача «{title}» и её ответы пропадут. Чаты останутся.",
     "deleteConfirm": "Удалить",
-    "deleted": "Задача удалена"
-  },
-  "conversations": {
-    "title": "Чаты · {count}",
-    "deleted": "чат удалён"
+    "deleted": "Задача удалена",
+    "lastAnswer": "Последний ответ"
   },
   "rule": {
     "label": "Когда",

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { heldToCall } from './action-call';
-import { TrackerTaskCreateBodySchema } from './tracker';
+import { TrackerTitleSchema } from './tracker';
 
 /**
  * The assistant's activities: the goals of a user it works on, each with its progress entries. The model writes them
@@ -93,7 +93,6 @@ export type ActivityErrorCode = z.infer<typeof ActivityErrorCodeSchema>;
 /** The assistant's tool that starts, updates and deletes its activities. */
 export const MANAGE_ACTIVITY_TOOL = 'manage_activity';
 
-const TitleSchema = TrackerTaskCreateBodySchema.shape.title;
 const TextSchema = z.string().trim().min(1).max(ACTIVITY_TEXT_MAX_LENGTH);
 const LinksSchema = z.array(z.string()).optional();
 
@@ -101,7 +100,7 @@ const LinksSchema = z.array(z.string()).optional();
 export const ActivityCallSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('start'),
-    title: TitleSchema,
+    title: TrackerTitleSchema,
     goal: TextSchema,
     entry: TextSchema,
     status: ActivityStatusSchema.optional(),
@@ -111,7 +110,7 @@ export const ActivityCallSchema = z.discriminatedUnion('action', [
     action: z.literal('update'),
     activity: z.string(),
     entry: TextSchema,
-    title: TitleSchema.optional(),
+    title: TrackerTitleSchema.optional(),
     goal: TextSchema.optional(),
     status: ActivityStatusSchema.optional(),
     links: LinksSchema,
@@ -119,6 +118,14 @@ export const ActivityCallSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete'), activity: z.string() }),
 ]);
 export type ActivityCall = z.infer<typeof ActivityCallSchema>;
+
+/** `content` of the confirmation card of an activity's deletion. */
+export const ActivityDeletionContentSchema = z.object({
+  title: z.string().min(1),
+});
+export type ActivityDeletionContent = z.infer<
+  typeof ActivityDeletionContentSchema
+>;
 
 /** Arguments of `manage_activity` as the model reads them: one flat object, held to the call of its action. */
 export const ActivityToolArgsSchema = z
@@ -130,7 +137,7 @@ export const ActivityToolArgsSchema = z
       .describe(
         'update and delete: the address of the activity, /chat/{id}?activity={id}',
       ),
-    title: TitleSchema.optional().describe('Required for start'),
+    title: TrackerTitleSchema.optional().describe('Required for start'),
     goal: TextSchema.optional().describe(
       'Required for start: what the user wants to have in the end',
     ),

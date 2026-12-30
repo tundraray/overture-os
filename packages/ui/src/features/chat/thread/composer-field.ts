@@ -185,19 +185,14 @@ type FieldMessage = {
 };
 
 /** The text of the last message the arrow up takes from the loaded window; null — none. */
-export function lastOwnText(
-  messages: readonly FieldMessage[],
-  trackerTask: boolean,
-): string | null {
+export function lastOwnText(messages: readonly FieldMessage[]): string | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message === undefined) continue;
     const text = message.content
       .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
       .join('');
-    if (
-      isOwnTextMessage({ text, custom: message.metadata.custom }, trackerTask)
-    )
+    if (isOwnTextMessage({ text, custom: message.metadata.custom }))
       return text;
   }
   return null;

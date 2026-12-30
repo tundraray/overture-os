@@ -84,8 +84,7 @@ export class StartOperations {
   /**
    * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the
    * first message carries one. A schedule's start carries its mark, which goes to the root's `task` entry, and the
-   * title, written in the transaction that creates the root. A tracker delegation's start puts its mark into the root's
-   * task input.
+   * title, written in the transaction that creates the root.
    */
   async start({
     agentId,
@@ -100,7 +99,6 @@ export class StartOperations {
     screen,
     installationId,
     title,
-    trackerTask,
     choice,
     projectId,
   }: StartRequest): Promise<{ agentId: string }> {
@@ -134,7 +132,6 @@ export class StartOperations {
       {
         type,
         ...(agentId === undefined ? {} : { agentId }),
-        ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
         ...(title === undefined
           ? {}
           : { after: (rootId) => this.writeTitle(rootId, ownerId, title) }),
@@ -325,11 +322,10 @@ export class StartOperations {
     options: {
       readonly type: string;
       readonly agentId?: string;
-      readonly input?: AgentTaskInput;
       readonly after?: (rootId: string) => Promise<void>;
     },
   ): Promise<{ agentId: string }> {
-    const { type, agentId, input, after } = options;
+    const { type, agentId, after } = options;
     return this.starts.createAgent({
       task: {
         type,
@@ -337,7 +333,6 @@ export class StartOperations {
         ...(agentId === undefined ? {} : { taskId: agentId }),
       },
       start,
-      ...(input === undefined ? {} : { input }),
       ...(after === undefined ? {} : { after }),
     });
   }

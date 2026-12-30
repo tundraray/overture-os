@@ -184,20 +184,15 @@ export function isComposerMessage(
   return (kind === 'task' || kind === 'user') && custom?.['schedule'] == null;
 }
 
-/**
- * A message the arrow up and the star take — the user's own from the composer, with visible
- * text, and not the start message (`task`) of a conversation linked to a tracker task.
- */
-export function isOwnTextMessage(
-  message: { text: string; custom: Record<string, unknown> | undefined },
-  trackerTask: boolean,
-): boolean {
-  const { text, custom } = message;
-  return (
-    isComposerMessage(custom) &&
-    text.trim() !== '' &&
-    !(trackerTask && custom?.['kind'] === 'task')
-  );
+/** A message the arrow up and the star take: the user's own from the composer, with visible text. */
+export function isOwnTextMessage({
+  text,
+  custom,
+}: {
+  text: string;
+  custom: Record<string, unknown> | undefined;
+}): boolean {
+  return isComposerMessage(custom) && text.trim() !== '';
 }
 
 export const FEED_PART = {

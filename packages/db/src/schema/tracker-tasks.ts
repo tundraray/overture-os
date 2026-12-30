@@ -12,7 +12,7 @@ import {
 
 import {
   ActivityStatusSchema,
-  ScheduleAccessSchema,
+  TrackerAccessSchema,
   TrackerTaskPrioritySchema,
   TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
@@ -23,7 +23,7 @@ import { conversations } from './conversations';
 import { createdAt, externalJsonb, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
-/** Every status a task of the user or an activity of the assistant may have. */
+/** Every status a stored row may have. */
 export const STORED_STATUSES = [
   ...new Set([
     ...TrackerTaskStatusSchema.options,
@@ -32,14 +32,14 @@ export const STORED_STATUSES = [
 ];
 
 /**
- * A user's own task: title, description and status. Goes with the user by cascade; a delete is physical and takes the
- * task's links and feed with it. Priority, due date, labels and the parent task live beside them.
+ * A task of a user: its title and what it asks an agent to do. Goes with the user by cascade; a delete is physical and
+ * takes the task's runs with it.
  *
- * An activity of the assistant is a row too, told apart by `led_by`: its goal is the description, its feed holds
- * `progress` entries, and its priority, due date, labels and parent stay empty.
+ * An activity of the assistant is a row too, told apart by `led_by`: its goal is the description, it alone has a status
+ * and its feed holds `progress` entries.
  *
  * The instruction, the agent, the time and the conversation say what a run sends, when and where. The rule is checked by
- * `ScheduleRuleSchema` of `@overture-os/contracts`, which the service parses. The conversation key has no cascade: a
+ * `TrackerRuleSchema` of `@overture-os/contracts`, which the service parses. The conversation key has no cascade: a
  * conversation is deleted by a mark.
  */
 export const trackerTasks = app.table(
@@ -55,7 +55,8 @@ export const trackerTasks = app.table(
       .default('user'),
     title: externalText('title').notNull(),
     description: externalText('description').notNull().default(''),
-    status: text('status').notNull(),
+    /** Of an activity; null for a task of the user, whose state is computed. */
+    status: text('status'),
     priority: text('priority')
       .notNull()
       .default(TrackerTaskPrioritySchema.enum.none),
@@ -90,9 +91,9 @@ export const trackerTasks = app.table(
     conversationId: uuid('conversation_id').references(() => conversations.id),
     newChatPerRun: boolean('new_chat_per_run').notNull().default(false),
     /** What a run does without a person. */
-    access: text('access').notNull().default(ScheduleAccessSchema.enum.read),
+    access: text('access').notNull().default(TrackerAccessSchema.enum.read),
     createdAt: createdAt(),
-    /** The last change: an edit, a status, a comment, a delegation or a report. */
+    /** The last change: an edit, a run, an answer or an entry of an activity. */
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -119,7 +120,7 @@ export const trackerTasks = app.table(
     ),
     check(
       'tracker_tasks_access_check',
-      isOneOf(t.access, ScheduleAccessSchema.options),
+      isOneOf(t.access, TrackerAccessSchema.options),
     ),
     /** The rule, its zone and the moment it was saved are set together. */
     check(

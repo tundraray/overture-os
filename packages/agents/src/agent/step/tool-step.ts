@@ -2,10 +2,10 @@ import {
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   isCodeRunCall,
-  ScheduleAccessSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
   ToolRefusalReasonSchema,
+  TrackerAccessSchema,
   type ToolPair,
   type ToolSource,
 } from '@overture-os/contracts';
@@ -150,7 +150,7 @@ export const isReadOnlyRun = ({
   attendance,
 }: Pick<ToolCaller, 'attendance'>): boolean =>
   attendance.kind === 'schedule' &&
-  attendance.access === ScheduleAccessSchema.enum.read;
+  attendance.access === TrackerAccessSchema.enum.read;
 
 /** Asks the call rule. */
 async function ruleOn(

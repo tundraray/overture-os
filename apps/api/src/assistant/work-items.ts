@@ -6,7 +6,7 @@ import {
   trackerTaskPath,
   type PathTarget,
 } from '@overture-os/contracts';
-import type { TrackerTaskListRow } from '@overture-os/db';
+import type { TrackerTaskRow } from '@overture-os/db';
 
 import type {
   ActivityWork,
@@ -125,15 +125,15 @@ function stateWith(
 
 /** A task with its open subtasks and the conversations inside. */
 function taskItem(
-  { task }: TrackerTaskListRow,
-  subtasks: readonly TrackerTaskListRow[],
+  task: TrackerTaskRow,
+  subtasks: readonly TrackerTaskRow[],
   inside: readonly WorkState[],
 ): WorkItem {
   const own = trackerTaskState(task);
-  const [due] = [task, ...subtasks.map((row) => row.task)]
+  const [due] = [task, ...subtasks]
     .flatMap(({ dueDate }) => dueDate ?? [])
     .toSorted();
-  const subtaskStates = subtasks.map((row) => trackerTaskState(row.task));
+  const subtaskStates = subtasks.map(trackerTaskState);
   return {
     ...own.place,
     kind: 'task',
@@ -220,10 +220,10 @@ function itemsOf(
   const linked = new Set(
     records.activities.flatMap(({ itemPaths }) => itemPaths),
   );
-  const openIds = new Set(records.trackerTasks.map(({ task }) => task.id));
+  const openIds = new Set(records.trackerTasks.map(({ id }) => id));
   // A subtask is inside its open parent; under a closed one, or linked to an activity, it is an item of its own.
   const topOfTask = new Map(
-    records.trackerTasks.map(({ task }) => [
+    records.trackerTasks.map((task) => [
       task.id,
       task.parentId !== null &&
       openIds.has(task.parentId) &&
@@ -251,15 +251,15 @@ function itemsOf(
     (nestedByOwner.get(id) ?? []).map(({ state }) => state);
   const tasksByTop = groupBy(
     records.trackerTasks,
-    ({ task }) => topOfTask.get(task.id) ?? task.id,
+    ({ id }) => topOfTask.get(id) ?? id,
   );
   const tasks = records.trackerTasks
-    .filter(({ task }) => topOfTask.get(task.id) === task.id)
-    .map((row) =>
+    .filter(({ id }) => topOfTask.get(id) === id)
+    .map((task) =>
       taskItem(
-        row,
-        (tasksByTop.get(row.task.id) ?? []).filter((other) => other !== row),
-        inside(row.task.id),
+        task,
+        (tasksByTop.get(task.id) ?? []).filter((other) => other !== task),
+        inside(task.id),
       ),
     );
   const schedules = records.schedules.map((schedule): WorkItem => {
@@ -345,7 +345,7 @@ function apart(all: WorkRecords, link: PathTarget): WorkRecords {
     return {
       ...records,
       trackerTasks: records.trackerTasks.filter(
-        ({ task }) => task.id === link.id || task.parentId === link.id,
+        (task) => task.id === link.id || task.parentId === link.id,
       ),
     };
   return records;

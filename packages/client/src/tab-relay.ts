@@ -8,7 +8,7 @@ type RelayLogger = Record<
 
 /** A frame the leading tab passes on, with its data as the stream sent it: the receiving store checks it. */
 const RelayedFrameSchema = z.object({
-  type: z.enum(['ready', 'change', 'attention', 'notice']),
+  type: z.enum(['ready', 'change', 'attention', 'notice', 'tasks']),
   data: z.unknown(),
 });
 export type RelayedFrame = z.infer<typeof RelayedFrameSchema>;

@@ -5,7 +5,7 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
-  type ScheduleAccess,
+  type TrackerAccess,
 } from '@overture-os/contracts';
 
 import {
@@ -29,7 +29,7 @@ function facts(overrides: Partial<CallRuleFacts>): CallRuleFacts {
   };
 }
 
-const run = (access: ScheduleAccess): CallRuleFacts['attendance'] => ({
+const run = (access: TrackerAccess): CallRuleFacts['attendance'] => ({
   kind: 'schedule',
   scheduleId: SCHEDULE,
   access,

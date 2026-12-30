@@ -3,7 +3,7 @@ import {
   choosesTrainer,
   inPlanMode,
   PROPOSE_STEPS_TOOL,
-  ScheduleAccessSchema,
+  TrackerAccessSchema,
   type ModelCallPurpose,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
@@ -91,7 +91,7 @@ export async function attendanceOf(
     return {
       kind: 'schedule',
       scheduleId,
-      access: ScheduleAccessSchema.enum.read,
+      access: TrackerAccessSchema.enum.read,
       mixed: true,
     };
   return {

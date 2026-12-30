@@ -8,7 +8,7 @@ import { useTranslations } from 'use-intl';
 import { feedSeqOf, isOwnTextMessage } from '@overture-os/client';
 
 import { StarAction } from '../../../message-actions';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
+import { useFeed } from '../feed/feed-context';
 
 import { messageTextOf } from './to-main-chat';
 
@@ -25,18 +25,10 @@ export const MessageStar: FC = () => {
   const id = useAuiState((s) => s.message.id);
   const text = useAuiState(messageTextOf);
   const custom = useAuiState(customOf);
-  const trackerTask = useFeedSelector(
-    (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
-    false,
-  );
   // The mark the user set until the feed's own catches up; null — the feed's.
   const [pressed, setPressed] = useState<boolean | null>(null);
   const seq = feedSeqOf(id);
-  if (
-    feed === null ||
-    seq === null ||
-    !isOwnTextMessage({ text, custom }, trackerTask)
-  )
+  if (feed === null || seq === null || !isOwnTextMessage({ text, custom }))
     return null;
 
   const starred = pressed ?? custom['starred'] === true;

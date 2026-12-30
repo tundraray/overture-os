@@ -103,6 +103,6 @@ import { TitleService } from './threads/title.service';
     AgentControlService,
     LiveHub,
   ],
-  exports: [ConversationsService, LiveHub],
+  exports: [ConversationsService, LiveHub, TitleService],
 })
 export class ChatModule {}

@@ -5,12 +5,10 @@ import {
   ASK_USER_TOOL,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
-  MANAGE_TASK_TOOL,
   PRESENT_TOOL,
   PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
   START_TRAINER_TOOL,
-  TRACKER_REPORT_TOOL,
 } from '@overture-os/contracts';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
 
@@ -61,17 +59,13 @@ export class ChatAgent extends BaseAgent {
 
   /** The chat's trainer and user-facing visual report tools. */
   override get kindOwnTools(): readonly AgentTool[] {
-    return this.input.trackerTask === true
-      ? this.startTrainer.tools
-      : [...this.startTrainer.tools, presentTool];
+    return [...this.startTrainer.tools, presentTool];
   }
 
   /**
    * `ask_user` and `read_skill`; `propose_steps`, which runs only in plan mode; `start_trainer`, which runs only for a
-   * message that asks for the trainer; the notepad over
-   * the whole conversation, without past documents; in a conversation a tracker delegation
-   * opened, `tracker_report` too, and outside one `manage_task`;
-   * the app build tools `create_app` and `edit_app`, which `apps/api` registers as deferred tools.
+   * message that asks for the trainer; the visual report; the notepad over the whole conversation, without past
+   * documents; the app build tools `create_app` and `edit_app`, which `apps/api` registers as deferred tools.
    */
   protected override get kindTools(): readonly string[] {
     return [
@@ -79,9 +73,8 @@ export class ChatAgent extends BaseAgent {
       READ_SKILL_TOOL,
       PROPOSE_STEPS_TOOL,
       START_TRAINER_TOOL,
-      ...(this.input.trackerTask === true ? [] : [PRESENT_TOOL]),
+      PRESENT_TOOL,
       ...NOTEPAD_TOOLS_WITHOUT_PAST,
-      this.input.trackerTask === true ? TRACKER_REPORT_TOOL : MANAGE_TASK_TOOL,
       ...FILES_AND_CODE,
       CREATE_APP_TOOL,
       EDIT_APP_TOOL,

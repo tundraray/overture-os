@@ -67,8 +67,6 @@ export interface StartRequest {
   readonly installationId: string | null;
   /** The conversation's title, written in the transaction that creates the root. */
   readonly title?: string;
-  /** A tracker delegation opens the conversation: the mark goes into the root's task input. */
-  readonly trackerTask?: true;
   /** The project the conversation starts in, one the owner sees, checked by the caller; outside projects when absent. */
   readonly projectId?: string;
   /**

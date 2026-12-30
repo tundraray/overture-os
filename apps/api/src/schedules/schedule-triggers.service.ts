@@ -9,7 +9,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   CONVERSATION_TASK_TYPES,
   schedulePath,
-  ScheduleRuleSchema,
+  TrackerRuleSchema,
   type SendRefusal,
 } from '@overture-os/contracts';
 import {
@@ -32,14 +32,19 @@ import { ConversationsService } from '../chat/threads/conversations.service';
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { IdentityDirectory } from '../identity/identity-directory';
+import {
+  nextTermAfter,
+  termsThrough,
+  type RuleInput,
+} from '../tracker/task-rule';
 
 import { noticesRefusal } from './refusal-notice';
-import { nextTermAfter, termsThrough, type RuleInput } from './schedule-rule';
 
 export const ruleInput = (row: ScheduleRow): RuleInput => ({
-  rule: ScheduleRuleSchema.parse(row.rule),
+  rule: TrackerRuleSchema.parse(row.rule),
   timeZone: row.timeZone,
   ruleSetAt: row.ruleSetAt,
+  endDate: null,
 });
 
 /** The id is the owner's live conversation: a chat or the assistant's, not a training. */

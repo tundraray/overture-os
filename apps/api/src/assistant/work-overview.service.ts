@@ -10,6 +10,7 @@ import {
   subAgentPath,
   TaskStatusSchema,
   threadPath,
+  TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import {
   AssistantActivitiesRepository,
@@ -31,7 +32,6 @@ import {
 } from '@overture-os/runtime';
 
 import { conversationState } from '../chat/threads/chat-status';
-import { OPEN_STATUSES } from '../tracker/tracker.service';
 
 import { targetsOf } from './activity-state';
 import { ownCards, workItems, type OwnCard, type WorkItem } from './work-items';
@@ -44,6 +44,12 @@ import type {
 import { assignmentScope } from './work-scope';
 
 const { in_progress, needs_decision } = ActivityStatusSchema.enum;
+
+/** The stored statuses of a task that is not closed. */
+const OPEN_STATUSES = TrackerTaskStatusSchema.exclude([
+  'done',
+  'cancelled',
+]).options;
 
 /** What an overview is read for. */
 export interface OverviewRequest {
@@ -127,11 +133,7 @@ export class WorkOverviewService {
       await Promise.all([
         this.conversations.roots(ownerId),
         this.delayedMessages.nextTerms(ownerId),
-        this.trackerTasks.listOwned({
-          ownerId,
-          statuses: OPEN_STATUSES,
-          sort: 'updated',
-        }),
+        this.trackerTasks.withStatus(ownerId, OPEN_STATUSES),
         this.schedules.listActive(ownerId),
         this.activities.listOwned(ownerId),
       ]);

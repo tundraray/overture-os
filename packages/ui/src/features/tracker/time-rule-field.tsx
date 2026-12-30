@@ -3,12 +3,13 @@
 import { useId, useMemo, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { isApiRequestError, schedulesApi } from '@overture-os/client';
+import { isApiRequestError, trackerApi } from '@overture-os/client';
 import {
-  SCHEDULE_EVERY_HOURS_MAX,
-  ScheduleNextRunRequestSchema,
-  SchedulesErrorCodeSchema,
-  type ScheduleRule,
+  TRACKER_EVERY_HOURS_MAX,
+  TrackerErrorCodeSchema,
+  TrackerTimeInvalidReasonSchema,
+  TrackerWhenSchema,
+  type TrackerRule,
 } from '@overture-os/contracts';
 
 import {
@@ -32,7 +33,7 @@ import { cn } from '../../utils';
  * server and the time zone the rule runs in.
  */
 
-type RuleKind = ScheduleRule['kind'];
+type RuleKind = TrackerRule['kind'];
 
 const KINDS: readonly RuleKind[] = ['once', 'daily', 'weekdays', 'every_hours'];
 
@@ -77,7 +78,7 @@ export function defaultRuleDraft(now: Date): RuleDraft {
 }
 
 /** A saved rule in its kind's place, the other kinds at their defaults. */
-export function ruleDraftOf(rule: ScheduleRule, now: Date): RuleDraft {
+export function ruleDraftOf(rule: TrackerRule, now: Date): RuleDraft {
   const draft = { ...defaultRuleDraft(now), kind: rule.kind };
   switch (rule.kind) {
     case 'once':
@@ -96,7 +97,7 @@ export function ruleDraftOf(rule: ScheduleRule, now: Date): RuleDraft {
  */
 export function checkRule(
   draft: RuleDraft,
-): { rule: ScheduleRule } | { error: RuleError } {
+): { rule: TrackerRule } | { error: RuleError } {
   switch (draft.kind) {
     case 'once': {
       const time = parseTime(draft.once.time);
@@ -128,19 +129,18 @@ export function checkRule(
       const { hours } = draft.every_hours;
       return /^\d+$/.test(hours) &&
         Number(hours) >= 1 &&
-        Number(hours) <= SCHEDULE_EVERY_HOURS_MAX
+        Number(hours) <= TRACKER_EVERY_HOURS_MAX
         ? { rule: { kind: 'every_hours', hours: Number(hours) } }
         : { error: 'hours' };
     }
   }
 }
 
-/** The server refused a `once` rule because its moment has passed: 400 `VALIDATION_FAILED`. */
-export const isPastRefusal = (rule: ScheduleRule, error: unknown): boolean =>
-  rule.kind === 'once' &&
+/** The server refused a time because it has no run ahead. */
+export const isPastRefusal = (error: unknown): boolean =>
   isApiRequestError(error) &&
-  error.status === 400 &&
-  error.code === SchedulesErrorCodeSchema.enum.VALIDATION_FAILED;
+  error.code === TrackerErrorCodeSchema.enum.TRACKER_TIME_INVALID &&
+  error.reason === TrackerTimeInvalidReasonSchema.enum.past;
 
 /** A run's day and time as the task's zone reads it: "Nov 26, 09:00". */
 function formatRunTime(
@@ -184,17 +184,20 @@ export function TimeRuleField({
   // The preview reads only a rule that can be saved; an unsavable one shows «—».
   const checked = checkRule(draft);
   const requestKey =
-    'rule' in checked ? JSON.stringify({ rule: checked.rule, timeZone }) : '';
+    'rule' in checked
+      ? JSON.stringify({ rule: checked.rule, timeZone, endDate: null })
+      : '';
   const readKey = useDebouncedValue(requestKey, PREVIEW_DELAY_MS);
   const preview = useResource(
     async () => {
       if (readKey === '') return null;
-      const body = ScheduleNextRunRequestSchema.parse(JSON.parse(readKey));
       try {
-        return await schedulesApi.nextRun(body);
+        return await trackerApi.nextRun(
+          TrackerWhenSchema.parse(JSON.parse(readKey)),
+        );
       } catch (cause) {
         // A `once` already past is an expected answer while typing, not a failed read.
-        if (isPastRefusal(body.rule, cause)) return { past: true as const };
+        if (isPastRefusal(cause)) return { past: true as const };
         throw cause;
       }
     },
@@ -349,7 +352,7 @@ export function TimeRuleField({
 
       {shownError !== null && (
         <p id={errorId} className={cn(CAPTION, 'text-destructive')}>
-          {tErrors(shownError, { max: SCHEDULE_EVERY_HOURS_MAX })}
+          {tErrors(shownError, { max: TRACKER_EVERY_HOURS_MAX })}
         </p>
       )}
       <p role="status" className={cn(CAPTION, 'text-foreground')}>

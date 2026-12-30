@@ -4,10 +4,12 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
   conversations,
+  messages,
   runtimeTasks,
   trackerTaskRuns,
   trackerTasks,
 } from '../schema';
+import { messageText } from '../schema/messages';
 
 import { seesRootProject } from './project-visibility';
 
@@ -18,13 +20,17 @@ export type NewTrackerTaskRunRow = Pick<
   'taskId' | 'conversationId' | 'opened' | 'refusal'
 >;
 
-/** A run with the title of its conversation and whether the task's owner may open it. */
+/** A run with its conversation and its answer. */
 export type TrackerTaskRunListRow = {
   readonly run: TrackerTaskRunRow;
   /** Null for a refused run and for a conversation of a project the owner does not see. */
   readonly conversationTitle: string | null;
   /** The conversation is not deleted and its project does not hide it from the owner; false for a refused run. */
   readonly conversationOpen: boolean;
+  /** Null without an answer and for a conversation of a project the owner does not see. */
+  readonly answerText: string | null;
+  /** The answer is after the «seen through» mark of a conversation the owner may open. */
+  readonly unread: boolean;
 };
 
 const latest = alias(trackerTaskRuns, 'latest_run');
@@ -125,6 +131,8 @@ export class TrackerTaskRunsRepository {
         run: trackerTaskRuns,
         conversationTitle: conversations.title,
         conversationOpen: sql<boolean>`${runtimeTasks.taskId} is not null`,
+        answerText: sql<string | null>`${messageText(messages.content)}`,
+        unread: sql<boolean>`(${runtimeTasks.taskId} is not null and ${messages.seq} is not null and ${messages.seq} > ${conversations.seenThroughSeq})`,
       })
       .from(trackerTaskRuns)
       .innerJoin(trackerTasks, eq(trackerTasks.id, trackerTaskRuns.taskId))
@@ -140,6 +148,13 @@ export class TrackerTaskRunsRepository {
         and(
           eq(runtimeTasks.taskId, conversations.id),
           isNull(runtimeTasks.deletedAt),
+        ),
+      )
+      .leftJoin(
+        messages,
+        and(
+          eq(messages.conversationId, conversations.id),
+          eq(messages.seq, trackerTaskRuns.answerSeq),
         ),
       )
       .$dynamic();

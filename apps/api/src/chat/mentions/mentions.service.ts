@@ -16,7 +16,6 @@ import {
   MEGABYTE,
   MENTION_OPTIONS_MAX,
   mentionedRootOf,
-  TrackerTaskStatusSchema,
   type FileSummary,
   type Mention,
   type MentionOptionsQuery,
@@ -32,7 +31,6 @@ import {
 
 import { documentNumber } from '../../common/document-number';
 import { ASSISTANT_NAMES } from '../../i18n/texts';
-import { lastTaskComments, taskText } from '../task-text';
 
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';
@@ -123,7 +121,7 @@ export class MentionsService {
 
   /**
    * The mention options of the owner: his live conversations but `threadId`, the documents of their trees and
-   * his tasks of any status, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
+   * his tasks, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
    * group, recently changed first. The assistant's conversation is found by the assistant's name.
    */
   async options(
@@ -176,7 +174,6 @@ export class MentionsService {
       tasks: tasks.map((row) => ({
         id: row.id,
         title: row.title,
-        status: TrackerTaskStatusSchema.parse(row.status),
         updatedAt: row.updatedAt.toISOString(),
       })),
     };
@@ -290,27 +287,9 @@ export class MentionsService {
   ): Promise<Mentioned | undefined> {
     const row = await this.trackerTasks.findOwned(taskId, ownerId);
     if (row === undefined) return undefined;
-    const parent =
-      row.parentId === null
-        ? undefined
-        : await this.trackerTasks.findOwned(row.parentId, ownerId);
-    const subtasks = await this.trackerTasks.subtasks(taskId, ownerId);
-    const events = await this.trackerTasks.events(taskId);
-    const links = await this.trackerTasks.links([taskId]);
     return {
       title: row.title,
-      text: taskText({
-        language: 'en',
-        title: row.title,
-        description: row.description,
-        status: row.status,
-        priority: row.priority,
-        dueDate: row.dueDate,
-        labels: row.labels,
-        parent: parent ?? null,
-        subtasks: subtasks.map((subtask) => subtask.task),
-        comments: lastTaskComments(events, links),
-      }),
+      text: `Title: ${row.title}\nInstruction:\n${row.instruction}`,
     };
   }
 }

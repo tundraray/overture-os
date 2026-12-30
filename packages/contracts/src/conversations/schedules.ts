@@ -4,8 +4,13 @@ import { LanguageSchema } from '../access/identity';
 import { ChipRecordSchema, StartableKindSchema } from '../agents/library';
 
 import { heldToCall } from './action-call';
-import { ChatTextSchema } from './chat';
 import { SendRefusalSchema } from './notices';
+import { ChatTextSchema } from './threads';
+import {
+  TrackerAccessSchema,
+  TrackerRuleSchema,
+  TrackerTimeZoneSchema,
+} from './tracker';
 
 /**
  * The schedules API (Contract Definitions): a
@@ -16,8 +21,6 @@ import { SendRefusalSchema } from './notices';
 export const SCHEDULE_NAME_MAX_LENGTH = 100;
 /** Page size of GET /api/schedules/:id/runs. */
 export const SCHEDULE_RUNS_PAGE_SIZE = 20;
-/** Max period of an `every_hours` rule: a year; a larger one would overflow the date of the next term. */
-export const SCHEDULE_EVERY_HOURS_MAX = 8760;
 
 /** The address of the user's schedules in the web. */
 export const SCHEDULES_PATH = '/schedules';
@@ -40,42 +43,6 @@ export type ScheduleState = z.infer<typeof ScheduleStateSchema>;
 export const SchedulePauseReasonSchema = z.enum(['conversation_deleted']);
 
 /**
- * What a schedule's run does without a person: `read` — changing calls are refused
- * `unattended`; `full` — the changing kinds of cards are sent without one, within the owner's rights.
- */
-export const ScheduleAccessSchema = z.enum(['read', 'full']);
-export type ScheduleAccess = z.infer<typeof ScheduleAccessSchema>;
-
-/** Local time of day `HH:MM` in the schedule's time zone. */
-const LocalTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-/** ISO day of the week: 1 — Monday, 7 — Sunday. */
-const IsoDaySchema = z.number().int().min(1).max(7);
-
-/** The rule of a schedule; date and time are local in the schedule's time zone. */
-export const ScheduleRuleSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('once'),
-    date: z.iso.date(),
-    time: LocalTimeSchema,
-  }),
-  z.object({ kind: z.literal('daily'), time: LocalTimeSchema }),
-  z.object({
-    kind: z.literal('weekdays'),
-    days: z.array(IsoDaySchema).min(1).max(7),
-    time: LocalTimeSchema,
-  }),
-  /** Terms every `hours` hours from the moment the rule was created or last changed. */
-  z.object({
-    kind: z.literal('every_hours'),
-    hours: z.number().int().min(1).max(SCHEDULE_EVERY_HOURS_MAX),
-  }),
-]);
-export type ScheduleRule = z.infer<typeof ScheduleRuleSchema>;
-
-/** An IANA time zone name; the service checks that it exists. */
-const TimeZoneSchema = z.string().min(1).max(64);
-
-/**
  * Body of POST /api/schedules and PUT /api/schedules/:id. An empty or absent `name` becomes the start of the
  * instruction. `agentId` and `conversationId` are not checked as UUIDs here: the service answers an id that is
  * not one as a missing one.
@@ -85,8 +52,8 @@ export const ScheduleBodySchema = z.object({
   instruction: ChatTextSchema,
   /** The library agent of the chip; `null` — the chat agent. */
   agentId: z.string().min(1).nullable(),
-  rule: ScheduleRuleSchema,
-  timeZone: TimeZoneSchema,
+  rule: TrackerRuleSchema,
+  timeZone: TrackerTimeZoneSchema,
   target: ScheduleTargetSchema,
   /**
    * The conversation a `this_conversation` run answers in: required then, a live conversation of the user; with
@@ -96,7 +63,7 @@ export const ScheduleBodySchema = z.object({
   /** The interface language: the day in a new conversation's title. */
   language: LanguageSchema,
   /** What a run may do without a person; `full` needs `consent: true`. */
-  access: ScheduleAccessSchema,
+  access: TrackerAccessSchema,
   /** The user ticked the consent to `full` in the form. */
   consent: z.boolean().optional(),
 });
@@ -148,13 +115,13 @@ const ScheduleToolFieldsSchema = z.object({
     .describe(
       'The id of a library agent, as list_records names it; null or absent on create — the chat agent',
     ),
-  rule: ScheduleRuleSchema.describe(
+  rule: TrackerRuleSchema.describe(
     'When it runs, in local time of the schedule time zone; required on create',
   ),
   target: ScheduleTargetSchema.describe(
     'new_conversation: each run in a new conversation; this_conversation: in this conversation. Required on create',
   ),
-  timeZone: TimeZoneSchema.describe(
+  timeZone: TrackerTimeZoneSchema.describe(
     'An IANA time zone, only when the user named one; otherwise the zone list_schedules shows',
   ),
 });
@@ -197,8 +164,8 @@ export type ScheduleToolArgs = z.infer<typeof ScheduleToolArgsSchema>;
 
 /** Body of POST /api/schedules/next-run: the preview of the next term. */
 export const ScheduleNextRunRequestSchema = z.object({
-  rule: ScheduleRuleSchema,
-  timeZone: TimeZoneSchema,
+  rule: TrackerRuleSchema,
+  timeZone: TrackerTimeZoneSchema,
 });
 export type ScheduleNextRunRequest = z.infer<
   typeof ScheduleNextRunRequestSchema
@@ -237,7 +204,7 @@ export const ScheduleViewSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   instruction: z.string().min(1),
-  rule: ScheduleRuleSchema,
+  rule: TrackerRuleSchema,
   timeZone: z.string().min(1),
   target: ScheduleTargetSchema,
   createdAt: z.iso.datetime(),
@@ -266,7 +233,7 @@ export const ScheduleViewSchema = z.object({
   /** `null` while paused and once completed. */
   nextRunAt: z.iso.datetime().nullable(),
   lastRun: ScheduleRunViewSchema.nullable(),
-  access: ScheduleAccessSchema,
+  access: TrackerAccessSchema,
 });
 export type ScheduleView = z.infer<typeof ScheduleViewSchema>;
 

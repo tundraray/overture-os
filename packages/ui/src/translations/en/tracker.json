@@ -1,25 +1,15 @@
 {
-  "status": {
-    "todo": "To do",
+  "state": {
     "in_progress": "In progress",
-    "in_review": "In review",
-    "needs_decision": "Needs decision",
-    "done": "Done",
-    "cancelled": "Cancelled"
+    "waiting_for_you": "Waiting for you",
+    "failed": "Failed",
+    "paused": "Paused",
+    "scheduled": "Scheduled",
+    "not_scheduled": "Not scheduled",
+    "done": "Done"
   },
   "caption": "For the task “{title}”",
   "captionText": "For the task “<name>{title}</name>”",
-  "chatCard": {
-    "create": "Created",
-    "change": "Changed",
-    "comment": "Comment added",
-    "forwarded": "Comment sent to the agent",
-    "delete": "Deleted",
-    "delegatedTo": "Delegated to “{name}”",
-    "delegatedChat": "Delegated to the chat agent",
-    "deleted": "Task deleted",
-    "openLabel": "Open the task “{name}”"
-  },
   "tab": {
     "details": "Details"
   },
@@ -35,11 +25,8 @@
     "deleteTitle": "Delete the task?",
     "deleteBody": "The task “{title}” and its answers will be gone. Chats stay.",
     "deleteConfirm": "Delete",
-    "deleted": "Task deleted"
-  },
-  "conversations": {
-    "title": "Chats · {count}",
-    "deleted": "chat deleted"
+    "deleted": "Task deleted",
+    "lastAnswer": "Last answer"
   },
   "rule": {
     "label": "When",

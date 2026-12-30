@@ -114,15 +114,9 @@ export const Composer: FC<{
   useSavedField(savedTarget);
   useSeedText(savedTarget);
   useAppendedText(savedTarget);
-  const trackerTask = useFeedSelector(
-    (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
-    false,
-  );
   // Only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
   const lastOwn = useAuiState((s) =>
-    textTarget === undefined
-      ? null
-      : lastOwnText(s.thread.messages, trackerTask),
+    textTarget === undefined ? null : lastOwnText(s.thread.messages),
   );
   const failure = useSendFailure(newThreadFailure, textTarget, savedTarget);
   const sendFailed = failure !== null;

@@ -221,8 +221,13 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       const thread = await started(api, '[cc4] first');
       const task = await expectBody(
         api.raw('post', '/tracker/tasks', {
-          title: 'CC4 task',
-          description: 'CC4 description one',
+          instruction: 'CC4 instruction one',
+          agentId: null,
+          when: {
+            rule: { kind: 'daily', time: '09:00' },
+            timeZone: 'UTC',
+            endDate: null,
+          },
         }),
         201,
         TrackerTaskViewSchema,
@@ -302,7 +307,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
       // The task changes before the term; at the term both leave in order, as the user's messages, the snapshot of now
       await api.raw('patch', `/tracker/tasks/${task.id}`, {
-        description: 'CC4 description two',
+        instruction: 'CC4 instruction two',
       });
       clock.set(at('2031-01-06T09:00:01Z'));
       await pass();
@@ -319,7 +324,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
           {
             kind: 'task',
             id: task.id,
-            text: expect.stringContaining('CC4 description two'),
+            text: expect.stringContaining('CC4 instruction two'),
           },
         ],
       });

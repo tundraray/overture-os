@@ -46,8 +46,7 @@ type CardAction =
   | {
       /** «Открыть»: opens the item's tab; null — the card has no «Открыть» (in a branch). */
       onOpen: OpenCard;
-      /** A kind's own name of «Открыть»; the common one otherwise. */
-      openLabel?: string;
+      openLabel?: never;
       download?: never;
       opensInPanel?: never;
     }
@@ -55,6 +54,7 @@ type CardAction =
       /** The file «Скачать» saves. */
       download: FileSummary;
       onOpen?: OpenCard;
+      /** A kind's own name of «Открыть»; the common one otherwise. */
       openLabel?: string;
       /** «Открыть» of the file opens a panel tab, not a new browser tab. */
       opensInPanel?: boolean;

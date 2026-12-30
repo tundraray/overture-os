@@ -17,9 +17,9 @@ import {
   type WaitingCardProps,
 } from '../../../../card-parts';
 import {
+  activityDeletionRowsOf,
   CanCallList,
   runCodeContentOf,
-  taskRowsOf,
 } from '../../../../decision-call';
 import { runCodeView } from '../../../../run-code';
 import { valueRows } from '../../../../value-row-format';
@@ -57,11 +57,7 @@ export function ActionCard({
     { tool, server, args, scriptCode: runContent?.script?.code },
     tools,
   );
-  const taskRows = taskRowsOf(
-    confirmation,
-    argLabels ?? {},
-    t('taskCard.subtasks'),
-  );
+  const deletionRows = activityDeletionRowsOf(confirmation, argLabels ?? {});
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}
@@ -95,7 +91,7 @@ export function ActionCard({
           >
             <ValueRows
               label={tChat('tool.arguments')}
-              rows={runCode?.rows ?? taskRows ?? valueRows(args, argLabels)}
+              rows={runCode?.rows ?? deletionRows ?? valueRows(args, argLabels)}
               script={runCode?.script}
               raw={
                 typeof args === 'string' ? args : JSON.stringify(args, null, 2)

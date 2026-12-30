@@ -12,8 +12,6 @@ import {
   ThreadDocumentsViewSchema,
   ThreadFilesResponseSchema,
   ThreadSummarySchema,
-  TRACKER_REPORT_TOOL,
-  TrackerDelegationResponseSchema,
   TrackerTaskViewSchema,
   type ConversationView,
   type HistoryEntry,
@@ -123,25 +121,31 @@ async function titled(
 }
 
 function trackerOf(api: ChatApi) {
+  const patch = (id: string, change: object) =>
+    expectBody(
+      api.raw('patch', `/tracker/tasks/${id}`, change),
+      200,
+      TrackerTaskViewSchema,
+    );
   return {
-    create: (title: string, description: string) =>
-      expectBody(
-        api.raw('post', '/tracker/tasks', { title, description }),
+    patch,
+    /** A daily task under a title set by hand, which the generated one does not replace. */
+    create: async (title: string, instruction: string) => {
+      const task = await expectBody(
+        api.raw('post', '/tracker/tasks', {
+          instruction,
+          agentId: null,
+          when: {
+            rule: { kind: 'daily', time: '09:00' },
+            timeZone: 'UTC',
+            endDate: null,
+          },
+        }),
         201,
         TrackerTaskViewSchema,
-      ),
-    get: (id: string) =>
-      expectBody(
-        api.raw('get', `/tracker/tasks/${id}`),
-        200,
-        TrackerTaskViewSchema,
-      ),
-    patch: (id: string, patch: object) =>
-      expectBody(
-        api.raw('patch', `/tracker/tasks/${id}`, patch),
-        200,
-        TrackerTaskViewSchema,
-      ),
+      );
+      return patch(task.id, { title });
+    },
   };
 }
 
@@ -267,11 +271,13 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       );
       const gone = await titled(apiA, '[cc1-plain] gone', 'CC1 alpha gone');
       await apiA.deleteThread(gone);
-      const doneTask = await trackerA.create('CC1 alpha task', 'CC1 secret');
-      await trackerA.patch(doneTask.id, { status: 'done' });
-      await trackerA.create('CC1 unrelated task', '');
+      const aTask = await trackerA.create('CC1 alpha task', 'CC1 secret');
+      await trackerA.create('CC1 unrelated task', 'CC1 other');
       const bThread = await titled(apiB, '[cc1-plain] of B', 'CC1 alpha of B');
-      const bTask = await trackerOf(apiB).create('CC1 alpha task of B', '');
+      const bTask = await trackerOf(apiB).create(
+        'CC1 alpha task of B',
+        'CC1 of B',
+      );
       const { documents } = await expectBody(
         apiA.raw('get', `/threads/${alpha}/documents`),
         200,
@@ -294,17 +300,13 @@ describe('composer-context / server - integration (real AppModule + real Postgre
               threadTitle,
             ],
           ),
-          tasks: options.tasks.map(({ id, title, status }) => [
-            id,
-            title,
-            status,
-          ]),
+          tasks: options.tasks.map(({ id, title }) => [id, title]),
         };
       };
       expect(await optionsOf(apiA, `q=ALPHA&threadId=${current}`)).toEqual({
         conversations: [[alpha, 'CC1 Alpha report']],
         documents: [[documentId, alpha, 'CC1 Alpha doc', 'CC1 Alpha report']],
-        tasks: [[doneTask.id, 'CC1 alpha task', 'done']],
+        tasks: [[aTask.id, 'CC1 alpha task']],
       });
       expect(await optionsOf(apiA, 'q=CC1%25')).toEqual({
         conversations: [],
@@ -314,14 +316,14 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       expect(await optionsOf(apiB, 'q=alpha')).toEqual({
         conversations: [[bThread, 'CC1 alpha of B']],
         documents: [],
-        tasks: [[bTask.id, 'CC1 alpha task of B', 'todo']],
+        tasks: [[bTask.id, 'CC1 alpha task of B']],
       });
 
       // B mentions A's objects by id: the message goes, nothing of them is known, and the view names them unavailable
       const foreign: MentionRef[] = [
         { kind: 'conversation', id: alpha },
         { kind: 'document', id: documentId, threadId: alpha },
-        { kind: 'task', id: doneTask.id },
+        { kind: 'task', id: aTask.id },
       ];
       const { id: bAsk } = await apiB.createThread();
       await sendWith(apiB, bAsk, '[cc1-b] what about these?', foreign);
@@ -410,7 +412,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       );
       const task = await tracker.create(
         'CC2 billing task',
-        'CC2 description one',
+        'CC2 instruction one',
       );
       const refs: MentionRef[] = [
         { kind: 'conversation', id: source },
@@ -435,7 +437,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           kind: 'task',
           id: task.id,
           title: 'CC2 billing task',
-          text: expect.stringContaining('CC2 description one'),
+          text: expect.stringContaining('CC2 instruction one'),
           fileId: null,
         },
       ]);
@@ -455,20 +457,19 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       expect(read).toContain(
         `the file "CC2 outage review.txt" (id ${fileId}): read it with read_file`,
       );
-      expect(read).toContain('CC2 description one');
-      expect(ask.calls[0]?.toolNames).not.toContain(TRACKER_REPORT_TOOL);
+      expect(read).toContain('CC2 instruction one');
       expect(sent.trackerTask).toBeNull();
-      expect((await tracker.get(task.id)).conversations).toEqual([]);
+      expect(sent.trackerTasks).toEqual([]);
 
       // The mentioned change; the entry and the next turn keep the snapshot of the send
-      await tracker.patch(task.id, { description: 'CC2 description two' });
+      await tracker.patch(task.id, { instruction: 'CC2 instruction two' });
       await api.renameThread(source, 'CC2 renamed');
       await api.send(thread, '[cc2-next] and now?');
       const later = await untilIdle(api, thread, 2);
       expect(userEntries(later)[0]).toEqual(first);
       const reread = modelRead(next, 0, '[cc2-ask]');
-      expect(reread).toContain('CC2 description one');
-      expect(reread).not.toContain('CC2 description two');
+      expect(reread).toContain('CC2 instruction one');
+      expect(reread).not.toContain('CC2 instruction two');
       expect(reread).not.toContain('CC2 renamed');
 
       // The mentioned conversation is deleted: the view names it unavailable
@@ -505,7 +506,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
             kind: 'task',
             id: task.id,
             title: 'CC2 billing task',
-            text: expect.stringContaining('CC2 description two'),
+            text: expect.stringContaining('CC2 instruction two'),
             fileId: null,
           },
         ],
@@ -516,18 +517,16 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   );
 
   it(
-    'the history lists each own sent text once, starred first, by pages; schedule and tracker start messages stay out, a forwarded comment stays',
+    'the history lists each own sent text once, starred first, by pages; schedule messages stay out',
     async () => {
       const a = await user();
       const b = await user();
       const api = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       replies.on('[cc3]', { text: 'CC3 ok.' });
-      replies.on('CC3 tracker task', { text: 'CC3 on it.' });
       const weekly = '[cc3] send the weekly report';
       const queue = '[cc3] check the queue';
       const scheduled = '[cc3] scheduled instruction';
-      const forwarded = '[cc3] forwarded comment';
 
       // The oldest: twenty texts of their own conversation
       const fillers = Array.from(
@@ -538,7 +537,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       for (const filler of fillers) await api.send(fillerThread, filler);
       await untilIdle(api, fillerThread, fillers.length);
 
-      // The same text in two conversations, another user's too; a schedule's message; a tracker start and a comment
+      // The same text in two conversations, another user's too; a schedule's message
       const { id: first } = await api.createThread();
       await api.send(first, queue);
       await untilIdle(api, first, 1);
@@ -575,32 +574,6 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         files: [],
         mentions: [],
       });
-      const task = await expectBody(
-        api.raw('post', '/tracker/tasks', {
-          title: 'CC3 tracker task',
-          description: '',
-        }),
-        201,
-        TrackerTaskViewSchema,
-      );
-      const { conversationId: taskThread } = await expectBody(
-        api.raw('post', `/tracker/tasks/${task.id}/delegations`, {
-          agentId: null,
-          language: 'en',
-        }),
-        201,
-        TrackerDelegationResponseSchema,
-      );
-      await untilIdle(api, taskThread, 1);
-      await expectBody(
-        api.raw('post', `/tracker/tasks/${task.id}/comments`, {
-          text: forwarded,
-          forward: true,
-        }),
-        201,
-        TrackerTaskViewSchema,
-      );
-      await untilIdle(api, taskThread, 2);
 
       const rows = async (query = '') =>
         (await prompts(api, query)).prompts.map(
@@ -610,16 +583,12 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         .reverse()
         .map((filler) => [filler, fillerThread, false]);
       expect(await rows()).toEqual([
-        [forwarded, taskThread, false],
         [weekly, second, false],
         [queue, first, false],
-        ...newestFillers.slice(0, 17),
+        ...newestFillers.slice(0, 18),
       ]);
       expect(await rows(`threadId=${second}`)).toEqual([
         [weekly, second, false],
-      ]);
-      expect(await rows(`threadId=${taskThread}`)).toEqual([
-        [forwarded, taskThread, false],
       ]);
       const searched = await prompts(api, 'q=WEEKLY');
       expect(searched.prompts.map(({ text }) => text)).toEqual([weekly]);
@@ -638,9 +607,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         ]),
       ).toEqual([
         [weekly, second, true],
-        [forwarded, taskThread, false],
         [queue, first, false],
-        ...newestFillers.slice(0, 17),
+        ...newestFillers.slice(0, 18),
       ]);
       expect(page.nextCursor).not.toBeNull();
       expect(
@@ -650,19 +618,18 @@ describe('composer-context / server - integration (real AppModule + real Postgre
             `cursor=${encodeURIComponent(page.nextCursor ?? '')}`,
           )
         ).prompts.map(({ text }) => text),
-      ).toEqual(newestFillers.slice(17).map(([text]) => text));
+      ).toEqual(newestFillers.slice(18).map(([text]) => text));
       expect((await api.history(second)).starredSeqs).toEqual([secondWeekly]);
 
       // Taken off through the other message: off every message of the text
       await star(api, 'delete', second, secondWeekly);
       expect((await api.history(first)).starredSeqs).toEqual([]);
-      expect((await rows())[1]).toEqual([weekly, second, false]);
+      expect((await rows())[0]).toEqual([weekly, second, false]);
 
       // A star only in a deleted conversation stars nothing; that conversation's texts leave
       await star(api, 'put', first, firstWeekly);
       await api.deleteThread(first);
-      expect((await rows()).slice(0, 3)).toEqual([
-        [forwarded, taskThread, false],
+      expect((await rows()).slice(0, 2)).toEqual([
         [weekly, second, false],
         [fillers[19], fillerThread, false],
       ]);
