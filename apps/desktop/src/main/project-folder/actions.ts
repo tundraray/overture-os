@@ -1,4 +1,3 @@
-import { opendir } from 'node:fs/promises';
 import { z } from 'zod';
 import {
   isProjectFolderAction,
@@ -15,6 +14,7 @@ import { addFile } from './add-file';
 import { findGit, listChanges } from './changes';
 import { readFolderFile, writeFolderFile } from './files';
 import { findFiles } from './find-files';
+import { folderState } from './folder-path';
 import { runProcess } from './process';
 import { outputTail, readOutput } from './program-output';
 
@@ -23,14 +23,11 @@ type ActionAvailability = DesktopAvailability[string];
 const AVAILABLE = { available: true } as const;
 const NO_GIT = { reason: 'program_missing', detail: 'git' } as const;
 
-async function folderState(folder: string | null): Promise<ActionAvailability> {
-  if (folder === null) return { available: false, reason: 'folder_not_chosen' };
-  try {
-    await (await opendir(folder)).close();
-    return AVAILABLE;
-  } catch {
-    return { available: false, reason: 'folder_unavailable' };
-  }
+async function folderAvailability(
+  folder: string | null,
+): Promise<ActionAvailability> {
+  const state = await folderState(folder);
+  return state === 'ready' ? AVAILABLE : { available: false, reason: state };
 }
 
 /** Which of the asked actions run now; `project` `null` — the question is not about a project's folder. */
@@ -38,7 +35,7 @@ export async function actionsAvailability(
   names: readonly string[],
   project: { folder: string | null } | null,
 ): Promise<DesktopAvailability> {
-  const state = project ? await folderState(project.folder) : AVAILABLE;
+  const state = project ? await folderAvailability(project.folder) : AVAILABLE;
   const answers = names.map(
     async (name): Promise<[string, ActionAvailability]> => {
       if (!isProjectFolderAction(name))

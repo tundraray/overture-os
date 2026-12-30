@@ -57,6 +57,8 @@ vi.mock('node:fs/promises', () => {
   };
   return { ...files, default: files };
 });
+// The CLIs of the developer's own computer are not started.
+vi.mock('./cli/adapters', () => ({ CLI_ADAPTERS: {} }));
 vi.mock('electron', () => ({
   app: {
     getPath: () => 'user-data',
@@ -622,8 +624,10 @@ it.each([
   },
   {
     end: 'closing the app',
-    act: async ({ closeWindow }: ReturnType<typeof openDesktop>) =>
-      closeWindow(),
+    act: async ({ closeWindow, finish }: ReturnType<typeof openDesktop>) => {
+      closeWindow();
+      await finish();
+    },
   },
 ])(
   '$end closes the notifications, PDF windows and command channel',

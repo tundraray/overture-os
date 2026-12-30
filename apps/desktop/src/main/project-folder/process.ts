@@ -11,11 +11,11 @@ const OUTPUT_WAIT_MS = 2000;
 export const systemProgram = (name: string): string =>
   join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', name);
 
-const isRunning = (child: ChildProcess) =>
+export const isRunning = (child: ChildProcess) =>
   child.exitCode === null && child.signalCode === null;
 
 /** Ends the program with all it has started. */
-async function stopTree(child: ChildProcess): Promise<void> {
+export async function stopTree(child: ChildProcess): Promise<void> {
   const { pid } = child;
   if (pid === undefined || !isRunning(child)) return;
   if (!isWindows) {

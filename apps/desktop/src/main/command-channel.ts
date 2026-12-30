@@ -192,18 +192,22 @@ async function serveStream({
  */
 export async function receiveCommands({
   signal,
+  onOpen,
   ...channel
 }: {
   send: AskServer;
   runCommand: RunCommand;
   logger: Logger;
   signal: AbortSignal;
+  /** The server hears this app again, for the first time or after a loss. */
+  onOpen: () => void;
 }): Promise<void> {
   const { logger } = channel;
   let lastReason: string | undefined;
   const onReady = () => {
     lastReason = undefined;
     logger.info('command channel opened');
+    onOpen();
   };
   while (!signal.aborted) {
     try {

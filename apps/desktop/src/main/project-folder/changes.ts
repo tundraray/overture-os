@@ -1,36 +1,18 @@
 import { existsSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { ChangedFile, ProjectFolderValue } from '@overture-os/contracts';
+import { findOnPath } from '../find-program';
 import { ActionError } from './action-error';
 import type { ActionRun } from './action-run';
-import { contains } from './folder-path';
 import { runProcess } from './process';
 
 const CHANGES_LIMIT = 200;
 
 /** The installed git by its full path; one that lies in the project folder does not count. */
-export async function findGit(
-  folder: string | null,
-): Promise<string | undefined> {
-  const project = folder === null ? [] : [folder, await realpath(folder)];
-  const name = process.platform === 'win32' ? 'git.exe' : 'git';
-  for (const entry of (process.env.PATH ?? '').split(delimiter)) {
-    const directory = entry.replaceAll('"', '');
-    if (!isAbsolute(directory)) continue;
-    const file = join(directory, name);
-    const isFile = await stat(file).then(
-      (info) => info.isFile(),
-      () => false,
-    );
-    if (!isFile) continue;
-    const places = [file, await realpath(file)];
-    if (!project.some((own) => places.some((place) => contains(own, place))))
-      return file;
-  }
-  return undefined;
-}
+export const findGit = (folder: string | null): Promise<string | undefined> =>
+  findOnPath([process.platform === 'win32' ? 'git.exe' : 'git'], folder);
 
 type Settings = Record<string, string>;
 

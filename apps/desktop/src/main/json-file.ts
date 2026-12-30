@@ -41,3 +41,19 @@ export async function writeJsonFile(
     throw new Error(`${what} not written: ${code}`);
   }
 }
+
+/** One change at a time: each is made over what the one before it left. */
+let changes = Promise.resolve();
+
+export function changeJsonFile<T>(
+  file: string,
+  schema: z.ZodType<T>,
+  what: string,
+  change: (saved: T | undefined) => T,
+): Promise<void> {
+  const changed = changes.then(async () =>
+    writeJsonFile(file, change(await readJsonFile(file, schema, what)), what),
+  );
+  changes = changed.catch(() => {});
+  return changed;
+}

@@ -40,6 +40,7 @@ function openChannel(statuses: number[] = []) {
   const answers: { id: string; result: unknown }[] = [];
   void receiveCommands({
     signal: employee.signal,
+    onOpen: () => {},
     logger: createLogger({ sinks: [], minLevel: 'error' }),
     runCommand: ({ commandId }, { signal }) =>
       new Promise((end) => runs.push({ id: commandId, signal, end })),

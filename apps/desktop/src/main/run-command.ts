@@ -3,23 +3,34 @@ import {
   type DesktopCommand,
   type DesktopCommandResult,
 } from '@overture-os/contracts';
-import type { AskServer, CommandRun } from './command-channel';
+import { placeOf } from './cli/place';
+import type { Employee } from './cli/turn';
+import type { Turns } from './cli/turns';
+import type { CommandRun } from './command-channel';
 import { readProject } from './employee-projects';
 import { actionsAvailability, runFolderAction } from './project-folder/actions';
 
-/** The answer to what this version of the app does not carry out. */
-const OUTDATED = { outcome: 'refused', reason: 'desktop_outdated' } as const;
+/** The signed-in employee: whose folders, whose session, whose turns of the CLIs. */
+type CommandEmployee = Employee & { turns: Turns };
+
+/** The folder of the conversation whose CLI asks, otherwise the project's; `null` — none on this computer. */
+const folderOf = async (
+  { projectId, placeId }: { projectId: string | null; placeId?: string },
+  userId: string,
+): Promise<string | null> => {
+  if (placeId !== undefined) return placeOf(userId, placeId);
+  return projectId === null
+    ? null
+    : (await readProject(userId, projectId)).folder;
+};
 
 async function runAction(
-  {
-    action,
-    args,
-    projectId,
-  }: { action: string; args: Record<string, unknown>; projectId: string },
+  body: Extract<DesktopCommand, { kind: 'action' }>['body'],
   run: CommandRun,
-  { userId, send }: { userId: string; send: AskServer },
+  { userId, send }: Employee,
 ): Promise<DesktopCommandResult> {
-  const { folder } = await readProject(userId, projectId);
+  const { action, args } = body;
+  const folder = await folderOf(body, userId);
   // The folder and the programs may have changed since the agent was offered the action.
   const { [action]: now } = await actionsAvailability([action], { folder });
   if (now && !now.available)
@@ -33,27 +44,30 @@ async function runAction(
 export async function runCommand(
   command: DesktopCommand,
   run: CommandRun,
-  employee: { userId: string; send: AskServer },
+  { turns, ...employee }: CommandEmployee,
 ): Promise<DesktopCommandResult> {
   switch (command.kind) {
     case 'availability': {
-      const { actions, projectId, placeId } = command.body;
-      if (placeId !== undefined) return OUTDATED;
-      const project =
-        projectId === null
-          ? null
-          : await readProject(employee.userId, projectId);
+      const { body } = command;
+      const aboutFolder = body.projectId !== null || body.placeId !== undefined;
       return {
         outcome: 'success',
-        value: await actionsAvailability(actions, project),
+        value: await actionsAvailability(
+          body.actions,
+          aboutFolder
+            ? { folder: await folderOf(body, employee.userId) }
+            : null,
+        ),
       };
     }
     case 'action':
-      return command.body.placeId === undefined
-        ? runAction(command.body, run, employee)
-        : OUTDATED;
+      return runAction(command.body, run, employee);
     case 'cli_turn':
+      return {
+        outcome: 'success',
+        value: await turns.run(command.body, run.signal, employee),
+      };
     case 'cli_answer':
-      return OUTDATED;
+      return { outcome: 'success', value: turns.answer(command.body) };
   }
 }

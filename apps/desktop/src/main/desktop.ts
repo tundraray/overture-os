@@ -27,6 +27,9 @@ import {
 } from '../shared/desktop';
 import { attentionDot } from './attention-dot';
 import { receiveCommands, type AskServer } from './command-channel';
+import { placeOf, preparePlace } from './cli/place';
+import { createReadiness } from './cli/readiness';
+import { createTurns } from './cli/turns';
 import { connectInBrowser } from './mcp-connect';
 import { browserLogin } from './browser-login';
 import {
@@ -57,6 +60,8 @@ export function createDesktop(
    * page no longer waits for the answer.
    */
   forward: (request: Request, cancelled: AbortSignal) => Promise<Response>;
+  /** Ends the programs of the CLIs and tells the server so before the app closes. */
+  finish: () => Promise<void>;
 } {
   const api = session.fromPartition('persist:desktop-api', { cache: false });
   api.webRequest.onBeforeSendHeaders(
@@ -67,6 +72,9 @@ export function createDesktop(
       next({ requestHeaders });
     },
   );
+
+  const turns = createTurns(logger.child({ service: 'desktop.cli' }));
+  const readiness = createReadiness(logger.child({ service: 'desktop.cli' }));
 
   let profile: CurrentUser | null = null;
   /** Ends with the session and with a lost connection: the event streams, the uploads, the sign-ins to MCP servers. */
@@ -101,9 +109,13 @@ export function createDesktop(
     login?.abort();
     lifetime.abort();
     lifetime = new AbortController();
+    profile = null;
+  }
+
+  function closeCommandChannel() {
     commands?.abort();
     commands = undefined;
-    profile = null;
+    turns.drop();
   }
 
   let unsavedPrompt:
@@ -123,10 +135,12 @@ export function createDesktop(
     });
     if (choice === 1) event.preventDefault();
   });
+  // The command channel outlives the window: `finish` still tells the server of the turns.
   window.once('destroyed', closeProfile);
 
   function signedOut() {
     closeProfile();
+    closeCommandChannel();
     BrowserWindow.fromWebContents(window)?.setOverlayIcon(null, '');
     notify({ status: 'signed-out', expired: !signingOut });
   }
@@ -318,22 +332,29 @@ export function createDesktop(
     );
   }
 
+  /** An answer comes as it is: a failure here says nothing of the window's connection. */
+  const askServer: AskServer = (path, init) =>
+    api.fetch(__SERVER_ORIGIN__ + path, {
+      ...init,
+      redirect: 'error',
+      credentials: 'include',
+    });
+
   function openCommandChannel(userId: string) {
     const channel = new AbortController();
     commands = channel;
     const { signal } = channel;
     const send: AskServer = async (path, init) => {
-      const response = await api.fetch(__SERVER_ORIGIN__ + path, {
-        ...init,
-        redirect: 'error',
-        credentials: 'include',
-      });
-      if (response.status === 401 && !signal.aborted) signedOut();
+      const response = await askServer(path, init);
+      if (response.status === 401 && !signal.aborted && !window.isDestroyed())
+        signedOut();
       return response;
     };
     void receiveCommands({
       send,
-      runCommand: (command, run) => runCommand(command, run, { userId, send }),
+      runCommand: (command, run) =>
+        runCommand(command, run, { userId, send, turns }),
+      onOpen: turns.poke,
       logger: logger.child({ service: 'desktop.commands', userId }),
       signal,
     });
@@ -349,7 +370,10 @@ export function createDesktop(
     const user = CurrentUserSchema.parse(await response.json());
     signal.throwIfAborted();
     if (profile?.id !== user.id) {
-      if (profile) closeProfile();
+      if (profile) {
+        closeProfile();
+        closeCommandChannel();
+      }
       const active = lifetime.signal;
       await mkdir(employeeFolder(user.id), {
         recursive: true,
@@ -360,7 +384,10 @@ export function createDesktop(
       active.throwIfAborted();
     }
     profile = user;
-    if (!commands) openCommandChannel(user.id);
+    if (!commands) {
+      openCommandChannel(user.id);
+      readiness.checkAll();
+    }
     offlineReason = undefined;
     logger.info('desktop profile opened', { userId: user.id });
     notify({ status: 'signed-in', user });
@@ -434,6 +461,21 @@ export function createDesktop(
     await shell.openExternal(url.href);
   }
 
+  /** Opens the system's window on the folder chosen before; `null` — closed without a choice. */
+  async function chooseFolder(folder: string | null): Promise<string | null> {
+    const { userId } = activeSession();
+    const owner = BrowserWindow.fromWebContents(window);
+    if (!owner) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(owner, {
+      properties: ['openDirectory'],
+      ...(folder !== null && { defaultPath: folder }),
+    });
+    const [chosen] = filePaths;
+    // The session may have ended under the open window: nobody else learns the path.
+    if (canceled || chosen === undefined || profile?.id !== userId) return null;
+    return chosen;
+  }
+
   /** The sign-ins the browser holds open, by `mcpConnectKey`. */
   const connections = new Map<string, AbortController>();
 
@@ -499,19 +541,12 @@ export function createDesktop(
     },
     readProject: async (projectId) =>
       readProject(activeSession().userId, projectId),
+    chooseFolder: () => chooseFolder(null),
     async chooseProjectFolder(projectId) {
       const { userId } = activeSession();
-      const owner = BrowserWindow.fromWebContents(window);
-      if (!owner) return null;
       const { folder } = await readProject(userId, projectId);
-      const { canceled, filePaths } = await dialog.showOpenDialog(owner, {
-        properties: ['openDirectory'],
-        ...(folder !== null && { defaultPath: folder }),
-      });
-      const [chosen] = filePaths;
-      // The session may have ended under the open window: nobody else learns the path.
-      if (canceled || chosen === undefined || profile?.id !== userId)
-        return null;
+      const chosen = await chooseFolder(folder);
+      if (chosen === null) return null;
       await changeProject(userId, projectId, (project) => ({
         ...project,
         folder: chosen,
@@ -547,6 +582,16 @@ export function createDesktop(
         ...project,
         sidebar: { ...project.sidebar, ...change },
       })),
+    cliState: async (executor) => readiness.state(executor),
+    checkCli: readiness.check,
+    async preparePlace(placeId, source, files) {
+      const { signal, userId } = activeSession();
+      return preparePlace(
+        { placeId, source, files },
+        { userId, send: askServer, signal, logger },
+      );
+    },
+    placeOf: async (placeId) => placeOf(activeSession().userId, placeId),
     currentUser,
     signIn,
     async cancelSignIn() {
@@ -556,6 +601,8 @@ export function createDesktop(
       const { signal: active, userId } = activeSession();
       signingOut = true;
       try {
+        // Without the session the server would not take the last events.
+        await turns.close();
         await request('/api/auth/sign-out', 'POST', active);
         logger.info('desktop signed out', { userId });
         signedOut();
@@ -564,5 +611,11 @@ export function createDesktop(
       }
     },
   };
-  return { actions, forward };
+
+  async function finish() {
+    await turns.close();
+    closeCommandChannel();
+  }
+
+  return { actions, forward, finish };
 }

@@ -1,4 +1,4 @@
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, opendir, realpath } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -14,6 +14,19 @@ import { ActionError } from './action-error';
 export type FolderPlace = { full: string; path: string };
 
 export const toSlashes = (path: string): string => path.replaceAll(sep, '/');
+
+/** Whether the folder is chosen and opens now. */
+export async function folderState(
+  folder: string | null,
+): Promise<'ready' | 'folder_not_chosen' | 'folder_unavailable'> {
+  if (folder === null) return 'folder_not_chosen';
+  try {
+    await (await opendir(folder)).close();
+    return 'ready';
+  } catch {
+    return 'folder_unavailable';
+  }
+}
 
 export function contains(folder: string, target: string): boolean {
   const path = relative(folder, target);

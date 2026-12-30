@@ -46,7 +46,18 @@ async function openWindow() {
   // The window appears with the page's first frame, already in the saved mode.
   window.once('ready-to-show', () => window.show());
   const contents = window.webContents;
-  const { actions, forward } = createDesktop(contents, logger);
+  const { actions, forward, finish } = createDesktop(contents, logger);
+  let finished = false;
+  app.on('will-quit', (event) => {
+    if (finished) return;
+    event.preventDefault();
+    finished = true;
+    void finish()
+      .catch((error: unknown) =>
+        logger.error('desktop not finished', { error }),
+      )
+      .finally(() => app.quit());
+  });
   await openWindowAccess({
     window: contents,
     build: page,
