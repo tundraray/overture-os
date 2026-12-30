@@ -23,7 +23,13 @@ import {
   readPage,
 } from '../results/large-result';
 import { REPORT_BLOCK_RULE } from '../presentation/report-block';
-import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
+import {
+  done,
+  type InCommitAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
 import { type DocumentEdit, editDocument } from './edit-document';
 import type { NotepadDocuments } from './notepad-documents';
 
@@ -179,10 +185,6 @@ function replacementOf({
   return null;
 }
 
-function refused(text: string): ToolRunResult {
-  return { kind: 'refused', reason: 'invalid_arguments', text };
-}
-
 function notFound(document: number): ToolRunResult {
   return refused(
     `There is no document ${document}; call notepad_list to see the documents and their numbers.`,
@@ -198,11 +200,7 @@ function written(
   document: { id: number; title: string },
   text: string,
 ): ToolRunResult {
-  return {
-    kind: 'done',
-    outcome: 'success',
-    text: `${documentLine(document)}\nSize: ${sizeOf(text)}`,
-  };
+  return done(`${documentLine(document)}\nSize: ${sizeOf(text)}`);
 }
 
 /** The answer of a write that landed in the proposal (DC-3): the same first line, then what happened. */
@@ -210,17 +208,15 @@ function proposed(
   document: { id: number; title: string },
   text: string,
 ): ToolRunResult {
-  return {
-    kind: 'done',
-    outcome: 'success',
-    text: [
+  return done(
+    [
       documentLine(document),
       'A person has edited this document, it is open to other people, or a proposal already waits, so the change waits ' +
         "in its proposal for the user's decision; the saved text did not change. Further changes go into " +
         'the same proposal.',
       `Proposal size: ${sizeOf(text)}`,
     ].join('\n'),
-  };
+  );
 }
 
 /**
@@ -384,7 +380,7 @@ export function createNotepadTools(deps: {
             `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the user'}, ${row.chars} characters)`,
         )
         .join('\n');
-      return { kind: 'done', outcome: 'success', text };
+      return done(text);
     },
   });
 
@@ -410,7 +406,7 @@ export function createNotepadTools(deps: {
             `${row.id}. ${row.title} — ${row.description} (changed ${row.updatedAt.toISOString()})`,
         )
         .join('\n');
-      return { kind: 'done', outcome: 'success', text };
+      return done(text);
     },
   });
 

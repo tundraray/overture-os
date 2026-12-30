@@ -5,7 +5,7 @@ import {
   ProposeStepsArgsSchema,
 } from '@overture-os/contracts';
 
-import type { OutsideAgentTool } from './tool';
+import { done, type OutsideAgentTool } from './tool';
 
 const DESCRIPTION = [
   'Propose to the user the order of steps you will take, when plan mode is on and the request needs changes. When it is not on, the call is refused.',
@@ -34,9 +34,5 @@ export const proposeStepsTool: OutsideAgentTool<ProposeStepsArgs> = {
     editableArgs: false,
   },
   loggedArgs: (args) => ({ steps: args.steps.length }),
-  execute: async () => ({
-    kind: 'done',
-    outcome: 'success',
-    text: APPROVED_TEXT,
-  }),
+  execute: async () => done(APPROVED_TEXT),
 };

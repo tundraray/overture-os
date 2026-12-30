@@ -16,11 +16,13 @@ import { z } from 'zod';
 import { descriptionLine } from '../../start/chat-listing';
 import type { MemoryChange, MemoryRecords } from './memory-records';
 import type { RunStart } from '../../start/run-definition';
-import type {
-  InCommitAgentTool,
-  MemoryTarget,
-  ToolCaller,
-  ToolRunResult,
+import {
+  done,
+  type InCommitAgentTool,
+  type MemoryTarget,
+  refused,
+  type ToolCaller,
+  type ToolRunResult,
 } from '../tool';
 import { envelope, MODEL_AUTHOR } from '../../model/provider-messages';
 import {
@@ -158,18 +160,16 @@ function loggedRecordArgs(
 }
 
 /** The refusal of a memory call of a run without memory. */
-export const NO_MEMORY: ToolRunResult = {
-  kind: 'refused',
-  reason: 'not_allowed',
-  text: 'This run has no memory it may change.',
-};
+export const NO_MEMORY: ToolRunResult = refused(
+  'This run has no memory it may change.',
+  'not_allowed',
+);
 
 /** The refusal of scope agent in a nightly review (daily-learning DD, Contract Definitions). */
-const NO_AGENT_SCOPE: ToolRunResult = {
-  kind: 'refused',
-  reason: 'not_allowed',
-  text: "only the user's memory (scope user) is available in this review",
-};
+const NO_AGENT_SCOPE: ToolRunResult = refused(
+  "only the user's memory (scope user) is available in this review",
+  'not_allowed',
+);
 
 const NO_RECORD: ToolRunResult = {
   kind: 'done',
@@ -192,14 +192,12 @@ const CHECK_TEXTS = {
 
 /** The refusal of a change from a version the record is no longer on: its current version and text. */
 function changedResult(current: CurrentMemoryRow): ToolRunResult {
-  return {
-    kind: 'refused',
-    reason: 'memory_changed',
-    text:
-      current.text === null
-        ? `Not changed: the record was deleted at version ${current.version}. To create it again, call remember without a version.`
-        : `Not changed: the record is at version ${current.version} now. Decide again from its current text:\n${current.text}`,
-  };
+  return refused(
+    current.text === null
+      ? `Not changed: the record was deleted at version ${current.version}. To create it again, call remember without a version.`
+      : `Not changed: the record is at version ${current.version} now. Decide again from its current text:\n${current.text}`,
+    'memory_changed',
+  );
 }
 
 /** The tool result of a change of a record; `missing` is answered with `noRecord`. */
@@ -210,11 +208,7 @@ function changeResult(
 ): ToolRunResult {
   switch (change.kind) {
     case 'written':
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: writtenText(change.version),
-      };
+      return done(writtenText(change.version));
     case 'changed':
       return changedResult(change.current);
     case 'missing':
@@ -274,12 +268,7 @@ export function createMemoryTools(deps: {
         const text = maskSecrets(args.text);
         const unsafe =
           memoryCheckReason(description) ?? memoryCheckReason(text);
-        if (unsafe !== null)
-          return {
-            kind: 'refused',
-            reason: unsafe,
-            text: CHECK_TEXTS[unsafe],
-          };
+        if (unsafe !== null) return refused(CHECK_TEXTS[unsafe], unsafe);
         const change =
           args.version === undefined
             ? await records.create(owner, description, text)
@@ -308,11 +297,7 @@ export function createMemoryTools(deps: {
           // The tool result reaches the model inside the data envelope (`provider-messages.ts`).
           return record === undefined
             ? NO_RECORD
-            : {
-                kind: 'done',
-                outcome: 'success',
-                text: `Version ${record.version}\n${record.text}`,
-              };
+            : done(`Version ${record.version}\n${record.text}`);
         },
       ),
   };

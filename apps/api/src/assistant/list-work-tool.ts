@@ -1,8 +1,14 @@
-import type { OutsideAgentTool } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import {
+  type Attendance,
+  done,
+  type OutsideAgentTool,
+  ToolRegistry,
+} from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import { LIST_WORK_TOOL } from '@overture-os/contracts';
 import { z } from 'zod';
-import type { WorkOverviewService } from './work-overview.service';
+import { WorkOverviewService } from './work-overview.service';
 import { workOverviewText } from './work-overview-text';
 import { groupOf, WORK_GROUPS } from './work-state';
 
@@ -15,47 +21,62 @@ const DESCRIPTION = [
 
 const ListWorkArgsSchema = z.object({});
 
+/** The schedule whose turn makes the call; `null` in any other turn. */
+export const scheduleIdOf = (attendance: Attendance): string | null =>
+  attendance.kind === 'schedule' ? attendance.scheduleId : null;
+
 /**
  * `list_work` of the assistant: a thin adapter over `WorkOverviewService` for the owner of the call. Only the
  * assistant's class names it. The log holds no name from the overview.
  */
-export function createListWorkTool(options: {
-  readonly overviews: Pick<WorkOverviewService, 'overview'>;
-  readonly logger: Logger;
-}): OutsideAgentTool<z.infer<typeof ListWorkArgsSchema>> {
-  const logger = options.logger.child({ service: 'assistant.list_work' });
-  return {
-    name: LIST_WORK_TOOL,
-    readOnly: true,
-    description: DESCRIPTION,
-    argsSchema: ListWorkArgsSchema,
-    mode: 'outside',
-    async execute({ caller, callId }) {
-      const startedAt = Date.now();
-      const { ownerId, agentId, attendance } = caller;
-      const overview = await options.overviews.overview({
-        ownerId,
-        scheduleId:
-          attendance.kind === 'schedule' ? attendance.scheduleId : null,
-      });
-      const text = workOverviewText(overview);
-      logger.info('work overview read', {
-        ownerId,
-        agentId,
-        callId,
-        items: overview.items.length,
-        groups: Object.fromEntries(
-          WORK_GROUPS.map((group) => [
-            group,
-            overview.items.filter(({ state }) => groupOf(state) === group)
-              .length,
-          ]),
-        ),
-        ownCards: overview.ownCards.length,
-        durationMs: Date.now() - startedAt,
-        textChars: text.length,
-      });
-      return { kind: 'done', outcome: 'success', text };
-    },
-  };
+@Injectable()
+export class ListWorkTool implements OnModuleInit {
+  private readonly logger: Logger;
+
+  private readonly tool: OutsideAgentTool<z.infer<typeof ListWorkArgsSchema>> =
+    {
+      name: LIST_WORK_TOOL,
+      readOnly: true,
+      description: DESCRIPTION,
+      argsSchema: ListWorkArgsSchema,
+      mode: 'outside',
+      execute: async ({ caller, callId }) => {
+        const startedAt = Date.now();
+        const { ownerId, agentId, attendance } = caller;
+        const overview = await this.overviews.overview({
+          ownerId,
+          scheduleId: scheduleIdOf(attendance),
+        });
+        const text = workOverviewText(overview);
+        this.logger.info('work overview read', {
+          ownerId,
+          agentId,
+          callId,
+          items: overview.items.length,
+          groups: Object.fromEntries(
+            WORK_GROUPS.map((group) => [
+              group,
+              overview.items.filter(({ state }) => groupOf(state) === group)
+                .length,
+            ]),
+          ),
+          ownCards: overview.ownCards.length,
+          durationMs: Date.now() - startedAt,
+          textChars: text.length,
+        });
+        return done(text);
+      },
+    };
+
+  constructor(
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    private readonly overviews: WorkOverviewService,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'assistant.list_work' });
+  }
+
+  onModuleInit(): void {
+    this.registry.register(this.tool);
+  }
 }

@@ -16,7 +16,12 @@ import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
 import type { History } from '../session/history';
-import type { InCommitAgentTool, ToolRunResult } from '../tools/tool';
+import {
+  done,
+  type InCommitAgentTool,
+  refused,
+  type ToolRunResult,
+} from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
 import { POOL_TASKS } from './pool';
 import {
@@ -91,28 +96,28 @@ export function createRetrainTool(deps: {
       const row = await deps.trainingRows.find(caller.agentId);
       if (row === undefined)
         throw new Error(`Trainer ${caller.agentId} has no training row`);
-      const refused = (text: string): ToolRunResult => {
+      const refuse = (text: string): ToolRunResult => {
         logger.info('retrain refused', {
           trainingId: row.id,
           callId,
           reason: text,
         });
-        return { kind: 'refused', reason: 'not_allowed', text };
+        return refused(text, 'not_allowed');
       };
       if (row.description !== null || row.agentId === null)
-        return refused('Only a training starts a new round.');
+        return refuse('Only a training starts a new round.');
       if ((row.roundEnds[row.round - 1] ?? null) === null)
-        return refused(
+        return refuse(
           'The review of this round is still running: a new round starts only after it ends.',
         );
       const agent = await deps.agentRows.findAny(row.agentId);
       if (agent === undefined || agent.deletedAt !== null)
-        return refused('The agent was deleted: no new round can start.');
+        return refuse('The agent was deleted: no new round can start.');
       if (
         prepared == null ||
         prepared.tasks.baseReplays.length < ASSESSED_TASKS_MIN
       )
-        return refused(
+        return refuse(
           `The agent has fewer than ${ASSESSED_TASKS_MIN} past tasks to replay: no new round can start.`,
         );
       const { tasks, goal } = prepared;
@@ -142,11 +147,9 @@ export function createRetrainTool(deps: {
         reAskedTasks: tasks.reAsked,
         callId,
       });
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Round ${row.round + 1} started on version ${agent.version} with ${tasks.baseReplays.length} past tasks to replay.`,
-      };
+      return done(
+        `Round ${row.round + 1} started on version ${agent.version} with ${tasks.baseReplays.length} past tasks to replay.`,
+      );
     },
   };
 }

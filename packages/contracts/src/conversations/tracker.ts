@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { LanguageSchema } from '../access/identity';
 import { ONE_LINE } from '../agents/typed-fields';
+import { heldToCall } from './action-call';
 import {
   ConversationStateSchema,
   THREAD_TITLE_MAX_LENGTH,
@@ -362,128 +363,107 @@ export type TaskToolAction = z.infer<typeof TaskToolActionSchema>;
 /** A task id as `list_tasks` names it; not checked as a UUID here: the service answers a malformed id as a missing task. */
 const TaskIdArgSchema = z.string().min(1).max(36);
 
-/** The fields only `change` takes; it needs at least one of them or `title`, `description`. */
-const CHANGE_ONLY_FIELDS = [
-  'status',
-  'priority',
-  'dueDate',
-  'addLabels',
-  'removeLabels',
-] as const;
-const CHANGE_FIELDS = ['title', 'description', ...CHANGE_ONLY_FIELDS] as const;
+/** The fields of `manage_task` beyond `action`, each described once for every action that takes it. */
+const TaskToolFieldsSchema = z.object({
+  taskId: TaskIdArgSchema.describe(
+    'The id of the task, as list_tasks or an earlier manage_task result names it; required for every action but create',
+  ),
+  title: TitleSchema.describe('The title of the task; required for create'),
+  description: DescriptionSchema.describe('The description of the task'),
+  parentId: TaskIdArgSchema.describe(
+    'create only: the id of a top-level task the new one is a subtask of',
+  ),
+  status: TrackerTaskStatusSchema.describe('change only'),
+  priority: TrackerTaskPrioritySchema.describe('change only'),
+  dueDate: DueDateSchema.nullable().describe(
+    'change only: a date YYYY-MM-DD; null removes the due date',
+  ),
+  addLabels: z
+    .array(TrackerLabelSchema)
+    .describe('change only: labels to add; the task keeps its other labels'),
+  removeLabels: z
+    .array(TrackerLabelSchema)
+    .describe('change only: labels to remove'),
+  comment: CommentTextSchema.describe(
+    "comment only: the text of the user's comment",
+  ),
+  forward: z
+    .boolean()
+    .describe(
+      'comment only: false keeps the comment on the task without sending it to the agent working on it; pass false only when the user says so',
+    ),
+  agentId: z
+    .string()
+    .min(1)
+    .max(36)
+    .nullable()
+    .describe(
+      'delegate only: the id of the agent or deep agent, as list_records names it; leave it out for the chat agent',
+    ),
+  note: CommentTextSchema.describe(
+    'delegate only: what the user adds to the assignment',
+  ),
+});
+const taskFields = TaskToolFieldsSchema.shape;
 
-/** The fields only `delegate` takes. */
-const DELEGATE_FIELDS = ['agentId', 'note'] as const;
+/** The fields a `change` may set; it needs at least one of them. */
+const TaskChangeFieldsSchema = TaskToolFieldsSchema.pick({
+  title: true,
+  description: true,
+  status: true,
+  priority: true,
+  dueDate: true,
+  addLabels: true,
+  removeLabels: true,
+}).partial();
+const CHANGE_FIELDS = TaskChangeFieldsSchema.keyof().options;
 
-/**
- * Arguments of `manage_task` (tracker-chat design-core.md, «manage_task»; design-extras.md, «Аргументы manage_task»):
- * `create` takes a title, a description and a parent; `change` takes `taskId` and at least one field to change;
- * `comment` takes `taskId`, `comment` and `forward`; `delete` takes `taskId`; `delegate` takes `taskId`, `agentId` and
- * `note`. A field the action does not take is refused with its name, so the model learns which one to drop.
- */
+/** One call of `manage_task`, by its action: a field another action takes is refused. */
+export const TaskCallSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('create'),
+    title: taskFields.title,
+    description: taskFields.description.optional(),
+    parentId: taskFields.parentId.optional(),
+  }),
+  z
+    .strictObject({
+      action: z.literal('change'),
+      taskId: taskFields.taskId,
+      ...TaskChangeFieldsSchema.shape,
+    })
+    .refine(
+      (call) => CHANGE_FIELDS.some((field) => call[field] !== undefined),
+      {
+        message: `change needs at least one of ${CHANGE_FIELDS.join(', ')}`,
+      },
+    ),
+  z.strictObject({
+    action: z.literal('comment'),
+    taskId: taskFields.taskId,
+    comment: taskFields.comment,
+    forward: taskFields.forward.optional(),
+  }),
+  z.strictObject({
+    action: z.literal('delete'),
+    taskId: taskFields.taskId,
+  }),
+  z.strictObject({
+    action: z.literal('delegate'),
+    taskId: taskFields.taskId,
+    agentId: taskFields.agentId.optional(),
+    note: taskFields.note.optional(),
+  }),
+]);
+export type TaskCall = z.infer<typeof TaskCallSchema>;
+
+/** Arguments of `manage_task` as the model reads them: one flat object, held to the call of its action. */
 export const TaskToolArgsSchema = z
   .object({
     action: TaskToolActionSchema,
-    taskId: TaskIdArgSchema.optional().describe(
-      'The id of the task, as list_tasks or an earlier manage_task result names it; required for every action but create',
-    ),
-    title: TitleSchema.optional().describe(
-      'The title of the task; required for create',
-    ),
-    description: DescriptionSchema.optional().describe(
-      'The description of the task',
-    ),
-    parentId: TaskIdArgSchema.optional().describe(
-      'create only: the id of a top-level task the new one is a subtask of',
-    ),
-    status: TrackerTaskStatusSchema.optional().describe('change only'),
-    priority: TrackerTaskPrioritySchema.optional().describe('change only'),
-    dueDate: DueDateSchema.nullable()
-      .optional()
-      .describe('change only: a date YYYY-MM-DD; null removes the due date'),
-    addLabels: z
-      .array(TrackerLabelSchema)
-      .optional()
-      .describe('change only: labels to add; the task keeps its other labels'),
-    removeLabels: z
-      .array(TrackerLabelSchema)
-      .optional()
-      .describe('change only: labels to remove'),
-    comment: CommentTextSchema.optional().describe(
-      "comment only: the text of the user's comment",
-    ),
-    forward: z
-      .boolean()
-      .optional()
-      .describe(
-        'comment only: false keeps the comment on the task without sending it to the agent working on it; pass false only when the user says so',
-      ),
-    agentId: z
-      .string()
-      .min(1)
-      .max(36)
-      .nullable()
-      .optional()
-      .describe(
-        'delegate only: the id of the agent or deep agent, as list_records names it; leave it out for the chat agent',
-      ),
-    note: CommentTextSchema.optional().describe(
-      'delegate only: what the user adds to the assignment',
-    ),
+    ...TaskToolFieldsSchema.partial().shape,
   })
-  .superRefine((args, ctx) => {
-    const refuse = (field: string, message: string) =>
-      ctx.addIssue({ code: 'custom', path: [field], message });
-    if (args.action === 'create') {
-      if (args.taskId !== undefined)
-        refuse('taskId', 'create makes a new task and takes no taskId');
-      if (args.title === undefined)
-        refuse('title', 'title is required to create a task');
-    } else {
-      if (args.taskId === undefined)
-        refuse('taskId', `taskId is required to ${args.action} a task`);
-      if (args.parentId !== undefined)
-        refuse('parentId', 'only create takes parentId');
-    }
-    if (args.action !== 'delegate')
-      for (const field of DELEGATE_FIELDS)
-        if (args[field] !== undefined)
-          refuse(field, `only delegate takes ${field}`);
-    if (args.action !== 'comment' && args.forward !== undefined)
-      refuse('forward', 'only the comment action takes forward');
-    if (args.action === 'delete' || args.action === 'delegate') {
-      const takes =
-        args.action === 'delete' ? 'taskId' : 'taskId, agentId and note';
-      for (const field of [...CHANGE_FIELDS, 'comment'] as const)
-        if (args[field] !== undefined)
-          refuse(field, `${args.action} takes only ${takes}`);
-      return;
-    }
-    if (args.action === 'comment') {
-      if (args.comment === undefined)
-        refuse('comment', 'comment is required to comment on a task');
-      for (const field of CHANGE_FIELDS)
-        if (args[field] !== undefined)
-          refuse(field, 'comment takes only taskId, comment and forward');
-      return;
-    }
-    if (args.comment !== undefined)
-      refuse('comment', 'only the comment action takes comment');
-    if (args.action === 'create') {
-      for (const field of CHANGE_ONLY_FIELDS)
-        if (args[field] !== undefined)
-          refuse(
-            field,
-            `create takes no ${field}: set it with change and the id from the result`,
-          );
-      return;
-    }
-    if (CHANGE_FIELDS.every((field) => args[field] === undefined))
-      ctx.addIssue({
-        code: 'custom',
-        message: `change needs at least one of ${CHANGE_FIELDS.join(', ')}`,
-      });
-  });
+  .superRefine(heldToCall(TaskCallSchema));
 export type TaskToolArgs = z.infer<typeof TaskToolArgsSchema>;
 
 /** The first line of a successful `manage_task` result (tracker-chat KD-4): the web builds the task's card from it. */

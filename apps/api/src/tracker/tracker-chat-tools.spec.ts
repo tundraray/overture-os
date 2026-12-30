@@ -1,17 +1,27 @@
-import { AgentsError } from '@overture-os/agents';
+import {
+  AgentsError,
+  type InCommitAgentTool,
+  type ToolRegistry,
+} from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
-import type {
-  TaskToolArgs,
-  TrackerTaskPatchBody,
-  TrackerTaskView,
+import {
+  type TaskToolArgs,
+  TaskToolArgsSchema,
+  type TrackerTaskPatchBody,
+  type TrackerTaskView,
 } from '@overture-os/contracts';
+import type { Db } from '@overture-os/db';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError } from '../common/api-error';
-import {
-  createTrackerChatTools,
-  delegationRefusalOf,
-  type TrackerChatToolsOptions,
-} from './tracker-chat-tools';
+import type { UsersService } from '../identity/users/users.service';
+import { delegationRefusalOf, TrackerChatTools } from './tracker-chat-tools';
+import type { TrackerService } from './tracker.service';
+
+/** The part of the service the tools call. */
+type Tracker = Pick<
+  TrackerService,
+  'list' | 'get' | 'create' | 'update' | 'comment' | 'delete' | 'delegate'
+>;
 
 const OWNER = 'owner-1';
 const OWN_TASK = '11111111-1111-4111-8111-111111111111';
@@ -50,7 +60,7 @@ function stubTracker(forwardTo: string | null = null) {
       throw apiError(404, 'TRACKER_TASK_NOT_FOUND', 'Task not found');
     return view;
   };
-  const tracker: TrackerChatToolsOptions['tracker'] = {
+  const tracker: Tracker = {
     list: vi.fn(),
     get: async (id, ownerId) => owned(id, ownerId),
     create: async (ownerId, body) => {
@@ -78,13 +88,21 @@ function stubTracker(forwardTo: string | null = null) {
   return { tracker, view };
 }
 
-function manageTask(tracker: TrackerChatToolsOptions['tracker']) {
-  const [, tool] = createTrackerChatTools({
-    tracker,
-    db: { savepoint: (fn) => fn() },
-    languageOf: async () => 'en',
-    logger: stubLogger(),
-  });
+function manageTask(tracker: Tracker) {
+  const registered: InCommitAgentTool<TaskToolArgs>[] = [];
+  const registry: Pick<ToolRegistry, 'register'> = {
+    register: (tool) =>
+      registered.push(tool as InCommitAgentTool<TaskToolArgs>),
+  };
+  new TrackerChatTools(
+    registry as ToolRegistry,
+    tracker as TrackerService,
+    { findOr404: async () => ({ language: 'en' }) } as unknown as UsersService,
+    { savepoint: (fn: () => unknown) => fn() } as unknown as Db,
+    stubLogger(),
+  ).onModuleInit();
+  const tool = registered.find(({ name }) => name === 'manage_task');
+  if (tool === undefined) throw new Error('manage_task is not registered');
   return (args: TaskToolArgs) =>
     tool.execute({
       args,
@@ -99,7 +117,7 @@ function manageTask(tracker: TrackerChatToolsOptions['tracker']) {
     } as unknown as Parameters<typeof tool.execute>[0]);
 }
 
-// KD-2, AC-03.3: a change that names labels keeps the others; a label already there is not repeated. Catches the
+// A change that names labels keeps the others; a label already there is not repeated. Catches the
 // labels sent as the whole list, which would wipe the saved ones.
 describe('manage_task change merges the named labels into the saved ones', () => {
   it.each<{
@@ -129,7 +147,7 @@ describe('manage_task change merges the named labels into the saved ones', () =>
   });
 });
 
-// KD-3, AC-05.1: a 404 of the service becomes one `taskId` refusal, so the chat learns nothing of other users'
+// A 404 of the service becomes one `taskId` refusal, so the chat learns nothing of other users'
 // tasks. Catches a service error thrown instead of the refusal.
 describe('manage_task refuses an id that is not among the user tasks with one text', () => {
   const taskText =
@@ -160,7 +178,7 @@ describe('manage_task refuses an id that is not among the user tasks with one te
   });
 });
 
-// design-extras KD-3, AC-11.1, AC-11.3 – AC-11.5: the tool sends the comment to the agent only when the task has a
+// The tool sends the comment to the agent only when the task has a
 // live conversation and he did not keep the comment on the task. Catches a comment that fails on a task with no live
 // conversation, or ignores forward: false.
 describe('manage_task decides whether a comment goes to the agent', () => {
@@ -201,14 +219,38 @@ describe('manage_task decides whether a comment goes to the agent', () => {
   });
 });
 
-// design-extras «Отказы manage_task», AC-09.4: a delegation the send refuses is a refusal the model can act on, not a
+// Catches a field of another action dropped in silence: the model would report a change that was
+// never made.
+describe('manage_task takes only the fields of the action', () => {
+  it.each<{ name: string; args: object; accepted: boolean }>([
+    {
+      name: 'a change of one field',
+      args: { action: 'change', taskId: OWN_TASK, dueDate: null },
+      accepted: true,
+    },
+    {
+      name: 'a change without a field',
+      args: { action: 'change', taskId: OWN_TASK },
+      accepted: false,
+    },
+    {
+      name: "a create with a change's status",
+      args: { action: 'create', title: 'Alerts', status: 'done' },
+      accepted: false,
+    },
+    {
+      name: "a delete with a delegation's agent",
+      args: { action: 'delete', taskId: OWN_TASK, agentId: 'agent-x' },
+      accepted: false,
+    },
+  ])('$name', ({ args, accepted }) => {
+    expect(TaskToolArgsSchema.safeParse(args).success).toBe(accepted);
+  });
+});
+
+// A delegation the send refuses is a refusal the model can act on, not a
 // tool error. Catches a chip out of reach or a refused start thrown on, or reported with the wrong reason.
 describe('a refused delegation becomes the refusal of its cause', () => {
-  const args: TaskToolArgs = {
-    action: 'delegate',
-    taskId: OWN_TASK,
-    agentId: 'agent-x',
-  };
   it.each<{ name: string; error: unknown; expected: object }>([
     {
       name: 'the agent is out of reach',
@@ -236,6 +278,6 @@ describe('a refused delegation becomes the refusal of its cause', () => {
       },
     },
   ])('$name', ({ error, expected }) => {
-    expect(delegationRefusalOf(error, args)).toMatchObject(expected);
+    expect(delegationRefusalOf(error)).toMatchObject(expected);
   });
 });

@@ -19,7 +19,7 @@ import {
   EMBEDDING_BATCH_SIZE,
   type EmbedRequest,
 } from '../../model/embeddings/embeddings';
-import type { MemoryTarget, OutsideAgentTool } from '../tool';
+import { done, type MemoryTarget, type OutsideAgentTool } from '../tool';
 import { indexLine, NO_MEMORY, visibleMemories } from './memory-tools';
 import { QdrantError, QdrantVectors } from './qdrant-vectors';
 import type { VectorOperation, VectorStore } from './vector-store';
@@ -341,7 +341,7 @@ export function createSearchMemoryTool(deps: {
         signal,
         logger,
       });
-      return { kind: 'done', outcome: 'success', text };
+      return done(text);
     },
   };
 }

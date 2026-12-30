@@ -43,11 +43,12 @@ import {
   resultForModel,
 } from '../results/large-result';
 import {
-  inheritedSchedule,
   type AgentTool,
   type BackgroundExecution,
+  inheritedSchedule,
   type OutsideAgentTool,
   type OutsideToolInput,
+  refused,
   type ToolCaller,
   type ToolRunResult,
 } from '../tool';
@@ -84,7 +85,7 @@ type RefusedResult = Extract<ToolRunResult, { kind: 'refused' }>;
 
 /** A run that found no free place: `text` names the limit that is reached. */
 function noPlace(text: string): RefusedResult {
-  return { kind: 'refused', reason: 'code_run_limit', text };
+  return refused(text, 'code_run_limit');
 }
 
 function failure(text: string): DoneResult {
@@ -445,11 +446,7 @@ export class RunCodeTool {
         scriptName: request.scriptName,
         inputField: inputCheck.field?.name ?? null,
       });
-      return {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: mismatchText('input', inputCheck.field),
-      };
+      return refused(mismatchText('input', inputCheck.field));
     }
     // A `write` run starts only with the list of its decided request; a `read` run has none.
     let confirmedCalls: readonly CanCallEntry[] | undefined;

@@ -1,8 +1,15 @@
-import type { OutsideAgentTool } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import {
+  done,
+  type OutsideAgentTool,
+  refused,
+  ToolRegistry,
+} from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import { LIST_WORK_TOOL, READ_WORK_TOOL } from '@overture-os/contracts';
 import { z } from 'zod';
-import type { WorkDetailsService } from './work-details.service';
+import { scheduleIdOf } from './list-work-tool';
+import { WorkDetailsService } from './work-details.service';
 import { workReadingText } from './work-details-text';
 
 const DESCRIPTION = [
@@ -26,56 +33,65 @@ const ReadWorkArgsSchema = z.object({
  * `read_work` of the assistant: a thin adapter over `WorkDetailsService` for the owner of the call. Only the
  * assistant's class names it. The log holds no name and no sum of the item.
  */
-export function createReadWorkTool(options: {
-  readonly details: Pick<WorkDetailsService, 'read'>;
-  readonly logger: Logger;
-}): OutsideAgentTool<z.infer<typeof ReadWorkArgsSchema>> {
-  const logger = options.logger.child({ service: 'assistant.read_work' });
-  return {
-    name: READ_WORK_TOOL,
-    readOnly: true,
-    description: DESCRIPTION,
-    argsSchema: ReadWorkArgsSchema,
-    mode: 'outside',
-    async execute({ args: { link }, caller, callId }) {
-      const startedAt = Date.now();
-      const { ownerId, agentId, attendance } = caller;
-      const reading = await options.details.read({
-        ownerId,
-        scheduleId:
-          attendance.kind === 'schedule' ? attendance.scheduleId : null,
-        link,
-      });
-      const call = { ownerId, agentId, callId };
-      if (reading === null) {
-        logger.info('work item refused', {
-          ...call,
-          durationMs: Date.now() - startedAt,
+@Injectable()
+export class ReadWorkTool implements OnModuleInit {
+  private readonly logger: Logger;
+
+  private readonly tool: OutsideAgentTool<z.infer<typeof ReadWorkArgsSchema>> =
+    {
+      name: READ_WORK_TOOL,
+      readOnly: true,
+      description: DESCRIPTION,
+      argsSchema: ReadWorkArgsSchema,
+      mode: 'outside',
+      execute: async ({ args: { link }, caller, callId }) => {
+        const startedAt = Date.now();
+        const { ownerId, agentId, attendance } = caller;
+        const reading = await this.details.read({
+          ownerId,
+          scheduleId: scheduleIdOf(attendance),
+          link,
         });
-        return {
-          kind: 'refused',
-          reason: 'invalid_arguments',
-          text: `There is no such work item. Take the link from ${LIST_WORK_TOOL}.`,
-        };
-      }
-      const text = workReadingText(reading);
-      logger.info('work item read', {
-        ...call,
-        ...(reading.kind === 'item'
-          ? {
-              item: reading.details.kind,
-              path: reading.details.place.path,
-              steps: reading.details.steps.length,
-              reports: reading.details.reports.length,
-              blocks: reading.details.blocks.length,
-              unread: reading.details.unread.length,
-              sources: reading.details.sources.length,
-            }
-          : { item: 'assistant' }),
-        durationMs: Date.now() - startedAt,
-        textChars: text.length,
-      });
-      return { kind: 'done', outcome: 'success', text };
-    },
-  };
+        const call = { ownerId, agentId, callId };
+        if (reading === null) {
+          this.logger.info('work item refused', {
+            ...call,
+            durationMs: Date.now() - startedAt,
+          });
+          return refused(
+            `There is no such work item. Take the link from ${LIST_WORK_TOOL}.`,
+          );
+        }
+        const text = workReadingText(reading);
+        this.logger.info('work item read', {
+          ...call,
+          ...(reading.kind === 'item'
+            ? {
+                item: reading.details.kind,
+                path: reading.details.place.path,
+                steps: reading.details.steps.length,
+                reports: reading.details.reports.length,
+                blocks: reading.details.blocks.length,
+                unread: reading.details.unread.length,
+                sources: reading.details.sources.length,
+              }
+            : { item: 'assistant' }),
+          durationMs: Date.now() - startedAt,
+          textChars: text.length,
+        });
+        return done(text);
+      },
+    };
+
+  constructor(
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    private readonly details: WorkDetailsService,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'assistant.read_work' });
+  }
+
+  onModuleInit(): void {
+    this.registry.register(this.tool);
+  }
 }

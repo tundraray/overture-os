@@ -9,7 +9,7 @@ import { planRefusal, READ_ONLY_REFUSAL } from '../agent/rules/call-rule';
 import type { RecordHeader } from '../start/record-library';
 import { parseArgs } from '../tools/call-check';
 import { pluginActionPair } from '../tools/plugin-action';
-import type { ToolRunResult } from '../tools/tool';
+import { refused, type ToolRunResult } from '../tools/tool';
 import {
   type ActionTool,
   isAction,
@@ -30,7 +30,7 @@ export function refusedRun({
   reason,
   text,
 }: ActionRefusal): Extract<ToolRunResult, { kind: 'refused' }> {
-  return { kind: 'refused', reason, text };
+  return refused(text, reason);
 }
 
 /** The refusal of an action whose plugin the user turned off, or that is no longer shipped. */

@@ -18,7 +18,13 @@ import {
   type TaskCreateArgs,
   type TaskUpdateArgs,
 } from './task-list-rules';
-import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
+import {
+  done,
+  type InCommitAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
 
 /** Field limits of the tools contract. */
 const SUBJECT_MAX_LENGTH = 200;
@@ -178,11 +184,9 @@ export function createTaskListTools(deps: {
         tool: call.tool,
         rule: 'fixed_list',
       });
-      return {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: `Your task list is fixed: no task is created or deleted, and tasks ${fixedTasks.join(', ')} are moved by the platform only.`,
-      };
+      return refused(
+        `Your task list is fixed: no task is created or deleted, and tasks ${fixedTasks.join(', ')} are moved by the platform only.`,
+      );
     }
     const state = await sessionTaskRows.read(input.caller.agentId);
     const decision = decideTaskChange(state, call);
@@ -193,11 +197,7 @@ export function createTaskListTools(deps: {
         field: decision.field,
         rule: decision.rule,
       });
-      return {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: decision.text,
-      };
+      return refused(decision.text);
     }
     await sessionTaskRows.write(input.caller.agentId, decision);
     logger.info(`task ${decision.event.action}`, {
@@ -208,7 +208,7 @@ export function createTaskListTools(deps: {
         (decision.event.action === 'created' ? 1 : 0) -
         decision.deleted.length,
     });
-    return { kind: 'done', outcome: 'success', text: decision.text };
+    return done(decision.text);
   }
 
   const create: InCommitAgentTool<TaskCreateInput> = {
@@ -251,7 +251,7 @@ export function createTaskListTools(deps: {
             outcome: 'empty',
             text: `There is no task ${args.taskId}`,
           }
-        : { kind: 'done', outcome: 'success', text: taskDetails(task) };
+        : done(taskDetails(task));
     },
   };
 
@@ -270,11 +270,7 @@ export function createTaskListTools(deps: {
       });
       return tasks.length === 0
         ? { kind: 'done', outcome: 'empty', text: 'No tasks' }
-        : {
-            kind: 'done',
-            outcome: 'success',
-            text: tasks.map(taskLine).join('\n'),
-          };
+        : done(tasks.map(taskLine).join('\n'));
     },
   };
 

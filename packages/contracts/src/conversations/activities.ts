@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { heldToCall } from './action-call';
 import { TrackerTaskCreateBodySchema } from './tracker';
 
 /**
@@ -143,9 +144,5 @@ export const ActivityToolArgsSchema = z
       'What the entry is about: the address or the id of a conversation, an agent, a task or a schedule, the address or the number of a document',
     ),
   })
-  .superRefine((args, ctx) => {
-    for (const { path, message } of ActivityCallSchema.safeParse(args).error
-      ?.issues ?? [])
-      ctx.addIssue({ code: 'custom', path, message });
-  });
+  .superRefine(heldToCall(ActivityCallSchema));
 export type ActivityToolArgs = z.infer<typeof ActivityToolArgsSchema>;

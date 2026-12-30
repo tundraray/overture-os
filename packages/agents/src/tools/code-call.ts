@@ -16,7 +16,7 @@ import { ACCESS_AUDIT, ACCESS_GATE } from '../agents.tokens';
 import { isMcpToolName } from '../mcp/mcp-tool';
 import { checkCall, type McpCall, reportCheck } from './call-check';
 import type { CanCallEntry } from './run-code/can-call';
-import type { ToolCaller } from './tool';
+import { refused, type ToolCaller } from './tool';
 import {
   type AbortedExecution,
   callLog,
@@ -174,11 +174,10 @@ export class CodeCalls {
     ): CodeCallRefusal => {
       const text = codeRefusalText(name, reason, scope.runClass);
       // A refusal for the arguments carries the same error a direct call's refusal does.
-      return {
-        kind: 'refused',
+      return refused(
+        detail === undefined ? text : `${text}: ${detail}`,
         reason,
-        text: detail === undefined ? text : `${text}: ${detail}`,
-      };
+      );
     };
     // A script calls MCP tools only: a tool of the platform — `run_code`, a script, a runtime tool — never.
     if (!isMcpToolName(name)) return refuse('not_callable_from_code');

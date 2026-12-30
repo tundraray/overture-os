@@ -25,7 +25,13 @@ import {
   type TrainerRevivalDeps,
 } from '../../training/trainer-revival';
 import { trainingIdOf } from '../../training/training-tree';
-import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
+import {
+  done,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
+  refused,
+  type ToolCaller,
+} from '../tool';
 
 /** The task operations the built-in tools use. */
 export type BuiltinTasks = Pick<TaskControl, 'get' | 'listTree' | 'stop'>;
@@ -113,7 +119,7 @@ export function createListAgentsTool(
             outcome: 'empty',
             text: 'You have started no agents, and no script of yours runs in the background.',
           }
-        : { kind: 'done', outcome: 'success', text: JSON.stringify(started) };
+        : done(JSON.stringify(started));
     },
   };
 }
@@ -166,11 +172,10 @@ export function createMessageAgentTool(deps: {
       );
       if (closed !== null) {
         const { why, tell } = CLI_REFUSAL_TEXT[closed];
-        return {
-          kind: 'refused',
-          reason: closed,
-          text: `The message was not sent to the agent: ${why}. Tell the user ${tell}.`,
-        };
+        return refused(
+          `The message was not sent to the agent: ${why}. Tell the user ${tell}.`,
+          closed,
+        );
       }
       if (ownTrainer && target.finishedAt !== null) {
         const refusal = await admitTrainerRevival(deps.revival, {
@@ -181,8 +186,7 @@ export function createMessageAgentTool(deps: {
           tree,
           terms: prepared,
         });
-        if (refusal !== null)
-          return { kind: 'refused', reason: 'not_allowed', text: refusal };
+        if (refusal !== null) return refused(refusal, 'not_allowed');
       }
       const targetParent =
         tree.find((task) => task.taskId === target.parentId) ?? null;
@@ -195,11 +199,7 @@ export function createMessageAgentTool(deps: {
         },
         revive: true,
       });
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Message delivered to agent ${target.taskId}.`,
-      };
+      return done(`Message delivered to agent ${target.taskId}.`);
     },
   };
 }
@@ -239,14 +239,11 @@ export function createStopAgentTool(deps: {
       )
         return { kind: 'refused', reason: 'unknown_agent' };
       const stopped = await deps.tasks.stop(args.agentId, caller.ownerId);
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text:
-          stopped.length === 0
-            ? `${script ? 'Script' : 'Agent'} ${args.agentId} had already finished.`
-            : JSON.stringify({ stopped }),
-      };
+      return done(
+        stopped.length === 0
+          ? `${script ? 'Script' : 'Agent'} ${args.agentId} had already finished.`
+          : JSON.stringify({ stopped }),
+      );
     },
   };
 }

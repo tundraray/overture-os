@@ -41,7 +41,7 @@ import {
   startChild,
   startLogFields,
 } from '../tools/agents/start-child';
-import type { AgentTool, InCommitAgentTool } from '../tools/tool';
+import { type AgentTool, type InCommitAgentTool, refused } from '../tools/tool';
 import { TEST_RUN_POOL_TASKS } from './pool';
 import { testRunRunningText } from './trainer-revival';
 import { selfLearningSettings } from './training-reads';
@@ -162,20 +162,15 @@ export class StartTrainer {
           !(await awaitsTrainer(messageRows, caller.agentId, last))
         ) {
           logRefusal('not_awaited');
-          return {
-            kind: 'refused',
-            reason: 'not_allowed',
-            text: 'The user did not choose the trainer for this message, or it was already started for it.',
-          };
+          return refused(
+            'The user did not choose the trainer for this message, or it was already started for it.',
+            'not_allowed',
+          );
         }
         const running = await trainingRows.runningTestRun(caller.ownerId);
         if (running !== undefined) {
           logRefusal('test_run_running');
-          return {
-            kind: 'refused',
-            reason: 'not_allowed',
-            text: testRunRunningText(running.title),
-          };
+          return refused(testRunRunningText(running.title), 'not_allowed');
         }
         if (prepared.files === undefined)
           return refuseMissingFile(logger, entry);

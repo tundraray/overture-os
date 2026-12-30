@@ -1,14 +1,18 @@
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  type ControlOperations,
-  type ConversationOperations,
+  ControlOperations,
+  ConversationOperations,
+  done,
   type InCommitAgentTool,
   isQuestion,
   type OutsideAgentTool,
+  refused,
   type RootSession,
   type ToolCaller,
-  type ToolRunResult,
+  ToolRegistry,
+  type ToolRefusal,
 } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   CHAT_TASK_TYPE,
   ChatTextSchema,
@@ -20,13 +24,13 @@ import {
   READ_WORK_TOOL,
   STOP_CONVERSATION_TOOL,
 } from '@overture-os/contracts';
-import type {
+import {
   ConversationsRepository,
   RuntimeTasksRepository,
 } from '@overture-os/db';
 import { z } from 'zod';
 import { refusalOf } from '../chat/send-refusal';
-import type { ConversationsService } from '../chat/threads/conversations.service';
+import { ConversationsService } from '../chat/threads/conversations.service';
 import { counted, linkTo } from './work-overview-text';
 import { conversationPlace, isRootAtRest } from './work-state';
 
@@ -64,25 +68,11 @@ const FollowArgsSchema = z.object({
   follow: z.boolean().describe('true to follow, false to stop following'),
 });
 
-type Refused = Extract<ToolRunResult, { kind: 'refused' }>;
+const NO_CONVERSATION = refused(
+  `The user has no such conversation. Take the link from ${LIST_WORK_TOOL} or ask the user which conversation they mean.`,
+);
 
-const NO_CONVERSATION: Refused = {
-  kind: 'refused',
-  reason: 'invalid_arguments',
-  text: `The user has no such conversation. Take the link from ${LIST_WORK_TOOL} or ask the user which conversation they mean.`,
-};
-
-const CLI_CONVERSATION: Refused = {
-  kind: 'refused',
-  reason: 'invalid_arguments',
-  text: `${CLI_RULE} Give the user its link.`,
-};
-
-const done = (text: string): ToolRunResult => ({
-  kind: 'done',
-  outcome: 'success',
-  text,
-});
+const CLI_CONVERSATION = refused(`${CLI_RULE} Give the user its link.`);
 
 const nameOf = (root: RootSession): string => linkTo(conversationPlace(root));
 
@@ -90,62 +80,22 @@ const nameOf = (root: RootSession): string => linkTo(conversationPlace(root));
  * The assistant's tools for the user's other conversations: pass words, stop the work, follow it. Only the assistant's
  * class names them. The log holds ids, lengths and outcomes, never the text of a message.
  */
-export function createSteeringTools(options: {
-  readonly conversationOps: Pick<ConversationOperations, 'root'>;
-  readonly chats: Pick<ConversationsService, 'sendWithoutKey'>;
-  readonly control: Pick<ControlOperations, 'stop'>;
-  readonly conversations: Pick<
-    ConversationsRepository,
-    'setFollowedByAssistant'
-  >;
-  readonly tasks: Pick<RuntimeTasksRepository, 'listUnfinished'>;
-  readonly logger: Logger;
-}) {
-  const { conversationOps, chats, control, conversations, tasks } = options;
-  const logger = options.logger.child({ service: 'assistant.steering' });
+@Injectable()
+export class SteeringTools implements OnModuleInit {
+  private readonly logger: Logger;
 
-  /** The user's conversation at the link, with a model or with a CLI; any other link gets one answer, so it tells nothing of its record. */
-  async function targetOf(
-    address: string,
-    { ownerId, attendance }: ToolCaller,
-  ): Promise<RootSession | Refused> {
-    if (attendance.kind === 'schedule' && attendance.access !== 'full')
-      return {
-        kind: 'refused',
-        reason: 'unattended',
-        text: 'This schedule may only read, so it does not act on other conversations. Say in your answer what you would do there.',
-      };
-    const link = parsePath(address);
-    const root =
-      link?.kind === 'chat'
-        ? await conversationOps.root(link.rootId, ownerId)
-        : undefined;
-    return root?.type === CHAT_TASK_TYPE || root?.type === CLI_AGENT_TASK_TYPE
-      ? root
-      : NO_CONVERSATION;
-  }
-
-  /** The conversation at the link that takes the assistant's words and tells it the news: one with a model. */
-  async function chatOf(
-    address: string,
-    caller: ToolCaller,
-  ): Promise<RootSession | Refused> {
-    const target = await targetOf(address, caller);
-    return 'type' in target && target.type === CLI_AGENT_TASK_TYPE
-      ? CLI_CONVERSATION
-      : target;
-  }
-
-  const message: InCommitAgentTool<z.infer<typeof MessageArgsSchema>> = {
+  private readonly message: InCommitAgentTool<
+    z.infer<typeof MessageArgsSchema>
+  > = {
     name: MESSAGE_CONVERSATION_TOOL,
     description: MESSAGE_DESCRIPTION,
     argsSchema: MessageArgsSchema,
     mode: 'in_commit',
     loggedArgs: ({ link, message: text }) => ({ link, chars: text.length }),
-    async execute({ args, caller, callId, installationId }) {
-      const target = await chatOf(args.link, caller);
+    execute: async ({ args, caller, callId, installationId }) => {
+      const target = await this.chatOf(args.link, caller);
       if ('kind' in target) return target;
-      const sent = await chats
+      const sent = await this.chats
         .sendWithoutKey(
           target.rootId,
           caller.ownerId,
@@ -158,7 +108,7 @@ export function createSteeringTools(options: {
           throw error;
         });
       if ('kind' in sent) return sent;
-      logger.info('message passed to a conversation', {
+      this.logger.info('message passed to a conversation', {
         agentId: caller.agentId,
         callId,
         conversationId: target.rootId,
@@ -171,27 +121,27 @@ export function createSteeringTools(options: {
     },
   };
 
-  const stop: OutsideAgentTool<z.infer<typeof StopArgsSchema>> = {
+  private readonly stop: OutsideAgentTool<z.infer<typeof StopArgsSchema>> = {
     name: STOP_CONVERSATION_TOOL,
     description: STOP_DESCRIPTION,
     argsSchema: StopArgsSchema,
     mode: 'outside',
-    async execute({ args, caller, callId }) {
-      const target = await targetOf(args.link, caller);
+    execute: async ({ args, caller, callId }) => {
+      const target = await this.targetOf(args.link, caller);
       if ('kind' in target) return target;
       const { rootId, ownerId } = target;
-      const unfinished = await tasks.listUnfinished([rootId], ownerId);
+      const unfinished = await this.tasks.listUnfinished([rootId], ownerId);
       const stoppedIds = new Set(
-        await control.stop({ agentId: rootId, ownerId }),
+        await this.control.stop({ agentId: rootId, ownerId }),
       );
-      await conversations.setFollowedByAssistant(rootId, false);
+      await this.conversations.setFollowedByAssistant(rootId, false);
       const stopped = unfinished.filter(
         (task) =>
           stoppedIds.has(task.taskId) &&
           !isQuestion(task) &&
           !isRootAtRest(task),
       ).length;
-      logger.info('conversation stopped', {
+      this.logger.info('conversation stopped', {
         agentId: caller.agentId,
         callId,
         conversationId: rootId,
@@ -205,20 +155,72 @@ export function createSteeringTools(options: {
     },
   };
 
-  const follow: InCommitAgentTool<z.infer<typeof FollowArgsSchema>> = {
-    name: FOLLOW_CONVERSATION_TOOL,
-    description: FOLLOW_DESCRIPTION,
-    argsSchema: FollowArgsSchema,
-    mode: 'in_commit',
-    async execute({ args, caller }) {
-      const target = await chatOf(args.link, caller);
-      if ('kind' in target) return target;
-      await conversations.setFollowedByAssistant(target.rootId, args.follow);
-      return done(
-        `You ${args.follow ? 'follow' : 'do not follow'} ${nameOf(target)} now.`,
-      );
-    },
-  };
+  private readonly follow: InCommitAgentTool<z.infer<typeof FollowArgsSchema>> =
+    {
+      name: FOLLOW_CONVERSATION_TOOL,
+      description: FOLLOW_DESCRIPTION,
+      argsSchema: FollowArgsSchema,
+      mode: 'in_commit',
+      execute: async ({ args, caller }) => {
+        const target = await this.chatOf(args.link, caller);
+        if ('kind' in target) return target;
+        await this.conversations.setFollowedByAssistant(
+          target.rootId,
+          args.follow,
+        );
+        return done(
+          `You ${args.follow ? 'follow' : 'do not follow'} ${nameOf(target)} now.`,
+        );
+      },
+    };
 
-  return [message, stop, follow] as const;
+  constructor(
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
+    @Inject(ControlOperations) private readonly control: ControlOperations,
+    private readonly chats: ConversationsService,
+    private readonly conversations: ConversationsRepository,
+    private readonly tasks: RuntimeTasksRepository,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'assistant.steering' });
+  }
+
+  onModuleInit(): void {
+    this.registry.register(this.message);
+    this.registry.register(this.stop);
+    this.registry.register(this.follow);
+  }
+
+  /** The user's conversation at the link, with a model or with a CLI; any other link gets one answer, so it tells nothing of its record. */
+  private async targetOf(
+    address: string,
+    { ownerId, attendance }: ToolCaller,
+  ): Promise<RootSession | ToolRefusal> {
+    if (attendance.kind === 'schedule' && attendance.access !== 'full')
+      return refused(
+        'This schedule may only read, so it does not act on other conversations. Say in your answer what you would do there.',
+        'unattended',
+      );
+    const link = parsePath(address);
+    const root =
+      link?.kind === 'chat'
+        ? await this.conversationOps.root(link.rootId, ownerId)
+        : undefined;
+    return root?.type === CHAT_TASK_TYPE || root?.type === CLI_AGENT_TASK_TYPE
+      ? root
+      : NO_CONVERSATION;
+  }
+
+  /** The conversation at the link that takes the assistant's words and tells it the news: one with a model. */
+  private async chatOf(
+    address: string,
+    caller: ToolCaller,
+  ): Promise<RootSession | ToolRefusal> {
+    const target = await this.targetOf(address, caller);
+    return 'type' in target && target.type === CLI_AGENT_TASK_TYPE
+      ? CLI_CONVERSATION
+      : target;
+  }
 }

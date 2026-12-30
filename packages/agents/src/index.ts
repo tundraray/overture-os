@@ -215,11 +215,16 @@ export type {
 export type { StartResolution } from './start/resolve-start';
 export { chainModel } from './start/resolve-start';
 export { WAITING_RULE } from './tools/agents/start-agent';
-export type {
-  InCommitAgentTool,
-  OutsideAgentTool,
-  ToolCaller,
-  ToolRunResult,
+export {
+  type Attendance,
+  done,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRefusal,
+  type ToolReview,
+  type ToolRunResult,
 } from './tools/tool';
 export { skillScriptToolName } from './tools/script-tool-name';
 export { ToolRegistry } from './tools/tool-registry';

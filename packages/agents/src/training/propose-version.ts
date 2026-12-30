@@ -37,7 +37,7 @@ import type {
   RecordHeader,
   RecordLibrary,
 } from '../start/record-library';
-import type { InCommitAgentTool, ToolRunResult } from '../tools/tool';
+import { done, type InCommitAgentTool, refused } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
 import { FIX_TASK } from './pool';
 import { openAttemptOf } from './round-move';
@@ -333,7 +333,6 @@ function draftTargets(input: {
   const ownAgent = mine.some((header) => header.id === input.agentId);
   const named = (name: string) => (each: { readonly name: string }) =>
     each.name.toLowerCase() === name.toLowerCase();
-  const refused = (text: string) => ({ kind: 'refused' as const, text });
   const targets: DraftTarget[] = [];
   for (const draft of input.drafts) {
     const { name } = draft;
@@ -463,11 +462,6 @@ export function createProposeVersionTool(deps: {
       const base = await trainingBase(deps, caller);
       if ('kind' in base) return base;
       const { training } = base;
-      const refused = (text: string): ToolRunResult => ({
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text,
-      });
       let content: DeepAgentContent;
       let attempt: Attempt | undefined;
       if (training.description === null) {
@@ -702,11 +696,7 @@ export function createProposeVersionTool(deps: {
         })),
         callId,
       });
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Version ${created.number} proposed; it is not active.`,
-      };
+      return done(`Version ${created.number} proposed; it is not active.`);
     },
   };
 }
