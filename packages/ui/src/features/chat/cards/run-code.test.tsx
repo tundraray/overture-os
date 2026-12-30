@@ -305,7 +305,7 @@ describe('run_code in the web', () => {
 
   it.each([
     {
-      name: 'a run naming no tool reads MC-9',
+      name: 'a run naming no tool says so',
       overrides: { content: { canCall: [] } },
       none: true,
     },

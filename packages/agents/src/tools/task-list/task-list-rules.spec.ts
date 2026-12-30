@@ -69,7 +69,7 @@ describe('task list rules', () => {
       },
     ],
     [
-      "a deleted task's number is not given again (DC-1)",
+      "a deleted task's number is not given again",
       LIST,
       {
         tool: 'create',
@@ -91,7 +91,7 @@ describe('task list rules', () => {
       },
     ],
     [
-      'an unknown task is refused (DC-2)',
+      'an unknown task is refused',
       LIST,
       update({ taskId: 7, status: 'completed' }),
       {

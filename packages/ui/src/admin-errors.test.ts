@@ -131,7 +131,7 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       form("Can't turn on: fill in the provider settings first."),
     ],
     [
-      'a code without a UXRD text reads the server message',
+      'a code without a text of its own reads the server message',
       refusal(
         409,
         'BUILTIN_ROLE',

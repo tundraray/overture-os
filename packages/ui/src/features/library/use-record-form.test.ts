@@ -170,7 +170,7 @@ const rows: Row[] = [
     version: 3,
   },
   {
-    name: '«Take the saved version» puts version 4 into the form (DC-3)',
+    name: '«Take the saved version» puts version 4 into the form',
     init: edited,
     actions: [
       input(TYPED),
@@ -184,7 +184,7 @@ const rows: Row[] = [
     conflict: null,
   },
   {
-    name: '«Undo» puts the typed values back over version 4 (DC-3)',
+    name: '«Undo» puts the typed values back over version 4',
     init: edited,
     actions: [
       input(TYPED),

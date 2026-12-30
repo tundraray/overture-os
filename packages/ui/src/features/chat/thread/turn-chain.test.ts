@@ -134,7 +134,7 @@ describe('chainCountsOf', () => {
       { calls: 0, failed: 0, steps: 3, thoughtOnly: false },
     ],
     [
-      'a call and its results are one step (KD-2)',
+      'a call and its results are one step',
       [call({}), { type: 'file' }, line('document')],
       { calls: 1, failed: 0, steps: 1, thoughtOnly: false },
     ],

@@ -172,7 +172,7 @@ function failed(
 describe('a provider rejection is a named reason after one request, with its ledger rows and its body in the log', () => {
   it.each<[string, Row]>([
     [
-      '401: provider_key_rejected, no ledger row (AC-09.3)',
+      '401: provider_key_rejected, no ledger row',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 401, body: KEY_BODY }],
@@ -183,7 +183,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '403: provider_key_rejected (AC-09.3)',
+      '403: provider_key_rejected',
       {
         model: 'gemini/gemini-flash',
         attempts: [{ status: 403, body: KEY_BODY }],
@@ -194,7 +194,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log (AC-04.2)',
+      'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 400, body: ANTHROPIC_TOOLS_BODY }],
@@ -216,7 +216,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '529 — one request, provider_unavailable, no ledger row (AC-02.1)',
+      '529 — one request, provider_unavailable, no ledger row',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 529, body: 'overloaded' }, { status: 503 }],
@@ -227,7 +227,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '408 — one request, provider_unavailable (AC-02.1)',
+      '408 — one request, provider_unavailable',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 408 }, { usage: USAGE }],
@@ -238,7 +238,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '429 — one request, provider_unavailable (AC-02.1)',
+      '429 — one request, provider_unavailable',
       {
         model: 'gemini/gemini-flash',
         attempts: [{ status: 429 }, { usage: USAGE }],
@@ -249,7 +249,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a network failure without a status — one request, provider_unavailable (AC-02.1)',
+      'a network failure without a status — one request, provider_unavailable',
       {
         model: 'openai_compatible/qwen',
         attempts: [{ status: null }, { usage: USAGE }],
@@ -260,7 +260,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a provider that is not registered: no request, provider_missing (AC-09.2)',
+      'a provider that is not registered: no request, provider_missing',
       {
         model: 'nowhere/model',
         attempts: [],
@@ -274,7 +274,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a provider without its key: no request, provider_key_missing (AC-09.4)',
+      'a provider without its key: no request, provider_key_missing',
       {
         model: 'keyless/model',
         attempts: [],

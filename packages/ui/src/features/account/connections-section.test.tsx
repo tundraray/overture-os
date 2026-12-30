@@ -126,7 +126,7 @@ describe('«Connections»: a row per server with its badge and action, and the O
       alert: null,
     },
     {
-      name: 'error=connect_failed → MC-8 under the row',
+      name: 'error=connect_failed → the error under the row',
       search: '?error=connect_failed&server=sentry',
       focus: { row: 'sentry', role: 'link', name: 'Connect' },
       notice: null,

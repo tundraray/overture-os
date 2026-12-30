@@ -393,7 +393,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         readonly expected: Awaited<ReturnType<typeof stored>>;
       }[] = [
         {
-          case: 'two agents write before the first edit (DC-4): the second is stale, its repeat is version 3',
+          case: 'two agents write before the first edit: the second is stale, its repeat is version 3',
           setup: async () => {},
           run: async (id) => {
             const [one, two] = [await read(id), await read(id)];
@@ -417,7 +417,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          case: 'two agents write into the proposal (DC-4): the second is stale, its repeat extends the proposal',
+          case: 'two agents write into the proposal: the second is stale, its repeat extends the proposal',
           setup: edited,
           run: async (id) => {
             const [one, two] = [await read(id), await read(id)];
@@ -437,7 +437,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          case: 'the user saves while an agent writes from a read before the first edit (KD-2): stale, the repeat is a proposal',
+          case: 'the user saves while an agent writes from a read before the first edit: stale, the repeat is a proposal',
           setup: async () => {},
           run: async (id) => {
             const before = await read(id);
@@ -461,7 +461,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          case: 'two saves from one version (KD-4): the second is a version conflict',
+          case: 'two saves from one version: the second is a version conflict',
           setup: async () => {},
           run: (id) =>
             race(
@@ -485,7 +485,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          case: 'a reject racing an accept (DC-5): the accept writes version 3, the reject finds no proposal',
+          case: 'a reject racing an accept: the accept writes version 3, the reject finds no proposal',
           setup: proposed,
           run: async (id) => {
             const expectedProposalAt = await proposalAt(id);
@@ -515,7 +515,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          case: 'an accept racing a reject (DC-5): the reject empties the proposal, the accept finds none and writes nothing',
+          case: 'an accept racing a reject: the reject empties the proposal, the accept finds none and writes nothing',
           setup: proposed,
           run: async (id) => {
             const expectedProposalAt = await proposalAt(id);
@@ -687,13 +687,13 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         readonly document?: Record<string, unknown>;
       }[] = [
         {
-          step: 'save from a stale version (AC-05.1, DC-7)',
+          step: 'save from a stale version',
           call: () => doc.save('DC2 lost.', 1),
           status: 409,
           errorCode: 'DOCUMENT_VERSION_CONFLICT',
         },
         {
-          step: 'save again: the proposal stays, made before the save (DC-8)',
+          step: 'save again: the proposal stays, made before the save',
           call: () => doc.save('DC2 saved twice.', 2),
           status: 200,
           document: {
@@ -704,13 +704,13 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          step: 'accept from a stale version (DC-7)',
+          step: 'accept from a stale version',
           call: () => doc.accept(2),
           status: 409,
           errorCode: 'DOCUMENT_VERSION_CONFLICT',
         },
         {
-          step: 'accept: a version by the agent that wrote the proposal (AC-03.3)',
+          step: 'accept: a version by the agent that wrote the proposal',
           call: () => doc.accept(3),
           status: 200,
           document: {
@@ -723,7 +723,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          step: 'accept without a proposal (DC-5)',
+          step: 'accept without a proposal',
           call: () => doc.accept(4),
           status: 404,
           errorCode: 'PROPOSAL_NOT_FOUND',
@@ -735,31 +735,31 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           errorCode: 'DOCUMENT_VERSION_CONFLICT',
         },
         {
-          step: 'reject without a proposal (DC-5)',
+          step: 'reject without a proposal',
           call: () => doc.reject(),
           status: 404,
           errorCode: 'PROPOSAL_NOT_FOUND',
         },
         {
-          step: 'revert the current version (DC-6)',
+          step: 'revert the current version',
           call: () => doc.revert(4, 4),
           status: 400,
           errorCode: 'VALIDATION_FAILED',
         },
         {
-          step: 'revert a version the document never had (DC-6)',
+          step: 'revert a version the document never had',
           call: () => doc.revert(99, 4),
           status: 400,
           errorCode: 'VALIDATION_FAILED',
         },
         {
-          step: 'revert from a stale version (DC-7)',
+          step: 'revert from a stale version',
           call: () => doc.revert(1, 3),
           status: 409,
           errorCode: 'DOCUMENT_VERSION_CONFLICT',
         },
         {
-          step: 'revert version 1: a new version with its text (AC-04.3)',
+          step: 'revert version 1: a new version with its text',
           call: () => doc.revert(1, 4),
           status: 200,
           document: { version: 5, writer: null, text: 'DC2 intro.' },

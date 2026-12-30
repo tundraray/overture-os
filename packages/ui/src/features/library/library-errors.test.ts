@@ -66,7 +66,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer', () => {
       },
     ],
     [
-      '409 conflict in the user editor → MC-10 with the changed fields',
+      '409 conflict in the user editor → the conflict with the changed fields',
       () =>
         libraryError(refusal(409, 'RECORD_VERSION_CONFLICT'), {
           where: 'editor',
@@ -201,7 +201,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer', () => {
       { text: 'Call limit reached', action: null },
     ],
     [
-      'refusal provider_missing → MC-12 with «Open»',
+      'refusal provider_missing → the notice with «Open»',
       () =>
         describeRefusal(t, 'provider_missing', {
           tool: 'start_agent',

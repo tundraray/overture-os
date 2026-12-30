@@ -38,7 +38,7 @@ function percentile(values: readonly number[], fraction: number): number {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
 }
 
-describe('UC-5: the search of a user with 1 000 conversations stays in its budget', () => {
+describe('the search of a user with 1 000 conversations stays in its budget', () => {
   it(
     'p95 of GET /api/search over 1 000 conversations with sub-agents and tool results is at most 1 second',
     async () => {
@@ -205,7 +205,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
-          `UC-5: conversation search over ${CONVERSATIONS} conversations ${JSON.stringify(
+          `conversation search over ${CONVERSATIONS} conversations ${JSON.stringify(
             {
               requests: durationsMs.length,
               p50Ms: Math.round(percentile(durationsMs, 0.5)),

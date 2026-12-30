@@ -123,7 +123,7 @@ describe('web rules', () => {
     ],
     ['in chat: own record → yes', () => inChat({ mine: true }), true],
     [
-      "in chat: a colleague's skill not offered in chat → yes (plugins AC-06.1)",
+      "in chat: a colleague's skill not offered in chat → yes",
       () => inChat({ kind: 'skill' }),
       true,
     ],
@@ -133,7 +133,7 @@ describe('web rules', () => {
       true,
     ],
     [
-      "in chat: colleague's record not offered in chat → no (AC-26.2)",
+      "in chat: colleague's record not offered in chat → no",
       () => inChat({}),
       false,
     ],

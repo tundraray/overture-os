@@ -44,13 +44,13 @@ type Row = { name: string; decide: () => unknown; expected: unknown };
 describe('the catalogue takes a model only on a known provider of a fitting kind, and a default only of its purpose', () => {
   it.each<Row>([
     {
-      name: 'AC-05.1: an embedding model on a gemini provider is accepted',
+      name: 'an embedding model on a gemini provider is accepted',
       decide: () =>
         modelAdditionRule({ purpose: 'embedding', providerKind: 'gemini' }),
       expected: { kind: 'ok' },
     },
     {
-      name: 'AC-05.2: an embedding model on an anthropic provider is refused',
+      name: 'an embedding model on an anthropic provider is refused',
       decide: () =>
         modelAdditionRule({ purpose: 'embedding', providerKind: 'anthropic' }),
       expected: { kind: 'invalid', reason: 'embeddings_not_supported' },
@@ -62,12 +62,12 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       expected: { kind: 'ok' },
     },
     {
-      name: 'AC-05.3: a model of a provider that is not registered is refused',
+      name: 'a model of a provider that is not registered is refused',
       decide: () => modelAdditionRule({ purpose: 'chat', providerKind: null }),
       expected: { kind: 'invalid', reason: 'provider_unknown' },
     },
     {
-      name: 'AC-06.2: an embedding model as the default chat model is refused',
+      name: 'an embedding model as the default chat model is refused',
       decide: () =>
         modelDefaultsRule([
           { purpose: 'chat', model: EMBEDDING.id, catalogued: EMBEDDING },
@@ -75,7 +75,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       expected: { kind: 'invalid', reason: 'not_chat', model: EMBEDDING.id },
     },
     {
-      name: 'AC-06.2: a chat model as the default embedding model is refused',
+      name: 'a chat model as the default embedding model is refused',
       decide: () =>
         modelDefaultsRule([
           { purpose: 'chat', model: CHAT.id, catalogued: CHAT },
@@ -84,7 +84,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       expected: { kind: 'invalid', reason: 'not_embedding', model: CHAT.id },
     },
     {
-      name: 'AC-06.2: a default outside the catalogue is refused',
+      name: 'a default outside the catalogue is refused',
       decide: () =>
         modelDefaultsRule([
           { purpose: 'chat', model: 'anthropic/gone', catalogued: undefined },
@@ -96,7 +96,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       },
     },
     {
-      name: 'model-catalogue AC-06.1: a chat model without tool calling as the default chat model is refused',
+      name: 'a chat model without tool calling as the default chat model is refused',
       decide: () =>
         modelDefaultsRule([
           {
@@ -112,7 +112,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       },
     },
     {
-      name: 'model-catalogue AC-04.2: a disabled model is accepted as a default',
+      name: 'a disabled model is accepted as a default',
       decide: () =>
         modelDefaultsRule([
           {
@@ -158,7 +158,7 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
   };
   it.each<Row>([
     {
-      name: 'AC-03.4, AC-04.6: a chat model without the new fields is enabled, calls tools, reads no PDF and does not reason',
+      name: 'a chat model without the new fields is enabled, calls tools, reads no PDF and does not reason',
       decide: () => newCatalogModel(CHAT_BODY),
       expected: CHAT,
     },

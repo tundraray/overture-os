@@ -298,7 +298,7 @@ describe('the embedding verdict checks the user, the chosen default and whether 
       expected: { kind: 'refused', reason: 'model_not_configured' },
     },
     {
-      name: 'AC-04.5: a disabled default embedding model',
+      name: 'a disabled default embedding model',
       input: { active: true, model: { ...EMBEDDING, enabled: false } },
       expected: { kind: 'refused', reason: 'model_disabled' },
     },

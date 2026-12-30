@@ -191,7 +191,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       },
     ],
     [
-      'a part streamed, then a failure — model_error and one ledger row by the estimate (improvements AC-02.1)',
+      'a part streamed, then a failure — model_error and one ledger row by the estimate',
       {
         act: 'call',
         attempts: [
@@ -261,7 +261,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       },
     ],
     [
-      'only reasoning parts, then a failure without reported usage — model_error and no ledger row (model-catalogue AC-15.2)',
+      'only reasoning parts, then a failure without reported usage — model_error and no ledger row',
       {
         act: 'call',
         attempts: [
