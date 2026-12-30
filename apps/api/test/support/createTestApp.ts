@@ -196,6 +196,22 @@ export async function createTestApp(
   };
 }
 
+/**
+ * The app of the boot that is up now: what a helper keeps of it (a restore, a `ChatApi`) reaches the new app after a
+ * suite restarts, never the closed one.
+ */
+export function appOfBoot(current: () => TestApp): TestApp['app'] {
+  return new Proxy({} as TestApp['app'], {
+    get(_target, property) {
+      const { app } = current();
+      const value: unknown = Reflect.get(app, property);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(app)
+        : value;
+    },
+  });
+}
+
 const CONSOLE_METHODS = ['debug', 'info', 'log', 'warn', 'error'] as const;
 
 /**

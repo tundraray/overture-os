@@ -319,7 +319,7 @@ Files changed:
 
 #### Work Items
 - [x] 1. Сценарии из Operational Verification пройдены в окне Desktop и рядом в Web на свежей отдельной базе, найденные дефекты исправлены в этой же фазе — covers DD §Testing, PRD §Local Runs Verification, AC-05.1, AC-06.2, AC-09.2, AC-10.1 – AC-10.4, AC-12.1 – AC-12.3
-- [ ] 2. После проверки написаны четыре интеграционных теста из Proof Obligations, а существующий тест встроенных строк на новой базе разбирает и поставку «Папки проекта». Локально они не запускаются — covers DD §Testing, [design-extensions.md](../design-extensions.md) §Testing («Проверка строк поставки»)
+- [x] 2. После проверки написаны четыре интеграционных теста из Proof Obligations, а существующий тест встроенных строк на новой базе разбирает и поставку «Папки проекта». Локально они не запускаются — covers DD §Testing, [design-extensions.md](../design-extensions.md) §Testing («Проверка строк поставки»)
 - [x] 3. Кода без потребителя после части не осталось — covers DD §Building-block Inventory
 - [x] 4. **technical-designer** вносит в code system канал команд, исполнитель действий в главном процессе Desktop, номер установки среди меток сообщения и одну запись аудита при закрытии вызова, сверяет DD с построенным — covers DD §Building-block Inventory, ADR-0032
 - [x] 5. **ux-designer** сверяет UXRD и спецификации компонентов с построенным и правит их, только где постройка отошла от текста — covers UXRD §3, §5

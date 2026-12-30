@@ -60,6 +60,7 @@ import {
 } from './support/access';
 import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
 import {
+  appOfBoot,
   createTestApp,
   type TestApp,
   type TestAppOptions,
@@ -144,12 +145,7 @@ const madeRoles: string[] = [];
  * The app of the current boot: UC-5 restarts the app, and the closures the setup helpers keep (`role.add`, the restores of
  * `useRunModels` and `pointBuiltinsAt`) reach whichever app is up through this, never the closed one.
  */
-const currentApp = new Proxy({} as TestApp['app'], {
-  get: (_target, property) => {
-    const value: unknown = Reflect.get(harness.app, property);
-    return typeof value === 'function' ? value.bind(harness.app) : value;
-  },
-});
+const currentApp = appOfBoot(() => harness);
 
 function appOptions(): TestAppOptions {
   return {

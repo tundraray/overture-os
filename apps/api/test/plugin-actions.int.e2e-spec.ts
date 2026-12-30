@@ -39,6 +39,7 @@ import {
   chatApi,
   expectBody,
   type Method,
+  untilAnswered,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -112,27 +113,6 @@ describe('the actions of a shipped plugin', () => {
     users.push(api.session.id);
     await setPluginEnabled(harness.app, api.session, plugin.pluginId);
     return api;
-  }
-
-  /** Waits until the conversation is free and its last entry is the answer `text`. */
-  function untilAnswered(
-    api: ChatApi,
-    threadId: string,
-    text: string,
-  ): Promise<ConversationView> {
-    return waitFor(
-      () => api.history(threadId),
-      ({ chat, pending, entries }) => {
-        const last = entries.at(-1);
-        return (
-          chat.status === 'idle' &&
-          pending.length === 0 &&
-          last?.kind === 'model_answer' &&
-          last.content.text === text
-        );
-      },
-      `the answer "${text}"`,
-    );
   }
 
   /** A conversation whose first message is answered. */

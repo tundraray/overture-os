@@ -34,6 +34,7 @@ import {
   type ThreadListResponse,
   type ThreadSummary,
 } from '@overture-os/contracts';
+import { waitFor } from '@overture-os/db/testing';
 import type { Response } from 'supertest';
 import type { App } from 'supertest/types.js';
 import { z } from 'zod';
@@ -233,4 +234,25 @@ export function chatApi(app: INestApplication<App>, session: Session): ChatApi {
       ),
     spend: () => ok(200, SpendResponseSchema, 'get', '/spend'),
   };
+}
+
+/** Waits until the conversation is free and its last entry is the answer `text`. */
+export function untilAnswered(
+  api: ChatApi,
+  threadId: string,
+  text: string,
+): Promise<ConversationView> {
+  return waitFor(
+    () => api.history(threadId),
+    ({ chat, pending, entries }) => {
+      const last = entries.at(-1);
+      return (
+        chat.status === 'idle' &&
+        pending.length === 0 &&
+        last?.kind === 'model_answer' &&
+        last.content.text === text
+      );
+    },
+    `the answer "${text}"`,
+  );
 }
