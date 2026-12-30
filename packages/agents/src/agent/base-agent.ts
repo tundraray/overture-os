@@ -225,7 +225,7 @@ export abstract class BaseAgent {
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
-   * the tool step refuses for its arguments or as a repeat and of each refused action of a plugin.
+   * the tool step refuses for its arguments or as a repeat.
    */
   @Inject(ACCESS_AUDIT) readonly audit!: AccessAudit;
   /**

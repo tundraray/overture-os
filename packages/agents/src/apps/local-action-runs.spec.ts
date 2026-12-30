@@ -11,7 +11,6 @@ const READ: LocalAction = {
   inputs: [],
   changes: false,
   executor: 'local',
-  requires: [],
   timeoutSeconds: 30,
 };
 const CHANGE: LocalAction = { ...READ, name: 'run_program', changes: true };

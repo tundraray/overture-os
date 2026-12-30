@@ -8,9 +8,10 @@ import {
   type ProjectFolderAction,
   type ProjectFolderValue,
 } from '@overture-os/contracts';
+import type { AskServer } from '../command-channel';
 import { failureText } from './action-error';
 import type { ActionRun } from './action-run';
-import { addFile, type SendToServer } from './add-file';
+import { addFile } from './add-file';
 import { findGit, listChanges } from './changes';
 import { readFolderFile, writeFolderFile } from './files';
 import { findFiles } from './find-files';
@@ -92,7 +93,7 @@ async function perform(
   action: ProjectFolderAction,
   args: unknown,
   run: ActionRun,
-  send: SendToServer,
+  send: AskServer,
 ): Promise<DesktopCommandResult> {
   const { folder } = run;
   const schemas = PROJECT_FOLDER_ACTIONS;
@@ -127,7 +128,7 @@ async function perform(
 export async function runFolderAction(
   { action, args }: { action: ProjectFolderAction; args: unknown },
   run: ActionRun,
-  send: SendToServer,
+  send: AskServer,
 ): Promise<DesktopCommandResult> {
   try {
     return await perform(action, args, run, send);

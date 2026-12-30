@@ -554,8 +554,6 @@ export const PluginActionSchema = z
     z.object({
       ...pluginActionFields,
       executor: z.literal('local'),
-      /** The programs the action does not work without. */
-      requires: z.array(nameSchema(80)),
       /** The longest one call may work on the computer. */
       timeoutSeconds: z.number().int().positive(),
     }),

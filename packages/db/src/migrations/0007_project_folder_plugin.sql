@@ -26,7 +26,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
       ],
       "changes": false,
       "executor": "local",
-      "requires": [],
       "timeoutSeconds": 30
     },
     {
@@ -42,7 +41,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
       ],
       "changes": false,
       "executor": "local",
-      "requires": [],
       "timeoutSeconds": 30
     },
     {
@@ -68,7 +66,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
       ],
       "changes": true,
       "executor": "local",
-      "requires": [],
       "timeoutSeconds": 30
     },
     {
@@ -85,7 +82,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
       "changes": true,
       "grantBy": "command",
       "executor": "local",
-      "requires": [],
       "timeoutSeconds": 600
     },
     {
@@ -101,7 +97,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
       ],
       "changes": false,
       "executor": "local",
-      "requires": [],
       "timeoutSeconds": 30
     },
     {
@@ -111,9 +106,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
       "inputs": [],
       "changes": false,
       "executor": "local",
-      "requires": [
-        "git"
-      ],
       "timeoutSeconds": 30
     }
   ]

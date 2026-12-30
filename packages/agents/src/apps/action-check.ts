@@ -41,34 +41,44 @@ const {
   repeated_call: repeatedCall,
 } = ToolRefusalReasonSchema.enum;
 
-/** Why an action does not run now, and what the model reads. */
+/** Why an action does not run now, and what the user is to be told when the task needs it: the model reads both. */
 const UNAVAILABLE_TEXTS = {
-  [pluginOff]:
-    'The plugin of this action is turned off, so the action did not run. ' +
-    'Go on without it, or tell the user that the task needs the plugin turned on.',
-  [noAccess]:
-    'The user has no access to the project of this conversation, so the action did not run. Go on without it.',
-  [desktopRequired]:
-    "This action runs on the user's computer and needs the desktop app, so it did not run. " +
-    'Go on without it, or tell the user that the task needs the desktop app.',
-  [otherDesktop]:
-    'The user works in this conversation on another computer, so the action did not run. ' +
-    'Go on without it, or tell the user that the task needs that computer.',
-  [desktopOffline]:
-    "There is no connection with the user's computer, so the action did not run. " +
-    'Go on without it, or tell the user to open the desktop app on that computer.',
-  [desktopOutdated]:
-    "The desktop app on the user's computer is too old for this action, so it did not run. " +
-    'Go on without it, or tell the user to update the app.',
-  [folderNotChosen]:
-    'No project folder is chosen for this conversation, so the action did not run. ' +
-    'Go on without it, or tell the user that the task needs a project with a folder chosen on this computer.',
-  [folderUnavailable]:
-    "The project folder does not open on the user's computer, so the action did not run. " +
-    'Go on without it, or tell the user to check the folder or to choose another.',
-  [programMissing]:
-    "The user's computer lacks a program this action needs, so it did not run. " +
-    'Go on without it, or tell the user which program to install.',
+  [pluginOff]: {
+    why: 'its plugin is turned off',
+    tell: 'that the task needs the plugin turned on',
+  },
+  [noAccess]: {
+    why: 'the user has no access to the project of this conversation',
+    tell: 'that the project is closed to them',
+  },
+  [desktopRequired]: {
+    why: "it runs on the user's computer, and the user did not write from the desktop app",
+    tell: 'to write from the desktop app',
+  },
+  [otherDesktop]: {
+    why: 'the user works in this conversation on another computer',
+    tell: 'that the task needs that computer',
+  },
+  [desktopOffline]: {
+    why: "there is no connection with the user's computer",
+    tell: 'to open the desktop app on that computer',
+  },
+  [desktopOutdated]: {
+    why: "the desktop app on the user's computer is too old",
+    tell: 'to update the app',
+  },
+  [folderNotChosen]: {
+    why: 'no project folder is chosen for this conversation',
+    tell: 'that the task needs a project with a folder chosen on this computer',
+  },
+  [folderUnavailable]: {
+    why: "the project folder does not open on the user's computer",
+    tell: 'to check the folder or to choose another',
+  },
+  [programMissing]: {
+    why: "a needed program is missing on the user's computer",
+    tell: 'to install the program',
+  },
 } as const;
 
 type UnavailableReason = keyof typeof UNAVAILABLE_TEXTS;
@@ -81,19 +91,26 @@ export interface ActionRefusal {
   readonly refusalDetail?: { readonly program: string };
 }
 
+/** The texts of the reason; `program` — the missing one of `program_missing`. */
+export function unavailableTexts(
+  reason: UnavailableReason,
+  program?: string,
+): { readonly why: string; readonly tell: string } {
+  const { why, tell } = UNAVAILABLE_TEXTS[reason];
+  return { why: program === undefined ? why : `${why} (${program})`, tell };
+}
+
 export function unavailable(
   reason: UnavailableReason,
   program?: string,
 ): ActionRefusal {
-  const text = UNAVAILABLE_TEXTS[reason];
-  return program === undefined
-    ? { kind: 'refuse', reason, text }
-    : {
-        kind: 'refuse',
-        reason,
-        text: `${text} The missing program: ${program}.`,
-        refusalDetail: { program },
-      };
+  const { why, tell } = unavailableTexts(reason, program);
+  return {
+    kind: 'refuse',
+    reason,
+    text: `The action did not run: ${why}. Go on without it, or tell the user ${tell}.`,
+    ...(program === undefined ? {} : { refusalDetail: { program } }),
+  };
 }
 
 /** The end of a call that was refused before its action started. */

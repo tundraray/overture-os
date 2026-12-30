@@ -148,6 +148,11 @@ interface CallDecision {
   readonly comment?: string;
 }
 
+/** The decision as the call's records keep it. */
+function writtenDecision({ approve, args }: CallDecision) {
+  return { approved: approve, ...(args === undefined ? {} : { args }) };
+}
+
 /**
  * The user's decision the step delivers (Flow 2): the `child_finished` of an answered question among the
  * step's messages — the answer from its `result`, what was shown from the question's input. Ends of the
@@ -537,7 +542,8 @@ export async function runToolStep(
     openCalls.flatMap((call) => call.delegation?.taskIds ?? []),
   );
   const answered = await answerOf(agent, ctx, closedChildren);
-  const decision = answered?.decision;
+  const decisionOn = (call: CallState): CallDecision | undefined =>
+    answered?.decision.callId === call.callId ? answered.decision : undefined;
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
   const turnCalls = closedCallsOfTurn(state);
@@ -570,9 +576,18 @@ export async function runToolStep(
     return sources;
   };
   const close =
-    (call: CallState, ending: CallEnding): CallClosing =>
+    (
+      call: CallState,
+      ending: CallEnding,
+      decided?: CallDecision,
+    ): CallClosing =>
     () =>
-      agent.callRecords.close(caller, call, marked(call, ending));
+      agent.callRecords.close(
+        caller,
+        call,
+        marked(call, ending),
+        decided && writtenDecision(decided),
+      );
   /**
    * Closes a call the runner ran and stores its full result (`stored`) in the same transaction. A refusal, an error, a
    * transport failure and a code run whose result reached the model whole carry none and get no row.
@@ -619,12 +634,7 @@ export async function runToolStep(
         sources: run.sources,
         ...(procedureValue === undefined ? {} : { procedureValue }),
       }),
-      decided === undefined
-        ? undefined
-        : {
-            approved: decided.approve,
-            ...(decided.args === undefined ? {} : { args: decided.args }),
-          },
+      decided && writtenDecision(decided),
     );
     if (closed !== undefined && execution.kind === 'done') {
       const stored = procedureStoredResult(procedureValue, execution.stored);
@@ -782,7 +792,7 @@ export async function runToolStep(
     };
   };
 
-  /** Closes the call `refused`; the model reads why from the result's text. */
+  /** Closes the call `refused`, with the user's decision if he gave one; the model reads why from the result's text. */
   const refuse = (
     call: CallState,
     { reason, text, refusalDetail }: Omit<ActionRefusal, 'kind'>,
@@ -806,12 +816,16 @@ export async function runToolStep(
         entries: state.entries,
       });
     closings.push(
-      close(call, {
-        outcome: refused,
-        refusalReason: reason,
-        refusalDetail,
-        resultText: loadFirst ? `${text}\n${LOAD_FIRST_TEXT}` : text,
-      }),
+      close(
+        call,
+        {
+          outcome: refused,
+          refusalReason: reason,
+          refusalDetail,
+          resultText: loadFirst ? `${text}\n${LOAD_FIRST_TEXT}` : text,
+        },
+        decisionOn(call),
+      ),
     );
   };
 
@@ -1020,8 +1034,7 @@ export async function runToolStep(
     { pair, tool }: NamedAction,
     callContext: ConfirmContext,
   ): Promise<StepResult | undefined> => {
-    const callDecision =
-      decision?.callId === call.callId ? decision : undefined;
+    const callDecision = decisionOn(call);
     if (callDecision?.approve === false) {
       rejectByUser(call, callDecision);
       return undefined;
@@ -1200,8 +1213,7 @@ export async function runToolStep(
         (caller.attendance.kind === 'nobody' ||
           !answeredByTheUser(facts.cardKind));
       if (needsCard && !(trainingUnasked && isMcp(resolved.tool))) {
-        const callDecision =
-          decision?.callId === call.callId ? decision : undefined;
+        const callDecision = decisionOn(call);
         const startedAt = new Date();
         let send: ConfirmedSend;
         if (callDecision === undefined) {

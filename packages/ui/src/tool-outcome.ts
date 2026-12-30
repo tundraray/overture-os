@@ -43,10 +43,11 @@ export type CallOutcome =
 
 type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 
-/** Only a tool error or a lost transport counts toward the chain failure tally. */
+/** What counts toward the chain failure tally: a tool error, a lost server and a call nobody knows the end of. */
 export const FAILED_OUTCOMES: ReadonlySet<CallOutcome> = new Set<CallOutcome>([
   'tool_error',
   'transport_failure',
+  'unknown',
 ]);
 
 export const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {

@@ -40,7 +40,6 @@ const LOCAL: PluginAction = {
   ...READ,
   name: 'open_folder',
   executor: 'local',
-  requires: [],
   timeoutSeconds: 30,
 };
 const PLUGIN: NonNullable<RecordHeader['pluginActions']> = {

@@ -3,17 +3,16 @@ import {
   type DesktopCommand,
   type DesktopCommandResult,
 } from '@overture-os/contracts';
-import type { CommandRun } from './command-channel';
+import type { AskServer, CommandRun } from './command-channel';
 import { readProject } from './employee-projects';
 import { actionsAvailability, runFolderAction } from './project-folder/actions';
-import type { SendToServer } from './project-folder/add-file';
 
 type ActionBody = Extract<DesktopCommand, { kind: 'action' }>['body'];
 
 async function runAction(
   { action, args, projectId }: ActionBody,
   run: CommandRun,
-  { userId, send }: { userId: string; send: SendToServer },
+  { userId, send }: { userId: string; send: AskServer },
 ): Promise<DesktopCommandResult> {
   const { folder } = await readProject(userId, projectId);
   // The folder and the programs may have changed since the agent was offered the action.
@@ -29,7 +28,7 @@ async function runAction(
 export async function runCommand(
   command: DesktopCommand,
   run: CommandRun,
-  employee: { userId: string; send: SendToServer },
+  employee: { userId: string; send: AskServer },
 ): Promise<DesktopCommandResult> {
   switch (command.kind) {
     case 'availability': {

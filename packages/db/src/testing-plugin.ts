@@ -70,7 +70,6 @@ const APP_CONTENT: AppContent = {
       inputs: [],
       changes: false,
       executor: 'local',
-      requires: [],
       timeoutSeconds: 30,
     },
   ],

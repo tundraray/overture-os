@@ -16,8 +16,8 @@ import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createLogger } from '@overture-os/common';
 import type { ProjectFolderAction } from '@overture-os/contracts';
+import type { AskServer } from '../command-channel';
 import { actionsAvailability, runFolderAction } from './actions';
-import type { SendToServer } from './add-file';
 import { readOutput } from './program-output';
 
 // Real programs and repositories are slow to start on a busy computer.
@@ -43,7 +43,7 @@ const act = (
     timeoutMs = 20_000,
     signal = new AbortController().signal,
     send = () => Promise.reject(new Error('no server')),
-  }: { timeoutMs?: number; signal?: AbortSignal; send?: SendToServer } = {},
+  }: { timeoutMs?: number; signal?: AbortSignal; send?: AskServer } = {},
 ) =>
   runFolderAction(
     { action, args },
@@ -715,7 +715,7 @@ it.each([
     { path: 'папка/отчёт.pdf' },
     {
       send: async (path, { body }) => {
-        const file = body.get('file') as File;
+        const file = (body as FormData).get('file') as File;
         sent.push([path, file.name, [...(await file.bytes())]]);
         return reply();
       },
