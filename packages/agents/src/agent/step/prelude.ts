@@ -15,6 +15,7 @@ import type { CallState } from '../../session/call-state';
 import { stopEvent, type ResumeMark } from '../../session/resume';
 import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
+import type { ActionCall } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
 import {
@@ -99,6 +100,26 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   return entries;
 }
 
+const pressEntry = (call: ActionCall): NewHistoryEntry => ({
+  kind: 'action_call',
+  content: { source: 'button', call },
+});
+
+/** Writes the presses among `messages` an `interrupt` came after: each a call that ended before it ran. */
+export async function writeInterruptedPresses(
+  agent: Pick<BaseAgent, 'callRecords' | 'history' | 'caller'>,
+  messages: readonly StepMessage[],
+): Promise<void> {
+  for (const call of interruptedPresses(messages)) {
+    await agent.history.append(agent.caller.agentId, [pressEntry(call)]);
+    await agent.callRecords.close(
+      agent.caller,
+      { ...call, origin: { kind: 'button' } },
+      { outcome: ToolOutcomeSchema.enum.interrupted },
+    );
+  }
+}
+
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
  * finished agent, then on an `interrupt` the open calls and the presses it came after closed and the `interrupted`
@@ -113,17 +134,11 @@ export function preludeOf(
 ): StepPrelude | undefined {
   const closes = closesOpen(plan);
   const events = preludeEvents(plan);
-  const presses = interruptedPresses(ctx.messages).map((call) => ({
-    call,
-    opened: {
-      kind: 'action_call',
-      content: { source: 'button', call },
-    } satisfies NewHistoryEntry,
-  }));
+  const presses = interruptedPresses(ctx.messages);
   const entries = [
     ...(closes ? interruptedResults(plan.open, new Date()) : []),
-    ...presses.flatMap(({ call, opened }) => [
-      opened,
+    ...presses.flatMap((call) => [
+      pressEntry(call),
       ...interruptedResults(
         [{ ...call, sentAt: null, delegation: null }],
         new Date(),
@@ -146,12 +161,7 @@ export function preludeOf(
     write: async () => {
       // The results are appended here, ahead of the events the caller appends.
       if (closes) await agent.callRecords.closeOpen(agent.caller);
-      for (const { call, opened } of presses) {
-        await agent.history.append(ctx.taskId, [opened]);
-        await agent.callRecords.close(agent.caller, call, {
-          outcome: ToolOutcomeSchema.enum.interrupted,
-        });
-      }
+      await writeInterruptedPresses(agent, ctx.messages);
       return events;
     },
   };

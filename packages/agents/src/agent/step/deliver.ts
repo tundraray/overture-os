@@ -185,11 +185,13 @@ export function interruptedPresses(
     .flatMap((message) => pressedCallOf(message) ?? []);
 }
 
+/** Whether the message is a press of a button. */
+export const isPress = ({ kind }: Pick<StepMessage, 'kind'>): boolean =>
+  kind === actionCall;
+
 /** Whether the step takes a press it is to run. */
 export function takesPress(messages: readonly StepMessage[]): boolean {
-  return messages
-    .slice(interruptedCount(messages))
-    .some(({ kind }) => kind === actionCall);
+  return messages.slice(interruptedCount(messages)).some(isPress);
 }
 
 async function childReport(

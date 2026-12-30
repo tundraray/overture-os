@@ -15,7 +15,7 @@ const POLL_MS = 5000;
 const SEND_TIMEOUT_MS = 30_000;
 /** Live text comes by a few letters; one request carries what has gathered in this time. */
 const GATHER_MS = 100;
-/** The server takes a body of 2 MB; an event alone holds up to 512 KB of text. */
+/** The server takes a body of 8 MB; an event alone holds up to 512 KB of text. */
 const BATCH_BYTES = 1024 * 1024;
 
 /**

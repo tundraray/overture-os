@@ -12,6 +12,8 @@ export interface SentFrom {
 
 /** Who calls an action that runs on the user's computer. */
 export type LocalCaller =
+  /** A CLI: the computer it runs on, whatever client the user writes from. */
+  | { readonly kind: 'cli'; readonly installationId: string }
   /** An agent: the last message to it and to each agent above it, up to the root conversation. */
   | { readonly kind: 'agent'; readonly lastMessages: readonly SentFrom[] }
   /** A button or the plugin's screen in the client, and the last message to the root conversation. */
@@ -50,10 +52,13 @@ export function latestComputer(messages: readonly SentFrom[]): string | null {
 
 /**
  * The computer a call of a local action goes to. An agent works on the computer of the latest message; the user acts
- * on his own one unless the conversation has moved to another; a card is answered only where its call was made.
+ * on his own one unless the conversation has moved to another; a card is answered only where its call was made; a CLI
+ * acts where it runs.
  */
 export function callAddress(caller: LocalCaller): CallAddress {
   switch (caller.kind) {
+    case 'cli':
+      return computer(caller.installationId);
     case 'agent': {
       const last = latestComputer(caller.lastMessages);
       return last === null

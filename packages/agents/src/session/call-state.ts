@@ -13,7 +13,7 @@ import type {
 } from './history-entries';
 
 /** The origin of a call is recorded before any attempt to execute it. */
-type CallOrigin =
+export type CallOrigin =
   | { readonly kind: 'model' }
   /** A call of a plugin's action the model did not make. */
   | { readonly kind: ActionCallSource }

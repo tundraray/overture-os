@@ -1,16 +1,16 @@
 import type { Logger } from '@overture-os/common';
-import { AgentMessageKindSchema } from '@overture-os/contracts';
 import type { RuntimeInboxRepository } from '@overture-os/db';
 import type { TaskEndHookInput } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
 import type { BaseAgent } from '../agent/base-agent';
+import { isPress } from '../agent/step/deliver';
 import { closedCliCalls, openCliCalls } from './cli-entries';
 import { keepStopped, type StoppedMessagesDeps } from './stopped-messages';
 
 /**
- * Closes the turn of a CLI whose task was stopped or failed with no step left to do it: its open calls get their
- * results, and the turn's mark goes, so the computer learns that it is over from the answer to its next events. A stop
+ * Closes the turn of a CLI whose task was stopped or failed with no step left to do it: the CLI's own open calls get
+ * their results (those of plugins' actions are closed by the end of any agent), and the turn's mark goes, so the computer learns that it is over from the answer to its next events. A stop
  * also takes the queue off the task; after a failure the queue starts it again.
  */
 export async function endCliTurn(
@@ -41,7 +41,7 @@ export async function endCliTurn(
     status === 'stopped'
       ? (await deps.inboxRows.listPending(taskId)).filter(
           // The presses of buttons are closed as calls by the end of any agent.
-          ({ kind }) => kind !== AgentMessageKindSchema.enum.action_call,
+          (message) => !isPress(message),
         )
       : [];
   if (queued.length > 0) {

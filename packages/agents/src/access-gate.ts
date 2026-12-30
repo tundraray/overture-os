@@ -9,6 +9,7 @@ import type {
 } from '@overture-os/contracts';
 import type { FailReason } from '@overture-os/code-runner';
 
+import type { CallOrigin } from './session/call-state';
 import type { ToolGrant } from './session/history-entries';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
@@ -153,9 +154,15 @@ export interface PluginActionCallEntry {
   readonly reason?: ToolRefusalReason;
   readonly after: {
     readonly callId: string;
-    /** Where the call's line of the feed is; a read of a screen has none and names its app. */
+    /**
+     * Where the call's line of the feed is and who made the call; a read of a screen has none and names its app.
+     */
     readonly place:
-      | { readonly threadId: string; readonly agentId: string }
+      | {
+          readonly threadId: string;
+          readonly agentId: string;
+          readonly source: CallOrigin['kind'];
+        }
       | { readonly appId: string };
     /** The arguments, their secrets masked. */
     readonly args: unknown;

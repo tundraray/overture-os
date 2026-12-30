@@ -3,6 +3,7 @@ import type {
   CliEvent,
   CliRequest,
   CliTurn,
+  PluginAction,
 } from '@overture-os/contracts';
 import { createLogger } from '@overture-os/common';
 import type { ConversationCli } from '@overture-os/db';
@@ -13,15 +14,22 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
+import type { PluginActionCallEntry } from '../access-gate';
 import type { TurnWork } from '../agent/base-agent';
+import { interruptedEvent } from '../agent/step/step-common';
+import type { LocalActionRuns, LocalLaunch } from '../apps/local-action-runs';
+import { PluginActionTools } from '../apps/plugin-action-tools';
+import type { AskedCall } from '../mcp/mid-step-questions';
+import { CallRecords } from '../session/call-records';
 import type { NewHistoryEntry } from '../session/history';
-import type { HistoryEntry } from '../session/history-entries';
+import type { ActionCall, HistoryEntry } from '../session/history-entries';
+import { ToolRunner } from '../tools/tool-runner';
 import type { CliAgent } from './cli-agent';
 import { runCliStep } from './cli-step';
 import type { CliAttachment, CliAttachmentEnd, CliBatchEnd } from './cli-turns';
 
 const CONVERSATION = '00000000-0000-4000-8000-000000000001';
-const STEP_MS = 60_000;
+const STEP_MS = 120_000;
 const OPEN_COMMAND = {
   callId: 'call-1',
   name: 'cli_command',
@@ -69,6 +77,77 @@ const CARD = {
   },
 } as Task;
 
+const ACTION: PluginAction = {
+  name: 'run_program',
+  title: 'Run a program',
+  description: 'Runs a program.',
+  inputs: [],
+  changes: true,
+  executor: 'local',
+  timeoutSeconds: 10,
+};
+const ACTION_CALL: ActionCall = {
+  callId: 'action-1',
+  tool: 'plugin__project_folder__run_program',
+  server: null,
+  args: {},
+  action: {
+    plugin: { key: 'project_folder', name: 'Project folder' },
+    title: ACTION.title,
+  },
+  installationId: 'computer-1',
+};
+const ACTION_REQUEST: CliRequest = {
+  requestId: 'request-2',
+  callId: ACTION_CALL.callId,
+  kind: 'action',
+  action: ACTION_CALL.tool,
+  args: {},
+};
+/** The question of the open card about `ACTION_REQUEST`. */
+const ACTION_CARD = {
+  ...CARD,
+  taskId: 'question-2',
+  input: {
+    payload: {
+      requestId: ACTION_REQUEST.requestId,
+      callId: ACTION_REQUEST.callId,
+    },
+  },
+} as Task;
+const APPROVED_CARD = {
+  ...ACTION_CARD,
+  status: 'completed',
+  result: { approve: true },
+} as Task;
+/** What an earlier step wrote of the call up to its card, and up to its sending. */
+const ASKED: readonly NewHistoryEntry[] = [
+  { kind: 'action_call', content: { source: 'cli', call: ACTION_CALL } },
+  {
+    kind: 'tool_confirmation',
+    content: { callId: ACTION_CALL.callId, questionId: ACTION_CARD.taskId },
+  },
+];
+const SENT: readonly NewHistoryEntry[] = [
+  ...ASKED,
+  {
+    kind: 'tool_sent',
+    content: {
+      callId: ACTION_CALL.callId,
+      startedAt: new Date(0).toISOString(),
+    },
+  },
+];
+const PRESS = {
+  ...MESSAGE,
+  messageId: 'message-3',
+  seq: 3,
+  kind: 'action_call',
+  payload: {
+    call: { ...ACTION_CALL, callId: 'press-1', installationId: undefined },
+  },
+} as StepMessage;
+
 const answer = (
   number: number,
   text: string,
@@ -92,10 +171,19 @@ function conversation(
     messages = [],
     questions = [],
     compact = false,
+    written = [],
+    action = ACTION,
+    pluginOn = true,
+    stepMs = STEP_MS,
   }: {
     readonly messages?: readonly StepMessage[];
     readonly questions?: Task[];
     readonly compact?: boolean;
+    /** The entries after those every conversation has. */
+    readonly written?: readonly NewHistoryEntry[];
+    readonly action?: PluginAction;
+    readonly pluginOn?: boolean;
+    readonly stepMs?: number;
   } = {},
 ) {
   const entries: HistoryEntry[] = [];
@@ -152,6 +240,7 @@ function conversation(
         },
       },
     ]);
+  append(written);
   const session = () => ({ taskId: CONVERSATION, model: 'codex', cli });
   const sent: CliTurn[] = [];
   const attentions: string[] = [];
@@ -160,17 +249,92 @@ function conversation(
   const delayed: { refusal?: string; message: { text: string } }[] = [];
   const pending: StepMessage[] = [];
   const aborted = new AbortController();
-  let left: readonly StepMessage[] = [];
+  let taken = messages;
   let delivered: string[] = [];
   let heard: (notice: { taskId: string; status?: string }) => void = () => {};
+  const history = {
+    append: async (_: string, added: readonly NewHistoryEntry[]) =>
+      append(added),
+    visible: async () => entries,
+    lastMessage: async () => undefined,
+    callRecords: async (_: string, [callId]: readonly string[]) =>
+      entries.filter(
+        ({ content }) => 'callId' in content && content.callId === callId,
+      ),
+  };
+  const audits: PluginActionCallEntry[] = [];
+  const callRecords = new CallRecords(
+    history as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    async (entry) => {
+      audits.push(entry as PluginActionCallEntry);
+    },
+    (text) => text,
+  );
+  /** Where the actions ran. */
+  const ran: unknown[] = [];
+  /** What the actions wait for before they end. */
+  let running: Promise<void> = Promise.resolve();
   const agent = {
     run: { name: 'Codex', model: 'codex' },
-    history: {
-      append: async (_: string, added: readonly NewHistoryEntry[]) =>
-        append(added),
-      visible: async () => entries,
+    caller: {
+      agentId: CONVERSATION,
+      rootId: CONVERSATION,
+      ownerId: 'user-1',
+      attendance: { kind: 'user' },
     },
+    history,
+    library: {
+      listVisible: async () =>
+        pluginOn
+          ? [
+              {
+                id: 'app-1',
+                pluginActions: {
+                  key: 'project_folder',
+                  pluginName: 'Project folder',
+                  actions: [action],
+                },
+              },
+            ]
+          : [],
+    },
+    usesPluginActions: true,
+    pluginActions: new PluginActionTools(
+      {
+        launch: async ({ installationId, placeId }: LocalLaunch) => {
+          ran.push({ installationId, placeId });
+          await running;
+          return { kind: 'done', outcome: 'success', text: 'Built' };
+        },
+      } as never,
+      { resolve: async () => ({}) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      (text) => text,
+    ),
+    localActions: {
+      computer: async ({
+        actions,
+        ...facts
+      }: Parameters<LocalActionRuns['computer']>[0]) => ({
+        ...facts,
+        answers: new Map(actions.map((name) => [name, { available: true }])),
+      }),
+    },
+    // Only its records and the action's own tool work in these tests.
+    runner: Reflect.construct(ToolRunner, [
+      callRecords,
+      ...Array.from({ length: ToolRunner.length - 1 }, () => ({})),
+    ]),
+    resultRows: { findForRun: async () => undefined },
     conversationRows: {
+      closedRoots: async () => [],
+      grantedTools: async () => [],
       update: async (_: string, patch: { cli?: Partial<ConversationCli> }) => {
         cli = { ...cli, ...patch.cli };
       },
@@ -195,25 +359,19 @@ function conversation(
         heard = listener;
         return () => {};
       },
-      ask: async (_: unknown, kind: string, payload: object) => {
+      ask: async ({ callId }: AskedCall, kind: string, payload: object) => {
         questions.push({
           ...CARD,
-          input: {
-            kind,
-            payload: {
-              ...payload,
-              callId: OPEN_COMMAND.callId,
-            },
-          },
+          input: { kind, payload: { ...payload, callId } },
         });
         return CARD.taskId;
       },
     },
-    callRecords: {
+    callRecords: Object.assign(callRecords, {
       recordDecision: async (_: unknown, decision: unknown) => {
         decided.push(decision);
       },
-    },
+    }),
     inbox: { listPending: async () => pending },
     delayedRows: {
       insert: async (row: (typeof delayed)[number]) => {
@@ -248,21 +406,21 @@ function conversation(
     ownerId: 'user-1',
     type: 'cli_agent',
     input: {},
-    messages,
+    get messages() {
+      return taken;
+    },
     stepNo: 1,
-    deadline: Date.now() + STEP_MS,
+    deadline: Date.now() + stepMs,
     signal: aborted.signal,
     logger: createLogger({ sinks: [], minLevel: 'error' }),
     guard,
     guardWithDelivery: async <T>(work: () => Promise<T>) => {
       const result = await guard(work);
-      delivered = messages
-        .filter((message) => !left.includes(message))
-        .map(({ messageId }) => messageId);
+      delivered = taken.map(({ messageId }) => messageId);
       return result;
     },
     leaveInQueue: (kept: readonly StepMessage[]) => {
-      left = kept;
+      taken = taken.filter((message) => !kept.includes(message));
     },
     yieldSlot: () => {},
   } as unknown as StepContext;
@@ -297,9 +455,26 @@ function conversation(
     decided,
     delayed,
     delivered: () => delivered,
+    ran,
+    audits,
+    /** How the call ended, by each of its results. */
+    outcomes: (callId: string) =>
+      entries.flatMap((entry) =>
+        entry.kind === 'tool_result' && entry.content.callId === callId
+          ? [entry.content.outcome]
+          : [],
+      ),
+    /** Holds the next actions until the returned function is called. */
+    hold: () => {
+      let release = (): void => {};
+      running = new Promise((resolve) => {
+        release = resolve;
+      });
+      return () => release();
+    },
     /** The user sends a message while the step runs. */
-    send: () => {
-      pending.push(MESSAGE);
+    send: (message = MESSAGE) => {
+      pending.push(message);
       heard({ taskId: CONVERSATION });
     },
     /** The user decides on the open card. */
@@ -586,5 +761,270 @@ describe('a turn of a CLI', () => {
     ]);
     expect(chat.delivered()).toEqual([]);
     expect(chat.attentions).toEqual([]);
+  });
+
+  // Catches: a slow computer that is still stopping the CLI reads as one that is away.
+  it('is stopped again by the next step when this one has too little time to wait', async () => {
+    const chat = conversation(RUNNING, [async () => ({ status: 'detached' })], {
+      messages: [MESSAGE, INTERRUPT],
+      stepMs: 60_000,
+    });
+
+    expect(await chat.step()).toEqual({ outcome: 'continue' });
+
+    expect(chat.delivered()).toEqual([]);
+    expect(chat.turn()).toEqual(RUNNING);
+  });
+
+  // Catches: the card of an earlier step goes when the new one hears of the conversation before the computer names the
+  // open requests.
+  it('keeps the card of an earlier step until the computer names the open requests', async () => {
+    const chat = conversation(
+      RUNNING,
+      [
+        async (attachment) => {
+          chat.send();
+          await new Promise((resolve) => setTimeout(resolve));
+          await attachment.accept(batch([], [PERMISSION]));
+          chat.abort();
+          return { status: 'detached' };
+        },
+      ],
+      { questions: [CARD] },
+    );
+
+    await chat.step();
+
+    expect(chat.questions).toEqual([CARD]);
+  });
+
+  // Catches: an action of a CLI that runs without the user's decision, on another computer or in another folder, or is
+  // cut off by a message; a call that leaves no audit record of its own.
+  it('runs an action once the user allows it, and a message waits for its end', async () => {
+    const chat = conversation(null, [
+      async (attachment) => {
+        const release = chat.hold();
+        await attachment.accept(batch([], [ACTION_REQUEST]));
+        await vi.waitFor(() => expect(chat.questions).toHaveLength(1));
+        expect(chat.ran).toEqual([]);
+        chat.decide({ approve: true });
+        await vi.waitFor(() => expect(chat.ran).toHaveLength(1));
+        chat.send();
+        await attachment.accept(batch([], [ACTION_REQUEST]));
+        expect(attachment.signal.aborted).toBe(false);
+        release();
+        await vi.waitFor(() => expect(attachment.signal.aborted).toBe(true));
+        return { status: 'detached' };
+      },
+    ]);
+
+    expect(await chat.step()).toEqual({ outcome: 'continue' });
+
+    expect(chat.sent[0].start?.actions).toMatchObject([
+      { name: ACTION_CALL.tool, argsSchema: { type: 'object' } },
+    ]);
+    expect(chat.questions[0].input).toMatchObject({
+      kind: 'agents.tool_confirmation',
+      payload: { installationId: 'computer-1', action: ACTION_CALL.action },
+    });
+    expect(chat.ran).toEqual([
+      { installationId: 'computer-1', placeId: CONVERSATION },
+    ]);
+    expect(chat.outcomes(ACTION_CALL.callId)).toEqual(['success']);
+    expect(chat.decided).toEqual([
+      { kind: 'action', outcome: 'success', text: 'Built' },
+    ]);
+    expect(chat.audits).toMatchObject([
+      {
+        outcome: 'success',
+        after: { place: { source: 'cli' }, basis: { kind: 'decision' } },
+      },
+    ]);
+  });
+
+  // Catches: an action that may have run is run again, one the CLI gave up is run, or an allowed one is lost with the
+  // step that was to run it.
+  it.each<
+    [
+      string,
+      {
+        readonly written: readonly NewHistoryEntry[];
+        readonly card: Task;
+        readonly pluginOn?: boolean;
+        /** What the computer says of the turn: its open requests, its end, or that it knows none. */
+        readonly says: CliRequest[] | 'ended' | 'unknown';
+      },
+      { readonly outcome: string; readonly told?: string; readonly runs?: 1 },
+    ]
+  >([
+    [
+      'that was sent is unknown and never runs again',
+      { written: SENT, card: APPROVED_CARD, says: [ACTION_REQUEST] },
+      { outcome: 'unknown', told: 'unknown' },
+    ],
+    [
+      'that was allowed runs while the CLI waits for it',
+      { written: ASKED, card: APPROVED_CARD, says: [ACTION_REQUEST] },
+      { outcome: 'success', told: 'success', runs: 1 },
+    ],
+    [
+      'of a plugin turned off since is refused',
+      {
+        written: ASKED,
+        card: APPROVED_CARD,
+        says: [ACTION_REQUEST],
+        pluginOn: false,
+      },
+      { outcome: 'refused', told: 'refused' },
+    ],
+    [
+      'the CLI no longer waits for never runs, though allowed',
+      { written: ASKED, card: APPROVED_CARD, says: [] },
+      { outcome: 'interrupted' },
+    ],
+    [
+      'the CLI no longer waits for loses its card',
+      { written: ASKED, card: ACTION_CARD, says: [] },
+      { outcome: 'interrupted' },
+    ],
+    [
+      'goes with its card at the end of the turn',
+      { written: ASKED, card: ACTION_CARD, says: 'ended' },
+      { outcome: 'interrupted' },
+    ],
+    [
+      'that was sent is unknown when the turn is lost',
+      { written: SENT, card: APPROVED_CARD, says: 'unknown' },
+      { outcome: 'unknown' },
+    ],
+    [
+      'that was not sent is interrupted when the turn is lost',
+      { written: ASKED, card: APPROVED_CARD, says: 'unknown' },
+      { outcome: 'interrupted' },
+    ],
+  ])(
+    'an action of an earlier step %s',
+    async (
+      _,
+      { written, card, pluginOn, says },
+      { outcome, told, runs = 0 },
+    ) => {
+      const chat = conversation(
+        RUNNING,
+        [
+          async (attachment) => {
+            if (says === 'unknown') return { status: 'turn_unknown' };
+            await attachment.accept(
+              says === 'ended'
+                ? batch([{ number: 2, kind: 'end', outcome: 'completed' }])
+                : batch([], says),
+            );
+            await vi.waitFor(() => {
+              expect(chat.outcomes(ACTION_CALL.callId)).toHaveLength(1);
+              expect(chat.decided).toHaveLength(told === undefined ? 0 : 1);
+            });
+            chat.abort();
+            return { status: 'detached' };
+          },
+        ],
+        { written, questions: [card], pluginOn },
+      );
+
+      await chat.step();
+
+      expect(chat.outcomes(ACTION_CALL.callId)).toEqual([outcome]);
+      expect(chat.ran).toHaveLength(runs);
+      expect(chat.decided).toMatchObject(
+        told === undefined ? [] : [{ kind: 'action', outcome: told }],
+      );
+      expect(chat.questions[0].status).not.toBe('waiting');
+      expect(chat.audits).toMatchObject([
+        { outcome, after: { place: { source: 'cli' } } },
+      ]);
+    },
+  );
+
+  // Catches: an action cut off by the end of the step, so nobody knows how it ended.
+  it('leaves an action the step has no time for to the next one', async () => {
+    const chat = conversation(
+      RUNNING,
+      [
+        async (attachment) => {
+          await attachment.accept(batch([], [ACTION_REQUEST]));
+          await vi.waitFor(() => expect(attachment.signal.aborted).toBe(true));
+          return { status: 'detached' };
+        },
+      ],
+      { action: { ...ACTION, changes: false, timeoutSeconds: 600 } },
+    );
+
+    expect(await chat.step()).toEqual({ outcome: 'continue' });
+
+    expect(chat.ran).toEqual([]);
+    expect(chat.outcomes(ACTION_CALL.callId)).toEqual([]);
+  });
+
+  // Catches: a press that waited for the turn vanishes with the interrupt, or runs after it.
+  it('that is interrupted closes the press that waited for its end', async () => {
+    const chat = conversation(
+      RUNNING,
+      [
+        async (attachment) => {
+          await attachment.accept(
+            batch([{ number: 2, kind: 'end', outcome: 'interrupted' }]),
+          );
+          return { status: 'ended' };
+        },
+      ],
+      { messages: [PRESS, INTERRUPT] },
+    );
+
+    await chat.step();
+
+    expect(chat.outcomes('press-1')).toEqual(['interrupted']);
+    expect(chat.audits).toMatchObject([
+      { after: { place: { source: 'button' } } },
+    ]);
+    expect(chat.delivered()).toEqual(['message-3', 'message-2']);
+  });
+
+  // Catches: a press made between the turns is never run, or starts a turn.
+  it('gives way to a press when none runs', async () => {
+    const chat = conversation(null, [], {
+      messages: [PRESS],
+      written: [interruptedEvent(null)],
+    });
+
+    expect(await chat.step()).toMatchObject({
+      outcome: 'continue',
+      commit: expect.any(Function),
+    });
+
+    expect(chat.sent).toEqual([]);
+    expect(chat.delivered()).toEqual([]);
+  });
+
+  // Catches: a press cuts the CLI's turn or is written into it, where nothing runs it.
+  it('keeps a press in the queue until its end', async () => {
+    const chat = conversation(
+      RUNNING,
+      [
+        async (attachment) => {
+          chat.send(PRESS);
+          await attachment.accept(batch([]));
+          expect(attachment.signal.aborted).toBe(false);
+          await attachment.accept(
+            batch([{ number: 2, kind: 'end', outcome: 'completed' }]),
+          );
+          return { status: 'ended' };
+        },
+      ],
+      { messages: [PRESS] },
+    );
+
+    expect(await chat.step()).toEqual({ outcome: 'wait' });
+
+    expect(chat.kinds()).not.toContain('action_call');
+    expect(chat.delivered()).toEqual([]);
   });
 });

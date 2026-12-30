@@ -3,6 +3,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   agentTask,
   asAgent,
+  ConversationFiles,
   McpApps,
   type McpAppAnswer,
   type McpAppScope,
@@ -102,6 +103,8 @@ export class AgentControlService {
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     private readonly cliAccess: CliAccessService,
+    @Inject(ConversationFiles)
+    private readonly files: Pick<ConversationFiles, 'ownSummaries'>,
     @Inject(DelayedMessagesRepository)
     private readonly delayedRows: DelayedMessagesRepository,
     /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
@@ -252,39 +255,57 @@ export class AgentControlService {
   /**
    * A message to the agent; to a finished agent it continues with its history. One transaction takes the send key
    * first (runtime-fixes design-send.md, KD-1, KD-2), then checks the agent and queues the message; a key this
-   * user has already sent is a repeat: `messageId` null and nothing is queued. An agent on a model takes text alone: `files`
-   * and `cli` are 400 `VALIDATION_FAILED`.
+   * user has already sent is a repeat: `messageId` null and nothing is queued.
    */
   async send(
     agentId: string,
     ownerId: string,
-    { text, sendKey, files, cli }: SendMessageRequest,
+    { sendKey, ...message }: SendMessageRequest,
     installationId: string | null,
   ): Promise<SendMessageResponse> {
-    if (files !== undefined || cli !== undefined)
-      throw httpError('VALIDATION_FAILED');
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
-      return this.sendWithoutKey(agentId, ownerId, { text, installationId });
+      return this.sendWithoutKey(agentId, ownerId, {
+        ...message,
+        installationId,
+      });
     });
     this.logger.info('agent send', {
       sendKey,
       ownerId,
       agentId,
       outcome: sent === undefined ? 'repeat' : 'new',
+      fileIds: message.files ?? [],
     });
     return { messageId: sent?.messageId ?? null };
   }
 
-  /** A message to the agent in the caller's transaction; one a CLI leads takes it only while the CLI can work. */
+  /**
+   * A message to the agent in the caller's transaction; one a CLI leads takes it only while the CLI can work, with the
+   * sender's own files and the choice it runs on from its next turn. An agent on a model takes text alone: `files` and
+   * `cli` are 400 `VALIDATION_FAILED`.
+   */
   async sendWithoutKey(
     agentId: string,
     ownerId: string,
-    message: { readonly text: string; readonly installationId: string | null },
+    {
+      text,
+      files: fileIds,
+      cli,
+      installationId,
+    }: Pick<SendMessageRequest, 'text' | 'files' | 'cli'> & {
+      readonly installationId: string | null;
+    },
   ): Promise<{ readonly messageId: string }> {
     await this.agent(agentId, ownerId);
-    await this.cliAccess.check(agentId, message.installationId);
-    return this.control.send({ agentId, ownerId, ...message });
+    const withCli = (await this.conversations.find(agentId))?.cli != null;
+    if (!withCli && (fileIds !== undefined || cli !== undefined))
+      throw httpError('VALIDATION_FAILED');
+    await this.cliAccess.check(agentId, installationId);
+    const files = await this.files.ownSummaries(ownerId, fileIds ?? []);
+    if (files === undefined) throw httpError('FILE_NOT_FOUND');
+    if (cli !== undefined) await this.conversations.update(agentId, { cli });
+    return this.control.send({ agentId, ownerId, text, files, installationId });
   }
 
   /** As the conversation's interrupt (FR-16). */
@@ -312,11 +333,13 @@ export class AgentControlService {
   }
 
   /**
-   * A new agent with the same task; `NOT_FINISHED`, `PARENT_FINISHED` and `START_REFUSED` (409 with the
+   * A new agent with the same task; one a CLI leads starts on its own computer, whichever client asks, while the CLI can
+   * work there. `NOT_FINISHED`, `PARENT_FINISHED` and `START_REFUSED` (409 with the
    * reason and the model) come from the packages.
    */
   async restart(agentId: string, ownerId: string): Promise<RestartResponse> {
     await this.agent(agentId, ownerId);
+    await this.cliAccess.checkRestart(agentId);
     return this.starts.restart({ agentId, ownerId });
   }
 

@@ -6,7 +6,7 @@ import {
   type ComputerFacts,
   NO_COMPUTER,
 } from '../../apps/action-check';
-import { callAddress } from '../../apps/call-address';
+import { type CallAddress, callAddress } from '../../apps/call-address';
 import type { NewHistoryEntry } from '../../session/history';
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { loadToolsTool } from '../../tools/load-tools';
@@ -130,18 +130,15 @@ export interface StepTools {
 
 /**
  * The computer of the last message to the agent or to an agent above it; a message the step delivers is later than any
- * written one. Asked only for an agent that has an action to run there.
+ * written one.
  */
-async function computerOf(
-  agent: Pick<BaseAgent, 'messageRows' | 'localActions'>,
-  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
-  actions: readonly ActionTool[],
+export async function addressOf(
+  agent: Pick<BaseAgent, 'messageRows'>,
+  ctx: Pick<StepContext, 'taskId'>,
   delivered: readonly NewHistoryEntry[],
-): Promise<ComputerFacts> {
-  const local = actions.filter(isLocalAction);
-  if (local.length === 0) return NO_COMPUTER;
+): Promise<CallAddress> {
   const taken = delivered.findLast((entry) => entry.kind === 'user_message');
-  const address = callAddress({
+  return callAddress({
     kind: 'agent',
     lastMessages:
       taken === undefined
@@ -153,12 +150,49 @@ async function computerOf(
             },
           ],
   });
+}
+
+/** The computer the agent's local actions go to and what runs there; asked only for an agent that has such an action. */
+async function computerOf(
+  agent: Pick<BaseAgent, 'messageRows' | 'localActions'>,
+  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
+  actions: readonly ActionTool[],
+  delivered: readonly NewHistoryEntry[],
+): Promise<ComputerFacts> {
+  const local = actions.filter(isLocalAction);
+  if (local.length === 0) return NO_COMPUTER;
   return agent.localActions.computer({
     ownerId: agentOwner(ctx),
-    address,
+    address: await addressOf(agent, ctx, delivered),
     projectId: await agent.localActions.projectOf(ctx.rootId),
     actions: local.map(({ action }) => action.declared.name),
   });
+}
+
+/** The actions of the plugins the owner's list shows as turned on, for an agent that uses them. */
+export function actionToolsOf(
+  agent: Pick<BaseAgent, 'usesPluginActions' | 'pluginActions'>,
+  listed: readonly RecordHeader[],
+): ActionTool[] {
+  return agent.usesPluginActions
+    ? listed.flatMap(({ id, pluginActions }) =>
+        pluginActions === undefined
+          ? []
+          : agent.pluginActions.toolsOf(id, pluginActions),
+      )
+    : [];
+}
+
+/** Whether the owner sees the project of the conversation. */
+export async function projectOpenTo(
+  agent: Pick<BaseAgent, 'conversationRows'>,
+  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
+): Promise<boolean> {
+  const closed = await agent.conversationRows.closedRoots(
+    [ctx.rootId],
+    agentOwner(ctx),
+  );
+  return closed.length === 0;
 }
 
 /**
@@ -196,17 +230,8 @@ export async function stepToolsOf(
     agentOwner(ctx),
   );
   const { codeRun } = agent.ownTools;
-  const actions = agent.usesPluginActions
-    ? listed.flatMap(({ id, pluginActions }) =>
-        pluginActions === undefined
-          ? []
-          : agent.pluginActions.toolsOf(id, pluginActions),
-      )
-    : [];
-  const projectOpen =
-    actions.length === 0 ||
-    (await agent.conversationRows.closedRoots([ctx.rootId], agentOwner(ctx)))
-      .length === 0;
+  const actions = actionToolsOf(agent, listed);
+  const projectOpen = actions.length === 0 || (await projectOpenTo(agent, ctx));
   const computer = await computerOf(agent, ctx, actions, delivered);
   const baseTools = [
     ...turn.tools,

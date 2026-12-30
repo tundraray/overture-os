@@ -220,7 +220,7 @@ export class ActionOperations {
         outcome: 'refused',
         reason: PLUGIN_OFF_REFUSAL.reason,
         callId,
-        place: { threadId: agentId, agentId },
+        place: { threadId: agentId, agentId, source: 'button' },
         args,
       });
       return false;
@@ -450,7 +450,7 @@ export class ActionOperations {
       ]);
       await this.callRecords.close(
         { agentId, rootId: agentId, ownerId },
-        call,
+        { ...call, origin: { kind: 'button' } },
         endingOf(execution, startedAt, finishedAt),
       );
       if (execution.kind === 'done' && execution.stored !== undefined)

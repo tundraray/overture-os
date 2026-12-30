@@ -1,5 +1,4 @@
 import {
-  AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   type FormAnswers,
@@ -66,7 +65,6 @@ import {
 } from '../../tools/tool-registry';
 import {
   ConfirmationResolutionSchema,
-  hasOpenQuestion,
   isQuestion,
 } from '../../session/task-tree';
 import { agentOwner, type AgentState } from '../agent-state';
@@ -88,7 +86,8 @@ import { awaitsLoading } from '../rules/request-tools';
 import { closedCallsOfTurn } from '../rules/turn-rules';
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
-import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
+import { entriesOf } from './deliver';
+import { askTellingParent } from './wait-notice';
 import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
 import { refusedResult, stepLogFields } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
@@ -213,7 +212,7 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
  * Reads the facts of the call rule now: in a schedule's run its mark and its access level, which
  * the step read with the caller's attendance; and the pairs allowed to the conversation.
  */
-async function grantFactsOf(
+export async function grantFactsOf(
   agent: Pick<BaseAgent, 'conversationRows'>,
   { attendance, rootId }: ToolCaller,
   pair: ToolPair | null,
@@ -321,29 +320,6 @@ function appended(ending: CallEnding, addition: string): CallEnding {
   };
 }
 
-/**
- * The `child_waiting` of a subagent's first open card to its direct parent (turn-context KD-6, AC-05.2, AC-05.5),
- * read in the commit before the card's question is asked: none for a root, and none while another question of
- * the agent still waits — its open questions are its wait for the user, so there is no mark to keep.
- */
-async function waitNoticeOf(
-  agent: Pick<BaseAgent, 'tasks'>,
-  ctx: StepContext,
-  asked: AskedCall,
-): Promise<{ parentId: string; payload: ChildWaitingPayload } | undefined> {
-  const { parentId } = ctx;
-  if (parentId === null) return undefined;
-  const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
-  if (hasOpenQuestion(tree, ctx.taskId)) return undefined;
-  return {
-    parentId,
-    payload: {
-      agentId: ctx.taskId,
-      waitsFor: waitsForOf(asked.question.kind),
-    },
-  };
-}
-
 /** Runs the closings in call order, each appending its `tool_result`, and returns the appended entries. */
 async function closeAll(
   closings: readonly CallClosing[],
@@ -379,28 +355,14 @@ function commitOf(
   return async (effects) => {
     await closeAll(closings, effects);
     await opening?.(effects);
-    const waitNotice =
-      asked === undefined ? undefined : await waitNoticeOf(agent, ctx, asked);
     const questionId =
-      asked === undefined ? undefined : await effects.ask(asked.question);
-    if (waitNotice !== undefined) {
-      const { parentId, payload } = waitNotice;
-      const sent = await effects.enqueue({
-        recipientId: parentId,
-        kind: AgentMessageKindSchema.enum.child_waiting,
-        payload,
-        // A parent waiting for its children wakes to tell the user, unless it waits for him itself.
-        wakesAwaiting: true,
-      });
-      ctx.logger.info('parent told the subagent waits for the user', {
-        agentId: ctx.taskId,
-        parentId,
-        rootId: ctx.rootId,
-        questionId,
-        messageId: sent.messageId,
-        waitsFor: payload.waitsFor,
-      });
-    }
+      asked === undefined
+        ? undefined
+        : await askTellingParent(agent, ctx, {
+            kind: asked.question.kind,
+            ask: () => effects.ask(asked.question),
+            enqueue: (message) => effects.enqueue(message),
+          });
     await agent.history.append(ctx.taskId, [
       ...(asked === undefined || questionId === undefined
         ? []
@@ -1068,9 +1030,11 @@ export async function runToolStep(
     if (verdict.kind === 'ask') {
       const card = await runner.confirmationRequest(
         resolved,
-        session,
+        callContext,
         sessionTools,
       );
+      if (card.kind === 'no_card')
+        throw new Error(`The card of the action ${call.tool} is missing`);
       if (card.kind === 'request') return askUser(call, card.request);
       refuse(call, card);
       return undefined;
@@ -1215,20 +1179,32 @@ export async function runToolStep(
       if (needsCard && !(trainingUnasked && isMcp(resolved.tool))) {
         const callDecision = decisionOn(call);
         const startedAt = new Date();
-        let send: ConfirmedSend;
-        if (callDecision === undefined) {
-          assertNotAsked(call, ctx.taskId);
-          const card = await runner.confirmationRequest(
+        if (callDecision?.approve === false) {
+          rejectByUser(call, callDecision);
+          continue;
+        }
+        if (callDecision !== undefined)
+          return closeSent(
+            call,
             resolved,
-            session,
-            sessionTools,
+            await sendApproved(resolved, callContext, callDecision),
+            startedAt,
+            callDecision,
           );
-          if (card.kind === 'refused') {
-            // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
-            refuse(call, card);
-            continue;
-          }
+        assertNotAsked(call, ctx.taskId);
+        const card = await runner.confirmationRequest(
+          resolved,
+          callContext,
+          sessionTools,
+        );
+        if (card.kind === 'refused') {
+          // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
+          refuse(call, card);
+          continue;
+        }
+        if (card.kind === 'request') {
           const { request } = card;
+          let send: ConfirmedSend;
           if (caller.attendance.kind === 'nobody' && !trainingUnasked) {
             ctx.logger.info('tool call refused: nobody attends', {
               callId: call.callId,
@@ -1284,13 +1260,8 @@ export async function runToolStep(
               granted,
             );
           }
-        } else if (!callDecision.approve) {
-          rejectByUser(call, callDecision);
-          continue;
-        } else {
-          send = await sendApproved(resolved, callContext, callDecision);
+          return closeSent(call, resolved, send, startedAt);
         }
-        return closeSent(call, resolved, send, startedAt, callDecision);
       }
 
       if (isInCommit(resolved)) {

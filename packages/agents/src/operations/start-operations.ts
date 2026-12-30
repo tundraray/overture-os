@@ -24,6 +24,7 @@ import { AgentsError } from '../errors';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import { latestComputer } from '../apps/call-address';
 import type { RecordLibrary } from '../start/record-library';
+import { cliRun, newCli } from '../start/cli-start';
 import type { StartSource } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
@@ -35,7 +36,7 @@ import {
   Sessions,
   type SessionStart,
 } from '../session/sessions';
-import { childTypeOf } from '../tools/agents/start-child';
+import { childTypeOf, startLogFields } from '../tools/agents/start-child';
 import { trainingIdOf } from '../training/training-tree';
 import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
 import {
@@ -44,6 +45,7 @@ import {
   agentTask,
   asAgent,
   createAgent,
+  type StartedRun,
   startRun,
   type StartRunDeps,
 } from './operation-support';
@@ -189,18 +191,12 @@ export class StartOperations {
       ownerId,
       {
         ...message,
-        run: { version, name, subagent: null, model: executor },
+        run: cliRun(version, name, executor),
         prompt,
         description: rootDescription(prompt),
         installationId,
         reasoning: 'off',
-        cli: {
-          ...choice,
-          installationId,
-          placeId: agentId,
-          costUsd: null,
-          turn: null,
-        },
+        cli: newCli({ installationId, placeId: agentId }, choice),
       },
       {
         agentId,
@@ -235,7 +231,7 @@ export class StartOperations {
     // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
     if ((await trainingIdOf(this.tasks, task)) !== null)
       throw agentNotFound(agentId);
-    if (task.type === CLI_AGENT_TASK_TYPE)
+    if (task.type === CLI_AGENT_TASK_TYPE && task.parentId === null)
       throw new AgentsError(
         'RETRY_NOT_AVAILABLE',
         `The conversation ${agentId} with a CLI is not restarted`,
@@ -257,15 +253,18 @@ export class StartOperations {
     };
     // AC-09.2: the same assignment and parent; the version by the start table, the model by the chain
     // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
-    const started = await startRun(
-      this.starting,
-      ownerId,
-      restartSource(restarted, session),
-      {
-        parentId: task.parentId,
-        callerModel: await this.parentModel(task.parentId),
-      },
-    );
+    const started =
+      session.cli === null
+        ? await startRun(
+            this.starting,
+            ownerId,
+            restartSource(restarted, session),
+            {
+              parentId: task.parentId,
+              callerModel: await this.parentModel(task.parentId),
+            },
+          )
+        : this.sameCliRun(ownerId, task.parentId, restarted);
     // A restarted child keeps the call that started the agent it replaces; its task keeps its files,
     // its mentions with their snapshots and what the user had open.
     const assignment = await this.history.task(agentId);
@@ -288,6 +287,10 @@ export class StartOperations {
       ...(session.startCallId === null
         ? {}
         : { startCallId: session.startCallId }),
+      // The same computer, folder and choice; the CLI starts a new session for the new conversation.
+      ...(session.cli === null
+        ? {}
+        : { cli: newCli(session.cli, session.cli) }),
     };
     const created =
       task.parentId === null
@@ -301,6 +304,32 @@ export class StartOperations {
           );
     started.done(created.agentId, task.rootId);
     return created;
+  }
+
+  /** The run of a restarted agent in a CLI: the same version, with no model of the platform to check. */
+  private sameCliRun(
+    ownerId: string,
+    parentId: string | null,
+    run: RunStart,
+  ): StartedRun {
+    const startedAt = Date.now();
+    return {
+      run,
+      done: (agentId, rootId) =>
+        this.logger.info(
+          'agents start done',
+          startLogFields({
+            ownerId,
+            rootId,
+            parentId,
+            agentId,
+            source: 'restart',
+            resolution: { kind: 'cli', run },
+            refusal: null,
+            startedAt,
+          }),
+        ),
+    };
   }
 
   /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */

@@ -254,8 +254,8 @@ export abstract class BaseAgent {
   >;
   /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); its ancestors mark a training. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
-  /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */
-  @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending'>;
+  /** `child_finished` notices still pending in the agent's queue (plan Notes 6), and a CLI's notice to its parent. */
+  @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending' | 'enqueue'>;
   /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;

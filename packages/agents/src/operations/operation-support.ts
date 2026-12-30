@@ -189,6 +189,12 @@ export interface StartRunDeps {
   readonly logger: Logger;
 }
 
+/** What an agent starts on, and the log of the start once the agent exists. */
+export interface StartedRun {
+  readonly run: RunStart;
+  done(agentId: string, rootId: string): void;
+}
+
 /**
  * The version, name and model of a start by `resolveStart` on behalf of the owner (KD-2), and the log of the
  * start once its agent exists; a refusal is logged and is `START_REFUSED` with its reason and model, and no
@@ -202,10 +208,7 @@ export async function startRun(
     readonly parentId: string | null;
     readonly callerModel: string | null;
   },
-): Promise<{
-  run: RunStart;
-  done: (agentId: string, rootId: string) => void;
-}> {
+): Promise<StartedRun> {
   const startedAt = Date.now();
   const { parentId, callerModel } = place;
   const resolution = await resolveStart(

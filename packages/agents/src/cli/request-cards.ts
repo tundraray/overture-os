@@ -11,7 +11,9 @@ import { isFinished, type StepContext, type Task } from '@overture-os/runtime';
 import { z } from 'zod';
 
 import { agentOwner } from '../agent/agent-state';
+import { askTellingParent } from '../agent/step/wait-notice';
 import { ConfirmationResolutionSchema, isQuestion } from '../session/task-tree';
+import type { ConfirmationRequest } from '../tools/tool-runner';
 import type { RunningCli } from './attached-turn';
 import type { CliAgent } from './cli-agent';
 import type { OpenCliCalls } from './cli-entries';
@@ -27,7 +29,7 @@ interface AskedRequest extends z.infer<typeof RequestPayloadSchema> {
   readonly question: Task;
 }
 
-async function askedRequests(
+export async function askedRequests(
   agent: CliAgent,
   ctx: StepContext,
 ): Promise<AskedRequest[]> {
@@ -58,10 +60,14 @@ export async function openCards(
   return openAmong(await askedRequests(agent, ctx));
 }
 
-/** The card of a request; `null` — a plugin's action, whose outcome the server finds itself. */
-function cardOf(
-  request: CliRequest,
-): { readonly kind: string; readonly content: unknown } | null {
+/** A request the user himself answers. */
+type CardRequest = Exclude<CliRequest, { kind: 'action' }>;
+
+/** The card of a request. */
+function cardOf(request: CardRequest): {
+  readonly kind: string;
+  readonly content: unknown;
+} {
   switch (request.kind) {
     case 'permission':
       return {
@@ -75,14 +81,49 @@ function cardOf(
         kind: AGENTS_CLI_PLAN_CONFIRMATION,
         content: CliPlanSchema.parse(request),
       };
-    case 'action':
-      return null;
   }
+}
+
+/** Asks the user about a call of the CLI, on the CLI's computer; joins the caller's transaction. */
+export function askOnComputer(
+  agent: CliAgent,
+  ctx: StepContext,
+  cli: RunningCli,
+  {
+    requestId,
+    kind,
+    payload,
+  }: {
+    readonly requestId: string;
+    readonly kind: string;
+    readonly payload: Pick<
+      ConfirmationRequest['payload'],
+      'description' | 'callId' | 'tool' | 'server' | 'args' | 'content'
+    >;
+  },
+): Promise<string> {
+  const ownerId = agentOwner(ctx);
+  return askTellingParent(agent, ctx, {
+    kind,
+    ask: () =>
+      agent.questions.ask(
+        {
+          ...payload,
+          agentId: ctx.taskId,
+          ownerId,
+          rootId: ctx.rootId,
+          logger: ctx.logger,
+        },
+        kind,
+        { ...payload, requestId, installationId: cli.installationId },
+      ),
+    enqueue: (message) => agent.inbox.enqueue({ ...message, ownerId }),
+  });
 }
 
 /** What the CLI gets for the user's decision; a skipped question is a refusal. */
 function answerOf(
-  request: CliRequest,
+  request: CardRequest,
   {
     approve,
     answers,
@@ -100,9 +141,9 @@ function answerOf(
  * The cards of a turn's requests while a step is attached to it. Every batch brings all the open requests, and the
  * cards follow them: a new request opens a card, a request that is gone withdraws its card, and one the user has decided
  * on gets the decision, which the history holds first. A card outlives the step: the next one finds it by its request.
+ * Only the card of a plugin's action is opened and read by `ActionCalls`.
  */
 export class RequestCards {
-  private requests: readonly CliRequest[] = [];
   /** The requests this step has given their answers. */
   private readonly answered = new Set<string>();
 
@@ -111,33 +152,32 @@ export class RequestCards {
     private readonly ctx: StepContext,
     private readonly cli: RunningCli,
     private readonly description: string,
-    private open: OpenCards,
+    private opened: OpenCards,
   ) {}
 
   /** A card waits for the user. */
   get waiting(): boolean {
-    return this.open.size > 0;
+    return this.opened.size > 0;
+  }
+
+  get open(): OpenCards {
+    return this.opened;
   }
 
   /** Brings the cards in line with the open requests; `false` — the step is no longer current. */
-  follow(
+  async settle(
     requests: readonly CliRequest[],
     calls: OpenCliCalls,
   ): Promise<boolean> {
-    this.requests = requests.filter(({ kind }) => kind !== 'action');
-    return this.settle(calls);
-  }
-
-  /** As `follow` for the requests of the last batch: a card may have been answered since. */
-  async settle(calls: OpenCliCalls): Promise<boolean> {
-    if (this.requests.length === 0 && !this.waiting) return true;
+    if (requests.length === 0 && !this.waiting) return true;
+    const own = requests.filter((request) => request.kind !== 'action');
     const asked = await askedRequests(this.agent, this.ctx);
     const known = new Map(asked.map((each) => [each.requestId, each]));
-    const requested = new Set(this.requests.map(({ requestId }) => requestId));
+    const requested = new Set(requests.map(({ requestId }) => requestId));
     const open = openAmong(asked);
     const withdrawn = [...open].filter(([id]) => !requested.has(id));
     // A long batch may bring a request ahead of its call: the next one brings both.
-    const fresh = this.requests.filter(
+    const fresh = own.filter(
       ({ requestId, callId }) => !known.has(requestId) && calls.has(callId),
     );
     if (withdrawn.length + fresh.length > 0) {
@@ -152,8 +192,8 @@ export class RequestCards {
       for (const [id] of withdrawn) open.delete(id);
       for (const [id, questionId] of opened.value) open.set(id, questionId);
     }
-    this.open = open;
-    for (const request of this.requests) {
+    this.opened = open;
+    for (const request of own) {
       const card = known.get(request.requestId);
       if (card?.question.status !== 'completed') continue;
       if (!(await this.answer(request, card.question))) return false;
@@ -162,8 +202,8 @@ export class RequestCards {
   }
 
   /** Withdraws every open card in the caller's transaction: the turn they stood in is over. */
-  withdraw(): Promise<void> {
-    return this.stop([...this.open.values()]);
+  async withdraw(): Promise<void> {
+    await this.stop([...(await openCards(this.agent, this.ctx)).values()]);
   }
 
   private async stop(questionIds: readonly string[]): Promise<void> {
@@ -171,35 +211,20 @@ export class RequestCards {
       await this.agent.control.stop(questionId, agentOwner(this.ctx));
   }
 
-  private ask(request: CliRequest, calls: OpenCliCalls): Promise<string> {
-    const { ctx, cli } = this;
-    const card = cardOf(request);
+  private ask(request: CardRequest, calls: OpenCliCalls): Promise<string> {
     const call = calls.get(request.callId)?.call;
-    if (card === null || call === undefined)
-      throw new Error(`Request ${request.requestId} has no card`);
-    return this.agent.questions.ask(
-      {
-        agentId: ctx.taskId,
-        ownerId: agentOwner(ctx),
-        rootId: ctx.rootId,
-        description: this.description,
-        callId: call.callId,
-        tool: call.tool,
-        server: call.server,
-        args: call.args,
-        logger: ctx.logger,
-      },
-      card.kind,
-      {
-        content: card.content,
-        requestId: request.requestId,
-        installationId: cli.installationId,
-      },
-    );
+    if (call === undefined)
+      throw new Error(`Request ${request.requestId} is about no open call`);
+    const { kind, content } = cardOf(request);
+    return askOnComputer(this.agent, this.ctx, this.cli, {
+      requestId: request.requestId,
+      kind,
+      payload: { ...call, description: this.description, content },
+    });
   }
 
   /** The decision goes into the history, then to the CLI. */
-  private async answer(request: CliRequest, question: Task): Promise<boolean> {
+  private async answer(request: CardRequest, question: Task): Promise<boolean> {
     const { agent, ctx, cli } = this;
     const { requestId, callId } = request;
     if (this.answered.has(requestId)) return true;

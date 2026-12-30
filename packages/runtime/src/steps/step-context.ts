@@ -47,14 +47,14 @@ export class TaskStepContext implements StepContext {
   readonly input: unknown;
   readonly stepNo: number;
   readonly resumedAfterLoss: boolean;
-  readonly messages: readonly StepMessage[];
   readonly signal: AbortSignal;
   readonly deadline: number;
   readonly yieldSlot: () => void;
   readonly logger: Logger;
   /** The claim's attempt: only it may write (Invariant 1). */
   readonly attempt: number;
-  private left: ReadonlySet<string> = new Set();
+  /** The messages this step takes: its end marks them delivered. */
+  private taken: readonly StepMessage[];
 
   constructor(
     private readonly deps: StepContextDeps,
@@ -72,7 +72,7 @@ export class TaskStepContext implements StepContext {
     this.attempt = task.attempt;
     // Only the recovery sweeper counts a loss; an interrupt and a shutdown requeue reset it.
     this.resumedAfterLoss = task.recoveries > 0;
-    this.messages = [...claimed.messages]
+    this.taken = [...claimed.messages]
       .sort((left, right) => left.seq - right.seq)
       .map(toStepMessage);
     this.signal = claimed.signal;
@@ -88,18 +88,17 @@ export class TaskStepContext implements StepContext {
     });
   }
 
-  /** Ids of the messages the step got, for its log records. */
+  /** Ids of the messages the step takes, for its log records. */
   get messageIds(): string[] {
     return this.messages.map((message) => message.messageId);
   }
 
-  /** The step's messages its end marks delivered: all but those it left. */
-  get taken(): readonly StepMessage[] {
-    return this.messages.filter(({ messageId }) => !this.left.has(messageId));
+  get messages(): readonly StepMessage[] {
+    return this.taken;
   }
 
   leaveInQueue(messages: readonly StepMessage[]): void {
-    this.left = new Set(messages.map(({ messageId }) => messageId));
+    this.taken = this.taken.filter((message) => !messages.includes(message));
   }
 
   /**
@@ -121,13 +120,13 @@ export class TaskStepContext implements StepContext {
       'step.guardWithDelivery',
       async (task) => {
         const value = await work();
-        await this.deps.inbox.markDelivered(task, this.taken);
+        await this.deps.inbox.markDelivered(task, this.messages);
         return value;
       },
     );
     if (result.outcome === 'committed') {
       this.logger.info('step messages delivered by guard', {
-        messageIds: this.taken.map(({ messageId }) => messageId),
+        messageIds: this.messageIds,
       });
     }
     return result;

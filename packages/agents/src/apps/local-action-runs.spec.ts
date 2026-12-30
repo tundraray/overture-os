@@ -1,7 +1,7 @@
 import type { FileSummary } from '@overture-os/contracts';
 
 import { type LocalAction, LocalActionRuns } from './local-action-runs';
-import type { LocalActionAnswer } from './local-actions';
+import type { LocalActionAnswer, LocalActionRun } from './local-actions';
 
 const STORE_FROM_CHARS = 1000;
 const READ: LocalAction = {
@@ -17,10 +17,28 @@ const CHANGE: LocalAction = { ...READ, name: 'run_program', changes: true };
 const SECRET = 'sk-1234';
 
 /** A call of the action whose computer answers so; the user owns no file. */
-function launched(action: LocalAction, answer: LocalActionAnswer) {
+function launched(
+  action: LocalAction,
+  answer: LocalActionAnswer,
+  {
+    projectId = 'project-1',
+    placeId,
+    ran = () => {},
+  }: {
+    readonly projectId?: string | null;
+    readonly placeId?: string;
+    readonly ran?: (run: LocalActionRun) => void;
+  } = {},
+) {
   const runs = new LocalActionRuns(
-    { available: async () => new Map(), run: async () => answer },
-    { find: async () => ({ projectId: 'project-1' }) as never },
+    {
+      available: async () => new Map(),
+      run: async (run) => {
+        ran(run);
+        return answer;
+      },
+    },
+    { find: async () => ({ projectId }) as never },
     { ownSummaries: async () => undefined },
     {
       read: async () =>
@@ -40,6 +58,7 @@ function launched(action: LocalAction, answer: LocalActionAnswer) {
     rootId: 'root-1',
     callId: 'call-1',
     installationId: 'computer-1',
+    placeId,
     args: {},
     signal: new AbortController().signal,
   });
@@ -72,6 +91,20 @@ describe("the end of a call on the user's computer", () => {
     ],
   ])('%s', async (_, action, answer, expected) => {
     expect(await launched(action, answer)).toMatchObject(expected);
+  });
+
+  // Red if an action of a CLI is refused outside projects or works in another folder than the CLI.
+  it('an action a CLI calls outside projects runs in the folder of its conversation', async () => {
+    const runs: LocalActionRun[] = [];
+
+    const end = await launched(
+      CHANGE,
+      { outcome: 'success', value: 'done' },
+      { projectId: null, placeId: 'place-1', ran: (run) => runs.push(run) },
+    );
+
+    expect(end).toMatchObject({ outcome: 'success' });
+    expect(runs).toMatchObject([{ projectId: null, placeId: 'place-1' }]);
   });
 
   // Red if the lines that say why a program failed are cut off, or its secrets are shown.

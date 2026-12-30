@@ -136,8 +136,8 @@ export interface ComputerFacts {
   /** The computer the actions would go to. */
   readonly address: CallAddress;
   /**
-   * The project whose folder the actions work in, `null` — there is none; `undefined` — the question names no
-   * conversation and no project, so its answer says nothing of a folder.
+   * The project whose folder the actions work in, `null` — there is none; `undefined` — the project decides nothing:
+   * the question names no conversation and no project, or the folder of a CLI's conversation, so the answer stands.
    */
   readonly projectId: string | null | undefined;
   /** What the computer said of each action by its name; empty when there is no computer to ask. */
@@ -220,7 +220,8 @@ export interface ActionCheckFacts {
   readonly args: unknown;
   /**
    * Who calls. The model's call has rules of its own: how often it made the same one, and whether its steps wait for
-   * approval. A button is pressed by the user, who answers the card himself even in a schedule's run.
+   * approval. A button is pressed by the user, who answers the card himself even in a schedule's run. A CLI plans and
+   * repeats by its own rules.
    */
   readonly source:
     | {
@@ -228,7 +229,7 @@ export interface ActionCheckFacts {
         readonly repeat: RepeatDecision;
         readonly planMode: boolean;
       }
-    | { readonly kind: 'button' };
+    | { readonly kind: 'button' | 'cli' };
   /** The user approved this call on its card, or what may stand for his decision. */
   readonly consent: 'approved' | Omit<CallRuleFacts, 'cardKind'>;
 }

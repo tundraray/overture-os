@@ -249,7 +249,14 @@ export class DelayedMessagesService implements OnModuleInit {
               await this.agents.sendWithoutKey(
                 held.conversationId,
                 held.ownerId,
-                { text, installationId },
+                {
+                  text,
+                  installationId,
+                  // An agent on a model takes no files, not even an empty list.
+                  ...(files.length === 0
+                    ? {}
+                    : { files: files.map((file) => file.id) }),
+                },
               );
               return;
             }

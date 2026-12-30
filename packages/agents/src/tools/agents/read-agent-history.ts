@@ -43,7 +43,12 @@ function entryLines(entry: HistoryEntry): string[] | null {
     }
     case 'model_answer':
       return [
-        header(entry),
+        header(
+          entry,
+          entry.content.parentCallId === undefined
+            ? []
+            : [`parent=${entry.content.parentCallId}`],
+        ),
         ...(entry.content.text === '' ? [] : [entry.content.text]),
         ...entry.content.toolCalls.map(callLine),
       ];

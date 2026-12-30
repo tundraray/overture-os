@@ -161,17 +161,19 @@ export function sessionToolOf(
   };
 }
 
+/** The JSON Schema of a platform tool's arguments. */
+export function argsJsonSchema({
+  inputSchema,
+}: Pick<PlatformSessionTool, 'inputSchema'>): Record<string, unknown> {
+  return z.toJSONSchema(inputSchema, { io: 'input', unrepresentable: 'any' });
+}
+
 /**
  * The tool as the model is told of it: in the start of a request and in the result that opened it. The schema only
  * tells the model the arguments: a call is checked by the tool's own `inputSchema`.
  */
 export function toolDefinitionOf(tool: SessionTool): AgentToolDefinition {
-  const schema = isMcp(tool)
-    ? tool.inputSchema
-    : z.toJSONSchema(tool.inputSchema, {
-        io: 'input',
-        unrepresentable: 'any',
-      });
+  const schema = isMcp(tool) ? tool.inputSchema : argsJsonSchema(tool);
   return {
     name: tool.name,
     description: tool.description,

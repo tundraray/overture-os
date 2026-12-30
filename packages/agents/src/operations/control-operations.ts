@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -46,6 +47,7 @@ import { messagePayload } from '../session/resume';
 
 import { OwnTools } from '../agent/own-tools';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
+import { editedCliStart } from '../tools/agents/start-agent';
 import { pluginActionPair } from '../tools/plugin-action';
 import { ToolRegistry } from '../tools/tool-registry';
 import type {
@@ -58,7 +60,6 @@ import {
   agentTask,
   answeredElsewhere,
   asAgent,
-  type ConfirmationPayloadSchema,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
@@ -465,9 +466,7 @@ export class ControlOperations {
       if (checked !== null) return checked;
     }
     const edited =
-      args !== undefined && open
-        ? { args: this.editedArgs(card.payload, args) }
-        : {};
+      args !== undefined && open ? { args: this.editedArgs(card, args) } : {};
     // The step reads `{ approve, args?, allowInConversation?, answers?, comment?, forSession? }` from the question's
     // result and the call id from its input.
     const answer = {
@@ -591,10 +590,13 @@ export class ControlOperations {
     };
   }
 
-  /** The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. */
+  /**
+   * The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. The card of
+   * a CLI's start edits only the task and the files: the call keeps the rest.
+   */
   private editedArgs(
-    payload: z.infer<typeof ConfirmationPayloadSchema>,
-    args: unknown,
+    { kind, payload }: z.infer<typeof QuestionInputSchema>,
+    edit: unknown,
   ): unknown {
     // An MCP tool never allows an edit.
     const tool =
@@ -609,7 +611,10 @@ export class ControlOperations {
         `Tool ${payload.tool} does not allow editing its arguments`,
       );
     }
-    const parsed = tool.argsSchema.safeParse(args);
+    const parsed =
+      kind === AGENTS_CLI_START_CONFIRMATION
+        ? editedCliStart(payload.args, edit)
+        : tool.argsSchema.safeParse(edit);
     if (!parsed.success) {
       throw new AgentsError(
         'INVALID_ARGUMENTS',

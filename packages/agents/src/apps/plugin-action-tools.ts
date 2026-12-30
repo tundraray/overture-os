@@ -50,6 +50,8 @@ export interface ActionLaunch extends ActionRun {
   readonly pressed: boolean;
   /** The user's computer a local action goes to. */
   readonly installationId?: string;
+  /** The folder of the conversation whose CLI calls; absent — the folder of the project. */
+  readonly placeId?: string;
   /** The step that waits for the call; absent for a press that runs in no step. */
   readonly step?: Pick<OutsideToolInput<unknown>, 'deadline' | 'yieldSlot'>;
 }
@@ -132,6 +134,7 @@ export class PluginActionTools {
           signal,
           pressed,
           installationId,
+          placeId,
           deadline,
           yieldSlot,
         }) =>
@@ -145,6 +148,7 @@ export class PluginActionTools {
             signal,
             pressed: pressed === true,
             installationId,
+            placeId,
             step: { deadline, yieldSlot },
           }),
       };
@@ -174,6 +178,7 @@ export class PluginActionTools {
     callId,
     pressed,
     installationId,
+    placeId,
     step,
     ...run
   }: ActionLaunch): Promise<ToolRunResult> {
@@ -189,6 +194,7 @@ export class PluginActionTools {
         rootId,
         callId,
         installationId,
+        placeId,
         step,
       });
     }

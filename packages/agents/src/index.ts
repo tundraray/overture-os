@@ -189,6 +189,7 @@ export {
 export { PROVIDER_KINDS } from './model/providers/provider-kinds';
 export type {
   AttachableSkill,
+  CliAgentNames,
   RecordHeader,
   RecordLibrary,
   ResolvedAgent,

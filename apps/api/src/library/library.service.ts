@@ -4,6 +4,7 @@ import {
   type AgentVersion,
   type AppContent,
   type BuiltinKey,
+  CliExecutorSchema,
   type CopyRecordBody,
   type CopyResult,
   type CreateLibraryBody,
@@ -25,6 +26,7 @@ import {
 } from '@overture-os/contracts';
 import {
   type AttachableSkill,
+  type CliAgentNames,
   type RecordHeader,
   type ResolvedAgent,
   type ResolvedRecord,
@@ -65,7 +67,11 @@ import {
   rollbackTarget,
 } from './records/plugin-rules';
 import { contentSkills } from './records/record-content';
-import { recordHeader, resolvedRecord } from './records/record-view';
+import {
+  listedName,
+  recordHeader,
+  resolvedRecord,
+} from './records/record-view';
 import { recordBody } from './records/stored-records';
 import { httpError } from '../common/api-error';
 
@@ -873,6 +879,37 @@ export class LibraryService {
       durationMs: Date.now() - startedAt,
     });
     return resolved;
+  }
+
+  /**
+   * The names of the agents of the shipped CLI plugins, whose key is the CLI's name, without asking who turned them on:
+   * a start by such a name never falls back to another agent.
+   */
+  async cliAgentNames(): Promise<CliAgentNames[]> {
+    const startedAt = Date.now();
+    const plugins = await Promise.all(
+      CliExecutorSchema.options.map((key) => this.repository.findBuiltin(key)),
+    );
+    const names = await Promise.all(
+      plugins.map(async (plugin): Promise<CliAgentNames[]> => {
+        if (plugin === undefined) return [];
+        const release = PluginContentSchema.parse(plugin.content);
+        const agents = await this.repository.findVersions(
+          release.records.map(({ versionId }) => versionId),
+        );
+        return agents.map(({ name }) => ({
+          plain: name,
+          listed: listedName({ name, plugin }),
+        }));
+      }),
+    );
+    this.logger.info('library operation', {
+      operation: 'cli_agent_names',
+      outcome: 'ok',
+      count: names.flat().length,
+      durationMs: Date.now() - startedAt,
+    });
+    return names.flat();
   }
 
   /**

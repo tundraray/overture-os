@@ -205,6 +205,8 @@ export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly effects: StepEffects;
   /** What the tool's `prepare` answered before the commit; absent for a tool without one. */
   readonly prepared?: Prepared;
+  /** The user's computer the call was made for; absent for a call that goes to none. */
+  readonly installationId?: string;
   /** `content` of the card the user approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */
   readonly confirmed?: unknown;
 }
@@ -229,6 +231,8 @@ export interface OutsideToolInput<Args> {
   readonly pressed?: true;
   /** The user's computer the call was made for; absent for a call that goes to none. */
   readonly installationId?: string;
+  /** The folder of the conversation whose CLI made the call; absent for every other call. */
+  readonly placeId?: string;
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
   readonly confirmed?: unknown;
   /**
@@ -239,8 +243,9 @@ export interface OutsideToolInput<Args> {
   readonly answers?: FormAnswers | null;
 }
 
-/** What `review` answers: the call is refused with its reason and text, or the card shows `content`. */
+/** What `review` answers: the call is refused with its reason and text, runs without a card, or the card shows `content`. */
 export type ToolReview =
+  | { readonly kind: 'no_card' }
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
@@ -271,7 +276,11 @@ export type ToolConfirmation<Args> = {
     }
   | {
       /** After argument and repeat checks, read outside the transaction and return the card or refuse the call. */
-      review(args: Args, caller: ToolCaller): Promise<ToolReview>;
+      review(
+        args: Args,
+        caller: ToolCaller,
+        call: Pick<InCommitToolInput<Args>, 'callId' | 'installationId'>,
+      ): Promise<ToolReview>;
       readonly content?: never;
     }
 );

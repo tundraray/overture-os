@@ -63,6 +63,7 @@ import {
   type AgentsProviders,
   readyConnectionOf,
 } from './model/providers/provider-registry';
+import { cliExecutorOf } from './start/cli-start';
 import {
   type RecordLibrary,
   type RecordHeader,
@@ -1368,6 +1369,14 @@ export function createLibraryDouble(): LibraryDouble {
       );
       for (const record of visible) await persist(record.versionId);
       return visible.map((record) => headerOf(record, viewerId));
+    },
+    async cliAgentNames() {
+      return [...records.values()]
+        .filter((record) => cliExecutorOf(versionOf(record.versionId)) !== null)
+        .map(({ name }) => ({
+          plain: name.slice(name.indexOf(':') + 1),
+          listed: name,
+        }));
     },
     async version(versionId) {
       if (versions.has(versionId)) {

@@ -1,5 +1,6 @@
 import {
   AgentMessageKindSchema,
+  CLI_AGENT_TASK_TYPE,
   type AgentStatus,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
@@ -126,6 +127,9 @@ const MessageAgentArgsSchema = z.object({
 });
 type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 
+const CLI_MESSAGE_TEXT =
+  'This agent works on the computer of the user, and only the user writes to it. To hand it more work, start it again with start_agent: the user confirms the new assignment.';
+
 /**
  * `message_agent` in the commit transaction (design-agents.md): the target is only a
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
@@ -157,6 +161,13 @@ export function createMessageAgentTool(deps: {
           (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
       )
         return { kind: 'refused', reason: 'unknown_agent' };
+      // A message sets the CLI to work, and it works only on what the user has confirmed or written himself.
+      if (target.type === CLI_AGENT_TASK_TYPE)
+        return {
+          kind: 'refused',
+          reason: 'not_allowed',
+          text: CLI_MESSAGE_TEXT,
+        };
       if (ownTrainer && target.finishedAt !== null) {
         if (prepared === undefined)
           throw new Error(

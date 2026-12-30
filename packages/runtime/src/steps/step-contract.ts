@@ -46,7 +46,8 @@ export interface StepContext {
    */
   readonly resumedAfterLoss: boolean;
   /**
-   * Messages pending at the start of the step, by `seq`; the step's commit marks them delivered.
+   * Messages pending at the start of the step, by `seq`, without those it {@link leaveInQueue | left}; the step's commit
+   * marks them delivered.
    * The answer to a question is its `child_finished` here.
    */
   readonly messages: readonly StepMessage[];
@@ -72,15 +73,14 @@ export interface StepContext {
    */
   guard<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
   /**
-   * As {@link guard}, and the same transaction marks the step's {@link messages} delivered, but those
-   * {@link leaveInQueue} left, so a step
+   * As {@link guard}, and the same transaction marks the step's {@link messages} delivered, so a step
    * repeated after a restart does not get them again (runtime-fixes design-steps.md). `fenced` means nothing was written and the messages stay pending; the step's commit
    * marks them again, which changes nothing.
    */
   guardWithDelivery<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
   /**
-   * These of the step's messages stay in the queue for the next step: from now on neither a guard, nor the step's
-   * commit, nor its failure marks them delivered. A step that leaves any and waits is queued again.
+   * These of the step's messages stay in the queue for the next step: from now on they are not among
+   * {@link messages}, and neither a guard, nor the step's commit, nor its failure marks them delivered. A step that leaves any and waits is queued again.
    */
   leaveInQueue(messages: readonly StepMessage[]): void;
 }

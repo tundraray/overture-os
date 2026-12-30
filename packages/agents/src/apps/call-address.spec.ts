@@ -25,8 +25,11 @@ const card = (installationId: string | null): LocalCaller => ({
   callInstallationId: OFFICE,
 });
 
+/** A CLI that works at the office, whatever client the user goes on with the root conversation from. */
+const cli: LocalCaller = { kind: 'cli', installationId: OFFICE };
+
 // Red when the web or another computer of the user reaches the files and programs of the one the work goes on.
-describe('a local call goes only to the computer its last message came from', () => {
+describe('a local call goes only to the computer its work goes on', () => {
   it.each<[string, LocalCaller, string]>([
     [
       'agent, the last message from the desktop app',
@@ -71,6 +74,7 @@ describe('a local call goes only to the computer its last message came from', ()
     ['card on the computer of the call', card(OFFICE), OFFICE],
     ['card on another computer', card(HOME), 'other_desktop'],
     ['card in the web', card(WEB), 'other_desktop'],
+    ['CLI, the root conversation continued from the web', cli, OFFICE],
   ])('%s', (_, caller, expected) => {
     const address = callAddress(caller);
     expect(

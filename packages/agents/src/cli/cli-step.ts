@@ -15,15 +15,24 @@ import {
 
 import { agentOwner } from '../agent/agent-state';
 import type { TurnWork } from '../agent/base-agent';
-import { entriesOf, interruptedCount } from '../agent/step/deliver';
+import {
+  entriesOf,
+  interruptedCount,
+  isPress,
+  takesPress,
+} from '../agent/step/deliver';
+import { withPrelude, writeInterruptedPresses } from '../agent/step/prelude';
+import { openPresses } from '../agent/step/press-step';
 import {
   failedEvent,
   FAILURE_REASONS,
   stepLogFields,
 } from '../agent/step/step-common';
 import { STEP_RESERVE_MS } from '../apps/local-action-runs';
+import { foldCalls } from '../session/call-state';
 import { attachedFiles, type HistoryEntry } from '../session/history-entries';
 import { cutText, readToolResultSettings } from '../tools/results/large-result';
+import { ActionCalls } from './action-calls';
 import { AttachedTurn, type RunningCli, type TurnRole } from './attached-turn';
 import type { CliAgent } from './cli-agent';
 import { openCliCalls } from './cli-entries';
@@ -34,8 +43,11 @@ import { keepStopped } from './stopped-messages';
 /** The step kind in the step log. */
 const STEP_KIND = 'cli_turn';
 
-/** How long the computer may take to stop a turn; then the server closes it alone. */
-const STOP_MS = 30_000;
+/**
+ * How long the computer may take to stop a turn; then the server closes it alone. Outlasts what the desktop app gives a
+ * program: up to 5 seconds to take the interrupt and 45 more to end its processes.
+ */
+const STOP_MS = 60_000;
 
 /** The first entry of a conversation: its first message. */
 const FIRST_SEQ = 1;
@@ -55,7 +67,8 @@ const isMessage = (entry: HistoryEntry): entry is MessageEntry =>
   entry.kind === 'user_message' ||
   entry.kind === 'agent_message';
 
-const isQueuedMessage = ({ kind }: StepMessage): boolean =>
+/** Whether the message goes into the CLI's turn. */
+export const isQueuedMessage = ({ kind }: StepMessage): boolean =>
   MESSAGE_KINDS.has(kind);
 
 /** The turn's mark points past every message: the turn compacts the context and carries none. */
@@ -95,7 +108,8 @@ const LEFT: TurnEnd = { kind: 'left' };
  * one, and stays attached to it: the id of a turn is in the database before the computer is told to start it, one
  * command starts it, and every later step only attaches by that id. The step leaves a turn that goes on when its time
  * ends, it is aborted or a message comes, and the next step attaches with the message; it gives its slot back while it
- * waits. While a card of the turn waits for the user, or the turn compacts the context, messages stay in the queue.
+ * waits. While a card of the turn waits for the user, or the turn compacts the context, messages stay in the queue; a
+ * press of a button stays there until no turn runs, then the agent's next step runs it.
  */
 export async function runCliStep(
   agent: CliAgent,
@@ -110,13 +124,20 @@ export async function runCliStep(
       ? plan.compact
       : isCompaction(state.entries, marked) ||
         (await openCards(agent, ctx)).size > 0;
-  const held = holds ? ctx.messages.filter(isQueuedMessage) : [];
-  ctx.leaveInQueue(held);
-  const waits =
-    plan.compact ||
-    ctx.messages.some(isQueuedMessage) ||
-    (state.entries.length === 1 && state.lastSeq === FIRST_SEQ);
-  const starts = marked === null && waits;
+  const starts =
+    marked === null &&
+    (plan.compact ||
+      ctx.messages.some(isQueuedMessage) ||
+      (state.entries.length === 1 && state.lastSeq === FIRST_SEQ));
+  if (holds) ctx.leaveInQueue(ctx.messages.filter(isQueuedMessage));
+  if (starts || marked !== null) ctx.leaveInQueue(ctx.messages.filter(isPress));
+  else if (takesPress(ctx.messages))
+    return withPrelude(
+      agent,
+      ctx,
+      openPresses(agent, ctx, state.session.turns, startedAt),
+      prelude,
+    );
 
   const prepared = await ctx.guardWithDelivery(async () => {
     if (prelude !== undefined)
@@ -128,7 +149,7 @@ export async function runCliStep(
         ownerId: ctx.ownerId,
         type: ctx.type,
         input: ctx.input,
-        messages: ctx.messages.filter((message) => !held.includes(message)),
+        messages: ctx.messages,
       }),
     );
     const mark = starts
@@ -176,8 +197,9 @@ export async function runCliStep(
 /**
  * The step that took an `interrupt`: the cards go, the CLI stops, and the turn is closed with the mark once its last
  * events are here — or without them when the computer is away or silent for `STOP_MS`. The `interrupt` counts as
- * delivered only in the transaction that closes the turn, so a step repeated after a restart stops it again. What had
- * waited in the queue before the `interrupt` is kept aside; what came after it starts the next turn.
+ * delivered only in the transaction that closes the turn, so the step after a restart, or after a step with less than
+ * `STOP_MS` left, stops it again. What had waited in the queue before the `interrupt` is kept aside; what came after it
+ * starts the next turn.
  */
 async function stopStep(
   agent: CliAgent,
@@ -200,7 +222,11 @@ async function stopStep(
     );
   const { turn } = cliOf(state.session);
   if (turn !== null) {
-    if (await stopTurn(agent, ctx, turn, keep))
+    const keepAll = async (): Promise<void> => {
+      await writeInterruptedPresses(agent, stopped);
+      await keep();
+    };
+    if (await stopTurn(agent, ctx, turn, keepAll))
       return restAfterTurn(agent, ctx, startedAt);
     ctx.leaveInQueue(ctx.messages);
     return { outcome: 'continue' };
@@ -228,6 +254,10 @@ async function stopTurn(
     keep,
   );
   if (cards.waiting) await ctx.guard(() => cards.withdraw());
+  const waitMs = Math.max(
+    0,
+    Math.min(STOP_MS, ctx.deadline - STEP_RESERVE_MS - Date.now()),
+  );
   const ending = agent.turns.attach({
     address,
     turn: {
@@ -236,10 +266,7 @@ async function stopTurn(
       messages: [],
       stop: true,
     },
-    waitMs: Math.max(
-      0,
-      Math.min(STOP_MS, ctx.deadline - STEP_RESERVE_MS - Date.now()),
-    ),
+    waitMs,
     signal: AbortSignal.any([ctx.signal, attached.released.signal]),
     accept: (batch) => attached.accept(batch),
     reject: () => attached.reject(),
@@ -249,6 +276,8 @@ async function stopTurn(
   await attached.settled();
   if (attached.closed) return true;
   if (ctx.signal.aborted) return false;
+  // The computer had less time than it may need: the next step asks it again.
+  if (end.status === 'detached' && waitMs < STOP_MS) return false;
   const gone = end.status === 'turn_unknown' || end.status === 'ended';
   return attached.interrupt(gone ? null : 'computer_offline');
 }
@@ -316,19 +345,30 @@ async function takeTurn(
     session.description,
     await openCards(agent, ctx),
   );
+  const actions = new ActionCalls(
+    agent,
+    ctx,
+    cli,
+    session.description,
+    foldCalls(entries),
+    () => void attached.heard(),
+  );
+  const attached = new AttachedTurn(
+    agent,
+    ctx,
+    cli,
+    openCliCalls(entries),
+    cards,
+    actions,
+    role,
+  );
   return {
     cli,
     messages: messages.map(toTurnMessage),
     compacts: role.compacts,
     cards,
-    attached: new AttachedTurn(
-      agent,
-      ctx,
-      cli,
-      openCliCalls(entries),
-      cards,
-      role,
-    ),
+    actions,
+    attached,
     address: {
       ownerId: agentOwner(ctx),
       installationId: cli.installationId,
@@ -357,6 +397,8 @@ async function followTurn(
     return await attachUntilClosed(agent, ctx, turn, starts);
   } finally {
     unsubscribe();
+    // An action started only with time for its end, which is written before the next step looks for it.
+    await turn.actions.finished();
   }
 }
 
@@ -365,6 +407,7 @@ async function attachUntilClosed(
   ctx: StepContext,
   {
     attached,
+    actions,
     address,
     command,
     cli,
@@ -375,6 +418,7 @@ async function attachUntilClosed(
 ): Promise<TurnEnd> {
   const undelivered = new Set<string>();
   const until = ctx.deadline - STEP_RESERVE_MS;
+  const offered = starts && !compacts ? await actions.offered() : [];
   let starting = starts;
   for (;;) {
     const waitMs = until - Date.now();
@@ -390,7 +434,7 @@ async function attachUntilClosed(
                 model: cli.model,
                 effort: cli.effort,
                 compact: compacts,
-                actions: [],
+                actions: offered,
               },
             }
           : {}),

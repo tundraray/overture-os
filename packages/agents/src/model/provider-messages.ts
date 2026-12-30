@@ -220,8 +220,8 @@ const TIMED_OUT =
   "The action ran out of time and was stopped on the user's computer. Part of its changes may have been made: " +
   'check the project folder before repeating it. What it gave by then:';
 
-/** How a call ended as the model reads it: its text, after its outcome when it is not a success. */
-function endingText(
+/** How a call ended as whoever made it reads it: its text, after its outcome when it is not a success. */
+export function endingText(
   result: HistoryContent<'tool_result'>,
   previewChars: number | undefined,
 ): string {

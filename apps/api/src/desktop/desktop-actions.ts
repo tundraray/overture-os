@@ -64,6 +64,7 @@ export class DesktopActions implements LocalActions {
   async available({
     address,
     projectId,
+    placeId,
     actions,
   }: Parameters<LocalActions['available']>[0]): Promise<
     ReadonlyMap<string, LocalAvailability>
@@ -74,7 +75,7 @@ export class DesktopActions implements LocalActions {
         commandId: randomUUID(),
         kind: 'availability',
         timeoutMs: AVAILABILITY_MS,
-        body: { actions: [...actions], projectId },
+        body: { actions: [...actions], projectId, placeId },
       },
       { waitMs: AVAILABILITY_MS },
     );
@@ -96,10 +97,10 @@ export class DesktopActions implements LocalActions {
     callId,
     action,
     args,
-    projectId,
     threadId,
     timeoutMs,
     signal,
+    ...folder
   }: LocalActionRun): Promise<LocalActionAnswer> {
     const end = await this.exchange(
       address,
@@ -107,7 +108,7 @@ export class DesktopActions implements LocalActions {
         commandId: randomUUID(),
         kind: 'action',
         timeoutMs,
-        body: { callId, action, args, projectId, threadId },
+        body: { callId, action, args, threadId, ...folder },
       },
       { waitMs: timeoutMs + ANSWER_MARGIN_MS, signal },
     );
@@ -129,6 +130,7 @@ export class DesktopActions implements LocalActions {
       commandId,
       kind,
       projectId: body.projectId,
+      placeId: body.placeId,
       ...(command.kind === 'action' && {
         callId: command.body.callId,
         action: command.body.action,

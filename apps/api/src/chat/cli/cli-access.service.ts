@@ -87,6 +87,13 @@ export class CliAccessService {
       throw httpError('ACTION_UNAVAILABLE', 'desktop_offline');
   }
 
+  /** Refuses to repeat the assignment of a CLI whose plugin is off or whose computer is not connected. */
+  async checkRestart(conversationId: string): Promise<void> {
+    const row = await this.conversations.find(conversationId);
+    if (row === undefined || row.cli === null) return;
+    await this.check(conversationId, row.cli.installationId);
+  }
+
   /** The computer the conversation's CLI works on is connected. */
   isConnected({ ownerId, cli }: Pick<CliRow, 'ownerId' | 'cli'>): boolean {
     return (

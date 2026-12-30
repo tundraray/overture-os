@@ -23,6 +23,7 @@ import type {
   LocalActionAnswer,
   LocalActionRun,
   LocalActions,
+  LocalFolder,
 } from './local-actions';
 import { localFailureText } from './local-failure-text';
 
@@ -50,6 +51,8 @@ interface LocalRequest {
 export interface LocalLaunch extends LocalRequest, LocalPlace {
   readonly rootId: string;
   readonly step?: Pick<StepContext, 'deadline' | 'yieldSlot'>;
+  /** The folder of the conversation whose CLI calls; absent — the folder of the project. */
+  readonly placeId?: string;
 }
 
 /** A read of a plugin's screen; `threadId` `null` — the screen of a new chat of the project. */
@@ -71,6 +74,15 @@ function endOf(
   if (answer.outcome === 'connection_lost' && !changes)
     return unavailable('desktop_offline');
   return answer;
+}
+
+/** The folder of the conversation whose CLI calls, else of the project; `null` — there is neither. */
+function folderOf(
+  projectId: string | null,
+  placeId: string | undefined,
+): LocalFolder | null {
+  if (placeId !== undefined) return { projectId, placeId };
+  return projectId === null ? null : { projectId };
 }
 
 const failed = (
@@ -109,9 +121,12 @@ export class LocalActionRuns {
     ownerId,
     address,
     projectId,
+    placeId,
     actions,
   }: Pick<ComputerFacts, 'address' | 'projectId'> & {
     readonly ownerId: string;
+    /** The folder of the conversation whose CLI asks; absent — the folder of the project. */
+    readonly placeId?: string;
     /** The names of the actions. */
     readonly actions: readonly string[];
   }): Promise<ComputerFacts> {
@@ -121,6 +136,7 @@ export class LocalActionRuns {
         : await this.local.available({
             address: { ownerId, installationId: address.installationId },
             projectId: projectId ?? null,
+            ...(placeId === undefined ? {} : { placeId }),
             actions,
           });
     return { address, projectId, answers };
@@ -130,11 +146,13 @@ export class LocalActionRuns {
   async launch({
     rootId,
     step,
+    placeId,
     ...request
   }: LocalLaunch): Promise<ToolRunResult> {
     const { action, callId } = request;
     const projectId = await this.projectOf(rootId);
-    if (projectId === null) return refusedRun(unavailable('folder_not_chosen'));
+    const folder = folderOf(projectId, placeId);
+    if (folder === null) return refusedRun(unavailable('folder_not_chosen'));
     const ownMs = action.timeoutSeconds * 1000;
     const timeoutMs =
       step === undefined
@@ -147,7 +165,7 @@ export class LocalActionRuns {
     step?.yieldSlot();
     const end = await this.run({
       ...request,
-      projectId,
+      ...folder,
       threadId: rootId,
       timeoutMs,
     });
@@ -207,17 +225,20 @@ export class LocalActionRuns {
     installationId,
     callId,
     args,
-    projectId,
     threadId,
     timeoutMs,
     signal,
-  }: LocalRead & Pick<LocalActionRun, 'timeoutMs'>) {
+    ...folder
+  }: LocalRequest &
+    LocalPlace &
+    LocalFolder &
+    Pick<LocalActionRun, 'threadId' | 'timeoutMs'>) {
     const answer = await this.local.run({
       address: { ownerId, installationId },
       callId,
       action: action.name,
       args,
-      projectId,
+      ...folder,
       threadId,
       timeoutMs,
       signal,

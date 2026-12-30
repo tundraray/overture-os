@@ -46,6 +46,12 @@ export type AttachableSkill = {
   versionId: string;
 };
 
+/** What the user may call the agent of a shipped CLI plugin: its own name, or `plugin:name` as his list shows it. */
+export interface CliAgentNames {
+  readonly plain: string;
+  readonly listed: string;
+}
+
 /** Answer of `resolve`: the header and the content of its active version. */
 export type ResolvedRecord = Omit<RecordHeader, 'kind'> & RecordBody;
 /** A resolved record that starts: an agent or a deep agent, never a skill. */
@@ -78,6 +84,8 @@ export interface RecordLibrary {
   ): Promise<AttachableSkill[]>;
   /** Headers of every agent the viewer sees, by name, agents of one name earliest created first. */
   listVisible(viewerId: string): Promise<RecordHeader[]>;
+  /** The names of the shipped agents that work in a CLI on the user's computer, whether or not anyone turned them on. */
+  cliAgentNames(): Promise<CliAgentNames[]>;
   /**
    * A version by its id, read without a visibility check: the start checked it, and a version never
    * changes. A conversation's version always exists (its foreign key keeps it).

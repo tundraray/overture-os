@@ -260,8 +260,8 @@ function interruptedEnding(call: CutOffCall): CallEnding {
       };
 }
 
-/** Closing on the agent's failure: nobody stopped the call, so a sent one is lost. */
-function failedEnding(call: CutOffCall): CallEnding {
+/** Closing on a failure or a loss: nobody stopped the call, so a sent one is lost; one never sent did not run. */
+export function failedEnding(call: CutOffCall): CallEnding {
   return call.sentAt === null
     ? { outcome: ToolOutcomeSchema.enum.interrupted }
     : lostEnding(call, 'stopped');
@@ -331,7 +331,7 @@ export class CallRecords {
    */
   async close(
     agent: CallingAgent,
-    call: AnswerCall,
+    call: AnswerCall & Pick<CallState, 'origin'>,
     ending: CallEnding,
     decision?: CallDecision,
   ): Promise<ClosedResult | undefined> {
@@ -369,7 +369,11 @@ export class CallRecords {
           outcome: ending.outcome,
           reason: ending.refusalReason,
           callId: call.callId,
-          place: { threadId: agent.rootId, agentId: taskId },
+          place: {
+            threadId: agent.rootId,
+            agentId: taskId,
+            source: call.origin.kind,
+          },
           args: maskValue(closing.args, this.mask),
           basis: basisOf(
             written?.content ?? decision,

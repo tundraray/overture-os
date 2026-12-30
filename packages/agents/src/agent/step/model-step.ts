@@ -1,4 +1,8 @@
-import { CHILD_FINISHED_KIND, isCodeRunCall } from '@overture-os/contracts';
+import {
+  CHILD_FINISHED_KIND,
+  isCodeRunCall,
+  START_AGENT_TOOL,
+} from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import {
   isFinished,
@@ -7,6 +11,7 @@ import {
 } from '@overture-os/runtime';
 
 import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
+import type { CallAddress } from '../../apps/call-address';
 import { modelErrorMessage } from '../../model/model-client';
 import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
@@ -15,6 +20,7 @@ import type { Session } from '../../session/sessions';
 import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { stepEntries, type StepRequest } from './step-request';
+import { addressOf } from './turn-tools';
 import {
   FAILURE_REASONS,
   failResult,
@@ -323,11 +329,17 @@ export async function runModelStep(
   const localNames = new Set(
     request.tools.tools.filter(isLocalAction).map((tool) => tool.name),
   );
-  const { address } = request.tools.computer;
-  const computer =
+  const onComputer = (address: CallAddress) =>
     address.kind === 'computer'
       ? { installationId: address.installationId }
       : {};
+  const computer = onComputer(request.tools.computer.address);
+  // The agent such a call starts may work on the user's computer, whether or not the step has actions that run there.
+  const startComputer = result.toolCalls.some(
+    (call) => call.toolName === START_AGENT_TOOL,
+  )
+    ? onComputer(await addressOf(agent, ctx, delivered))
+    : {};
   const answerEntry: NewHistoryEntry = {
     kind: 'model_answer',
     content: {
@@ -340,6 +352,7 @@ export async function runModelStep(
         ...callTargetOf(request.tools.tools, call.toolName),
         args: call.args,
         ...(localNames.has(call.toolName) ? computer : {}),
+        ...(call.toolName === START_AGENT_TOOL ? startComputer : {}),
       })),
       // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
       ...(result.reasoning.length === 0

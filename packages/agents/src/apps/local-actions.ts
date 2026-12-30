@@ -18,20 +18,27 @@ export interface DesktopAddress {
   readonly installationId: string;
 }
 
-/** One action of a shipped plugin to run on the user's computer, in the folder of the project. */
-export interface LocalActionRun {
+/**
+ * The folder a local action works in: the project's, or `placeId` — the one of the conversation whose CLI calls it,
+ * which may be outside projects.
+ */
+export type LocalFolder =
+  | { readonly projectId: string; readonly placeId?: undefined }
+  | { readonly projectId: string | null; readonly placeId: string };
+
+/** One action of a shipped plugin to run on the user's computer. */
+export type LocalActionRun = LocalFolder & {
   readonly address: DesktopAddress;
   readonly callId: string;
   readonly action: string;
   readonly args: Record<string, unknown>;
-  readonly projectId: string;
   /** The conversation of the call; `null` — the screen of a new chat. */
   readonly threadId: string | null;
   /** How long the action may work on the computer. */
   readonly timeoutMs: number;
   /** The call is closed: the computer is told to stop. */
   readonly signal: AbortSignal;
-}
+};
 
 /**
  * How a run ended. `refused` — the action did not start, `desktop_offline` when there was nobody to send it to.
@@ -51,11 +58,13 @@ export type LocalActionAnswer =
 export interface LocalActions {
   /**
    * Which of the actions run on the computer now, an answer for each by its name; without a connection every one is
-   * `desktop_offline`. Never rejects. `projectId` `null` — the answer says nothing of a folder.
+   * `desktop_offline`. Never rejects. `projectId` `null` without `placeId` — the answer says nothing of a folder.
    */
   available(request: {
     readonly address: DesktopAddress;
     readonly projectId: string | null;
+    /** The folder of the conversation whose CLI asks, instead of the project's. */
+    readonly placeId?: string;
     readonly actions: readonly string[];
   }): Promise<ReadonlyMap<string, LocalAvailability>>;
   /**

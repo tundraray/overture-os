@@ -325,6 +325,42 @@ describe('the check of an action the agent calls', () => {
     );
   });
 
+  // Red if a changing action a CLI calls runs without a decision, or meets a rule written for the model.
+  it.each<[string, Omit<Call, 'source'>, object]>([
+    [
+      'a changing action asks the user',
+      { action: CHANGE, args: NOTE },
+      { kind: 'ask' },
+    ],
+    [
+      'a changing action the conversation allows runs by its permission',
+      { action: CHANGE, args: NOTE, consent: { conversationPairs: [PAIR] } },
+      { kind: 'run', grant: { kind: 'conversation' } },
+    ],
+    [
+      "a reading schedule's run refuses a changing action",
+      { action: CHANGE, args: NOTE, consent: { scheduleId: 'schedule-1' } },
+      refused('unattended'),
+    ],
+    [
+      'an approved action whose plugin was turned off under the card is refused',
+      { action: CHANGE, args: NOTE, pluginOn: false, consent: 'approved' },
+      refused('plugin_off'),
+    ],
+    [
+      'a local action outside projects runs by the answer about its own folder',
+      {
+        action: LOCAL,
+        computer: { ...onComputer({ available: true }), projectId: undefined },
+      },
+      { kind: 'run' },
+    ],
+  ])('called by a CLI: %s', (_, call, expected) => {
+    expect(verdictOf({ ...call, source: { kind: 'cli' } })).toMatchObject(
+      expected,
+    );
+  });
+
   // Red if a command the user has not allowed runs without a card.
   it.each<[string, string, PluginAction, 'run' | 'ask']>([
     ['the allowed command runs', 'pnpm test', COMMAND, 'run'],

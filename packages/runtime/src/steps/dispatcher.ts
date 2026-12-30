@@ -492,7 +492,7 @@ export class Dispatcher {
           failure: { reason, message: failureMessage(error) },
           fields: { recoveries: 0 },
           fence: true,
-          delivers: step.taken,
+          delivers: step.messages,
           cause: reason === FAILURE.step_timeout ? 'step_timeout' : 'step',
         });
       },
