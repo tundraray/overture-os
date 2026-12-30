@@ -37,6 +37,10 @@ https://overture-os.corp/auth/oidc/7/callback  [⧉]  5 значение для 
 | Форма диалога | Создать роль, добавить право, завести учётную запись | Действия в подвале диалога; «Отмена» и Esc закрывают диалог без изменений |
 | Сохранение на месте | Переключатель «Включено», «Право администратора»; выбор из радиогруппы, например язык интерфейса; одно поле с кнопкой «Сохранить» рядом; [строка папки](#строка-папки) | Переключатель и радиогруппа сохраняют сразу при выборе; поле — своей кнопкой; строка папки — сразу после выбора в системном окне |
 
+### Свёрнутые поля
+
+Поля, которые нужны редко, форма может убрать под строку раскрытия: слово UI `--muted-foreground` и шеврон 14 px, `ghost` 32 px, под остальными полями. Нажатие, Enter или Space раскрывают поля под строкой за 200 ms, под reduced motion — сразу; значения при сворачивании не теряются. Если среди свёрнутых полей есть ошибка, они раскрываются сами. Строка — `button` с `aria-expanded`; фокус остаётся на ней.
+
 ### Строка папки
 
 Папка проекта на этом компьютере, только в Desktop.
@@ -100,10 +104,9 @@ D:\Работа\Отчётность                     [Изменить]   2 
 - [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — настройки самообучения в панели (AS-01); переключатели прав обучать у роли (RT-01); поля формы скрипта агента (SC-02).
 - [docs/features/model-providers/uxrd.md](../../features/model-providers/uxrd.md) — модели по умолчанию (MP-01), диалоги провайдера и модели (MP-04, MP-06).
 - [docs/features/i18n/uxrd.md](../../features/i18n/uxrd.md) — выбор языка интерфейса в «Мой доступ» (LN-01).
-- [docs/features/schedules-search-memory/uxrd.md](../../features/schedules-search-memory/uxrd.md) — диалог расписания (SH-02); предупреждение о конфликте в истории записи (MH-02).
-- [docs/features/chat-scheduling/uxrd.md](../../features/chat-scheduling/uxrd.md) — окно расписания с доступом и часовым поясом (SP-04).
+- [docs/features/schedules-search-memory/uxrd.md](../../features/schedules-search-memory/uxrd.md) — предупреждение о конфликте в истории записи (MH-02).
 - [docs/features/live-feed/uxrd.md](../../features/live-feed/uxrd.md) — радиогруппа уровня уведомлений в «Мой доступ» (LF-04).
-- [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — диалог «Поручить агенту» (TT-09).
+- [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — окно новой задачи и правки задачи (TT-09).
 - [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — предел работающих агентов (TC-07), отметка «Умеет рассуждать» в диалоге модели (TC-06).
 - [docs/features/context-window/uxrd.md](../../features/context-window/uxrd.md) — поле «Окно контекста, токенов» в диалоге модели (CW-01).
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — окно сообщения в несколько бесед (HO-17).
@@ -113,6 +116,7 @@ D:\Работа\Отчётность                     [Изменить]   2 
 
 ## Update History
 
+- 2026-12-31 — свёрнутые поля.
 - 2026-12-30 — строка папки: «Не выбрана при отправке», «Недоступна», «Закреплена» и вид под полем сообщения.
 - 2026-12-29 — строка папки.
 - 2026-12-25 — предупреждение у радиогруппы: стоит под вариантами и служит её описанием.
