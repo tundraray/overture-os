@@ -19,5 +19,5 @@ The code executor behind the `run_code` tool and agent scripts: a separate Node 
 
 ## More
 
-- [docs/code-system/packages/base.md](../../docs/code-system/packages/base.md)
+- [Code system](../../docs/code-system/README.md)
 - [ADR-0011](../../docs/adr/ADR-0011-code-runner-quickjs-process.md)

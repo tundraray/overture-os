@@ -39,7 +39,7 @@ Applies to requirements, PRDs, designs, plans and code.
 - Start from `docs/code-system/README.md` and its patterns. Outside the catalogue, solve a problem the way the codebase and the ecosystem already do.
 - Before proposing a new table, entity kind, service, mechanism, flag or contract field, find what already does the job and extend it with the smallest change. Cover the common case and name the uncovered one instead of adding machinery for every case.
 - One concept, one mechanism: no parallel variants of an entity and no second way to do the same job (access, versioning, deletion, lookup, launch, error mapping, notification, settings source). Other code relates to or extends the one that exists.
-- Each new thing that remains carries one line in its document: which existing thing was tried and why it does not fit. No line, no new thing. A new pattern goes into `docs/code-system/patterns/` in the same change.
+- Each new thing that remains carries one line in its document: which existing thing was tried and why it does not fit. No line, no new thing. An approach becomes a pattern in `docs/code-system/patterns/` when a second feature takes it, not before.
 - A question to the owner whose options all assume a new entity is a defect: do the reuse pass first and ask only about what is left.
 
 ## Backend structure
@@ -79,7 +79,7 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - The body holds only what is built and how it works: no decision history, rejected options or repeats.
 - A document describes only the current state: on a change, rewrite every mention to the new state and delete the old text. No deprecated descriptions, "was/now" pairs, "previously", "replaced by", "renamed from" or stale names; the change itself is recorded only in Update History.
 - For a non-trivial screen or configuration model, look at how comparable products solve it and state how many items each dimension must hold, before the first proposal.
-- `docs/code-system/` records patterns and approaches, not the file tree: no file inventories or per-folder file lists. A path appears only as the one example a pattern needs.
+- `docs/code-system/` is a short set of rules and patterns on how to write code, readable in ten minutes. A feature does not edit it: it changes only when the way of writing code changes. No feature names, lists of users, file inventories or document codes; one path as the example a pattern needs.
 - Files under `docs/` are edited only by the agent type that owns the document; other agents hand it the exact change.
 
 ## Logging

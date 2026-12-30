@@ -19,5 +19,4 @@ The logger wrapper and the secret masker. Every package and both applications de
 
 ## More
 
-- [docs/code-system/packages/base.md](../../docs/code-system/packages/base.md)
-- [logging.md](../../docs/code-system/patterns/logging.md)
+- [Code system](../../docs/code-system/README.md)

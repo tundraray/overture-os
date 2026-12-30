@@ -28,6 +28,5 @@ The one database of the backend: pool, Drizzle client, the `app` schema, migrati
 
 ## More
 
-- [docs/code-system/packages/db.md](../../docs/code-system/packages/db.md)
-- [repository-over-transaction.md](../../docs/code-system/patterns/repository-over-transaction.md), [composition-root.md](../../docs/code-system/patterns/composition-root.md)
+- [Code system](../../docs/code-system/README.md): [repository-over-transaction.md](../../docs/code-system/patterns/repository-over-transaction.md)
 - [ADR-0022](../../docs/adr/ADR-0022-one-database-and-nestjs-modules.md)

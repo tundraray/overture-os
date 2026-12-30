@@ -27,5 +27,4 @@ The durable task engine: tasks that run in steps and survive a server restart, t
 
 ## More
 
-- [docs/code-system/packages/runtime.md](../../docs/code-system/packages/runtime.md)
-- [step-handler.md](../../docs/code-system/patterns/step-handler.md), [pure-decision.md](../../docs/code-system/patterns/pure-decision.md)
+- [Code system](../../docs/code-system/README.md): [step-handler.md](../../docs/code-system/patterns/step-handler.md), [due-row-pass.md](../../docs/code-system/patterns/due-row-pass.md)

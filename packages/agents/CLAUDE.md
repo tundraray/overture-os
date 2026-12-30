@@ -37,5 +37,4 @@ The agents of the platform: agent classes and their step, the tools library, sta
 
 ## More
 
-- [docs/code-system/packages/agents.md](../../docs/code-system/packages/agents.md)
-- [tool-declaration.md](../../docs/code-system/patterns/tool-declaration.md), [agent-launch.md](../../docs/code-system/patterns/agent-launch.md), [step-handler.md](../../docs/code-system/patterns/step-handler.md), [immutable-versions.md](../../docs/code-system/patterns/immutable-versions.md)
+- [Code system](../../docs/code-system/README.md): [step-handler.md](../../docs/code-system/patterns/step-handler.md), [tool-declaration.md](../../docs/code-system/patterns/tool-declaration.md)
