@@ -60,7 +60,10 @@ export async function seedSuperAdmin(
           passwordHash,
         }));
       if (found !== undefined) {
-        await users.setPasswordAndEnable(found.id, passwordHash);
+        await users.update(found.id, {
+          passwordHash,
+          status: UserStatusSchema.enum.active,
+        });
         await sessions.deleteOfUser(found.id);
       }
       await roles.addMember(await roles.builtinId('super_admin'), user.id);

@@ -22,6 +22,8 @@ import { AuditLog } from '../audit/audit-log';
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { IdentityDirectory } from '../identity/identity-directory';
+import { RolesService } from '../identity/users/roles.service';
+import { UsersService } from '../identity/users/users.service';
 import {
   SettingsService,
   settingsResponse,
@@ -95,6 +97,8 @@ export class AccessAdminService {
   constructor(
     private readonly db: Db,
     private readonly identity: IdentityDirectory,
+    private readonly roles: RolesService,
+    private readonly users: UsersService,
     private readonly grants: AccessGrantsRepository,
     private readonly models: ModelsRepository,
     private readonly settings: SettingsService,
@@ -250,14 +254,7 @@ export class AccessAdminService {
       cleared.embeddingModel === value.embeddingModel
     )
       return;
-    if (!(await this.settings.replaceIf(MODEL_DEFAULTS, value, cleared)))
-      this.logger.warn(
-        'default model not cleared: defaults changed meanwhile',
-        {
-          model,
-          objectType: MODEL_DEFAULTS,
-        },
-      );
+    await this.settings.replaceIf(MODEL_DEFAULTS, value, cleared);
   }
 
   /** The values of the body that name a model, with their catalogue rows read in the write's transaction. */
@@ -411,19 +408,8 @@ export class AccessAdminService {
   }
 
   private async holderOr404(holder: GrantHolderQuery): Promise<void> {
-    if ('roleId' in holder) {
-      const { roleIds } = await this.identity.existing({
-        roleIds: [holder.roleId],
-        userIds: [],
-      });
-      if (roleIds.length === 0) throw httpError('ROLE_NOT_FOUND');
-      return;
-    }
-    const { userIds } = await this.identity.existing({
-      roleIds: [],
-      userIds: [holder.userId],
-    });
-    if (userIds.length === 0) throw httpError('USER_NOT_FOUND');
+    if ('roleId' in holder) await this.roles.findOr404(holder.roleId);
+    else await this.users.findOr404(holder.userId);
   }
 }
 

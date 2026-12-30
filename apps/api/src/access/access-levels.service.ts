@@ -21,14 +21,13 @@ import {
   IdentityRolesRepository,
   type GrantHolderQuery,
   type NewAccessGrantRow,
-  type RoleSummaryRow,
   Db,
 } from '@overture-os/db';
 import { mcpAnswer } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
 import { apiError, httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { IdentityDirectory } from '../identity/identity-directory';
+import { RolesService } from '../identity/users/roles.service';
+import { UsersService } from '../identity/users/users.service';
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
 import {
   grantsOfLevel,
@@ -155,7 +154,8 @@ export class AccessLevelsService {
     private readonly db: Db,
     private readonly grants: AccessGrantsRepository,
     private readonly roles: IdentityRolesRepository,
-    private readonly identity: IdentityDirectory,
+    private readonly rolesService: RolesService,
+    private readonly users: UsersService,
     private readonly auditLog: AuditLog,
     @Inject(McpRegistry) private readonly mcp: McpRegistry,
     @Inject(LOGGER) private readonly logger: Logger,
@@ -163,7 +163,7 @@ export class AccessLevelsService {
 
   /** The role's level on every registered server; 404 ROLE_NOT_FOUND. */
   async roleLevels(roleId: string): Promise<RoleLevels> {
-    const role = await this.roleOr404(roleId);
+    const role = await this.rolesService.findOr404(roleId);
     const [servers, rows] = await Promise.all([
       this.registry(),
       this.grants.mcpOf({ roleId: role.id }),
@@ -184,7 +184,7 @@ export class AccessLevelsService {
     body: SaveRoleLevelsBody,
   ): Promise<RoleLevels> {
     const startedAt = Date.now();
-    const role = await this.roleOr404(roleId);
+    const role = await this.rolesService.findOr404(roleId);
     const holder = { roleId: role.id };
     if (role.builtinKind === 'super_admin')
       throw this.builtinRoleRefused(actorId, holder);
@@ -203,7 +203,7 @@ export class AccessLevelsService {
 
   /** The user's personal levels and those of his roles, "All users" included; 404 USER_NOT_FOUND. */
   async userLevels(userId: string): Promise<UserLevels> {
-    await this.userOr404(userId);
+    await this.users.findOr404(userId);
     const [servers, roles] = await Promise.all([
       this.registry(),
       this.roles.ofUser(userId),
@@ -251,7 +251,7 @@ export class AccessLevelsService {
     body: SaveUserLevelsBody,
   ): Promise<UserLevels> {
     const startedAt = Date.now();
-    await this.userOr404(userId);
+    await this.users.findOr404(userId);
     await this.replace(actorId, startedAt, () =>
       this.checkedChanges(
         actorId,
@@ -463,20 +463,6 @@ export class AccessLevelsService {
       summaries.map((summary) => this.mcp.get(summary.name)),
     );
     return views.map(serverToolsOf);
-  }
-
-  private async roleOr404(roleId: string): Promise<RoleSummaryRow> {
-    const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
-    if (role === undefined) throw httpError('ROLE_NOT_FOUND');
-    return role;
-  }
-
-  private async userOr404(userId: string): Promise<void> {
-    const { userIds } = await this.identity.existing({
-      roleIds: [],
-      userIds: [userId],
-    });
-    if (userIds.length === 0) throw httpError('USER_NOT_FOUND');
   }
 }
 

@@ -318,10 +318,8 @@ export class PushService {
     }
     const created = this.sender.generateKeys();
     rememberSecret(created.privateKey);
-    if (await this.settings.replaceIf(WEB_PUSH_KEYS, value, created)) {
-      this.logger.info('vapid keys created', { outcome: 'ok' });
+    if (await this.settings.replaceIf(WEB_PUSH_KEYS, value, created))
       return created;
-    }
     const { value: winner } = await this.settings.read(WEB_PUSH_KEYS);
     rememberSecret(winner.privateKey);
     return winner;

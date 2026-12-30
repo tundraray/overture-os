@@ -77,6 +77,19 @@ function decodeUserCursor(cursor: string): UserListPosition {
   return { name: n, id: i };
 }
 
+/** The columns a user changes himself: preferences only, never a right, the status or the password. */
+export type OwnPreferences = Partial<{
+  language: Language;
+  /** Null — as in the organisation. */
+  theme: ThemeId | null;
+  timeZone: string;
+  /** Null — the default name. */
+  assistantName: string | null;
+  notificationLevel: NotificationLevel;
+  newsSeenId: string;
+  tourDoneAt: Date;
+}>;
+
 /** Users managed by an administrator (FR-33) and the user's own password (AC-33.3). */
 @Injectable()
 export class UsersService {
@@ -206,7 +219,7 @@ export class UsersService {
 
   /**
    * The administrator sets a new password of a local account and ends all its sessions in the same
-   * transaction (DC-16, Invariant 1). 404 USER_NOT_FOUND, 409 NOT_LOCAL_ACCOUNT, 400 `weak_password`.
+   * transaction. 404 USER_NOT_FOUND, 409 NOT_LOCAL_ACCOUNT, 400 `weak_password`.
    */
   async resetPassword(
     actorId: string,
@@ -219,7 +232,7 @@ export class UsersService {
     checkNewPassword(password);
     const passwordHash = await hashPassword(password);
     await this.db.transaction(async () => {
-      await this.users.setPasswordHash(user.id, passwordHash);
+      await this.users.update(user.id, { passwordHash });
       await this.sessions.deleteOfUser(user.id);
       const target = {
         actor: actorId,
@@ -252,7 +265,7 @@ export class UsersService {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
     await this.db.transaction(async () => {
-      await this.users.setPersonalAdmin(user.id, enabled);
+      await this.users.update(user.id, { isAdmin: enabled });
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -309,7 +322,7 @@ export class UsersService {
     const user = await this.findOr404(userId);
     const disabling = status === UserStatusSchema.enum.disabled;
     await this.db.transaction(async () => {
-      await this.users.setStatus(user.id, status);
+      await this.users.update(user.id, { status });
       if (disabling) {
         await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
         // attention-push KD-3: a disabled user has no device subscriptions; enabling does not bring them back.
@@ -338,7 +351,7 @@ export class UsersService {
   }
 
   /**
-   * The user changes his own password (AC-33.3, AC-33.4); his sessions stay (KD-5). 400
+   * The user changes his own password; his sessions stay. 400
    * VALIDATION_FAILED with `not_local_account`, `wrong_current_password` or `weak_password`.
    */
   async changeOwnPassword(
@@ -362,7 +375,7 @@ export class UsersService {
     checkNewPassword(body.newPassword);
     const passwordHash = await hashPassword(body.newPassword);
     await this.db.transaction(async () => {
-      await this.users.setPasswordHash(userId, passwordHash);
+      await this.users.update(userId, { passwordHash });
       await this.auditLog.record({
         kind: 'password_changed',
         actor: userId,
@@ -378,56 +391,23 @@ export class UsersService {
     });
   }
 
-  /** The user saves his own interface language (i18n KD-4); no audit: the language grants nothing. */
-  async setOwnLanguage(userId: string, language: Language): Promise<void> {
-    await this.users.setLanguage(userId, language);
-  }
-
-  /** The user's browser saves his time zone (turn-context KD-1); no audit: it grants nothing. */
-  async setOwnTimeZone(userId: string, timeZone: string): Promise<void> {
-    await this.users.setTimeZone(userId, timeZone);
-  }
-
-  /** The user saves his own theme, null — as in the organisation (theming KD-1); no audit: it grants nothing. */
-  async setOwnTheme(userId: string, theme: ThemeId | null): Promise<void> {
-    await this.users.setTheme(userId, theme);
+  /** The user changes his own preferences; no audit: they grant nothing. */
+  async updateOwn(userId: string, patch: OwnPreferences): Promise<void> {
+    await this.users.update(userId, patch);
   }
 
   /**
    * The user's own personal instruction, saved by the main chat's `set_personal_instructions` after he confirmed
-   * its card (agent-guidance KD-8), in the caller's transaction; the call's `tool_result` is its audit. Only the
-   * length is logged (AC-04.3).
+   * its card, in the caller's transaction; the call's `tool_result` is its audit. Only the
+   * length is logged.
    */
   async setOwnInstructions(userId: string, text: string): Promise<void> {
-    await this.users.setInstructions(userId, text);
+    await this.users.update(userId, { instructions: text });
     this.logger.info('personal instructions saved', {
       userId,
       textChars: text.length,
       outcome: 'ok',
     });
-  }
-
-  /** The user has seen "What's new" up to this entry (news-and-tour KD-1); no audit: it grants nothing. */
-  async setOwnNewsSeen(userId: string, newsSeenId: string): Promise<void> {
-    await this.users.setNewsSeen(userId, newsSeenId);
-  }
-
-  /** The user finished or skipped the first-run tour (news-and-tour KD-1); no audit: it grants nothing. */
-  async setOwnTourDone(userId: string): Promise<void> {
-    await this.users.setTourDone(userId);
-  }
-
-  /** The user names the assistant, an empty name brings the default one back; no audit: it grants nothing. */
-  async setOwnAssistantName(userId: string, name: string): Promise<void> {
-    await this.users.setAssistantName(userId, name === '' ? null : name);
-  }
-
-  /** The user saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
-  async setOwnNotificationLevel(
-    userId: string,
-    level: NotificationLevel,
-  ): Promise<void> {
-    await this.users.setNotificationLevel(userId, level);
   }
 
   /** Logs a refused own change and gives its 400 answer; the password stays as it was (AC-33.4). */
