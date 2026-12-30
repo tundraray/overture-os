@@ -238,8 +238,7 @@ function ChooseFolder({
       {projectsOnComputer !== undefined && (
         <FolderRow
           folder={path}
-          projectId={projectId}
-          computer={projectsOnComputer}
+          choose={() => projectsOnComputer.chooseFolder(projectId)}
           onChosen={() => {
             tab.folder.reload();
             tab.refresh();

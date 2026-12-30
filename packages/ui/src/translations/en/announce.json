@@ -46,6 +46,7 @@
   "commentReopened": "Reopened",
   "commentHanded": "Handed to the agent",
   "commentDeleted": "Deleted",
+  "cliStopping": "Stopping…",
   "cliOffline": "The computer isn't connected. The rest will appear when the connection returns.",
   "cliInterrupted": {
     "user": "Interrupted by you",

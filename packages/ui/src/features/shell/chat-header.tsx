@@ -14,6 +14,7 @@ import { useTranslations } from 'use-intl';
 import type { ThreadForksResponse } from '@overture-os/contracts';
 import {
   WORKSPACE_ID,
+  cliOf,
   isChatRoute,
   isPageRoute,
   parseShellRoute,
@@ -26,6 +27,7 @@ import {
 import { useSidebar, ShellHeader } from '../../sidebar';
 import { Button, buttonVariants } from '../../button';
 import { ConversationFindButton } from '../../conversation-find';
+import { CliName } from '../../cli-name';
 import { cn } from '../../utils';
 import {
   ForksMenu,
@@ -77,6 +79,8 @@ export type HeaderTitle =
 
 export type ChatHeaderViewProps = {
   title: HeaderTitle;
+  /** Who answers in the conversation, before its title: a CLI; an agent on a model is not named. */
+  agent?: ReactNode;
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
   onNewChat: () => void;
@@ -114,6 +118,7 @@ const ACTION_ICON = 'sm:hidden';
 /** HD-01: presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
 export function ChatHeaderView({
   title,
+  agent,
   workspaceOpen,
   onToggleWorkspace,
   onNewChat,
@@ -164,12 +169,16 @@ export function ChatHeaderView({
         </Button>
       </WithTooltip>
       {tabs === undefined ? (
-        (heading ?? <PageTitle title={title} />)
+        <>
+          {agent}
+          {heading ?? <PageTitle title={title} />}
+        </>
       ) : (
         <>
           <div {...windowTabsProps} className="contents">
             {tabs}
           </div>
+          {agent}
           {heading === undefined && (
             <PageTitle title={title} className="sr-only" />
           )}
@@ -338,6 +347,11 @@ export function ChatHeader({
     (state) => state.view?.training ?? null,
     null,
   );
+  const cli = useFeedStoreSelector(
+    useConversationFeed(),
+    (state) => cliOf(state.view)?.executor ?? state.startingCli,
+    null,
+  );
   // "Progress and outcome" in place of the panel button (KD-6): in a training's own conversation, whose view needs its
   // agent, and in a chat whose test run has its first round (UXRD CT-03).
   const run =
@@ -352,6 +366,11 @@ export function ChatHeader({
   return (
     <ChatHeaderView
       title={title}
+      agent={
+        route.kind === 'chat' &&
+        placeView === 'shown' &&
+        cli !== null && <CliName executor={cli} className="px-1 text-ui" />
+      }
       bell={
         <NotificationBell
           variant="header"

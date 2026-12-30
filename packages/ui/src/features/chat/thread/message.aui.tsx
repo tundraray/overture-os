@@ -64,7 +64,7 @@ import {
 } from './tool-call-outcome';
 import { ReplyErrorBlock } from './reply-error';
 import { Reasoning, ReasoningBody, ReasoningRoot } from './reasoning.aui';
-import { CopyTextButton } from './copy-text-button';
+import { CopyTextButton } from '../../../copy-text-button';
 import { answerSeqProps } from './selection-actions';
 import { ComposerPlacementContext } from './composer-placement';
 import { ThreadComponentsContext, feedKindOf } from './thread-context';

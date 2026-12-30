@@ -5,7 +5,9 @@ import { useStore } from 'zustand';
 import { useAuiState } from '@assistant-ui/react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 import {
+  cliNameOf,
   isActionChip,
+  isCliChip,
   isRecordChip,
   isNewChatTarget,
   type Pill,
@@ -21,7 +23,7 @@ import { useAgentMention } from './agent-mention';
 import { ModelPicker } from './model-picker';
 import { PlanToggle, usePlanMode } from './plan-toggle';
 import { ComposerActions } from './composer-actions';
-import { TEST_RUN_ICON } from '../../../composer-records';
+import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
 import { Chip } from '../../../chip';
 import { FieldPill, mentionKey } from '../../../mention-pill';
 import { focusShellTarget } from '../../../focus';
@@ -44,6 +46,14 @@ import { QuotaLine } from './quota-line';
 import { NO_FILES } from './composer-field';
 import { Composer, NO_PILLS } from './composer.aui';
 import { useLogger } from '../../../app-platform';
+import {
+  CliBlocked,
+  CliFolder,
+  CliPicker,
+  CliStart,
+  useCliBlocked,
+} from '../cli/cli-composer';
+import { useCli } from '../cli/use-cli';
 
 const NO_CHIPS: readonly SeedChip[] = [];
 
@@ -105,7 +115,13 @@ export const SeededComposer: FC<{
     composerSeed,
     (state) => state.pills.get(target) ?? NO_PILLS,
   );
-  const material = useOpenMaterial(target);
+  const cliChip = chips.find(isCliChip);
+  const feedCli = useCli().executor;
+  // The CLI the message goes to: the one a new chat starts with, or the conversation's own.
+  const executor = cliChip?.cli ?? feedCli;
+  const blocked = useCliBlocked(cliChip?.cli);
+  const openMaterial = useOpenMaterial(target);
+  const material = executor === null ? openMaterial : null;
   const materialNote = useMaterialNote(material);
   const action = chips.find(isActionChip) ?? null;
   const records = chips.filter(isRecordChip);
@@ -115,7 +131,7 @@ export const SeededComposer: FC<{
     (state) => state.user?.trainingCapUsd ?? null,
   );
   const attach = useAttachFiles(target);
-  const mention = useAgentMention(target);
+  const mention = useAgentMention(target, executor !== null);
   const focusTarget = useComposerFocusTarget();
   const logger = useLogger();
   // The target follows the URL at once, the runtime's field follows it later: on a reload or a switch the field still
@@ -140,7 +156,7 @@ export const SeededComposer: FC<{
       if (isActionChip(chip)) announce('announce.testRunInComposer');
       else
         announce('announce.chipInComposer', {
-          kind: chip.kind,
+          kind: isCliChip(chip) ? 'agent' : chip.kind,
           name: chip.name,
         });
     }
@@ -174,7 +190,11 @@ export const SeededComposer: FC<{
 
   return (
     <Composer
-      sendBlocked={sendBlocked || (!beside && (!ownsField || threadTaken))}
+      sendBlocked={
+        sendBlocked ||
+        blocked !== null ||
+        (!beside && (!ownsField || threadTaken))
+      }
       placeholder={
         action !== null
           ? t(
@@ -185,7 +205,9 @@ export const SeededComposer: FC<{
           : plan
             ? t('composer.plan.placeholder')
             : onlyRecord === undefined
-              ? placeholder
+              ? cliChip === undefined
+                ? placeholder
+                : t('chipPlaceholder', { kind: 'agent', name: cliChip.name })
               : t('chipPlaceholder', {
                   kind: onlyRecord.kind,
                   name: onlyRecord.name,
@@ -196,11 +218,19 @@ export const SeededComposer: FC<{
       savedTarget={beside || ownsField ? target : undefined}
       actions={
         <>
-          <ComposerActions target={target} />
-          {action === null && <PlanToggle target={target} />}
+          <ComposerActions target={target} cli={executor !== null} />
+          {action === null && executor === null && (
+            <PlanToggle target={target} />
+          )}
         </>
       }
-      picker={model.picker}
+      picker={
+        executor === null ? (
+          model.picker
+        ) : (
+          <CliPicker executor={executor} target={target} />
+        )
+      }
       mention={mention}
       chip={
         chips.length === 0 && pills.length === 0 && !isSent(material) ? null : (
@@ -210,6 +240,13 @@ export const SeededComposer: FC<{
                 icon={TEST_RUN_ICON}
                 name={t('composer.testRun.name')}
                 onRemove={() => removeChip(action)}
+              />
+            )}
+            {cliChip !== undefined && (
+              <Chip
+                icon={CLI_ICON}
+                name={cliNameOf(cliChip.cli)}
+                onRemove={() => removeChip(cliChip)}
               />
             )}
             {records.map((record) => (
@@ -241,7 +278,20 @@ export const SeededComposer: FC<{
           ? undefined
           : t('composer.testRun.note', { cap: format.number(capUsd, 'usd') })
       }
-      quotaLine={model.quota}
+      below={
+        executor === null ? (
+          model.quota
+        ) : cliChip === undefined ? (
+          <CliFolder target={target} />
+        ) : (
+          <>
+            {blocked !== null && (
+              <CliBlocked chip={cliChip} unavailable={blocked} />
+            )}
+            <CliStart executor={executor} target={target} />
+          </>
+        )
+      }
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />
@@ -274,9 +324,9 @@ export const TrainerComposer: FC<{
       sendBlocked={sendBlocked}
       placeholder={placeholder}
       chip={null}
-      actions={<ComposerActions target={target} />}
+      actions={<ComposerActions target={target} cli={false} />}
       picker={model.picker}
-      quotaLine={model.quota}
+      below={model.quota}
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />

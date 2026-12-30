@@ -602,5 +602,45 @@
     "meta": "Document · v{version} · {time}",
     "writing": "Writing…",
     "chars": "{count, plural, one {# character} other {# characters}}"
+  },
+  "cli": {
+    "reason": {
+      "missing": "Not installed",
+      "sign_in": "Sign-in required",
+      "version": "Unsupported version",
+      "failed": "Couldn't check",
+      "checking": "Checking…"
+    },
+    "howToFix": "How to fix {cli}",
+    "warning": "The chat, command parameters, their output and file edits will be sent to the company server.",
+    "warningTrust": "This folder's settings, and the programs they start, apply only if you have confirmed trust in it in the {cli} terminal.",
+    "model": {
+      "asSet": "As in {cli} settings",
+      "payer": "{cli} reports these models. Your provider account pays for them.",
+      "next": "A change applies from the next reply."
+    },
+    "closed": "You can write to {cli} on the computer where the work started.",
+    "pluginOff": "The plugin “{plugin}” is off. Turn it on to continue this chat.",
+    "openInLibrary": "Open in Library",
+    "cost": {
+      "unknown": "Cost unknown",
+      "reported": "{amount} as reported by {cli}",
+      "payer": "Your provider account pays for {cli}. It is not part of Overture spending."
+    },
+    "program": {
+      "title": "Program on this computer",
+      "ready": "Ready",
+      "version": "Version {version}",
+      "account": "Signed in as {account}",
+      "checkAgain": "Check again",
+      "inDesktop": "See the status in Desktop",
+      "signIn": "Run in the terminal:",
+      "older": "Version {version} is installed, the plugin needs a later one. Update {cli} the way you installed it.",
+      "newer": "The plugin doesn't support version {version} yet. Install an earlier one.",
+      "failed": "{cli} didn't respond. Run it in the terminal and check again."
+    },
+    "stopping": "Stopping…",
+    "compacting": "{cli} is compacting its context…",
+    "fileNotSaved": "Couldn't save {file} on the computer: {reason}. The message was not sent."
   }
 }

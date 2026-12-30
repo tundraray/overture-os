@@ -46,6 +46,7 @@
   "commentReopened": "Открыт снова",
   "commentHanded": "Отдано агенту",
   "commentDeleted": "Удалено",
+  "cliStopping": "Останавливаем…",
   "cliOffline": "Компьютер не на связи. Остальное появится, когда связь вернётся.",
   "cliInterrupted": {
     "user": "Прервано вами",

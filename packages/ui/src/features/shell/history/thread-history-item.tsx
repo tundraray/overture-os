@@ -13,11 +13,13 @@ import {
 import { useTranslations } from 'use-intl';
 import type { ConversationState } from '@overture-os/contracts';
 import {
+  cliNameOf,
   threadPath,
   type ThreadListEntry,
   type Mark,
   type MarkItems,
 } from '@overture-os/client';
+import { CLI_ICON } from '../../../composer-records';
 import { useLogger } from '../../../app-platform';
 import { focusShellTarget, shellTargetElement } from '../../../focus';
 import { useCopyThreadLink } from '../../../lib/shell/use-copy-thread-link';
@@ -103,6 +105,7 @@ export function ThreadHistoryItem({
   const tProjects = useTranslations('projects');
   const remoteId = entry.remoteId;
   const projectName = useProjectName(entry.projectId);
+  const cliName = entry.executor === null ? null : cliNameOf(entry.executor);
   const { isMobile, setOpenMobile } = useSidebar();
   const copyLink = useCopyThreadLink();
   const exportThread = useExportThread();
@@ -196,7 +199,9 @@ export function ThreadHistoryItem({
       <Tooltip
         open={tooltipOpen}
         onOpenChange={(open) =>
-          setTooltipOpen(open && (projectName !== null || isTruncated()))
+          setTooltipOpen(
+            open && (projectName !== null || cliName !== null || isTruncated()),
+          )
         }
       >
         <ChatHistoryButton
@@ -241,6 +246,11 @@ export function ThreadHistoryItem({
           leading={
             selection.selected ? (
               <CheckIcon aria-hidden className="text-foreground" />
+            ) : cliName !== null ? (
+              <CLI_ICON
+                aria-hidden
+                className="text-muted-foreground size-3.5"
+              />
             ) : undefined
           }
           afterLabel={
@@ -262,6 +272,7 @@ export function ThreadHistoryItem({
           labelRef={labelRef}
           status={
             <>
+              {cliName !== null && <span className="sr-only">{cliName}</span>}
               {projectName !== null && (
                 <span className="sr-only">
                   {tProjects('chatMark', { name: projectName })}
@@ -297,6 +308,7 @@ export function ThreadHistoryItem({
           className="flex-col items-start gap-0"
         >
           <span>{label}</span>
+          {cliName !== null && <span>{cliName}</span>}
           {projectName !== null && (
             <span>{tProjects('ofChat', { name: projectName })}</span>
           )}

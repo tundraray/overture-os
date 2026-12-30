@@ -1,10 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ChevronDownIcon, ExternalLinkIcon, PlusIcon } from 'lucide-react';
+import { ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { CliReplyFailure } from '@overture-os/client';
-import { AnswerLink } from '../../../answer-link';
 import { Button } from '../../../button';
 import {
   CollapsibleContent,
@@ -13,9 +12,9 @@ import {
 } from '../../../collapsible-root';
 import { formatComingTime } from '../../../formats';
 import { useShellActions } from '../../../lib/shell/shell-actions';
-import { LINK_CLASS } from '../../../markdown-classes';
 import { ReplyErrorFrame } from '../../../reply-error';
-import { CLI_COMMANDS } from './cli-commands';
+import { CLI_COMMANDS } from '../../../cli-commands';
+import { GuideLink } from '../../../cli-guide-link';
 import { useCli } from './use-cli';
 
 /** The failures the conversation cannot go on after: only a new one helps. */
@@ -37,7 +36,6 @@ export function CliReplyError({
   detail: string | null;
   resetAt: string | null;
 }) {
-  const t = useTranslations('errors.cliFailure');
   const { executor } = useCli();
   return (
     <ReplyErrorFrame>
@@ -48,9 +46,9 @@ export function CliReplyError({
         <FailureDetails text={detail} />
       )}
       {reason === 'program_missing' && executor !== null && (
-        <GuideLink href={CLI_COMMANDS[executor].guideUrl} />
+        <GuideLink executor={executor} />
       )}
-      {ENDS_CONVERSATION.has(reason) && <NewChatButton label={t('newChat')} />}
+      {ENDS_CONVERSATION.has(reason) && <NewChatButton />}
     </ReplyErrorFrame>
   );
 }
@@ -124,26 +122,13 @@ function FailureDetails({ text }: { text: string }) {
   );
 }
 
-function GuideLink({ href }: { href: string }) {
+export function NewChatButton() {
   const t = useTranslations('errors.cliFailure');
-  const { cli } = useCli();
-  return (
-    <AnswerLink
-      policy={{ kind: 'new-tab', href }}
-      className={`${LINK_CLASS} inline-flex items-center gap-1`}
-    >
-      {t('guide', { cli })}
-      <ExternalLinkIcon aria-hidden className="size-3.5" />
-    </AnswerLink>
-  );
-}
-
-function NewChatButton({ label }: { label: string }) {
   const { newChat } = useShellActions();
   return (
     <Button type="button" variant="outline" size="sm" onClick={newChat}>
       <PlusIcon aria-hidden className="size-3.5" />
-      {label}
+      {t('newChat')}
     </Button>
   );
 }

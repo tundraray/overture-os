@@ -11,6 +11,9 @@ import { formatListTime } from './formats';
 
 export type MarkEvent = 'continued' | 'compacted' | 'compaction_failed';
 
+/** The line of a compaction that is going on. */
+export const COMPACTING_ICON = FoldVerticalIcon;
+
 const MARK_ICON: Record<MarkEvent, LucideIcon> = {
   continued: HistoryIcon,
   compacted: FoldVerticalIcon,
@@ -43,7 +46,8 @@ export function MarkLine({
 }: {
   Icon: LucideIcon;
   text: string;
-  at: string;
+  /** `null` — it is still going on. */
+  at: string | null;
 }) {
   const format = useFormatter();
   return (
@@ -55,12 +59,16 @@ export function MarkLine({
         <StatusGlyph Icon={Icon} spinning={false} />
       </span>
       <span className="min-w-0 truncate">{text}</span>
-      <span aria-hidden className="shrink-0">
-        ·
-      </span>
-      <time dateTime={at} className="shrink-0 tabular-nums">
-        {formatListTime(format, at)}
-      </time>
+      {at !== null && (
+        <>
+          <span aria-hidden className="shrink-0">
+            ·
+          </span>
+          <time dateTime={at} className="shrink-0 tabular-nums">
+            {formatListTime(format, at)}
+          </time>
+        </>
+      )}
     </p>
   );
 }

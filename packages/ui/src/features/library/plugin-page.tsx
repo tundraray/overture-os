@@ -33,6 +33,7 @@ import { RECORD_KIND_ICON } from '../../composer-records';
 import { RecordLabel } from './record-label';
 import { PageHeader } from '../../page-header';
 import { RecipientNoteView, RecordNote } from './definition-view';
+import { CliProgram } from './cli-program';
 import { PluginActionList } from './plugin-action-list';
 import { useRecordAction } from './record-action';
 import { DeleteRecordDialog } from './delete-record-dialog';
@@ -67,6 +68,7 @@ import { useReadErrors } from '../../read-errors';
 import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import {
+  cliExecutorOfRecord,
   describeApiError,
   schedulesApi,
   libraryPath,
@@ -233,6 +235,8 @@ export function PluginPage({
   const shipped = plugin.builtinKey !== null;
   const enabled = row?.enabled === true;
 
+  const executor = cliExecutorOfRecord(plugin);
+
   // UXRD, focus order: once the plugin is on screen, focus lands on its title.
   useEffect(() => {
     focusShellTarget('page-title', logger);
@@ -286,6 +290,7 @@ export function PluginPage({
         <>
           <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
           <PluginDefinition plugin={plugin} enabled={enabled} />
+          {executor !== null && <CliProgram executor={executor} />}
           <PluginActionList pluginId={plugin.id} enabled={enabled} />
         </>
       ) : plugin.canEdit ? (

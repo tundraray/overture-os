@@ -20,11 +20,11 @@ import { flatRows, type ValueRow } from '../../../value-row-format';
 import { RowList, ValueRows } from '../../../value-rows';
 import { QuestionReceipt } from '../cards/question-receipt';
 import { DocumentMarkdown } from '../content/document-markdown';
-import { CopyTextButton } from '../thread/copy-text-button';
+import { CopyTextButton } from '../../../copy-text-button';
 import { ReasoningBody, ReasoningRoot } from '../thread/reasoning.aui';
 import { blockProps, ToolBlock } from '../thread/tool-fallback.aui';
 import { cliCallOf } from './cli-call';
-import { CLI_COMMANDS } from './cli-commands';
+import { CLI_COMMANDS } from '../../../cli-commands';
 import { editDiffsOf, EditDiffs, type EditDiff } from './cli-edit-diffs';
 import { useCli } from './use-cli';
 

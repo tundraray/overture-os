@@ -3,22 +3,24 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
-import type { ProjectsOnComputer } from './app-platform';
 import { Button } from './button';
+import type { FocusTarget } from './focus';
+import { cn } from './utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
-/** The project's folder on this computer and the button that chooses it in the system's window and keeps it at once. */
+/** A folder on this computer and the button that chooses it in the system's window. */
 export function FolderRow({
   folder,
-  projectId,
-  computer,
+  choose: openWindow,
   onChosen,
+  className = 'text-ui text-foreground',
 }: {
   /** `null` — not chosen yet. */
   folder: string | null;
-  projectId: string;
-  computer: ProjectsOnComputer;
+  /** Opens the system's window; `null` — closed without a choice. */
+  choose: () => Promise<string | null>;
   onChosen: (folder: string) => void;
+  className?: string;
 }) {
   const t = useTranslations('projects');
   const [choosing, setChoosing] = useState(false);
@@ -26,7 +28,7 @@ export function FolderRow({
   const choose = async (): Promise<void> => {
     setChoosing(true);
     try {
-      const next = await computer.chooseFolder(projectId);
+      const next = await openWindow();
       if (next !== null) onChosen(next);
     } catch {
       toast.error(t('settingFailed'));
@@ -36,7 +38,7 @@ export function FolderRow({
   };
 
   return (
-    <div className="flex min-h-8 items-center gap-2">
+    <div className={cn('flex min-h-8 min-w-0 items-center gap-2', className)}>
       {folder !== null && <FolderPath path={folder} />}
       <Button
         variant="outline"
@@ -44,6 +46,7 @@ export function FolderRow({
         className="shrink-0 aria-disabled:opacity-50"
         disabled={choosing}
         focusableWhenDisabled
+        data-shell-focus={'folder' satisfies FocusTarget}
         onClick={() => void choose()}
       >
         {t(folder === null ? 'folder.choose' : 'folder.change')}
@@ -57,16 +60,13 @@ const lastPartOf = (path: string): number =>
   Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'));
 
 /** The path on one line, cut in the middle: its last folder tells it from the others. */
-function FolderPath({ path }: { path: string }) {
+export function FolderPath({ path }: { path: string }) {
   const last = lastPartOf(path);
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <span
-            tabIndex={0}
-            className="flex min-w-0 flex-1 text-ui whitespace-pre text-foreground"
-          />
+          <span tabIndex={0} className="flex min-w-0 flex-1 whitespace-pre" />
         }
       >
         <span className="truncate">{path.slice(0, last)}</span>

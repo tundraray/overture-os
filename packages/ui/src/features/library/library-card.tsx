@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { CircleMinus, type LucideIcon } from 'lucide-react';
 import {
   LanguageSchema,
+  type CliExecutor,
   type PluginComposition,
   type RecordKind,
   type RecordSummary,
@@ -18,14 +19,16 @@ import {
 import { builtinName } from '../../builtin-name';
 import { type LibraryTranslator } from '../../translators';
 import { hasHolders } from './record-rules';
-import { useInChat } from './use-in-chat';
+import { useInChat, useRecordInChat } from './use-in-chat';
 import { useAdminRight } from '../../lib/shell/use-admin-right';
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { useCopyRecord } from './copy-record';
 import { MenuTrigger, RecordCard } from './record-card';
 import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';
 import { PluginSwitch } from './plugin-page';
+import { useCliUnavailable } from '../../cli-readiness';
 import {
+  cliExecutorOfRecord,
   formatModel,
   adminRecordPath,
   recordPath,
@@ -137,6 +140,19 @@ function CardNotes({ notes }: { notes: CardNote[] }) {
   );
 }
 
+/** Why the CLI of an agent or a plugin cannot start here. */
+function CliNote({ record }: { record: RecordSummary }) {
+  const executor = cliExecutorOfRecord(record);
+  return executor === null ? null : <CliReason executor={executor} />;
+}
+
+function CliReason({ executor }: { executor: CliExecutor }) {
+  const unavailable = useCliUnavailable()(executor);
+  return unavailable === null ? null : (
+    <CardNotes notes={[{ icon: CircleMinus, text: unavailable.reason }]} />
+  );
+}
+
 /**
  * The card of an agent, a deep agent or a skill: the notes, a failed copy's reason and the menu. "Use in chat" is
  * absent where the record cannot start for the viewer; "Delete" exists only on the viewer's own record.
@@ -167,10 +183,6 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
           pending={copy.pending}
           describedBy={copy.error === null ? undefined : errorId}
           addable={addable}
-          onUseInChat={() => {
-            if (canUseInChat(record))
-              inChat({ record: { id: record.id, kind: record.kind, name } });
-          }}
           onRefine={() =>
             inChat({ text: t('editor.header.refineTemplate', { name }) })
           }
@@ -183,6 +195,7 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
       }
     >
       <CardNotes notes={cardNotes(t, record)} />
+      <CliNote record={record} />
       {copy.error !== null && (
         <p
           id={errorId}
@@ -253,6 +266,7 @@ function PluginCard({ record }: { record: RecordSummary }) {
         </p>
       )}
       <CardNotes notes={cardNotes(t, record)} />
+      <CliNote record={record} />
       <div className="mt-auto pt-1">
         <PluginSwitch plugin={record} />
       </div>
@@ -275,7 +289,6 @@ type RecordMenuProps = {
   describedBy: string | undefined;
   /** "Add to plugin": the viewer leads a plugin and the record is their own. */
   addable: boolean;
-  onUseInChat: () => void;
   /** "Refine in chat" of one's own deep agent. */
   onRefine: () => void;
   onOpen: () => void;
@@ -284,6 +297,23 @@ type RecordMenuProps = {
   onDelete: () => void;
   onOpenInPanel: () => void;
 };
+
+function UseInChatItem({
+  record,
+  name,
+}: Pick<RecordMenuProps, 'record' | 'name'>) {
+  const t = useTranslations('library');
+  const { use, unavailable } = useRecordInChat(record, name);
+  return (
+    <DropdownMenuItem
+      onClick={use}
+      disabled={unavailable !== null}
+      title={unavailable?.reason}
+    >
+      {t('row.useInChat')}
+    </DropdownMenuItem>
+  );
+}
 
 function RecordMenu({
   record,
@@ -303,11 +333,7 @@ function RecordMenu({
     <DropdownMenu>
       <MenuTrigger name={name} pending={pending} describedBy={describedBy} />
       <DropdownMenuContent align="end" className="w-auto min-w-45">
-        {canUseInChat(record) && (
-          <DropdownMenuItem onClick={on.onUseInChat}>
-            {t('row.useInChat')}
-          </DropdownMenuItem>
-        )}
+        {canUseInChat(record) && <UseInChatItem record={record} name={name} />}
         {refinable && (
           // The chat does not change a record others see.
           <DropdownMenuItem

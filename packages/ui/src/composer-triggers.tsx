@@ -11,10 +11,7 @@ import {
 import { useFormatter, useTranslations } from 'use-intl';
 import { ClockIcon } from 'lucide-react';
 import type { TriggerMatcher, TriggerItem } from '@assistant-ui/react';
-import type {
-  MentionOptionsResponse,
-  ChipRecord,
-} from '@overture-os/contracts';
+import type { MentionOptionsResponse } from '@overture-os/contracts';
 import type { ChatApi, Pill } from '@overture-os/client';
 import type { ComposerCommand, ChatRecordRow } from './composer-records';
 import { useCompactCommand } from './history-mark';
@@ -74,6 +71,8 @@ export type ComposerOption = ComposerCommand & {
   mark?: string | null;
   /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention (mention.md). */
   label?: string;
+  /** Shown with the reason in its hint and not chosen. */
+  disabled?: boolean;
 };
 
 /** A mention's row: choosing it puts its pill. */
@@ -106,10 +105,12 @@ type TriggerProps = {
   agents: readonly ChatRecordRow[];
   skills: readonly ChatRecordRow[];
   agentCommands: readonly ComposerCommand[];
-  chooseRecord: (chip: ChipRecord) => void;
+  chooseRecord: (row: ChatRecordRow) => void;
   addPill: (pill: Pill) => void;
   prepend: (text: string) => void;
   compact?: () => void;
+  /** The `/` list has no other command: the message goes to a CLI. */
+  compactOnly?: boolean;
   mentionOptions: ChatApi['mentionOptions'];
   errors?: ReadErrors;
 };
@@ -124,6 +125,7 @@ export function useComposerTriggers({
   addPill,
   prepend,
   compact,
+  compactOnly = false,
   mentionOptions,
   errors,
 }: TriggerProps) {
@@ -148,44 +150,46 @@ export function useComposerTriggers({
   );
   const mentionRows = useMentionRows(options.data);
 
-  const commandRows: ComposerOption[] = [
-    {
-      key: 'schedule',
-      icon: ClockIcon,
-      name: t('commands.schedule'),
-      hint: t('commands.scheduleHint'),
-      group: 'commands',
-      // Only a phrase, through `setText`: a text seed would drop the agent chips (KD-6).
-      run: () => prepend(t('commands.scheduleText')),
-    },
-    // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).
-    ...(compact
-      ? [
+  // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).
+  const compactRows: ComposerOption[] =
+    compact === undefined
+      ? []
+      : [
           {
             ...compactCommand,
-            group: 'commands' as const,
-            run: () => {
-              // A failure is logged by the store; 409 re-reads the view and the row goes.
-              compact();
-            },
+            group: 'commands',
+            // A failure is logged by the store; 409 re-reads the view and the row goes.
+            run: compact,
           },
-        ]
-      : []),
-    ...agentCommands.map((agentCommand) => ({
-      ...agentCommand,
-      group: 'commands' as const,
-    })),
-    ...skills.map((skill) => ({
-      key: skill.chip.id,
-      icon: skill.icon,
-      name: skill.chip.name,
-      hint: skill.hint,
-      source: skill.source,
-      mark: skill.manual ? t('manual') : null,
-      group: 'skills' as const,
-      run: () => chooseRecord(skill.chip),
-    })),
-  ];
+        ];
+  const commandRows: ComposerOption[] = compactOnly
+    ? compactRows
+    : [
+        {
+          key: 'schedule',
+          icon: ClockIcon,
+          name: t('commands.schedule'),
+          hint: t('commands.scheduleHint'),
+          group: 'commands',
+          // Only a phrase, through `setText`: a text seed would drop the agent chips (KD-6).
+          run: () => prepend(t('commands.scheduleText')),
+        },
+        ...compactRows,
+        ...agentCommands.map((agentCommand) => ({
+          ...agentCommand,
+          group: 'commands' as const,
+        })),
+        ...skills.map((skill) => ({
+          key: skill.chip.id,
+          icon: skill.icon,
+          name: skill.chip.name,
+          hint: skill.hint,
+          source: skill.source,
+          mark: skill.manual ? t('manual') : null,
+          group: 'skills' as const,
+          run: () => chooseRecord(skill),
+        })),
+      ];
   const agentRows: ComposerOption[] = [
     ...agents.map((agent) => ({
       key: agent.chip.id,
@@ -194,7 +198,8 @@ export function useComposerTriggers({
       hint: agent.hint,
       source: agent.source,
       group: 'agents' as const,
-      run: () => chooseRecord(agent.chip),
+      disabled: agent.cli?.unavailable != null,
+      run: () => chooseRecord(agent),
     })),
     ...mentionRows.map((row) => ({
       ...row,
@@ -448,5 +453,5 @@ export function ComposerOptionLabel({
 export const COMPOSER_LIST_CLASS =
   'bg-popover text-popover-foreground ring-foreground/10 absolute bottom-full left-0 z-20 mb-2 max-h-80 w-max max-w-full min-w-80 overflow-y-auto rounded-lg p-1 shadow-lg ring-1 max-[480px]:w-full max-[480px]:min-w-0';
 export const COMPOSER_OPTION_CLASS =
-  'aria-selected:bg-accent aria-selected:text-accent-foreground flex w-full cursor-default items-start gap-1.5 rounded-md px-1.5 py-1.5 text-left text-ui outline-none select-none';
+  'aria-selected:bg-accent aria-selected:text-accent-foreground aria-disabled:opacity-50 flex w-full cursor-default items-start gap-1.5 rounded-md px-1.5 py-1.5 text-left text-ui outline-none select-none';
 export const serverMatched = (group: string) => SERVER_MATCHED.has(group);

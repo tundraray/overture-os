@@ -11,6 +11,7 @@ import {
   Package,
   ScrollText,
   Workflow,
+  SquareTerminalIcon,
   WandSparklesIcon,
   FlaskConicalIcon,
   type LucideIcon,
@@ -18,14 +19,20 @@ import {
 import {
   isStartableKind,
   type ChipRecord,
+  type CliExecutor,
   type RecordKind,
   type CurrentUser,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { canUseInChat } from '@overture-os/client';
+import {
+  canUseInChat,
+  cliExecutorOfRecord,
+  recordPath,
+} from '@overture-os/client';
 import { builtinName } from './builtin-name';
 import { pluginName } from './plugin-action';
 import { ComposerActionRow } from './composer-add-menu';
+import { ShellLink } from './shell-link';
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -34,6 +41,9 @@ import {
 } from './dropdown-menu';
 
 export const TEST_RUN_ICON = FlaskConicalIcon;
+
+/** An agent of Codex or Claude Code, wherever its conversation or record is named. */
+export const CLI_ICON = SquareTerminalIcon;
 
 export const RECORD_KIND_ICON: Record<RecordKind, LucideIcon> = {
   agent: Bot,
@@ -91,32 +101,90 @@ export type ChatRecordRow = {
   hint: string;
   source: string | null;
   manual: boolean;
+  /** The CLI of an agent and the reason it cannot start here; null for a record that runs on a model. */
+  cli: {
+    executor: CliExecutor;
+    pluginId: string | null;
+    unavailable: CliUnavailable | null;
+  } | null;
 };
 
-export function useComposerRecords(records: Iterable<RecordSummary>) {
+/** Why a CLI cannot start here, in a few words, and whether its plugin's page tells what to do about it. */
+export type CliUnavailable = { reason: string; fixable: boolean };
+
+export function useComposerRecords(
+  records: Iterable<RecordSummary>,
+  cliUnavailable: (executor: CliExecutor) => CliUnavailable | null,
+) {
   const locale = useLocale();
   const { common } = useMessages();
   const tLibrary = useTranslations('library');
-  const rows = [...records].filter(canUseInChat).map((record) => ({
-    chip: {
-      id: record.id,
-      kind: record.kind,
-      name: builtinName(record, locale === 'ru' ? 'ru' : 'en'),
-    },
-    icon: RECORD_KIND_ICON[record.kind],
-    hint: record.description,
-    source:
-      record.plugin === null
-        ? null
-        : tLibrary('label.plugin', {
-            name: pluginName(common.builtinNames, record.plugin),
-          }),
-    manual: !record.offerInChat,
-  }));
+  const cliOf = (record: RecordSummary): ChatRecordRow['cli'] => {
+    const executor = cliExecutorOfRecord(record);
+    return executor === null
+      ? null
+      : {
+          executor,
+          pluginId: record.plugin?.id ?? null,
+          unavailable: cliUnavailable(executor),
+        };
+  };
+  const rows = [...records].filter(canUseInChat).map((record) => {
+    const cli = cliOf(record);
+    return {
+      cli,
+      chip: {
+        id: record.id,
+        kind: record.kind,
+        name: builtinName(record, locale === 'ru' ? 'ru' : 'en'),
+      },
+      icon: cli === null ? RECORD_KIND_ICON[record.kind] : CLI_ICON,
+      hint: cli?.unavailable?.reason ?? record.description,
+      source:
+        record.plugin === null
+          ? null
+          : tLibrary('label.plugin', {
+              name: pluginName(common.builtinNames, record.plugin),
+            }),
+      manual: !record.offerInChat,
+    };
+  });
   return {
     agents: rows.filter((row) => isStartableKind(row.chip.kind)),
     skills: rows.filter((row) => row.chip.kind === 'skill'),
   };
+}
+
+/** An agent of the menu; one whose CLI is not ready stays in its place with the reason and the way to the fix. */
+function AgentChoice({
+  agent: { chip, icon, source, hint, cli },
+  onChoose,
+}: {
+  agent: ChatRecordRow;
+  onChoose: () => void;
+}) {
+  const t = useTranslations('chat.cli');
+  const unavailable = cli?.unavailable ?? null;
+  return (
+    <>
+      <ComposerActionRow
+        icon={icon}
+        name={chip.name}
+        source={source}
+        hint={hint}
+        disabled={unavailable !== null}
+        onClick={onChoose}
+      />
+      {unavailable?.fixable === true && cli?.pluginId != null && (
+        <DropdownMenuItem
+          className="pl-8"
+          render={<ShellLink href={recordPath(cli.pluginId)} />}
+        >
+          {t('howToFix', { cli: chip.name })}
+        </DropdownMenuItem>
+      )}
+    </>
+  );
 }
 
 export function RecordChoices({
@@ -128,7 +196,7 @@ export function RecordChoices({
   agents: readonly ChatRecordRow[];
   skills: readonly ChatRecordRow[];
   commands: readonly ComposerCommand[];
-  chooseRecord: (chip: ChipRecord) => void;
+  chooseRecord: (row: ChatRecordRow) => void;
 }) {
   const t = useTranslations('chat.composer');
   return (
@@ -141,13 +209,10 @@ export function RecordChoices({
           <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
         ) : (
           agents.map((agent) => (
-            <ComposerActionRow
+            <AgentChoice
               key={agent.chip.id}
-              icon={agent.icon}
-              name={agent.chip.name}
-              source={agent.source}
-              hint={agent.hint}
-              onClick={() => chooseRecord(agent.chip)}
+              agent={agent}
+              onChoose={() => chooseRecord(agent)}
             />
           ))
         )}
@@ -166,7 +231,7 @@ export function RecordChoices({
               hint={skill.hint}
               // CM-01: a skill agents do not take by themselves says so.
               mark={skill.manual ? t('manual') : null}
-              onClick={() => chooseRecord(skill.chip)}
+              onClick={() => chooseRecord(skill)}
             />
           ))
         )}

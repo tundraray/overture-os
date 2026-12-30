@@ -3,6 +3,8 @@
 import { InfoIcon, UnplugIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import type { CliLineData } from '@overture-os/client';
+import { COMPACTING_ICON, MarkLine } from '../../../history-mark';
+import { useFeedSelector } from '../feed/feed-context';
 import { useCli } from './use-cli';
 
 const LINE_ICON = { completeness: InfoIcon, offline: UnplugIcon } as const;
@@ -26,4 +28,18 @@ export function CliLine({ data: { line } }: { data: CliLineData }) {
       <span className="min-w-0">{t(line, { cli })}</span>
     </p>
   );
+}
+
+/** The CLI compacts its context because the user asked here: until the turn ends its feed has no entry of it. */
+export function CliCompacting() {
+  const t = useTranslations('chat.cli');
+  const { executor, cli } = useCli();
+  const compacting = useFeedSelector((state) => state.compacting, false);
+  return executor !== null && compacting ? (
+    <MarkLine
+      Icon={COMPACTING_ICON}
+      text={t('compacting', { cli })}
+      at={null}
+    />
+  ) : null;
 }

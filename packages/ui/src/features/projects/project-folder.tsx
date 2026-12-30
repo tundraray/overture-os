@@ -36,8 +36,7 @@ export function ProjectFolder({
       </h2>
       <FolderRow
         folder={folder}
-        projectId={projectId}
-        computer={computer}
+        choose={() => computer.chooseFolder(projectId)}
         onChosen={setChosen}
       />
       {folder === null && (

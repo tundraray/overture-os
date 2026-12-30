@@ -26,6 +26,7 @@ const entry = (title: string | undefined): ThreadListEntry => ({
   activityAt: 0,
   forkable: false,
   origin: null,
+  executor: null,
   state: null,
   answered: false,
   titleSetByHand: false,

@@ -1,4 +1,5 @@
 import {
+  CliExecutorSchema,
   ConversationStateSchema,
   NotificationLevelSchema,
   type ConversationState,
@@ -94,6 +95,7 @@ export function listEntriesOf({
         ),
         forkable: custom?.forkable === true,
         origin: originOf(custom?.origin),
+        executor: CliExecutorSchema.safeParse(custom?.executor).data ?? null,
         state: conversationStateOf(custom?.state),
         answered: custom?.answered === true,
         titleSetByHand: custom?.titleSetByHand === true,

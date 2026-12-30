@@ -28,6 +28,7 @@ function entry(id: string, activityAt: Date | number): ThreadListEntry {
       typeof activityAt === 'number' ? activityAt : activityAt.getTime(),
     forkable: true,
     origin: null,
+    executor: null,
     state: null,
     answered: false,
     titleSetByHand: false,
