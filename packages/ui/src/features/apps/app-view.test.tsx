@@ -300,7 +300,12 @@ const renderPlugin = (
           consented: true,
           content: { program: NOTES_PROGRAM, functions: [], actions: [] },
         }}
-        plugin={{ actions: plugin, threadId }}
+        plugin={{
+          actions: plugin,
+          place: threadId === null ? {} : { threadId },
+          projectId: null,
+          reload: () => {},
+        }}
         onUnavailable={() => {}}
         toChat={null}
         toField={() => {}}

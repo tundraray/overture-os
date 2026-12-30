@@ -4,6 +4,7 @@ import {
   type ActionCallBody,
   type ActionCallView,
   type PluginActions,
+  type PluginActionsQuery,
 } from '@overture-os/contracts';
 import { apiRequest, isApiRequestError } from './api-request';
 import { createCoalescedRunner } from './coalesced-runner';
@@ -14,15 +15,22 @@ const pressesRoute = (threadId: string): string =>
 
 /** The actions of the shipped plugins and the presses of their buttons in a conversation. */
 export const pluginActionsApi = {
-  /** Every shipped plugin with its actions; without a conversation no reason that depends on one is given. */
-  list: (threadId: string | null): Promise<PluginActions[]> =>
-    apiRequest({
+  /** Every shipped plugin with its actions; without a place no reason that depends on the project's folder is given. */
+  list: ({
+    threadId,
+    projectId,
+  }: PluginActionsQuery): Promise<PluginActions[]> => {
+    const params = new URLSearchParams();
+    if (threadId !== undefined) params.set('threadId', threadId);
+    if (projectId !== undefined) params.set('projectId', projectId);
+    return apiRequest({
       path:
-        threadId === null
+        params.size === 0
           ? '/api/plugin-actions'
-          : `/api/plugin-actions?threadId=${encodeURIComponent(threadId)}`,
+          : `/api/plugin-actions?${params.toString()}`,
       schema: PluginActionsSchema.array(),
-    }),
+    });
+  },
   /** Runs an action or puts it in the conversation's queue; the same `callId` again joins the same press. */
   press: (threadId: string, body: ActionCallBody): Promise<ActionCallView> =>
     apiRequest({

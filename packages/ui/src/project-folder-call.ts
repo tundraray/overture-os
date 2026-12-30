@@ -10,6 +10,10 @@ import { parsedResult } from './tool-reason';
 const isCallOf = (action: ProjectFolderAction, tool: string): boolean =>
   tool === pluginActionToolName('project_folder', action);
 
+/** A call after which the files of the project's folder may differ. */
+export const mayChangeFiles = (tool: string): boolean =>
+  isCallOf('write_file', tool) || isCallOf('run_program', tool);
+
 /** The file change a plugin's call asks for; `null` for any other action. */
 export const fileEditOf = (
   tool: string,

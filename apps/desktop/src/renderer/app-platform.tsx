@@ -138,6 +138,7 @@ const DESKTOP_WINDOW = {
   projectsOnComputer: {
     read: (projectId) => window.desktop.readProject(projectId),
     chooseFolder: (projectId) => window.desktop.chooseProjectFolder(projectId),
+    chooseFile: (projectId) => window.desktop.chooseProjectFile(projectId),
     saveSidebar: (projectId, change) =>
       window.desktop.saveProjectSidebar(projectId, change),
   },

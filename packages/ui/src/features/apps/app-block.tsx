@@ -43,14 +43,15 @@ import { failureReason } from './failure-reason';
 export const InGroupContext = createContext(false);
 
 /** The id the renderer gives a component's data sources: its statement, or its place inside one. */
-const sourceId = (bindSource: BindSource | undefined): string | undefined =>
-  bindSource?.()['data-openui-source'];
+export const sourceId = (
+  bindSource: BindSource | undefined,
+): string | undefined => bindSource?.()['data-openui-source'];
 
 /**
  * The state of a block from the queries it reads, its sources among them, as the renderer runs them and the call log
  * says they ended. A block that reads no query has its data at once.
  */
-function useBlockState(
+export function useBlockState(
   bindSource: BindSource | undefined,
   props: Readonly<Record<string, unknown>>,
 ): BlockState {
@@ -137,7 +138,7 @@ function BlockSkeleton({
 const LONG_REASON = 160;
 
 /** The line of a block's state in place of its data: its icon, its text, its note and what can be done about it. */
-function StateLine({
+export function StateLine({
   Icon,
   danger = false,
   text,

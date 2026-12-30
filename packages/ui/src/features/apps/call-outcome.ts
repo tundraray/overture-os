@@ -5,6 +5,7 @@ import {
   McpAppRefusalReasonSchema,
   McpAppToolResultSchema,
   type McpAppRefusalReason,
+  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { isApiRequestError } from '@overture-os/client';
 
@@ -24,8 +25,15 @@ export type FailureCause =
 /** A failed call as a block or a control shows it. */
 export type CallFailure =
   | { kind: 'refused'; reason: McpAppRefusalReason; tool: string }
-  /** How a plugin's action or reading ended without success: `text` — the whole sentence. */
-  | { kind: 'plugin_action'; text: string }
+  /**
+   * How a plugin's action or reading ended without success: `text` — the whole sentence; `reason` — why it was
+   * refused, `null` when it was not or the reason is not known.
+   */
+  | {
+      kind: 'plugin_action';
+      text: string;
+      reason: ToolRefusalReason | null;
+    }
   | { kind: 'limit'; reason: 'timeout' | 'memory'; timeoutSeconds: number }
   | { kind: 'error'; reason: { text: string } | { cause: FailureCause } };
 

@@ -268,6 +268,8 @@ describe('ScheduleTab', () => {
     });
     const data: PanelData = {
       threadId: 't1',
+      place: { threadId: 't1' },
+      projectId: null,
       chatTasks: {
         rootAgentId: null,
         tabShown: false,

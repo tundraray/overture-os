@@ -23,16 +23,15 @@ import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
 import { appPath, recordPath } from '@overture-os/client';
 import type { PluginActions } from '@overture-os/contracts';
+import { pluginPlaceKey } from '../../lib/shell/use-plugin-actions';
 import { pluginName } from '../../plugin-action';
 import type { Resource } from '../../use-resource';
 import type { OpenPlugin } from './plugin-calls';
 
-/** What the tab of a shipped plugin's app reads of its panel: the plugins' actions and the conversation. */
+/** What the tab of a shipped plugin's app reads of its panel: the plugins' actions and where it is open. */
 type TabPlugins = {
   plugins: Resource<PluginActions[]>;
-  /** `null` — a new chat. */
-  threadId: string | null;
-};
+} & Pick<OpenPlugin, 'place' | 'projectId'>;
 
 /**
  * The app's tab of the conversation's panel: the app in its current version under the tab row, with the
@@ -42,7 +41,8 @@ type TabPlugins = {
 export function AppTab({
   appId,
   plugins,
-  threadId,
+  place,
+  projectId,
   onClose,
 }: {
   appId: string;
@@ -69,7 +69,8 @@ export function AppTab({
               <PluginTab
                 record={record}
                 plugins={plugins}
-                threadId={threadId}
+                place={place}
+                projectId={projectId}
                 onUnavailable={read.reload}
                 onClose={onClose}
               />
@@ -85,7 +86,8 @@ export function AppTab({
 function PluginTab({
   record,
   plugins,
-  threadId,
+  place,
+  projectId,
   onUnavailable,
   onClose,
 }: {
@@ -95,9 +97,11 @@ function PluginTab({
 } & TabPlugins) {
   const { common } = useMessages();
   const actions = plugins.data?.find((item) => item.appId === record.id);
+  const { reload } = plugins;
   const plugin = useMemo(
-    () => (actions === undefined ? null : { actions, threadId }),
-    [actions, threadId],
+    () =>
+      actions === undefined ? null : { actions, place, projectId, reload },
+    [actions, place, projectId, reload],
   );
   return (
     <TabState
@@ -170,9 +174,9 @@ function AppTabView({
           <TooltipContent side="bottom">{t('openPage')}</TooltipContent>
         </Tooltip>
       </div>
-      {/* One screen per version and, in a plugin's app, per conversation: another one starts with fresh reads and forms. */}
+      {/* One screen per version and, in a plugin's app, per place: another one starts with fresh reads and forms. */}
       <LazyAppView
-        key={`${record.version}:${plugin?.threadId ?? ''}`}
+        key={`${record.version}:${plugin === null ? '' : pluginPlaceKey(plugin.place)}`}
         record={record}
         plugin={plugin}
         onUnavailable={onUnavailable}

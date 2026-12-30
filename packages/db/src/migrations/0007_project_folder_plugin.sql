@@ -5,13 +5,13 @@ INSERT INTO "app"."agents" ("id", "kind", "name", "description", "offer_in_chat"
   ('3eb3ec1a-e0ab-41bc-9b2f-a992c7b40605', 'app', 'Project folder', 'The files, programs and uncommitted changes of the project folder.', true, NULL, 'ba36af45-0c0f-4d6d-86bb-e4b472ad8db6');--> statement-breakpoint
 INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUES
   ('ce096e5c-de37-4ab4-b2de-a85eab731129', '3eb3ec1a-e0ab-41bc-9b2f-a992c7b40605', 1, $content${
-  "program": null,
+  "program": "root = App(\"Project folder\", [changes])\nlist = Query(\"list_changes\", {}, {repository: false})\nchanges = FolderChanges(list, \"add_file\")",
   "functions": [],
   "actions": [
     {
       "name": "find_files",
       "title": "Find files",
-      "description": "Finds files in the project folder on the user's computer by a mask of the path and, when text is given, the lines that hold the text. Returns up to 200 entries: the path, and for a text search the number of the line and the line itself. Service folders such as .git and node_modules are skipped. incomplete is true when the search stopped at a limit: narrow the mask then.",
+      "description": "Finds files in the project folder on the user's computer by a mask of the path and, when text is given, the lines that hold the text. Returns up to 200 entries: the path, and for a text search the number of the line and the line itself. Names that start with a dot are found only when the mask names them, such as .github/**. Service folders such as .git and node_modules are skipped. incomplete is true when the search stopped at a limit: narrow the mask then.",
       "inputs": [
         {
           "name": "pattern",

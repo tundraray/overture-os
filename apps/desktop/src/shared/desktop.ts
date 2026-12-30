@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { McpConnectTarget } from '@overture-os/client';
 import type { CurrentUser, ProjectPreferences } from '@overture-os/contracts';
-import type { ProjectOnComputer } from '@overture-os/ui';
+import type { ProjectFileChoice, ProjectOnComputer } from '@overture-os/ui';
 
 /** The window marks an upload with an id of its own; the main process takes the mark off before the request leaves. */
 export const UPLOAD_ID_HEADER = 'x-upload-id';
@@ -31,13 +31,6 @@ export type DesktopSession =
   /** `expired` — the server ended the session; false — the employee signed out. */
   | { status: 'signed-out'; expired: boolean }
   | { status: 'reconnecting' };
-
-/** The file the employee picked for the conversation. */
-export type ProjectFileChoice =
-  /** The path is relative to the project's folder, its parts divided by `/`. */
-  | { status: 'chosen'; path: string }
-  | { status: 'cancelled' }
-  | { status: 'outside' };
 
 /** What the window cannot do itself: the sign-in and the employee's computer. Every other request goes to the server. */
 export type DesktopActions = {

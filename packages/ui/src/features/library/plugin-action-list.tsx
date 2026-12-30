@@ -25,7 +25,7 @@ export function PluginActionList({
 }) {
   const t = useTranslations('library');
   const headingId = useId();
-  const { data, status, reload } = usePluginActions(null);
+  const { data, status, reload } = usePluginActions({});
   const read = useRef(enabled);
   useEffect(() => {
     if (read.current === enabled) return;

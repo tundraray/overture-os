@@ -95,18 +95,18 @@ export const appsApi = {
       method: 'DELETE',
     }),
   /**
-   * Runs a function of the app's current version with the arguments as its `input`; `threadId` — the conversation the
-   * tab of a plugin's app is open in.
+   * Runs a function of the app's current version with the arguments as its `input`; the tab of a plugin's app also
+   * tells its place.
    */
   runFunction: (
     appId: string,
     name: string,
-    { args, threadId }: AppFunctionCallBody,
+    body: AppFunctionCallBody,
   ): Promise<AppFunctionResult> =>
     apiRequest({
       path: `${appRoute(appId)}/code/${encodeURIComponent(name)}`,
       method: 'POST',
-      body: { args, threadId } satisfies AppFunctionCallBody,
+      body,
       schema: AppFunctionResultSchema,
     }),
   /** Calls a read-only MCP tool `mcp__<server>__<tool>` with the viewer's rights. */

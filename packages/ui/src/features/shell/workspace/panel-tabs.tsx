@@ -47,6 +47,7 @@ import { DocumentTab, DocumentsTab } from '../../chat/cards/notepad-document';
 import { FileTab } from '../../chat/file-tab';
 import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
 import { AppTab } from '../../apps/app-tab';
+import type { OpenPlugin } from '../../apps/plugin-calls';
 import { ScheduleTab } from '../../schedules/schedule-card';
 import { TaskTab } from '../../tracker/task-card';
 import { RunTab } from '../../training/run-tab';
@@ -62,9 +63,12 @@ import { useLogger } from '../../../app-platform';
 /** What the tabs of the conversation on screen read besides their params. */
 export type PanelData = {
   threadId: string | null;
+  /** Where a shipped plugin's tab is open. */
+  place: OpenPlugin['place'];
+  projectId: OpenPlugin['projectId'];
   chatTasks: ChatTasks;
   documents: Resource<ThreadDocumentsView>;
-  /** The shipped plugins with their actions as this conversation has them. */
+  /** The shipped plugins with their actions as `place` has them. */
   plugins: Resource<PluginActions[]>;
   /** The run of a training's own conversation or of a chat's test run; null elsewhere. */
   run: ConversationTraining;
@@ -290,14 +294,15 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   app: {
     Label: ItemName,
     Body: function AppBody({ tab, onClose }) {
-      const { plugins, threadId } = usePanelData();
+      const { plugins, place, projectId } = usePanelData();
       return (
         <AppTab
           // Another app's tab starts a fresh read and a fresh screen.
           key={tab.appId}
           appId={tab.appId}
           plugins={plugins}
-          threadId={threadId}
+          place={place}
+          projectId={projectId}
           onClose={onClose}
         />
       );

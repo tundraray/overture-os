@@ -51,6 +51,28 @@
     "sentToChat": "Sent to the conversation",
     "toChatFailed": "Couldn't send. Try again."
   },
+  "folder": {
+    "refresh": "Refresh",
+    "title": "Uncommitted changes · {count}",
+    "status": {
+      "added": "new",
+      "modified": "changed",
+      "deleted": "deleted",
+      "renamed": "renamed"
+    },
+    "add": "Add to chat",
+    "addLabel": "Add to chat: {file}",
+    "added": "In chat",
+    "more": "{count, plural, one {# more file} other {# more files}}",
+    "addOther": "Add another file…",
+    "outside": "This file is not from the project folder. Add it with “+” → “Attach files”",
+    "noChanges": "No uncommitted changes",
+    "noGit": "The folder is not under git, so there is no list of changes",
+    "choose": "Choose the project folder",
+    "noProject": "This chat has no project, so there is no folder",
+    "failed": "Couldn't read the changes",
+    "inDesktop": "The folder's files are visible in Desktop"
+  },
   "card": {
     "unnamed": "App",
     "building": "Building…",

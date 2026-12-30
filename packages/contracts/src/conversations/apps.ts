@@ -12,6 +12,7 @@ import {
 import { fieldSettings, FormTextFormatSchema } from './form';
 import { blockProps } from './presentation';
 import { McpAppRefusalReasonSchema } from './mcp-apps';
+import { PROJECT_FOLDER_ACTIONS } from './project-folder';
 import { ApiErrorSchema, ThreadIdSchema } from './threads';
 
 /**
@@ -269,17 +270,42 @@ export const APP_COMPONENTS = [
   },
 ] as const satisfies readonly AppComponent[];
 
+const FolderChangesProps = z.object({
+  changes: PROJECT_FOLDER_ACTIONS.list_changes.value.describe(
+    'The Query of list_changes',
+  ),
+  addAction: ScriptNameSchema.describe(
+    'The action that adds a file by its path to the conversation',
+  ),
+});
+
+/**
+ * The components only the program of a shipped plugin's app uses: the renderer draws them, while the builder of the
+ * users' apps neither offers nor accepts them.
+ */
+export const PLUGIN_APP_COMPONENTS = [
+  {
+    name: 'FolderChanges',
+    description:
+      "The uncommitted changes of the project's folder, each file with a button that adds it to the conversation",
+    props: FolderChangesProps,
+  },
+] as const satisfies readonly AppComponent[];
+
 // Typed by hand: the containers' props read this list, so it cannot be inferred from the set.
 const BLOCKS: z.ZodObject[] = APP_COMPONENTS.filter(
   (component) => component.name !== APP_ROOT_COMPONENT,
 ).map((component) => component.props);
 
+type RenderedComponent =
+  (typeof APP_COMPONENTS)[number] | (typeof PLUGIN_APP_COMPONENTS)[number];
+
 /**
- * The props of each component of the set by its name, as its schema gives them: a renderer of the set is typed by
+ * The props of each component by its name, as its schema gives them: a renderer of the set is typed by
  * them. A child or an action prop holds what the renderer evaluates, not these schemas' output.
  */
 export type AppComponentProps = {
-  [Component in (typeof APP_COMPONENTS)[number] as Component['name']]: z.infer<
+  [Component in RenderedComponent as Component['name']]: z.infer<
     Component['props']
   >;
 };

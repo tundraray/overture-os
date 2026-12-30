@@ -7,6 +7,7 @@ import {
   AppsErrorCodeSchema,
   ToolRefusalReasonSchema,
   type PluginActions,
+  type PluginActionsQuery,
 } from '@overture-os/contracts';
 import {
   appsApi,
@@ -24,8 +25,16 @@ import {
 import type { OnQueued } from './call-log';
 import type { CallOutcome } from './call-outcome';
 
-/** A shipped plugin whose app a tab shows, and the conversation the tab is open in; `null` — a new chat. */
-export type OpenPlugin = { actions: PluginActions; threadId: string | null };
+/** A shipped plugin whose app a tab shows, and where the tab is open. */
+export type OpenPlugin = {
+  actions: PluginActions;
+  /** The conversation or the new chat as the server is asked about it. */
+  place: PluginActionsQuery;
+  /** The project of the conversation or of the new chat: `null` — outside projects, `undefined` — not known yet. */
+  projectId: string | null | undefined;
+  /** Reads the actions and what is available of them again. */
+  reload: () => void;
+};
 
 /** A plugin's call that ended without a value; `refused` — for what it asked, not for a fault. */
 export class PluginCallError extends Error {
@@ -44,8 +53,8 @@ export type PluginCalls = (
   claimedBy: () => OnQueued | null,
 ) => Promise<unknown>;
 
-/** What the buttons of a plugin's app read of the plugin. */
-export type PluginScreen = {
+/** What the components of a plugin's app read of the plugin. */
+export type PluginScreen = Pick<OpenPlugin, 'projectId' | 'reload'> & {
   /** Why a button that runs `action` does not work now; `null` — it works. */
   unavailable: (action: string) => string | null;
 };
@@ -61,7 +70,8 @@ export function usePluginApp(
   const tChat = useTranslations('chat.tool');
   return useMemo(() => {
     if (plugin === null) return null;
-    const { threadId } = plugin;
+    const { place, projectId, reload } = plugin;
+    const { threadId } = place;
     const { key, appId, name, actions } = plugin.actions;
     const reasonText = (reason: ActionReason): string =>
       actionReasonText(
@@ -71,7 +81,11 @@ export function usePluginApp(
       );
     const refusal = (reason: ActionReason): PluginCallError =>
       new PluginCallError(
-        { kind: 'plugin_action', text: reasonText(reason) },
+        {
+          kind: 'plugin_action',
+          text: reasonText(reason),
+          reason: reason.reason,
+        },
         true,
       );
 
@@ -91,12 +105,17 @@ export function usePluginApp(
             {
               kind: 'plugin_action',
               text: t('notDone', { reason: tChat('outcome.rejected') }),
+              reason: null,
             },
             true,
           );
         case 'unknown':
           return new PluginCallError(
-            { kind: 'plugin_action', text: tChat('localAction.unknown') },
+            {
+              kind: 'plugin_action',
+              text: tChat('localAction.unknown'),
+              reason: null,
+            },
             false,
           );
         default:
@@ -115,7 +134,7 @@ export function usePluginApp(
       args: Record<string, unknown>,
       onQueued: OnQueued,
     ): Promise<unknown> => {
-      if (threadId === null)
+      if (threadId === undefined)
         throw new Error('An action is pressed without a conversation');
       const ended = await pressPluginAction({
         live,
@@ -139,7 +158,7 @@ export function usePluginApp(
           const read = await appsApi.runFunction(
             appId,
             AppPathSegmentSchema.parse(name),
-            { args, ...(threadId === null ? {} : { threadId }) },
+            { args, ...place },
           );
           return read.value;
         } catch (error) {
@@ -156,6 +175,8 @@ export function usePluginApp(
         }
       },
       screen: {
+        projectId,
+        reload,
         unavailable: (action) => {
           const availability = actions.find(
             (item) => item.name === action,
@@ -165,7 +186,7 @@ export function usePluginApp(
               reason: availability.reason,
               program: availability.detail,
             });
-          return threadId === null ? t('startChat') : null;
+          return threadId === undefined ? t('startChat') : null;
         },
       },
     };
