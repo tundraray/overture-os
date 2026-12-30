@@ -62,7 +62,7 @@ describe('a sent call without a result closes by its kind and by what cut it off
 
   it('a script that never started is only interrupted', () => {
     const [closed] = interruptedResults(
-      [{ ...sent('run_code', null), state: 'requested', sentAt: null }],
+      [{ ...sent('run_code', null), sentAt: null }],
       new Date(SENT_AT),
     );
     expect(closed?.content).toMatchObject({

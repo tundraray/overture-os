@@ -906,6 +906,8 @@ export function historyLines(entries: readonly AgentHistoryEntry[]): string[] {
         );
         return `model_answer: ${entry.content.text} [${tools.join(', ')}]`;
       }
+      case 'action_call':
+        return `action_call: ${entry.content.call.tool}`;
       case 'tool_result': {
         const { tool, outcome, refusalReason } = entry.content;
         return `tool_result: ${tool} ${outcome}${refusalReason === null ? '' : ` ${refusalReason}`}`;

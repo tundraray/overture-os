@@ -1,10 +1,11 @@
-import { endsTurn } from '@overture-os/contracts';
+import { endsTurn, RETRY_CONTINUED_REASON } from '@overture-os/contracts';
 
 import type { FinalSubagentReport } from '../step/delegation';
 import type { CallState } from '../../session/call-state';
-import type {
-  HistoryContent,
-  HistoryEntry,
+import {
+  type HistoryContent,
+  type HistoryEntry,
+  withoutCallsOf,
 } from '../../session/history-entries';
 import type { DocumentRow } from '@overture-os/db';
 
@@ -17,11 +18,14 @@ type ClosedCall = CallState & {
 export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
   entry?.kind === 'notice' && entry.content.goesOn === true;
 
-/** The last entry that says something in the conversation: not an event, a platform message or a compaction. */
+/**
+ * The last entry that says something in the conversation: not an event, a platform message, a compaction or a press of
+ * a button.
+ */
 export function lastWord(
   entries: readonly HistoryEntry[],
 ): HistoryEntry | undefined {
-  return entries.findLast(
+  return withoutCallsOf(entries, 'action_call').findLast(
     ({ kind }) =>
       kind !== 'event' && kind !== 'platform_message' && kind !== 'compaction',
   );
@@ -33,6 +37,38 @@ export function lastWord(
  */
 export function goesOnFromCut(entries: readonly HistoryEntry[]): boolean {
   return asksToGoOn(lastWord(entries));
+}
+
+const endsTurnEntry = (entry: HistoryEntry): boolean =>
+  entry.kind !== 'platform_message' && endsTurn(entry);
+
+/** Someone waits for the model's answer to the entry: a word to it, a call of its own or a retry of a failed turn. */
+function awaitsAnswer(entry: HistoryEntry): boolean {
+  switch (entry.kind) {
+    case 'platform_message':
+    case 'compaction':
+      return false;
+    case 'event':
+      return (
+        entry.content.event === 'continued' &&
+        entry.content.reason === RETRY_CONTINUED_REASON
+      );
+    default:
+      return true;
+  }
+}
+
+/**
+ * The user pressed a button since the last turn ended, and nothing after that end waits for an answer: the
+ * conversation is at rest, and the model is not called about the press.
+ */
+export function restsAfterPress(entries: readonly HistoryEntry[]): boolean {
+  const sinceTurnEnd = (all: readonly HistoryEntry[]): HistoryEntry[] =>
+    all.slice(all.findLastIndex(endsTurnEntry) + 1);
+  return (
+    sinceTurnEnd(entries).some(({ kind }) => kind === 'action_call') &&
+    !sinceTurnEnd(withoutCallsOf(entries, 'action_call')).some(awaitsAnswer)
+  );
 }
 
 /** A deep agent was asked for its report document since its last start or continuation. */
@@ -49,22 +85,22 @@ export function remindedOfReport(entries: readonly HistoryEntry[]): boolean {
 /**
  * The closed calls of the agent's current turn, which the repeat rule counts and the source numbers go on from:
  * the calls requested after the last entry of the visible history that ends a turn. A cut-off answer the chat goes on
- * from ends none: the user reads it and the rest as one answer.
+ * from ends none: the user reads it and the rest as one answer. A press of a button is not the agent's call.
  */
 export function closedCallsOfTurn(state: {
   readonly entries: readonly HistoryEntry[];
   readonly calls: readonly CallState[];
 }): ClosedCall[] {
+  const entries = withoutCallsOf(state.entries, 'action_call');
   const turnEnd =
-    state.entries.findLast(
-      (entry, index) =>
-        entry.kind !== 'platform_message' &&
-        endsTurn(entry) &&
-        !asksToGoOn(state.entries[index + 1]),
+    entries.findLast(
+      (entry, index) => endsTurnEntry(entry) && !asksToGoOn(entries[index + 1]),
     )?.seq ?? 0;
   return state.calls.filter(
     (call): call is ClosedCall =>
-      call.answerSeq > turnEnd && call.result !== null,
+      call.origin.kind !== 'button' &&
+      call.answerSeq > turnEnd &&
+      call.result !== null,
   );
 }
 

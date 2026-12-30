@@ -88,6 +88,8 @@ export interface CallDecision {
 }
 
 type ResultEntry = Extract<NewHistoryEntry, { kind: 'tool_result' }>;
+/** A `tool_result` as it was written. */
+type ClosedResult = Extract<HistoryEntry, { kind: 'tool_result' }>;
 
 function decisionEntry(
   callId: string,
@@ -198,7 +200,10 @@ function interruptedEnding(
  * (data-model/design-runtime.md).
  */
 export function interruptedResults(
-  open: readonly CallState[],
+  open: readonly Pick<
+    CallState,
+    'callId' | 'tool' | 'server' | 'args' | 'sentAt' | 'delegation'
+  >[],
   finishedAt: Date,
 ): ResultEntry[] {
   return open
@@ -245,7 +250,7 @@ export class CallRecords {
     call: AnswerCall,
     ending: CallEnding,
     decision?: CallDecision,
-  ): Promise<Extract<HistoryEntry, { kind: 'tool_result' }> | undefined> {
+  ): Promise<ClosedResult | undefined> {
     const records = await this.history.callRecords(taskId, [call.callId]);
     if (records.some((record) => record.kind === 'tool_result'))
       return undefined;
@@ -278,10 +283,29 @@ export class CallRecords {
    * returns their results; a sent `task` call stays open for its subagents' `child_finished`. The only closing of
    * open calls (overview, Common Processing Points).
    */
-  async closeOpen(taskId: string): Promise<HistoryEntry[]> {
-    const closed: HistoryEntry[] = [];
-    for (const call of openCalls(await this.history.visible(taskId))) {
-      if (isDelegated(call)) continue;
+  async closeOpen(taskId: string): Promise<ClosedResult[]> {
+    const open = openCalls(await this.history.visible(taskId));
+    return this.interrupt(
+      taskId,
+      open.filter((call) => !isDelegated(call)),
+    );
+  }
+
+  /** Closes the open presses of buttons as an interrupt does; the model's own calls stay as they are. */
+  async closePresses(taskId: string): Promise<ClosedResult[]> {
+    const open = openCalls(await this.history.visible(taskId));
+    return this.interrupt(
+      taskId,
+      open.filter(({ origin }) => origin.kind === 'button'),
+    );
+  }
+
+  private async interrupt(
+    taskId: string,
+    calls: readonly CallState[],
+  ): Promise<ClosedResult[]> {
+    const closed: ClosedResult[] = [];
+    for (const call of calls) {
       const result = await this.close(taskId, call, interruptedEnding(call));
       if (result !== undefined) closed.push(result);
     }

@@ -1,10 +1,11 @@
 import {
   AGENTS_TOOL_CONFIRMATION,
+  type MessageContext,
   type PluginAction,
   type PluginKey,
   pluginServer,
 } from '@overture-os/contracts';
-import { SettingsRepository } from '@overture-os/db';
+import { ConversationsRepository, SettingsRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit } from '../access-gate';
@@ -60,6 +61,9 @@ export class PluginActionTools {
     private readonly functions: Pick<AppFunctions, 'run' | 'read'>,
     /** The user's last message: its context goes to the function. */
     @Inject(History) private readonly history: Pick<History, 'lastMessage'>,
+    /** The project of the conversation a button was pressed in. */
+    @Inject(ConversationsRepository)
+    private readonly conversationRows: Pick<ConversationsRepository, 'find'>,
     @Inject(SettingsRepository)
     private readonly settingsRows: Pick<SettingsRepository, 'read'>,
     /** Gets the refusal of a call whose plugin was turned off before the launch. */
@@ -111,14 +115,14 @@ export class PluginActionTools {
 
   /**
    * Runs the server action: its app is read again for the user right before, so a plugin he turned off since the step
-   * began runs nothing. The function gets the arguments and the context of the user's last message; one of a reading
+   * began runs nothing. The function gets the arguments and what the user has open (`contextOf`); one of a reading
    * action writes nothing.
    */
   private async launch(
     appId: string,
     pluginKey: PluginKey,
     action: PluginAction,
-    { args, caller, callId, signal }: OutsideToolInput<ActionArgs>,
+    { args, caller, callId, signal, pressed }: OutsideToolInput<ActionArgs>,
   ): Promise<ToolRunResult> {
     const { ownerId, rootId } = caller;
     const app = await this.library.resolve(ownerId, appId);
@@ -135,11 +139,10 @@ export class PluginActionTools {
         : undefined;
     if (fn === undefined)
       throw new Error(`App ${appId} has no function of action ${action.name}`);
-    const message = await this.history.lastMessage(rootId);
     const run = {
       scope: { appId, viewerId: ownerId },
       fn,
-      input: { ...args, context: message?.content.context ?? null },
+      input: { ...args, context: await this.contextOf(rootId, pressed) },
       signal,
     };
     return this.resultOf(
@@ -148,6 +151,23 @@ export class PluginActionTools {
         ? await this.functions.run(run)
         : await this.functions.read(run),
     );
+  }
+
+  /** What the user has open: the conversation itself for a press of a button, else what his last message says. */
+  private async contextOf(
+    rootId: string,
+    pressed: OutsideToolInput<ActionArgs>['pressed'],
+  ): Promise<MessageContext | null> {
+    if (pressed === undefined)
+      return (await this.history.lastMessage(rootId))?.content.context ?? null;
+    const conversation = await this.conversationRows.find(rootId);
+    if (conversation === undefined)
+      throw new Error(`Conversation ${rootId} of a pressed button is missing`);
+    return {
+      projectId: conversation.projectId,
+      threadId: rootId,
+      screen: { kind: 'thread' },
+    };
   }
 
   /** The answer for the model, its secrets masked and a long one wrapped; the whole value is stored with the call. */

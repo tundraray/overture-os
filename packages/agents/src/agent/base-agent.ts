@@ -98,7 +98,8 @@ import {
   turnChoiceOf,
   withPrelude,
 } from './step/prelude';
-import { hasOtherMessages } from './step/deliver';
+import { hasOtherMessages, takesPress } from './step/deliver';
+import { openPresses, waitAtRest } from './step/press-step';
 import type {
   CallClosing,
   Delegation,
@@ -119,11 +120,11 @@ import {
 } from './step/step-request';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
-import { endOfTurn } from './rules/turn-rules';
+import { endOfTurn, restsAfterPress } from './rules/turn-rules';
 import { FILES_AND_CODE, OwnTools } from './own-tools';
 import { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 
-const { interrupt, compact } = AgentMessageKindSchema.enum;
+const { interrupt, compact, retry } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;
 
 /** The task an agent is of: the fields of the step's context that never change. */
@@ -508,8 +509,9 @@ export abstract class BaseAgent {
    *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
    *    with one the step goes on to its work.
    * 3. The tools of the step, assembled anew (`assembleTurnTools`).
-   * 4. The work: open calls → the tool step; otherwise the step's request is read once (`readStepRequest`): the start,
-   *    what changed since it and the tools; then one rule (`stepWork`) chooses by
+   * 4. The work: open calls → the tool step; a press of a button the step takes → it is written as an open call
+   *    (`openPresses`), and a conversation at rest after a press waits without the model; otherwise the step's request
+   *    is read once (`readStepRequest`): the start, what changed since it and the tools; then one rule (`stepWork`) chooses by
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
    *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction
@@ -529,6 +531,7 @@ export abstract class BaseAgent {
       interrupted: ctx.messages.some((message) => message.kind === interrupt),
       compact: ctx.messages.some((message) => message.kind === compact),
       otherMessages: await hasOtherMessages(this, ctx),
+      retried: ctx.messages.some((message) => message.kind === retry),
       open: state.calls.filter((call) => call.state !== done),
       choice,
     };
@@ -550,6 +553,22 @@ export abstract class BaseAgent {
         await this.toolStep(ctx, state, toRun, turn),
         prelude,
       );
+    }
+    if (!plan.compact) {
+      if (takesPress(ctx.messages))
+        return withPrelude(
+          this,
+          ctx,
+          openPresses(
+            this,
+            ctx,
+            prelude?.patch.turns ?? session.turns,
+            startedAt,
+          ),
+          prelude,
+        );
+      if (!plan.otherMessages && (await this.restsAfterPress(state)))
+        return waitAtRest(ctx, startedAt);
     }
     const request = await readStepRequest(this, ctx, state, turn);
     // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
@@ -624,6 +643,15 @@ export abstract class BaseAgent {
       case 'model':
         return this.modelStep(ctx, session, state, request, prelude);
     }
+  }
+
+  /** Whether the conversation is at rest after a press; a compaction may hide what still waits for an answer. */
+  private async restsAfterPress(state: AgentState): Promise<boolean> {
+    if (!restsAfterPress(state.entries)) return false;
+    return (
+      !state.entries.some(({ kind }) => kind === 'compaction') ||
+      restsAfterPress(await this.history.after(this.task.taskId, 0))
+    );
   }
 
   /**

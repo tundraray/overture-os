@@ -69,6 +69,24 @@ function userMessage(seq: number): HistoryEntry {
   };
 }
 
+function press(seq: number, callId: string): HistoryEntry {
+  return {
+    seq,
+    kind: 'action_call',
+    createdAt,
+    content: {
+      source: 'button',
+      call: {
+        callId,
+        tool: 'plugin__notes__add_note',
+        server: null,
+        args: {},
+        action: { plugin: { key: 'notes', name: 'Notes' }, title: 'Add note' },
+      },
+    },
+  };
+}
+
 function continued(seq: number): HistoryEntry {
   return {
     seq,
@@ -113,6 +131,21 @@ describe('the tail boundary keeps the last whole steps that fit a quarter of the
       ],
       throughSeq: 5,
       tailEntries: 5,
+      oversized: false,
+    },
+    {
+      row: 'a press of a button stays with its result, whatever the model wrote between them',
+      entries: [
+        userMessage(1),
+        answer(2, ['c0']),
+        result(3, 'c0', 10),
+        press(4, 'p1'),
+        answer(5, []),
+        result(6, 'p1', 1990),
+        answer(7, []),
+      ],
+      throughSeq: 6,
+      tailEntries: 1,
       oversized: false,
     },
     {

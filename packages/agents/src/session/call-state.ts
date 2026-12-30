@@ -1,4 +1,5 @@
 import {
+  type ActionCallSource,
   procedureNameOf,
   type ToolCallState,
   ToolCallStateSchema,
@@ -14,6 +15,8 @@ import type {
 /** The origin of a call is recorded before any attempt to execute it. */
 type CallOrigin =
   | { readonly kind: 'model' }
+  /** A call of a plugin's action the model did not make. */
+  | { readonly kind: ActionCallSource }
   | {
       readonly kind: 'procedure';
       readonly procedureCallId: string;
@@ -24,7 +27,7 @@ type CallOrigin =
 export interface CallState {
   readonly callId: string;
   readonly origin: CallOrigin;
-  /** The seq of the model answer or the procedure's operation record. */
+  /** The seq of the record that opened the call: a model answer, a procedure's operation or an `action_call`. */
   readonly answerSeq: number;
   /** Position of the call within its answer. */
   readonly position: number;
@@ -145,6 +148,22 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
           call: {
             ...call,
             origin: { kind: 'procedure', procedureCallId, operationId },
+            answerSeq: entry.seq,
+            position: 0,
+            sentAt: null,
+            delegation: null,
+            result: null,
+          },
+          confirmationAsked: false,
+        });
+        break;
+      }
+      case 'action_call': {
+        const { source, call } = entry.content;
+        calls.set(call.callId, {
+          call: {
+            ...call,
+            origin: { kind: source },
             answerSeq: entry.seq,
             position: 0,
             sentAt: null,

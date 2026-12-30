@@ -333,7 +333,7 @@ export class ViewOperations {
   }
 
   /**
-   * Stored entries as the user reads them: each answer with its calls, each result without the child's id, each message
+   * Stored entries as the user reads them: each answer and each press with its calls, each result without the child's id, each message
    * with what he sees of its references.
    */
   private async shown(
@@ -341,15 +341,20 @@ export class ViewOperations {
     ownerId: string,
     stored: readonly PageEntry[],
   ): Promise<AgentHistoryEntry[]> {
-    const answers = stored.filter((entry) => entry.kind === 'model_answer');
     const calls = await this.callsOf(
       task.taskId,
-      answers,
+      stored,
       task.status === stopped,
     );
     const entries = await this.shownMessages.entries(ownerId, stored);
     return entries.map((entry) => {
       if (entry.kind === 'tool_result') return shownResult(entry);
+      if (entry.kind === 'action_call') {
+        const [call] = calls.get(entry.seq) ?? [];
+        if (call === undefined)
+          throw new Error(`Press ${entry.content.call.callId} has no state`);
+        return { ...entry, content: { ...entry.content, call } };
+      }
       return entry.kind === 'model_answer'
         ? {
             ...entry,
@@ -594,16 +599,19 @@ export class ViewOperations {
     return pending;
   }
 
-  /** The tool calls of the given answers with their state, by answer and position. */
+  /** The tool calls the given entries opened with their state, by the seq of their answer or press and by position. */
   private async callsOf(
     agentId: string,
-    answers: readonly Extract<PageEntry, { kind: 'model_answer' }>[],
+    stored: readonly PageEntry[],
     shownClosed: boolean,
   ): Promise<Map<number, AnswerToolCall[]>> {
     const byAnswer = new Map<number, AnswerToolCall[]>();
-    const callIds = answers.flatMap((answer) =>
-      answer.content.toolCalls.map((call) => call.callId),
-    );
+    const answers = stored.filter((entry) => entry.kind === 'model_answer');
+    const presses = stored.filter((entry) => entry.kind === 'action_call');
+    const callIds = [
+      ...answers.flatMap((answer) => answer.content.toolCalls),
+      ...presses.map((press) => press.content.call),
+    ].map((call) => call.callId);
     const parentIds = answers.flatMap((answer) =>
       answer.content.toolCalls
         .filter((call) => procedureNameOf(call.tool, call.server) !== null)
@@ -616,7 +624,7 @@ export class ViewOperations {
     const all = foldCalls(
       [...answers, ...records, ...operations].sort((a, b) => a.seq - b.seq),
     );
-    const calls = all.filter((call) => call.origin.kind === 'model');
+    const calls = all.filter((call) => call.origin.kind !== 'procedure');
     const versions = new Map<string, Promise<DeepAgentContent | null>>();
     const displays = await this.withScripts(
       calls.map((call) => ({ ...call, agentId })),

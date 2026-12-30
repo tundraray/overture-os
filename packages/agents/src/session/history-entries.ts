@@ -85,6 +85,9 @@ const AnswerCallSchema = z.object({
 });
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
+/** A call of a plugin's action the model did not make: it always names its plugin and title. */
+export const ActionCallSchema = AnswerCallSchema.required({ action: true });
+
 /** A checked operation's projection, persisted with its ordinary tool result. */
 const ProcedureValueSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -245,7 +248,7 @@ export const HistoryContentSchemas = {
   /** A call of a plugin's action that the model did not make: `source` — who opened it. */
   action_call: z.object({
     source: ActionCallSourceSchema,
-    call: AnswerCallSchema,
+    call: ActionCallSchema,
   }),
   /**
    * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
@@ -384,4 +387,19 @@ export function callIdOf(
 ): string | null {
   if ('call' in content) return content.call.callId;
   return 'callId' in content ? content.callId : null;
+}
+
+/** The entries without the calls opened by entries of the given kind: neither the opening nor any record after it. */
+export function withoutCallsOf<
+  T extends Pick<HistoryEntry, 'kind' | 'content'>,
+>(entries: readonly T[], kind: 'procedure_operation' | 'action_call'): T[] {
+  const left = new Set(
+    entries.flatMap((entry) =>
+      entry.kind === kind ? [callIdOf(entry.content)] : [],
+    ),
+  );
+  return entries.filter((entry) => {
+    const id = callIdOf(entry.content);
+    return id === null || !left.has(id);
+  });
 }

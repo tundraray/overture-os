@@ -123,6 +123,26 @@ describe('the state of a tool call is derived from the records its history holds
       ],
     ],
     [
+      'a press of a button is a call with the same states',
+      [
+        entry(2, 'action_call', {
+          source: 'button',
+          call: {
+            callId: 'p1',
+            tool: 'plugin__notes__add_note',
+            server: null,
+            args: {},
+            action: {
+              plugin: { key: 'notes', name: 'Notes' },
+              title: 'Add note',
+            },
+          },
+        }),
+        confirmation(3, 'p1'),
+      ],
+      ['p1 2/0 awaiting_confirmation {} sent=- result=-'],
+    ],
+    [
       'a record whose answer is not among the entries is skipped',
       [entry(1, 'tool_result', RESULT), sent(2, 'c9'), answer(3, 'c2')],
       ['c2 3/0 requested {"days":30} sent=- result=-'],

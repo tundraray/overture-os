@@ -106,11 +106,17 @@ export interface ActionCheckFacts {
   readonly tool: NamedAction['tool'];
   readonly projectOpen: boolean;
   readonly args: unknown;
-  /** The rules of a call the model made: how often it made the same one, and whether its steps wait for approval. */
-  readonly model: {
-    readonly repeat: RepeatDecision;
-    readonly planMode: boolean;
-  };
+  /**
+   * Who calls. The model's call has rules of its own: how often it made the same one, and whether its steps wait for
+   * approval. A button is pressed by the user, who answers the card himself even in a schedule's run.
+   */
+  readonly source:
+    | {
+        readonly kind: 'model';
+        readonly repeat: RepeatDecision;
+        readonly planMode: boolean;
+      }
+    | { readonly kind: 'button' };
   /** The user approved this call on its card, or what may stand for his decision. */
   readonly consent: 'approved' | Omit<CallRuleFacts, 'cardKind'>;
 }
@@ -132,7 +138,7 @@ export type ActionVerdict =
  * model's calls and the consent of a changing action follow.
  */
 export function checkAction(facts: ActionCheckFacts): ActionVerdict {
-  const { tool, projectOpen, model, consent } = facts;
+  const { tool, projectOpen, source, consent } = facts;
   if (tool === null) return PLUGIN_OFF_REFUSAL;
   const { declared } = tool.action;
   const availability = actionAvailability(declared, projectOpen);
@@ -140,24 +146,30 @@ export function checkAction(facts: ActionCheckFacts): ActionVerdict {
   const parsed = parseArgs(tool.inputSchema, facts.args);
   if (parsed.kind === 'refused')
     return { kind: 'refuse', reason: parsed.reason, text: parsed.text };
-  if (model.repeat.kind === 'refuse')
-    return {
-      kind: 'refuse',
-      reason: repeatedCall,
-      text: repeatRefusalText(model.repeat.callIds),
-    };
   const { changes } = declared;
-  const planRefused = planRefusal({
-    planMode: model.planMode,
-    readOnly: !changes,
-    needsCard: changes,
-    cardByArgs: false,
-    proposesSteps: false,
-  });
-  if (planRefused !== null) return { kind: 'refuse', ...planRefused };
+  if (source.kind === 'model') {
+    if (source.repeat.kind === 'refuse')
+      return {
+        kind: 'refuse',
+        reason: repeatedCall,
+        text: repeatRefusalText(source.repeat.callIds),
+      };
+    const planRefused = planRefusal({
+      planMode: source.planMode,
+      readOnly: !changes,
+      needsCard: changes,
+      cardByArgs: false,
+      proposesSteps: false,
+    });
+    if (planRefused !== null) return { kind: 'refuse', ...planRefused };
+  }
   const run = { kind: 'run', tool, args: parsed.args } as const;
   if (!changes || consent === 'approved') return run;
-  const ruling = callRule({ ...consent, cardKind: AGENTS_TOOL_CONFIRMATION });
+  const ruling = callRule({
+    ...consent,
+    scheduleId: source.kind === 'button' ? null : consent.scheduleId,
+    cardKind: AGENTS_TOOL_CONFIRMATION,
+  });
   switch (ruling.kind) {
     case 'send':
       return { ...run, grant: ruling.grant };

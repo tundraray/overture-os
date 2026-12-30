@@ -53,6 +53,7 @@ function actionTools() {
     { resolve: () => Promise.resolve(null) },
     { run, read: run },
     { lastMessage: () => Promise.resolve(undefined) },
+    { find: () => Promise.reject(new Error('not read by these tests')) },
     { read: () => Promise.reject(new Error('not read by these tests')) },
     (entry) => {
       audits.push(entry);
@@ -69,7 +70,11 @@ interface Call {
   readonly pluginOn?: boolean;
   readonly projectOpen?: boolean;
   readonly planMode?: boolean;
-  readonly repeat?: ActionCheckFacts['model']['repeat'];
+  readonly repeat?: Extract<
+    ActionCheckFacts['source'],
+    { kind: 'model' }
+  >['repeat'];
+  readonly source?: ActionCheckFacts['source'];
   readonly consent?:
     'approved' | Partial<Exclude<ActionCheckFacts['consent'], 'approved'>>;
 }
@@ -81,6 +86,7 @@ function verdictOf({
   projectOpen = true,
   planMode = false,
   repeat = { kind: 'run' },
+  source = { kind: 'model', repeat, planMode },
   consent = {},
 }: Call): ActionVerdict {
   const named = namedAction(
@@ -93,7 +99,7 @@ function verdictOf({
     tool: named.tool,
     projectOpen,
     args,
-    model: { repeat, planMode },
+    source,
     consent:
       consent === 'approved'
         ? consent
@@ -193,6 +199,48 @@ describe('the check of an action the agent calls', () => {
     ],
   ])('%s', (_, call, expected) => {
     expect(verdictOf(call)).toMatchObject(expected);
+  });
+
+  // Red if a press runs without the user's decision, or meets a rule written for the model.
+  it.each<[string, Omit<Call, 'source'>, object]>([
+    ['a reading action runs', { action: READ }, { kind: 'run' }],
+    [
+      'a changing action asks the user in the run of a full schedule',
+      {
+        action: CHANGE,
+        args: NOTE,
+        consent: { scheduleId: 'schedule-1', scheduleAccess: 'full' },
+      },
+      { kind: 'ask' },
+    ],
+    [
+      'a changing action asks the user in the run of a reading schedule',
+      { action: CHANGE, args: NOTE, consent: { scheduleId: 'schedule-1' } },
+      { kind: 'ask' },
+    ],
+    [
+      "a changing action goes by the conversation's permission in a schedule's run too",
+      {
+        action: CHANGE,
+        args: NOTE,
+        consent: { scheduleId: 'schedule-1', conversationPairs: [PAIR] },
+      },
+      { kind: 'run', grant: { kind: 'conversation' } },
+    ],
+    [
+      'an action of a plugin that is off is refused',
+      { action: CHANGE, args: NOTE, pluginOn: false, consent: 'approved' },
+      refused('plugin_off'),
+    ],
+    [
+      'wrong arguments are refused before the card',
+      { action: CHANGE, args: { text: 5 } },
+      refused('invalid_arguments'),
+    ],
+  ])('pressed with a button: %s', (_, call, expected) => {
+    expect(verdictOf({ ...call, source: { kind: 'button' } })).toMatchObject(
+      expected,
+    );
   });
 
   it('an action whose plugin was turned off right before the launch runs nothing and leaves one refusal record', async () => {

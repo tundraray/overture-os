@@ -7,6 +7,7 @@ import {
 import {
   ConversationsRepository,
   MessagesRepository,
+  RuntimeInboxRepository,
   RuntimeModelCallsRepository,
 } from '@overture-os/db';
 import {
@@ -29,6 +30,7 @@ import { writePartialAnswer } from './agent/step/partial-answer';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from './agents.tokens';
 import type { AgentsConfig } from './config';
 import { ModelClient } from './model/model-client';
+import { CallRecords } from './session/call-records';
 import { History } from './session/history';
 import { AgentTaskInputSchema, Sessions } from './session/sessions';
 import { ScriptTaskInputSchema } from './session/task-tree';
@@ -41,7 +43,7 @@ import { ToolRegistry } from './tools/tool-registry';
  * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
  * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
- * into the history, the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks,
+ * into the history and ends the presses of a stopped or failed conversation, the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks,
  * and the handler of a background script's task with its end hook.
  * Once every module has registered its external tools it closes the registry.
  */
@@ -73,9 +75,12 @@ export class AgentsRegistration
     private readonly endHooks: Pick<TaskEndHooks, 'register'>,
     @Inject(ModelClient) private readonly modelClient: ModelClient,
     @Inject(History) private readonly history: History,
+    @Inject(CallRecords) private readonly callRecords: CallRecords,
     @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(MessagesRepository)
     private readonly messageRows: MessagesRepository,
+    @Inject(RuntimeInboxRepository)
+    private readonly inboxRows: RuntimeInboxRepository,
     @Inject(TaskControl)
     private readonly tasks: Pick<TaskControl, 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
@@ -99,6 +104,9 @@ export class AgentsRegistration
       if (end.status === 'stopped')
         await writePartialAnswer(partialAnswer, end, 'stop');
     });
+    const deliveredLogger = this.logger.child({
+      service: 'agents.delivered-messages',
+    });
     this.endHooks.register(DELIVERED_MESSAGES_HOOK, async (end) => {
       // Only an agent has a history to write into.
       if (AGENT_TASK_TYPES.includes(end.type))
@@ -108,6 +116,9 @@ export class AgentsRegistration
             sessions: this.sessions,
             messageRows: this.messageRows,
             tasks: this.tasks,
+            callRecords: this.callRecords,
+            inboxRows: this.inboxRows,
+            logger: deliveredLogger,
           },
           end,
         );

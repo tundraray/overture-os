@@ -203,7 +203,7 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
 
 /**
  * Reads the facts of the call rule now: in a schedule's run (chat-scheduling KD-4) its mark and its access level, which
- * the step read with the caller's attendance; in the user's own turn the pairs allowed to the conversation.
+ * the step read with the caller's attendance; and the pairs allowed to the conversation.
  */
 async function grantFactsOf(
   agent: Pick<BaseAgent, 'conversationRows'>,
@@ -217,10 +217,7 @@ async function grantFactsOf(
     attendance.kind === 'schedule'
       ? attendance.access
       : ScheduleAccessSchema.enum.read;
-  const conversationPairs =
-    scheduleId === null
-      ? await agent.conversationRows.grantedTools(rootId)
-      : [];
+  const conversationPairs = await agent.conversationRows.grantedTools(rootId);
   return { pair, scheduleId, scheduleAccess, conversationPairs };
 }
 
@@ -428,7 +425,7 @@ function commitOf(
  * - A call in `sending` — its `tool_sent` intent is written and it has no result — is never sent again:
  *   `unknown`, a code run `interrupted` by a restart, also when the owner is disabled. A step finds it so only
  *   when a step was lost after the intent; an interrupt or a stop closes it elsewhere.
- * - A call of a plugin's action is decided whole by `checkAction`, then goes the same ways as any other: refused with
+ * - A call of a plugin's action, the model's or a press of a button, is decided whole by `checkAction`, then goes the same ways as any other: refused with
  *   one audit record, asked about, sent by a decision or a permission, or run.
  * - Every other open call, in order: a name outside the turn's tools is `tool_not_in_definition` — not available —
  *   and arguments that do not fit the tool's schema `invalid_arguments`; a refused call never reaches its tool;
@@ -515,7 +512,7 @@ export async function runToolStep(
   /** The servers a direct call of this step ended `auth_required` on. */
   const authRequiredServers = new Set<string>();
   // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
-  const stepContext: Omit<ConfirmContext, 'toEnd'> = {
+  const stepContext: Omit<ConfirmContext, 'toEnd' | 'pressed'> = {
     taskId: ctx.taskId,
     signal: ctx.signal,
     logger: ctx.logger,
@@ -992,13 +989,17 @@ export async function runToolStep(
       return undefined;
     }
     if (callDecision === undefined) assertNotAsked(call, ctx.taskId);
-    const repeat = repeatOf({ call, past });
+    const repeat =
+      call.origin.kind === 'button' ? null : repeatOf({ call, past });
     const granted = await grantFactsOf(agent, caller, pair);
     const verdict = checkAction({
       tool,
       projectOpen,
       args: call.args,
-      model: { repeat, planMode },
+      source:
+        repeat === null
+          ? { kind: 'button' }
+          : { kind: 'model', repeat, planMode },
       consent: callDecision === undefined ? granted : 'approved',
     });
     if (verdict.kind === 'refuse') {
@@ -1013,7 +1014,7 @@ export async function runToolStep(
       refuse(call, verdict.reason, verdict.text);
       return undefined;
     }
-    if (repeat.kind !== 'refuse') countRepeat(call, repeat);
+    if (repeat !== null && repeat.kind !== 'refuse') countRepeat(call, repeat);
     const resolved: ResolvedCall = {
       callId: call.callId,
       tool: verdict.tool,
@@ -1063,6 +1064,7 @@ export async function runToolStep(
         ...stepContext,
         // The next operation of a procedure reads this one's result.
         toEnd: call.origin.kind === 'procedure',
+        ...(call.origin.kind === 'button' ? { pressed: true as const } : {}),
       };
 
       const action = namedAction(requestedName(call), sessionTools, listed);

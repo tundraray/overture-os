@@ -1,4 +1,5 @@
 import type {
+  ActionCallSource,
   Confirmation,
   FileSummary,
   Mention,
@@ -205,10 +206,20 @@ export type ShownResult = Omit<StoredResult, 'content'> & {
 
 /**
  * An entry of `history` (design-agents.md, HistoryEntry): as stored, except that each tool call of a
- * `model_answer` carries its state, folded from the call's records, which are not entries of their own.
+ * `model_answer` and of an `action_call` carries its state, folded from the call's records, which are not entries of
+ * their own.
  */
 export type AgentHistoryEntry =
-  | Exclude<PageEntry, { kind: 'model_answer' | 'tool_result' }>
+  | Exclude<PageEntry, { kind: 'model_answer' | 'action_call' | 'tool_result' }>
+  | {
+      readonly seq: number;
+      readonly kind: 'action_call';
+      readonly createdAt: Date;
+      readonly content: {
+        readonly source: ActionCallSource;
+        readonly call: AnswerToolCall;
+      };
+    }
   | ShownResult
   | {
       readonly seq: number;

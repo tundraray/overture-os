@@ -11,12 +11,11 @@ import {
 import { foldCalls, requestedName } from '../session/call-state';
 import {
   type AgentToolDefinition,
-  callIdOf,
   type HistoryContent,
   type HistoryEntry,
   type RequestTool,
+  withoutCallsOf,
 } from '../session/history-entries';
-import type { NewHistoryEntry } from '../session/history';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
 import type {
   AgentToolCall,
@@ -216,6 +215,47 @@ function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
 /** A card the user declined: the platform's own refusals have the outcome `refused`. */
 const DECLINED_BY_USER = 'The user declined this call, so it did not run.';
 
+/** How a call ended as the model reads it: its text, after its outcome when it is not a success. */
+function endingText(
+  result: HistoryContent<'tool_result'>,
+  previewChars: number | undefined,
+): string {
+  const text = withSourceLines(
+    resultText(result.text ?? '', previewChars),
+    result.sources,
+  );
+  return result.outcome === 'success'
+    ? text
+    : [
+        `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
+        result.outcome === 'rejected' ? DECLINED_BY_USER : '',
+        text,
+      ]
+        .filter((part) => part !== '')
+        .join('\n');
+}
+
+/** The platform's line before a press of a button: whose action it was and that nothing is asked about it. */
+export const PRESS_HEADING =
+  'From the platform, not from the user: the user ran this action of a plugin with its button, not you. ' +
+  'It has ended as told below. Take it into account; do not run it again unless asked.';
+
+/** The note about a closed press: the action, its arguments and how it ended. */
+function pressMessage(
+  { tool, action }: HistoryContent<'action_call'>['call'],
+  result: HistoryContent<'tool_result'>,
+  previewChars: number | undefined,
+): AgentTurnMessage {
+  return {
+    role: 'user',
+    content: `${PRESS_HEADING}\n${envelope(
+      `action ${tool} "${action.title}"`,
+      action.plugin.name,
+      `Arguments: ${JSON.stringify(result.args)}\nResult: ${endingText(result, previewChars)}`,
+    )}`,
+  };
+}
+
 /**
  * A call's result in the data envelope. The tools it opened are read after its text, whole even in a preview, and
  * `opened` holds the other form of the result, by references: `withToolReferences` chooses between them.
@@ -226,20 +266,7 @@ function toolResultOf(
   /** Whether a reference to the tool finds its description in the request. */
   isHeld: (name: string) => boolean,
 ): AgentToolResult {
-  const text = withSourceLines(
-    resultText(result.text ?? '', previewChars),
-    result.sources,
-  );
-  const data =
-    result.outcome === 'success'
-      ? text
-      : [
-          `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
-          result.outcome === 'rejected' ? DECLINED_BY_USER : '',
-          text,
-        ]
-          .filter((part) => part !== '')
-          .join('\n');
+  const data = endingText(result, previewChars);
   const { tools = [] } = result;
   const source = `tool ${result.tool}`;
   const author = resultAuthor(result);
@@ -426,28 +453,14 @@ function answerCalls(
   return byAnswer;
 }
 
-/** Internal procedure calls are journal data, not separate model messages. */
-export function withoutProcedureOperations<T extends NewHistoryEntry>(
-  entries: readonly T[],
-): T[] {
-  const internal = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === 'procedure_operation' ? [entry.content.call.callId] : [],
-    ),
-  );
-  return entries.filter((entry) => {
-    const id = callIdOf(entry.content);
-    return id === null || !internal.has(id);
-  });
-}
-
 /**
  * The provider messages of a history (KD-1, Invariant 3): a model answer is followed by the results of all
  * its calls in one `tool` message, and a message written while some calls of the answer were still open
  * goes after the answer's last result, so no message stands between a call and its result.
  * Records of state are not messages: the model sees a call and its result, not the call's state records, and
  * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
- * message (turn-context KD-5).
+ * message (turn-context KD-5). A press of a button is no call of the model: once closed, it is a platform note where its
+ * result stands.
  */
 export function buildProviderMessages(
   input: ProviderMessagesInput,
@@ -469,9 +482,22 @@ export function buildProviderMessages(
     deferred = [];
   };
 
+  /** Adds a message, after the last result when calls of the model are open. */
+  const tell = (message: AgentTurnMessage): void => {
+    (openCalls.size > 0 ? deferred : messages).push(message);
+  };
+
   for (const { entries, startSeq } of visibleSegments(input)) {
-    const segment = withoutProcedureOperations(entries);
+    // Internal procedure calls are journal data, not separate model messages.
+    const segment = withoutCallsOf(entries, 'procedure_operation');
     const calls = answerCalls(segment);
+    const pressed = new Map(
+      segment.flatMap((entry) =>
+        entry.kind === 'action_call'
+          ? [[entry.content.call.callId, entry.content.call] as const]
+          : [],
+      ),
+    );
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
         continue;
@@ -497,7 +523,12 @@ export function buildProviderMessages(
           openCalls = new Set(toolCalls.map((call) => call.toolCallId));
           break;
         }
-        case 'tool_result':
+        case 'tool_result': {
+          const press = pressed.get(entry.content.callId);
+          if (press !== undefined) {
+            tell(pressMessage(press, entry.content, previewChars(entry)));
+            break;
+          }
           results.push(
             toolResultOf(entry.content, previewChars(entry), (name) =>
               // The request holds as loaded whatever was opened after its start, but what the start gives without
@@ -510,6 +541,7 @@ export function buildProviderMessages(
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
+        }
         case 'procedure_operation':
         case 'action_call':
         case 'tool_confirmation':
@@ -517,8 +549,7 @@ export function buildProviderMessages(
         case 'tool_sent':
           break;
         default:
-          if (openCalls.size > 0) deferred.push(messageOf(entry));
-          else messages.push(messageOf(entry));
+          tell(messageOf(entry));
       }
     }
   }

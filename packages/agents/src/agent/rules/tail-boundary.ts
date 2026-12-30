@@ -1,6 +1,8 @@
 import { tokensOfBytes } from '../../model/token-estimate';
-import { withoutProcedureOperations } from '../../model/provider-messages';
-import type { HistoryEntry } from '../../session/history-entries';
+import {
+  type HistoryEntry,
+  withoutCallsOf,
+} from '../../session/history-entries';
 import { entryBytes } from './compaction-rules';
 
 /** The tail's share of the room the threshold leaves the history after the answer room: a quarter (context-compaction KD-5). */
@@ -32,20 +34,22 @@ function ownEntries(entries: readonly HistoryEntry[]): HistoryEntry[] {
 }
 
 /**
- * The entries in whole steps: a step ends when every call of its model answer has its result, an answer without
- * calls at once; what comes before an answer goes with its step, what follows the last closed step goes with it.
+ * The entries in whole steps: a step ends when every call of its model answer and every press of a button before it
+ * has its result, an answer without calls at once; what comes before an answer goes with its step, what follows the last
+ * closed step goes with it.
  */
 function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
   const steps: HistoryEntry[][] = [];
   let current: HistoryEntry[] = [];
-  let open = new Set<string>();
+  const open = new Set<string>();
   let answered = false;
   for (const entry of entries) {
     current.push(entry);
     if (entry.kind === 'model_answer') {
       answered = true;
-      open = new Set(entry.content.toolCalls.map((call) => call.callId));
+      for (const { callId } of entry.content.toolCalls) open.add(callId);
     }
+    if (entry.kind === 'action_call') open.add(entry.content.call.callId);
     if (entry.kind === 'tool_result') open.delete(entry.content.callId);
     if (answered && open.size === 0) {
       steps.push(current);
@@ -60,7 +64,7 @@ function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
 
 function tokensOf(entries: readonly HistoryEntry[]): number {
   return tokensOfBytes(
-    withoutProcedureOperations(entries).reduce(
+    withoutCallsOf(entries, 'procedure_operation').reduce(
       (sum, entry) => sum + entryBytes(entry),
       0,
     ),

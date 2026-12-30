@@ -3,7 +3,13 @@ import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
 
 import type { BaseAgent } from '../base-agent';
 import type { NewHistoryEntry } from '../../session/history';
-import { chatTurns, entriesOf, writeDelivered } from './deliver';
+import {
+  chatTurns,
+  entriesOf,
+  hasOtherMessages,
+  takesPress,
+  writeDelivered,
+} from './deliver';
 import { childrenInFlight } from './model-step';
 
 // DC-1, turn-context KD-2: in a chat every `user_message` of the user and every `retry` of a failed turn starts a
@@ -366,11 +372,111 @@ describe('what the end of an agent writes into its history', () => {
 
     await writeDelivered(agent, {
       taskId: 'a1',
+      parentId: 'parent',
       ownerId: 'owner',
+      status: reason === undefined ? 'stopped' : 'failed',
       failure: reason === undefined ? null : { reason, message: 'failed' },
       delivered,
     });
 
     expect(written).toEqual(expected);
   });
+});
+
+const CALL = {
+  callId: 'p1',
+  tool: 'plugin__notes__add_note',
+  server: null,
+  action: { plugin: { key: 'notes', name: 'Notes' }, title: 'Add note' },
+  args: { text: 'Buy paper' },
+};
+const pressed = { ...message('action_call', { call: CALL }), messageId: 'm9' };
+const opened = {
+  kind: 'action_call',
+  content: { source: 'button', call: CALL },
+};
+
+// Red if a press made before an interrupt runs after it, or one made after it is lost.
+describe('a press of a button among the messages of a step', () => {
+  const agent = {
+    sessions: { getMany: async () => new Map() },
+  } as unknown as Parameters<typeof entriesOf>[0];
+  const interrupt = message('interrupt', {});
+  const closed = {
+    kind: 'tool_result',
+    content: expect.objectContaining({
+      callId: 'p1',
+      outcome: 'interrupted',
+    }) as unknown,
+  };
+
+  it.each<[string, StepMessage[], boolean, boolean, unknown[]]>([
+    ['alone, it is an open call', [pressed], true, true, [opened]],
+    [
+      'before an interrupt, it is closed with the turn',
+      [pressed, interrupt],
+      false,
+      false,
+      [opened, closed],
+    ],
+    [
+      'after an interrupt, it is an open call',
+      [interrupt, pressed],
+      true,
+      true,
+      [opened],
+    ],
+  ])('%s', async (_name, messages, runs, others, expected) => {
+    const ctx = {
+      taskId: 'a1',
+      ownerId: 'owner',
+      type: 'chat',
+      input: {},
+      messages,
+    };
+    expect(takesPress(messages)).toBe(runs);
+    expect(
+      await hasOtherMessages({ tasks: {} } as Pick<BaseAgent, 'tasks'>, ctx),
+    ).toBe(others);
+    expect(await entriesOf(agent, ctx)).toEqual(expected);
+  });
+});
+
+// Red if a press left in the queue or open in the history runs after the conversation was stopped or failed.
+it('the end of a conversation takes its presses off the queue, closes them and then writes its failure', async () => {
+  const written: string[] = [];
+  const agent = {
+    sessions: { getMany: async () => new Map() },
+    tasks: { get: async () => ({ type: 'chat', input: {} }) },
+    history: {
+      append: async (_taskId: string, entries: NewHistoryEntry[]) => {
+        written.push(...entries.map(({ kind }) => kind));
+        return [];
+      },
+    },
+    inboxRows: {
+      listPending: async () => [sent, pressed],
+      markDelivered: async (_taskId: string, ids: string[]) => {
+        written.push(`delivered ${ids.join()}`);
+        return [];
+      },
+    },
+    callRecords: {
+      closePresses: async () => {
+        written.push('closed');
+        return [];
+      },
+    },
+  } as unknown as Parameters<typeof writeDelivered>[0];
+
+  await writeDelivered(agent, {
+    taskId: 'root',
+    parentId: null,
+    ownerId: 'owner',
+    status: 'failed',
+    failure: { reason: 'step_timeout', message: 'failed' },
+    delivered: [],
+  });
+
+  expect(written).toEqual(['action_call', 'delivered m9', 'closed', 'event']);
 });

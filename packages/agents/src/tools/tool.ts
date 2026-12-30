@@ -218,6 +218,8 @@ export interface OutsideToolInput<Args> {
   readonly guard: StepContext['guard'];
   /** The caller needs the result in this call: a code run is waited for and never goes to the background. */
   readonly toEnd: boolean;
+  /** The user called the tool with a button in the conversation, not an agent. */
+  readonly pressed?: true;
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
   readonly confirmed?: unknown;
   /**

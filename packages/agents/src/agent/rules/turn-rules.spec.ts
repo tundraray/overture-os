@@ -7,6 +7,7 @@ import {
   goesOnFromCut,
   endOfTurn,
   noticeContent,
+  restsAfterPress,
 } from './turn-rules';
 
 // KD-2, end of turn, DC-3, DC-4 (final subagent, design-runtime.md KD-5), Invariant 4, Notes 6: an
@@ -255,6 +256,152 @@ describe('the closed calls of the current turn', () => {
     const calls = closedCallsOfTurn({ entries, calls: foldCalls(entries) });
 
     expect(calls.map((call) => call.callId)).toEqual(['c1', 'c2']);
+  });
+});
+
+// Red if a press of a button calls the model in a conversation at rest, or leaves a message of the user unanswered.
+describe('a conversation rests after a press', () => {
+  const createdAt = new Date('2026-12-30T10:00:00.000Z');
+  type Kind = HistoryEntry['kind'];
+  const entry = <K extends Kind>(
+    kind: K,
+    content: Extract<HistoryEntry, { kind: K }>['content'],
+  ) => ({ kind, content }) as Pick<HistoryEntry, 'kind' | 'content'>;
+  const message = {
+    text: 'Look at this',
+    tools: [],
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+    context: null,
+  };
+  const called = { tool: 'plugin__notes__add_note', server: null, args: {} };
+  const event = (
+    name: Extract<HistoryEntry, { kind: 'event' }>['content']['event'],
+    reason: string | null = null,
+  ) => entry('event', { event: name, reason, model: null });
+  const answer = (...callIds: string[]) =>
+    entry('model_answer', {
+      text: 'text',
+      toolCalls: callIds.map((callId) => ({ callId, ...called })),
+      generationId: 'generation-1',
+      firstTokenAt: null,
+    });
+  const result = (callId: string) =>
+    entry('tool_result', {
+      callId,
+      ...called,
+      outcome: 'success',
+      refusalReason: null,
+      refusalDetail: null,
+      text: 'done',
+      startedAt: null,
+      finishedAt: null,
+      sources: [],
+      file: null,
+    });
+  const user = entry('user_message', message);
+  const pressOpened = entry('action_call', {
+    source: 'button',
+    call: {
+      callId: 'p1',
+      ...called,
+      action: { plugin: { key: 'notes', name: 'Notes' }, title: 'Add note' },
+    },
+  });
+  const press = [
+    pressOpened,
+    entry('tool_confirmation', { callId: 'p1', questionId: 'q1' }),
+    entry('tool_decision', { callId: 'p1', approved: true }),
+    entry('tool_sent', { callId: 'p1', startedAt: createdAt.toISOString() }),
+    result('p1'),
+  ];
+  const summary = entry('compaction', {
+    summary: 'Summary',
+    throughSeq: 1,
+    tailPreviewChars: null,
+  });
+
+  it.each<[string, Pick<HistoryEntry, 'kind' | 'content'>[], boolean]>([
+    ['one press after an answer', [user, answer(), ...press], true],
+    ['a press in an empty conversation', press, true],
+    ['no press at all', [user, answer(), summary], false],
+    ['a press the last answer followed', [...press, user, answer()], false],
+    [
+      'a press after a compaction and service entries',
+      [
+        answer(),
+        event('compacted'),
+        summary,
+        entry('platform_message', { sections: [], timeZone: null }),
+        event('compaction_failed', 'call_failed'),
+        ...press,
+      ],
+      true,
+    ],
+    [
+      'a press after an interrupt',
+      [user, event('interrupted'), ...press],
+      true,
+    ],
+    [
+      'a press that goes on after a failure',
+      [user, event('failed', 'model_error'), event('continued'), ...press],
+      true,
+    ],
+    [
+      'a press before a retry',
+      [
+        user,
+        event('failed', 'model_error'),
+        event('continued'),
+        ...press,
+        event('continued', 'retry'),
+      ],
+      false,
+    ],
+    ['a message before the press', [answer(), user, ...press], false],
+    [
+      'a message between the press and its result',
+      [answer(), pressOpened, user, result('p1')],
+      false,
+    ],
+    [
+      'the end of a background script',
+      [answer(), ...press, entry('notice', { text: 'A script has ended.' })],
+      false,
+    ],
+    [
+      'the report of a subagent',
+      [
+        answer(),
+        entry('child_report', {
+          agentId: 'a1',
+          description: 'research',
+          status: 'completed',
+          reason: null,
+          message: null,
+          text: 'report',
+          document: null,
+          toolCalls: 0,
+          durationMs: 1,
+        }),
+        ...press,
+      ],
+      false,
+    ],
+    [
+      'a call of the model with its result',
+      [user, answer('c1'), result('c1'), ...press],
+      false,
+    ],
+  ])('%s', (_, history, expected) => {
+    const entries = history.map(
+      (written, index) =>
+        ({ ...written, seq: index + 1, createdAt }) as HistoryEntry,
+    );
+    expect(restsAfterPress(entries)).toBe(expected);
   });
 });
 
