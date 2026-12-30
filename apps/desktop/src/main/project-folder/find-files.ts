@@ -32,6 +32,53 @@ const SERVICE_FOLDERS = new Set([
 /** `..`, a drive, a slash at the start of the mask or of a part in braces. */
 const LEAVES_FOLDER = /\.\.|:|(^|[{,])[\\/]/;
 
+/** A group with a sign before it, such as `+(a|b)`. */
+const EXTENDED_GROUP = /[?*+@!]\(/;
+const MASK_LIMIT = 500;
+const VARIANTS_LIMIT = 100;
+/** With a third `*` a long file name is compared for seconds. */
+const STARS_LIMIT = 2;
+
+/** How many masks the braces give at most: every group multiplies them by its parts. */
+const variantsOf = (mask: string) =>
+  mask
+    .split('{')
+    .slice(1)
+    .reduce((count, group) => count * group.split(',').length, 1);
+
+const starsIn = (text: string) => text.split('*').length - 1;
+
+/** A group in braces that holds no slash and no other group; after `\` and `$` a brace is an ordinary character. */
+const PLAIN_GROUP = /(?<![\\$])\{([^{}\\/]*)\}/g;
+
+/** The most `*` in one part of the path; a part `**` alone is not counted. */
+function starsInPart(mask: string): number {
+  // A file is compared with one variant of a group at a time.
+  const variant = mask.replace(PLAIN_GROUP, (_, group: string) =>
+    group.split(',').reduce((a, b) => (starsIn(b) > starsIn(a) ? b : a)),
+  );
+  const parts = variant.split('/').filter((part) => part !== '**');
+  // A slash in braces may join the parts around it, so they count together.
+  return /\{.*\/.*\}/s.test(variant)
+    ? starsIn(parts.join('/'))
+    : Math.max(0, ...parts.map(starsIn));
+}
+
+/** What is wrong with the mask; reading a heavy one would stop the whole app. */
+function maskProblem(mask: string): string | undefined {
+  if (LEAVES_FOLDER.test(mask))
+    return 'The mask must be relative to the project folder and hold no "..".';
+  if (EXTENDED_GROUP.test(mask))
+    return 'The mask must hold no groups such as "+(a|b)" or "!(a)": list the variants in braces, "{a,b}".';
+  if (mask.length > MASK_LIMIT)
+    return `The mask is longer than ${MASK_LIMIT} characters: make it shorter or search in several calls.`;
+  if (variantsOf(mask) > VARIANTS_LIMIT)
+    return `The braces of the mask give more than ${VARIANTS_LIMIT} variants: use fewer of them or search in several calls.`;
+  if (starsInPart(mask) > STARS_LIMIT)
+    return `The mask holds more than ${STARS_LIMIT} "*" in one part of the path: use fewer and find the rest among the results.`;
+  return undefined;
+}
+
 const isServiceFolder = (parent: string, name: string) =>
   SERVICE_FOLDERS.has(name) || existsSync(join(parent, name, 'pyvenv.cfg'));
 
@@ -100,10 +147,8 @@ export async function findFiles(
   { pattern, text }: ProjectFolderArgs<'find_files'>,
   { folder, deadline, signal }: ActionRun,
 ): Promise<Found> {
-  if (LEAVES_FOLDER.test(pattern))
-    throw new ActionError(
-      'The mask must be relative to the project folder and hold no "..".',
-    );
+  const problem = maskProblem(pattern);
+  if (problem !== undefined) throw new ActionError(problem);
   const isOver = () => signal.aborted || Date.now() >= deadline;
   const entries = glob(pattern, {
     cwd: folder,

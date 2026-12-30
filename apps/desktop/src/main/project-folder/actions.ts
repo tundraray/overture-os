@@ -54,6 +54,9 @@ const success = <Action extends ProjectFolderAction>(
   value: ProjectFolderValue<Action>,
 ): DesktopCommandResult => ({ outcome: 'success', value });
 
+/** Characters that do not show or change the order of the others; a tab is fine. */
+const HIDDEN_CHARACTER = /(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/u;
+
 async function runProgram(
   command: string,
   run: ActionRun,
@@ -61,6 +64,12 @@ async function runProgram(
   // The Windows shell would run the first line alone and say nothing of the others.
   if (/[\r\n]/.test(command.trim()))
     return { outcome: 'tool_error', text: 'The command must be one line.' };
+  // The employee allows the line as it looks on the screen.
+  if (HIDDEN_CHARACTER.test(command.trim()))
+    return {
+      outcome: 'tool_error',
+      text: 'The command must hold no control or invisible characters.',
+    };
   const tail = outputTail();
   const { exitCode, timedOut } = await runProcess(
     { file: command.trim(), onOutput: tail.add },

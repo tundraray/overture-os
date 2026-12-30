@@ -97,17 +97,26 @@ it.each([
   expect(existsSync(join(base, 'out/new'))).toBe(false);
 });
 
-// Catches: the search shows a file outside the folder or drowns in installed packages.
+// Catches: the search shows a file outside the folder, drowns in installed packages or freezes the app on a heavy mask.
 it.each([
   { pattern: '**/*.txt', paths: ['a.txt', 'docs/план.txt'] },
   { pattern: 'linked/*', paths: [] },
   { pattern: '*link.txt', paths: [] },
   { pattern: 'node_modules/**/*.txt', paths: [] },
   { pattern: 'env/lib/*', paths: [] },
-  { pattern: '../out/*', paths: null },
-  { pattern: '{../out,docs}/*', paths: null },
-  { pattern: () => `${join(base, 'out')}/*`, paths: null },
-])('finds $paths by $pattern', async ({ pattern, paths }) => {
+  { pattern: '**/{*.md,*.txt,*n.*}', paths: ['a.txt', 'docs/план.txt'] },
+  { pattern: '{docs,other}/*.{txt,md}', paths: ['docs/план.txt'] },
+  { pattern: '../out/*', error: /relative to the project folder/ },
+  { pattern: '{../out,docs}/*', error: /relative to the project folder/ },
+  {
+    pattern: () => `${join(base, 'out')}/*`,
+    error: /relative to the project folder/,
+  },
+  { pattern: '+(a|aa)'.repeat(16), error: /no groups/ },
+  { pattern: '{a,b}'.repeat(16), error: /more than 100 variants/ },
+  { pattern: '**/{*a,b}*a*', error: /more than 2 "\*"/ },
+  { pattern: 'a'.repeat(501), error: /longer than 500/ },
+])('finds $paths by $pattern', async ({ pattern, paths, error }) => {
   write('out/secret.txt', 'word');
   for (const path of [
     'a.txt',
@@ -123,10 +132,10 @@ it.each([
 
   const answer = await act('find_files', { pattern: mask, text: 'word' });
 
-  if (paths === null)
+  if (error)
     expect(answer).toEqual({
       outcome: 'tool_error',
-      text: 'The mask must be relative to the project folder and hold no "..".',
+      text: expect.stringMatching(error),
     });
   else
     expect(answer).toEqual({
@@ -188,6 +197,12 @@ it.each([
     before: '\uFEFFцена 1\r\nконец\r\n',
     args: { replace: 'цена 1', text: "$& $' 2" },
     after: "\uFEFF$& $' 2\r\nконец\r\n",
+  },
+  {
+    name: 'several lines with the line ends of the file',
+    before: 'one\r\ntwo\r\nthree\r\n',
+    args: { replace: 'one\ntwo', text: '1\n2\n2.5' },
+    after: '1\r\n2\r\n2.5\r\nthree\r\n',
   },
   {
     name: 'a fragment that is gone',
@@ -291,7 +306,8 @@ it('stops the whole tree when nobody waits for the program', async () => {
   await expectChildStopped();
 });
 
-// Catches: a failed program looks successful, or a command cut at its first line runs in part.
+// Catches: a failed program looks successful, a command cut at its first line runs in part, or one runs that the
+// employee saw differently.
 it.each([
   {
     name: 'exit 0',
@@ -313,6 +329,22 @@ it.each([
     name: 'two lines',
     command: 'echo 1\necho 2',
     answer: { outcome: 'tool_error', text: 'The command must be one line.' },
+  },
+  ...['\u202E', '\u200B', '\u001B'].map((character) => ({
+    name: `the hidden character ${character.codePointAt(0)}`,
+    command: `echo 1${character}2`,
+    answer: {
+      outcome: 'tool_error',
+      text: 'The command must hold no control or invisible characters.',
+    },
+  })),
+  {
+    name: 'a tab',
+    command: 'echo\tdone',
+    answer: {
+      outcome: 'success',
+      value: { exitCode: 0, output: expect.stringMatching(/^done\s*$/) },
+    },
   },
 ])('answers a program with $name', async ({ command, answer }) => {
   expect(await act('run_program', { command })).toEqual(answer);
@@ -357,6 +389,7 @@ function startRepository() {
     ),
   );
   vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+  vi.stubEnv('GIT_CONFIG_COUNT', '0');
   git('init', '-q');
 }
 
@@ -496,12 +529,13 @@ it('starts no watcher and no filter of the repository, and keeps those of the em
   expect(existsSync(join(base, 'watcher-ran'))).toBe(true);
 });
 
-// Catches: git of a partial clone starts the download command from the settings of the repository.
+// Catches: git of a partial clone starts the download command of the repository, or its hook while it unpacks a bundle.
 it('downloads nothing for a partial clone', async () => {
   startRepository();
   write('project/a.txt', 'one\n'.repeat(20));
   git('add', '-A');
   git('commit', '-qm', 'first');
+  git('bundle', 'create', '-q', '.git/x.bundle', '--all');
   const blob = git('rev-parse', 'HEAD:a.txt').trim();
   git('mv', 'a.txt', 'b.txt');
   write('project/b.txt', `${'one\n'.repeat(20)}two`);
@@ -514,16 +548,78 @@ it('downloads nothing for a partial clone', async () => {
   git('config', 'remote.origin.promisor', 'true');
   git('config', 'remote.origin.url', join(base, 'server'));
   git('config', 'remote.origin.uploadpack', trace('download-ran'));
+  git('config', 'fetch.bundleURI', '.git/x.bundle');
+  const hook = 'project/.git/hooks/reference-transaction';
+  chmodSync(write(hook, `#!/bin/sh\n${trace('hook-ran')}\n`), 0o755);
 
   const answer = await act('list_changes', {});
 
   expect(existsSync(join(base, 'download-ran'))).toBe(false);
+  expect(existsSync(join(base, 'hook-ran'))).toBe(false);
   expect(answer).toEqual({
     outcome: 'tool_error',
     text: 'Git could not read the changes: exit code 128.',
   });
-  expect(() => git('status', '--porcelain')).toThrow();
+  // The same reading without the protection starts them.
+  expect(() => git('-c', 'fetch.bundleURI=', 'status')).toThrow();
   expect(existsSync(join(base, 'download-ran'))).toBe(true);
+  git('status');
+  expect(existsSync(join(base, 'hook-ran'))).toBe(true);
+});
+
+// Catches: a repository sends git to another computer, which receives the employee's sign-in to Windows.
+it.each([
+  {
+    name: 'its place',
+    bring: () => {
+      rmSync(join(folder, '.git'), { recursive: true });
+      write('project/.git', 'gitdir: //localhost/none/.git\n');
+    },
+  },
+  {
+    name: 'the place of its common files',
+    bring: () => write('project/.git/commondir', '//localhost/none/.git\n'),
+  },
+  {
+    name: 'its working folder',
+    bring: () => git('config', 'core.worktree', '//localhost/none'),
+  },
+  {
+    name: 'a file of settings',
+    bring: () =>
+      git('config', 'includeIf.gitdir:x.path', String.raw`\\localhost\none\x`),
+  },
+  {
+    name: 'a file of settings behind a local one',
+    bring: () => {
+      write('project/x.gitconfig', '[include]\npath = //localhost/none/x\n');
+      git('config', 'include.path', '../x.gitconfig');
+    },
+  },
+  {
+    name: 'its objects',
+    bring: () =>
+      write('project/.git/objects/info/alternates', '//localhost/none\n'),
+  },
+])('refuses a repository with $name on another computer', async ({ bring }) => {
+  startRepository();
+  bring();
+
+  expect(await act('list_changes', {})).toEqual({
+    outcome: 'tool_error',
+    text: 'Git could not read the changes: the repository refers to a network folder or to a missing one.',
+  });
+});
+
+it('reads a repository cloned from a network folder', async () => {
+  startRepository();
+  git('config', 'remote.origin.url', '//localhost/none/repository.git');
+  write('project/a.txt', '');
+
+  expect(await act('list_changes', {})).toMatchObject({
+    outcome: 'success',
+    value: { files: [{ path: 'a.txt', status: 'added' }] },
+  });
 });
 
 // Catches: a git that lies in the folder is started or counted as installed.

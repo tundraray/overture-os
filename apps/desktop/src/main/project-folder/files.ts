@@ -41,15 +41,19 @@ export async function readFolderFile(
 
 export async function writeFolderFile(
   folder: string,
-  { path: asked, replace, text }: ProjectFolderArgs<'write_file'>,
+  args: ProjectFolderArgs<'write_file'>,
 ): Promise<ProjectFolderValue<'write_file'>> {
-  const { full, path } = await requireInFolder(folder, asked);
-  if (replace === '') {
+  const { full, path } = await requireInFolder(folder, args.path);
+  if (args.replace === '') {
     await mkdir(dirname(full), { recursive: true });
-    await writeFile(full, text, { flag: 'wx' });
+    await writeFile(full, args.text, { flag: 'wx' });
     return { path, change: 'created' };
   }
   const before = await readText(full);
+  // A model writes \n whatever the file holds; the file keeps the line ends it has.
+  const lineEnd = before.includes('\r\n') ? '\r\n' : '\n';
+  const replace = args.replace.replaceAll(/\r?\n/g, lineEnd);
+  const text = args.text.replaceAll(/\r?\n/g, lineEnd);
   const at = before.indexOf(replace);
   if (at === -1)
     throw new ActionError(
