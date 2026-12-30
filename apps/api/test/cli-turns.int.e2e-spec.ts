@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ActionUnavailableErrorSchema,
+  ASK_USER_TOOL,
   type CliEvent,
   type CliRequest,
   type CliTurn,
@@ -17,7 +18,6 @@ import {
   type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { RuntimeWorkers } from '@overture-os/runtime';
 import type { Response } from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { type ChatApi, expectBody, untilAnswered } from './support/api';
@@ -32,7 +32,6 @@ import {
   PROGRAM,
   PROGRAM_DONE,
   PROJECT_FOLDER_ID,
-  startProgram,
   TEST_TIMEOUT_MS,
 } from './support/desktop-suite';
 
@@ -70,7 +69,14 @@ const PERMISSION: CliRequest = {
   kind: 'permission',
   subject: 'command',
   target: COMMAND.args.command,
-  session: 'same',
+  session: true,
+};
+/** A child another agent set to work is refused every permission, but its plan still waits for the user. */
+const PLAN: CliRequest = {
+  requestId: PERMISSION.requestId,
+  callId: COMMAND.callId,
+  kind: 'plan',
+  text: 'Run the tests',
 };
 const ALLOWED = { requestId: PERMISSION.requestId, answer: { kind: 'allow' } };
 const { tool: action, args } = callOf('run_program', PROGRAM);
@@ -82,6 +88,24 @@ const ACTION: CliRequest = {
   args,
 };
 const NO_REQUESTS = { requests: [] };
+/** A question of the main agent, which waits for the user on its card. */
+const QUESTION = {
+  tool: ASK_USER_TOOL,
+  args: {
+    steps: [
+      {
+        kind: 'choice',
+        id: 'period',
+        header: 'Period',
+        question: 'Which period?',
+        options: [
+          { label: 'Week', description: 'The last week' },
+          { label: 'Month', description: 'The last month' },
+        ],
+      },
+    ],
+  },
+};
 
 /** The end of the turn whose program got all the messages of the command. */
 const endOf = (
@@ -129,14 +153,12 @@ describe("turns of a CLI on the user's computer", () => {
     return { threadId: id, turn: await desktop.nextTurn() };
   }
 
-  /** The main agent hands the work to the CLI, and the user confirms it. */
+  /** The main agent hands the work to the CLI. */
   async function startAssigned(desktop: FakeDesktop): Promise<Started> {
     const threadId = await askFor(desktop, {
       tool: 'start_agent',
       args: { agent: 'Codex', description: 'Fixes the test', prompt: TASK },
     });
-    const { decisionId } = await openCard(desktop.api, threadId);
-    await desktop.api.decide(decisionId, { approve: true });
     return { threadId, turn: await desktop.nextTurn() };
   }
 
@@ -226,28 +248,11 @@ describe("turns of a CLI on the user's computer", () => {
 
       const refusal = async (refused: Promise<Response>) =>
         (await expectBody(refused, 409, ActionUnavailableErrorSchema)).reason;
-      /** Allows the open card here after every other client was refused. */
-      const allowOnlyHere = async () => {
-        const { decisionId } = await openCard(desktop.api, threadId);
-        for (const client of [web, other.api])
-          expect(
-            await refusal(
-              client.raw('post', `/decisions/${decisionId}`, { approve: true }),
-            ),
-          ).toBe('other_desktop');
-        expect(await openCard(desktop.api, threadId)).toMatchObject({
-          decisionId,
-        });
-        expect(await desktop.api.decide(decisionId, { approve: true })).toEqual(
-          { outcome: 'resolved' },
-        );
-      };
-
       await desktop.report(turn, {
         events: [COMMAND_CALLED],
-        requests: [PERMISSION],
+        requests: [PLAN],
       });
-      await openCard(desktop.api, threadId);
+      const { decisionId } = await openCard(desktop.api, threadId);
       const end = { events: [endOf(turn, 2)], ...NO_REQUESTS };
       for (const computer of [other, stranger])
         expect((await computer.report(turn, end)).status).toBe(410);
@@ -259,7 +264,15 @@ describe("turns of a CLI on the user's computer", () => {
       );
       expect((await viewOf(web, started)).pending).toEqual([]);
       expect(desktop.answers).toEqual([]);
-      await allowOnlyHere();
+      for (const client of [web, other.api])
+        expect(
+          await refusal(
+            client.raw('post', `/decisions/${decisionId}`, { approve: true }),
+          ),
+        ).toBe('other_desktop');
+      expect(await desktop.api.decide(decisionId, { approve: true })).toEqual({
+        outcome: 'resolved',
+      });
       await waitFor(
         () => desktop.answers.length,
         (count) => count > 0,
@@ -271,7 +284,6 @@ describe("turns of a CLI on the user's computer", () => {
         events: [COMMAND_DONE],
         requests: [ACTION],
       });
-      await allowOnlyHere();
       const command = await desktop.received('run_program');
       expect(command.body).toMatchObject({
         args: PROGRAM,
@@ -313,16 +325,10 @@ describe("turns of a CLI on the user's computer", () => {
       name: 'with its main conversation',
       start: startAssigned,
       stop: async (web, desktop, { threadId }) => {
-        const message = `Run the program ${randomUUID()}`;
-        suite.replies.on(message, { text: ANSWER }, [
-          { calls: [callOf('run_program', PROGRAM)] },
-        ]);
+        const message = `Ask me ${randomUUID()}`;
+        suite.replies.on(message, { text: ANSWER }, [{ calls: [QUESTION] }]);
         await desktop.api.send(threadId, message);
-        await waitFor(
-          () => web.history(threadId),
-          ({ chat }) => chat.status === 'awaiting_confirmation',
-          'the main agent that waits for its card',
-        );
+        await openCard(web, threadId, threadId);
         await web.interrupt(threadId);
       },
       command: 'interrupted',
@@ -361,7 +367,7 @@ describe("turns of a CLI on the user's computer", () => {
       const { threadId, turn } = started;
       await desktop.report(turn, {
         events: [COMMAND_CALLED],
-        requests: [PERMISSION],
+        requests: [PLAN],
       });
       await openCard(desktop.api, threadId, turn.conversationId);
       expect((await write(desktop.api, started, QUEUED)).status).toBe(202);
@@ -391,65 +397,34 @@ describe("turns of a CLI on the user's computer", () => {
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: an action that ran before a restart of the server and runs again, one the user allowed that is closed without running, and one that
-  //   runs though the CLI no longer waits for it.
-  it.each([
-    { name: 'was sent', sent: true, waits: true, runs: 1, outcome: 'unknown' },
-    {
-      name: 'was only allowed',
-      sent: false,
-      waits: true,
-      runs: 1,
-      outcome: 'success',
-    },
-    {
-      name: 'was only allowed and the CLI gave up',
-      sent: false,
-      waits: false,
-      runs: 0,
-      outcome: 'interrupted',
-    },
-  ])(
-    'after a restart an action that $name ends $outcome',
-    async ({ sent, waits, runs, outcome }) => {
+  // Catches: an action that ran before a restart of the server and runs again.
+  it(
+    'an action sent before a restart is not sent again and ends unknown',
+    async () => {
       const { desktop } = await newUser();
       const { threadId, turn } = await startOwn(desktop);
       await desktop.report(turn, { events: [], requests: [ACTION] });
-      const { decisionId } = await openCard(desktop.api, threadId);
-      if (sent) await startProgram(desktop, threadId);
-      await app.get(RuntimeWorkers).stop();
-      if (!sent) await desktop.api.decide(decisionId, { approve: true });
-      expect(desktop.actions).toHaveLength(sent ? 1 : 0);
-      if (!waits) desktop.giveUp(turn);
+      await desktop.received('run_program');
       await restart(() => desktop.reopen());
 
-      if (!sent && waits)
-        await desktop.answer(
-          await desktop.received('run_program'),
-          PROGRAM_DONE,
-        );
       await waitFor(
-        async () => (await desktop.api.history(threadId)).entries,
-        (entries) => outcomesOf(entries, ACTION.callId).length > 0,
-        'the end of the action',
+        () => desktop.answers.length,
+        (count) => count > 0,
+        'the outcome of the action on the computer',
       );
-      if (waits) {
-        await waitFor(
-          () => desktop.answers.length,
-          (count) => count > 0,
-          'the outcome of the action on the computer',
-        );
-        expect(desktop.answers).toMatchObject([
-          { requestId: ACTION.requestId, answer: { kind: 'action', outcome } },
-        ]);
-      } else expect(desktop.answers).toEqual([]);
+      expect(desktop.answers).toMatchObject([
+        {
+          requestId: ACTION.requestId,
+          answer: { kind: 'action', outcome: 'unknown' },
+        },
+      ]);
 
       // Nothing runs for a turn that is over
       const end = { events: [endOf(turn, 1)], ...NO_REQUESTS };
       expect(await acceptedOf(desktop.report(turn, end))).toBe(1);
-      expect(desktop.actions).toHaveLength(runs);
+      expect(desktop.actions).toHaveLength(1);
       const { entries } = await desktop.api.history(threadId);
-      expect(outcomesOf(entries, ACTION.callId)).toEqual([outcome]);
+      expect(outcomesOf(entries, ACTION.callId)).toEqual(['unknown']);
     },
     TEST_TIMEOUT_MS,
   );

@@ -32,7 +32,6 @@ import {
   CliFailureDetailShape,
   CliPermissionSchema,
   CliPlanSchema,
-  CliStartSchema,
   CliViewSchema,
 } from './cli';
 import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
@@ -92,8 +91,6 @@ export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
 export const AGENTS_CLI_PERMISSION_CONFIRMATION = 'agents.cli_permission';
 /** Decision kind of a CLI's plan. */
 export const AGENTS_CLI_PLAN_CONFIRMATION = 'agents.cli_plan';
-/** Decision kind of a task the main agent hands to a CLI: the user edits the task and the files before it starts. */
-export const AGENTS_CLI_START_CONFIRMATION = 'agents.cli_start';
 
 /** Bounds of an order of steps (turn-context design-server.md, «Карточка `agents.action_plan`»). */
 export const ACTION_PLAN_STEPS_MIN = 1;
@@ -703,10 +700,6 @@ export const CalledActionSchema = z.object({
 });
 export type CalledAction = z.infer<typeof CalledActionSchema>;
 
-/** Who opened a call the model did not make: the user's press of a button, or the CLI of the conversation. */
-export const ActionCallSourceSchema = z.enum(['button', 'cli']);
-export type ActionCallSource = z.infer<typeof ActionCallSourceSchema>;
-
 /**
  * How a tool call reads for the user: the tool's human title and the labels of its arguments by
  * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown. `action` — on a
@@ -902,10 +895,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       parentCallId: z.string().min(1).optional(),
     }),
   ),
-  entry(
-    'action_call',
-    z.object({ source: ActionCallSourceSchema, call: AnswerToolCallSchema }),
-  ),
+  entry('action_call', z.object({ call: AnswerToolCallSchema })),
   ToolResultEntrySchema,
   entry(
     'notice',
@@ -1038,7 +1028,6 @@ export const ConfirmationKindSchema = z.enum([
   TRAINER_OFFER_CONFIRMATION,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
-  AGENTS_CLI_START_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 
@@ -1137,7 +1126,6 @@ export const ConfirmationSchema = z.discriminatedUnion('kind', [
       AGENTS_ELICITATION_CONFIRMATION,
       AGENTS_CLI_PERMISSION_CONFIRMATION,
       AGENTS_CLI_PLAN_CONFIRMATION,
-      AGENTS_CLI_START_CONFIRMATION,
     ]),
   }),
   z.object({
@@ -1162,11 +1150,6 @@ export const ConfirmationSchema = z.discriminatedUnion('kind', [
     ...ConfirmationShape,
     kind: z.literal(AGENTS_CLI_PLAN_CONFIRMATION),
     content: CliPlanSchema,
-  }),
-  z.object({
-    ...ConfirmationShape,
-    kind: z.literal(AGENTS_CLI_START_CONFIRMATION),
-    content: CliStartSchema,
   }),
 ]);
 export type Confirmation = z.infer<typeof ConfirmationSchema>;

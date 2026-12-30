@@ -1,9 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CallOutcome } from './call-outcome';
 
-/** Hears whether a pressed action waits in the conversation's queue. */
-export type OnQueued = (queued: boolean) => void;
-
 /** A call of the program that started, and its outcome once it ends. */
 export type StartedCall = {
   name: string;
@@ -12,13 +9,13 @@ export type StartedCall = {
    * In the same task as the call's start: a control pressed it, so the outcome is the control's own, and blocks
    * reading the same call do not get it.
    */
-  claim: (onQueued: OnQueued) => void;
+  claim: () => void;
 };
 
 /** The side of a started call that runs it. */
 type RunningCall = {
-  /** What the control that claimed the call listens with; `null` — a query of the screen. */
-  claimedBy: () => OnQueued | null;
+  /** A control pressed the call; otherwise it is a query of the screen. */
+  isClaimed: () => boolean;
   end: (outcome: CallOutcome) => void;
 };
 
@@ -52,19 +49,18 @@ export function createCallLog(): CallLog {
     consentRequired: false,
     start: (name, args) => {
       const ended = Promise.withResolvers<CallOutcome>();
-      let claimedBy: OnQueued | null = null;
-      const claim = (onQueued: OnQueued) => {
-        claimedBy = onQueued;
+      let claimed = false;
+      const claim = () => {
+        claimed = true;
       };
       set({ lastCall: { name, outcome: ended.promise, claim } });
       return {
-        claimedBy: () => claimedBy,
+        isClaimed: () => claimed,
         end: (outcome) => {
           set((state) => ({
-            outcomes:
-              claimedBy === null
-                ? { ...state.outcomes, [callKey(name, args)]: outcome }
-                : state.outcomes,
+            outcomes: claimed
+              ? state.outcomes
+              : { ...state.outcomes, [callKey(name, args)]: outcome },
             unavailable: state.unavailable || outcome.kind === 'unavailable',
             consentRequired:
               state.consentRequired || outcome.kind === 'consent_required',

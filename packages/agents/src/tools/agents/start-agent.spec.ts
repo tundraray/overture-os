@@ -2,6 +2,7 @@ import { createLogger } from '@overture-os/common';
 import type { MessagesRepository } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
+import type { CliStartRefusal } from '../../cli/cli-access';
 import type { SessionStart } from '../../session/sessions';
 import {
   createAccessGateDouble,
@@ -24,16 +25,18 @@ interface Situation {
   readonly installationId?: string;
   readonly attendance?: Attendance;
   readonly trainingId?: string;
-  /** The user turns the plugin off after he has confirmed the card. */
-  readonly offAfterCard?: boolean;
+  readonly pluginOff?: boolean;
+  /** What the computer cannot give the CLI. */
+  readonly refusal?: CliStartRefusal;
 }
 
-/** Asks for Codex as the tool step does: the review, the user's approval of the card it made, then the call itself. */
+/** Asks for Codex as the tool step does. */
 async function startCodex({
   installationId,
   attendance = { kind: 'user' },
   trainingId,
-  offAfterCard = false,
+  pluginOff = false,
+  refusal,
 }: Situation) {
   const library = createLibraryDouble();
   library.add({
@@ -68,56 +71,48 @@ async function startCodex({
     messageRows: {} as MessagesRepository,
     history: { answeredRecords: async () => [] },
     files: { givenBy: async () => [] },
+    cliAccess: {
+      startRefusal: async (_rootId, computer) =>
+        computer === null ? 'desktop_required' : (refusal ?? null),
+    },
     logger: createLogger({ sinks: [], minLevel: 'error' }),
   });
-  const caller = {
-    agentId: 'chat-1',
-    ownerId: OWNER,
-    rootId: 'chat-1',
-    depth: 0,
-    run: { model: MODEL },
-    attendance,
-    trainingId: trainingId ?? null,
-    listed: await library.listVisible(OWNER),
-  } as unknown as ToolCaller;
   const call = {
     callId: 'call-1',
+    args: ARGS,
+    caller: {
+      agentId: 'chat-1',
+      ownerId: OWNER,
+      rootId: 'chat-1',
+      depth: 0,
+      run: { model: MODEL },
+      attendance,
+      trainingId: trainingId ?? null,
+      listed: pluginOff ? [] : await library.listVisible(OWNER),
+    } as unknown as ToolCaller,
     ...(installationId === undefined ? {} : { installationId }),
   };
-
-  const review = await tool.confirmation?.review?.(ARGS, caller, call);
-  const now: ToolCaller = offAfterCard ? { ...caller, listed: [] } : caller;
-  const prepared = await tool.prepare?.({ ...call, args: ARGS, caller: now });
   const result: ToolRunResult = await tool.execute({
     ...call,
-    args: ARGS,
-    caller: now,
-    prepared,
+    prepared: await tool.prepare?.(call),
     effects: {
       spawn: async ({ type }: { type: string }) => {
         types.push(type);
         return 'child-1';
       },
     } as unknown as StepEffects,
-    ...(review?.kind === 'card' ? { confirmed: review.content } : {}),
   });
   return {
-    card: review?.kind === 'card' ? review.content : null,
     outcome: result.kind === 'refused' ? result.reason : result.outcome,
     started,
   };
 }
 
-// A CLI changes files on the user's computer: it starts only on his decision, and no other agent starts instead of it.
+// A CLI changes files on the user's computer: it starts only there and on his message, and no other agent starts
+// instead of it.
 describe('start_agent with the name of a CLI', () => {
-  it('starts it on the confirmed card, on the computer of the call', async () => {
+  it('starts it at once on the computer of the call', async () => {
     expect(await startCodex({ installationId: DESKTOP })).toEqual({
-      card: {
-        executor: 'codex',
-        task: ARGS.prompt,
-        files: [],
-        placeId: 'chat-1:call-1',
-      },
       outcome: 'success',
       started: [
         {
@@ -127,7 +122,6 @@ describe('start_agent with the name of a CLI', () => {
             placeId: 'chat-1:call-1',
             model: null,
             effort: null,
-            costUsd: null,
             turn: null,
             lastTurnAfterSeq: null,
           },
@@ -136,32 +130,32 @@ describe('start_agent with the name of a CLI', () => {
     });
   });
 
-  it.each<[string, Situation]>([
-    ['from the web', {}],
+  it.each<[string, Situation, string]>([
+    ['from the web', {}, 'desktop_required'],
     [
       'in a run of a schedule',
       {
         installationId: DESKTOP,
         attendance: { kind: 'schedule', scheduleId: 's-1', access: 'full' },
       },
+      'desktop_required',
     ],
-    ['in a training', { installationId: DESKTOP, trainingId: 't-1' }],
-  ])('%s asks nothing and starts nothing', async (_, situation) => {
-    expect(await startCodex(situation)).toEqual({
-      card: null,
-      outcome: 'desktop_required',
-      started: [],
-    });
-  });
-
-  it('starts nothing when the plugin went off after the card', async () => {
-    const { outcome, started } = await startCodex({
-      installationId: DESKTOP,
-      offAfterCard: true,
-    });
-    expect({ outcome, started }).toEqual({
-      outcome: 'plugin_off',
-      started: [],
-    });
+    [
+      'in a training',
+      { installationId: DESKTOP, trainingId: 't-1' },
+      'desktop_required',
+    ],
+    [
+      'with its plugin off',
+      { installationId: DESKTOP, pluginOff: true },
+      'plugin_off',
+    ],
+    [
+      'outside a project',
+      { installationId: DESKTOP, refusal: 'folder_not_chosen' },
+      'folder_not_chosen',
+    ],
+  ])('starts nothing %s', async (_, situation, outcome) => {
+    expect(await startCodex(situation)).toEqual({ outcome, started: [] });
   });
 });

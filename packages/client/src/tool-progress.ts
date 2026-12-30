@@ -68,17 +68,16 @@ export function toolResultsOf(
   return results;
 }
 
-/** What the user answered to the card of a plugin's action or of a CLI's permission; `reply` — until the reply ends. */
-export type ActionDecision = 'once' | 'reply' | 'conversation' | 'rejected';
+/** What the user answered to the card of a CLI's permission; `reply` — until the reply ends. */
+export type PermissionDecision = 'once' | 'reply' | 'rejected';
 
-function actionDecisionOf(
+function permissionDecisionOf(
   decision: Confirmation | undefined,
-): ActionDecision | undefined {
+): PermissionDecision | undefined {
   const resolution = decision?.resolution ?? null;
   if (resolution === null) return undefined;
   if (!resolution.approve) return 'rejected';
-  if (resolution.forSession === true) return 'reply';
-  return resolution.allowInConversation === true ? 'conversation' : 'once';
+  return resolution.forSession === true ? 'reply' : 'once';
 }
 
 export function toolProgress(
@@ -108,9 +107,8 @@ export function toolProgress(
     argLabels: call.argLabels,
     scriptCode: call.scriptCode,
     action: call.action,
-    ...((call.action !== undefined ||
-      decision?.kind === AGENTS_CLI_PERMISSION_CONFIRMATION) && {
-      decision: actionDecisionOf(decision),
+    ...(decision?.kind === AGENTS_CLI_PERMISSION_CONFIRMATION && {
+      decision: permissionDecisionOf(decision),
     }),
     ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
     refusalReason: result?.refusalReason ?? null,

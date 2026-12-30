@@ -28,7 +28,6 @@ import {
   AGENTS_CONFIG,
   RECORD_LIBRARY,
 } from '../agents.tokens';
-import { LocalActionRuns } from '../apps/local-action-runs';
 import { PluginActionTools } from '../apps/plugin-action-tools';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
@@ -99,8 +98,7 @@ import {
   turnChoiceOf,
   withPrelude,
 } from './step/prelude';
-import { hasOtherMessages, takesPress } from './step/deliver';
-import { openPresses, waitAtRest } from './step/press-step';
+import { hasOtherMessages } from './step/deliver';
 import type {
   CallClosing,
   Delegation,
@@ -121,11 +119,11 @@ import {
 } from './step/step-request';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
-import { endOfTurn, restsAfterPress } from './rules/turn-rules';
+import { endOfTurn } from './rules/turn-rules';
 import { FILES_AND_CODE, OwnTools } from './own-tools';
 import { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 
-const { interrupt, compact, retry } = AgentMessageKindSchema.enum;
+const { interrupt, compact } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;
 
 /** The task an agent is of: the fields of the step's context that never change. */
@@ -228,9 +226,6 @@ export abstract class BaseAgent {
   /** The tools of the plugins' actions, built from the step's list of the owner's records. */
   @Inject(PluginActionTools)
   readonly pluginActions!: Pick<PluginActionTools, 'toolsOf'>;
-  /** Which of those that run on the user's computer run now. */
-  @Inject(LocalActionRuns)
-  readonly localActions!: Pick<LocalActionRuns, 'computer' | 'projectOf'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
@@ -503,8 +498,8 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The agent calls the actions of the plugins its owner turned on: not where nobody answers a card, a training or a
-   * nightly review, nor in a procedure operation that only reads external data. Overridden by `Trainer`.
+   * The agent calls the actions of the plugins its owner turned on: not where nobody attends, a training or a nightly
+   * review, nor in a procedure operation that only reads external data. Overridden by `Trainer`.
    */
   get usesPluginActions(): boolean {
     const { attendance, procedureReadOnly } = this.caller;
@@ -525,9 +520,8 @@ export abstract class BaseAgent {
    *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
    *    with one the step goes on to its work.
    * 3. The work, over the tools assembled anew (`assembleTurnTools`): open calls (`callsToRun`) → the tool step;
-   *    otherwise what the turn is busy with (`turnStep`): a press of a button the step takes → it is written as an open call
-   *    (`openPresses`), and a conversation at rest after a press waits without the model; otherwise the step's request
-   *    is read once (`readStepRequest`): the start, what changed since it and the tools; then one rule (`stepWork`) chooses by
+   *    otherwise (`turnStep`) the step's request is read once (`readStepRequest`): the start, what changed since it and
+   *    the tools; then one rule (`stepWork`) chooses by
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
    *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction
@@ -547,7 +541,6 @@ export abstract class BaseAgent {
       interrupted: ctx.messages.some((message) => message.kind === interrupt),
       compact: ctx.messages.some((message) => message.kind === compact),
       otherMessages: await hasOtherMessages(this, ctx),
-      retried: ctx.messages.some((message) => message.kind === retry),
       open: state.calls.filter((call) => call.state !== done),
       choice,
     };
@@ -584,31 +577,14 @@ export abstract class BaseAgent {
   }
 
   /**
-   * What the turn is busy with once the step has no call to run: a press, a compaction or a model call. Overridden by
-   * `CliAgent`.
+   * What the turn is busy with once the step has no call to run: a compaction or a model call. Overridden by `CliAgent`.
    */
   protected async turnStep(
     ctx: StepContext,
-    { state, plan, prelude, startedAt }: TurnWork,
+    { state, plan, prelude }: TurnWork,
   ): Promise<StepResult> {
     const { session } = state;
     const turn = await assembleTurnTools(this, ctx);
-    if (!plan.compact) {
-      if (takesPress(ctx.messages))
-        return withPrelude(
-          this,
-          ctx,
-          openPresses(
-            this,
-            ctx,
-            prelude?.patch.turns ?? session.turns,
-            startedAt,
-          ),
-          prelude,
-        );
-      if (!plan.otherMessages && (await this.restsAfterPress(state)))
-        return waitAtRest(ctx, startedAt);
-    }
     const request = await readStepRequest(this, ctx, state, turn);
     // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
     // model the step calls (context-window KD-5, AC-01.5); asked on every step, so a change holds from the next one.
@@ -682,15 +658,6 @@ export abstract class BaseAgent {
       case 'model':
         return this.modelStep(ctx, session, state, request, prelude);
     }
-  }
-
-  /** Whether the conversation is at rest after a press; a compaction may hide what still waits for an answer. */
-  private async restsAfterPress(state: AgentState): Promise<boolean> {
-    if (!restsAfterPress(state.entries)) return false;
-    return (
-      !state.entries.some(({ kind }) => kind === 'compaction') ||
-      restsAfterPress(await this.history.after(this.task.taskId, 0))
-    );
   }
 
   /**

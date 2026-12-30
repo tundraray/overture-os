@@ -1,25 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import {
-  AppFunctions,
-  type AppFunctionRunAnswer,
-  McpApps,
-  mcpToolNameParts,
-} from '@overture-os/agents';
+import { AppFunctions, McpApps, mcpToolNameParts } from '@overture-os/agents';
 import type {
   AppConsentState,
   AppContent,
-  AppFunctionFailedError,
   AppFunctionResult,
   McpAppToolResult,
 } from '@overture-os/contracts';
 import { AppConsentsRepository } from '@overture-os/db';
-import { mcpAppRefused, mcpAppToolResult } from '../agents/mcp.errors';
+import { mcpAppToolResult } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
-import { httpError, httpErrorWith } from '../common/api-error';
+import { httpError } from '../common/api-error';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { LibraryService } from '../library/library.service';
 import { LibraryRecords, notFound } from '../library/records/library-records';
 import { isShipped } from '../library/records/plugin-rules';
+import { appFunctionResult } from './app-function-result';
 import { PluginActionsService } from './plugin-actions.service';
 
 /** An app the viewer sees, with the content of its active version. */
@@ -181,7 +176,7 @@ export class AppsService {
         (candidate) => candidate.appId === appId,
       );
       if (plugin === undefined) return this.missing(viewerId, appId);
-      return appFunctionResult(await this.pluginActions.read(plugin, call));
+      return this.pluginActions.read(plugin, call);
     }
     await this.requireConsent(viewerId, app);
     const fn = app.content.functions.find(
@@ -215,31 +210,5 @@ export class AppsService {
       { tool: parts.tool, args: call.args },
     );
     return mcpAppToolResult(answer, call.tool);
-  }
-}
-
-/**
- * The HTTP answer of a function run: its value; 422 `APP_FUNCTION_FAILED` with the reason; 409 `MCP_APP_REFUSED`
- * naming the first refused call; `null` when the client is gone.
- */
-function appFunctionResult(
-  answer: AppFunctionRunAnswer,
-): AppFunctionResult | null {
-  switch (answer.kind) {
-    case 'value':
-      return { value: answer.value };
-    case 'failed':
-      throw httpErrorWith('APP_FUNCTION_FAILED', {
-        reason: answer.reason,
-        text: answer.text,
-        timeoutSeconds: answer.timeoutSeconds,
-      } satisfies Pick<
-        AppFunctionFailedError,
-        'reason' | 'text' | 'timeoutSeconds'
-      >);
-    case 'refused':
-      throw mcpAppRefused(answer.reason, answer.tool);
-    case 'aborted':
-      return null;
   }
 }

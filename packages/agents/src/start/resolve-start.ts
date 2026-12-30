@@ -194,7 +194,7 @@ export async function resolveNamedStart(
 }
 
 /** What the name of a call picks by the rule of `resolveNamedStart`, without asking for the rights to a model. */
-export async function pickNamed(
+async function pickNamed(
   request: NamedStartRequest,
   library: Pick<RecordLibrary, 'version' | 'resolveBuiltin' | 'cliAgentNames'>,
 ): Promise<NamedPick> {

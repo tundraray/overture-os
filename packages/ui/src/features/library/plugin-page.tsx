@@ -293,7 +293,7 @@ export function PluginPage({
           {executor !== null ? (
             <CliProgram executor={executor} />
           ) : (
-            <PluginActionList pluginId={plugin.id} enabled={enabled} />
+            <PluginActionList pluginId={plugin.id} />
           )}
         </>
       ) : plugin.canEdit ? (

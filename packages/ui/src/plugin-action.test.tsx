@@ -1,18 +1,15 @@
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { feedViewOf } from '@overture-os/client';
 import { feedMessages } from '@overture-os/client/testing';
-import type { Confirmation, HistoryEntry } from '@overture-os/contracts';
+import type { HistoryEntry } from '@overture-os/contracts';
 import {
-  confirmation,
   conversationView,
   fixtureTime,
   historyEntry,
 } from '@overture-os/contracts/testing';
-import { WaitingFrameContext } from './card-parts';
-import { DecisionCard } from './features/chat/cards/decision/decision-card';
 import { pluginActionTitle, pluginName } from './plugin-action';
-import { render, screen, ShellServicesProvider } from './test-support';
+import { render, screen } from './test-support';
 import { ToolProgressRow } from './tool-progress-row';
 
 /** An action whose title and plugin the catalogue lacks: a plugin that is no longer shipped. */
@@ -47,10 +44,9 @@ const RUN = folderCall('run_program', { command: 'python report.py' });
 
 type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
 
-/** The feed row of a pressed action with its result and the user's answer to its card. */
+/** The feed row of an action with its result. */
 function renderRow(
   result: Partial<ToolResult>,
-  resolution: Confirmation['resolution'] = null,
   called: { call: typeof CALL | typeof WRITE; action: typeof ACTION } = {
     call: CALL,
     action: ACTION,
@@ -63,10 +59,7 @@ function renderRow(
         seq: 1,
         kind: 'action_call',
         createdAt: fixtureTime(1),
-        content: {
-          source: 'button',
-          call: { ...call, state: 'done', action },
-        },
+        content: { call: { ...call, state: 'done', action } },
       },
       historyEntry({
         kind: 'tool_result',
@@ -74,20 +67,6 @@ function renderRow(
         content: { ...call, ...result },
       }),
     ],
-    decisions:
-      resolution === null
-        ? []
-        : [
-            confirmation({
-              ...call,
-              decisionId: 'd1',
-              agentId: 'root',
-              action,
-              status: 'resolved',
-              resolution,
-              resolvedAt: fixtureTime(2),
-            }),
-          ],
   });
   const part = feedMessages(feedViewOf(view))
     .flatMap(({ content }) => (typeof content === 'string' ? [] : content))
@@ -111,11 +90,8 @@ function renderRow(
 
 describe("a plugin action's row", () => {
   // Catches: the row of a plugin that is gone reads by its technical name or loses its details.
-  it('reads by the names the call carries and opens its arguments, decision and result', async () => {
-    renderRow(
-      { outcome: 'success', text: 'Added' },
-      { approve: true, args: CALL.args, allowInConversation: true },
-    );
+  it('reads by the names the call carries and opens its arguments and result', async () => {
+    renderRow({ outcome: 'success', text: 'Added' });
     const row = screen.getByRole('button', { name: /^Add note: done/ });
     expect(row).toHaveTextContent('Old notes');
     expect(screen.queryByText(/plugin__/)).toBeNull();
@@ -124,9 +100,6 @@ describe("a plugin action's row", () => {
     expect(screen.getByRole('region', { name: 'Arguments' })).toHaveTextContent(
       'Check the gateway',
     );
-    expect(
-      screen.getByText('Decision: allowed in this conversation'),
-    ).toBeVisible();
     expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(
       'Added',
     );
@@ -135,22 +108,11 @@ describe("a plugin action's row", () => {
   // Catches: a refused action that hides why behind the general refusal or behind the closed details.
   it.each([
     { reason: 'plugin_off', text: 'The plugin “Old notes” is off' },
-    { reason: 'desktop_required', text: 'Available in Desktop' },
-    {
-      reason: 'no_access',
-      text: "You don't have permission for this action",
-    },
     { reason: 'invalid_arguments', text: "The call's arguments are invalid" },
-    {
-      reason: 'program_missing',
-      detail: { program: 'git' },
-      text: 'git was not found',
-    },
-  ] as const)('a refusal by $reason names it', ({ reason, text, ...rest }) => {
+  ] as const)('a refusal by $reason names it', ({ reason, text }) => {
     renderRow({
       outcome: 'refused',
       refusalReason: reason,
-      refusalDetail: 'detail' in rest ? rest.detail : null,
       text: null,
     });
     expect(
@@ -177,10 +139,13 @@ describe("a plugin action's row", () => {
   ] as const)(
     '$result.outcome on the computer says why',
     ({ result, text }) => {
-      renderRow({ ...result, text: null }, null, {
-        call: RUN,
-        action: FOLDER_ACTION,
-      });
+      renderRow(
+        { ...result, text: null },
+        {
+          call: RUN,
+          action: FOLDER_ACTION,
+        },
+      );
       expect(screen.getByText(text)).toBeVisible();
     },
   );
@@ -221,71 +186,10 @@ describe("a plugin action's row", () => {
       shown: { 'totals.csv': '−Removed: Sales,1200+Added: Sales,1340' },
     },
   ] as const)('$name opens as what it is', async ({ call, result, shown }) => {
-    renderRow(result, null, { call, action: FOLDER_ACTION });
+    renderRow(result, { call, action: FOLDER_ACTION });
     await userEvent.setup().click(screen.getByRole('button'));
     for (const [name, text] of Object.entries(shown))
       expect(screen.getByRole('region', { name })).toHaveTextContent(text);
-  });
-});
-
-/** The card in the open waiting stack. */
-function renderCard(request: Partial<Confirmation>) {
-  const onDecide = vi.fn().mockResolvedValue(undefined);
-  render(
-    <WaitingFrameContext.Provider
-      value={{
-        head: null,
-        expanded: true,
-        bodyId: 'body',
-        fold: () => undefined,
-      }}
-    >
-      <DecisionCard
-        confirmation={confirmation({ ...request, decisionId: 'd1' })}
-        byChat
-        onDecide={onDecide}
-      />
-    </WaitingFrameContext.Provider>,
-    { wrapper: ShellServicesProvider },
-  );
-  return onDecide;
-}
-
-// Catches: consent given on another computer than the one the program runs on, or a card that hides what it would run.
-it('a card of another computer shows the whole call and takes no answer', async () => {
-  const onDecide = renderCard({
-    ...RUN,
-    action: FOLDER_ACTION,
-    otherDesktop: true,
-  });
-  expect(screen.getByText('python report.py')).toBeVisible();
-  const user = userEvent.setup();
-  for (const name of ['Approve', 'Allow in this conversation', 'Reject']) {
-    const button = screen.getByRole('button', { name });
-    expect(button).toHaveAccessibleDescription(
-      'This call belongs to another computer. Answer it there.',
-    );
-    await user.click(button);
-  }
-  expect(onDecide).not.toHaveBeenCalled();
-});
-
-// Catches: an action's card with the technical name, or without «Allow in this conversation», which its call has no
-// server to be told by.
-it("a plugin action's card names the action and the plugin and takes the permission for the conversation", async () => {
-  const onDecide = renderCard({ ...CALL, action: ACTION });
-  expect(
-    screen.getByRole('group', { name: 'Decision needed: Add note' }),
-  ).toHaveTextContent('Old notes');
-  expect(screen.queryByText(/plugin__/)).toBeNull();
-  expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
-  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: 'Allow in this conversation' }));
-  expect(onDecide).toHaveBeenCalledWith({
-    approve: true,
-    allowInConversation: true,
   });
 });
 

@@ -113,13 +113,13 @@ export function ApprovalActions({
   alwaysAllow,
   deny,
   busy,
-  elsewhere,
+  elsewhere = false,
 }: {
   allowOnce: ApprovalAnswer;
   alwaysAllow?: ApprovalAnswer;
   deny: ApprovalAnswer;
   busy: boolean;
-  elsewhere: boolean;
+  elsewhere?: boolean;
 }) {
   const reasonId = useId();
   const propsOf = (answer: ApprovalAnswer) => ({

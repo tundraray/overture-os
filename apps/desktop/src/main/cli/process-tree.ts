@@ -13,8 +13,6 @@ import { cliEnvironment } from './environment';
 const isWindows = process.platform === 'win32';
 /** How long the program may take to leave after its input is closed. */
 const LEAVE_MS = 2000;
-/** How long the whole tree may take to end: a busy computer needs many seconds to list its processes once. */
-const END_MS = 45_000;
 
 /** `startedAt` in milliseconds since 1970: a number given to another process later has another time. */
 type Process = { pid: number; parent: number; startedAt: number };
@@ -22,7 +20,7 @@ type Process = { pid: number; parent: number; startedAt: number };
 const WINDOWS_LIST =
   'Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds())" }';
 
-async function listProcesses(signal: AbortSignal): Promise<Process[]> {
+async function listProcesses(): Promise<Process[]> {
   const [file, args] = isWindows
     ? [
         systemProgram('WindowsPowerShell\\v1.0\\powershell.exe'),
@@ -31,7 +29,6 @@ async function listProcesses(signal: AbortSignal): Promise<Process[]> {
     : ['ps', ['-A', '-o', 'pid=,ppid=,lstart=']];
   const { stdout } = await promisify(execFile)(file, args, {
     windowsHide: true,
-    signal,
     maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, LC_ALL: 'C' },
   });
@@ -65,15 +62,6 @@ function treesOf(roots: readonly Process[], all: readonly Process[]) {
   return [...found.values()];
 }
 
-function isAlive({ pid }: Process): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function kill({ pid }: Process, logger: Logger): void {
   try {
     process.kill(pid, 'SIGKILL');
@@ -92,11 +80,10 @@ async function endTree(
   root: Process,
   logger: Logger,
 ): Promise<void> {
-  const signal = AbortSignal.timeout(END_MS);
   /** Everything ever seen in the tree: a process that has gone still names those it has started. */
   const seen = new Map([[root.pid, root]]);
   const readTree = async () => {
-    const alive = treesOf([...seen.values()], await listProcesses(signal));
+    const alive = treesOf([...seen.values()], await listProcesses());
     for (const process of alive) seen.set(process.pid, process);
     return alive;
   };
@@ -117,15 +104,9 @@ async function endTree(
       for (const process of rest) kill(process, logger);
     }
   } catch (error) {
+    logger.error('cli process tree not read to its end', { error });
     await stopTree(child);
-    seen.delete(root.pid);
-    const known = [...seen.values()];
-    for (const process of known.filter(isAlive)) kill(process, logger);
-    await delay(LEAVE_MS);
-    logger.error('cli process tree not read to its end', {
-      error,
-      left: known.filter(isAlive).length + Number(isRunning(child)),
-    });
+    for (const process of seen.values()) kill(process, logger);
   }
 }
 

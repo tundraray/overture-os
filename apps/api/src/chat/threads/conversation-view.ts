@@ -349,7 +349,6 @@ const {
   retry,
   compact,
   child_waiting: childWaiting,
-  action_call: actionCall,
 } = AgentMessageKindSchema.enum;
 
 /**
@@ -358,9 +357,9 @@ const {
  * `interrupt` is left out: it carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
  * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row
  * shows done; so is a subagent's `child_waiting` (turn-context KD-6), which its
- * card shows; so is an `action_call`, a press the plugin's button itself shows; so is the end of a question: the decision shows it. `confirmations` —
+ * card shows; so is the end of a question: the decision shows it. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
- * holds only these eight.
+ * holds only these seven.
  */
 export function toPending(
   messages: readonly StepMessage[],
@@ -385,7 +384,6 @@ export function toPending(
         message.kind !== retry &&
         message.kind !== compact &&
         message.kind !== childWaiting &&
-        message.kind !== actionCall &&
         !isQuestionEnd(message),
     )
     .sort((left, right) => left.seq - right.seq)

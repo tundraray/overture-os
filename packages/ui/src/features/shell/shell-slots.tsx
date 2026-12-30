@@ -5,7 +5,6 @@ import {
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
-  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -59,8 +58,7 @@ import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
 import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
 import { cliCallOf } from '../chat/cli/cli-call';
 import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
-import { CliStartCard } from '../chat/cli/cli-start-card';
-import { CliLine } from '../chat/cli/cli-lines';
+import { CliOfflineLine } from '../chat/cli/cli-lines';
 import { CliRow } from '../chat/cli/cli-row';
 import { ConnectCard } from '../chat/cards/connect-card';
 import { DecisionCard } from '../chat/cards/decision/decision-card';
@@ -142,7 +140,7 @@ const FEED_WIDGETS = {
   [FEED_PART.event]: { class: 'row', Row: EventLine },
   [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
   [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
-  [FEED_PART.cliLine]: { class: 'row', Row: CliLine },
+  [FEED_PART.cliOffline]: { class: 'row', Row: CliOfflineLine },
   [FEED_PART.document]: {
     class: 'card',
     Compact: DocumentCompact,
@@ -165,7 +163,6 @@ const FEED_WIDGETS = {
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_CLI_PERMISSION_CONFIRMATION]: { waiting: CliPermissionCard },
   [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: CliPlanCard },
-  [AGENTS_CLI_START_CONFIRMATION]: { waiting: CliStartCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
   // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).

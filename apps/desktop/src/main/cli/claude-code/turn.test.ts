@@ -88,22 +88,17 @@ it.each<{ stream: string; late?: string; flow: unknown[] }>([
       'call-1 success: SUBDONE',
       'real answer',
       'call-2 interrupted with the answer',
-      { outcome: 'completed', costUsd: 0.07 },
+      { outcome: 'completed' },
     ],
   },
   {
     stream: 'message-at-the-end',
     late: SECOND,
-    flow: [
-      'answer 0',
-      'answer 1',
-      { outcome: 'completed', costUsd: 0.028 },
-      'taken',
-    ],
+    flow: ['answer 0', 'answer 1', { outcome: 'completed' }, 'taken'],
   },
   {
     stream: 'overloaded',
-    flow: [{ outcome: 'failed', reason: 'cli_overloaded', costUsd: 0 }],
+    flow: [{ outcome: 'failed', reason: 'cli_overloaded' }],
   },
   {
     stream: 'killed',
@@ -120,7 +115,6 @@ it.each<{ stream: string; late?: string; flow: unknown[] }>([
         outcome: 'failed',
         reason: 'cli_hook_blocked',
         detail: 'Not on my watch',
-        costUsd: 0,
       },
     ],
   },

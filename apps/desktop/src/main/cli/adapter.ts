@@ -48,7 +48,8 @@ export type CliProgram = {
   npm: readonly string[];
   /** The folder of the program's own installer, looked into after `PATH`. */
   installerFolder?: string;
-  minVersion: string;
+  /** Absent — any version is taken. */
+  minVersion?: string;
 };
 
 /** What the program is started with, for a check and for a turn. */
@@ -86,8 +87,6 @@ export type CliSession = {
   id: string;
   /** The MCP servers whose missing sign-in the feed has already named. */
   signInsShown: string[];
-  /** What the session has cost so far; absent — the program names the cost of a turn alone, or no cost. */
-  costUsd?: number;
 };
 
 export type CliTurnRun = CliRun & {
@@ -109,7 +108,7 @@ export type CliTurnRun = CliRun & {
   /**
    * Adds an event to the history. Every call gets one `result`, a notice right after itself. The server closes the
    * calls left open at the end as interrupted, so the adapter itself closes as `unknown` those of a program that has
-   * gone. The texts of one event stay within 512 KB together: `textPart`.
+   * gone. A text stays within 512 KB: `textPart`.
    */
   emit: (event: CliOutput) => void;
   /** Adds to the text the program writes now; an `answer` with the same `generationId` takes its place. */
@@ -137,8 +136,6 @@ export type CliRunning = {
 /** One CLI program behind the turn: how it is found, asked about itself and led through a turn. */
 export type CliAdapter = {
   program: CliProgram;
-  /** How long the program may take to stop itself; after that its processes are ended. */
-  interruptMs: number;
   /** Sends no message. Rejects when the program could not be asked. */
   check: (run: CliRun) => Promise<CliCheck>;
   /** Rejects when the turn did not start. */

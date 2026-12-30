@@ -6,7 +6,7 @@ import type { NewHistoryEntry } from '../../session/history';
 import {
   type HistoryEntry,
   type RequestStart,
-  withoutCallsOf,
+  withoutInnerCalls,
 } from '../../session/history-entries';
 import { startText } from './request-start';
 
@@ -135,7 +135,7 @@ export function requestEstimate(input: {
   readonly outputRoom: number;
 }): number {
   const { lastInputTokens, start, outputRoom } = input;
-  const entries = withoutCallsOf(input.entries, 'procedure_operation');
+  const entries = withoutInnerCalls(input.entries);
   const since =
     lastInputTokens === null
       ? 0

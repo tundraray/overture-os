@@ -42,23 +42,17 @@ const textOf = (report: Report): string =>
 
 /**
  * Decides when the turn is over: a report is not enough, for a sub-agent in the background wakes the program for one
- * more answer, and a message that came at the very end starts one. `spentUsd` — what the session has cost before this turn.
+ * more answer, and a message that came at the very end starts one.
  */
-export function openTurnEnd(spentUsd = 0) {
+export function openTurnEnd() {
   /** The messages the program has not named as read. */
   const unread = new Set<string>();
   let reported = false;
   let isIdle = false;
   let interrupted = false;
-  let costUsd: number | undefined;
   let error: AssistantError | undefined;
   let resetAt: string | undefined;
   let blocked: string | undefined;
-
-  const withCost = (end: CliEnd): CliEnd => ({
-    ...end,
-    ...(costUsd !== undefined && { costUsd }),
-  });
 
   function failureOf(report: Report): CliFailure {
     const detail = textOf(report);
@@ -66,7 +60,6 @@ export function openTurnEnd(spentUsd = 0) {
       report.subtype === 'success' ? undefined : report.startup_failure_reason;
     if (startup === 'resume_target_not_found')
       return { reason: 'cli_session_missing' };
-    if (startup === 'cli_version_too_old') return { reason: 'cli_outdated' };
     if (startup === 'org_signin_ended') return { reason: 'cli_sign_in' };
     const isOverloaded =
       report.subtype === 'success' && report.api_error_status === OVERLOADED;
@@ -82,9 +75,6 @@ export function openTurnEnd(spentUsd = 0) {
 
   function onReport(report: Report): CliEnd | undefined {
     reported = true;
-    // A session the program could not count from its beginning starts from zero.
-    const total = report.total_cost_usd;
-    costUsd = total < spentUsd ? total : total - spentUsd;
     for (const id of report.user_message_uuids ?? []) unread.delete(id);
     if (interrupted) return { outcome: 'interrupted' };
     if (blocked !== undefined)
@@ -137,9 +127,9 @@ export function openTurnEnd(spentUsd = 0) {
     /** The end of the turn, once the message is the last one it waits for. */
     take(message: ProgramMessage): CliEnd | undefined {
       const end = onMessage(message);
-      if (end) return withCost(end);
+      if (end) return end;
       if (!isIdle || !reported || unread.size > 0) return undefined;
-      return withCost({ outcome: 'completed' });
+      return { outcome: 'completed' };
     },
     /** The user stops the turn: its next report ends it. */
     interrupt: () => {

@@ -1,10 +1,7 @@
 import { PassThrough } from 'node:stream';
-import { setTimeout as delay } from 'node:timers/promises';
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
 import type { CliCheck, CliRun } from '../adapter';
 import { openProgram } from './program';
-
-const ANSWER_MS = 30_000;
 
 /** The reason the program itself gives for not starting; `undefined` — it speaks another protocol. */
 async function refusalOf(query: Query): Promise<string | undefined> {
@@ -27,11 +24,7 @@ export async function check(run: CliRun): Promise<CliCheck> {
     strictMcpConfig: true,
     persistSession: false,
   });
-  const answer = await Promise.race([
-    query.initializationResult().catch(() => undefined),
-    delay(ANSWER_MS, 'silent' as const, { ref: false }),
-  ]);
-  if (answer === 'silent') return { status: 'newer' };
+  const answer = await query.initializationResult().catch(() => undefined);
   if (!answer) {
     const reason = await refusalOf(query);
     if (reason === undefined) return { status: 'newer' };

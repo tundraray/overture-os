@@ -10,7 +10,6 @@ import type {
 import type { FailReason } from '@overture-os/code-runner';
 
 import type { CallOrigin } from './session/call-state';
-import type { ToolGrant } from './session/history-entries';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
 export interface GateTool {
@@ -140,8 +139,8 @@ export interface ToolCallRefusedEntry {
 
 /**
  * A closed call of a plugin's action, whoever made it: written in the transaction of its `tool_result`, with the same
- * outcome. A press refused before its call began and a read of the plugin's screen have no `tool_result`, and their
- * record is written on its own.
+ * outcome. A press of a button and a read of the plugin's screen have no `tool_result`, and their record is written on
+ * its own.
  */
 export interface PluginActionCallEntry {
   readonly kind: 'plugin_action_call';
@@ -154,24 +153,18 @@ export interface PluginActionCallEntry {
   readonly reason?: ToolRefusalReason;
   readonly after: {
     readonly callId: string;
-    /**
-     * Where the call's line of the feed is and who made the call; a read of a screen has none and names its app.
-     */
+    /** The conversation of the call and who made it; a read of a screen names its app. */
     readonly place:
       | {
           readonly threadId: string;
           readonly agentId: string;
-          readonly source: CallOrigin['kind'];
+          readonly source: CallOrigin['kind'] | 'button';
         }
       | { readonly appId: string };
     /** The arguments, their secrets masked. */
     readonly args: unknown;
-    /** What decided a changing action: the user's answer to its card or a permission; `null` — neither. */
-    readonly basis: ActionCallBasis | null;
   };
 }
-
-export type ActionCallBasis = { readonly kind: 'decision' } | ToolGrant;
 
 /** The record of an ended call of a plugin's action; the caller has masked its arguments. */
 export function pluginActionCallEntry({

@@ -50,7 +50,6 @@ const cliFeed = ({
             placeId: 'p1',
             model: null,
             effort: null,
-            costUsd: null,
             offline,
             closed: null,
           },
@@ -149,29 +148,21 @@ describe('the feed of a CLI', () => {
           tool: 'cli_command',
           server: null,
           args: { command: 'npm test' },
-          content: { subject: 'command', target: 'npm test', session: 'none' },
+          content: { subject: 'command', target: 'npm test', session: false },
         }),
       ],
     }).at(-1);
     expect(turn?.status).toEqual({ type: 'running' });
   });
 
-  // Catches: the note of completeness in the middle of a history whose start is not read, or the line of the lost
-  // connection above the turn it speaks of.
-  it('opens with the note of completeness and ends with the lost connection', () => {
-    const entries = [task, startsSubagent];
-    const linesOf = (messages: FeedMessage[]) =>
-      messages.map((message) =>
-        partsOf(message).flatMap((part) =>
-          part.type === 'data-cli-line' ? [part.data] : [],
-        ),
-      );
-    const whole = linesOf(
-      cliFeed({ entries, status: 'working', offline: true }),
-    );
-    expect(whole.at(0)).toEqual([{ line: 'completeness' }]);
-    expect(whole.at(-1)).toEqual([{ line: 'offline' }]);
-    expect(linesOf(cliFeed({ entries, hasOlder: true })).flat()).toEqual([]);
+  // Catches: the line of the lost connection above the turn it speaks of.
+  it('ends with the lost connection', () => {
+    const last = cliFeed({
+      entries: [task, startsSubagent],
+      status: 'working',
+      offline: true,
+    }).at(-1);
+    expect(last && partsOf(last)).toMatchObject([{ type: 'data-cli-offline' }]);
   });
 
   // Catches: a failure that loses the time the limit is lifted, or a blocked message shown as a failed reply.

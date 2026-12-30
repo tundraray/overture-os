@@ -13,7 +13,7 @@ import { appsApi, describeApiError } from '@overture-os/client';
 import type { AppLogger } from '../../app-platform';
 import type { CallLog } from './call-log';
 import { failedCall, succeededCall } from './call-outcome';
-import { PluginCallError, type PluginCalls } from './plugin-calls';
+import type { PluginCalls } from './plugin-calls';
 
 /** The answers that refuse a call for what it asks, not for a fault: logged as refused. */
 const REFUSAL_CODES: ReadonlySet<string> = new Set([
@@ -22,6 +22,7 @@ const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'APP_RECORD_NOT_FOUND',
   'APP_FUNCTION_NOT_FOUND',
   'ACTION_NOT_FOUND',
+  'PLUGIN_OFF',
   'VALIDATION_FAILED',
   'APP_CONSENT_REQUIRED',
 ]);
@@ -99,18 +100,15 @@ export function appCallClient({
       try {
         const value = await (plugin === null
           ? callValue(appId, call, name, args)
-          : plugin(name, args, started.claimedBy));
+          : plugin(name, args, started.isClaimed));
         started.end(succeededCall(value, call.kind === 'tool'));
         return { content: [], structuredContent: value };
       } catch (error) {
-        started.end(
-          error instanceof PluginCallError ? error.outcome : failedCall(error),
-        );
+        started.end(failedCall(error));
         const { status, code } = describeApiError(error);
         const fields = { appId, call: name, status, code };
         if (
           error instanceof z.ZodError ||
-          (error instanceof PluginCallError && error.refused) ||
           (code !== undefined && REFUSAL_CODES.has(code))
         )
           logger.warn('apps: call refused', fields);

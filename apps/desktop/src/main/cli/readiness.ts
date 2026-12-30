@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { app } from 'electron';
 import type { Logger } from '@overture-os/common';
 import {
@@ -12,8 +11,6 @@ import type { CliAdapter } from './adapter';
 import { CLI_ADAPTERS } from './adapters';
 import { findCli } from './find-cli';
 
-const CHECK_MS = 60_000;
-
 async function ask(
   { program, check }: CliAdapter,
   logger: Logger,
@@ -22,21 +19,11 @@ async function ask(
   const folder = join(app.getPath('userData'), 'cli-check');
   await mkdir(folder, { recursive: true });
   const found = await findCli(program, folder, logger);
-  const supported = program.minVersion;
-  if (found.status === 'older') return { ...found, supported };
   if (found.status !== 'found') return found;
   const { version, cli } = found;
   try {
-    const answer = await Promise.race([
-      check(cli.run),
-      delay(CHECK_MS, undefined, { ref: false }).then(() => {
-        throw new Error('The program did not answer the check');
-      }),
-    ]);
-    if (answer.status === 'ready') return { ...answer, version };
-    return answer.status === 'newer'
-      ? { status: 'newer', version, supported }
-      : { status: 'sign_in', version };
+    const answer = await check(cli.run);
+    return { ...answer, version };
   } finally {
     await cli.stop();
   }

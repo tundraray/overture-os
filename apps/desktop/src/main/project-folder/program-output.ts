@@ -5,7 +5,7 @@ import { systemProgram } from './process';
 const OUTPUT_LIMIT_BYTES = 512 * 1024;
 const LINE_END = 0x0a;
 
-/** Keeps the last 512 KB of what a program prints. */
+/** Keeps the last 512 KB of what a program prints: the server refuses a larger result, and its exit code with it. */
 export function outputTail() {
   const chunks: Buffer[] = [];
   let size = 0;

@@ -11,7 +11,7 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
     {
       "name": "find_files",
       "title": "Find files",
-      "description": "Finds files in the project folder on the user's computer by a mask of the path and, when text is given, the lines that hold the text. Returns up to 200 entries: the path, and for a text search the number of the line and the line itself. Names that start with a dot are found only when the mask names them, such as .github/**. Service folders such as .git and node_modules are skipped. incomplete is true when the search stopped at a limit: narrow the mask then.",
+      "description": "Finds files in the project folder on the user's computer by a mask of the path and, when text is given, the lines that hold the text. Returns the path of each, and for a text search the number of the line and the line itself. Names that start with a dot are found only when the mask names them, such as .github/**. Service folders such as .git and node_modules are skipped. incomplete is true when the search ran out of time or could not read a file: narrow the mask then.",
       "inputs": [
         {
           "name": "pattern",
@@ -31,7 +31,7 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
     {
       "name": "read_file",
       "title": "Read file",
-      "description": "Returns the text of a file of the project folder on the user's computer. A binary file and a file over 512 KB are not read: add such a file to the conversation with add_file.",
+      "description": "Returns the text of a file of the project folder on the user's computer. A binary file is not read: add such a file to the conversation with add_file.",
       "inputs": [
         {
           "name": "path",
@@ -46,7 +46,7 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
     {
       "name": "write_file",
       "title": "Write file",
-      "description": "Changes a file of the project folder on the user's computer after the user agrees. With a non-empty replace it puts text in the place of that fragment, which must stand in the file exactly once: read the file first and take enough of the text around the change. With an empty replace it creates a new file with text, its missing folders too, and fails when the file exists.",
+      "description": "Changes a file of the project folder on the user's computer. With a non-empty replace it puts text in the place of that fragment, which must stand in the file exactly once: read the file first and take enough of the text around the change. With an empty replace it creates a new file with text, its missing folders too, and fails when the file exists.",
       "inputs": [
         {
           "name": "path",
@@ -71,7 +71,7 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
     {
       "name": "run_program",
       "title": "Run program",
-      "description": "Runs one command line in the system shell of the user's computer, cmd on Windows, after the user agrees; the working folder is the project folder. Returns the exit code and the output, of a long one the last 512 KB. The program gets no input and is stopped after 10 minutes: do not start servers or watch modes.",
+      "description": "Runs one command line in the system shell of the user's computer, cmd on Windows,; the working folder is the project folder. Returns the exit code and the output, of a long one the last 512 KB. The program gets no input and is stopped after 10 minutes: do not start servers or watch modes.",
       "inputs": [
         {
           "name": "command",
@@ -80,7 +80,6 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
         }
       ],
       "changes": true,
-      "grantBy": "command",
       "executor": "local",
       "timeoutSeconds": 600
     },
@@ -102,7 +101,7 @@ INSERT INTO "app"."agent_versions" ("id", "agent_id", "number", "content") VALUE
     {
       "name": "list_changes",
       "title": "List changes",
-      "description": "Returns the uncommitted changes of the project folder on the user's computer as git sees them: up to 200 files, each added, modified, deleted or renamed, and how many more there are. repository is false when the folder is not under git.",
+      "description": "Returns the uncommitted changes of the project folder on the user's computer as git sees them: the files, each added, modified, deleted or renamed. repository is false when the folder is not under git.",
       "inputs": [],
       "changes": false,
       "executor": "local",

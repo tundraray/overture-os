@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -15,6 +16,7 @@ import {
   type CliEvent,
   type CliTurn,
   type CliTurnEvents,
+  type FileSummary,
 } from '@overture-os/contracts';
 import type { AskServer } from '../command-channel';
 import type { CliAdapter, CliEnd } from './adapter';
@@ -49,7 +51,6 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 
 const fakeAdapter: CliAdapter = {
   program: { name: 'node', npm: [], minVersion: '1.0.0' },
-  interruptMs: 300,
   check: () => Promise.reject(new Error('not asked here')),
   start: async ({ launch, emit, ask, messages }) => {
     const child = launch([system.script]);
@@ -67,7 +68,7 @@ const fakeAdapter: CliAdapter = {
             callId: said.ask,
             subject: 'command',
             target: 'build',
-            session: 'none',
+            session: false,
           },
           new AbortController().signal,
         ).then(
@@ -102,7 +103,8 @@ const fakeAdapter: CliAdapter = {
 };
 vi.mock('./adapters', () => ({ CLI_ADAPTERS: { codex: fakeAdapter } }));
 const { createTurns } = await import('./turns');
-const { preparePlace } = await import('./place');
+const { filesFolder, preparePlace, readPlace } = await import('./place');
+const { changeProject } = await import('../employee-projects');
 
 const logger = createLogger({ sinks: [], minLevel: 'error' });
 const TURN = '00000000-0000-4000-8000-0000000000a1';
@@ -151,7 +153,13 @@ const command = (texts: string[], change: Partial<CliTurn> = {}): CliTurn => ({
   stop: false,
   ...change,
 });
-const START = { model: null, effort: null, compact: false, actions: [] };
+const START = {
+  model: null,
+  effort: null,
+  compact: false,
+  projectId: null,
+  actions: [],
+};
 
 const isRunning = (pid: number) => {
   try {
@@ -291,6 +299,53 @@ it('tells why it did not start to the step that comes later', async () => {
       messageIds: [],
     },
   ]);
+});
+
+// Catches: a CLI another agent started has no folder or no file of its assignment, which no window has prepared.
+it('works in the folder of the project with the files of its messages', async () => {
+  const PROJECT = '00000000-0000-4000-8000-0000000000c1';
+  const file: FileSummary = {
+    id: '00000000-0000-4000-8000-0000000000f1',
+    name: 'plan.md',
+    mediaType: 'text/markdown',
+    kind: 'text',
+    size: 4,
+  };
+  const folder = join(system.base, 'project-assigned');
+  mkdirSync(folder);
+  await changeProject('anna', PROJECT, (saved) => ({ ...saved, folder }));
+  const server = openServer();
+  const body = command(['env', 'finish'], {
+    placeId: 'assigned',
+    conversationId: 'assigned',
+    start: { ...START, projectId: PROJECT },
+  });
+  body.messages[0].files.push(file);
+
+  const turns = createTurns(logger);
+  await expect(
+    turns.run(body, new AbortController().signal, {
+      userId: 'anna',
+      send: async (path, init) =>
+        path === `/api/files/${file.id}/content`
+          ? new Response('plan')
+          : server.send(path, init),
+    }),
+  ).resolves.toEqual({ status: 'ended' });
+
+  expect(server.history.at(-1)).toMatchObject({ outcome: 'completed' });
+  expect(await readPlace('anna', 'assigned')).toEqual({
+    folder,
+    used: true,
+    files: { [file.id]: file.name },
+  });
+  expect(
+    readFileSync(
+      join(filesFolder('anna', 'assigned'), file.id, file.name),
+      'utf8',
+    ),
+  ).toBe('plan');
+  await turns.close();
 });
 
 // Catches: a program or a process it has started works on after its turn, or the turn ends without its last events.

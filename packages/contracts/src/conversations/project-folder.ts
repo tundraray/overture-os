@@ -41,7 +41,7 @@ export const PROJECT_FOLDER_ACTIONS = {
             .optional(),
         }),
       ),
-      /** The search stopped at a limit: there may be more. */
+      /** The search ran out of time or could not read a file: there may be more. */
       incomplete: z.boolean(),
     }),
   },
@@ -84,8 +84,6 @@ export const PROJECT_FOLDER_ACTIONS = {
       z.object({
         repository: z.literal(true),
         files: z.array(ChangedFileSchema),
-        /** How many changed files the list leaves out. */
-        more: z.number().int().nonnegative(),
       }),
     ]),
   },

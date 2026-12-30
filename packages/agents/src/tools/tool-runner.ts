@@ -1,7 +1,6 @@
 import { errorText, type Logger, maskSecrets } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
-  type CalledAction,
   type FormAnswers,
 } from '@overture-os/contracts';
 import { type CallKey, SettingsRepository } from '@overture-os/db';
@@ -48,11 +47,9 @@ import {
   type NotSent,
   type ToolExecution,
 } from './tool-execution';
-import { grantedCommand } from './plugin-action';
 import { readToolResultSettings } from './results/large-result';
 import {
   callTarget,
-  isAction,
   isMcp,
   type SessionTool,
   ToolRegistry,
@@ -91,10 +88,6 @@ export interface ConfirmationRequest {
     readonly callId: string;
     readonly tool: string;
     readonly server: string | null;
-    /** The called action of a plugin; absent on every other call. */
-    readonly action?: CalledAction;
-    /** The one value the conversation's permission of the call is for; absent when it is for any call of the tool. */
-    readonly command?: string;
     readonly args: unknown;
     readonly content: unknown;
   };
@@ -115,10 +108,7 @@ export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
 > &
-  Pick<
-    OutsideToolInput<unknown>,
-    'toEnd' | 'pressed' | 'installationId' | 'placeId'
-  > & {
+  Pick<OutsideToolInput<unknown>, 'toEnd' | 'installationId' | 'placeId'> & {
     readonly description: string;
     readonly authRequiredServers: ReadonlySet<string>;
   };
@@ -205,13 +195,12 @@ export class ToolRunner {
 
   /**
    * The question (`effects.ask`) of the call; `agents.tool_confirmation` for an MCP tool. A tool with
-   * `review` is asked first, outside any transaction: its refusal is the answer and no request is made, nor is one
-   * where it says the call needs no card; its card is the request's content (deep-agents KD-3). Without `review` the content is the tool's
+   * `review` is asked first, outside any transaction: its refusal is the answer and no request is made; its card is the request's content (deep-agents KD-3). Without `review` the content is the tool's
    * `content(args, tools)` — `tools` the step's tools (code-execution KD-10).
    */
   async confirmationRequest(
     call: ResolvedCall,
-    { description, installationId }: ConfirmContext,
+    { description }: ConfirmContext,
     tools: readonly SessionTool[],
   ): Promise<ConfirmationCard> {
     const confirmation = isMcp(call.tool)
@@ -226,10 +215,7 @@ export class ToolRunner {
                 ? { toolDescription: call.tool.description }
                 : confirmation.content(call.args, tools),
           }
-        : await confirmation.review(call.args, call.caller, {
-            callId: call.callId,
-            ...(installationId === undefined ? {} : { installationId }),
-          });
+        : await confirmation.review(call.args, call.caller);
     if (review.kind !== 'card') return review;
     return {
       kind: 'request',
@@ -240,9 +226,6 @@ export class ToolRunner {
           description,
           callId: call.callId,
           ...callTarget(call.tool),
-          ...(isAction(call.tool)
-            ? { command: grantedCommand(call.tool.action.declared, call.args) }
-            : {}),
           args: call.args,
           content: review.content,
         },
@@ -290,14 +273,19 @@ export class ToolRunner {
    */
   async planInCommit(
     call: InCommitCall,
-    logger: Logger,
+    { logger, installationId }: ConfirmContext,
   ): Promise<InCommitPlan> {
-    const prepared = await this.prepareInCommit(call, logger);
+    const prepared = await this.prepareInCommit(call, {
+      logger,
+      installationId,
+    });
     return async (effects) => {
       const startedAt = Date.now();
       const execution =
         prepared.kind === 'prepared'
-          ? await this.runInCommit(call, prepared.value, effects, {})
+          ? await this.runInCommit(call, prepared.value, effects, {
+              installationId,
+            })
           : prepared;
       const { level, message, fields } = callLog(
         loggedCall(call),
@@ -387,7 +375,7 @@ export class ToolRunner {
     };
     if (isInCommit(call)) {
       const inCommit = { ...call, args: sent.args };
-      const prepared = await this.prepareInCommit(inCommit, ctx.logger);
+      const prepared = await this.prepareInCommit(inCommit, ctx);
       const run = async (effects: StepEffects): Promise<ToolExecution> =>
         prepared.kind === 'prepared'
           ? this.runInCommit(inCommit, prepared.value, effects, {
@@ -472,7 +460,6 @@ export class ToolRunner {
           ? {}
           : { installationId: ctx.installationId }),
         ...(ctx.placeId === undefined ? {} : { placeId: ctx.placeId }),
-        ...(ctx.pressed === undefined ? {} : { pressed: ctx.pressed }),
         ...(confirmed === undefined ? {} : { confirmed }),
         ...(answers === undefined ? {} : { answers }),
       }),
@@ -500,13 +487,17 @@ export class ToolRunner {
   /** The tool's `prepare`, run before the commit transaction opens; one that throws is a tool error. */
   private prepareInCommit(
     call: InCommitCall,
-    logger: Logger,
+    {
+      logger,
+      installationId,
+    }: Pick<ConfirmContext, 'logger' | 'installationId'>,
   ): Promise<Prepared | ToolExecution> {
     return this.caught(call, logger, async (): Promise<Prepared> => {
       const value = await call.tool.tool.prepare?.({
         callId: call.callId,
         args: call.args,
         caller: call.caller,
+        ...(installationId === undefined ? {} : { installationId }),
       });
       return { kind: 'prepared', value };
     });

@@ -2,6 +2,7 @@ import { createLogger } from '@overture-os/common';
 import {
   type AgentContent,
   type AgentVersion,
+  CLI_AGENT_TASK_TYPE,
   CODE_RUN_TASK_TYPE,
   RUN_CODE_TOOL,
   RunCodeArgsSchema,
@@ -918,9 +919,16 @@ describe('every call of a script is checked against the tools as they are at tha
 
 // Catches: a script its agent cannot stop, a script of another agent of the tree it can, and a message sent to a
 // script, which has nobody to read it.
-describe('a background script is stopped by its own agent and takes no messages', () => {
+describe('an agent stops and messages only what it may in its tree', () => {
   const inTree = (taskId: string, type: string, parentId: string | null) =>
-    ({ taskId, type, parentId, status: 'running', input: {} }) as Task;
+    ({
+      taskId,
+      type,
+      parentId,
+      ownerId: CALLER.ownerId,
+      status: 'running',
+      input: {},
+    }) as Task;
   const TREE = [
     inTree(CALLER.agentId, 'chat', null),
     inTree('script-1', CODE_RUN_TASK_TYPE, CALLER.agentId),
@@ -967,6 +975,7 @@ describe('a background script is stopped by its own agent and takes no messages'
     const tool = createMessageAgentTool({
       tasks,
       revival: {} as Parameters<typeof createMessageAgentTool>[0]['revival'],
+      cliAccess: { refusal: NO_SERVER_CALLS, startRefusal: NO_SERVER_CALLS },
     });
     expect(
       await tool.execute({
@@ -976,5 +985,49 @@ describe('a background script is stopped by its own agent and takes no messages'
         } as unknown as Parameters<typeof tool.execute>[0]['effects'],
       }),
     ).toEqual({ kind: 'refused', reason: 'unknown_agent' });
+  });
+
+  // Catches: a CLI set to work while it would not take the user's own message, or a message of the agent held back.
+  it.each([
+    ['open to it', null, { kind: 'done' }, 1],
+    [
+      'on another computer',
+      'other_desktop',
+      { kind: 'refused', reason: 'other_desktop' },
+      0,
+    ],
+  ] as const)('message_agent to a CLI %s', async (_, closed, result, sent) => {
+    const asked: unknown[] = [];
+    const messages: unknown[] = [];
+    const tool = createMessageAgentTool({
+      tasks: {
+        get: async () => inTree(CALLER.agentId, 'chat', null),
+        listTree: async () => [
+          ...TREE,
+          inTree('cli-1', CLI_AGENT_TASK_TYPE, CALLER.agentId),
+        ],
+      },
+      revival: {} as Parameters<typeof createMessageAgentTool>[0]['revival'],
+      cliAccess: {
+        refusal: async (...of) => {
+          asked.push(of);
+          return closed;
+        },
+        startRefusal: NO_SERVER_CALLS,
+      },
+    });
+    expect(
+      await tool.execute({
+        ...inputOf({ agentId: 'cli-1', message: 'go on' }),
+        installationId: 'computer-1',
+        effects: {
+          enqueue: async (message: unknown) => {
+            messages.push(message);
+          },
+        } as unknown as Parameters<typeof tool.execute>[0]['effects'],
+      }),
+    ).toMatchObject(result);
+    expect(asked).toEqual([['cli-1', 'computer-1']]);
+    expect(messages).toHaveLength(sent);
   });
 });

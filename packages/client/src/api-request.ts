@@ -9,7 +9,6 @@ import {
 } from './chat-api';
 import { readFilePrefix } from './file-preview';
 import {
-  ActionUnavailableErrorSchema,
   AppFunctionFailedErrorSchema,
   AppToolRefusedErrorSchema,
   IdentityErrorCode,
@@ -31,8 +30,6 @@ type ApiRequestErrorInit = {
   code?: string;
   /** `reason` of the API error body, when present. */
   reason?: string;
-  /** The missing program of a 409 `ACTION_UNAVAILABLE` with the reason `program_missing`. */
-  detail?: string;
   /** `message` of the API error body; replaces the classification text when present. */
   bodyMessage?: string;
   /** `model` of the error body when it has one: the refused model of START_REFUSED or MODEL_DEFAULT_INVALID. */
@@ -63,9 +60,6 @@ export class ApiRequestError extends Error {
   readonly status?: number;
   readonly code?: string;
   readonly reason?: string;
-  readonly detail?: string;
-  /** `message` of the API error body; absent — the answer was not the server's error, such as a proxy's own page. */
-  readonly bodyMessage?: string;
   readonly model?: string | null;
   readonly testRun?: { id: string; title: string };
   readonly limitMb?: number;
@@ -83,7 +77,6 @@ export class ApiRequestError extends Error {
     status,
     code,
     reason,
-    detail,
     bodyMessage,
     model,
     testRun,
@@ -106,8 +99,6 @@ export class ApiRequestError extends Error {
     this.status = status;
     this.code = code;
     this.reason = reason;
-    this.detail = detail;
-    this.bodyMessage = bodyMessage;
     this.model = model;
     this.testRun = testRun;
     this.limitMb = limitMb;
@@ -266,21 +257,19 @@ async function bodyOf(response: Response): Promise<unknown> {
 
 /**
  * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it, the
- * violations of refused answers, an app call's refused tool or its function's message and time limit, the program an
- * action lacks, and the skill that stopped an activation when the body has them; a body that is not an ApiError has none.
+ * violations of refused answers, an app call's refused tool or its function's message and time limit, and the skill
+ * that stopped an activation when the body has them; a body that is not an ApiError has none.
  */
 function errorDetailsOf(
   data: unknown,
 ): Omit<ApiRequestErrorInit, 'kind' | 'method' | 'path' | 'status'> {
   const fields = apiErrorFields(data);
   if (!fields) return {};
-  const unavailable = ActionUnavailableErrorSchema.safeParse(data);
   const toolRefused = AppToolRefusedErrorSchema.safeParse(data);
   const functionFailed = AppFunctionFailedErrorSchema.safeParse(data);
   const skillUnavailable = TrainingSkillUnavailableErrorSchema.safeParse(data);
   return {
     ...fields,
-    ...(unavailable.success ? { detail: unavailable.data.detail } : {}),
     ...(toolRefused.success ? { tool: toolRefused.data.tool } : {}),
     ...(functionFailed.success
       ? {

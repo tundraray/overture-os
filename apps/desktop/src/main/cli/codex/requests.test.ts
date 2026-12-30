@@ -11,7 +11,6 @@ const files = { read: null, write: ['C:\\other'] };
 const access = {
   threadId: 'main',
   itemId: 'a1',
-  cwd: 'C:\\project',
   reason: null,
   permissions: { network: { enabled: true }, fileSystem: files },
 };
@@ -124,43 +123,20 @@ it.each<{
 // Catches: a consent opens what its card does not name, or lasts longer than the program offers.
 it.each<{ name: string; method: string; params: object; card: object }>([
   {
-    name: 'a command in another folder',
-    method: COMMAND,
-    params: { ...command, cwd: 'D:\\other' },
-    card: { target: 'npm test', reason: 'cwd: D:\\other' },
-  },
-  {
-    name: 'files named in both ways at once',
-    method: ACCESS,
-    params: {
-      ...access,
-      permissions: {
-        fileSystem: {
-          read: null,
-          write: ['D:\\keys', 'D:\\other'],
-          entries: [
-            { access: 'write', path: { type: 'path', path: 'D:\\other' } },
-          ],
-        },
-      },
-    },
-    card: { target: 'write: D:\\other\nwrite: D:\\keys' },
-  },
-  {
     name: 'files and the network',
     method: ACCESS,
     params: access,
     card: {
       subject: 'outside',
       target: 'write: C:\\other\nnetwork',
-      session: 'same',
+      session: true,
     },
   },
   {
     name: 'a file that is moved',
     method: 'item/fileChange/requestApproval',
     params: { threadId: 'main', itemId: 'e1' },
-    card: { target: 'a.txt\nD:\\other\\b.txt', session: 'same' },
+    card: { target: 'a.txt\nD:\\other\\b.txt', session: true },
   },
   {
     name: 'a command the program offers to allow once',
@@ -173,7 +149,7 @@ it.each<{ name: string; method: string; params: object; card: object }>([
         'cancel',
       ],
     },
-    card: { session: 'none' },
+    card: { session: false },
   },
   {
     name: 'a command the program offers to allow for the session',
@@ -182,7 +158,7 @@ it.each<{ name: string; method: string; params: object; card: object }>([
       ...command,
       availableDecisions: ['accept', 'acceptForSession', 'cancel'],
     },
-    card: { session: 'same' },
+    card: { session: true },
   },
 ])('shows $name', async ({ method, params, card }) => {
   expect((await take(method, params)).cards).toEqual([

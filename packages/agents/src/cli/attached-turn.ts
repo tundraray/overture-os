@@ -13,7 +13,6 @@ import type {
 import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
-import { isPress } from '../agent/step/deliver';
 import { failedEvent, interruptedEvent } from '../agent/step/step-common';
 import type { NewHistoryEntry } from '../session/history';
 import type { ActionCalls } from './action-calls';
@@ -168,20 +167,20 @@ export class AttachedTurn {
     const { cards, actions, requests } = this;
     if (requests !== undefined) {
       if (!(await cards.settle(requests, this.open))) return false;
-      actions.settle(requests, cards.open);
+      actions.settle(requests);
     }
     await this.releaseForNext();
     return true;
   }
 
-  /** Lets the turn go when the next step is to bring a message or to run an action. A press waits for the turn's end. */
+  /** Lets the turn go when the next step is to bring a message or to run an action. */
   private async releaseForNext(): Promise<void> {
     const { agent, ctx, cards, actions } = this;
     if (actions.busy) return;
     if (actions.leaving) return this.released.abort();
     if (cards.waiting || this.compacts) return;
     const queued = await agent.inbox.listPending(ctx.taskId, agentOwner(ctx));
-    if (!queued.every(isPress)) this.released.abort();
+    if (queued.length > 0) this.released.abort();
   }
 
   private async break(): Promise<void> {
@@ -210,13 +209,7 @@ export class AttachedTurn {
         : await this.end(
             entries,
             {
-              cli: {
-                turn: null,
-                costUsd:
-                  end.costUsd === undefined
-                    ? cli.costUsd
-                    : (cli.costUsd ?? 0) + end.costUsd,
-              },
+              cli: { turn: null },
               ...(end.outcome === 'interrupted' ? { interrupted: true } : {}),
             },
             end.outcome === 'completed' && this.compacts

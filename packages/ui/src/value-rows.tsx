@@ -45,7 +45,7 @@ function RawBlock({
 type Density = keyof typeof VALUE_TEXT;
 
 /** One pair «label — value» of a description list. */
-export function RowPair({
+function RowPair({
   row: { label, value },
   density,
 }: {

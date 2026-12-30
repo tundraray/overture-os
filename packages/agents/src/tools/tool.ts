@@ -227,8 +227,6 @@ export interface OutsideToolInput<Args> {
   /** When the step is cut off, epoch ms, and the way to free its slot while the tool only waits (`StepContext`). */
   readonly deadline: StepContext['deadline'];
   readonly yieldSlot: StepContext['yieldSlot'];
-  /** The user called the tool with a button in the conversation, not an agent. */
-  readonly pressed?: true;
   /** The user's computer the call was made for; absent for a call that goes to none. */
   readonly installationId?: string;
   /** The folder of the conversation whose CLI made the call; absent for every other call. */
@@ -243,9 +241,8 @@ export interface OutsideToolInput<Args> {
   readonly answers?: FormAnswers | null;
 }
 
-/** What `review` answers: the call is refused with its reason and text, runs without a card, or the card shows `content`. */
+/** What `review` answers: the call is refused with its reason and text, or the card shows `content`. */
 export type ToolReview =
-  | { readonly kind: 'no_card' }
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
@@ -276,11 +273,7 @@ export type ToolConfirmation<Args> = {
     }
   | {
       /** After argument and repeat checks, read outside the transaction and return the card or refuse the call. */
-      review(
-        args: Args,
-        caller: ToolCaller,
-        call: Pick<InCommitToolInput<Args>, 'callId' | 'installationId'>,
-      ): Promise<ToolReview>;
+      review(args: Args, caller: ToolCaller): Promise<ToolReview>;
       readonly content?: never;
     }
 );
@@ -348,6 +341,8 @@ export interface InCommitAgentTool<
     readonly callId: string;
     readonly args: Args;
     readonly caller: ToolCaller;
+    /** The user's computer the call was made for; absent for a call that goes to none. */
+    readonly installationId?: string;
   }): Promise<Prepared>;
   execute(input: InCommitToolInput<Args, Prepared>): Promise<ToolRunResult>;
 }

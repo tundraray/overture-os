@@ -1,7 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
-  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -17,7 +16,6 @@ import {
   McpConnectCardSchema,
   TaskStatusSchema,
   type ToolPair,
-  ToolPairSchema,
 } from '@overture-os/contracts';
 import { interruptActionOf, isRetryable } from './control-rules';
 import {
@@ -47,8 +45,6 @@ import { messagePayload } from '../session/resume';
 
 import { OwnTools } from '../agent/own-tools';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
-import { editedCliStart } from '../tools/agents/start-agent';
-import { pluginActionPair } from '../tools/plugin-action';
 import { ToolRegistry } from '../tools/tool-registry';
 import type {
   AgentRef,
@@ -75,25 +71,21 @@ const {
   compact,
 } = AgentMessageKindSchema.enum;
 
-/**
- * The pair the card of a changing MCP tool or of a plugin's changing action asks about, with the command the permission
- * is for; `null` for any other card, which
- * no permission of the conversation can name.
- */
-function cardPairOf(
-  card: z.infer<typeof QuestionInputSchema>,
-): ToolPair | null {
-  const { server, tool, command } = card.payload;
-  if (card.kind !== AGENTS_TOOL_CONFIRMATION) return null;
-  const pair = server === null ? pluginActionPair(tool) : { server, tool };
-  return ToolPairSchema.safeParse(pair && { ...pair, command }).data ?? null;
+/** The pair a changing MCP tool's card asks about: the plain tool confirmation with a server; `null` for any other card. */
+function mcpPairOf(card: z.infer<typeof QuestionInputSchema>): ToolPair | null {
+  const { server, tool } = card.payload;
+  return card.kind === AGENTS_TOOL_CONFIRMATION &&
+    server !== null &&
+    server !== ''
+    ? { server, tool }
+    : null;
 }
 
 /** The card is a request of a CLI whose program offers «allow until the reply ends». */
 function offersSession(card: z.infer<typeof QuestionInputSchema>): boolean {
   return (
     card.kind === AGENTS_CLI_PERMISSION_CONFIRMATION &&
-    CliPermissionSchema.parse(card.payload.content).session !== 'none'
+    CliPermissionSchema.parse(card.payload.content).session
   );
 }
 
@@ -386,16 +378,7 @@ export class ControlOperations {
       approve,
       withArgs: args !== undefined,
       allowInConversation: allowInConversation === true,
-      // Without the command, whose text stays out of the log.
-      allowed:
-        'allowed' in outcome && outcome.allowed !== undefined
-          ? {
-              rootId: outcome.allowed.rootId,
-              server: outcome.allowed.pair.server,
-              tool: outcome.allowed.pair.tool,
-              changed: outcome.allowed.changed,
-            }
-          : undefined,
+      allowed: 'allowed' in outcome ? outcome.allowed : undefined,
       answers:
         answers === undefined ? null : Object.keys(answers.values).length,
       withToken: request.token !== undefined,
@@ -440,11 +423,11 @@ export class ControlOperations {
         ? await this.connectDecision(decisionId, ownerId, card, approve, token)
         : undefined;
     if (connect !== undefined) return connect;
-    // The third answer allows a pair, so only the card of a changing MCP tool or action takes it (improvements
+    // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
     // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
     const pair =
       allowInConversation === true && card !== undefined
-        ? cardPairOf(card)
+        ? mcpPairOf(card)
         : undefined;
     if (pair === null) return { outcome: 'not_mcp_card' };
     const elicitation = card?.kind === AGENTS_ELICITATION_CONFIRMATION;
@@ -590,12 +573,9 @@ export class ControlOperations {
     };
   }
 
-  /**
-   * The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. The card of
-   * a CLI's start edits only the task and the files: the call keeps the rest.
-   */
+  /** The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. */
   private editedArgs(
-    { kind, payload }: z.infer<typeof QuestionInputSchema>,
+    { payload }: z.infer<typeof QuestionInputSchema>,
     edit: unknown,
   ): unknown {
     // An MCP tool never allows an edit.
@@ -611,10 +591,7 @@ export class ControlOperations {
         `Tool ${payload.tool} does not allow editing its arguments`,
       );
     }
-    const parsed =
-      kind === AGENTS_CLI_START_CONFIRMATION
-        ? editedCliStart(payload.args, edit)
-        : tool.argsSchema.safeParse(edit);
+    const parsed = tool.argsSchema.safeParse(edit);
     if (!parsed.success) {
       throw new AgentsError(
         'INVALID_ARGUMENTS',

@@ -14,7 +14,7 @@ import {
   RuntimeWorkers,
   systemClock,
 } from '@overture-os/runtime';
-import { afterAll, afterEach, beforeAll, expect } from 'vitest';
+import { afterAll, afterEach, beforeAll } from 'vitest';
 import { removeRunRows } from './access';
 import type { ChatApi } from './api';
 import { chatReplies } from './chat-replies';
@@ -77,15 +77,6 @@ export async function openCard(
   if (card === undefined || others.length > 0)
     throw new Error(`Expected one card, got ${cards.length}`);
   return card;
-}
-
-/** Allows the program on its card and waits until the computer has the command. */
-export async function startProgram(desktop: FakeDesktop, threadId: string) {
-  const card = await openCard(desktop.api, threadId);
-  expect(await desktop.api.decide(card.decisionId, { approve: true })).toEqual({
-    outcome: 'resolved',
-  });
-  return { card, command: await desktop.received('run_program') };
 }
 
 /** The system clock whose timers start only once `start` resolves: an app booted on it takes no step before. */

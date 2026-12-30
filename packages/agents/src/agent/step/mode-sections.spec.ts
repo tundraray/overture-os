@@ -1,8 +1,5 @@
-import type { ComputerFacts } from '../../apps/action-check';
-import type { LocalAvailability } from '../../apps/local-actions';
 import type { Attendance } from '../../tools/tool';
-import type { SessionTool } from '../../tools/tool-registry';
-import { desktopSection, MODE_HEADINGS, modeSections } from './mode-sections';
+import { MODE_HEADINGS, modeSections } from './mode-sections';
 
 const USER: Attendance = { kind: 'user' };
 
@@ -78,68 +75,4 @@ it('a schedule tells what its access level refuses', () => {
 
   expect(read).toContain('The schedule may only read');
   expect(full).toContain('The schedule has full access');
-});
-
-// Red if the agent is told a wrong reason, or of a folder where the conversation has no project.
-describe("the unavailable actions on the user's computer", () => {
-  const ACTIONS = ['find_files', 'list_changes'];
-  const tools = ACTIONS.map((name) => ({
-    action: {
-      declared: { name, title: name, executor: 'local' },
-      called: { plugin: { name: 'Project folder' } },
-    },
-  })) as unknown as SessionTool[];
-  const onComputer = (
-    findFiles: LocalAvailability,
-    listChanges: LocalAvailability,
-    projectId: string | null = 'project-1',
-  ): ComputerFacts => ({
-    address: { kind: 'computer', installationId: 'computer-1' },
-    projectId,
-    answers: new Map([
-      ['find_files', findFiles],
-      ['list_changes', listChanges],
-    ]),
-  });
-  const offline = { available: false, reason: 'desktop_offline' } as const;
-  const noGit = {
-    available: false,
-    reason: 'program_missing',
-    detail: 'git',
-  } as const;
-
-  it.each<[string, ComputerFacts, RegExp[]]>([
-    [
-      'a message from the web',
-      {
-        address: { kind: 'none', reason: 'desktop_required' },
-        projectId: 'project-1',
-        answers: new Map(),
-      },
-      [/write from the desktop app: find_files, list_changes\.$/],
-    ],
-    [
-      'no connection',
-      onComputer(offline, offline),
-      [/no connection .*open the desktop app.*: find_files, list_changes\.$/],
-    ],
-    [
-      'one action without its program',
-      onComputer({ available: true }, noGit),
-      [/\(git\).*: list_changes\.$/],
-    ],
-    [
-      'everything runs',
-      onComputer({ available: true }, { available: true }),
-      [],
-    ],
-    ['no project', onComputer(offline, offline, null), []],
-  ])('%s', (_, computer, expected) => {
-    const texts = desktopSection({ tools, projectOpen: true, computer }).map(
-      ({ text }) => text,
-    );
-    expect(texts).toEqual(
-      expected.map((text): unknown => expect.stringMatching(text)),
-    );
-  });
 });

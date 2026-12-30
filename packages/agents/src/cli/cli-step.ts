@@ -14,14 +14,7 @@ import {
 
 import { agentOwner } from '../agent/agent-state';
 import type { TurnWork } from '../agent/base-agent';
-import {
-  entriesOf,
-  interruptedCount,
-  isPress,
-  takesPress,
-} from '../agent/step/deliver';
-import { withPrelude, writeInterruptedPresses } from '../agent/step/prelude';
-import { openPresses } from '../agent/step/press-step';
+import { entriesOf } from '../agent/step/deliver';
 import {
   failedEvent,
   FAILURE_REASONS,
@@ -68,7 +61,7 @@ const isMessage = (entry: HistoryEntry): entry is MessageEntry =>
   entry.kind === 'agent_message';
 
 /** Whether the message goes into the CLI's turn. */
-export const isQueuedMessage = ({ kind }: StepMessage): boolean =>
+const isQueuedMessage = ({ kind }: StepMessage): boolean =>
   MESSAGE_KINDS.has(kind);
 
 /** The turn's mark points past every message: the turn compacts the context and carries none. */
@@ -108,8 +101,7 @@ const LEFT: TurnEnd = { kind: 'left' };
  * one, and stays attached to it: the id of a turn is in the database before the computer is told to start it, one
  * command starts it, and every later step only attaches by that id. The step leaves a turn that goes on when its time
  * ends, it is aborted or a message comes, and the next step attaches with the message; it gives its slot back while it
- * waits. While a card of the turn waits for the user, or the turn compacts the context, messages stay in the queue; a
- * press of a button stays there until no turn runs, then the agent's next step runs it.
+ * waits. While a card of the turn waits for the user, or the turn compacts the context, messages stay in the queue.
  */
 export async function runCliStep(
   agent: CliAgent,
@@ -130,14 +122,6 @@ export async function runCliStep(
       ctx.messages.some(isQueuedMessage) ||
       (state.entries.length === 1 && state.lastSeq === FIRST_SEQ));
   if (holds) ctx.leaveInQueue(ctx.messages.filter(isQueuedMessage));
-  if (starts || marked !== null) ctx.leaveInQueue(ctx.messages.filter(isPress));
-  else if (takesPress(ctx.messages))
-    return withPrelude(
-      agent,
-      ctx,
-      openPresses(agent, ctx, state.session.turns, startedAt),
-      prelude,
-    );
 
   const prepared = await ctx.guardWithDelivery(async () => {
     if (prelude !== undefined)
@@ -202,7 +186,12 @@ async function stopStep(
   ctx: StepContext,
   { state, prelude, startedAt }: TurnWork,
 ): Promise<StepResult> {
-  const stopped = ctx.messages.slice(0, interruptedCount(ctx.messages));
+  const stopped = ctx.messages.slice(
+    0,
+    ctx.messages.findLastIndex(
+      ({ kind }) => kind === AgentMessageKindSchema.enum.interrupt,
+    ) + 1,
+  );
   ctx.leaveInQueue(ctx.messages.slice(stopped.length));
   const keep = (): Promise<void> =>
     keepStopped(
@@ -218,11 +207,7 @@ async function stopStep(
     );
   const { turn } = cliOf(state.session);
   if (turn !== null) {
-    const keepAll = async (): Promise<void> => {
-      await writeInterruptedPresses(agent, stopped);
-      await keep();
-    };
-    if (await stopTurn(agent, ctx, turn, keepAll))
+    if (await stopTurn(agent, ctx, turn, keep))
       return restAfterTurn(agent, ctx, startedAt);
     ctx.leaveInQueue(ctx.messages);
     return { outcome: 'continue' };
@@ -336,6 +321,8 @@ async function takeTurn(
     cli,
     session.description,
     await openCards(agent, ctx),
+    // The first message is the assignment or a word of the agent above, not the user's own.
+    ctx.parentId !== null && messages[0]?.kind !== 'user_message',
   );
   const actions = new ActionCalls(
     agent,
@@ -409,6 +396,7 @@ async function attachUntilClosed(
   const until = ctx.deadline - STEP_RESERVE_MS;
   const compacts = messages.length === 0;
   const offered = starts && !compacts ? await actions.offered() : [];
+  const projectId = starts ? await projectOf(agent, ctx) : null;
   let starting = starts;
   for (;;) {
     const waitMs = until - Date.now();
@@ -423,6 +411,7 @@ async function attachUntilClosed(
                 model: cli.model,
                 effort: cli.effort,
                 compact: compacts,
+                projectId,
                 actions: offered,
               },
             }
@@ -462,6 +451,16 @@ async function attachUntilClosed(
       ]),
     );
   }
+}
+
+/** The project whose folder the CLI works in; `null` — the conversation is in none. */
+async function projectOf(
+  agent: CliAgent,
+  { rootId }: StepContext,
+): Promise<string | null> {
+  const root = await agent.conversationRows.find(rootId);
+  if (root === undefined) throw new Error(`Conversation ${rootId} is missing`);
+  return root.projectId;
 }
 
 /** Why the turn cannot go on: the computer refused it, or was away when the turn was to start. */

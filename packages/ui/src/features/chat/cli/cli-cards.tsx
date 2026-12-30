@@ -52,13 +52,12 @@ function PermissionCard({
   const { subject, target, reason, session } = permission;
   const action = t(`subject.${subject}`);
   const files = useEditedFiles(confirmation);
-  const offered = session !== 'none';
   return (
     <WaitingCard
       label={tDecision('groupAction', { tool: action })}
       confirmation={confirmation}
       state="open"
-      narrow={offered ? 'column' : 'row'}
+      narrow={session ? 'column' : 'row'}
       body={
         <>
           <ApprovalCardSummary
@@ -94,11 +93,6 @@ function PermissionCard({
             />
             <EditDiffs files={files} />
           </ApprovalCardSummary>
-          {session === 'all_edits' && (
-            <p className="text-muted-foreground text-caption">
-              {t('allEdits')}
-            </p>
-          )}
           {failed && <ErrorLine>{tDecision('sendFailed')}</ErrorLine>}
         </>
       }
@@ -112,7 +106,7 @@ function PermissionCard({
             onClick: () => void decide('once', ALLOW_ONCE),
           }}
           alwaysAllow={
-            offered
+            session
               ? {
                   label: t('allowUntilReplyEnds'),
                   pressed: pressed === 'reply',

@@ -299,10 +299,9 @@ function viewOf(
         details: <DocumentMarkdown text={call.args.text} />,
       };
     case 'cli_question': {
-      const { questions, secret } = call.args;
+      const { questions } = call.args;
       return {
         subject: plain(titleOf(questions.steps[0])),
-        note: secret === true && <ReasonParagraph content={t('cli.secret')} />,
         details: <QuestionText form={questions} />,
       };
     }

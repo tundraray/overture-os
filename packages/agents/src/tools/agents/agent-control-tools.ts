@@ -1,12 +1,12 @@
 import {
   AgentMessageKindSchema,
-  CLI_AGENT_TASK_TYPE,
   type AgentStatus,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
+import { type CliAccess, CLI_REFUSAL_TEXT } from '../../cli/cli-access';
 import { agentStatus } from '../../session/agent-view';
 import { messagePayload } from '../../session/resume';
 import type { Sessions } from '../../session/sessions';
@@ -127,20 +127,19 @@ const MessageAgentArgsSchema = z.object({
 });
 type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 
-const CLI_MESSAGE_TEXT =
-  'This agent works on the computer of the user, and only the user writes to it. To hand it more work, start it again with start_agent: the user confirms the new assignment.';
-
 /**
  * `message_agent` in the commit transaction (design-agents.md): the target is only a
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
  * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
  * a test run its chat started: the chat passes it the user's requests. A finished one is revived for the next round
- * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent.
+ * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it
+ * when it would take the user's own message from the computer of the call.
  */
 export function createMessageAgentTool(deps: {
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
   readonly revival: TrainerRevivalDeps;
+  readonly cliAccess: CliAccess;
 }): InCommitAgentTool<MessageAgentArgs, RevivalTerms> {
   return {
     name: 'message_agent',
@@ -149,7 +148,7 @@ export function createMessageAgentTool(deps: {
     argsSchema: MessageAgentArgsSchema,
     mode: 'in_commit',
     prepare: ({ caller }) => revivalTerms(deps.revival, caller.ownerId),
-    async execute({ args, caller, effects, prepared }) {
+    async execute({ args, caller, effects, prepared, installationId }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
       const ownTrainer =
@@ -161,13 +160,18 @@ export function createMessageAgentTool(deps: {
           (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
       )
         return { kind: 'refused', reason: 'unknown_agent' };
-      // A message sets the CLI to work, and it works only on what the user has confirmed or written himself.
-      if (target.type === CLI_AGENT_TASK_TYPE)
+      const closed = await deps.cliAccess.refusal(
+        target.taskId,
+        installationId ?? null,
+      );
+      if (closed !== null) {
+        const { why, tell } = CLI_REFUSAL_TEXT[closed];
         return {
           kind: 'refused',
-          reason: 'not_allowed',
-          text: CLI_MESSAGE_TEXT,
+          reason: closed,
+          text: `The message was not sent to the agent: ${why}. Tell the user ${tell}.`,
         };
+      }
       if (ownTrainer && target.finishedAt !== null) {
         if (prepared === undefined)
           throw new Error(

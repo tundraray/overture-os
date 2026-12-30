@@ -3,22 +3,20 @@ import {
   ActionOperations,
   type ActionPlace,
   type ActionTarget,
-  type AppFunctionRunAnswer,
   ConversationOperations,
-  type PressView,
 } from '@overture-os/agents';
 import type {
   ActionCallBody,
-  ActionCallView,
-  ActionUnavailableError,
+  AppFunctionResult,
   PluginActions,
-  PluginActionsQuery,
+  PluginPlace,
 } from '@overture-os/contracts';
 import { ownedRoot } from '../chat/threads/owned-root';
-import { httpError, httpErrorWith } from '../common/api-error';
+import { httpError } from '../common/api-error';
 import { LibraryService } from '../library/library.service';
 import type { ShippedPlugin } from '../library/library.types';
 import { ProjectsService } from '../projects/projects.service';
+import { appFunctionResult } from './app-function-result';
 
 /** The plugin's action by its name as the operations of `agents` take it; `undefined` — it declares none. */
 function targetOf(
@@ -29,20 +27,21 @@ function targetOf(
   return action && { appId, plugin: { key, name }, enabled, action };
 }
 
-/** The press in the form of the contract: its result with the time as a string. */
-function toCallView(press: PressView): ActionCallView {
-  if (press.result === null) return press;
-  const { result } = press;
-  return {
-    ...press,
-    result: { ...result, createdAt: result.createdAt.toISOString() },
-  };
+/** The HTTP answer of an action the user called: 409 PLUGIN_OFF, 400 VALIDATION_FAILED for wrong arguments. */
+function actionResult(
+  answer: Awaited<ReturnType<ActionOperations['read']>>,
+): AppFunctionResult | null {
+  if (answer.kind === 'refuse')
+    throw httpError(
+      answer.reason === 'plugin_off' ? 'PLUGIN_OFF' : 'VALIDATION_FAILED',
+    );
+  return appFunctionResult(answer);
 }
 
 /**
  * The actions of the shipped plugins as the user calls them himself: the list of them, the press of a button in his
- * conversation and what became of it, and the reads of a plugin's screen. A missing, deleted or foreign conversation
- * is 404 THREAD_NOT_FOUND, a project closed to him 404 PROJECT_NOT_FOUND.
+ * conversation and the reads of a plugin's screen. A missing, deleted or foreign conversation is 404 THREAD_NOT_FOUND,
+ * a project closed to him 404 PROJECT_NOT_FOUND.
  */
 @Injectable()
 export class PluginActionsService {
@@ -54,72 +53,42 @@ export class PluginActionsService {
     private readonly projects: ProjectsService,
   ) {}
 
-  async list(
-    ownerId: string,
-    query: PluginActionsQuery,
-    installationId: string | null,
-  ): Promise<PluginActions[]> {
-    const place = await this.placeOf(ownerId, query);
+  async list(ownerId: string): Promise<PluginActions[]> {
     const plugins = await this.library.shippedPlugins(ownerId);
-    const availabilityOf = await this.actions.availabilityFor(
-      { ownerId, place, installationId },
-      plugins.flatMap(({ enabled, actions }) => (enabled ? actions : [])),
-    );
     return plugins.map((plugin) => ({
       ...plugin,
-      actions: plugin.actions.map((action) => {
-        const { name, title, description, inputs, changes } = action;
-        return {
+      actions: plugin.actions.map(
+        ({ name, title, description, inputs, changes }) => ({
           name,
           title,
           description,
           inputs,
           changes,
-          availability: plugin.enabled
-            ? availabilityOf(action)
-            : { available: false, reason: 'plugin_off' },
-        };
-      }),
+        }),
+      ),
     }));
   }
 
-  /**
-   * Takes a press and answers its state; a repeat of its `callId` answers the state of the first one, whatever became of
-   * the plugin since. An unavailable action and wrong arguments are the outcome of the call, not an error.
-   */
+  /** Runs the action on the computer the button was pressed on and answers its value. */
   async press(
     ownerId: string,
     threadId: string,
-    { callId, plugin: key, action, args }: ActionCallBody,
+    { plugin: key, action, args }: ActionCallBody,
     installationId: string | null,
-  ): Promise<ActionCallView> {
-    const request = {
-      agentId: await this.rootIdOf(ownerId, threadId),
-      ownerId,
-      callId,
-    };
-    const earlier = await this.actions.repeated(request);
-    if (earlier !== undefined) return toCallView(earlier);
+  ): Promise<AppFunctionResult | null> {
+    const rootId = await this.rootIdOf(ownerId, threadId);
     const plugin = (await this.library.shippedPlugins(ownerId)).find(
       (candidate) => candidate.key === key,
     );
     const target = plugin && targetOf(plugin, action);
     if (target === undefined) throw httpError('ACTION_NOT_FOUND');
-    if (!(await this.actions.press(request, target, args, installationId)))
-      throw httpError('PLUGIN_OFF');
-    return this.outcome(ownerId, request.agentId, callId);
-  }
-
-  /** What became of the press; 404 ACTION_NOT_FOUND for an unknown one and a reading one that still runs. */
-  async view(
-    ownerId: string,
-    threadId: string,
-    callId: string,
-  ): Promise<ActionCallView> {
-    return this.outcome(
-      ownerId,
-      await this.rootIdOf(ownerId, threadId),
-      callId,
+    return actionResult(
+      await this.actions.press(target, {
+        ownerId,
+        args,
+        place: { kind: 'conversation', rootId },
+        installationId,
+      }),
     );
   }
 
@@ -129,40 +98,32 @@ export class PluginActionsService {
    */
   async read(
     plugin: ShippedPlugin,
-    call: {
+    call: PluginPlace & {
       readonly viewerId: string;
       readonly functionName: string;
       readonly args: Record<string, unknown>;
-      readonly threadId?: string;
-      readonly projectId?: string;
       readonly installationId: string | null;
       readonly signal: AbortSignal;
     },
-  ): Promise<AppFunctionRunAnswer> {
+  ): Promise<AppFunctionResult | null> {
     const { viewerId: ownerId, installationId, args, signal } = call;
     const place = await this.placeOf(ownerId, call);
     const target = targetOf(plugin, call.functionName);
     if (target === undefined || target.action.changes)
       throw httpError('APP_FUNCTION_NOT_FOUND');
-    const answer = await this.actions.read(target, {
-      ownerId,
-      place,
-      installationId,
-      args,
-      signal,
-    });
-    if (answer.kind !== 'refuse') return answer;
-    if (answer.reason === 'plugin_off') throw httpError('PLUGIN_OFF');
-    throw httpErrorWith('ACTION_UNAVAILABLE', {
-      reason: answer.reason,
-      detail: answer.refusalDetail?.program,
-    } satisfies Pick<ActionUnavailableError, 'reason' | 'detail'>);
+    return actionResult(
+      await this.actions.read(
+        target,
+        { ownerId, place, installationId, args },
+        signal,
+      ),
+    );
   }
 
   /** The place of the user's client, once he is known to see it. */
   private async placeOf(
     ownerId: string,
-    { threadId, projectId }: PluginActionsQuery,
+    { threadId, projectId }: PluginPlace,
   ): Promise<ActionPlace> {
     if (threadId !== undefined)
       return {
@@ -172,16 +133,6 @@ export class PluginActionsService {
     if (projectId === undefined) return { kind: 'none' };
     const project = await this.projects.seen(projectId, ownerId);
     return { kind: 'project', projectId: project.id };
-  }
-
-  private async outcome(
-    ownerId: string,
-    agentId: string,
-    callId: string,
-  ): Promise<ActionCallView> {
-    const press = await this.actions.pressed({ agentId, ownerId, callId });
-    if (press === undefined) throw httpError('ACTION_NOT_FOUND');
-    return toCallView(press);
   }
 
   private async rootIdOf(ownerId: string, threadId: string): Promise<string> {

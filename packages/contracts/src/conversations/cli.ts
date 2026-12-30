@@ -1,11 +1,6 @@
 import { z } from 'zod';
 
-import {
-  CliExecutorSchema,
-  CliFailureReasonSchema,
-  ToolRefusalReasonSchema,
-} from '../agents/agents';
-import { FileSummarySchema } from './files';
+import { CliExecutorSchema, CliFailureReasonSchema } from '../agents/agents';
 import { FormSchema } from './form';
 
 /**
@@ -24,9 +19,12 @@ export type CliChoice = z.infer<typeof CliChoiceSchema>;
 export const PlaceIdSchema = z.string().min(1).max(255);
 
 /** Why the client that reads the conversation cannot write to its CLI. */
-export const CliClosedReasonSchema = ToolRefusalReasonSchema.extract([
+export const CliClosedReasonSchema = z.enum([
+  /** The client is not the desktop app. */
   'desktop_required',
+  /** The CLI runs on another computer of the user. */
   'other_desktop',
+  /** The plugin of the CLI is off for the user. */
   'plugin_off',
 ]);
 export type CliClosedReason = z.infer<typeof CliClosedReasonSchema>;
@@ -35,8 +33,6 @@ export type CliClosedReason = z.infer<typeof CliClosedReasonSchema>;
 export const CliViewSchema = CliChoiceSchema.extend({
   executor: CliExecutorSchema,
   placeId: PlaceIdSchema,
-  /** The sum the CLI itself reported; `null` — it reported none. */
-  costUsd: z.number().nonnegative().nullable(),
   /** A turn runs, and the computer it runs on is not connected. */
   offline: z.boolean(),
   /** `null` — this client may write. */
@@ -165,8 +161,6 @@ export const CliCallSchema = z.discriminatedUnion('name', [
       questions: FormSchema,
       /** The CLI waits for the answer; `false` — it asked and went on. */
       waits: z.boolean(),
-      /** The answer would be a secret, so the question is declined. */
-      secret: z.literal(true).optional(),
     }),
   ),
   /** A sub-agent of the CLI: the answers with this `callId` in `parentCallId` stand inside the call. */
@@ -193,11 +187,8 @@ export const CliPermissionSchema = z.object({
   target: z.string(),
   /** Why, in the program's words. */
   reason: z.string().optional(),
-  /**
-   * What "until the reply ends" allows: `none` — it is not offered, `same` — what the program itself suggests for the
-   * action, `all_edits` — also every edit of a file and commands such as `rm`.
-   */
-  session: z.enum(['none', 'same', 'all_edits']),
+  /** The program offers to allow until the reply ends. */
+  session: z.boolean(),
   /** The task of the CLI's sub-agent that asks; absent — the CLI itself asks. */
   subagentTask: z.string().optional(),
 });
@@ -206,22 +197,6 @@ export type CliPermission = z.infer<typeof CliPermissionSchema>;
 /** Content of an `agents.cli_plan` card. */
 export const CliPlanSchema = z.object({ text: z.string() });
 export type CliPlan = z.infer<typeof CliPlanSchema>;
-
-/** Content of an `agents.cli_start` card: the main agent hands a piece of work to a CLI. */
-export const CliStartSchema = z.object({
-  executor: CliExecutorSchema,
-  task: z.string().min(1),
-  files: z.array(FileSummarySchema),
-  placeId: PlaceIdSchema,
-});
-export type CliStart = z.infer<typeof CliStartSchema>;
-
-/** `args` of a decision on an `agents.cli_start` card: the task and the checked files, by id. */
-export const CliStartEditSchema = z.strictObject({
-  task: z.string().trim().min(1),
-  files: z.array(z.uuid()),
-});
-export type CliStartEdit = z.infer<typeof CliStartEditSchema>;
 
 // ---------------------------------------------------------------------------------------------------
 // The desktop app and its window
@@ -245,13 +220,14 @@ export const CliStateSchema = z.discriminatedUnion('status', [
     models: z.array(CliModelSchema),
   }),
   z.object({ status: z.literal('sign_in'), version: z.string().min(1) }),
-  /** A version below the supported one, or one with another protocol. */
   z.object({
-    status: z.enum(['older', 'newer']),
+    status: z.literal('older'),
     version: z.string().min(1),
-    /** The version the plugin works with. */
+    /** The lowest version the plugin works with. */
     supported: z.string().min(1),
   }),
+  /** A version with another protocol. */
+  z.object({ status: z.literal('newer'), version: z.string().min(1) }),
   z.object({ status: z.enum(['missing', 'failed']) }),
 ]);
 export type CliState = z.infer<typeof CliStateSchema>;

@@ -16,14 +16,13 @@ import { useMessages, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import { isNotFound } from '../../admin-errors';
 import { useLogger, type AppLogger } from '../../app-platform';
-import { TabState } from '../../tab-state';
+import { TabLoading, TabState } from '../../tab-state';
 import { LazyAppView } from './lazy-app-view';
 
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
 import { appPath, recordPath } from '@overture-os/client';
 import type { PluginActions } from '@overture-os/contracts';
-import { pluginPlaceKey } from '../../lib/shell/use-plugin-actions';
 import { pluginName } from '../../plugin-action';
 import type { Resource } from '../../use-resource';
 import type { OpenPlugin } from './plugin-calls';
@@ -31,7 +30,9 @@ import type { OpenPlugin } from './plugin-calls';
 /** What the tab of a shipped plugin's app reads of its panel: the plugins' actions and where it is open. */
 type TabPlugins = {
   plugins: Resource<PluginActions[]>;
-} & Pick<OpenPlugin, 'place' | 'projectId'>;
+  /** `null` — a conversation the server does not have yet. */
+  place: OpenPlugin['place'] | null;
+} & Pick<OpenPlugin, 'projectId'>;
 
 /**
  * The app's tab of the conversation's panel: the app in its current version under the tab row, with the
@@ -97,12 +98,14 @@ function PluginTab({
 } & TabPlugins) {
   const { common } = useMessages();
   const actions = plugins.data?.find((item) => item.appId === record.id);
-  const { reload } = plugins;
   const plugin = useMemo(
     () =>
-      actions === undefined ? null : { actions, place, projectId, reload },
-    [actions, place, projectId, reload],
+      actions === undefined || place === null
+        ? null
+        : { actions, place, projectId },
+    [actions, place, projectId],
   );
+  if (place === null) return <TabLoading />;
   return (
     <TabState
       resource={{
@@ -176,7 +179,7 @@ function AppTabView({
       </div>
       {/* One screen per version and, in a plugin's app, per place: another one starts with fresh reads and forms. */}
       <LazyAppView
-        key={`${record.version}:${plugin === null ? '' : pluginPlaceKey(plugin.place)}`}
+        key={`${record.version}:${plugin?.place.threadId ?? plugin?.place.projectId ?? ''}`}
         record={record}
         plugin={plugin}
         onUnavailable={onUnavailable}

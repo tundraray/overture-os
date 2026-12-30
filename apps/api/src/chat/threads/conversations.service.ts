@@ -40,7 +40,6 @@ import {
   type Mention,
   type MentionRef,
   mentionRefOf,
-  pluginKeyOf,
   type MessageContext,
   type MessageTool,
   type ModelChoice,
@@ -1233,33 +1232,15 @@ export class ConversationsService {
     };
   }
 
-  /**
-   * The pairs with their titles: a tool's from the server's stored list, an action's from its plugin's record, whoever
-   * turned the plugin off. A pair of a plugin that is no longer shipped is left out.
-   */
+  /** The pairs with their tools' titles from the servers' stored lists. */
   private async titledTools(
     pairs: readonly ToolPair[],
   ): Promise<GrantedTool[]> {
     const displays = await this.registry.displays(pairs);
-    const keys = new Set(
-      pairs.flatMap(({ server }) => pluginKeyOf(server) ?? []),
-    );
-    const shipped = new Map(
-      await Promise.all(
-        [...keys].map(
-          async (key) => [key, await this.library.shippedActions(key)] as const,
-        ),
-      ),
-    );
-    return pairs.flatMap((pair, index) => {
-      const key = pluginKeyOf(pair.server);
-      if (key === null)
-        return [{ ...pair, title: displays[index].toolTitle ?? null }];
-      const actions = shipped.get(key) ?? null;
-      if (actions === null) return [];
-      const action = actions.find(({ name }) => name === pair.tool);
-      return [{ ...pair, title: action?.title ?? null }];
-    });
+    return pairs.map((pair, index) => ({
+      ...pair,
+      title: displays[index].toolTitle ?? null,
+    }));
   }
 
   /**

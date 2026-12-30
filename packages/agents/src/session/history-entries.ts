@@ -1,5 +1,4 @@
 import {
-  ActionCallSourceSchema,
   CliFailureDetailShape,
   AgentStatusSchema,
   AppRefSchema,
@@ -75,7 +74,7 @@ export const SkillReadSchema = z.object({
 });
 export type SkillRead = z.infer<typeof SkillReadSchema>;
 
-/** One tool call: of a model answer, where its place in `toolCalls` is its position, of a procedure or of a plugin's button. */
+/** One tool call: of a model answer, where its place in `toolCalls` is its position, of a procedure or of a CLI. */
 const AnswerCallSchema = z.object({
   callId: z.string(),
   tool: z.string(),
@@ -92,7 +91,7 @@ const AnswerCallSchema = z.object({
 });
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
-/** A call of a plugin's action the model did not make: it always names its plugin and title. */
+/** A call of a plugin's action by a CLI: it always names its plugin and title. */
 export const ActionCallSchema = AnswerCallSchema.required({ action: true });
 export type ActionCall = z.infer<typeof ActionCallSchema>;
 
@@ -262,11 +261,8 @@ export const HistoryContentSchemas = {
     operationId: z.string().min(1),
     call: AnswerCallSchema,
   }),
-  /** A call of a plugin's action that the model did not make: `source` — who opened it. */
-  action_call: z.object({
-    source: ActionCallSourceSchema,
-    call: ActionCallSchema,
-  }),
+  /** A call of a plugin's action by the CLI of the conversation. */
+  action_call: z.object({ call: ActionCallSchema }),
   /**
    * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
    * and ends the step with `wait`; `questionId` — the question's task.
@@ -418,17 +414,22 @@ export function callIdOf(
   return 'callId' in content ? content.callId : null;
 }
 
-/** The entries without the calls opened by entries of the given kind: neither the opening nor any record after it. */
-export function withoutCallsOf<
+/**
+ * The entries without the calls the model did not make, an operation of a procedure or an action a CLI called: neither
+ * the opening nor any record after it.
+ */
+export function withoutInnerCalls<
   T extends Pick<HistoryEntry, 'kind' | 'content'>,
->(entries: readonly T[], kind: 'procedure_operation' | 'action_call'): T[] {
-  const left = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === kind ? [callIdOf(entry.content)] : [],
+>(entries: readonly T[]): T[] {
+  const inner = new Set(
+    entries.flatMap(({ kind, content }) =>
+      kind === 'procedure_operation' || kind === 'action_call'
+        ? [callIdOf(content)]
+        : [],
     ),
   );
   return entries.filter((entry) => {
     const id = callIdOf(entry.content);
-    return id === null || !left.has(id);
+    return id === null || !inner.has(id);
   });
 }

@@ -1,16 +1,10 @@
 import type {
-  DesktopAvailability,
   DesktopCommandResult,
   DesktopRefusalReason,
 } from '@overture-os/contracts';
 
 /** Why an action does not run on a computer: what its desktop app says, or that the app is not connected. */
 export type LocalRefusalReason = DesktopRefusalReason | 'desktop_offline';
-
-/** Whether an action runs on the computer now; `detail` — the missing program of `program_missing`. */
-export type LocalAvailability =
-  | DesktopAvailability[string]
-  | { readonly available: false; readonly reason: 'desktop_offline' };
 
 /** The computer a call goes to: an installation of the desktop app under the session of this user. */
 export interface DesktopAddress {
@@ -19,8 +13,8 @@ export interface DesktopAddress {
 }
 
 /**
- * The folder a local action works in: the project's, or `placeId` — the one of the conversation whose CLI calls it,
- * which may be outside projects.
+ * The folder a local action works in: the project's, or `placeId` — the one of the conversation of a CLI, which
+ * may be outside projects.
  */
 export type LocalFolder =
   | { readonly projectId: string; readonly placeId?: undefined }
@@ -56,17 +50,6 @@ export type LocalActionAnswer =
 
 /** The user's computers as the agents see them; the upper part provides it as `LOCAL_ACTIONS`. */
 export interface LocalActions {
-  /**
-   * Which of the actions run on the computer now, an answer for each by its name; without a connection every one is
-   * `desktop_offline`. Never rejects. `projectId` `null` without `placeId` — the answer says nothing of a folder.
-   */
-  available(request: {
-    readonly address: DesktopAddress;
-    readonly projectId: string | null;
-    /** The folder of the conversation whose CLI asks, instead of the project's. */
-    readonly placeId?: string;
-    readonly actions: readonly string[];
-  }): Promise<ReadonlyMap<string, LocalAvailability>>;
   /**
    * Sends the action once and waits for its end. An aborted `signal` ends the wait at once with `connection_lost`,
    * which its caller, already closed, does not read.

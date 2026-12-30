@@ -39,6 +39,7 @@ export {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENT_TURN_CLIENT,
+  CLI_ACCESS,
   CLI_TURNS,
   CODE_RUNNER,
   EMBEDDING_CLIENT,
@@ -98,18 +99,17 @@ export type {
 } from './operations/agent-sessions';
 export {
   ActionOperations,
-  type ActionPlace,
   type ActionTarget,
-  type PressView,
 } from './operations/action-operations';
+export type { ActionPlace } from './apps/plugin-action-tools';
 export { FailedProgramSchema } from './apps/local-failure-text';
 export type {
   DesktopAddress,
   LocalActionAnswer,
   LocalActionRun,
   LocalActions,
-  LocalAvailability,
 } from './apps/local-actions';
+export type { CliAccess, CliRefusal, CliStartRefusal } from './cli/cli-access';
 export type {
   CliAttachment,
   CliAttachmentEnd,

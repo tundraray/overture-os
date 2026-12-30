@@ -31,7 +31,7 @@ import {
   type ToField,
 } from './app-screen-context';
 import { createCallLog } from './call-log';
-import { usePluginApp, type OpenPlugin } from './plugin-calls';
+import { pluginCalls, type OpenPlugin } from './plugin-calls';
 import { createSendGate } from './send-gate';
 import { useShellServices } from '../../lib/shell/shell-services';
 
@@ -129,16 +129,15 @@ function AppBody({
   const [log] = useState(createCallLog);
   const [sendGate] = useState(() => createSendGate({ mine }));
   const logger = useLogger();
-  const pluginApp = usePluginApp(plugin);
   const client = useMemo(
     () =>
       appCallClient({
         appId,
-        plugin: pluginApp?.calls ?? null,
+        plugin: plugin === null ? null : pluginCalls(plugin),
         log,
         logger,
       }),
-    [appId, pluginApp, log, logger],
+    [appId, plugin, log, logger],
   );
   const [program, setProgram] = useState<ParseResult | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
@@ -161,7 +160,7 @@ function AppBody({
     () => ({
       client,
       log,
-      plugin: pluginApp?.screen ?? null,
+      plugin,
       program,
       send:
         toChat === null
@@ -173,7 +172,7 @@ function AppBody({
     [
       client,
       log,
-      pluginApp,
+      plugin,
       program,
       toChat,
       sendGate,

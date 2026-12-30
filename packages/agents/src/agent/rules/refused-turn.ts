@@ -3,10 +3,7 @@ import {
   HistoryEventSchema,
 } from '@overture-os/contracts';
 
-import {
-  type HistoryEntry,
-  withoutCallsOf,
-} from '../../session/history-entries';
+import type { HistoryEntry } from '../../session/history-entries';
 import { asksToGoOn } from './turn-rules';
 
 const { interrupted, stopped, stopped_with_parent } = HistoryEventSchema.enum;
@@ -84,22 +81,21 @@ function leftOut(entry: HistoryEntry): HistoryEntry {
 /**
  * The history without what the model declined to answer, entry for entry: sent again, it would be declined again with
  * every later message. What was declined is every message after the last complete answer before the refusal, as the
- * provider does not say which one it was. The presses of buttons are no part of what was said.
+ * provider does not say which one it was.
  */
 export function withoutRefusedMessages(
   entries: readonly HistoryEntry[],
 ): HistoryEntry[] {
   const refused = new Set<HistoryEntry>();
   let turn: HistoryEntry[] = [];
-  const said = withoutCallsOf(entries, 'action_call');
-  for (const [index, entry] of said.entries()) {
+  for (const [index, entry] of entries.entries()) {
     turn.push(entry);
-    if (isRefusal(entry)) for (const declined of turn) refused.add(declined);
+    if (isRefusal(entry)) for (const said of turn) refused.add(said);
     if (
       isRefusal(entry) ||
       (entry.kind === 'model_answer' &&
         entry.content.toolCalls.length === 0 &&
-        !isCutOff(said[index + 1]))
+        !isCutOff(entries[index + 1]))
     )
       turn = [];
   }

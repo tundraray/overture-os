@@ -224,10 +224,7 @@ export function sendRefusalText(
         ? t('cliFailure.desktop_offline')
         : actionReasonText(
             t,
-            {
-              reason: ToolRefusalReasonSchema.safeParse(reason).data ?? null,
-              program: undefined,
-            },
+            ToolRefusalReasonSchema.safeParse(reason).data ?? null,
             name ?? '',
           );
     case AppsErrorCodeSchema.enum.PLUGIN_OFF:

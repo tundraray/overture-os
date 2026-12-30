@@ -3,7 +3,6 @@ import {
   type AgentNode,
   type CliExecutor,
   type CliView,
-  type FileSummary,
   type RecordSummary,
 } from '@overture-os/contracts';
 import type { FeedView } from './to-feed';
@@ -54,28 +53,6 @@ export const cliExecutorOfModel = (
 /** The agent whose own history the feed shows. */
 const ownAgentId = (view: FeedView): string | null =>
   view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
-
-/**
- * The files the agent `agentId` can hand over: `named`, which it named itself, and those of the messages the feed shows
- * of its history.
- */
-export function attachmentsOf(
-  view: FeedView | null,
-  agentId: string,
-  named: readonly FileSummary[],
-): FileSummary[] {
-  const attached =
-    view === null || ownAgentId(view) !== agentId
-      ? []
-      : view.entries.flatMap((entry) =>
-          entry.kind === 'task' || entry.kind === 'user_message'
-            ? entry.content.files
-            : [],
-        );
-  return [
-    ...new Map([...named, ...attached].map((file) => [file.id, file])).values(),
-  ];
-}
 
 /** The CLI that works as the agent `agentId` of the feed's tree; null for an agent on a model. */
 export function cliExecutorOf(

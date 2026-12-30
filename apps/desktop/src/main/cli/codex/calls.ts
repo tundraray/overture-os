@@ -1,7 +1,7 @@
 import type { CliCallOutcome } from '@overture-os/contracts';
 import { z } from 'zod';
 import type { CallBody, CallResult } from '../adapter';
-import { shown, shownPath, TEXT_LIMIT_BYTES, textPart } from '../event-text';
+import { shown, shownPath, textPart } from '../event-text';
 import type { Item, ItemOf } from './protocol';
 
 /** A shell with one script, quoted as Codex joins its arguments: '...' as it is, "..." with escapes, or both in turn. */
@@ -38,22 +38,23 @@ function commandCall(
   };
 }
 
-function editCall({ changes }: ItemOf<'fileChange'>, folder: string): CallBody {
-  let left = TEXT_LIMIT_BYTES;
-  return {
-    name: 'cli_edit',
-    args: {
-      files: changes.map(({ path, kind, diff }) => {
-        const file = { path: shownPath(folder, path), change: kind.type };
-        const { text, cut } = textPart(diff);
-        left -= Buffer.byteLength(text);
-        // All comparisons of one edit go in one event.
-        if (left < 0) return { ...file, cut: true as const };
-        return { ...file, diff: text, ...(cut && { cut }) };
-      }),
-    },
-  };
-}
+const editCall = (
+  { changes }: ItemOf<'fileChange'>,
+  folder: string,
+): CallBody => ({
+  name: 'cli_edit',
+  args: {
+    files: changes.map(({ path, kind, diff }) => {
+      const { text, cut } = textPart(diff);
+      return {
+        path: shownPath(folder, path),
+        change: kind.type,
+        diff: text,
+        ...(cut && { cut }),
+      };
+    }),
+  },
+});
 
 /** Items that open a row when they start and close it when they complete. */
 export type RunningItem = ItemOf<

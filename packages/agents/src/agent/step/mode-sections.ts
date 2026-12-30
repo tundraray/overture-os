@@ -7,12 +7,9 @@ import {
   START_TRAINER_TOOL,
 } from '@overture-os/contracts';
 
-import { actionAvailability, unavailableTexts } from '../../apps/action-check';
 import type { StateSection } from '../../session/history-entries';
 import type { Attendance } from '../../tools/tool';
-import { isLocalAction } from '../../tools/tool-registry';
 import type { MessageMarks } from './offered-tools';
-import type { StepTools } from './turn-tools';
 
 /** The first line of each mode: it names the mode, so the line that ends it says which one is over. */
 export const MODE_HEADINGS = {
@@ -64,36 +61,4 @@ export function modeSections({
       : []),
     ...(awaitsTrainer ? [{ key: 'mode:trainer', text: TRAINER_TEXT }] : []),
   ];
-}
-
-/**
- * Tells the agent which actions on the user's computer it lacks now, why and what the user can do; nothing in a
- * conversation without a project or with one closed to the user.
- */
-export function desktopSection({
-  tools,
-  projectOpen,
-  computer,
-}: Pick<StepTools, 'tools' | 'projectOpen' | 'computer'>): StateSection[] {
-  if (!projectOpen || computer.projectId === null) return [];
-  /** The titles of the actions that lack the same thing, by the sentence that says it. */
-  const lacking = new Map<string, string[]>();
-  for (const { action } of tools.filter(isLocalAction)) {
-    const { declared, called } = action;
-    const now = actionAvailability(declared, { projectOpen, computer });
-    if (now.available) continue;
-    const { why, tell } = unavailableTexts(now.reason, now.detail);
-    const sentence = `Actions of the plugin ${JSON.stringify(called.plugin.name)} with the files and programs of the user's computer are unavailable now, each because ${why}; if the task needs one, tell the user ${tell}`;
-    lacking.set(sentence, [...(lacking.get(sentence) ?? []), declared.title]);
-  }
-  return lacking.size === 0
-    ? []
-    : [
-        {
-          key: 'desktop',
-          text: [...lacking]
-            .map(([sentence, titles]) => `${sentence}: ${titles.join(', ')}.`)
-            .join('\n'),
-        },
-      ];
 }

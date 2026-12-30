@@ -143,14 +143,8 @@
     "tool_disabled": "The tool is switched off by the administrator"
   },
   "actionUnavailable": {
-    "no_access": "You don't have permission for this action",
     "desktop_required": "Available in Desktop",
     "other_desktop": "Available on the computer where the work started",
-    "desktop_offline": "No connection to that computer",
-    "desktop_outdated": "Update Desktop",
-    "folder_not_chosen": "No project folder is chosen",
-    "folder_unavailable": "The project folder is unavailable",
-    "program_missing": "{program} was not found",
     "plugin_off": "The plugin “{plugin}” is off"
   },
   "refusalWithModel": {

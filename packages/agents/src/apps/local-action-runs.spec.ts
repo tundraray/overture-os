@@ -22,17 +22,18 @@ function launched(
   answer: LocalActionAnswer,
   {
     projectId = 'project-1',
+    installationId = 'computer-1',
     placeId,
     ran = () => {},
   }: {
     readonly projectId?: string | null;
+    readonly installationId?: string | null;
     readonly placeId?: string;
     readonly ran?: (run: LocalActionRun) => void;
   } = {},
 ) {
   const runs = new LocalActionRuns(
     {
-      available: async () => new Map(),
       run: async (run) => {
         ran(run);
         return answer;
@@ -57,10 +58,11 @@ function launched(
     ownerId: 'user-1',
     rootId: 'root-1',
     callId: 'call-1',
-    installationId: 'computer-1',
+    installationId,
     placeId,
     args: {},
     signal: new AbortController().signal,
+    step: { deadline: Date.now() + 120_000, yieldSlot: () => {} },
   });
 }
 
@@ -77,7 +79,19 @@ describe("the end of a call on the user's computer", () => {
       'a reading action whose connection was lost only had no connection',
       READ,
       { outcome: 'connection_lost' },
-      { kind: 'refused', reason: 'desktop_offline' },
+      {
+        outcome: 'tool_error',
+        text: expect.stringContaining('no connection') as unknown,
+      },
+    ],
+    [
+      'an action that needs a missing program fails and names it',
+      READ,
+      { outcome: 'refused', reason: 'program_missing', detail: 'git' },
+      {
+        outcome: 'tool_error',
+        text: expect.stringContaining('(git)') as unknown,
+      },
     ],
     [
       'a file that is not of this user is not taken',
@@ -91,6 +105,25 @@ describe("the end of a call on the user's computer", () => {
     ],
   ])('%s', async (_, action, answer, expected) => {
     expect(await launched(action, answer)).toMatchObject(expected);
+  });
+
+  // Red if a call with no folder or no computer to go to is sent somewhere, or breaks the step.
+  it.each([
+    ['outside projects', { projectId: null }],
+    ['for a message from the web', { installationId: null }],
+  ])('an action called %s fails and is sent nowhere', async (_, place) => {
+    const end = await launched(
+      READ,
+      { outcome: 'success', value: 'done' },
+      {
+        ...place,
+        ran: () => {
+          throw new Error('sent');
+        },
+      },
+    );
+
+    expect(end).toMatchObject({ kind: 'done', outcome: 'tool_error' });
   });
 
   // Red if an action of a CLI is refused outside projects or works in another folder than the CLI.

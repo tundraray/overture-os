@@ -29,6 +29,8 @@ export const CliTurnSchema = z.object({
   start: CliChoiceSchema.extend({
     /** The turn compacts the CLI's context and carries no message. */
     compact: z.boolean(),
+    /** The project whose folder the CLI works in; `null` — outside projects, in the folder chosen in the window. */
+    projectId: z.uuid().nullable(),
     /** The actions of the plugins the CLI may call. */
     actions: z.array(
       z.object({
@@ -99,8 +101,6 @@ const GenerationIdSchema = z.string().min(1);
 const endFields = {
   ...eventFields,
   kind: z.literal('end'),
-  /** What the turn cost, when the program names it. */
-  costUsd: z.number().nonnegative().optional(),
   /** The messages the CLI got, by id; none — the turn did not start. */
   messageIds: z.array(z.string().min(1)),
 };

@@ -9,9 +9,7 @@ export const claudeCode: CliAdapter = {
     name: 'claude',
     npm: ['node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'],
     installerFolder: join(homedir(), '.local', 'bin'),
-    minVersion: '2.1.358',
   },
-  interruptMs: 4000,
   check,
   start: startTurn,
 };

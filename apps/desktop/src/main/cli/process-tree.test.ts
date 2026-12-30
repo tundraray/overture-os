@@ -14,7 +14,7 @@ vi.mock('node:child_process', async (importOriginal) => {
     execFile: Object.assign(actual.execFile.bind(null), {
       [promisify.custom]: async () => {
         const stdout = system.lists.shift();
-        if (stdout === undefined) throw new Error('No answer in time');
+        if (stdout === undefined) throw new Error('No list');
         return { stdout, stderr: '' };
       },
     }) as typeof execFile,
@@ -59,6 +59,6 @@ it('ends the known processes of a program that has left when the list is not rea
 
   await stop();
 
-  expect(isRunning(pid)).toBe(false);
+  await vi.waitFor(() => expect(isRunning(pid)).toBe(false));
   expect(messages).toEqual(['cli process tree not read to its end']);
 }, 90_000);

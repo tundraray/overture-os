@@ -1,7 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
-  CalledActionSchema,
   FormSchema,
 } from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
@@ -13,7 +12,6 @@ import {
 import { z } from 'zod';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
-import { callAddress } from '../apps/call-address';
 import { AgentsError } from '../errors';
 import type { AgentsProviders } from '../model/providers/provider-registry';
 import type {
@@ -38,11 +36,7 @@ export const ConfirmationPayloadSchema = z.object({
   callId: z.string(),
   tool: z.string(),
   server: z.string().nullable(),
-  /** The called action of a plugin; absent on every other card. */
-  action: CalledActionSchema.optional(),
-  /** The one value the conversation's permission of the call is for; absent when it is for any call of the tool. */
-  command: z.string().optional(),
-  /** The user's computer the call goes to; absent for a call that goes to none. Never shown to a client. */
+  /** The user's computer whose CLI asks; absent on every other card. Never shown to a client. */
   installationId: z.uuid().optional(),
   args: z.unknown(),
   content: z.unknown(),
@@ -70,18 +64,13 @@ export const ElicitationQuestionSchema = z.object({
   }),
 });
 
-/** The card asks about an action on another computer than the client's; `installationId` `null` — the web. */
+/** A CLI on another computer than the client's asks the card; `installationId` `null` — the web. */
 export function answeredElsewhere(
   card: Pick<z.infer<typeof ConfirmationPayloadSchema>, 'installationId'>,
   installationId: string | null,
 ): boolean {
   return (
-    card.installationId !== undefined &&
-    callAddress({
-      kind: 'card',
-      installationId,
-      callInstallationId: card.installationId,
-    }).kind === 'none'
+    card.installationId !== undefined && card.installationId !== installationId
   );
 }
 

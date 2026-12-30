@@ -57,11 +57,6 @@ function allowedUntilEnd({
     .map((update) => ({ ...update, destination: 'session' }));
 }
 
-function sessionOf(updates: PermissionUpdate[]): CliPermission['session'] {
-  if (updates.length === 0) return 'none';
-  return updates.some(({ type }) => type === 'setMode') ? 'all_edits' : 'same';
-}
-
 /** The path the tool names, and the one it leads to through a link. */
 function pathOf(
   folder: string,
@@ -174,7 +169,7 @@ export function answerRequests(
             kind: 'permission' as const,
             callId,
             ...permissionOf(tool, input, options, folder),
-            session: sessionOf(updates),
+            session: updates.length > 0,
             ...(subagentTask !== undefined && { subagentTask }),
           };
       }

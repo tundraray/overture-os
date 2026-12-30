@@ -34,8 +34,6 @@ export type ConversationCli = CliChoice & {
   /** The installation of the desktop app that runs the CLI. */
   readonly installationId: string;
   readonly placeId: string;
-  /** The sum of what the CLI reported for its turns; `null` — it reported none. */
-  readonly costUsd: number | null;
   /** The turn that runs; `null` — none runs. */
   readonly turn: CliTurnMark | null;
   /**

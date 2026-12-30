@@ -2,12 +2,10 @@ import {
   AGENT_TASK_TYPES,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
-  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   CliPermissionSchema,
   CliPlanSchema,
-  CliStartSchema,
   AgentMessageKindSchema,
   type AgentVersion,
   type AgentTasksView,
@@ -57,7 +55,6 @@ import type {
   HistoryTreeRequest,
   HistoryWindow,
   HistoryWindowRequest,
-  PressRequest,
   ShownResult,
   StoredResult,
 } from './agent-sessions';
@@ -298,31 +295,6 @@ export class ViewOperations {
     };
   }
 
-  /** A pressed button's call in the history with its result, as the feed shows them; `undefined` — it holds none. */
-  async press({ agentId, ownerId, callId }: PressRequest): Promise<
-    | {
-        readonly call: AnswerToolCall;
-        readonly result: ShownResult | null;
-      }
-    | undefined
-  > {
-    const task = await agentTask(this.tasks, agentId, ownerId);
-    const records = await this.entries.callRecords(agentId, [callId]);
-    const shown = await this.shown(
-      task,
-      ownerId,
-      records.filter(
-        (entry) => entry.kind === 'action_call' || entry.kind === 'tool_result',
-      ),
-    );
-    const press = shown.find((entry) => entry.kind === 'action_call');
-    if (press === undefined) return undefined;
-    return {
-      call: press.content.call,
-      result: shown.find((entry) => entry.kind === 'tool_result') ?? null,
-    };
-  }
-
   /**
    * The successful results of the named tools of the agent and the user's first message after each, in order
    * (live-feed KD-6): the selection the record in focus and a test run's summary read instead of the whole history.
@@ -368,7 +340,7 @@ export class ViewOperations {
   }
 
   /**
-   * Stored entries as the user reads them: each answer and each press with its calls, each result without the child's id, each message
+   * Stored entries as the user reads them: each answer and each action of a CLI with its calls, each result without the child's id, each message
    * with what he sees of its references.
    */
   private async shown(
@@ -387,8 +359,8 @@ export class ViewOperations {
       if (entry.kind === 'action_call') {
         const [call] = calls.get(entry.seq) ?? [];
         if (call === undefined)
-          throw new Error(`Press ${entry.content.call.callId} has no state`);
-        return { ...entry, content: { ...entry.content, call } };
+          throw new Error(`Call ${entry.content.call.callId} has no state`);
+        return { ...entry, content: { call } };
       }
       return entry.kind === 'model_answer'
         ? {
@@ -438,7 +410,6 @@ export class ViewOperations {
           description: payload.description,
           tool: payload.tool,
           server: payload.server,
-          ...(payload.action === undefined ? {} : { action: payload.action }),
           args: payload.args,
           content: payload.content,
           status,
@@ -498,12 +469,6 @@ export class ViewOperations {
               ...card,
               kind: confirmationKind,
               content: CliPlanSchema.parse(payload.content),
-            };
-          case AGENTS_CLI_START_CONFIRMATION:
-            return {
-              ...card,
-              kind: confirmationKind,
-              content: CliStartSchema.parse(payload.content),
             };
           default:
             return { ...card, kind: confirmationKind };
@@ -667,7 +632,7 @@ export class ViewOperations {
     return pending;
   }
 
-  /** The tool calls the given entries opened with their state, by the seq of their answer or press and by position. */
+  /** The tool calls the given entries opened with their state, by the seq of their entry and by position. */
   private async callsOf(
     agentId: string,
     stored: readonly PageEntry[],
@@ -675,10 +640,10 @@ export class ViewOperations {
   ): Promise<Map<number, AnswerToolCall[]>> {
     const byAnswer = new Map<number, AnswerToolCall[]>();
     const answers = stored.filter((entry) => entry.kind === 'model_answer');
-    const presses = stored.filter((entry) => entry.kind === 'action_call');
+    const actions = stored.filter((entry) => entry.kind === 'action_call');
     const callIds = [
       ...answers.flatMap((answer) => answer.content.toolCalls),
-      ...presses.map((press) => press.content.call),
+      ...actions.map((action) => action.content.call),
     ].map((call) => call.callId);
     const parentIds = answers.flatMap((answer) =>
       answer.content.toolCalls

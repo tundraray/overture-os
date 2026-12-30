@@ -130,7 +130,7 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
     return [
       {
         callId,
-        ...(origin === undefined || origin.kind === 'model' ? {} : { origin }),
+        ...(origin?.kind === 'procedure' ? { origin } : {}),
         ...(entry.content.childTaskId === undefined
           ? {}
           : { childTaskId: entry.content.childTaskId }),
@@ -229,8 +229,7 @@ export async function readPastRun(deps: PastRunDeps, past: PastRunTree) {
 
 /**
  * The ended tool calls of a run and the runs under it as the behaviour profile counts them: name, arguments and the
- * length of the full result. A call whose arguments the reader never sees is left out, and so is a press of a button:
- * the user made it, not the agent.
+ * length of the full result. A call whose arguments the reader never sees is left out.
  */
 export async function profiledCalls(
   history: PastRunDeps['history'],
@@ -241,25 +240,22 @@ export async function profiledCalls(
       foldCalls(await history.after(id, 0)),
     ),
   );
-  return folded
-    .flat()
-    .flatMap(({ callId, origin, tool, server, args, result }) =>
-      result === null ||
-      origin.kind === 'button' ||
-      hidesRecord({ tool, server, args }) ||
-      rejectedByCheck(result.refusalReason)
-        ? []
-        : [
-            {
-              conversation: past.conversation,
-              callId,
-              tool,
-              server,
-              args,
-              chars: fullChars(result.text ?? ''),
-            },
-          ],
-    );
+  return folded.flat().flatMap(({ callId, tool, server, args, result }) =>
+    result === null ||
+    hidesRecord({ tool, server, args }) ||
+    rejectedByCheck(result.refusalReason)
+      ? []
+      : [
+          {
+            conversation: past.conversation,
+            callId,
+            tool,
+            server,
+            args,
+            chars: fullChars(result.text ?? ''),
+          },
+        ],
+  );
 }
 
 /** A read's answer: the value masked and stored whole, the model's text a wrapper past the stored threshold. */

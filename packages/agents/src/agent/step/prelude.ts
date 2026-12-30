@@ -1,9 +1,4 @@
-import {
-  HistoryEventSchema,
-  type ModelChoice,
-  RETRY_CONTINUED_REASON,
-  ToolOutcomeSchema,
-} from '@overture-os/contracts';
+import { HistoryEventSchema, type ModelChoice } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
   StepContext,
@@ -15,7 +10,6 @@ import type { CallState } from '../../session/call-state';
 import { stopEvent, type ResumeMark } from '../../session/resume';
 import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
-import type { ActionCall } from '../../session/history-entries';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
 import {
@@ -23,26 +17,19 @@ import {
   stepLogFields,
   type StepPrelude,
 } from './step-common';
-import {
-  entriesOf,
-  interruptedPresses,
-  resumeMarkOf,
-  startsTurn,
-} from './deliver';
+import { resumeMarkOf, startsTurn } from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
 
-const continuedEvent = (
-  reason: typeof RETRY_CONTINUED_REASON | null,
-): NewHistoryEntry => ({
+const CONTINUED_EVENT: NewHistoryEntry = {
   kind: 'event',
   content: {
     event: HistoryEventSchema.enum.continued,
-    reason,
+    reason: null,
     model: null,
   },
-});
+};
 
 /** What the step found in its messages and its session before choosing the kind of work. */
 export interface StepPlan {
@@ -53,8 +40,6 @@ export interface StepPlan {
   readonly compact: boolean;
   /** A message of another kind than `interrupt` is delivered: the `interrupted` mark goes (KD-3). */
   readonly otherMessages: boolean;
-  /** The step took the user's `retry`: the failed turn waits for its answer. */
-  readonly retried: boolean;
   /** Open calls of the agent before the step. */
   readonly open: readonly CallState[];
   /** The saved choice this step starts its turn on (`turnChoiceOf`); `null` — the turn's model goes on. */
@@ -87,63 +72,34 @@ export function closesOpen(plan: StepPlan): boolean {
 
 /**
  * The events of the prelude, which follow the results of the calls it closes (Flow 6, Flow 7, KD-3):
- * for a stopped agent its stop event — the one `history` showed derived until now — then `continued`, which names a
- * retry; the task a runtime failure ended has an open session, and its retry is written all the same; on an `interrupt` the `interrupted` event.
+ * for a stopped agent its stop event — the one `history` showed derived until now — then `continued`;
+ * on an `interrupt` the `interrupted` event.
  */
 function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   const stop = plan.continuation?.stop ?? null;
   const entries: NewHistoryEntry[] = [];
   if (stop !== null) entries.push(stopEvent(stop.withParent));
-  if (plan.retried) entries.push(continuedEvent(RETRY_CONTINUED_REASON));
-  else if (plan.continuation !== undefined) entries.push(continuedEvent(null));
+  if (plan.continuation !== undefined) entries.push(CONTINUED_EVENT);
   if (plan.interrupted) entries.push(interruptedEvent(null));
   return entries;
 }
 
-const pressEntry = (call: ActionCall): NewHistoryEntry => ({
-  kind: 'action_call',
-  content: { source: 'button', call },
-});
-
-/** Writes the presses among `messages` an `interrupt` came after: each a call that ended before it ran. */
-export async function writeInterruptedPresses(
-  agent: Pick<BaseAgent, 'callRecords' | 'history' | 'caller'>,
-  messages: readonly StepMessage[],
-): Promise<void> {
-  for (const call of interruptedPresses(messages)) {
-    await agent.history.append(agent.caller.agentId, [pressEntry(call)]);
-    await agent.callRecords.close(
-      agent.caller,
-      { ...call, origin: { kind: 'button' } },
-      { outcome: ToolOutcomeSchema.enum.interrupted },
-    );
-  }
-}
-
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
- * finished agent, then on an `interrupt` the open calls and the presses it came after closed and the `interrupted`
- * event; the `interrupted` mark cleared by a message of another kind; the turn's choice adopted. The model sees the
- * open calls as the commit will close them. `undefined` when there is nothing to write.
+ * finished agent, then on an `interrupt` the open calls closed and the `interrupted` event; the
+ * `interrupted` mark cleared by a message of another kind; the turn's choice adopted (turn-context KD-2). The model sees the open calls as the commit
+ * will close them. `undefined` when there is nothing to write.
  */
 export function preludeOf(
-  agent: Pick<BaseAgent, 'callRecords' | 'history' | 'caller'>,
+  agent: Pick<BaseAgent, 'callRecords' | 'caller'>,
   ctx: StepContext,
   session: Session,
   plan: StepPlan,
 ): StepPrelude | undefined {
   const closes = closesOpen(plan);
   const events = preludeEvents(plan);
-  const presses = interruptedPresses(ctx.messages);
   const entries = [
     ...(closes ? interruptedResults(plan.open, new Date()) : []),
-    ...presses.flatMap((call) => [
-      pressEntry(call),
-      ...interruptedResults(
-        [{ ...call, sentAt: null, delegation: null }],
-        new Date(),
-      ),
-    ]),
     ...events,
   ];
 
@@ -161,7 +117,6 @@ export function preludeOf(
     write: async () => {
       // The results are appended here, ahead of the events the caller appends.
       if (closes) await agent.callRecords.closeOpen(agent.caller);
-      await writeInterruptedPresses(agent, ctx.messages);
       return events;
     },
   };
@@ -190,12 +145,11 @@ export function withPrelude(
 }
 
 /**
- * An `interrupt` and no other message (KD-3): the open calls and the presses it interrupted closed, the `interrupted`
- * event, the session marked "interrupted" with its turn counter reset; the agent waits for
- * a message.
+ * An `interrupt` and no other message (KD-3): the open calls closed, the `interrupted`
+ * event, the session marked "interrupted" with its turn counter reset; the agent waits for a message.
  */
 export function interruptWait(
-  agent: Pick<BaseAgent, 'history' | 'sessions' | 'messageRows' | 'tasks'>,
+  agent: Pick<BaseAgent, 'history' | 'sessions'>,
   ctx: StepContext,
   prelude: StepPrelude,
   startedAt: number,
@@ -207,10 +161,8 @@ export function interruptWait(
   return {
     outcome: 'wait',
     commit: async () => {
-      await agent.history.append(ctx.taskId, [
-        ...(await prelude.write()),
-        ...(await entriesOf(agent, ctx)),
-      ]);
+      // The step's only messages are `interrupt`s: they add no entry of their own.
+      await agent.history.append(ctx.taskId, await prelude.write());
       await agent.sessions.interrupted(ctx.taskId, prelude.patch);
     },
   };

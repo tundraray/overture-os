@@ -12,18 +12,12 @@ import {
 } from '../tools/results/large-result';
 import { storedValueResult } from '../tools/results/value-result';
 import type { ToolRunResult } from '../tools/tool';
-import {
-  type ActionRefusal,
-  type ComputerFacts,
-  refusedRun,
-  unavailable,
-} from './action-check';
 import type { AppFunctionRunAnswer } from './app-functions';
 import type {
   LocalActionAnswer,
   LocalActionRun,
   LocalActions,
-  LocalFolder,
+  LocalRefusalReason,
 } from './local-actions';
 import { localFailureText } from './local-failure-text';
 
@@ -33,56 +27,53 @@ export const STEP_RESERVE_MS = 30_000;
 /** An action that runs on the user's computer. */
 export type LocalAction = Extract<PluginAction, { executor: 'local' }>;
 
-/** The place a local action works in: the computer and the call it is for. */
-interface LocalPlace {
-  readonly installationId: string;
-  readonly callId: string;
-}
-
-/** What to run: the action with its arguments, and whose call it is. */
+/** What to run, and whose call it is. */
 interface LocalRequest {
   readonly action: LocalAction;
   readonly ownerId: string;
+  /** The computer the call goes to; `null` — the call comes from none. */
+  readonly installationId: string | null;
+  readonly callId: string;
   readonly args: Record<string, unknown>;
   readonly signal: AbortSignal;
-}
-
-/** A call of the conversation `rootId`; `step` — the step that waits for it, absent for a press that runs in no step. */
-export interface LocalLaunch extends LocalRequest, LocalPlace {
-  readonly rootId: string;
-  readonly step?: Pick<StepContext, 'deadline' | 'yieldSlot'>;
-  /** The folder of the conversation whose CLI calls; absent — the folder of the project. */
+  /** The folder of a CLI's conversation; absent — the folder of the project. */
   readonly placeId?: string;
 }
 
-/** A read of a plugin's screen; `threadId` `null` — the screen of a new chat of the project. */
-export interface LocalRead extends LocalRequest, LocalPlace {
-  readonly projectId: string;
+/** A call of the conversation `rootId`; `step` — the step that waits for it. */
+export interface LocalLaunch extends LocalRequest {
+  readonly rootId: string;
+  readonly step: Pick<StepContext, 'deadline' | 'yieldSlot'>;
+}
+
+/** A call from a plugin's tab; `projectId` `null` — it is open outside projects, `threadId` `null` — in a new chat. */
+export interface LocalTabCall extends LocalRequest {
+  readonly projectId: string | null;
   readonly threadId: string | null;
 }
 
-/**
- * The end of a run as its call needs it: a refusal by its reason. An action whose answer was lost may have changed
- * something, so only the loss of a reading one is the same as no connection.
- */
-function endOf(
-  { changes }: LocalAction,
-  answer: LocalActionAnswer,
-): ActionRefusal | Exclude<LocalActionAnswer, { outcome: 'refused' }> {
-  if (answer.outcome === 'refused')
-    return unavailable(answer.reason, answer.detail);
-  if (answer.outcome === 'connection_lost' && !changes)
-    return unavailable('desktop_offline');
-  return answer;
-}
+type StartedAnswer = Exclude<LocalActionAnswer, { outcome: 'refused' }>;
 
-/** The folder of the conversation whose CLI calls, else of the project; `null` — there is neither. */
-function folderOf(
-  projectId: string | null,
-  placeId: string | undefined,
-): LocalFolder | null {
-  if (placeId !== undefined) return { projectId, placeId };
-  return projectId === null ? null : { projectId };
+/** Why an action did not start. */
+const NOT_STARTED: Record<LocalRefusalReason | 'no_computer', string> = {
+  no_computer:
+    "it runs on the user's computer, and the request came not from the desktop app",
+  desktop_offline: "there is no connection with the user's computer",
+  desktop_outdated: "the desktop app on the user's computer is too old",
+  folder_not_chosen: 'no project folder is chosen on this computer',
+  folder_unavailable: "the project folder does not open on the user's computer",
+  program_missing: "a needed program is missing on the user's computer",
+};
+
+function notStarted(
+  reason: keyof typeof NOT_STARTED,
+  program?: string,
+): StartedAnswer {
+  const why = NOT_STARTED[reason];
+  return {
+    outcome: 'tool_error',
+    text: `The action did not run: ${program === undefined ? why : `${why} (${program})`}.`,
+  };
 }
 
 const failed = (
@@ -93,7 +84,7 @@ const failed = (
   text,
 });
 
-/** The plugins' actions on the user's computer: which of them run now, and the runs themselves. */
+/** The runs of the plugins' actions on the user's computer. */
 @Injectable()
 export class LocalActionRuns {
   constructor(
@@ -108,68 +99,31 @@ export class LocalActionRuns {
     @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
   ) {}
 
-  /** The project whose folder the actions of the conversation work in; `null` — it has none. */
-  async projectOf(rootId: string): Promise<string | null> {
-    const conversation = await this.conversationRows.find(rootId);
-    if (conversation === undefined)
-      throw new Error(`Conversation ${rootId} of a local action is missing`);
-    return conversation.projectId;
-  }
-
-  /** Asks the computer which of the actions run on it now; without an address there is nobody to ask. */
-  async computer({
-    ownerId,
-    address,
-    projectId,
-    placeId,
-    actions,
-  }: Pick<ComputerFacts, 'address' | 'projectId'> & {
-    readonly ownerId: string;
-    /** The folder of the conversation whose CLI asks; absent — the folder of the project. */
-    readonly placeId?: string;
-    /** The names of the actions. */
-    readonly actions: readonly string[];
-  }): Promise<ComputerFacts> {
-    const answers =
-      address.kind === 'none'
-        ? new Map()
-        : await this.local.available({
-            address: { ownerId, installationId: address.installationId },
-            projectId: projectId ?? null,
-            ...(placeId === undefined ? {} : { placeId }),
-            actions,
-          });
-    return { address, projectId, answers };
-  }
-
   /** Runs the action as a call of its conversation. The wait takes no slot of the steps. */
   async launch({
     rootId,
     step,
-    placeId,
     ...request
   }: LocalLaunch): Promise<ToolRunResult> {
     const { action, callId } = request;
-    const projectId = await this.projectOf(rootId);
-    const folder = folderOf(projectId, placeId);
-    if (folder === null) return refusedRun(unavailable('folder_not_chosen'));
-    const ownMs = action.timeoutSeconds * 1000;
-    const timeoutMs =
-      step === undefined
-        ? ownMs
-        : Math.min(ownMs, step.deadline - Date.now() - STEP_RESERVE_MS);
+    const conversation = await this.conversationRows.find(rootId);
+    if (conversation === undefined)
+      throw new Error(`Conversation ${rootId} of a local action is missing`);
+    const timeoutMs = Math.min(
+      action.timeoutSeconds * 1000,
+      step.deadline - Date.now() - STEP_RESERVE_MS,
+    );
     if (timeoutMs <= 0)
       return failed(
         'The step had no time left for this action, so it did not run. Call it again.',
       );
-    step?.yieldSlot();
+    step.yieldSlot();
     const end = await this.run({
       ...request,
-      ...folder,
+      projectId: conversation.projectId,
       threadId: rootId,
       timeoutMs,
     });
-    if ('kind' in end) return refusedRun(end);
     const settings = await readToolResultSettings(this.settingsRows);
     switch (end.outcome) {
       case 'connection_lost':
@@ -192,10 +146,8 @@ export class LocalActionRuns {
     }
   }
 
-  /** Runs a reading action for the plugin's screen. */
-  async read(
-    request: LocalRead,
-  ): Promise<ActionRefusal | AppFunctionRunAnswer> {
+  /** Runs the action for the plugin's tab. */
+  async runInTab(request: LocalTabCall): Promise<AppFunctionRunAnswer> {
     const { action, signal } = request;
     const { timeoutSeconds } = action;
     const end = await this.run({
@@ -203,10 +155,14 @@ export class LocalActionRuns {
       timeoutMs: timeoutSeconds * 1000,
     });
     if (signal.aborted) return { kind: 'aborted' };
-    if ('kind' in end) return end;
     switch (end.outcome) {
       case 'connection_lost':
-        throw new Error(`Action ${action.name} of a screen changes something`);
+        return {
+          kind: 'failed',
+          reason: 'exception',
+          text: LOST_ON_COMPUTER_TEXT,
+          timeoutSeconds,
+        };
       case 'tool_error':
         return {
           kind: 'failed',
@@ -219,31 +175,37 @@ export class LocalActionRuns {
     }
   }
 
+  /**
+   * Sends the action to the computer. One that did not start is a failed one. An action whose answer was lost may have
+   * changed something, so only the loss of a reading one is the same as no connection.
+   */
   private async run({
     action,
     ownerId,
     installationId,
-    callId,
-    args,
-    threadId,
-    timeoutMs,
-    signal,
-    ...folder
+    projectId,
+    placeId,
+    ...request
   }: LocalRequest &
-    LocalPlace &
-    LocalFolder &
-    Pick<LocalActionRun, 'threadId' | 'timeoutMs'>) {
+    Pick<LocalActionRun, 'threadId' | 'timeoutMs'> &
+    Pick<LocalTabCall, 'projectId'>): Promise<StartedAnswer> {
+    if (installationId === null) return notStarted('no_computer');
+    const folder =
+      placeId === undefined
+        ? projectId !== null && { projectId }
+        : { projectId, placeId };
+    if (folder === false) return notStarted('folder_not_chosen');
     const answer = await this.local.run({
-      address: { ownerId, installationId },
-      callId,
-      action: action.name,
-      args,
+      ...request,
       ...folder,
-      threadId,
-      timeoutMs,
-      signal,
+      address: { ownerId, installationId },
+      action: action.name,
     });
-    return endOf(action, answer);
+    if (answer.outcome === 'refused')
+      return notStarted(answer.reason, answer.detail);
+    if (answer.outcome === 'connection_lost' && !action.changes)
+      return notStarted('desktop_offline');
+    return answer;
   }
 
   /** The file the desktop app uploaded, as the conversation keeps it. */

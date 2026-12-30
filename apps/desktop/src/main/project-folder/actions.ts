@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import {
-  isProjectFolderAction,
   PROJECT_FOLDER_ACTIONS,
-  type DesktopAvailability,
   type DesktopCommandResult,
   type ProjectFolderAction,
   type ProjectFolderValue,
@@ -14,46 +12,12 @@ import { addFile } from './add-file';
 import { findGit, listChanges } from './changes';
 import { readFolderFile, writeFolderFile } from './files';
 import { findFiles } from './find-files';
-import { folderState } from './folder-path';
 import { runProcess } from './process';
 import { outputTail, readOutput } from './program-output';
-
-type ActionAvailability = DesktopAvailability[string];
-
-const AVAILABLE = { available: true } as const;
-const NO_GIT = { reason: 'program_missing', detail: 'git' } as const;
-
-async function folderAvailability(
-  folder: string | null,
-): Promise<ActionAvailability> {
-  const state = await folderState(folder);
-  return state === 'ready' ? AVAILABLE : { available: false, reason: state };
-}
-
-/** Which of the asked actions run now; `project` `null` — the question is not about a project's folder. */
-export async function actionsAvailability(
-  names: readonly string[],
-  project: { folder: string | null } | null,
-): Promise<DesktopAvailability> {
-  const state = project ? await folderAvailability(project.folder) : AVAILABLE;
-  const answers = names.map(
-    async (name): Promise<[string, ActionAvailability]> => {
-      if (!isProjectFolderAction(name))
-        return [name, { available: false, reason: 'desktop_outdated' }];
-      if (!state.available || name !== 'list_changes') return [name, state];
-      const git = await findGit(project?.folder ?? null);
-      return [name, git ? AVAILABLE : { available: false, ...NO_GIT }];
-    },
-  );
-  return Object.fromEntries(await Promise.all(answers));
-}
 
 const success = <Action extends ProjectFolderAction>(
   value: ProjectFolderValue<Action>,
 ): DesktopCommandResult => ({ outcome: 'success', value });
-
-/** Characters that do not show or change the order of the others; a tab is fine. */
-const HIDDEN_CHARACTER = /(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/u;
 
 async function runProgram(
   command: string,
@@ -62,12 +26,6 @@ async function runProgram(
   // The Windows shell would run the first line alone and say nothing of the others.
   if (/[\r\n]/.test(command.trim()))
     return { outcome: 'tool_error', text: 'The command must be one line.' };
-  // The employee allows the line as it looks on the screen.
-  if (HIDDEN_CHARACTER.test(command.trim()))
-    return {
-      outcome: 'tool_error',
-      text: 'The command must hold no control or invisible characters.',
-    };
   const tail = outputTail();
   const { exitCode, timedOut } = await runProcess(
     { file: command.trim(), onOutput: tail.add },
@@ -114,8 +72,9 @@ async function perform(
       return { outcome: 'success', value: file, fileId: file.id };
     }
     case 'list_changes': {
-      const git = await findGit(folder);
-      if (git === undefined) return { outcome: 'refused', ...NO_GIT };
+      const git = await findGit();
+      if (git === undefined)
+        return { outcome: 'refused', reason: 'program_missing', detail: 'git' };
       return success<'list_changes'>(await listChanges(git, run));
     }
   }

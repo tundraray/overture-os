@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ScriptNameSchema, ToolRefusalReasonSchema } from '../agents/agents';
+import { DesktopRefusalReasonSchema, ScriptNameSchema } from '../agents/agents';
 import { PlaceIdSchema } from './cli';
 import { CliAnswerSchema, CliTurnSchema } from './cli-turn';
 import { ThreadIdSchema } from './threads';
@@ -15,20 +15,6 @@ const commandFields = {
   /** How long the app may work on the command. */
   timeoutMs: z.number().int().positive(),
 };
-
-/**
- * Which of the plugin's actions run now. `placeId` — the folder of the conversation whose CLI asks, instead of the
- * project's; `projectId` `null` without it — the answer says nothing of a folder.
- */
-const AvailabilityCommandSchema = z.object({
-  ...commandFields,
-  kind: z.literal('availability'),
-  body: z.object({
-    actions: z.array(ScriptNameSchema),
-    projectId: z.uuid().nullable(),
-    placeId: PlaceIdSchema.optional(),
-  }),
-});
 
 const actionFields = {
   callId: z.string().min(1),
@@ -74,7 +60,6 @@ const CliAnswerCommandSchema = z.object({
 
 /** A command of a kind this version knows. */
 export const DesktopCommandSchema = z.discriminatedUnion('kind', [
-  AvailabilityCommandSchema,
   ActionCommandSchema,
   CliTurnCommandSchema,
   CliAnswerCommandSchema,
@@ -100,31 +85,6 @@ export const DesktopEventSchema = z.discriminatedUnion('type', [
 ]);
 export type DesktopEvent = z.infer<typeof DesktopEventSchema>;
 
-/** Why the desktop app itself does not run an action now. */
-export const DesktopRefusalReasonSchema = ToolRefusalReasonSchema.extract([
-  'desktop_outdated',
-  'folder_not_chosen',
-  'folder_unavailable',
-  'program_missing',
-]);
-export type DesktopRefusalReason = z.infer<typeof DesktopRefusalReasonSchema>;
-
-const refusalFields = {
-  reason: DesktopRefusalReasonSchema,
-  /** The missing program of `program_missing`. */
-  detail: z.string().min(1).optional(),
-};
-
-/** The value of an answered `availability` command: every asked action by its name. */
-export const DesktopAvailabilitySchema = z.record(
-  ScriptNameSchema,
-  z.discriminatedUnion('available', [
-    z.object({ available: z.literal(true) }),
-    z.object({ available: z.literal(false), ...refusalFields }),
-  ]),
-);
-export type DesktopAvailability = z.infer<typeof DesktopAvailabilitySchema>;
-
 /**
  * How a command of any kind ended on the user's computer. The `value` of an answered `cli_turn` is a `CliTurnResult`, of
  * a `cli_answer` — a `CliAnswerResult`.
@@ -142,7 +102,12 @@ export const DesktopCommandResultSchema = z.discriminatedUnion('outcome', [
     /** The command's time ran out and the program was stopped. */
     timedOut: z.literal(true).optional(),
   }),
-  z.strictObject({ outcome: z.literal('refused'), ...refusalFields }),
+  z.strictObject({
+    outcome: z.literal('refused'),
+    reason: DesktopRefusalReasonSchema,
+    /** The missing program of `program_missing`. */
+    detail: z.string().min(1).optional(),
+  }),
 ]);
 export type DesktopCommandResult = z.infer<typeof DesktopCommandResultSchema>;
 

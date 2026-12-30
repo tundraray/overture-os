@@ -71,7 +71,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
     ...run,
     signInsShown: session?.signInsShown ?? [],
   });
-  const turnEnd = openTurnEnd(session?.costUsd);
+  const turnEnd = openTurnEnd();
   const input = new PassThrough({ objectMode: true });
   /** The messages given to the running turn that the program has not read yet. */
   const unread = new Map<string, (state: 'taken' | 'ended') => void>();
@@ -110,8 +110,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   function remember(now: CliSession): void {
     const isKnown =
       known?.id === now.id &&
-      known.signInsShown.length === now.signInsShown.length &&
-      known.costUsd === now.costUsd;
+      known.signInsShown.length === now.signInsShown.length;
     if (isKnown) return;
     known = now;
     saved = saved.then(() => saveSession(now));
@@ -161,9 +160,6 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
           signInsShown: translator.signInsShown(),
         });
     }
-    // The program counts from the beginning of the session.
-    if (message.type === 'result' && known)
-      remember({ ...known, costUsd: message.total_cost_usd });
     return turnEnd.take(message);
   }
 

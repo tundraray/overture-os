@@ -4,7 +4,6 @@ import type { TaskEndHookInput } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
 import type { BaseAgent } from '../agent/base-agent';
-import { isPress } from '../agent/step/deliver';
 import { closedCliCalls, openCliCalls } from './cli-entries';
 import { keepStopped, type StoppedMessagesDeps } from './stopped-messages';
 
@@ -38,12 +37,7 @@ export async function endCliTurn(
   );
   await deps.conversationRows.update(taskId, { cli: { turn: null } });
   const queued =
-    status === 'stopped'
-      ? (await deps.inboxRows.listPending(taskId)).filter(
-          // The presses of buttons are closed as calls by the end of any agent.
-          (message) => !isPress(message),
-        )
-      : [];
+    status === 'stopped' ? await deps.inboxRows.listPending(taskId) : [];
   if (queued.length > 0) {
     const ownerId = agentOwner(end);
     const { type, input } = await deps.tasks.get(taskId, ownerId);

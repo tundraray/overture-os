@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, type FC, type ReactNode } from 'react';
+import { useState, type FC } from 'react';
 import { TriangleAlertIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { CliView, ConversationView } from '@overture-os/contracts';
-import { cliNameOf, formatModel } from '@overture-os/client';
+import type { ConversationView } from '@overture-os/contracts';
+import { formatModel } from '@overture-os/client';
 import { Button } from './button';
 import { cn } from './utils';
 import { HoverCard } from './popover';
@@ -57,14 +57,16 @@ function meterOf(format: Formatter, chat: Chat) {
   };
 }
 
-/** The button and its card: hover and focus show the card, a press pins it. */
-const MeterCard: FC<{ label: string; face: ReactNode; card: ReactNode }> = ({
-  label,
-  face,
-  card,
-}) => {
+export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
+  const t = useTranslations('chat.meter');
+  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const { fill, soon, percent, cost, tone } = meterOf(format, chat);
+  const label =
+    fill.kind === 'share'
+      ? t('label', { percent, cost })
+      : t(fill.kind === 'empty' ? 'labelEmpty' : 'labelCompacted', { cost });
 
   const close = () => {
     setPinned(false);
@@ -102,32 +104,6 @@ const MeterCard: FC<{ label: string; face: ReactNode; card: ReactNode }> = ({
       }}
       align="end"
       className="w-[280px] gap-2 p-3"
-      card={card}
-    >
-      {face}
-    </HoverCard>
-  );
-};
-
-export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
-  const t = useTranslations('chat.meter');
-  const format = useFormatter();
-  const { fill, soon, percent, cost, tone } = meterOf(format, chat);
-  return (
-    <MeterCard
-      label={
-        fill.kind === 'share'
-          ? t('label', { percent, cost })
-          : t(fill.kind === 'empty' ? 'labelEmpty' : 'labelCompacted', { cost })
-      }
-      face={
-        <>
-          <Ring share={fill.kind === 'share' ? fill.share : 0} tone={tone} />
-          <span aria-hidden className="@max-[30rem]:hidden">
-            {cost}
-          </span>
-        </>
-      }
       card={
         <>
           <p className="text-muted-foreground text-caption font-medium">
@@ -186,49 +162,12 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
           </p>
         </>
       }
-    />
-  );
-};
-
-/** What the CLI says the conversation cost: a sum with its source, or that it is unknown. */
-function useCliCost({ executor, costUsd }: CliView): string {
-  const t = useTranslations('chat.cli.cost');
-  const format = useFormatter();
-  return costUsd === null
-    ? t('unknown')
-    : t('reported', {
-        amount: costText(format, costUsd),
-        cli: cliNameOf(executor),
-      });
-}
-
-/** The cost of a conversation with a CLI, which manages its context itself: no ring and no history. */
-export const CliMeter: FC<{ cli: CliView }> = ({ cli }) => {
-  const t = useTranslations('chat.cli.cost');
-  const format = useFormatter();
-  const cost = useCliCost(cli);
-  return (
-    <MeterCard
-      label={cost}
-      face={
-        <>
-          <span aria-hidden className="@max-[30rem]:hidden">
-            {cost}
-          </span>
-          <span aria-hidden className="hidden @max-[30rem]:inline">
-            {cli.costUsd === null ? '—' : costText(format, cli.costUsd)}
-          </span>
-        </>
-      }
-      card={
-        <>
-          <p className="text-foreground">{cost}</p>
-          <p className="text-muted-foreground text-caption">
-            {t('payer', { cli: cliNameOf(cli.executor) })}
-          </p>
-        </>
-      }
-    />
+    >
+      <Ring share={fill.kind === 'share' ? fill.share : 0} tone={tone} />
+      <span aria-hidden className="@max-[30rem]:hidden">
+        {cost}
+      </span>
+    </HoverCard>
   );
 };
 
@@ -238,23 +177,9 @@ export const CliMeter: FC<{ cli: CliView }> = ({ cli }) => {
  * hears one phrase. `chat` is null while the conversation is unread: the line's skeleton.
  */
 export const ConversationMeterLine: FC<{ chat: Chat | null }> = ({ chat }) => {
-  if (chat === null) return <Skeleton className="mx-3 h-5 w-50" />;
-  return chat.cli === null ? (
-    <ModelMeterLine chat={chat} />
-  ) : (
-    <CliMeterLine cli={chat.cli} />
-  );
-};
-
-const CliMeterLine: FC<{ cli: CliView }> = ({ cli }) => (
-  <p className="text-muted-foreground px-3 text-caption tabular-nums">
-    {useCliCost(cli)}
-  </p>
-);
-
-const ModelMeterLine: FC<{ chat: Chat }> = ({ chat }) => {
   const t = useTranslations('chat.meter');
   const format = useFormatter();
+  if (chat === null) return <Skeleton className="mx-3 h-5 w-50" />;
   const { fill, soon, percent, cost, tone } = meterOf(format, chat);
   const model = formatModel(chat.model);
   const context =

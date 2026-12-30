@@ -3,6 +3,7 @@ import { HttpException } from '@nestjs/common';
 import {
   ASSESSED_TASKS_MIN,
   type AccessErrorCode,
+  type ActionUnavailableError,
   type AppsErrorCode,
   type DesktopErrorCode,
   type ForkRefusalReason,
@@ -20,7 +21,6 @@ import {
   type SchedulesErrorCode,
   type StartRefusedError,
   type ThreadsErrorCode,
-  type ToolRefusalReason,
   type TrackerErrorCode,
   type TrainerClosedReason,
   type TrainingErrorCode,
@@ -259,7 +259,7 @@ interface ApiErrorReasons {
   FORK_REFUSED: ForkRefusalReason;
   MODEL_REFUSED: ModelRefusedReason;
   MCP_APP_REFUSED: McpAppRefusalReason;
-  ACTION_UNAVAILABLE: ToolRefusalReason;
+  ACTION_UNAVAILABLE: ActionUnavailableError['reason'];
   MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;

@@ -17,6 +17,7 @@ const FIXABLE_CAUSE: Record<FailureCause, boolean> = {
   server_down: false,
   server_account: false,
   record_gone: false,
+  plugin_off: false,
   network: false,
   other: false,
 };
@@ -26,8 +27,6 @@ export function isFixable(failure: CallFailure): boolean {
   switch (failure.kind) {
     case 'refused':
       return failure.reason === 'not_read_only';
-    case 'plugin_action':
-      return false;
     case 'limit':
       return true;
     case 'error':

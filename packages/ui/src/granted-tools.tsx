@@ -1,16 +1,11 @@
 'use client';
 import { useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { LockOpen } from 'lucide-react';
-import { useMessages, useTranslations } from 'use-intl';
-import {
-  pluginKeyOf,
-  type GrantedTool,
-  type ToolPair,
-} from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+import type { GrantedTool, ToolPair } from '@overture-os/contracts';
 import { ApprovalButton } from './approval-card';
 import { MoreRows } from './more-rows';
 import { nearestSurvivingKey } from './history-focus';
-import { pluginActionTitle, pluginName } from './plugin-action';
 import { selectedPillElement } from './workspace-panel';
 import {
   OverviewWidget,
@@ -27,39 +22,13 @@ const MORE = 'more';
 
 const NO_TOOLS: readonly GrantedTool[] = [];
 
-/** Tells a permission from the others: one action may be allowed for several commands. */
-export const grantKeyOf = ({ server, tool, command }: ToolPair): string =>
-  JSON.stringify([server, tool, command]);
+const keyOf = ({ server, tool }: ToolPair): string =>
+  JSON.stringify([server, tool]);
 
-/** The names of a permission; `label` tells it in one phrase from another command of the same action. */
-type GrantNames = {
-  tool: string;
-  server: string;
-  command: string | undefined;
-  label: string;
-};
-
-/** How a permission reads: its tool over its server, or a plugin's action over its plugin and the allowed command. */
-function useGrantedNames() {
-  const { tools, common } = useMessages();
-  return ({ server, tool, command, title }: GrantedTool): GrantNames => {
-    const pluginKey = pluginKeyOf(server);
-    const names =
-      pluginKey === null
-        ? { tool: title ?? tool, server }
-        : {
-            tool: pluginActionTitle(tools, { pluginKey, action: tool, title }),
-            server: pluginName(common.builtinNames, {
-              key: pluginKey,
-              name: pluginKey,
-            }),
-          };
-    return { ...names, command, label: rowName(names.tool, command ?? '') };
-  };
-}
+const nameOf = ({ title, tool }: GrantedTool): string => title ?? tool;
 
 /**
- * «Allowed in this conversation»: the tools and the plugins' actions the user allowed to the conversation, each with «Revoke», which acts at
+ * «Allowed in this conversation»: the tools the user allowed to the conversation, each with «Revoke», which acts at
  * once. The row leaves with the conversation's re-read. Mounted anew for each conversation, so its state is one
  * conversation's.
  */
@@ -75,19 +44,18 @@ export function GrantedToolsView({
   onRevoked: (name: string) => void;
 }) {
   const t = useTranslations('shell.panel.overview');
-  const namesOf = useGrantedNames();
   const [states, setStates] = useState<Record<string, RowState>>({});
   const tools = widget.status === 'ready' ? widget.items : NO_TOOLS;
   const list = useFocusOfGoneRow(tools);
 
   // A row that left takes its state along: the same tool allowed again starts clean.
-  const shown = new Set(tools.map(grantKeyOf));
+  const shown = new Set(tools.map(keyOf));
   const kept = Object.entries(states).filter(([key]) => shown.has(key));
   if (kept.length < Object.keys(states).length)
     setStates(Object.fromEntries(kept));
 
   const revoke = async (granted: GrantedTool): Promise<void> => {
-    const key = grantKeyOf(granted);
+    const key = keyOf(granted);
     if (states[key] === 'busy') return;
     const setRow = (state: RowState): void =>
       setStates((all) => ({ ...all, [key]: state }));
@@ -100,17 +68,17 @@ export function GrantedToolsView({
       return;
     }
     setRow(undefined);
-    onRevoked(namesOf(granted).label);
+    onRevoked(nameOf(granted));
   };
 
   const rowsOf = (granted: readonly GrantedTool[]) =>
     granted.map((tool) => {
-      const key = grantKeyOf(tool);
+      const key = keyOf(tool);
       return (
         <GrantedToolRow
           key={key}
           rowKey={key}
-          names={namesOf(tool)}
+          granted={tool}
           state={states[key]}
           onRevoke={() => void revoke(tool)}
         />
@@ -143,19 +111,21 @@ export function GrantedToolsView({
   );
 }
 
-/** The permission's names (`useGrantedNames`), one under the other; «Revoke» on the right, a failure underneath. */
+/** The tool's title, or its technical name, over its server's name; «Revoke» on the right, a failure underneath. */
 function GrantedToolRow({
   rowKey,
-  names: { tool, server, command, label },
+  granted,
   state,
   onRevoke,
 }: {
   rowKey: string;
-  names: GrantNames;
+  granted: GrantedTool;
   state: RowState;
   onRevoke: () => void;
 }) {
   const t = useTranslations('shell.panel.overview');
+  const { server } = granted;
+  const tool = nameOf(granted);
   const busy = state === 'busy';
   return (
     <li
@@ -163,7 +133,7 @@ function GrantedToolRow({
       className="relative flex min-w-0 flex-col ps-7"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="sr-only">{rowName(label, server)}</span>
+        <span className="sr-only">{rowName(tool, server)}</span>
         <span aria-hidden className="flex min-w-0 flex-1 flex-col">
           <span
             title={tool}
@@ -177,21 +147,13 @@ function GrantedToolRow({
           >
             {server}
           </span>
-          {command !== undefined && (
-            <span
-              title={command}
-              className="text-muted-foreground truncate font-mono text-mono"
-            >
-              {command}
-            </span>
-          )}
         </span>
         <ApprovalButton
           label={
             <>
               <span aria-hidden>{t('revoke')}</span>
               <span className="sr-only">
-                {t('revokeName', { tool: label, server })}
+                {t('revokeName', { tool, server })}
               </span>
             </>
           }
@@ -226,7 +188,7 @@ function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
 
   useLayoutEffect(() => {
     const before = order.current;
-    order.current = tools.map(grantKeyOf);
+    order.current = tools.map(keyOf);
     const held = focused.current;
     if (held === null || document.activeElement !== document.body) return;
     focused.current = null;

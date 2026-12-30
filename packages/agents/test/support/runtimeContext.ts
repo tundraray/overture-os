@@ -5,6 +5,8 @@ import {
   type AccessGate,
   type AgentsConfig,
   AgentsModule,
+  CLI_ACCESS,
+  type CliAccess,
   LOCAL_ACTIONS,
   type LocalActions,
   ON_TEXT_DELTA,
@@ -23,15 +25,14 @@ export interface AgentsPorts {
   readonly onTextDelta?: OnTextDelta;
 }
 
+/** No agent of these tests works in a CLI. */
+const NO_CLI: CliAccess = {
+  refusal: async () => null,
+  startRefusal: async () => 'desktop_required',
+};
+
 /** No computer of a user is connected in these tests. */
 const NO_COMPUTERS: LocalActions = {
-  available: async ({ actions }) =>
-    new Map(
-      actions.map((name) => [
-        name,
-        { available: false, reason: 'desktop_offline' },
-      ]),
-    ),
   run: async () => ({ outcome: 'refused', reason: 'desktop_offline' }),
 };
 
@@ -52,6 +53,7 @@ export function agentsModule(
     { provide: ACCESS_AUDIT, useValue: ports.audit },
     { provide: RECORD_LIBRARY, useValue: ports.library },
     { provide: LOCAL_ACTIONS, useValue: NO_COMPUTERS },
+    { provide: CLI_ACCESS, useValue: NO_CLI },
     ...(ports.onTextDelta === undefined
       ? []
       : [{ provide: ON_TEXT_DELTA, useValue: ports.onTextDelta }]),

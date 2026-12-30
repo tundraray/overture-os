@@ -182,14 +182,6 @@ export async function openDesktop(
       case 'action':
         actions.push(command);
         return;
-      case 'availability':
-        void answer(command, {
-          outcome: 'success',
-          value: Object.fromEntries(
-            command.body.actions.map((name) => [name, { available: true }]),
-          ),
-        });
-        return;
       case 'cli_turn':
         void attach(command, command.body);
         return;

@@ -1,13 +1,8 @@
 import {
   ActionCallBodySchema,
-  ActionCallViewSchema,
   type ActionCallBody,
-  type ActionCallView,
   type PluginActions,
-  type ToolOutcome,
-  type ToolResultEntry,
 } from '@overture-os/contracts';
-import { historyEntry } from '@overture-os/contracts/testing';
 import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -251,35 +246,11 @@ const NOTES_PLUGIN: PluginActions = {
       description: '',
       inputs: [],
       changes: true,
-      availability: { available: true },
     },
   ],
 };
 
-const pressEnd = (
-  end: Partial<ToolResultEntry['content']> & { outcome: ToolOutcome },
-  callId: string,
-): ActionCallView => {
-  const call = {
-    callId,
-    tool: 'plugin__project_folder__notes',
-    server: null,
-    args: {},
-  };
-  return ActionCallViewSchema.parse({
-    call: { ...call, state: 'done' },
-    result: historyEntry({
-      seq: 2,
-      kind: 'tool_result',
-      content: { ...call, ...end },
-    }),
-  });
-};
-
-const renderPlugin = (
-  plugin: PluginActions,
-  threadId: string | null,
-): { reads: unknown[] } => {
+const renderPlugin = (threadId: string | null): { reads: unknown[] } => {
   const reads: unknown[] = [];
   server.use(
     http.post('/api/apps/app-1/code/notes', async ({ request }) => {
@@ -301,10 +272,9 @@ const renderPlugin = (
           content: { program: NOTES_PROGRAM, functions: [], actions: [] },
         }}
         plugin={{
-          actions: plugin,
+          actions: NOTES_PLUGIN,
           place: threadId === null ? {} : { threadId },
           projectId: null,
-          reload: () => {},
         }}
         onUnavailable={() => {}}
         toChat={null}
@@ -319,90 +289,67 @@ const renderPlugin = (
 // action, a query of the screen that runs one, and an end of the press that its button does not show.
 describe("AppView: a button of a shipped plugin's app", () => {
   it.each([
-    { end: { outcome: 'success' as const }, shown: null, readsAfter: 2 },
     {
-      end: { outcome: 'interrupted' as const },
-      shown: 'Stopped',
+      name: 'done',
+      answer: () => HttpResponse.json({ value: { id: 1 } }),
+      shown: null,
+      readsAfter: 2,
+    },
+    {
+      name: 'refused',
+      answer: () =>
+        HttpResponse.json(
+          { statusCode: 409, message: 'Off', errorCode: 'PLUGIN_OFF' },
+          { status: 409 },
+        ),
+      shown: 'Not done: The plugin is off.',
       readsAfter: 1,
     },
-    {
-      end: {
-        outcome: 'refused' as const,
-        refusalReason: 'plugin_off' as const,
+  ])('runs the action: $name', async ({ answer, shown, readsAfter }) => {
+    const user = userEvent.setup();
+    const presses: ActionCallBody[] = [];
+    server.use(
+      http.post('/api/threads/t1/actions', async ({ request }) => {
+        presses.push(ActionCallBodySchema.parse(await request.json()));
+        return answer();
+      }),
+    );
+    const { reads } = renderPlugin('t1');
+    expect(await screen.findByText('1')).toBeInTheDocument();
+    expect(reads).toEqual([{ args: {}, threadId: 't1' }]);
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    if (shown !== null)
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+    await waitFor(() => expect(reads).toHaveLength(readsAfter));
+    expect(presses).toEqual([
+      {
+        plugin: 'project_folder',
+        action: 'notes',
+        args: { text: 'Buy milk' },
       },
-      shown: 'The plugin “Project folder” is off',
-      readsAfter: 1,
-    },
-  ])(
-    'runs the action, and $end.outcome shows «$shown»',
-    async ({ end, shown, readsAfter }) => {
-      const user = userEvent.setup();
-      const presses: ActionCallBody[] = [];
-      server.use(
-        http.post('/api/threads/t1/actions', async ({ request }) => {
-          const body = ActionCallBodySchema.parse(await request.json());
-          presses.push(body);
-          return HttpResponse.json(pressEnd(end, body.callId));
-        }),
-      );
-      const { reads } = renderPlugin(NOTES_PLUGIN, 't1');
-      expect(await screen.findByText('1')).toBeInTheDocument();
-      expect(reads).toEqual([{ args: {}, threadId: 't1' }]);
+    ]);
+    const button = screen.getByRole('button', { name: 'Add' });
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-disabled', 'false'),
+    );
+    expect(button).toHaveFocus();
+  });
 
-      await user.click(screen.getByRole('button', { name: 'Add' }));
+  it('asks for a conversation in a new chat', async () => {
+    const user = userEvent.setup();
+    const { reads } = renderPlugin(null);
+    const button = await screen.findByRole('button', { name: 'Add' });
+    await waitFor(() =>
+      expect(button).toHaveAccessibleDescription('Start a chat first'),
+    );
 
-      if (shown !== null)
-        expect(await screen.findByText(shown)).toBeInTheDocument();
-      await waitFor(() => expect(reads).toHaveLength(readsAfter));
-      expect(presses).toMatchObject([
-        {
-          plugin: 'project_folder',
-          action: 'notes',
-          args: { text: 'Buy milk' },
-        },
-      ]);
-      const button = screen.getByRole('button', { name: 'Add' });
-      await waitFor(() =>
-        expect(button).toHaveAttribute('aria-disabled', 'false'),
-      );
-      expect(button).toHaveFocus();
-    },
-  );
-
-  it.each([
-    {
-      name: 'an action that needs Desktop',
-      threadId: null,
-      availability: {
-        available: false as const,
-        reason: 'desktop_required' as const,
-      },
-      reason: 'Available in Desktop',
-    },
-    {
-      name: 'a new chat',
-      threadId: null,
-      availability: { available: true as const },
-      reason: 'Start a chat first',
-    },
-  ])(
-    'stays in place with the reason: $name',
-    async ({ threadId, availability, reason }) => {
-      const user = userEvent.setup();
-      const actions = NOTES_PLUGIN.actions.map((action) => ({
-        ...action,
-        availability,
-      }));
-      const { reads } = renderPlugin({ ...NOTES_PLUGIN, actions }, threadId);
-      const button = await screen.findByRole('button', { name: 'Add' });
-      await waitFor(() => expect(button).toHaveAccessibleDescription(reason));
-
-      button.focus();
-      expect(button).toHaveFocus();
-      // A press would ask an undeclared route or read the screen again.
-      await user.keyboard('{Enter}');
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(reads).toHaveLength(1);
-    },
-  );
+    button.focus();
+    expect(button).toHaveFocus();
+    // A press would ask an undeclared route or read the screen again.
+    await user.keyboard('{Enter}');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(reads).toHaveLength(1);
+  });
 });

@@ -8,14 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  CheckIcon,
-  CircleXIcon,
-  FolderIcon,
-  LoaderCircleIcon,
-  LockIcon,
-  MonitorIcon,
-} from 'lucide-react';
+import { CheckIcon, CircleXIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   useDataSources,
   useTriggerAction,
@@ -37,20 +30,20 @@ import { cn } from '../../utils';
 import { useFeedSelector } from '../chat/feed/feed-context';
 import { sourceId, StateLine, useBlockState } from './app-block';
 import { useAppScreen } from './app-screen-context';
-import { isFailure, type CallFailure, type CallOutcome } from './call-outcome';
+import { isFailure, type CallFailure } from './call-outcome';
 import { failureReason } from './failure-reason';
-import type { PluginScreen } from './plugin-calls';
+import type { OpenPlugin } from './plugin-calls';
 
 /** What the parts of the tab share: its plugin, the folder of the project on this computer and the reading again. */
 type FolderTab = {
-  plugin: PluginScreen;
+  plugin: OpenPlugin;
   folder: Resource<string | null>;
   refresh: () => void;
 };
 
 /**
- * The uncommitted changes of the project's folder. The list comes from the user's computer through the server, which
- * also names the reason when there is none; only the path of the folder comes from the app's window.
+ * The uncommitted changes of the project's folder. The list comes from the user's computer through the server;
+ * only the path of the folder comes from the app's window.
  */
 export function FolderChanges({
   props,
@@ -63,7 +56,7 @@ export function FolderChanges({
   if (plugin === null)
     throw new Error("The folder's changes are drawn outside a shipped plugin");
   const { projectsOnComputer } = useAppPlatform();
-  const { projectId, reload } = plugin;
+  const { projectId } = plugin;
   const folder = useResource(
     async () =>
       projectId == null || projectsOnComputer === undefined
@@ -79,7 +72,6 @@ export function FolderChanges({
     const id = sourceId(bindSource);
     const queries =
       id === undefined ? undefined : sources?.components[id]?.queries;
-    reload();
     void triggerAction('', undefined, {
       steps: (queries ?? []).map((statementId) => ({
         type: 'run',
@@ -153,7 +145,7 @@ function ChangesSkeleton() {
   );
 }
 
-/** Why there is no list, and what the user can do about it. */
+/** The error in place of the list, the choice of the folder on this computer, and that of a file once it is chosen. */
 function NoChangesRead({
   tab,
   failure,
@@ -163,90 +155,33 @@ function NoChangesRead({
   failure: CallFailure;
   addAction: string;
 }) {
-  const t = useTranslations('apps.folder');
+  const t = useTranslations('apps');
+  const { projectsOnComputer } = useAppPlatform();
   const { projectId } = tab.plugin;
-  if (failure.kind !== 'plugin_action')
-    return (
+  const folder = tab.folder.data;
+  return (
+    <>
       <StateLine
         Icon={CircleXIcon}
         danger
-        text={t('failed')}
+        text={t('folder.failed')}
+        note={failureReason(t, failure)}
         onRetry={tab.refresh}
       />
-    );
-  switch (failure.reason) {
-    case 'desktop_required':
-      return <StateLine Icon={MonitorIcon} text={t('inDesktop')} />;
-    case 'folder_not_chosen':
-      if (projectId === undefined) return <ChangesSkeleton />;
-      return projectId === null ? (
-        <StateLine Icon={FolderIcon} text={t('noProject')} />
-      ) : (
-        <ChooseFolder tab={tab} projectId={projectId} path={null}>
-          <p className="text-ui text-foreground">{t('choose')}</p>
-        </ChooseFolder>
-      );
-    case 'folder_unavailable':
-      if (projectId != null)
-        return (
-          <ChooseFolder
-            tab={tab}
-            projectId={projectId}
-            path={tab.folder.data ?? null}
-          >
-            <p className="text-destructive text-caption flex items-center gap-1.5">
-              <CircleXIcon aria-hidden className="size-3.5 shrink-0" />
-              {failure.text}
-            </p>
-          </ChooseFolder>
-        );
-      break;
-    // Without git only the list is missing: a file is still added.
-    case 'program_missing':
-      return (
-        <>
-          <StateLine
-            Icon={LockIcon}
-            text={failure.text}
-            onRetry={tab.refresh}
+      {projectsOnComputer !== undefined &&
+        projectId != null &&
+        folder !== undefined && (
+          <FolderRow
+            folder={folder}
+            choose={() => projectsOnComputer.chooseFolder(projectId)}
+            onChosen={() => {
+              tab.folder.reload();
+              tab.refresh();
+            }}
           />
-          <OnlyOtherFile tab={tab} addAction={addAction} />
-        </>
-      );
-  }
-  return (
-    <StateLine Icon={LockIcon} text={failure.text} onRetry={tab.refresh} />
-  );
-}
-
-/** The folder with its button; `children` — what is wrong with it. */
-function ChooseFolder({
-  tab,
-  projectId,
-  path,
-  children,
-}: {
-  tab: FolderTab;
-  projectId: string;
-  path: string | null;
-  children: ReactNode;
-}) {
-  const { projectsOnComputer } = useAppPlatform();
-  return (
-    <div className="flex flex-col gap-1">
-      {path === null && children}
-      {projectsOnComputer !== undefined && (
-        <FolderRow
-          folder={path}
-          choose={() => projectsOnComputer.chooseFolder(projectId)}
-          onChosen={() => {
-            tab.folder.reload();
-            tab.refresh();
-          }}
-        />
-      )}
-      {path !== null && children}
-    </div>
+        )}
+      {folder != null && <OnlyOtherFile tab={tab} addAction={addAction} />}
+    </>
   );
 }
 
@@ -257,15 +192,15 @@ type Adding =
 type FileAdding = {
   /** By the path of the file; a file nobody added has none. */
   states: Readonly<Record<string, Adding>>;
-  /** Why no file can be added now; `null` — it can. */
-  unavailable: string | null;
+  /** The tab has no conversation yet to add a file to. */
+  needsChat: boolean;
   add: (path: string) => void;
   /** The list was read again: only what is still on its way stays. */
   forget: () => void;
 };
 
 /** Adds files by the plugin's action, the same one the agent calls; each result is announced once. */
-function useFileAdding(plugin: PluginScreen, action: string): FileAdding {
+function useFileAdding(plugin: OpenPlugin, action: string): FileAdding {
   const t = useTranslations('apps');
   const tErrors = useTranslations('errors');
   const { client, log } = useAppScreen();
@@ -281,27 +216,26 @@ function useFileAdding(plugin: PluginScreen, action: string): FileAdding {
     const started = log.getState().lastCall;
     if (started === null) throw new Error('The call did not start');
     // A claimed call is a press of the action, not a reading of the screen.
-    started.claim(() => {});
+    started.claim();
     // The client has logged a failure, and the log of calls holds how it reads.
     await Promise.allSettled([call]);
     const outcome = await started.outcome;
     if (outcome.kind === 'ok') {
       put({ kind: 'added' });
       announcer.getState().announce('apps.folder.added');
-    } else put({ kind: 'failed', text: failureText(outcome) });
+    } else if (isFailure(outcome))
+      put({ kind: 'failed', text: failureText(outcome) });
   };
 
   /** The tool's own text is English, so it follows a translated lead. */
-  const failureText = (outcome: CallOutcome): ReactNode => {
-    if (!isFailure(outcome)) return t('control.stopped');
-    return outcome.kind === 'error' && 'text' in outcome.reason
-      ? failedText(tErrors, 'action', outcome.reason.text)
-      : failureReason(t, outcome);
-  };
+  const failureText = (failure: CallFailure): ReactNode =>
+    failure.kind === 'error' && 'text' in failure.reason
+      ? failedText(tErrors, 'action', failure.reason.text)
+      : failureReason(t, failure);
 
   return {
     states,
-    unavailable: plugin.unavailable(action),
+    needsChat: plugin.place.threadId === undefined,
     add: (path) => void add(path),
     forget: () =>
       setStates((current) =>
@@ -334,7 +268,6 @@ function FolderFiles({
     if (!reading) adding.forget();
   }
   const files = changes.repository ? changes.files : [];
-  const more = changes.repository ? changes.more : 0;
   return (
     <>
       <div className="flex min-h-8 items-center justify-end gap-2">
@@ -359,18 +292,13 @@ function FolderFiles({
       ) : (
         <section aria-labelledby={titleId} className="flex flex-col gap-1">
           <h4 id={titleId} className="text-ui font-medium">
-            {t('title', { count: files.length + more })}
+            {t('title', { count: files.length })}
           </h4>
           <ul className="flex flex-col">
             {files.map((file) => (
               <ChangedFileRow key={file.path} file={file} adding={adding} />
             ))}
           </ul>
-          {more > 0 && (
-            <p className="text-muted-foreground text-caption">
-              {t('more', { count: more })}
-            </p>
-          )}
         </section>
       )}
       <OtherFile
@@ -395,7 +323,7 @@ function ChangedFileRow({
   const state = adding.states[path];
   const deleted = status === 'deleted';
   const Icon = fileKindIcon(path);
-  const reason = deleted ? null : adding.unavailable;
+  const needsChat = !deleted && adding.needsChat;
   return (
     <li className="flex flex-col">
       <div className="touch:min-h-10 flex min-h-7 items-center gap-2">
@@ -423,8 +351,8 @@ function ChangedFileRow({
               size="sm"
               className="h-7 shrink-0 aria-disabled:opacity-50"
               aria-label={t('addLabel', { file: path })}
-              aria-describedby={reason === null ? undefined : reasonId}
-              disabled={state?.kind === 'adding' || reason !== null}
+              aria-describedby={needsChat ? reasonId : undefined}
+              disabled={state?.kind === 'adding' || needsChat}
               focusableWhenDisabled
               onClick={() => adding.add(path)}
             >
@@ -437,7 +365,7 @@ function ChangedFileRow({
           )
         )}
       </div>
-      <Reason id={reasonId} text={reason} />
+      {needsChat && <StartChatFirst id={reasonId} />}
       {state?.kind === 'failed' && <Failure text={state.text} />}
     </li>
   );
@@ -464,12 +392,14 @@ function AddedMark() {
   );
 }
 
-const Reason = ({ id, text }: { id: string; text: string | null }) =>
-  text !== null && (
+function StartChatFirst({ id }: { id: string }) {
+  const t = useTranslations('apps.control');
+  return (
     <p id={id} className="text-muted-foreground text-caption break-words">
-      {text}
+      {t('startChat')}
     </p>
   );
+}
 
 const Failure = ({ text }: { text: ReactNode }) => (
   <p role="alert" className="text-destructive text-caption break-words">
@@ -524,7 +454,6 @@ function OtherFileButton({
   listed: readonly string[];
 }) {
   const t = useTranslations('apps.folder');
-  const tErrors = useTranslations('errors');
   const reasonId = useId();
   const [choosing, setChoosing] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -533,7 +462,6 @@ function OtherFileButton({
     chosen === null || listed.includes(chosen)
       ? undefined
       : adding.states[chosen];
-  const reason = adding.unavailable;
 
   const choose = async (): Promise<void> => {
     setChoosing(true);
@@ -548,7 +476,7 @@ function OtherFileButton({
       }
     } catch {
       // The main process has logged why the window or the check of the file failed.
-      setRefused(tErrors('actionUnavailable.folder_unavailable'));
+      setRefused(t('unavailable'));
     } finally {
       setChoosing(false);
     }
@@ -561,8 +489,8 @@ function OtherFileButton({
         variant="outline"
         size="sm"
         className="aria-disabled:opacity-50"
-        aria-describedby={reason === null ? undefined : reasonId}
-        disabled={choosing || state?.kind === 'adding' || reason !== null}
+        aria-describedby={adding.needsChat ? reasonId : undefined}
+        disabled={choosing || state?.kind === 'adding' || adding.needsChat}
         focusableWhenDisabled
         onClick={() => void choose()}
       >
@@ -571,7 +499,7 @@ function OtherFileButton({
         )}
         {t('addOther')}
       </Button>
-      <Reason id={reasonId} text={reason} />
+      {adding.needsChat && <StartChatFirst id={reasonId} />}
       {refused !== null && <Failure text={refused} />}
       {state?.kind === 'failed' && <Failure text={state.text} />}
       {state?.kind === 'added' && chosen !== null && (

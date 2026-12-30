@@ -63,12 +63,12 @@ import { useLogger } from '../../../app-platform';
 /** What the tabs of the conversation on screen read besides their params. */
 export type PanelData = {
   threadId: string | null;
-  /** Where a shipped plugin's tab is open. */
-  place: OpenPlugin['place'];
+  /** Where a shipped plugin's tab is open; `null` — a conversation the server does not have yet. */
+  place: OpenPlugin['place'] | null;
   projectId: OpenPlugin['projectId'];
   chatTasks: ChatTasks;
   documents: Resource<ThreadDocumentsView>;
-  /** The shipped plugins with their actions as `place` has them. */
+  /** The shipped plugins with their actions. */
   plugins: Resource<PluginActions[]>;
   /** The run of a training's own conversation or of a chat's test run; null elsewhere. */
   run: ConversationTraining;

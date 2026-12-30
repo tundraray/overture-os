@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  ScriptCodeSchema,
-  ScriptNameSchema,
-  ToolRefusalReasonSchema,
-} from '../agents/agents';
+import { ScriptCodeSchema, ScriptNameSchema } from '../agents/agents';
 import {
   firstRepeat,
   nameSchema,
@@ -416,29 +412,24 @@ export const AppCallBodySchema = z.strictObject({
 });
 export type AppCallBody = z.infer<typeof AppCallBodySchema>;
 
-/**
- * Where a plugin's tab or the list of its actions is open: a conversation, or a new chat of a project, which has no
- * conversation yet; neither — a new chat outside projects or a page outside chats.
- */
 const pluginPlaceFields = {
   threadId: ThreadIdSchema.optional(),
   projectId: z.uuid().optional(),
 };
-
-const isOnePlace = (place: { threadId?: string; projectId?: string }) =>
-  place.threadId === undefined || place.projectId === undefined;
-const ONE_PLACE = { message: 'threadId and projectId exclude each other' };
-
-/** The query of `GET /api/plugin-actions`. */
-export const PluginActionsQuerySchema = z
-  .strictObject(pluginPlaceFields)
-  .refine(isOnePlace, ONE_PLACE);
-export type PluginActionsQuery = z.infer<typeof PluginActionsQuerySchema>;
+/**
+ * Where a plugin's tab is open: a conversation, or a new chat of a project, which has no conversation yet; neither — a
+ * new chat outside projects or a page outside chats.
+ */
+export type PluginPlace = z.infer<z.ZodObject<typeof pluginPlaceFields>>;
 
 /** The body of `POST /api/apps/:appId/code/:functionName`: the arguments of the call and the place of the app's tab. */
 export const AppFunctionCallBodySchema = AppCallBodySchema.extend(
   pluginPlaceFields,
-).refine(isOnePlace, ONE_PLACE);
+).refine(
+  ({ threadId, projectId }) =>
+    threadId === undefined || projectId === undefined,
+  { message: 'threadId and projectId exclude each other' },
+);
 export type AppFunctionCallBody = z.infer<typeof AppFunctionCallBodySchema>;
 
 /**
@@ -452,12 +443,10 @@ export const AppToolRefusedErrorSchema = ApiErrorSchema.extend({
 });
 export type AppToolRefusedError = z.infer<typeof AppToolRefusedErrorSchema>;
 
-/** Body of the 409 ACTION_UNAVAILABLE: why the shipped plugin's action does not run now. */
+/** Body of the 409 ACTION_UNAVAILABLE: why the client cannot write to a CLI or answer its card now. */
 export const ActionUnavailableErrorSchema = ApiErrorSchema.extend({
   errorCode: z.literal('ACTION_UNAVAILABLE'),
-  reason: ToolRefusalReasonSchema,
-  /** The missing program of `program_missing`. */
-  detail: z.string().min(1).optional(),
+  reason: z.enum(['desktop_required', 'other_desktop', 'desktop_offline']),
 });
 export type ActionUnavailableError = z.infer<
   typeof ActionUnavailableErrorSchema
@@ -541,33 +530,20 @@ const pluginActionFields = {
     (fields) => fields.every((field) => field.name !== 'context'),
     { message: 'the field name context is taken' },
   ),
-  /** The action changes the user's data or starts a program: it needs the user's consent. */
+  /** The action changes the user's data or starts a program. */
   changes: z.boolean(),
-  /** The text input whose exact value a conversation's permission is for; without it the permission is for any call. */
-  grantBy: ScriptNameSchema.optional(),
 };
 
 /** Where an action runs: on the server as the app's function of the same name, or on the user's computer. */
-export const PluginActionSchema = z
-  .discriminatedUnion('executor', [
-    z.object({ ...pluginActionFields, executor: z.literal('server') }),
-    z.object({
-      ...pluginActionFields,
-      executor: z.literal('local'),
-      /** The longest one call may work on the computer. */
-      timeoutSeconds: z.number().int().positive(),
-    }),
-  ])
-  .refine(
-    ({ grantBy, changes, inputs }) =>
-      grantBy === undefined ||
-      (changes &&
-        inputs.some(({ name, type }) => name === grantBy && type === 'string')),
-    {
-      path: ['grantBy'],
-      message: 'grantBy names a text input of a changing action',
-    },
-  );
+export const PluginActionSchema = z.discriminatedUnion('executor', [
+  z.object({ ...pluginActionFields, executor: z.literal('server') }),
+  z.object({
+    ...pluginActionFields,
+    executor: z.literal('local'),
+    /** The longest one call may work on the computer. */
+    timeoutSeconds: z.number().int().positive(),
+  }),
+]);
 export type PluginAction = z.infer<typeof PluginActionSchema>;
 
 const AppProgramSchema = z.string().trim().min(1);

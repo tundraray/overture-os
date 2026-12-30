@@ -14,7 +14,7 @@ import {
   type HistoryContent,
   type HistoryEntry,
   type RequestTool,
-  withoutCallsOf,
+  withoutInnerCalls,
 } from '../session/history-entries';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
 import type {
@@ -241,27 +241,6 @@ export function endingText(
         .join('\n');
 }
 
-/** The platform's line before a press of a button: whose action it was and that nothing is asked about it. */
-export const PRESS_HEADING =
-  'From the platform, not from the user: the user ran this action of a plugin with its button, not you. ' +
-  'It has ended as told below. Take it into account; do not run it again unless asked.';
-
-/** The note about a closed press: the action, its arguments and how it ended. */
-function pressMessage(
-  { tool, action }: HistoryContent<'action_call'>['call'],
-  result: HistoryContent<'tool_result'>,
-  previewChars: number | undefined,
-): AgentTurnMessage {
-  return {
-    role: 'user',
-    content: `${PRESS_HEADING}\n${envelope(
-      `action ${tool} "${action.title}"`,
-      action.plugin.name,
-      `Arguments: ${JSON.stringify(result.args)}\nResult: ${endingText(result, previewChars)}`,
-    )}`,
-  };
-}
-
 /**
  * A call's result in the data envelope. The tools it opened are read after its text, whole even in a preview, and
  * `opened` holds the other form of the result, by references: `withToolReferences` chooses between them.
@@ -465,8 +444,7 @@ function answerCalls(
  * goes after the answer's last result, so no message stands between a call and its result.
  * Records of state are not messages: the model sees a call and its result, not the call's state records, and
  * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
- * message. A press of a button is no call of the model: once closed, it is a platform note where its
- * result stands.
+ * message.
  */
 export function buildProviderMessages(
   input: ProviderMessagesInput,
@@ -488,22 +466,10 @@ export function buildProviderMessages(
     deferred = [];
   };
 
-  /** Adds a message, after the last result when calls of the model are open. */
-  const tell = (message: AgentTurnMessage): void => {
-    (openCalls.size > 0 ? deferred : messages).push(message);
-  };
-
   for (const { entries, startSeq } of visibleSegments(input)) {
-    // Internal procedure calls are journal data, not separate model messages.
-    const segment = withoutCallsOf(entries, 'procedure_operation');
+    // The calls the model did not make are journal data, not separate model messages.
+    const segment = withoutInnerCalls(entries);
     const calls = answerCalls(segment);
-    const pressed = new Map(
-      segment.flatMap((entry) =>
-        entry.kind === 'action_call'
-          ? [[entry.content.call.callId, entry.content.call] as const]
-          : [],
-      ),
-    );
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
         continue;
@@ -529,12 +495,7 @@ export function buildProviderMessages(
           openCalls = new Set(toolCalls.map((call) => call.toolCallId));
           break;
         }
-        case 'tool_result': {
-          const press = pressed.get(entry.content.callId);
-          if (press !== undefined) {
-            tell(pressMessage(press, entry.content, previewChars(entry)));
-            break;
-          }
+        case 'tool_result':
           results.push(
             toolResultOf(entry.content, previewChars(entry), (name) =>
               // The request holds as loaded whatever was opened after its start, but what the start gives without
@@ -547,7 +508,6 @@ export function buildProviderMessages(
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
-        }
         case 'procedure_operation':
         case 'action_call':
         case 'tool_confirmation':
@@ -555,7 +515,8 @@ export function buildProviderMessages(
         case 'tool_sent':
           break;
         default:
-          tell(messageOf(entry));
+          if (openCalls.size > 0) deferred.push(messageOf(entry));
+          else messages.push(messageOf(entry));
       }
     }
   }

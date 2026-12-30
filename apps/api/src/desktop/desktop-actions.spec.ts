@@ -43,7 +43,7 @@ function openServer() {
       timeoutMs: 30_000,
       signal,
     });
-  return { channels, actions, connect, run };
+  return { channels, connect, run };
 }
 
 const commandsOf = (events: MessageEvent[]) =>
@@ -104,26 +104,10 @@ it('takes one answer, from the installation the command went to', async () => {
   );
 });
 
-// Catches: a step of an agent fails or hangs because the employee's computer is off or silent.
-it.each([
-  { computer: 'without a channel', connected: false },
-  { computer: 'that does not answer', connected: true },
-])('answers for a computer $computer', async ({ connected }) => {
-  const { actions, connect, run } = openServer();
-  if (connected) connect(address);
-  const asked = actions.available({
-    address,
-    projectId: PROJECT,
-    actions: ['read_file'],
+// Catches: a step of an agent hangs because the employee's computer is off.
+it('answers for a computer without a channel', async () => {
+  expect(await openServer().run()).toEqual({
+    outcome: 'refused',
+    reason: 'desktop_offline',
   });
-  vi.advanceTimersByTime(5000);
-
-  expect([...(await asked)]).toEqual([
-    ['read_file', { available: false, reason: 'desktop_offline' }],
-  ]);
-  if (!connected)
-    expect(await run()).toEqual({
-      outcome: 'refused',
-      reason: 'desktop_offline',
-    });
 });

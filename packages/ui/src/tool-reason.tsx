@@ -10,7 +10,6 @@ import {
   RunInterruptionSchema,
   ToolInterruptionSchema,
   ToolRefusalReasonSchema,
-  type RefusalDetail,
   type ToolRefusalReason,
   type ChatRecordTool,
 } from '@overture-os/contracts';
@@ -39,44 +38,27 @@ export function refusalText(
     : null;
 }
 
-export type ActionReason = {
-  reason: ToolRefusalReason | null;
-  program: string | undefined;
-};
-
 /**
- * Why a plugin's action did not run or does not run now: the one set of texts of its call in the feed, its button and
- * the plugin's page; a reason that is not known or has no text reads as a refusal of the platform. `plugin` — the
- * plugin's name in the page's language, `program` — the missing program of `program_missing`.
+ * Why a plugin's action was refused, or why a CLI takes no message here; a reason that is not known or has no text reads
+ * as a refusal of the platform. `plugin` — the plugin's name in the page's language.
  */
 export function actionReasonText(
   t: ErrorsTranslator,
-  { reason, program }: ActionReason,
+  reason: ToolRefusalReason | null,
   plugin: string,
 ): string {
   if (reason === null) return t('platformRefusal');
-  if (reason === 'program_missing')
-    return program === undefined
-      ? t('platformRefusal')
-      : t('actionUnavailable.program_missing', { program });
   return hasMessage(errorMessages.actionUnavailable, reason)
     ? t(`actionUnavailable.${reason}`, { plugin })
     : (refusalText(t, reason, null) ?? t('platformRefusal'));
 }
 
-const refusalDetailOf = (artifact: unknown) =>
-  RefusalDetailSchema.safeParse(field(artifact, 'refusalDetail')).data;
-
-/** The program a refusal names as missing. */
-export const missingProgram = (
-  detail: RefusalDetail | null | undefined,
-): string | undefined =>
-  detail != null && 'program' in detail ? detail.program : undefined;
-
 /** The refused model of a refusal by model: `refusalDetail.model` of the result, never the call's arguments. */
 export function refusedModel(artifact: unknown): string | null {
-  const detail = refusalDetailOf(artifact);
-  return detail !== undefined && 'model' in detail ? detail.model : null;
+  return (
+    RefusalDetailSchema.safeParse(field(artifact, 'refusalDetail')).data
+      ?.model ?? null
+  );
 }
 
 export function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
@@ -120,11 +102,8 @@ function actionReasonLine(
     plugin,
   }: { outcome: CallOutcome; artifact: unknown; plugin: string },
 ): ReasonLine | null {
-  if (outcome === 'refused') {
-    const program = missingProgram(refusalDetailOf(artifact));
-    const reason = refusalReasonOf(artifact);
-    return { content: actionReasonText(t, { reason, program }, plugin) };
-  }
+  if (outcome === 'refused')
+    return { content: actionReasonText(t, refusalReasonOf(artifact), plugin) };
   if (isReportedUnknown(outcome, artifact))
     return { content: tChat('tool.localAction.unknown') };
   const interruption = ToolInterruptionSchema.safeParse(

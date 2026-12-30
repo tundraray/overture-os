@@ -3,7 +3,6 @@ import type {
   PermissionUpdate,
 } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '@overture-os/common';
-import type { CliPermission } from '@overture-os/contracts';
 import { expect, it } from 'vitest';
 import type { CliReply } from '../adapter';
 import { answerRequests } from './requests';
@@ -82,7 +81,7 @@ it('tells of a call once and before its request', async () => {
 it.each<{
   opens: string;
   suggestions: PermissionUpdate[];
-  session: CliPermission['session'];
+  session: boolean;
   updates: object[];
 }>([
   {
@@ -92,13 +91,13 @@ it.each<{
       { ...folder, destination: 'projectSettings' },
       rule('rm *', { behavior: 'deny' }),
     ],
-    session: 'same',
+    session: true,
     updates: [rule('npm test *', { destination: 'session' }), folder],
   },
   {
     opens: 'every edit',
     suggestions: [rule('mkdir new *'), edits],
-    session: 'all_edits',
+    session: true,
     updates: [rule('mkdir new *', { destination: 'session' }), edits],
   },
   {
@@ -106,7 +105,7 @@ it.each<{
     suggestions: [
       { type: 'setMode', mode: 'bypassPermissions', destination: 'session' },
     ],
-    session: 'none',
+    session: false,
     updates: [],
   },
 ])(

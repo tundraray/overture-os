@@ -84,12 +84,11 @@ it('keeps the folder after the first turn and the place after a failed file', as
   expect(await readPlace('anna', PLACE)).toEqual({ ...place, used: true });
 });
 
-// Catches: a program of the project folder is started instead of the installed one, or a shell runs npm's `.cmd`.
+// Catches: a shell runs npm's `.cmd` instead of the program beside it.
 it.skipIf(process.platform !== 'win32').each([
-  { files: ['project/tool.exe'], status: 'missing' },
   { files: ['npm/tool.cmd'], status: 'failed' },
   {
-    files: ['project/tool.exe', 'npm/tool.cmd', 'npm/pkg/bin/tool.exe'],
+    files: ['npm/tool.cmd', 'npm/pkg/bin/tool.exe'],
     status: 'found',
   },
 ])(

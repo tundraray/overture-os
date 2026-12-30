@@ -38,7 +38,6 @@ const CLI: NonNullable<AgentPageView['cli']> = {
   placeId: 'p1',
   model: null,
   effort: null,
-  costUsd: null,
   offline: false,
   closed: null,
 };
@@ -191,7 +190,7 @@ const openCard = (card: ReactNode) => (
 );
 
 const permission = (
-  session: 'none' | 'same' | 'all_edits',
+  session: boolean,
   overrides: { otherDesktop?: true } = {},
 ) =>
   confirmation({
@@ -225,22 +224,17 @@ async function decisionsOf(
 }
 
 describe('the cards of a CLI', () => {
-  // Catches: a permission until the reply ends sent as a single one, or one that does not say it covers every edit.
-  it('allows until the reply ends and says it covers every edit', async () => {
+  // Catches: a permission until the reply ends sent as a single one.
+  it('allows until the reply ends', async () => {
     const sent = await decisionsOf(
       (onDecide) => (
         <CliPermissionCard
-          confirmation={permission('all_edits')}
+          confirmation={permission(true)}
           byChat={false}
           onDecide={onDecide}
         />
       ),
       async (user) => {
-        expect(
-          screen.getByText(
-            'Allowing until the reply ends covers all file edits and file commands such as rm and mkdir.',
-          ),
-        ).toBeVisible();
         await user.click(
           screen.getByRole('button', { name: 'Allow until the reply ends' }),
         );
@@ -254,7 +248,7 @@ describe('the cards of a CLI', () => {
     await decisionsOf(
       (onDecide) => (
         <CliPermissionCard
-          confirmation={permission('none')}
+          confirmation={permission(false)}
           byChat={false}
           onDecide={onDecide}
         />

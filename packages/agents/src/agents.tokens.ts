@@ -17,6 +17,8 @@ export const RECORD_LIBRARY = Symbol('RECORD_LIBRARY');
 export const LOCAL_ACTIONS = Symbol('LOCAL_ACTIONS');
 /** The turns of the CLIs on the users' computers (`CliTurns`). */
 export const CLI_TURNS = Symbol('CLI_TURNS');
+/** Who may write to a CLI (`CliAccess`). */
+export const CLI_ACCESS = Symbol('CLI_ACCESS');
 /** Gets every text part of an agent's answer (`OnTextDelta`; KD-3). Optional: none when not provided. */
 export const ON_TEXT_DELTA = Symbol('ON_TEXT_DELTA');
 

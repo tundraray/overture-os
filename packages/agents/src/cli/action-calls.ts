@@ -3,39 +3,25 @@ import {
   type CliRequest,
   type CliTurn,
   type ToolOutcome,
-  ToolOutcomeSchema,
 } from '@overture-os/contracts';
 import type { StoredToolResult } from '@overture-os/db';
-import { isFinished, type StepContext } from '@overture-os/runtime';
+import type { StepContext } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';
 import { attendanceOf, messageMarksOf } from '../agent/step/offered-tools';
-import { endingOf, grantFactsOf } from '../agent/step/tool-step';
+import { endingOf, isReadOnlyRun } from '../agent/step/tool-step';
 import { actionToolsOf, projectOpenTo } from '../agent/step/turn-tools';
-import {
-  actionAvailability,
-  checkAction,
-  type ComputerFacts,
-  NO_COMPUTER,
-  refusedRun,
-} from '../apps/action-check';
+import { checkAction, refusedRun } from '../apps/action-check';
 import { APP_FUNCTION_TIMEOUT_MS } from '../apps/app-function-rules';
-import { callAddress } from '../apps/call-address';
 import { STEP_RESERVE_MS } from '../apps/local-action-runs';
 import { endingText } from '../model/provider-messages';
-import {
-  type CallDecision,
-  type CallEnding,
-  failedEnding,
-} from '../session/call-records';
+import { type CallEnding, failedEnding } from '../session/call-records';
 import type { CallState } from '../session/call-state';
 import type {
   ActionCall,
   AnswerCall,
   HistoryContent,
-  ToolGrant,
 } from '../session/history-entries';
-import { ConfirmationResolutionSchema } from '../session/task-tree';
 import type { ResolvedCall } from '../tools/call-check';
 import { pluginActionPair } from '../tools/plugin-action';
 import type { ToolExecution } from '../tools/tool-execution';
@@ -47,7 +33,6 @@ import {
 } from '../tools/tool-registry';
 import type { RunningCli } from './attached-turn';
 import type { CliAgent } from './cli-agent';
-import { askedRequests, askOnComputer, type OpenCards } from './request-cards';
 import { tellEntries } from './tell-entries';
 
 type ActionRequest = Extract<CliRequest, { kind: 'action' }>;
@@ -79,7 +64,7 @@ const termMs = ({ action: { declared } }: ActionTool): number =>
 
 /**
  * The calls of the plugins' actions a CLI makes, while a step is attached to its turn. Each is led on its own, beside
- * the events of the turn: written, checked as any call of an action, asked about if it has to be, run and answered. What
+ * the events of the turn: written, checked as any call of an action, run and answered. What
  * became of a call is read from its records, so a later step goes on from there: one that was sent is never sent again,
  * and one that was not goes on only while the CLI still asks for it.
  */
@@ -122,28 +107,18 @@ export class ActionCalls {
     return this.leaves;
   }
 
-  /** The actions of the enabled plugins that run on the CLI's computer, in the folder of the conversation. */
+  /** The actions of the enabled plugins; none in a project closed to the user. */
   async offered(): Promise<NonNullable<CliTurn['start']>['actions']> {
-    const { agent, ctx } = this;
-    const tools = await this.tools();
-    if (tools.length === 0) return [];
-    const facts = {
-      projectOpen: await projectOpenTo(agent, ctx),
-      computer: await this.computerOf(tools),
-    };
-    return tools
-      .filter(
-        ({ action }) => actionAvailability(action.declared, facts).available,
-      )
-      .map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        argsSchema: argsJsonSchema(tool),
-      }));
+    if (!(await projectOpenTo(this.agent, this.ctx))) return [];
+    return (await this.tools()).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      argsSchema: argsJsonSchema(tool),
+    }));
   }
 
-  /** Leads every call the CLI waits for, but those whose card waits for the user, and closes those it gave up. */
-  settle(requests: readonly CliRequest[], cards: OpenCards): void {
+  /** Leads every call the CLI waits for and closes those it gave up. */
+  settle(requests: readonly CliRequest[]): void {
     this.requested = new Map(
       requests.flatMap((request) =>
         request.kind === 'action' ? [[request.callId, request] as const] : [],
@@ -151,11 +126,13 @@ export class ActionCalls {
     );
     if (this.leaves) return;
     for (const request of this.requested.values())
-      if (!cards.has(request.requestId) && !this.answered.has(request.callId))
+      if (!this.answered.has(request.callId))
         this.lead(request.callId, () => this.follow(request));
     for (const call of this.calls.values())
       if (call.result === null && !this.requested.has(call.callId))
-        this.lead(call.callId, () => this.withdraw(call));
+        this.lead(call.callId, async () => {
+          await this.close(call, failedEnding(call));
+        });
   }
 
   /** The attachment ended: what the CLI waits for now, and whether it got the last outcomes, is not known. */
@@ -205,7 +182,7 @@ export class ActionCalls {
     if (result !== undefined) await this.answer(request, result);
   }
 
-  /** Decides a call that was not sent and carries the decision out; `undefined` — it stays open. */
+  /** Checks a call that was not sent and runs it; `undefined` — it stays open. */
   private async decide(
     request: ActionRequest,
     known: CliActionCall | undefined,
@@ -216,21 +193,6 @@ export class ActionCalls {
     const tool = tools.find(({ name }) => name === request.action) ?? null;
     const call = known ?? (await this.open(request, tool));
     if (call === undefined) return undefined;
-    const question = known && (await this.questionOf(callId));
-    if (question !== undefined && !isFinished(question.status))
-      return undefined;
-    const answered =
-      question?.status === 'completed'
-        ? ConfirmationResolutionSchema.parse(question.result)
-        : undefined;
-    const decision = answered && { approved: answered.approve };
-    if (answered?.approve === false)
-      return this.close(
-        call,
-        { outcome: ToolOutcomeSchema.enum.rejected },
-        { decision },
-      );
-
     const { scheduleId } = await messageMarksOf(agent, ctx, []);
     const caller = {
       ...agent.caller,
@@ -239,22 +201,12 @@ export class ActionCalls {
     const verdict = checkAction({
       tool,
       projectOpen: await projectOpenTo(agent, ctx),
-      computer:
-        tool !== null && isLocalAction(tool)
-          ? await this.computerOf([tool])
-          : NO_COMPUTER,
       args: request.args,
-      source: { kind: 'cli' },
-      consent:
-        answered === undefined
-          ? await grantFactsOf(agent, caller, pluginActionPair(request.action))
-          : 'approved',
+      source: { kind: 'cli', readOnlyRun: isReadOnlyRun(caller) },
     });
     if (verdict.kind === 'refuse') {
       const now = new Date();
-      return this.close(call, endingOf(refusedRun(verdict), now, now), {
-        decision,
-      });
+      return this.close(call, endingOf(refusedRun(verdict), now, now));
     }
     const resolved = {
       callId,
@@ -262,10 +214,6 @@ export class ActionCalls {
       args: verdict.args,
       caller,
     };
-    if (verdict.kind === 'ask') {
-      await this.ask(request, resolved, tools);
-      return undefined;
-    }
     if (Date.now() + termMs(verdict.tool) > ctx.deadline - STEP_RESERVE_MS) {
       this.leaves = true;
       return undefined;
@@ -273,21 +221,16 @@ export class ActionCalls {
     // The CLI may have given the call up while it was being checked.
     if (!this.requested.has(callId)) return undefined;
     const startedAt = new Date();
-    const execution = await this.run(
-      resolved,
-      answered &&
-        (answered.allowInConversation === true
-          ? { grant: { kind: 'conversation' } }
-          : {}),
-      verdict.grant,
-    );
+    const execution = await this.run(resolved, verdict.tool.action.declared);
     if (execution === undefined) {
       this.leaves = true;
       return undefined;
     }
-    return this.close(call, endingOf(execution, startedAt, new Date()), {
-      stored: execution.kind === 'done' ? execution.stored : undefined,
-    });
+    return this.close(
+      call,
+      endingOf(execution, startedAt, new Date()),
+      execution.kind === 'done' ? execution.stored : undefined,
+    );
   }
 
   /** Writes the call the CLI asks for; `undefined` — the turn is over. */
@@ -312,7 +255,7 @@ export class ActionCalls {
     };
     return this.write(async () => {
       await this.agent.history.append(this.ctx.taskId, [
-        { kind: 'action_call', content: { source: 'cli', call } },
+        { kind: 'action_call', content: { call } },
       ]);
       const opened: CliActionCall = {
         ...call,
@@ -325,47 +268,18 @@ export class ActionCalls {
     });
   }
 
-  private async ask(
-    { requestId }: ActionRequest,
-    call: ResolvedCall,
-    tools: readonly ActionTool[],
-  ): Promise<void> {
-    const { agent, ctx, cli } = this;
-    const { callId } = call;
-    const card = await agent.runner.confirmationRequest(
-      call,
-      this.contextOf(call),
-      tools,
-    );
-    if (card.kind !== 'request')
-      throw new Error(`Call ${callId} of an action has no card`);
-    const { kind, payload } = card.request;
-    await this.write(async () => {
-      const questionId = await askOnComputer(agent, ctx, cli, {
-        requestId,
-        kind,
-        payload,
-      });
-      await agent.history.append(ctx.taskId, [
-        { kind: 'tool_confirmation', content: { callId, questionId } },
-      ]);
-    });
-  }
-
-  /** Runs the call once; `approved` — by the user's decision; `undefined` — it was not sent or its answer is lost. */
+  /**
+   * Runs the call; a changing one leaves its intent first, so it is never sent again. `undefined` — it was not sent or its
+   * answer is lost.
+   */
   private async run(
     call: ResolvedCall,
-    approved: { readonly grant?: ToolGrant } | undefined,
-    grant: ToolGrant | undefined,
+    { changes }: ActionTool['action']['declared'],
   ): Promise<ToolExecution | undefined> {
     const { runner } = this.agent;
     const context = this.contextOf(call);
-    if (approved === undefined && grant === undefined)
-      return ended(await runner.runOutside(call, context));
-    const send =
-      approved === undefined
-        ? await runner.sendUnasked(call, context, undefined, grant)
-        : await runner.sendConfirmed(call, context, approved);
+    if (!changes) return ended(await runner.runOutside(call, context));
+    const send = await runner.sendUnasked(call, context, undefined);
     return send.kind === 'sent' ? ended(send.execution) : undefined;
   }
 
@@ -387,43 +301,16 @@ export class ActionCalls {
     };
   }
 
-  /** Closes a call the CLI no longer waits for, its card withdrawn; it never runs. */
-  private async withdraw(call: CliActionCall): Promise<void> {
-    const { agent, ctx } = this;
-    const question = await this.questionOf(call.callId);
-    if (question !== undefined && !isFinished(question.status))
-      await this.write(() =>
-        agent.control.stop(question.taskId, agentOwner(ctx)),
-      );
-    await this.close(call, failedEnding(call));
-  }
-
-  private async questionOf(callId: string) {
-    const asked = await askedRequests(this.agent, this.ctx);
-    return asked.find((each) => each.callId === callId)?.question;
-  }
-
   /** Closes the call with its result; `undefined` — it is closed already, or the turn is over. */
   private async close(
     call: CliActionCall,
     ending: CallEnding,
-    {
-      decision,
-      stored,
-    }: {
-      readonly decision?: CallDecision;
-      readonly stored?: StoredToolResult;
-    } = {},
+    stored?: StoredToolResult,
   ): Promise<CallResult | undefined> {
     const { agent, ctx } = this;
     const { callId } = call;
     const result = await this.write(async () => {
-      const closed = await agent.callRecords.close(
-        agent.caller,
-        call,
-        ending,
-        decision,
-      );
+      const closed = await agent.callRecords.close(agent.caller, call, ending);
       if (closed !== undefined && stored !== undefined)
         await agent.callRecords.storeResult(ctx.taskId, callId, stored);
       return closed?.content;
@@ -483,25 +370,6 @@ export class ActionCalls {
       agent,
       await agent.library.listVisible(agentOwner(ctx)),
     );
-  }
-
-  /** What the CLI's computer says of the local ones among the actions in the folder of the conversation. */
-  private async computerOf(
-    tools: readonly ActionTool[],
-  ): Promise<ComputerFacts> {
-    const { agent, ctx, cli } = this;
-    const local = tools.filter(isLocalAction);
-    if (local.length === 0) return NO_COMPUTER;
-    return agent.localActions.computer({
-      ownerId: agentOwner(ctx),
-      address: callAddress({
-        kind: 'cli',
-        installationId: cli.installationId,
-      }),
-      projectId: undefined,
-      placeId: cli.placeId,
-      actions: local.map(({ action }) => action.declared.name),
-    });
   }
 
   /** Writes what the readers see at once; `undefined` — the turn is over or the step is no longer current. */

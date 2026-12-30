@@ -262,7 +262,7 @@ export function ToolProgressRow({
   /** A training trial lists the tools it recorded. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
-  /** What the user answered to the card of a plugin's action or of a CLI's permission. */
+  /** What the user answered to the card of a CLI's permission. */
   const decision = textField(artifact, 'decision');
   const savedRecord =
     ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;

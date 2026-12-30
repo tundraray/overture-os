@@ -25,12 +25,11 @@ const PlaceSchema = z.object({
   /** The names on the disk by the ids of the files. */
   files: z.record(z.string(), z.string()),
 });
-type Place = z.infer<typeof PlaceSchema>;
+export type Place = z.infer<typeof PlaceSchema>;
 
 const SessionSchema: z.ZodType<CliSession> = z.object({
   id: z.string(),
   signInsShown: z.array(z.string()),
-  costUsd: z.number().optional(),
 });
 
 const PLACE_FILE = 'Place file';
@@ -136,7 +135,8 @@ async function download(
 }
 
 /**
- * Remembers the folder and downloads the files of a conversation before its message leaves the window. A file that is
+ * Remembers the folder and downloads the files of a conversation before its message leaves the window or its turn
+ * starts. A file that is
  * not saved leaves the place as it was.
  */
 export async function preparePlace(

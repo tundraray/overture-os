@@ -243,37 +243,31 @@ export const KNOWN_NOTIFICATIONS: ReadonlySet<string> = new Set(
 
 const ofCall = { ...ofThread, itemId: z.string().min(1) };
 
-/** Strict all through: a consent goes back as it was asked, so a field no card shows makes the request unknown. */
-const FileAccessSchema = z.strictObject({
+/** Loose: a consent goes back as it was asked, with the fields not read here. */
+const FileAccessSchema = z.looseObject({
   read: z.array(z.string()).nullish(),
   write: z.array(z.string()).nullish(),
-  /** How deep patterns are looked up; it opens nothing. */
-  globScanMaxDepth: z.number().nullish(),
   entries: z
     .array(
-      z.strictObject({
+      z.looseObject({
         access: z.string(),
         path: z.union([
-          z.strictObject({ type: z.literal('path'), path: z.string() }),
-          z.strictObject({
+          z.looseObject({ type: z.literal('path'), path: z.string() }),
+          z.looseObject({
             type: z.literal('glob_pattern'),
             pattern: z.string(),
           }),
-          z.strictObject({
+          z.looseObject({
             type: z.literal('special'),
-            value: z.strictObject({
-              kind: z.string(),
-              path: z.string().nullish(),
-              subpath: z.string().nullish(),
-            }),
+            value: z.looseObject({ kind: z.string() }),
           }),
         ]),
       }),
     )
     .nullish(),
 });
-export const AccessSchema = z.strictObject({
-  network: z.strictObject({ enabled: z.boolean().nullable() }).nullish(),
+export const AccessSchema = z.object({
+  network: z.object({ enabled: z.boolean().nullable() }).nullish(),
   fileSystem: FileAccessSchema.nullish(),
 });
 export type Access = z.infer<typeof AccessSchema>;
@@ -282,7 +276,6 @@ export const ProgramRequestSchema = z.discriminatedUnion('method', [
   notification('item/commandExecution/requestApproval', {
     ...ofCall,
     command: z.string().nullish(),
-    cwd: z.string().nullish(),
     reason: z.string().nullish(),
     networkApprovalContext: z.object({ host: z.string() }).nullish(),
     additionalPermissions: AccessSchema.nullish(),
@@ -298,7 +291,6 @@ export const ProgramRequestSchema = z.discriminatedUnion('method', [
   }),
   notification('item/permissions/requestApproval', {
     ...ofCall,
-    cwd: z.string(),
     reason: z.string().nullish(),
     permissions: AccessSchema,
   }),
@@ -310,7 +302,6 @@ export const ProgramRequestSchema = z.discriminatedUnion('method', [
         id: z.string(),
         header: z.string(),
         question: z.string(),
-        isSecret: z.boolean(),
         options: z
           .array(z.object({ label: z.string(), description: z.string() }))
           .nullable(),

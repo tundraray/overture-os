@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { McpClientLike, ParseResult } from '@openuidev/react-lang';
 import type { CallLog } from './call-log';
-import type { PluginScreen } from './plugin-calls';
+import type { OpenPlugin } from './plugin-calls';
 
 /**
  * A button's message to the conversation: the action's text and the program's context as JSON (`null` — none), and
@@ -30,7 +30,7 @@ export type AppScreen = {
   client: McpClientLike | null;
   log: CallLog;
   /** The shipped plugin the app belongs to: its actions the buttons run; `null` — a personal app. */
-  plugin: PluginScreen | null;
+  plugin: OpenPlugin | null;
   /** The program as the renderer last parsed it; `null` before the first parse. */
   program: ParseResult | null;
   /**

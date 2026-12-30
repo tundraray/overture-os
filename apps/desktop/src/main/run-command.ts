@@ -8,7 +8,8 @@ import type { Employee } from './cli/turn';
 import type { Turns } from './cli/turns';
 import type { CommandRun } from './command-channel';
 import { readProject } from './employee-projects';
-import { actionsAvailability, runFolderAction } from './project-folder/actions';
+import { runFolderAction } from './project-folder/actions';
+import { folderState } from './project-folder/folder-path';
 
 /** The signed-in employee: whose folders, whose session, whose turns of the CLIs. */
 type CommandEmployee = Employee & { turns: Turns };
@@ -30,13 +31,13 @@ async function runAction(
   { userId, send }: Employee,
 ): Promise<DesktopCommandResult> {
   const { action, args } = body;
+  if (!isProjectFolderAction(action))
+    return { outcome: 'refused', reason: 'desktop_outdated' };
   const folder = await folderOf(body, userId);
-  // The folder and the programs may have changed since the agent was offered the action.
-  const { [action]: now } = await actionsAvailability([action], { folder });
-  if (now && !now.available)
-    return { outcome: 'refused', reason: now.reason, detail: now.detail };
-  if (folder === null || !isProjectFolderAction(action))
-    throw new Error('An action without its folder counts as available');
+  if (folder === null)
+    return { outcome: 'refused', reason: 'folder_not_chosen' };
+  const state = await folderState(folder);
+  if (state !== 'ready') return { outcome: 'refused', reason: state };
   return runFolderAction({ action, args }, { ...run, folder }, send);
 }
 
@@ -47,19 +48,6 @@ export async function runCommand(
   { turns, ...employee }: CommandEmployee,
 ): Promise<DesktopCommandResult> {
   switch (command.kind) {
-    case 'availability': {
-      const { body } = command;
-      const aboutFolder = body.projectId !== null || body.placeId !== undefined;
-      return {
-        outcome: 'success',
-        value: await actionsAvailability(
-          body.actions,
-          aboutFolder
-            ? { folder: await folderOf(body, employee.userId) }
-            : null,
-        ),
-      };
-    }
     case 'action':
       return runAction(command.body, run, employee);
     case 'cli_turn':

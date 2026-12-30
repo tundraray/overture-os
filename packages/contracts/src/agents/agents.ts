@@ -63,7 +63,7 @@ export const HistoryEntryKindSchema = z.enum([
   'child_report',
   'model_answer',
   'procedure_operation',
-  /** A call the model did not make: the user pressed a button of a plugin's tab. */
+  /** A call of a plugin's action by the CLI of the conversation. */
   'action_call',
   'tool_confirmation',
   'tool_decision',
@@ -91,9 +91,6 @@ export const HistoryEventSchema = z.enum([
   'forked',
 ]);
 export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
-
-/** The reason of the `continued` event a step writes when it takes the user's `retry`: the turn waits for an answer. */
-export const RETRY_CONTINUED_REASON = 'retry';
 
 /**
  * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
@@ -211,28 +208,19 @@ export const ToolRefusalReasonSchema = z.enum([
   'plan_not_approved',
   /** The plugin of the action is off for the user, or deleted. */
   'plugin_off',
-  /** The action runs on the user's computer, which only the desktop app reaches. */
+  /** An agent of the user's computer starts only on a message from the desktop app. */
   'desktop_required',
-  /** The conversation, or the call on its card, belongs to another computer of the user. */
+  /** The agent works on another computer of the user. */
   'other_desktop',
-  /** The desktop app of the call's computer is not connected or does not answer. */
+  /** The desktop app of that computer is not connected or does not answer. */
   'desktop_offline',
-  /** The desktop app is too old to know the action. */
-  'desktop_outdated',
-  /** The conversation has no project, or its folder is not chosen on this computer. */
+  /** The conversation has no project, or its folder is not chosen on that computer. */
   'folder_not_chosen',
-  /** The chosen folder does not open. */
-  'folder_unavailable',
-  /** The action needs a program this computer lacks. */
-  'program_missing',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
 
-/** What the text of a refusal names: the refused model of a refusal by model, the program of `program_missing`. */
-export const RefusalDetailSchema = z.union([
-  z.object({ model: z.string().min(1) }),
-  z.object({ program: z.string().min(1) }),
-]);
+/** What the text of a refusal names: the refused model of a refusal by model. */
+export const RefusalDetailSchema = z.object({ model: z.string().min(1) });
 export type RefusalDetail = z.infer<typeof RefusalDetailSchema>;
 
 /** The server of a plugin action's pair; a colon never stands in an MCP server's name. */
@@ -240,18 +228,10 @@ export function pluginServer(pluginKey: string): string {
   return `plugin:${pluginKey}`;
 }
 
-/** The plugin's key of an action's pair; `null` — the pair is of an MCP tool. */
-export function pluginKeyOf(server: string): string | null {
-  const prefix = pluginServer('');
-  return server.startsWith(prefix) ? server.slice(prefix.length) : null;
-}
-
 /** An MCP tool or a plugin's action by its server and name: the pair rights and audit know a tool by. */
 export const ToolPairSchema = z.object({
   server: z.string().min(1),
   tool: z.string().min(1),
-  /** Only in the permission of an action with `grantBy`: the one value of that argument the permission is for. */
-  command: z.string().min(1).optional(),
 });
 export type ToolPair = z.infer<typeof ToolPairSchema>;
 
@@ -275,6 +255,19 @@ export const CliInterruptionSchema = z.enum([
 ]);
 export type CliInterruption = z.infer<typeof CliInterruptionSchema>;
 
+/** Why the desktop app does not start what the server asks of it. */
+export const DesktopRefusalReasonSchema = z.enum([
+  /** The app is too old to know the command. */
+  'desktop_outdated',
+  /** There is no project, or its folder is not chosen on this computer. */
+  'folder_not_chosen',
+  /** The chosen folder does not open. */
+  'folder_unavailable',
+  /** This computer lacks a needed program. */
+  'program_missing',
+]);
+export type DesktopRefusalReason = z.infer<typeof DesktopRefusalReasonSchema>;
+
 /** Why a turn of a CLI failed or did not start. */
 export const CliFailureReasonSchema = z.enum([
   /** The user is not signed in to the CLI. */
@@ -293,13 +286,9 @@ export const CliFailureReasonSchema = z.enum([
   'cli_session_missing',
   /** Any other failure of the CLI. */
   'cli_failed',
-  ...ToolRefusalReasonSchema.extract([
-    'program_missing',
-    'folder_unavailable',
-    'folder_not_chosen',
-    'desktop_offline',
-    'desktop_outdated',
-  ]).options,
+  ...DesktopRefusalReasonSchema.options,
+  /** The desktop app is not connected or does not answer. */
+  'desktop_offline',
 ]);
 export type CliFailureReason = z.infer<typeof CliFailureReasonSchema>;
 
@@ -493,6 +482,4 @@ export const AgentMessageKindSchema = z.enum([
    * `notice` (turn-context KD-6).
    */
   'child_waiting',
-  /** A press of a plugin's button that changes data: the step opens it as a call and runs it. */
-  'action_call',
 ]);

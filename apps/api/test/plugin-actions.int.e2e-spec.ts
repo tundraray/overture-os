@@ -3,17 +3,12 @@
 //
 // Proven elsewhere and not repeated here:
 // - `packages/db/test/shipped-plugin-visibility.int.e2e-spec.ts`: who sees the parts of a shipped plugin;
-// - unit `action-check.spec.ts`: when an action runs, asks the user or is refused;
-// - unit `turn-rules.spec.ts`, `deliver.spec.ts`: when a press calls no model and what a stopped press leaves in the history.
+// - unit `action-check.spec.ts`: when an action runs or is refused.
 
 import { randomUUID } from 'node:crypto';
 import { createLatch } from '@overture-os/agents/testing';
 import {
-  type ActionCallView,
-  ActionCallViewSchema,
   AppFunctionResultSchema,
-  ASK_USER_TOOL,
-  type ConversationView,
   PluginKeySchema,
 } from '@overture-os/contracts';
 import { DATABASE_CONNECTION, type DatabaseConnection } from '@overture-os/db';
@@ -21,7 +16,6 @@ import {
   insertTestPlugin,
   removeTestPlugin,
   type TestPlugin,
-  waitFor,
 } from '@overture-os/db/testing';
 import {
   afterAll,
@@ -55,7 +49,6 @@ import { seedSuperAdmin, type Session } from './support/session';
 const TEST_TIMEOUT_MS = 120_000;
 /** The words of the user the scripted chat answers by. */
 const FIRST_MESSAGE = 'The first message of the conversation';
-const NEXT_MESSAGE = 'Go on, please';
 const FIRST_ANSWER = 'Hello.';
 const NEXT_ANSWER = 'Going on.';
 
@@ -74,7 +67,6 @@ describe('the actions of a shipped plugin', () => {
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
     replies.on(FIRST_MESSAGE, { text: FIRST_ANSWER });
-    replies.on(NEXT_MESSAGE, { text: NEXT_ANSWER });
     database = harness.app.get<DatabaseConnection>(DATABASE_CONNECTION).db;
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     users.push(admin.id);
@@ -122,91 +114,18 @@ describe('the actions of a shipped plugin', () => {
     return id;
   }
 
-  const pressBody = (
-    callId: string,
+  /** Presses the button of the action; the answer comes when it has ended. */
+  const press = (
+    api: ChatApi,
+    threadId: string,
     action: string,
     args: Record<string, unknown>,
-  ) => ({
-    callId,
-    plugin: PluginKeySchema.enum.project_folder,
-    action,
-    args,
-  });
-
-  /** Presses «Add note»: 202, the press waits in the queue or for the user. */
-  function pressAddNote(
-    api: ChatApi,
-    threadId: string,
-    callId: string,
-    text: string,
-  ): Promise<ActionCallView> {
-    return expectBody(
-      api.raw(
-        'post',
-        `/threads/${threadId}/actions`,
-        pressBody(callId, 'add_note', { text }),
-      ),
-      202,
-      ActionCallViewSchema,
-    );
-  }
-
-  function pressed(
-    api: ChatApi,
-    threadId: string,
-    callId: string,
-  ): Promise<ActionCallView> {
-    return expectBody(
-      api.raw('get', `/threads/${threadId}/actions/${callId}`),
-      200,
-      ActionCallViewSchema,
-    );
-  }
-
-  /** Waits for the end of the press; returns the press as the tab reads it. */
-  function untilClosed(
-    api: ChatApi,
-    threadId: string,
-    callId: string,
-  ): Promise<ActionCallView> {
-    return waitFor(
-      () => pressed(api, threadId, callId),
-      ({ result }) => result !== null,
-      `the end of the press ${callId}`,
-    );
-  }
-
-  /** Allows the pressed action in the conversation on its card, so no later press of it asks. */
-  async function allowInConversation(
-    api: ChatApi,
-    threadId: string,
-    callId: string,
-  ): Promise<void> {
-    const { decisions } = await waitFor(
-      () => api.history(threadId),
-      (view) => view.decisions.some((card) => card.callId === callId),
-      `the card of the press ${callId}`,
-    );
-    const card = decisions.find((decision) => decision.callId === callId);
-    if (card === undefined) throw new Error(`No card of the press ${callId}`);
-    expect(
-      await api.decide(card.decisionId, {
-        approve: true,
-        allowInConversation: true,
-      }),
-    ).toEqual({ outcome: 'resolved' });
-  }
-
-  /** What the feed holds of the press, in order. */
-  function rowsOf({ entries }: ConversationView, callId: string): string[] {
-    return entries.flatMap((entry) => {
-      if (entry.kind === 'action_call' && entry.content.call.callId === callId)
-        return ['action_call'];
-      if (entry.kind === 'tool_result' && entry.content.callId === callId)
-        return [`tool_result ${entry.content.outcome}`];
-      return [];
+  ) =>
+    api.raw('post', `/threads/${threadId}/actions`, {
+      plugin: PluginKeySchema.enum.project_folder,
+      action,
+      args,
     });
-  }
 
   /** The texts of the notes in the plugin's store, oldest first. */
   async function storedNotes(): Promise<string[]> {
@@ -217,87 +136,40 @@ describe('the actions of a shipped plugin', () => {
     return rows.map(({ text }) => text);
   }
 
-  // Catches: a request the client repeats after a lost answer that runs the action a second time or leaves a second row in the feed, for a
-  //   changing press repeated in the queue, under its card and after its end, and for a finished reading one; a conversation of another
-  //   user that takes a press, shows one, or answers otherwise than a missing one.
+  // Catches: a press that waits behind the running turn or for a card, leaves a row in the chat or no audit record; a conversation of
+  //   another user that takes a press or answers otherwise than a missing one.
   it(
-    'a repeated press runs its action once and leaves one row, and the conversation of another user answers 404',
+    'a press runs at once beside a running turn and leaves the chat as it was',
     async () => {
       const owner = await newUser();
       const stranger = await newUser();
       const threadId = await newConversation(owner);
+      const busyMessage = `Keep the turn busy ${randomUUID()}`;
+      const held = createLatch();
+      replies.on(busyMessage, { text: NEXT_ANSWER, latch: held });
+      try {
+        await owner.send(threadId, busyMessage);
+        await held.reached();
+        const before = await owner.history(threadId);
 
-      // A changing press
-      const addId = randomUUID();
-      await Promise.all([
-        pressAddNote(owner, threadId, addId, 'Milk'),
-        pressAddNote(owner, threadId, addId, 'Milk'),
-      ]);
-      await waitFor(
-        () => owner.history(threadId),
-        (view) => view.decisions.some((card) => card.callId === addId),
-        'the card of the press',
-      );
-      await pressAddNote(owner, threadId, addId, 'Milk');
-      await allowInConversation(owner, threadId, addId);
-      const added = await untilClosed(owner, threadId, addId);
-      expect(added.result?.content.outcome).toBe('success');
-      expect(
         await expectBody(
-          owner.raw(
-            'post',
-            `/threads/${threadId}/actions`,
-            pressBody(addId, 'add_note', { text: 'Milk' }),
-          ),
+          press(owner, threadId, 'add_note', { text: 'Milk' }),
           200,
-          ActionCallViewSchema,
-        ),
-      ).toEqual(added);
-
-      // A reading press
-      const listId = randomUUID();
-      const pressList = () =>
-        expectBody(
-          owner.raw(
-            'post',
-            `/threads/${threadId}/actions`,
-            pressBody(listId, 'list_notes', {}),
-          ),
-          200,
-          ActionCallViewSchema,
+          AppFunctionResultSchema,
         );
-      const listed = await pressList();
-      expect(listed.result?.content.outcome).toBe('success');
-      expect(await pressList()).toEqual(listed);
+        expect(await storedNotes()).toEqual(['Milk']);
+        const after = await owner.history(threadId);
+        expect(after.entries).toEqual(before.entries);
+        expect([after.pending, after.decisions]).toEqual([[], []]);
+      } finally {
+        held.open();
+      }
+      await untilAnswered(owner, threadId, NEXT_ANSWER);
 
-      // Another user who turned the plugin on: the owner's conversation and a missing one
-      const requests: [Method, string, object?][] = [
-        ['post', '', pressBody(randomUUID(), 'list_notes', {})],
-        ['post', '', pressBody(randomUUID(), 'add_note', { text: 'Foreign' })],
-        ['get', `/${addId}`],
-      ];
       for (const id of [threadId, randomUUID()])
-        for (const [method, path, body] of requests)
-          expect(
-            answerOf(
-              await stranger.raw(method, `/threads/${id}/actions${path}`, body),
-            ),
-          ).toBe('404 THREAD_NOT_FOUND');
-
-      // An answered message proves that nothing is left in the queue
-      await owner.send(threadId, NEXT_MESSAGE);
-      const view = await untilAnswered(owner, threadId, NEXT_ANSWER);
-      expect(rowsOf(view, addId)).toEqual([
-        'action_call',
-        'tool_result success',
-      ]);
-      expect(rowsOf(view, listId)).toEqual([
-        'action_call',
-        'tool_result success',
-      ]);
-      expect(
-        view.entries.filter(({ kind }) => kind === 'action_call'),
-      ).toHaveLength(2);
+        expect(
+          answerOf(await press(stranger, id, 'add_note', { text: 'Foreign' })),
+        ).toBe('404 THREAD_NOT_FOUND');
       expect(await storedNotes()).toEqual(['Milk']);
       const runs = await auditOf(harness.pool, {
         kind: 'plugin_action_call',
@@ -306,83 +178,7 @@ describe('the actions of a shipped plugin', () => {
       });
       expect(runs.map(({ objectId }) => objectId)).toEqual([
         'plugin:project_folder/add_note',
-        'plugin:project_folder/list_notes',
       ]);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Catches: a press that waited in the queue when the user stopped the conversation and runs after his next message. The action is allowed
-  //   in the conversation beforehand, so nothing but the stop keeps it from running. The two rows leave the queue by different ways: the
-  //   interrupted turn takes the press, the stop of a conversation that waits on a card drains it.
-  it.each([
-    { waits: 'while the model answers', byCard: false },
-    { waits: 'while a card is open', byCard: true },
-  ])(
-    'a press stopped in the queue $waits does not run after the next message',
-    async ({ byCard }) => {
-      const api = await newUser();
-      const threadId = await newConversation(api);
-      const allowedId = randomUUID();
-      await pressAddNote(api, threadId, allowedId, 'Before the stop');
-      await allowInConversation(api, threadId, allowedId);
-      await untilClosed(api, threadId, allowedId);
-
-      const busyMessage = `Keep the turn busy ${randomUUID()}`;
-      const held = createLatch();
-      const question = {
-        tool: ASK_USER_TOOL,
-        args: {
-          steps: [
-            {
-              kind: 'choice',
-              id: 'period',
-              header: 'Period',
-              question: 'Which period?',
-              options: [
-                { label: 'Week', description: 'The last week' },
-                { label: 'Month', description: 'The last month' },
-              ],
-            },
-          ],
-        },
-      };
-      replies.on(
-        busyMessage,
-        byCard
-          ? { calls: [question] }
-          : { text: 'Never finished', latch: held },
-      );
-      try {
-        await api.send(threadId, busyMessage);
-        await (byCard
-          ? waitFor(
-              () => api.history(threadId),
-              (view) => view.decisions.some(({ status }) => status === 'open'),
-              'the open card of the question',
-            )
-          : held.reached());
-        const stoppedId = randomUUID();
-        expect(await pressAddNote(api, threadId, stoppedId, 'Stopped')).toEqual(
-          { call: null, result: null },
-        );
-
-        expect(await api.interrupt(threadId)).toEqual({
-          outcome: 'interrupted',
-        });
-        const stopped = await untilClosed(api, threadId, stoppedId);
-        expect(stopped.result?.content.outcome).toBe('interrupted');
-
-        await api.send(threadId, NEXT_MESSAGE);
-        const view = await untilAnswered(api, threadId, NEXT_ANSWER);
-        expect(rowsOf(view, stoppedId)).toEqual([
-          'action_call',
-          'tool_result interrupted',
-        ]);
-        expect(await storedNotes()).toEqual(['Before the stop']);
-      } finally {
-        held.open();
-      }
     },
     TEST_TIMEOUT_MS,
   );
@@ -506,15 +302,11 @@ describe('the actions of a shipped plugin', () => {
       const rejected = ['not_allowed', 'not_allowed', 'not_allowed'];
 
       const byButton = await expectBody(
-        api.raw(
-          'post',
-          `/threads/${threadId}/actions`,
-          pressBody(randomUUID(), 'list_notes', {}),
-        ),
+        press(api, threadId, 'list_notes', {}),
         200,
-        ActionCallViewSchema,
+        AppFunctionResultSchema,
       );
-      expect(byButton).toMatchObject({ value: rejected });
+      expect(byButton).toEqual({ value: rejected });
       for (const body of [{ args: {}, threadId }, { args: {} }])
         expect(
           await expectBody(

@@ -27,6 +27,7 @@
       "serverAccount": "Connect your account on the server first.",
       "invalidCall": "The program calls it with invalid arguments.",
       "recordGone": "The record no longer exists.",
+      "pluginOff": "The plugin is off.",
       "network": "No connection to the server.",
       "other": "The server returned an error."
     }
@@ -43,8 +44,6 @@
     "notDone": "Not done: {reason}",
     "saved": "Saved",
     "deleted": "Deleted",
-    "queued": "Waiting in queue",
-    "stopped": "Stopped",
     "done": "Done",
     "startChat": "Start a chat first",
     "toChatDescription": "Sends a message to the conversation",
@@ -63,15 +62,12 @@
     "add": "Add to chat",
     "addLabel": "Add to chat: {file}",
     "added": "In chat",
-    "more": "{count, plural, one {# more file} other {# more files}}",
     "addOther": "Add another file…",
     "outside": "This file is not from the project folder. Add it with “+” → “Attach files”",
     "noChanges": "No uncommitted changes",
     "noGit": "The folder is not under git, so there is no list of changes",
-    "choose": "Choose the project folder",
-    "noProject": "This chat has no project, so there is no folder",
     "failed": "Couldn't read the changes",
-    "inDesktop": "The folder's files are visible in Desktop"
+    "unavailable": "The project folder is unavailable"
   },
   "card": {
     "unnamed": "App",

@@ -319,7 +319,6 @@
     "decision": {
       "once": "Decision: allowed once",
       "reply": "Decision: allowed until the reply ends",
-      "conversation": "Decision: allowed in this conversation",
       "rejected": "Decision: rejected"
     },
     "interruption": {
@@ -369,7 +368,6 @@
       "form": "Form from {server}",
       "formDeclined": "Overture doesn't show forms from {cli}'s MCP servers, so the form was declined.",
       "requestDeclined": "{cli} sent a request Overture doesn't know. The request was declined.",
-      "secret": "Overture doesn't accept secret answers: they would be kept in the chat history.",
       "signInNeeded": "sign-in needed",
       "signIn": "The {server} server needs sign-in. Run in the terminal:",
       "replaced": "The provider replaced {selected} with {actual}.",
@@ -621,11 +619,6 @@
     "closed": "You can write to {cli} on the computer where the work started.",
     "pluginOff": "The plugin “{plugin}” is off. Turn it on to continue this chat.",
     "openInLibrary": "Open in Library",
-    "cost": {
-      "unknown": "Cost unknown",
-      "reported": "{amount} as reported by {cli}",
-      "payer": "Your provider account pays for {cli}. It is not part of Overture spending."
-    },
     "program": {
       "title": "Program on this computer",
       "ready": "Ready",
@@ -635,7 +628,7 @@
       "inDesktop": "See the status in Desktop",
       "signIn": "Run in the terminal:",
       "older": "Version {version} is installed, the plugin needs {supported} or later. Update {cli} the way you installed it.",
-      "newer": "The plugin doesn't support version {version} yet. Install {supported}.",
+      "newer": "The plugin doesn't support version {version} yet. Install an earlier version.",
       "failed": "{cli} didn't respond. Run it in the terminal and check again."
     },
     "stopping": "Stopping…",

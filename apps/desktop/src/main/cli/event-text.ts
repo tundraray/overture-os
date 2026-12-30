@@ -1,8 +1,8 @@
 import { isAbsolute, relative } from 'node:path';
 import { contains, toSlashes } from '../project-folder/folder-path';
 
-/** One event of the history carries at most this much. */
-export const TEXT_LIMIT_BYTES = 512 * 1024;
+/** The server takes a body of 8 MB; a larger one would end the turn. */
+const TEXT_LIMIT_BYTES = 512 * 1024;
 
 /** The last 512 KB of a text for an event, without zero characters, which no database takes; `cut` — the beginning is left out. */
 export function textPart(whole: string): { text: string; cut: boolean } {

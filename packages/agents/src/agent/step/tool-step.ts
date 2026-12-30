@@ -23,10 +23,8 @@ import { OwnerDisabledError } from '../../access-gate';
 import {
   type ActionRefusal,
   checkAction,
-  type ComputerFacts,
   type NamedAction,
   namedAction,
-  NO_COMPUTER,
 } from '../../apps/action-check';
 import { saveCallImages, type SavedImages } from '../../files/call-images';
 import {
@@ -59,7 +57,6 @@ import type {
 import {
   callTarget,
   callTargetOf,
-  isLocalAction,
   isMcp,
   loggedArgsOf,
 } from '../../tools/tool-registry';
@@ -208,15 +205,23 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
   return server === null ? null : { server, tool };
 }
 
+/** The turn was started by a schedule that may only read. */
+export const isReadOnlyRun = ({
+  attendance,
+}: Pick<ToolCaller, 'attendance'>): boolean =>
+  attendance.kind === 'schedule' &&
+  attendance.access === ScheduleAccessSchema.enum.read;
+
 /**
- * Reads the facts of the call rule now: in a schedule's run its mark and its access level, which
- * the step read with the caller's attendance; and the pairs allowed to the conversation.
+ * Reads the facts of the call rule now and asks it: in a schedule's run its mark and its access level, which the step
+ * read with the caller's attendance; in the user's own turn the pairs allowed to the conversation.
  */
-export async function grantFactsOf(
+async function ruleOn(
   agent: Pick<BaseAgent, 'conversationRows'>,
-  { attendance, rootId }: ToolCaller,
-  pair: ToolPair | null,
-): Promise<GrantFacts> {
+  resolved: ResolvedCall,
+  cardKind: string,
+): Promise<RuledCall> {
+  const { attendance, rootId } = resolved.caller;
   const scheduleId =
     attendance.kind === 'schedule' ? attendance.scheduleId : null;
   // Without a mark the level is not read by the rule: `read` stands in for it.
@@ -224,17 +229,15 @@ export async function grantFactsOf(
     attendance.kind === 'schedule'
       ? attendance.access
       : ScheduleAccessSchema.enum.read;
-  const conversationPairs = await agent.conversationRows.grantedTools(rootId);
-  return { pair, scheduleId, scheduleAccess, conversationPairs };
-}
-
-/** Asks the call rule by the facts read now. */
-async function ruleOn(
-  agent: Pick<BaseAgent, 'conversationRows'>,
-  resolved: ResolvedCall,
-  cardKind: string,
-): Promise<RuledCall> {
-  const granted = await grantFactsOf(agent, resolved.caller, pairOf(resolved));
+  const granted: GrantFacts = {
+    pair: pairOf(resolved),
+    scheduleId,
+    scheduleAccess,
+    conversationPairs:
+      scheduleId === null
+        ? await agent.conversationRows.grantedTools(rootId)
+        : [],
+  };
   return { ruling: callRule({ ...granted, cardKind }), granted };
 }
 
@@ -398,8 +401,7 @@ function commitOf(
  * - A call in `sending` — its `tool_sent` intent is written and it has no result — is never sent again:
  *   `unknown`, a code run `interrupted` by a restart, also when the owner is disabled. A step finds it so only
  *   when a step was lost after the intent; an interrupt or a stop closes it elsewhere.
- * - A call of a plugin's action, the model's or a press of a button, is decided whole by `checkAction`,
- *   then goes the same ways as any other: refused, asked about, sent by a decision or a permission, or run.
+ * - A call of a plugin's action is decided whole by `checkAction`: refused or run, never asked about.
  * - Every other open call, in order: a name outside the turn's tools is `tool_not_in_definition` — not available —
  *   and arguments that do not fit the tool's schema `invalid_arguments`; a refused call never reaches its tool;
  *   a call the check allows goes through the repeat rule (agent-harness KD-5) — a third same call is
@@ -461,8 +463,7 @@ export async function runToolStep(
     candidates,
     skills,
     projectOpen,
-    computer,
-  } = await stepToolsOf(agent, ctx, turn, state, []);
+  } = await stepToolsOf(agent, ctx, turn, state);
   // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
   // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
@@ -486,7 +487,7 @@ export async function runToolStep(
   /** The servers a direct call of this step ended `auth_required` on. */
   const authRequiredServers = new Set<string>();
   // The step as the runner's outside calls see it: an MCP server's request card carries the session's description.
-  const stepContext: Omit<ConfirmContext, 'toEnd' | 'pressed'> = {
+  const stepContext: Omit<ConfirmContext, 'toEnd'> = {
     taskId: ctx.taskId,
     signal: ctx.signal,
     logger: ctx.logger,
@@ -757,7 +758,7 @@ export async function runToolStep(
   /** Closes the call `refused`, with the user's decision if he gave one; the model reads why from the result's text. */
   const refuse = (
     call: CallState,
-    { reason, text, refusalDetail }: Omit<ActionRefusal, 'kind'>,
+    { reason, text }: Omit<ActionRefusal, 'kind'>,
   ): void => {
     ctx.logger.info('tool call refused', {
       callId: call.callId,
@@ -783,7 +784,6 @@ export async function runToolStep(
         {
           outcome: refused,
           refusalReason: reason,
-          refusalDetail,
           resultText: loadFirst ? `${text}\n${LOAD_FIRST_TEXT}` : text,
         },
         decisionOn(call),
@@ -831,15 +831,7 @@ export async function runToolStep(
       outcome: 'wait',
       commit: commitOf(agent, ctx, closings, closedChildren, {
         call,
-        question: {
-          kind,
-          payload: {
-            ...payload,
-            ...(call.installationId === undefined
-              ? {}
-              : { installationId: call.installationId }),
-          },
-        },
+        question: { kind, payload },
       }),
     };
   };
@@ -965,103 +957,46 @@ export async function runToolStep(
   };
 
   /**
-   * The computer a call was made for, as it is now: a message sent since from another one changes only the later calls.
-   */
-  const computerFor = async (
-    { installationId }: CallState,
-    tool: NamedAction['tool'],
-  ): Promise<ComputerFacts> => {
-    if (installationId === undefined || tool === null || !isLocalAction(tool))
-      return NO_COMPUTER;
-    const { address, projectId } = computer;
-    if (
-      address.kind === 'computer' &&
-      address.installationId === installationId
-    )
-      return computer;
-    return agent.localActions.computer({
-      ownerId: caller.ownerId,
-      address: { kind: 'computer', installationId },
-      projectId,
-      actions: [tool.action.declared.name],
-    });
-  };
-
-  /**
-   * A call of a plugin's action: `checkAction` decides it whole. Answers the step's end when the call is asked about or
-   * was sent by a decision.
+   * A call of a plugin's action: `checkAction` decides it whole. A changing one leaves its intent before it goes out, so
+   * it is never sent again, and ends the step.
    */
   const runAction = async (
     call: CallState,
-    { pair, tool }: NamedAction,
+    { tool }: NamedAction,
     callContext: ConfirmContext,
   ): Promise<StepResult | undefined> => {
-    const callDecision = decisionOn(call);
-    if (callDecision?.approve === false) {
-      rejectByUser(call, callDecision);
-      return undefined;
-    }
-    if (callDecision === undefined) assertNotAsked(call, ctx.taskId);
-    const repeat =
-      call.origin.kind === 'button' ? null : repeatOf({ call, past });
-    const granted = await grantFactsOf(agent, caller, pair);
+    const repeat = repeatOf({ call, past });
     const verdict = checkAction({
       tool,
       projectOpen,
-      computer: await computerFor(call, tool),
       args: call.args,
-      source:
-        repeat === null
-          ? { kind: 'button' }
-          : { kind: 'model', repeat, planMode },
-      consent: callDecision === undefined ? granted : 'approved',
+      source: {
+        kind: 'model',
+        readOnlyRun: isReadOnlyRun(caller),
+        repeat,
+        planMode,
+      },
     });
     if (verdict.kind === 'refuse') {
       refuse(call, verdict);
       return undefined;
     }
-    if (repeat !== null && repeat.kind !== 'refuse') countRepeat(call, repeat);
+    if (repeat.kind !== 'refuse') countRepeat(call, repeat);
     const resolved: ResolvedCall = {
       callId: call.callId,
       tool: verdict.tool,
       args: verdict.args,
       caller,
     };
-    if (verdict.kind === 'ask') {
-      const card = await runner.confirmationRequest(
-        resolved,
-        callContext,
-        sessionTools,
-      );
-      if (card.kind === 'no_card')
-        throw new Error(`The card of the action ${call.tool} is missing`);
-      if (card.kind === 'request') return askUser(call, card.request);
-      refuse(call, card);
-      return undefined;
-    }
+    if (!verdict.tool.action.declared.changes)
+      return runUnasked(call, resolved, callContext);
     const startedAt = new Date();
-    if (callDecision !== undefined)
-      return closeSent(
-        call,
-        resolved,
-        await sendApproved(resolved, callContext, callDecision),
-        startedAt,
-        callDecision,
-      );
-    if (verdict.grant !== undefined)
-      return closeSent(
-        call,
-        resolved,
-        await sendGranted(
-          resolved,
-          callContext,
-          undefined,
-          verdict.grant,
-          granted,
-        ),
-        startedAt,
-      );
-    return runUnasked(call, resolved, callContext);
+    return closeSent(
+      call,
+      resolved,
+      await runner.sendUnasked(resolved, callContext, undefined),
+      startedAt,
+    );
   };
 
   const runCalls = async (): Promise<StepResult> => {
@@ -1072,7 +1007,6 @@ export async function runToolStep(
         ...stepContext,
         // The next operation of a procedure reads this one's result.
         toEnd: call.origin.kind === 'procedure',
-        ...(call.origin.kind === 'button' ? { pressed: true as const } : {}),
         ...(call.installationId === undefined
           ? {}
           : { installationId: call.installationId }),
@@ -1202,70 +1136,68 @@ export async function runToolStep(
           refuse(call, card);
           continue;
         }
-        if (card.kind === 'request') {
-          const { request } = card;
-          let send: ConfirmedSend;
-          if (caller.attendance.kind === 'nobody' && !trainingUnasked) {
-            ctx.logger.info('tool call refused: nobody attends', {
+        const { request } = card;
+        let send: ConfirmedSend;
+        if (caller.attendance.kind === 'nobody' && !trainingUnasked) {
+          ctx.logger.info('tool call refused: nobody attends', {
+            callId: call.callId,
+            agentId: ctx.taskId,
+            rootId: caller.rootId,
+            tool: call.tool,
+            server: call.server,
+          });
+          refuse(call, NOBODY_ATTENDS_REFUSAL);
+          continue;
+        }
+        if (trainingUnasked) {
+          // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
+          // place 1).
+          ctx.logger.info('confirmation skipped: a training', {
+            callId: call.callId,
+            tool: call.tool,
+            server: call.server,
+            rootId: caller.rootId,
+          });
+          send = await runner.sendUnasked(
+            resolved,
+            callContext,
+            request.payload.content,
+          );
+        } else {
+          // After the rights, the arguments and the repeat rule, and after the card's own check (KD-4).
+          const { ruling, granted } = await ruleOn(
+            agent,
+            resolved,
+            request.kind,
+          );
+          if (ruling.kind === 'refuse') {
+            ctx.logger.info('tool call refused: nobody to confirm it', {
               callId: call.callId,
               agentId: ctx.taskId,
               rootId: caller.rootId,
-              tool: call.tool,
+              scheduleId: granted.scheduleId,
               server: call.server,
+              tool: call.tool,
+              reason: ruling.reason,
             });
-            refuse(call, NOBODY_ATTENDS_REFUSAL);
+            refuse(call, ruling);
             continue;
           }
-          if (trainingUnasked) {
-            // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
-            // place 1).
-            ctx.logger.info('confirmation skipped: a training', {
-              callId: call.callId,
-              tool: call.tool,
-              server: call.server,
-              rootId: caller.rootId,
-            });
-            send = await runner.sendUnasked(
-              resolved,
-              callContext,
-              request.payload.content,
-            );
-          } else {
-            // After the rights, the arguments and the repeat rule, and after the card's own check (KD-4).
-            const { ruling, granted } = await ruleOn(
-              agent,
-              resolved,
-              request.kind,
-            );
-            if (ruling.kind === 'refuse') {
-              ctx.logger.info('tool call refused: nobody to confirm it', {
-                callId: call.callId,
-                agentId: ctx.taskId,
-                rootId: caller.rootId,
-                scheduleId: granted.scheduleId,
-                server: call.server,
-                tool: call.tool,
-                reason: ruling.reason,
-              });
-              refuse(call, ruling);
-              continue;
-            }
-            if (ruling.kind === 'card') return askUser(call, request);
-            // The card's content is the decision, as in a training; the decision carries the grant.
-            send = await sendGranted(
-              resolved,
-              callContext,
-              request.payload.content,
-              ruling.grant,
-              granted,
-            );
-          }
-          return closeSent(call, resolved, send, startedAt);
+          if (ruling.kind === 'card') return askUser(call, request);
+          // The card's content is the decision, as in a training; the decision carries the grant.
+          send = await sendGranted(
+            resolved,
+            callContext,
+            request.payload.content,
+            ruling.grant,
+            granted,
+          );
         }
+        return closeSent(call, resolved, send, startedAt);
       }
 
       if (isInCommit(resolved)) {
-        const run = await runner.planInCommit(resolved, ctx.logger);
+        const run = await runner.planInCommit(resolved, callContext);
         closings.push(closeInCommit(call, resolved, run));
         continue;
       }

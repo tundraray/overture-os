@@ -1,7 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { setTimeout as delay } from 'node:timers/promises';
 import type { z } from 'zod';
 import { outputTail } from '../../project-folder/program-output';
 import { CliError, type CliRun } from '../adapter';
@@ -14,8 +12,6 @@ import {
   type RequestId,
 } from './protocol';
 
-/** How long the last lines of a program that has gone are waited for. */
-const LAST_LINES_MS = 1000;
 const STDERR_LINES = 10;
 
 /** The program refused a request; its own words go to the user. */
@@ -92,22 +88,16 @@ export function connect(
     }
   });
 
-  const closed = once(child, 'close');
-  child.once('exit', (exitCode, signal) => {
+  child.once('close', (exitCode, signal) => {
     logger.info('codex exited', { exitCode, signal });
-    void Promise.race([
-      closed,
-      delay(LAST_LINES_MS, undefined, { ref: false }),
-    ]).then(() => {
-      const detail = errors
-        .read()
-        .toString()
-        .trim()
-        .split(/\r?\n/)
-        .slice(-STDERR_LINES)
-        .join('\n');
-      lose(new CliError({ reason: 'cli_failed', ...(detail && { detail }) }));
-    });
+    const detail = errors
+      .read()
+      .toString()
+      .trim()
+      .split(/\r?\n/)
+      .slice(-STDERR_LINES)
+      .join('\n');
+    lose(new CliError({ reason: 'cli_failed', ...(detail && { detail }) }));
   });
 
   async function call<Schema extends z.ZodType>(

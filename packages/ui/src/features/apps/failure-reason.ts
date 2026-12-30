@@ -10,6 +10,7 @@ const CAUSE_KEY = {
   server_account: 'serverAccount',
   invalid_call: 'invalidCall',
   record_gone: 'recordGone',
+  plugin_off: 'pluginOff',
   network: 'network',
   other: 'other',
 } as const satisfies Record<FailureCause, string>;
@@ -21,8 +22,6 @@ export function failureReason(t: AppsTranslator, failure: CallFailure): string {
       return failure.reason === 'no_access'
         ? t('block.noAccess', { tool: failure.tool })
         : t('block.readOnly');
-    case 'plugin_action':
-      return failure.text;
     case 'limit':
       return failure.reason === 'timeout'
         ? t('block.timeout', { seconds: failure.timeoutSeconds })

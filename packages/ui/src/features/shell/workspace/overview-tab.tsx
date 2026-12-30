@@ -176,7 +176,9 @@ function ThreadOverview({
       <ForksWidget widget={forkCount} threadId={threadId} />
       <GrantedToolsWidget key={threadId} widget={granted} />
       {empty && <OverviewEmpty />}
-      <ConversationMeterLine chat={view?.chat ?? null} />
+      {view?.chat.cli == null && (
+        <ConversationMeterLine chat={view?.chat ?? null} />
+      )}
     </OverviewColumn>
   );
 }

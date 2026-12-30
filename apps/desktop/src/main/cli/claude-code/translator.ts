@@ -12,7 +12,7 @@ import type {
 } from '@overture-os/contracts';
 import { ACTIONS_SERVER } from '../action-server';
 import type { CallResult, CliEnd, CliTurnRun } from '../adapter';
-import { TEXT_LIMIT_BYTES, textPart } from '../event-text';
+import { textPart } from '../event-text';
 import { callOf, mcpToolOf, openTaskList } from './calls';
 
 type Notice = Extract<CliCall, { name: 'cli_notice' }>['args'];
@@ -146,17 +146,11 @@ export function openTranslator({
     const draft = drafts.get(parent);
     if (!draft) return;
     drafts.delete(parent);
-    const { messageId, text, calls } = draft;
+    const { text, calls } = draft;
     if (parent !== null && text.length > 0)
       lastTexts.set(parent, text.join('\n\n'));
     for (const call of calls) open.set(call.callId, call);
-    // A message with several large calls becomes several events.
-    if (Buffer.byteLength(JSON.stringify(calls)) <= TEXT_LIMIT_BYTES)
-      return answer(draft, parent);
-    const [first, ...rest] = calls;
-    answer({ ...draft, calls: [first] }, parent);
-    for (const call of rest)
-      answer({ messageId, text: [], thinking: [], calls: [call] }, parent);
+    answer(draft, parent);
   }
 
   function draftOf(messageId: string, parent: string | null): Draft {

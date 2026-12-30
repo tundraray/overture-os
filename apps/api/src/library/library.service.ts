@@ -11,7 +11,6 @@ import {
   isStartable,
   type ItemAudienceBody,
   type LibraryChoices,
-  type PluginAction,
   type PluginContent,
   type PluginEnabled,
   PluginContentSchema,
@@ -756,29 +755,6 @@ export class LibraryService {
   }
 
   // ---------- For the chat ----------
-
-  /**
-   * The actions of the shipped plugin with this key, whether or not anyone turned it on; `null` — no plugin with an app
-   * is shipped under it.
-   */
-  async shippedActions(key: string): Promise<readonly PluginAction[] | null> {
-    const startedAt = Date.now();
-    const plugin = await this.repository.findBuiltin(key);
-    const body =
-      plugin === undefined ? null : recordBody(plugin.kind, plugin.content);
-    const actions =
-      body?.kind === 'plugin'
-        ? ((await this.shippedApp(body.content))?.content.actions ?? null)
-        : null;
-    this.logger.info('library operation', {
-      operation: 'shipped_actions',
-      key,
-      outcome: actions === null ? 'not_found' : 'ok',
-      count: actions?.length ?? 0,
-      durationMs: Date.now() - startedAt,
-    });
-    return actions;
-  }
 
   /** Every shipped plugin that has an app, with it, turned on by the viewer or not. */
   async shippedPlugins(viewerId: string): Promise<ShippedPlugin[]> {

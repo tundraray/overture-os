@@ -22,7 +22,6 @@ export const codex: CliAdapter = {
     ],
     minVersion: '0.180.0',
   },
-  interruptMs: 5000,
   check: checkAccount,
   start: startTurn,
 };

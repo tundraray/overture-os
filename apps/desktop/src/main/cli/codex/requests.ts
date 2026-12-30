@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
 import type { CliPermission } from '@overture-os/contracts';
 import type { CallBody, CliReply, CliTurnRun } from '../adapter';
 import { shown, shownPath } from '../event-text';
@@ -26,20 +25,17 @@ function accessLines(
   { read, write, entries }: NonNullable<Access['fileSystem']>,
   folder: string,
 ): string {
-  const places = (entries ?? []).map(({ access, path }) => {
+  const lines = entries?.map(({ access, path }) => {
     if (path.type === 'path')
       return `${access}: ${shownPath(folder, path.path)}`;
     return path.type === 'glob_pattern'
       ? `${access}: ${path.pattern}`
       : `${access}: ${Object.values(path.value).filter(Boolean).join(' ')}`;
-  });
-  const lines = [
-    ...places,
+  }) ?? [
     ...(read ?? []).map((path) => `read: ${shownPath(folder, path)}`),
     ...(write ?? []).map((path) => `write: ${shownPath(folder, path)}`),
   ];
-  // The program may name one path in both ways.
-  return [...new Set(lines)].join('\n');
+  return lines.join('\n');
 }
 
 /** The reason in the program's words, and whatever else a consent would open. */
@@ -47,18 +43,6 @@ const reasonOf = (...parts: (string | null | undefined)[]) => {
   const reason = parts.filter(Boolean).join('\n');
   return reason === '' ? {} : { reason };
 };
-
-/** Codex writes the paths of Windows in small letters, a person as he likes. */
-function pathKey(path: string): string {
-  const whole = resolve(path.replace(/^\\\\\?\\/, ''));
-  return process.platform === 'win32' ? whole.toLowerCase() : whole;
-}
-
-/** Where it happens, when that is not the conversation's folder. */
-const placeOf = (cwd: string | null | undefined, folder: string) =>
-  cwd && pathKey(cwd) !== pathKey(folder)
-    ? `cwd: ${shownPath(folder, cwd)}`
-    : null;
 
 /** Answers the program's requests with the decisions of the user; one it cannot carry is declined with a line. */
 export function openRequests({
@@ -141,17 +125,15 @@ export function openRequests({
     params: RequestParams<'item/commandExecution/requestApproval'>,
     withdrawn: AbortSignal,
   ): Promise<object | undefined> {
-    const { cwd, networkApprovalContext, additionalPermissions } = params;
+    const { networkApprovalContext, additionalPermissions } = params;
     const command = plainCommand(params.command ?? '');
     const files = additionalPermissions?.fileSystem;
     const opened = [
-      placeOf(cwd, folder),
       files && accessLines(files, folder),
       additionalPermissions?.network?.enabled ? 'network' : null,
     ];
-    const session = params.availableDecisions?.includes('acceptForSession')
-      ? 'same'
-      : 'none';
+    const session =
+      params.availableDecisions?.includes('acceptForSession') ?? false;
     const given = await askPermission(
       id,
       params,
@@ -186,7 +168,7 @@ export function openRequests({
       {
         subject: 'edit',
         target: edited.get(itemId) ?? '',
-        session: 'same',
+        session: true,
         ...reasonOf(reason, grantRoot && `write: ${grantRoot}`),
       },
       withdrawn,
@@ -200,7 +182,7 @@ export function openRequests({
     params: RequestParams<'item/permissions/requestApproval'>,
     withdrawn: AbortSignal,
   ): Promise<object | undefined> {
-    const { threadId, itemId, cwd, reason, permissions } = params;
+    const { threadId, itemId, reason, permissions } = params;
     const { fileSystem, network } = permissions;
     const target = [
       fileSystem && accessLines(fileSystem, folder),
@@ -216,8 +198,8 @@ export function openRequests({
       {
         subject: fileSystem ? 'outside' : 'network',
         target,
-        session: 'same',
-        ...reasonOf(reason, placeOf(cwd, folder)),
+        session: true,
+        ...reasonOf(reason),
       },
       withdrawn,
       {
@@ -257,17 +239,15 @@ export function openRequests({
       );
       return none;
     }
-    const secret = questions.some(({ isSecret }) => isSecret);
     translator.openCall(threadId, itemId, {
       name: 'cli_question',
       args: {
         questions: form,
         waits: isBlocking,
-        ...(secret && { secret }),
       },
     });
-    if (secret || !isBlocking) {
-      translator.closeCall(itemId, secret ? 'refused' : 'success');
+    if (!isBlocking) {
+      translator.closeCall(itemId, 'success');
       return none;
     }
     const given = await reply(

@@ -59,8 +59,7 @@ type PlainCard = Exclude<
       | 'agents.question'
       | 'agents.elicitation'
       | 'agents.cli_permission'
-      | 'agents.cli_plan'
-      | 'agents.cli_start';
+      | 'agents.cli_plan';
   }
 >;
 

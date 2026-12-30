@@ -20,11 +20,7 @@ import {
 } from '@overture-os/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 
-import {
-  type AccessAudit,
-  type ActionCallBasis,
-  pluginActionCallEntry,
-} from '../access-gate';
+import { type AccessAudit, pluginActionCallEntry } from '../access-gate';
 import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
 import { pluginActionPair } from '../tools/plugin-action';
 import { maskValue } from '../tools/results/large-result';
@@ -128,15 +124,6 @@ function decisionEntry(
         : { forSession: decision.forSession }),
     },
   };
-}
-
-/** What decided a call: the user on its card, `asked`, whatever he allowed with the answer, or a permission. */
-function basisOf(
-  decision: Pick<CallDecision, 'grant'> | undefined,
-  asked: boolean,
-): ActionCallBasis | null {
-  if (decision === undefined) return null;
-  return asked ? { kind: 'decision' } : (decision.grant ?? null);
 }
 
 /**
@@ -350,9 +337,9 @@ export class CallRecords {
       if (!this.backgroundRuns.drop(run))
         await this.codeCallRows.closeOpenOfRun(run);
     }
-    const written = records.find((record) => record.kind === 'tool_decision');
+    const decided = records.some((record) => record.kind === 'tool_decision');
     const appended = await this.history.append(taskId, [
-      ...(decision === undefined || written !== undefined
+      ...(decision === undefined || decided
         ? []
         : [decisionEntry(call.callId, decision)]),
       resultEntry(closing, ending, ending.finishedAt ?? new Date()),
@@ -375,10 +362,6 @@ export class CallRecords {
             source: call.origin.kind,
           },
           args: maskValue(closing.args, this.mask),
-          basis: basisOf(
-            written?.content ?? decision,
-            records.some((record) => record.kind === 'tool_confirmation'),
-          ),
         }),
       );
     return result;
@@ -399,8 +382,7 @@ export class CallRecords {
   }
 
   /**
-   * Closes the open calls of plugins' actions, the model's and the presses of buttons, of an agent that was stopped or
-   * failed; its other calls stay as they are.
+   * Closes the open calls of plugins' actions of an agent that was stopped or failed; its other calls stay as they are.
    */
   async closeActions(
     agent: CallingAgent,

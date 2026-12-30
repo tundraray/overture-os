@@ -1,12 +1,7 @@
 import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
-import {
-  actionAvailability,
-  type ComputerFacts,
-  NO_COMPUTER,
-} from '../../apps/action-check';
-import { type CallAddress, callAddress } from '../../apps/call-address';
+import { latestComputer } from '../../apps/call-address';
 import type { NewHistoryEntry } from '../../session/history';
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { loadToolsTool } from '../../tools/load-tools';
@@ -16,7 +11,6 @@ import {
   type ConnectableServer,
   type ActionTool,
   isDeferred,
-  isLocalAction,
   type SessionTool,
   sessionToolOf,
 } from '../../tools/tool-registry';
@@ -107,13 +101,13 @@ export interface StepTools {
   readonly listed: readonly RecordHeader[];
   /**
    * The step's tools a call runs from: the turn's list, the tools of the loaded skills' scripts and the actions of the
-   * enabled plugins — every allowed deferred tool, loaded or not, and an action that does not run now too, so its call
-   * gets the reason.
+   * enabled plugins — every allowed deferred tool, loaded or not.
    */
   readonly tools: readonly SessionTool[];
   /**
-   * Those of `tools` this agent may ever call (`candidateTools`), without the actions that do not run now: the start
-   * of a request is built from them, the lists of tools to load name them, and `load_tools` finds a name among them.
+   * Those of `tools` this agent may ever call (`candidateTools`), without the actions in a project closed to its owner: the
+   * start of a request is built from them, the lists of tools to load name them, and `load_tools` finds a name among
+   * them.
    */
   readonly candidates: readonly SessionTool[];
   /**
@@ -124,49 +118,21 @@ export interface StepTools {
   readonly skills: StepSkills;
   /** The owner sees the project of the conversation; read only while a plugin with actions is on. */
   readonly projectOpen: boolean;
-  /** The computer the new calls of the user's local actions go to, and what runs on it now. */
-  readonly computer: ComputerFacts;
 }
 
 /**
- * The computer of the last message to the agent or to an agent above it; a message the step delivers is later than any
- * written one.
+ * The computer of the last message to the agent or to an agent above it, `null` — it came from none; a message the step
+ * delivers is later than any written one.
  */
 export async function addressOf(
   agent: Pick<BaseAgent, 'messageRows'>,
   ctx: Pick<StepContext, 'taskId'>,
   delivered: readonly NewHistoryEntry[],
-): Promise<CallAddress> {
+): Promise<string | null> {
   const taken = delivered.findLast((entry) => entry.kind === 'user_message');
-  return callAddress({
-    kind: 'agent',
-    lastMessages:
-      taken === undefined
-        ? await agent.messageRows.lastSentFrom(ctx.taskId)
-        : [
-            {
-              createdAt: new Date(),
-              installationId: taken.content.installationId,
-            },
-          ],
-  });
-}
-
-/** The computer the agent's local actions go to and what runs there; asked only for an agent that has such an action. */
-async function computerOf(
-  agent: Pick<BaseAgent, 'messageRows' | 'localActions'>,
-  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
-  actions: readonly ActionTool[],
-  delivered: readonly NewHistoryEntry[],
-): Promise<ComputerFacts> {
-  const local = actions.filter(isLocalAction);
-  if (local.length === 0) return NO_COMPUTER;
-  return agent.localActions.computer({
-    ownerId: agentOwner(ctx),
-    address: await addressOf(agent, ctx, delivered),
-    projectId: await agent.localActions.projectOf(ctx.rootId),
-    actions: local.map(({ action }) => action.declared.name),
-  });
+  return taken === undefined
+    ? latestComputer(await agent.messageRows.lastSentFrom(ctx.taskId))
+    : taken.content.installationId;
 }
 
 /** The actions of the plugins the owner's list shows as turned on, for an agent that uses them. */
@@ -200,7 +166,7 @@ export async function projectOpenTo(
  * loaded: the preloaded ones and those a `read_skill` of the history read, so a skill read in this turn gives its
  * scripts from the next step on; then the actions of the plugins the list shows as turned on. The candidates are chosen
  * here, once. A call runs from every tool of the step, whatever list the request carries: that one is `requestTools`,
- * and rights never change it. `delivered` — the entries of the messages the step delivers, not written yet.
+ * and rights never change it.
  */
 export async function stepToolsOf(
   agent: Pick<
@@ -212,13 +178,10 @@ export async function stepToolsOf(
     | 'usesPluginActions'
     | 'pluginActions'
     | 'conversationRows'
-    | 'messageRows'
-    | 'localActions'
   >,
   ctx: StepContext,
   turn: Pick<TurnTools, 'tools'>,
   view: SessionHistory,
-  delivered: readonly NewHistoryEntry[],
 ): Promise<StepTools> {
   const startedAt = Date.now();
   const listed = await agent.library.listVisible(agentOwner(ctx));
@@ -232,21 +195,13 @@ export async function stepToolsOf(
   const { codeRun } = agent.ownTools;
   const actions = actionToolsOf(agent, listed);
   const projectOpen = actions.length === 0 || (await projectOpenTo(agent, ctx));
-  const computer = await computerOf(agent, ctx, actions, delivered);
   const baseTools = [
     ...turn.tools,
     ...skillScriptTools(codeRun, skills.loaded),
   ];
   const tools = [...baseTools, ...actions];
   const candidates = candidateTools(
-    [
-      ...baseTools,
-      ...actions.filter(
-        ({ action }) =>
-          actionAvailability(action.declared, { projectOpen, computer })
-            .available,
-      ),
-    ],
+    projectOpen ? tools : baseTools,
     agent.caller,
   );
   const preloaded = new Set(skills.preloaded.map(({ id }) => id));
@@ -265,7 +220,6 @@ export async function stepToolsOf(
     listed: listed.length,
     actions: actions.length,
     projectOpen,
-    onComputer: computer.address.kind === 'computer',
     loadedSkills: skills.loaded.map((skill) => ({
       skillId: skill.recordId,
       versionId: skill.id,
@@ -281,7 +235,6 @@ export async function stepToolsOf(
     listed,
     skills,
     projectOpen,
-    computer,
     tools,
     candidates,
     ordinary: candidates.filter(

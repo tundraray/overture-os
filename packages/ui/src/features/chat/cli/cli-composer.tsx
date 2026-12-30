@@ -19,7 +19,6 @@ import { LINK_CLASS } from '../../../markdown-classes';
 import { ShellLink } from '../../../shell-link';
 import { useLiveRecord } from '../../library/record-label';
 import { CliModelMenu } from '../../../cli-model-menu';
-import { CliMeter } from '../../../conversation-meter';
 import { FolderPath, FolderRow } from '../../../folder-row';
 import { useResource } from '../../../use-resource';
 import { useShellServices } from '../../../lib/shell/shell-services';
@@ -29,7 +28,7 @@ import { isFolderError } from './cli-place';
 
 const AS_SET: CliChoice = { model: null, effort: null };
 
-/** The model of a CLI and the conversation's cost, in the right group of the field's row. */
+/** The model of a CLI, in the right group of the field's row. */
 export function CliPicker({
   executor,
   target,
@@ -44,15 +43,12 @@ export function CliPicker({
     cliChoices.get(target),
   );
   return (
-    <>
-      {cli !== null && <CliMeter cli={cli} />}
-      <CliModelMenu
-        cli={cliNameOf(executor)}
-        models={state.status === 'ready' ? state.models : []}
-        value={chosen ?? cli ?? AS_SET}
-        onChoose={(choice) => composerSeed.chooseCli(target, choice)}
-      />
-    </>
+    <CliModelMenu
+      cli={cliNameOf(executor)}
+      models={state.status === 'ready' ? state.models : []}
+      value={chosen ?? cli ?? AS_SET}
+      onChoose={(choice) => composerSeed.chooseCli(target, choice)}
+    />
   );
 }
 

@@ -5,7 +5,6 @@ import {
   McpAppRefusalReasonSchema,
   McpAppToolResultSchema,
   type McpAppRefusalReason,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { isApiRequestError } from '@overture-os/client';
 
@@ -19,21 +18,13 @@ export type FailureCause =
   | 'server_account'
   | 'invalid_call'
   | 'record_gone'
+  | 'plugin_off'
   | 'network'
   | 'other';
 
 /** A failed call as a block or a control shows it. */
 export type CallFailure =
   | { kind: 'refused'; reason: McpAppRefusalReason; tool: string }
-  /**
-   * How a plugin's action or reading ended without success: `text` — the whole sentence; `reason` — why it was
-   * refused, `null` when it was not or the reason is not known.
-   */
-  | {
-      kind: 'plugin_action';
-      text: string;
-      reason: ToolRefusalReason | null;
-    }
   | { kind: 'limit'; reason: 'timeout' | 'memory'; timeoutSeconds: number }
   | { kind: 'error'; reason: { text: string } | { cause: FailureCause } };
 
@@ -45,14 +36,12 @@ export type PlacedFailure = CallFailure & CallPlace;
 
 /**
  * How a call of the program ended. `unavailable` — the app is gone for the viewer, and the whole screen says so;
- * `consent_required` — the viewer has not consented to the app's version, and the consent screen comes back; `stopped`
- * — the conversation was stopped before a pressed action ran.
+ * `consent_required` — the viewer has not consented to the app's version, and the consent screen comes back.
  */
 export type CallOutcome =
   | { kind: 'ok' }
   | { kind: 'unavailable' }
   | { kind: 'consent_required' }
-  | { kind: 'stopped' }
   | CallFailure;
 
 const OK: CallOutcome = { kind: 'ok' };
@@ -65,6 +54,7 @@ const FAILURE_CAUSE: Record<string, FailureCause> = {
   ACTION_NOT_FOUND: 'function_not_found',
   APP_RECORD_NOT_FOUND: 'record_gone',
   VALIDATION_FAILED: 'invalid_call',
+  PLUGIN_OFF: 'plugin_off',
 };
 
 const errorOf = (cause: FailureCause): CallFailure => ({
@@ -157,7 +147,6 @@ export type BlockState =
 
 const SEVERITY: Record<CallFailure['kind'], number> = {
   refused: 3,
-  plugin_action: 3,
   limit: 2,
   error: 1,
 };

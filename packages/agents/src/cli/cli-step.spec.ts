@@ -17,7 +17,7 @@ import {
 import type { PluginActionCallEntry } from '../access-gate';
 import type { TurnWork } from '../agent/base-agent';
 import { interruptedEvent } from '../agent/step/step-common';
-import type { LocalActionRuns, LocalLaunch } from '../apps/local-action-runs';
+import type { LocalLaunch } from '../apps/local-action-runs';
 import { PluginActionTools } from '../apps/plugin-action-tools';
 import type { AskedCall } from '../mcp/mid-step-questions';
 import { CallRecords } from '../session/call-records';
@@ -43,7 +43,7 @@ const PERMISSION: CliRequest = {
   kind: 'permission',
   subject: 'command',
   target: 'npm test',
-  session: 'same',
+  session: true,
 };
 const MESSAGE = {
   messageId: 'message-1',
@@ -73,7 +73,7 @@ const CARD = {
   type: QUESTION_TASK_TYPE,
   status: 'waiting',
   input: {
-    payload: { requestId: PERMISSION.requestId, callId: PERMISSION.callId },
+    payload: { requestId: PERMISSION.requestId },
   },
 } as Task;
 
@@ -104,32 +104,12 @@ const ACTION_REQUEST: CliRequest = {
   action: ACTION_CALL.tool,
   args: {},
 };
-/** The question of the open card about `ACTION_REQUEST`. */
-const ACTION_CARD = {
-  ...CARD,
-  taskId: 'question-2',
-  input: {
-    payload: {
-      requestId: ACTION_REQUEST.requestId,
-      callId: ACTION_REQUEST.callId,
-    },
-  },
-} as Task;
-const APPROVED_CARD = {
-  ...ACTION_CARD,
-  status: 'completed',
-  result: { approve: true },
-} as Task;
-/** What an earlier step wrote of the call up to its card, and up to its sending. */
-const ASKED: readonly NewHistoryEntry[] = [
-  { kind: 'action_call', content: { source: 'cli', call: ACTION_CALL } },
-  {
-    kind: 'tool_confirmation',
-    content: { callId: ACTION_CALL.callId, questionId: ACTION_CARD.taskId },
-  },
+/** What an earlier step wrote of the call when it opened, and up to its sending. */
+const OPENED: readonly NewHistoryEntry[] = [
+  { kind: 'action_call', content: { call: ACTION_CALL } },
 ];
 const SENT: readonly NewHistoryEntry[] = [
-  ...ASKED,
+  ...OPENED,
   {
     kind: 'tool_sent',
     content: {
@@ -138,15 +118,6 @@ const SENT: readonly NewHistoryEntry[] = [
     },
   },
 ];
-const PRESS = {
-  ...MESSAGE,
-  messageId: 'message-3',
-  seq: 3,
-  kind: 'action_call',
-  payload: {
-    call: { ...ACTION_CALL, callId: 'press-1', installationId: undefined },
-  },
-} as StepMessage;
 
 const answer = (
   number: number,
@@ -223,7 +194,6 @@ function conversation(
     placeId: CONVERSATION,
     model: null,
     effort: null,
-    costUsd: null,
     turn,
     lastTurnAfterSeq,
   };
@@ -323,15 +293,6 @@ function conversation(
       {} as never,
       (text) => text,
     ),
-    localActions: {
-      computer: async ({
-        actions,
-        ...facts
-      }: Parameters<LocalActionRuns['computer']>[0]) => ({
-        ...facts,
-        answers: new Map(actions.map((name) => [name, { available: true }])),
-      }),
-    },
     // Only its records and the action's own tool work in these tests.
     runner: Reflect.construct(ToolRunner, [
       callRecords,
@@ -339,8 +300,8 @@ function conversation(
     ]),
     resultRows: { findForRun: async () => undefined },
     conversationRows: {
+      find: async () => ({ projectId: null }),
       closedRoots: async () => [],
-      grantedTools: async () => [],
       update: async (_: string, patch: { cli?: Partial<ConversationCli> }) => {
         cli = { ...cli, ...patch.cli };
       },
@@ -378,7 +339,10 @@ function conversation(
         decided.push(decision);
       },
     }),
-    inbox: { listPending: async () => pending },
+    inbox: {
+      listPending: async () => pending,
+      enqueue: async () => ({ messageId: 'message-9' }),
+    },
     messageRows: { lastSeq: async () => entries.length },
     settingsRows: {
       read: async () => ({
@@ -452,7 +416,6 @@ function conversation(
         interrupted: messages.includes(INTERRUPT),
         compact,
         otherMessages: false,
-        retried: false,
         open: [],
         choice: null,
       },
@@ -715,6 +678,50 @@ describe('a turn of a CLI', () => {
     },
   );
 
+  // Catches: a CLI another agent set to work waits for a permission nobody was asked for, or refuses what the user asked it
+  // for himself; a question of such a CLI that gets no card.
+  it.each([
+    {
+      by: 'another agent',
+      fromSeq: 1,
+      got: ['1', '3'],
+      cards: 1,
+      decided: [{ kind: 'deny' }],
+    },
+    { by: 'the user', fromSeq: 3, got: ['3'], cards: 2, decided: [] },
+  ])(
+    'a permission in the turn of a child started by $by',
+    async ({ fromSeq, got, cards, decided }) => {
+      const question: CliRequest = {
+        requestId: 'request-3',
+        callId: OPEN_COMMAND.callId,
+        kind: 'question',
+        questions: { title: 'Which?', fields: [] } as never,
+      };
+      const chat = conversation(
+        { ...RUNNING, fromSeq },
+        [
+          async (attachment) => {
+            await attachment.accept(batch([], [PERMISSION, question]));
+            await attachment.accept(batch([], [PERMISSION, question]));
+            await attachment.accept(batch([end(2, 'completed', got)]));
+            return { status: 'ended' };
+          },
+        ],
+        {
+          child: true,
+          written: [
+            { kind: 'user_message', content: MESSAGE.payload } as never,
+          ],
+        },
+      );
+
+      await chat.step();
+      expect(chat.questions).toHaveLength(cards);
+      expect(chat.decided).toEqual(decided);
+    },
+  );
+
   // Catches: a message enters the CLI ahead of the answer it waits for, or a decision is sent before it is recorded or twice.
   it('takes the decision on a card once, and only then lets a message in', async () => {
     const chat = conversation(RUNNING, [
@@ -894,16 +901,13 @@ describe('a turn of a CLI', () => {
     expect(chat.questions).toEqual([CARD]);
   });
 
-  // Catches: an action of a CLI that runs without the user's decision, on another computer or in another folder, or is
-  // cut off by a message; a call that leaves no audit record of its own.
-  it('runs an action once the user allows it, and a message waits for its end', async () => {
+  // Catches: an action of a CLI that asks the user, runs on another computer or in another folder, or is cut off by a
+  // message; a call that leaves no audit record of its own.
+  it('runs an action at once, and a message waits for its end', async () => {
     const chat = conversation(null, [
       async (attachment) => {
         const release = chat.hold();
         await attachment.accept(batch([], [ACTION_REQUEST]));
-        await vi.waitFor(() => expect(chat.questions).toHaveLength(1));
-        expect(chat.ran).toEqual([]);
-        chat.decide({ approve: true });
         await vi.waitFor(() => expect(chat.ran).toHaveLength(1));
         chat.send();
         await attachment.accept(batch([], [ACTION_REQUEST]));
@@ -919,10 +923,7 @@ describe('a turn of a CLI', () => {
     expect(chat.sent[0].start?.actions).toMatchObject([
       { name: ACTION_CALL.tool, argsSchema: { type: 'object' } },
     ]);
-    expect(chat.questions[0].input).toMatchObject({
-      kind: 'agents.tool_confirmation',
-      payload: { installationId: 'computer-1', action: ACTION_CALL.action },
-    });
+    expect(chat.questions).toEqual([]);
     expect(chat.ran).toEqual([
       { installationId: 'computer-1', placeId: CONVERSATION },
     ]);
@@ -931,21 +932,17 @@ describe('a turn of a CLI', () => {
       { kind: 'action', outcome: 'success', text: 'Built' },
     ]);
     expect(chat.audits).toMatchObject([
-      {
-        outcome: 'success',
-        after: { place: { source: 'cli' }, basis: { kind: 'decision' } },
-      },
+      { outcome: 'success', after: { place: { source: 'cli' } } },
     ]);
   });
 
-  // Catches: an action that may have run is run again, one the CLI gave up is run, or an allowed one is lost with the
-  // step that was to run it.
+  // Catches: an action that may have run is run again, one the CLI gave up is run, or one written in an earlier step is
+  // lost with it.
   it.each<
     [
       string,
       {
         readonly written: readonly NewHistoryEntry[];
-        readonly card: Task;
         readonly pluginOn?: boolean;
         /** What the computer says of the turn: its open requests, its end, or that it knows none. */
         readonly says: CliRequest[] | 'ended' | 'unknown';
@@ -955,56 +952,37 @@ describe('a turn of a CLI', () => {
   >([
     [
       'that was sent is unknown and never runs again',
-      { written: SENT, card: APPROVED_CARD, says: [ACTION_REQUEST] },
+      { written: SENT, says: [ACTION_REQUEST] },
       { outcome: 'unknown', told: 'unknown' },
     ],
     [
-      'that was allowed runs while the CLI waits for it',
-      { written: ASKED, card: APPROVED_CARD, says: [ACTION_REQUEST] },
+      'that was not sent runs while the CLI waits for it',
+      { written: OPENED, says: [ACTION_REQUEST] },
       { outcome: 'success', told: 'success', runs: 1 },
     ],
     [
       'of a plugin turned off since is refused',
-      {
-        written: ASKED,
-        card: APPROVED_CARD,
-        says: [ACTION_REQUEST],
-        pluginOn: false,
-      },
+      { written: OPENED, says: [ACTION_REQUEST], pluginOn: false },
       { outcome: 'refused', told: 'refused' },
     ],
     [
-      'the CLI no longer waits for never runs, though allowed',
-      { written: ASKED, card: APPROVED_CARD, says: [] },
+      'the CLI no longer waits for never runs',
+      { written: OPENED, says: [] },
       { outcome: 'interrupted' },
     ],
     [
-      'the CLI no longer waits for loses its card',
-      { written: ASKED, card: ACTION_CARD, says: [] },
-      { outcome: 'interrupted' },
-    ],
-    [
-      'goes with its card at the end of the turn',
-      { written: ASKED, card: ACTION_CARD, says: 'ended' },
+      'ends with the turn',
+      { written: OPENED, says: 'ended' },
       { outcome: 'interrupted' },
     ],
     [
       'that was sent is unknown when the turn is lost',
-      { written: SENT, card: APPROVED_CARD, says: 'unknown' },
+      { written: SENT, says: 'unknown' },
       { outcome: 'unknown' },
-    ],
-    [
-      'that was not sent is interrupted when the turn is lost',
-      { written: ASKED, card: APPROVED_CARD, says: 'unknown' },
-      { outcome: 'interrupted' },
     ],
   ])(
     'an action of an earlier step %s',
-    async (
-      _,
-      { written, card, pluginOn, says },
-      { outcome, told, runs = 0 },
-    ) => {
+    async (_, { written, pluginOn, says }, { outcome, told, runs = 0 }) => {
       const chat = conversation(
         RUNNING,
         [
@@ -1021,7 +999,7 @@ describe('a turn of a CLI', () => {
             return { status: 'detached' };
           },
         ],
-        { written, questions: [card], pluginOn },
+        { written, pluginOn },
       );
 
       await chat.step();
@@ -1031,7 +1009,6 @@ describe('a turn of a CLI', () => {
       expect(chat.decided).toMatchObject(
         told === undefined ? [] : [{ kind: 'action', outcome: told }],
       );
-      expect(chat.questions[0].status).not.toBe('waiting');
       expect(chat.audits).toMatchObject([
         { outcome, after: { place: { source: 'cli' } } },
       ]);
@@ -1056,65 +1033,5 @@ describe('a turn of a CLI', () => {
 
     expect(chat.ran).toEqual([]);
     expect(chat.outcomes(ACTION_CALL.callId)).toEqual([]);
-  });
-
-  // Catches: a press that waited for the turn vanishes with the interrupt, or runs after it.
-  it('that is interrupted closes the press that waited for its end', async () => {
-    const chat = conversation(
-      RUNNING,
-      [
-        async (attachment) => {
-          await attachment.accept(batch([end(2, 'interrupted')]));
-          return { status: 'ended' };
-        },
-      ],
-      { messages: [PRESS, INTERRUPT] },
-    );
-
-    await chat.step();
-
-    expect(chat.outcomes('press-1')).toEqual(['interrupted']);
-    expect(chat.audits).toMatchObject([
-      { after: { place: { source: 'button' } } },
-    ]);
-    expect(chat.delivered()).toEqual(['message-3', 'message-2']);
-  });
-
-  // Catches: a press made between the turns is never run, or starts a turn.
-  it('gives way to a press when none runs', async () => {
-    const chat = conversation(null, [], {
-      messages: [PRESS],
-      written: [interruptedEvent(null)],
-    });
-
-    expect(await chat.step()).toMatchObject({
-      outcome: 'continue',
-      commit: expect.any(Function),
-    });
-
-    expect(chat.sent).toEqual([]);
-    expect(chat.delivered()).toEqual([]);
-  });
-
-  // Catches: a press cuts the CLI's turn or is written into it, where nothing runs it.
-  it('keeps a press in the queue until its end', async () => {
-    const chat = conversation(
-      RUNNING,
-      [
-        async (attachment) => {
-          chat.send(PRESS);
-          await attachment.accept(batch([]));
-          expect(attachment.signal.aborted).toBe(false);
-          await attachment.accept(batch([end(2, 'completed')]));
-          return { status: 'ended' };
-        },
-      ],
-      { messages: [PRESS] },
-    );
-
-    expect(await chat.step()).toEqual({ outcome: 'wait' });
-
-    expect(chat.kinds()).not.toContain('action_call');
-    expect(chat.delivered()).toEqual([]);
   });
 });

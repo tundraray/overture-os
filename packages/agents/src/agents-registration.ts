@@ -48,7 +48,7 @@ import { ToolRegistry } from './tools/tool-registry';
  * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the closing of a CLI's turn as a task end hook of `cli_agent` tasks,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
- * into the history and ends the presses of a stopped or failed conversation, the summary of a nightly review as a task end hook of `memory_review` tasks,
+ * into the history and closes the open calls of plugins' actions of a stopped or failed agent, the summary of a nightly review as a task end hook of `memory_review` tasks,
  * and the handler of a background script's task with its end hook.
  * Once every module has registered its external tools it closes the registry.
  */
@@ -146,7 +146,6 @@ export class AgentsRegistration
             messageRows: this.messageRows,
             tasks: this.tasks,
             callRecords: this.callRecords,
-            inboxRows: this.inboxRows,
             logger: deliveredLogger,
           },
           end,

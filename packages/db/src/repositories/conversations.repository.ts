@@ -207,10 +207,6 @@ const NOW_MS = sql<Date>`date_trunc('milliseconds', now())`;
  */
 const isRoot = isNull(conversations.parentId);
 
-/** The very same pair is among the root's `granted_tools`; one that only holds its fields is another permission. */
-const isGranted = (pair: string) =>
-  sql`exists (select 1 from jsonb_array_elements(${conversations.grantedTools}) as granted(pair) where granted.pair = ${pair}::jsonb)`;
-
 /**
  * The conversation's task is not deleted: the one deletion mark lives on the tasks of the tree (KD-2), and a
  * query of conversations joins the task by id to read it.
@@ -667,19 +663,20 @@ export class ConversationsRepository {
     return row?.grantedTools ?? [];
   }
 
-  /**
-   * Adds the pair, with the command it is for, to the end of the root's `granted_tools` in one `UPDATE`; `false` when it
-   * is already there.
-   */
+  /** Adds the pair to the end of the root's `granted_tools` in one `UPDATE`; `false` when it is already there. */
   async grantTool(rootId: string, pair: ToolPair): Promise<boolean> {
-    const added = storableJson(pair);
+    const added = storableJson([{ server: pair.server, tool: pair.tool }]);
     const rows = await this.db.client
       .update(conversations)
       .set({
-        grantedTools: sql`${conversations.grantedTools} || jsonb_build_array(${added}::jsonb)`,
+        grantedTools: sql`${conversations.grantedTools} || ${added}::jsonb`,
       })
       .where(
-        and(eq(conversations.id, rootId), isRoot, sql`not ${isGranted(added)}`),
+        and(
+          eq(conversations.id, rootId),
+          isRoot,
+          sql`not (${conversations.grantedTools} @> ${added}::jsonb)`,
+        ),
       )
       .returning({ id: conversations.id });
     return rows.length > 0;
@@ -690,13 +687,19 @@ export class ConversationsRepository {
    * not there.
    */
   async revokeTool(rootId: string, pair: ToolPair): Promise<boolean> {
-    const revoked = storableJson(pair);
+    const revoked = storableJson({ server: pair.server, tool: pair.tool });
     const rows = await this.db.client
       .update(conversations)
       .set({
         grantedTools: sql`(select coalesce(jsonb_agg(granted.pair order by granted.place), '[]'::jsonb) from jsonb_array_elements(${conversations.grantedTools}) with ordinality as granted(pair, place) where granted.pair <> ${revoked}::jsonb)`,
       })
-      .where(and(eq(conversations.id, rootId), isRoot, isGranted(revoked)))
+      .where(
+        and(
+          eq(conversations.id, rootId),
+          isRoot,
+          sql`${conversations.grantedTools} @> jsonb_build_array(${revoked}::jsonb)`,
+        ),
+      )
       .returning({ id: conversations.id });
     return rows.length > 0;
   }

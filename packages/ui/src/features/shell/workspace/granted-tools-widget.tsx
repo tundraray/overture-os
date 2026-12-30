@@ -1,6 +1,6 @@
 'use client';
 import type { GrantedTool } from '@overture-os/contracts';
-import { GrantedToolsView, grantKeyOf } from '../../../granted-tools';
+import { GrantedToolsView } from '../../../granted-tools';
 import type { WidgetItems } from '../../../overview-widget';
 import { useFeed } from '../../chat/feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
@@ -17,11 +17,13 @@ export function GrantedToolsWidget({
     <GrantedToolsView
       widget={widget}
       revokeTool={feed.revokeTool}
-      stillGranted={(tool) => {
+      stillGranted={({ server, tool }) => {
         const { view } = feed.getState();
         return (
           view?.kind === 'thread' &&
-          view.grantedTools.some((row) => grantKeyOf(row) === grantKeyOf(tool))
+          view.grantedTools.some(
+            (row) => row.server === server && row.tool === tool,
+          )
         );
       }}
       onRevoked={(tool) =>

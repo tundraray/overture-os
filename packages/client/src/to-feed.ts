@@ -334,11 +334,8 @@ export type AnswerRefusedPartData = {
 /** The queued row carries nothing: `liveTail` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
-/**
- * A line of a CLI's feed that no entry stands behind: `completeness` — the first one, only what the CLI reported is
- * here; `offline` — the last one, a turn runs and its computer is not connected.
- */
-export type CliLineData = { line: 'completeness' | 'offline' };
+/** The line of a CLI's feed after its last entry: a turn runs and its computer is not connected. */
+export type CliOfflineData = Record<string, never>;
 
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
 
@@ -351,7 +348,7 @@ export type FeedPartData = {
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
   [FEED_PART.queued]: QueuedPartData;
-  [FEED_PART.cliLine]: CliLineData;
+  [FEED_PART.cliOffline]: CliOfflineData;
 };
 
 /**
@@ -392,7 +389,7 @@ import {
   decisionsByCallOf,
   type ToolResult,
   savesFile,
-  type ActionDecision,
+  type PermissionDecision,
 } from './tool-progress';
 import {
   isChatFailureReason,
@@ -455,8 +452,8 @@ export type ToolCallArtifact = {
   procedure?: AnswerToolCall['procedure'];
   /** The plugin and the title of the called action; absent for any other call. */
   action?: AnswerToolCall['action'];
-  /** The user's answer to the card of the action or of a CLI's permission; absent when no card was answered. */
-  decision?: ActionDecision | undefined;
+  /** The user's answer to the card of a CLI's permission; absent when no card was answered. */
+  decision?: PermissionDecision | undefined;
   /** The agents a launch call started, in launch order (chat-aui-model KD-4); absent when it started none. */
   agentIds?: AnswerToolCall['agentIds'];
   /** The last reports of the agents in `agentIds` the feed holds (KD-5); absent when it holds none. */
@@ -466,7 +463,7 @@ export type ToolCallArtifact = {
   /** Copied into a fork: the item the call made stays with the source conversation (KD-9). */
   inherited?: true;
   refusalReason: ToolRefusalReason | null;
-  /** What the refusal names: the refused model or the missing program; absent or null otherwise. */
+  /** What the refusal names: the refused model; absent or null otherwise. */
   refusalDetail?: ToolResult['refusalDetail'];
   /** What a code run's script printed; null for other tools and for a failed run. */
   output: string | null;
@@ -986,14 +983,6 @@ function partsMessage(
     metadata: meta({ kind: 'part' }),
   };
 }
-
-const cliLineMessage = (
-  line: CliLineData['line'],
-  createdAt: string,
-): FeedMessage =>
-  partsMessage(`cli-${line}`, createdAt, [
-    { name: FEED_PART.cliLine, data: { line } },
-  ]);
 
 /** The feed line of a deep agent's refused answer; null for a notice meant for the model only. */
 function answerRefusedOf(
@@ -1726,16 +1715,6 @@ function addCall(
   else turn.parts.push(part, ...resultParts(call, source.createdAt, context));
 }
 
-/** The final answer is the last thing the turn did: a call after it would turn it into a step. */
-const endsInAnswer = (turn: Turn): boolean => {
-  const last = turn.parts.findLast(
-    (part) => part.type === 'text' || part.type === 'tool-call',
-  );
-  return (
-    last?.type === 'text' && !('intermediate' in last) && !('goesOn' in last)
-  );
-};
-
 /** A model answer joins its turn: its reasoning and text, then each call with what it gave (KD-1, KD-5). */
 function addAnswer(
   turn: Turn,
@@ -1950,19 +1929,13 @@ function placeEntry(
       return current;
     }
     case 'action_call': {
-      // A press while the agent works is a step of its turn; at rest it is a message of its own.
-      // What a CLI called is a step of its turn, also after a text the turn goes on from.
-      const atRest =
-        entry.content.source === 'button' &&
-        (turn === null || endsInAnswer(turn));
-      if (atRest) closeTurn(turn, feed);
-      const current = atRest ? newTurn(entry.seq, entry.createdAt) : turnAt();
+      const current = turnAt();
       current.seqs.push(entry.seq);
       addCall(current, entry.content.call, entry, {
         firstTaskListCall: false,
         context,
       });
-      return atRest ? closeTurn(current, feed) : current;
+      return current;
     }
     case 'tool_result':
       // A result is a part right after its call; the entry still belongs to the turn.
@@ -2095,8 +2068,6 @@ export function settledFeed(
         { name: FEED_PART.trainingCard, data: trainingCards.start },
       ]),
     );
-  if (first !== undefined && !view.hasOlder && cliOf(view) !== null)
-    messages.push(cliLineMessage('completeness', first.createdAt));
 
   const feed = { view, messages, context, launched };
   let turn: Turn | null = null;
@@ -2153,7 +2124,11 @@ export function liveTail(
     messages.push(queuedMessage());
   const lastEntry = view.entries.at(-1);
   if (cliOf(view)?.offline === true && lastEntry !== undefined)
-    messages.push(cliLineMessage('offline', lastEntry.createdAt));
+    messages.push(
+      partsMessage('cli-offline', lastEntry.createdAt, [
+        { name: FEED_PART.cliOffline, data: {} },
+      ]),
+    );
   return messages;
 }
 

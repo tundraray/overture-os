@@ -1,7 +1,6 @@
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
-  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
@@ -23,13 +22,10 @@ import { cliExecutorOf, cliNameOf } from './cli-view';
 import type { FeedView } from './to-feed';
 import { stringField } from './tool-progress';
 
-/**
- * A title as it is stored, a built-in tool's name — for a plugin's action with the title its call carries — or a phrase
- * of the interface catalogue.
- */
+/** A title as it is stored, a built-in tool's name, or a phrase of the interface catalogue. */
 export type WaitingTitle =
   | string
-  | { builtinTool: string; title?: string | undefined }
+  | { builtinTool: string }
   | {
       message:
         | 'agents.brief.title'
@@ -40,7 +36,6 @@ export type WaitingTitle =
         | 'chat.testRun.plan.title'
         | 'chat.testRun.offer.title'
         | 'agents.cli.planTitle'
-        | 'agents.cli.startTitle'
         | (typeof PERMISSION_TITLE)[keyof typeof PERMISSION_TITLE];
       values?: Record<string, string>;
     };
@@ -78,18 +73,13 @@ export function waitingTitleOf(
 ): WaitingTitle {
   const tool =
     decision.server === null
-      ? { builtinTool: decision.tool, title: decision.action?.title }
+      ? { builtinTool: decision.tool }
       : (decision.toolTitle ?? decision.tool);
   switch (decision.kind) {
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
       return { message: PERMISSION_TITLE[decision.content.subject] };
     case AGENTS_TOOL_CONFIRMATION:
       return tool;
-    case AGENTS_CLI_START_CONFIRMATION:
-      return {
-        message: 'agents.cli.startTitle',
-        values: { cli: cliNameOf(decision.content.executor) },
-      };
     case AGENTS_CLI_PLAN_CONFIRMATION:
       return {
         message: 'agents.cli.planTitle',

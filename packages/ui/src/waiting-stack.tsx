@@ -14,7 +14,7 @@ import { WaitingFrameContext } from './card-parts';
 import { useHeightFollow } from './use-height-follow';
 import { prefersReducedMotion } from './motion';
 import type { FeedView } from '@overture-os/client';
-import { askerOf, waitingSource } from './waiting-title';
+import { askedByChat, waitingSource } from './waiting-title';
 import { useAgentDescription, useWaitingTitle } from './use-waiting-title';
 import { formatListTime } from './formats';
 import { WAITING_GLYPH } from './tool-outcome';
@@ -346,7 +346,7 @@ function WaitingItem({
         ),
       }}
     >
-      {renderCard(decision, askerOf(decision, view) !== 'agent')}
+      {renderCard(decision, askedByChat(decision, view))}
     </WaitingFrameContext.Provider>
   );
 }

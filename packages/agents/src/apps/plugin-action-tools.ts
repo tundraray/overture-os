@@ -1,10 +1,13 @@
 import {
-  AGENTS_TOOL_CONFIRMATION,
   type MessageContext,
   type PluginAction,
   pluginActionToolName,
 } from '@overture-os/contracts';
-import { ConversationsRepository, SettingsRepository } from '@overture-os/db';
+import {
+  type ConversationRow,
+  ConversationsRepository,
+  SettingsRepository,
+} from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
@@ -29,7 +32,7 @@ import {
   refusedRun,
 } from './action-check';
 import { type AppFunctionRunAnswer, AppFunctions } from './app-functions';
-import { LocalActionRuns, type LocalRead } from './local-action-runs';
+import { LocalActionRuns } from './local-action-runs';
 
 type ActionArgs = Record<string, unknown>;
 
@@ -43,28 +46,31 @@ export interface ActionRun {
 }
 
 /** A run that ends a call of the conversation `rootId`. */
-export interface ActionLaunch extends ActionRun {
+interface ActionLaunch extends ActionRun {
   readonly rootId: string;
   readonly callId: string;
-  /** The user called the action with a button, not an agent. */
-  readonly pressed: boolean;
-  /** The user's computer a local action goes to. */
-  readonly installationId?: string;
+  /** The user's computer a local action goes to; `null` — the call comes from none. */
+  readonly installationId: string | null;
   /** The folder of the conversation whose CLI calls; absent — the folder of the project. */
   readonly placeId?: string;
-  /** The step that waits for the call; absent for a press that runs in no step. */
-  readonly step?: Pick<OutsideToolInput<unknown>, 'deadline' | 'yieldSlot'>;
+  /** The step that waits for the call. */
+  readonly step: Pick<OutsideToolInput<unknown>, 'deadline' | 'yieldSlot'>;
 }
 
-/** Where a read of a plugin's screen runs: the context of its function, or the computer and the folder. */
-export type ScreenPlace =
-  | { readonly kind: 'server'; readonly context: MessageContext | null }
-  | ({ readonly kind: 'computer' } & Pick<
-      LocalRead,
-      'installationId' | 'callId' | 'projectId' | 'threadId'
-    >);
+/** Where the user has the plugin's tab open: a conversation, a new chat of a project, or neither. */
+export type ActionPlace =
+  | { readonly kind: 'conversation'; readonly rootId: string }
+  | { readonly kind: 'project'; readonly projectId: string }
+  | { readonly kind: 'none' };
 
-/** Why a function gave no value, as the model reads it and the pressed button shows it. */
+/** A call from a plugin's tab; `installationId` — the computer the user is on, `null` — the web. */
+export interface TabCall {
+  readonly callId: string;
+  readonly place: ActionPlace;
+  readonly installationId: string | null;
+}
+
+/** Why a function gave no value, as the model reads it. */
 function failureOf(
   answer: Exclude<AppFunctionRunAnswer, { kind: 'value' }>,
 ): string {
@@ -80,19 +86,26 @@ function failureOf(
   }
 }
 
+/** The context of a call from the plugin's tab in the conversation. */
+const contextOf = ({ id, projectId }: ConversationRow): MessageContext => ({
+  projectId,
+  threadId: id,
+  screen: { kind: 'thread' },
+});
+
 /** The tools of the plugins' actions: what an agent calls, and the runs of the actions. */
 @Injectable()
 export class PluginActionTools {
   constructor(
     @Inject(LocalActionRuns)
-    private readonly localRuns: Pick<LocalActionRuns, 'launch' | 'read'>,
+    private readonly localRuns: Pick<LocalActionRuns, 'launch' | 'runInTab'>,
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'resolve'>,
     @Inject(AppFunctions)
     private readonly functions: Pick<AppFunctions, 'change' | 'read'>,
     /** The user's last message: its context goes to the function. */
     @Inject(History) private readonly history: Pick<History, 'lastMessage'>,
-    /** The project of the conversation a button was pressed in. */
+    /** The project of the conversation a tab is open in. */
     @Inject(ConversationsRepository)
     private readonly conversationRows: Pick<ConversationsRepository, 'find'>,
     @Inject(SettingsRepository)
@@ -100,7 +113,7 @@ export class PluginActionTools {
     @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
   ) {}
 
-  /** The actions the app `appId` of an enabled plugin declares, a tool each; which of them run now is `checkAction`'s. */
+  /** The actions the app `appId` of an enabled plugin declares, a tool each. */
   toolsOf(
     appId: string,
     plugin: NonNullable<RecordHeader['pluginActions']>,
@@ -118,21 +131,11 @@ export class PluginActionTools {
         ...(declared.executor === 'local'
           ? { loggedArgs: (args) => ({ keys: Object.keys(args) }) }
           : {}),
-        ...(declared.changes
-          ? {
-              confirmation: {
-                kind: AGENTS_TOOL_CONFIRMATION,
-                editableArgs: false,
-                content: () => ({ toolDescription: declared.description }),
-              },
-            }
-          : {}),
         execute: ({
           args,
           caller,
           callId,
           signal,
-          pressed,
           installationId,
           placeId,
           deadline,
@@ -146,8 +149,7 @@ export class PluginActionTools {
             callId,
             args,
             signal,
-            pressed: pressed === true,
-            installationId,
+            installationId: installationId ?? null,
             placeId,
             step: { deadline, yieldSlot },
           }),
@@ -170,13 +172,12 @@ export class PluginActionTools {
   }
 
   /**
-   * Runs the action as a call of its conversation: on the user's computer or as the app's function. The function gets
-   * what the user has open: the conversation itself for a press of a button, else what his last message says.
+   * Runs the action as a call of its conversation: on the user's computer or as the app's function, which gets what the
+   * user's last message says he has open.
    */
-  async launch({
+  private async launch({
     rootId,
     callId,
-    pressed,
     installationId,
     placeId,
     step,
@@ -184,8 +185,6 @@ export class PluginActionTools {
   }: ActionLaunch): Promise<ToolRunResult> {
     const { action } = run;
     if (action.executor === 'local') {
-      if (installationId === undefined)
-        throw new Error(`Call ${callId} of a local action has no computer`);
       if ((await this.library.resolve(run.ownerId, run.appId)) === null)
         return refusedRun(PLUGIN_OFF_REFUSAL);
       return this.localRuns.launch({
@@ -198,34 +197,46 @@ export class PluginActionTools {
         step,
       });
     }
-    const context = pressed
-      ? await this.conversationContext(rootId)
-      : ((await this.history.lastMessage(rootId))?.content.context ?? null);
-    const answer = await this.run(run, context);
+    const last = await this.history.lastMessage(rootId);
+    const answer = await this.runFunction(run, last?.content.context ?? null);
     return answer.kind === 'refuse'
       ? refusedRun(answer)
       : this.resultOf(callId, answer);
   }
 
-  /** Runs a reading action for the plugin's screen, its app read again as for a call. */
-  async read(
+  /** Runs the action for the plugin's tab, its app read again as for a call. */
+  async runInTab(
     run: ActionRun,
-    place: ScreenPlace,
+    { place, callId, installationId }: TabCall,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
-    if (place.kind === 'server') return this.run(run, place.context);
+    const conversation =
+      place.kind === 'conversation'
+        ? await this.conversationOf(place.rootId)
+        : null;
+    const context = conversation && contextOf(conversation);
     const { action } = run;
-    if (action.executor !== 'local')
-      throw new Error(`Action ${action.name} runs on no computer`);
+    if (action.executor === 'server') return this.runFunction(run, context);
     if ((await this.library.resolve(run.ownerId, run.appId)) === null)
       return PLUGIN_OFF_REFUSAL;
-    return this.localRuns.read({ ...run, ...place, action });
+    return this.localRuns.runInTab({
+      ...run,
+      action,
+      callId,
+      installationId,
+      projectId:
+        place.kind === 'project'
+          ? place.projectId
+          : (conversation?.projectId ?? null),
+      placeId: conversation?.cli?.placeId,
+      threadId: conversation?.id ?? null,
+    });
   }
 
   /**
    * Runs the action's function with the arguments and the context: its app is read again for the user right before, so
    * a plugin he turned off meanwhile runs nothing. The function of a reading action writes nothing.
    */
-  private async run(
+  private async runFunction(
     { appId, action, ownerId, args, signal }: ActionRun,
     context: MessageContext | null,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
@@ -248,16 +259,11 @@ export class PluginActionTools {
       : this.functions.read(run);
   }
 
-  /** The context of a call from the plugin's tab in the conversation. */
-  async conversationContext(rootId: string): Promise<MessageContext> {
+  private async conversationOf(rootId: string): Promise<ConversationRow> {
     const conversation = await this.conversationRows.find(rootId);
     if (conversation === undefined)
       throw new Error(`Conversation ${rootId} of a plugin's tab is missing`);
-    return {
-      projectId: conversation.projectId,
-      threadId: rootId,
-      screen: { kind: 'thread' },
-    };
+    return conversation;
   }
 
   /** The answer for the model, its secrets masked and a long one wrapped; the whole value is stored with the call. */

@@ -40,8 +40,6 @@ type RunCommand = (
 /** Ids and kinds alone: a path, a text of a file and a line of a program never reach the log. */
 function commandFields({ kind, body }: DesktopCommand): LogFields {
   switch (kind) {
-    case 'availability':
-      return { projectId: body.projectId, placeId: body.placeId };
     case 'action':
       return {
         projectId: body.projectId,

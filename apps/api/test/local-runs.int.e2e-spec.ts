@@ -5,18 +5,15 @@
 // Proven elsewhere and not repeated here:
 // - unit `desktop-actions.spec.ts`: a command is written once and closes once; a late answer or one of another installation is refused;
 // - unit `call-address.spec.ts`: which computer a call goes to;
-// - unit `action-check.spec.ts`: when an action runs, asks the user or is refused.
+// - unit `action-check.spec.ts`: when an action runs or is refused.
 
 import { randomUUID } from 'node:crypto';
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
-import {
-  ActionUnavailableErrorSchema,
-  PluginKeySchema,
-} from '@overture-os/contracts';
+import { PluginKeySchema } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { RuntimeWorkers } from '@overture-os/runtime';
 import { describe, expect, it } from 'vitest';
-import { expectBody, untilAnswered } from './support/api';
+import { untilAnswered } from './support/api';
 import { type FakeDesktop, signInDesktop } from './support/desktop';
 import {
   ANSWER,
@@ -24,11 +21,9 @@ import {
   desktopSuite,
   NEXT_ANSWER,
   NEXT_MESSAGE,
-  openCard,
   PROGRAM,
   PROGRAM_DONE,
   PROJECT_FOLDER_ID,
-  startProgram,
   TEST_TIMEOUT_MS,
 } from './support/desktop-suite';
 import { BUILTIN } from './support/library';
@@ -37,37 +32,19 @@ describe("calls that run on the user's computer", () => {
   const suite = desktopSuite([PROJECT_FOLDER_ID]);
   const { app, connect, newUser, askFor } = suite;
 
-  // Catches: the web or another computer of the same user that allows a program on this one or closes its card.
+  // Catches: an action that asks for a card before it runs, or goes to another computer of the same user.
   it(
-    'only the computer of the call decides on its card',
+    'a call runs at once on the computer the message was written on',
     async () => {
       const { web, desktop } = await newUser();
       const other = await connect(await signInDesktop(app, web.session));
       const threadId = await askFor(desktop, callOf('run_program', PROGRAM));
-      const { decisionId } = await openCard(desktop.api, threadId);
 
-      for (const client of [web, other.api]) {
-        expect(await openCard(client, threadId)).toMatchObject({
-          decisionId,
-          otherDesktop: true,
-        });
-        for (const approve of [true, false]) {
-          const { reason } = await expectBody(
-            client.raw('post', `/decisions/${decisionId}`, { approve }),
-            409,
-            ActionUnavailableErrorSchema,
-          );
-          expect(reason).toBe('other_desktop');
-        }
-      }
-      const own = await openCard(desktop.api, threadId);
-      expect([own.status, own.otherDesktop]).toEqual(['open', undefined]);
-      expect(desktop.actions).toEqual([]);
-
-      const { command } = await startProgram(desktop, threadId);
+      const command = await desktop.received('run_program');
       expect(command.body.args).toEqual(PROGRAM);
       expect((await desktop.answer(command, PROGRAM_DONE)).status).toBe(204);
-      await untilAnswered(web, threadId, ANSWER);
+      const { decisions } = await untilAnswered(web, threadId, ANSWER);
+      expect(decisions).toEqual([]);
       expect(other.actions).toEqual([]);
     },
     TEST_TIMEOUT_MS,
@@ -95,14 +72,16 @@ describe("calls that run on the user's computer", () => {
     {
       name: 'a carried out call',
       call: callOf('run_program', PROGRAM),
-      end: async (desktop, threadId) => {
-        const { command } = await startProgram(desktop, threadId);
-        await desktop.answer(command, PROGRAM_DONE);
+      end: async (desktop) => {
+        await desktop.answer(
+          await desktop.received('run_program'),
+          PROGRAM_DONE,
+        );
       },
       record: 'plugin_action_call plugin:project_folder/run_program success',
     },
     {
-      name: 'a refused call',
+      name: 'a call that did not start',
       call: callOf('read_file', { path: 'report.csv' }),
       end: async (desktop) => {
         await desktop.answer(await desktop.received('read_file'), {
@@ -110,14 +89,13 @@ describe("calls that run on the user's computer", () => {
           reason: 'folder_unavailable',
         });
       },
-      record:
-        'plugin_action_call plugin:project_folder/read_file refused folder_unavailable',
+      record: 'plugin_action_call plugin:project_folder/read_file tool_error',
     },
     {
       name: 'a stopped call',
       call: callOf('run_program', PROGRAM),
       end: async (desktop, threadId) => {
-        const { command } = await startProgram(desktop, threadId);
+        const command = await desktop.received('run_program');
         await desktop.api.interrupt(threadId);
         await desktop.stopped(command);
         const late = await desktop.answer(command, PROGRAM_DONE);
@@ -131,9 +109,9 @@ describe("calls that run on the user's computer", () => {
       call: callOf('run_program', PROGRAM),
       bySubagent: true,
       end: async (desktop, threadId) => {
-        const { card, command } = await startProgram(desktop, threadId);
-        expect(card.agentId).not.toBe(threadId);
-        await desktop.api.stopAgent(card.agentId);
+        const command = await desktop.received('run_program');
+        const { agents } = await desktop.api.history(threadId);
+        await desktop.api.stopAgent(agents[0]!.agentId);
         await desktop.stopped(command);
         const late = await desktop.answer(command, PROGRAM_DONE);
         expect(late.status).toBe(404);
@@ -177,7 +155,7 @@ describe("calls that run on the user's computer", () => {
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: the number of the user's installation in an answer of the API (a message, a queued or a delayed one, a call, a press, a card),
+  // Catches: the number of the user's installation in an answer of the API (a message, a queued or a delayed one, a call, a press),
   //   in the export file, in what the model reads or in the history a fork copies.
   it(
     'the number of the installation stays on the server',
@@ -185,7 +163,6 @@ describe("calls that run on the user's computer", () => {
       const { web, desktop } = await newUser();
       const { installationId } = desktop.session;
       const threadId = await askFor(desktop, callOf('run_program', PROGRAM));
-      const pressId = randomUUID();
 
       /** The reads whose answer holds the number. */
       const leaks = async (paths: readonly string[]): Promise<string[]> => {
@@ -213,11 +190,11 @@ describe("calls that run on the user's computer", () => {
         `/threads/${threadId}`,
         `/threads/${threadId}/history`,
         `/threads/${threadId}/agents`,
-        `/plugin-actions?threadId=${threadId}`,
+        '/plugin-actions',
       ];
 
-      // The card is open, one message waits in the queue and one for its time
-      await openCard(desktop.api, threadId);
+      // The program runs, one message waits in the queue and one for its time
+      const command = await desktop.received('run_program');
       await desktop.api.send(threadId, NEXT_MESSAGE);
       const delayed = await desktop.api.raw(
         'post',
@@ -234,12 +211,10 @@ describe("calls that run on the user's computer", () => {
       expect(await leaks(reads)).toEqual([]);
 
       // The call and a press of the plugin's button are over
-      const { command } = await startProgram(desktop, threadId);
       await desktop.answer(command, PROGRAM_DONE);
       await untilAnswered(desktop.api, threadId, NEXT_ANSWER);
       const [press] = await Promise.all([
         desktop.api.raw('post', `/threads/${threadId}/actions`, {
-          callId: pressId,
           plugin: PluginKeySchema.enum.project_folder,
           action: 'list_changes',
           args: {},
@@ -254,18 +229,13 @@ describe("calls that run on the user's computer", () => {
       expect(press.status).toBe(200);
       expect(press.text).not.toContain(installationId);
       expect(await kindsWithNumber(threadId)).toEqual([
-        'action_call',
         'model_answer',
         'task',
         'user_message',
       ]);
-      expect(
-        await leaks([
-          ...reads,
-          `/threads/${threadId}/actions/${pressId}`,
-          `/threads/${threadId}/export`,
-        ]),
-      ).toEqual([]);
+      expect(await leaks([...reads, `/threads/${threadId}/export`])).toEqual(
+        [],
+      );
       expect(JSON.stringify(suite.harness.model.calls)).not.toContain(
         installationId,
       );
@@ -287,10 +257,10 @@ describe("calls that run on the user's computer", () => {
     async () => {
       const { web, desktop } = await newUser();
       const threadId = await askFor(desktop, callOf('run_program', PROGRAM));
-      const { card } = await startProgram(desktop, threadId);
+      const { body } = await desktop.received('run_program');
       const outcomes = async () =>
         (await web.history(threadId)).entries.flatMap((entry) =>
-          entry.kind === 'tool_result' && entry.content.callId === card.callId
+          entry.kind === 'tool_result' && entry.content.callId === body.callId
             ? [entry.content.outcome]
             : [],
         );

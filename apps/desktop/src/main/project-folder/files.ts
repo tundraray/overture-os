@@ -7,16 +7,10 @@ import type {
 import { ActionError } from './action-error';
 import { requireInFolder } from './folder-path';
 
-const TEXT_LIMIT_BYTES = 512 * 1024;
-
 /** The whole text with its byte order mark, so that a changed file keeps it. */
 async function readText(file: string): Promise<string> {
-  const info = await stat(file);
-  if (!info.isFile()) throw new ActionError('This is not a file.');
-  if (info.size > TEXT_LIMIT_BYTES)
-    throw new ActionError(
-      'The file is larger than 512 KB and is not read as text. Add it to the conversation with add_file.',
-    );
+  if (!(await stat(file)).isFile())
+    throw new ActionError('This is not a file.');
   const bytes = await readFile(file);
   try {
     if (!bytes.includes(0))

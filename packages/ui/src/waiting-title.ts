@@ -3,7 +3,6 @@ import type { uiMessages } from './translations';
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
-  AGENTS_CLI_START_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
@@ -15,7 +14,6 @@ import {
   TRAINER_PLAN_CONFIRMATION,
   TRAINER_OFFER_CONFIRMATION,
   type Confirmation,
-  type HistoryEntry,
 } from '@overture-os/contracts';
 import { cliExecutorOf, cliNameOf, type FeedView } from '@overture-os/client';
 
@@ -23,9 +21,6 @@ type WaitingKey = MessageKeys<
   typeof uiMessages.en,
   NestedKeyOf<typeof uiMessages.en>
 >;
-
-/** Who asks for a decision: the user himself by a plugin's button, the conversation's chat, or an agent of it. */
-export type Asker = 'user' | 'chat' | 'agent';
 
 type WaitingSource = { key: WaitingKey; values?: TranslationValues };
 
@@ -60,31 +55,24 @@ export function waitingSource(
   view: FeedView | null,
   description: string,
 ): WaitingSource | null {
-  const asker = askerOf(decision, view);
-  const who = asker === 'agent' ? 'agent' : 'chat';
+  const byChat = askedByChat(decision, view);
+  const who = byChat ? 'chat' : 'agent';
   switch (decision.kind) {
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
-    case AGENTS_QUESTION_CONFIRMATION:
-    case AGENTS_TOOL_CONFIRMATION: {
-      const cli =
-        asker === 'user' ? null : cliSource(decision, view, description);
+    case AGENTS_QUESTION_CONFIRMATION: {
+      const cli = cliSource(decision, view, description);
       if (cli !== null) return cli;
     }
   }
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:
-      switch (asker) {
-        case 'user':
-          return { key: 'agents.decision.byUser' };
-        case 'chat':
-          return { key: 'agents.decision.byChat' };
-        case 'agent':
-          return {
+      return byChat
+        ? { key: 'agents.decision.byChat' }
+        : {
             key: 'agents.decision.byAgent',
             values: { description },
           };
-      }
     // MC-5: "Chat proposes:", "Agent “{name}” proposes:".
     case AGENTS_ACTION_PLAN_CONFIRMATION:
       return {
@@ -124,25 +112,15 @@ export function waitingSource(
           };
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
     case AGENTS_CLI_PLAN_CONFIRMATION:
-    case AGENTS_CLI_START_CONFIRMATION:
     case AGENTS_BRIEF_CONFIRMATION:
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:
       return null;
   }
 }
 
-/** Whether a button press made the call `callId`, by the loaded entries of the conversation. */
-const isPressed = (entries: readonly HistoryEntry[], callId: string): boolean =>
-  entries.some(
-    (entry) =>
-      entry.kind === 'action_call' &&
-      entry.content.source === 'button' &&
-      entry.content.call.callId === callId,
-  );
-
 /** `view` — the feed the decision waits in; a decision of a sub-agent's own feed is that agent's. */
-export function askerOf(decision: Confirmation, view: FeedView | null): Asker {
-  if (view?.kind !== 'thread' || decision.agentId !== view.chat.rootAgentId)
-    return 'agent';
-  return isPressed(view.entries, decision.callId) ? 'user' : 'chat';
-}
+export const askedByChat = (
+  decision: Confirmation,
+  view: FeedView | null,
+): boolean =>
+  view?.kind === 'thread' && decision.agentId === view.chat.rootAgentId;

@@ -53,10 +53,7 @@ function entryLines(entry: HistoryEntry): string[] | null {
         ...entry.content.toolCalls.map(callLine),
       ];
     case 'action_call':
-      return [
-        header(entry, [`source=${entry.content.source}`]),
-        callLine(entry.content.call),
-      ];
+      return [header(entry), callLine(entry.content.call)];
     case 'procedure_operation': {
       const { procedureCallId, operationId, call } = entry.content;
       return [

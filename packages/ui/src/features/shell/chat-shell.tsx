@@ -248,13 +248,13 @@ function PanelContentData({
   const conversationProject = useConversationProject();
   const projectId =
     threadId === null ? projectIdOfTarget(target) : conversationProject;
-  const place = useMemo(() => {
-    if (threadId !== null) return { threadId };
-    return projectId == null ? {} : { projectId };
-  }, [threadId, projectId]);
   // A new chat's id is reserved before the server has the conversation: until its first read nothing else finds it.
   const saved = useFeedSelector(({ view }) => view !== null, false);
-  const plugins = usePluginActions(threadId === null || saved ? place : null);
+  const place = useMemo(() => {
+    if (threadId !== null) return saved ? { threadId } : null;
+    return projectId == null ? {} : { projectId };
+  }, [threadId, saved, projectId]);
+  const plugins = usePluginActions();
   const run = useFeedSelector(selectRun, null);
   const focus = useFeedSelector(selectFocus, null);
   return (

@@ -1,9 +1,7 @@
 import {
   ActionCallBodySchema,
-  ActionCallViewSchema,
   type ActionCallBody,
   type PluginActions,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
@@ -72,7 +70,6 @@ const ACTIONS: PluginActions = {
       description: 'Adds a file',
       inputs: [],
       changes: false,
-      availability: { available: true },
     },
   ],
 };
@@ -83,19 +80,20 @@ const CHANGES = {
     { path: 'totals.csv', status: 'modified' },
     { path: 'old.csv', status: 'deleted' },
   ],
-  more: 0,
 };
 
-const unavailable = (reason: ToolRefusalReason, detail?: string) =>
+/** The answer about an action that failed, with its own words. */
+const failed = (text: string) =>
   HttpResponse.json(
     {
-      statusCode: 409,
-      message: 'Action unavailable',
-      errorCode: 'ACTION_UNAVAILABLE',
-      reason,
-      detail,
+      statusCode: 422,
+      message: 'The function failed',
+      errorCode: 'APP_FUNCTION_FAILED',
+      reason: 'exception',
+      text,
+      timeoutSeconds: 30,
     },
-    { status: 409 },
+    { status: 422 },
   );
 
 /** The tab of the conversation `t1` in a project, in the app's window on a computer with the project's folder. */
@@ -106,6 +104,7 @@ function renderTab({
   place = { threadId: 't1' },
   projectId = 'p1',
   desktop = true,
+  folder = 'D:\\Work\\Reports',
   feed = null,
 }: {
   read?: () => Response;
@@ -113,6 +112,7 @@ function renderTab({
   addError?: string | null;
   picked?: ProjectFileChoice;
   desktop?: boolean;
+  folder?: string | null;
   feed?: Parameters<typeof FeedProvider>[0]['feed'];
 } & Partial<Pick<OpenPlugin, 'place' | 'projectId'>> = {}) {
   const reads: unknown[] = [];
@@ -125,30 +125,13 @@ function renderTab({
     http.post('/api/threads/t1/actions', async ({ request }) => {
       const body = ActionCallBodySchema.parse(await request.json());
       presses.push(body);
-      const call = {
-        callId: body.callId,
-        tool: 'plugin__project_folder__add_file',
-        server: null,
-        args: body.args,
-      };
-      return HttpResponse.json(
-        ActionCallViewSchema.parse({
-          call: { ...call, state: 'done' },
-          result: historyEntry({
-            seq: 2,
-            kind: 'tool_result',
-            content: {
-              ...call,
-              outcome: addError === null ? 'success' : 'tool_error',
-              text: addError,
-            },
-          }),
-        }),
-      );
+      return addError === null
+        ? HttpResponse.json({ value: null })
+        : failed(addError);
     }),
   );
   const projectsOnComputer: ProjectsOnComputer = {
-    read: () => Promise.resolve({ folder: 'D:\\Work\\Reports', sidebar: {} }),
+    read: () => Promise.resolve({ folder, sidebar: {} }),
     chooseFolder: () => Promise.resolve(null),
     chooseFile: () => Promise.resolve(picked),
     saveSidebar: () => Promise.resolve(),
@@ -159,7 +142,7 @@ function renderTab({
         <FeedProvider feed={feed}>
           <AppView
             record={FOLDER_APP}
-            plugin={{ actions: ACTIONS, place, projectId, reload: () => {} }}
+            plugin={{ actions: ACTIONS, place, projectId }}
             onUnavailable={() => {}}
             toChat={null}
             toField={() => {}}
@@ -265,7 +248,7 @@ describe("the project folder's tab", () => {
     }
   });
 
-  // Catches: a wrong reason in place of the list, or no way out of it.
+  // Catches: a list that failed without its error, or no way out of it.
   it.each<{
     name: string;
     tab: Parameters<typeof renderTab>[0];
@@ -275,8 +258,7 @@ describe("the project folder's tab", () => {
     {
       name: 'nothing changed',
       tab: {
-        read: () =>
-          HttpResponse.json({ value: { ...CHANGES, files: [], more: 0 } }),
+        read: () => HttpResponse.json({ value: { ...CHANGES, files: [] } }),
       },
       text: 'No uncommitted changes',
       buttons: ['Refresh', 'Add another file…'],
@@ -288,46 +270,28 @@ describe("the project folder's tab", () => {
       buttons: ['Refresh', 'Add another file…'],
     },
     {
-      name: 'no git on the computer',
-      tab: { read: () => unavailable('program_missing', 'git') },
-      text: 'git was not found',
-      buttons: ['Try again', 'Add another file…'],
+      name: 'an action that failed on the computer',
+      tab: { read: () => failed('git is not installed') },
+      text: 'git is not installed',
+      buttons: ['Try again', 'Change', 'Add another file…'],
     },
     {
       name: 'no folder chosen',
-      tab: { read: () => unavailable('folder_not_chosen') },
-      text: 'Choose the project folder',
-      buttons: ['Choose folder'],
-    },
-    {
-      name: 'a conversation outside projects',
-      tab: { read: () => unavailable('folder_not_chosen'), projectId: null },
-      text: 'This chat has no project, so there is no folder',
-      buttons: [],
-    },
-    {
-      name: 'the folder does not open',
-      tab: { read: () => unavailable('folder_unavailable') },
-      text: 'The project folder is unavailable',
-      buttons: ['Change'],
+      tab: { read: () => failed('No folder is chosen'), folder: null },
+      text: 'No folder is chosen',
+      buttons: ['Try again', 'Choose folder'],
     },
     {
       name: 'Web',
-      tab: { read: () => unavailable('desktop_required'), desktop: false },
-      text: "The folder's files are visible in Desktop",
-      buttons: [],
-    },
-    {
-      name: 'another computer',
-      tab: { read: () => unavailable('other_desktop') },
-      text: 'Available on the computer where the work started',
+      tab: { read: () => failed('No computer'), desktop: false },
+      text: 'No computer',
       buttons: ['Try again'],
     },
     {
       name: 'a failed reading',
       tab: { read: () => new HttpResponse(null, { status: 500 }) },
       text: "Couldn't read the changes",
-      buttons: ['Try again'],
+      buttons: ['Try again', 'Change', 'Add another file…'],
     },
   ])('$name', async ({ tab, text, buttons }) => {
     renderTab(tab);

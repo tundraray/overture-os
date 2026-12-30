@@ -7,7 +7,6 @@ import type {
   CliTurnResult,
 } from '@overture-os/contracts';
 import type { AskServer } from '../command-channel';
-import { folderState } from '../project-folder/folder-path';
 import { openActionServer } from './action-server';
 import {
   CliError,
@@ -20,14 +19,17 @@ import { findCli, type FoundCli } from './find-cli';
 import {
   filesFolder,
   keepFolder,
+  type Place,
+  preparePlace,
   readPlace,
   readSession,
   saveSession,
 } from './place';
 import { openTurnFeed } from './turn-feed';
 
-/** How long a stop waits for a program that is still starting: one stopped earlier may leave its command alive. */
-const START_MS = 10_000;
+/** How long the program may take to stop itself; after that its processes are ended. */
+const INTERRUPT_MS = 5000;
+/** How long the closing app waits for the server to take the last events. */
 const DELIVERY_MS = 5000;
 
 const INTERRUPTED: CliEnd = { outcome: 'interrupted' };
@@ -49,19 +51,11 @@ function notFound(
   }
 }
 
-/** The value of `work`, or an interrupted end when it is not there `ms` after `from`. */
-const within = <T>(work: Promise<T>, from: Promise<void>, ms: number) =>
-  Promise.race([work, from.then(() => delay(ms, INTERRUPTED, { ref: false }))]);
-
 /** A stop asked for by the app takes the place of what the program says, unless it had finished its work. */
-function finalEnd(own: CliEnd, asked: CliEnd | undefined): CliEnd {
-  if (!asked || (own.outcome === 'completed' && asked.outcome !== 'failed'))
-    return own;
-  return {
-    ...asked,
-    ...(own.costUsd !== undefined && { costUsd: own.costUsd }),
-  };
-}
+const finalEnd = (own: CliEnd, asked: CliEnd | undefined): CliEnd =>
+  !asked || (own.outcome === 'completed' && asked.outcome !== 'failed')
+    ? own
+    : asked;
 
 /**
  * A turn of a CLI on this computer. It lives by itself: the commands of the server only attach to it, and neither a lost
@@ -85,6 +79,8 @@ export function openTurn({
   /** The first reason to stop stays. */
   const stopping: { end?: CliEnd } = {};
   const stopAsked = Promise.withResolvers<void>();
+  /** Ends the downloads of a start that is stopped. */
+  const stopSignal = new AbortController();
   /** The messages the program has or is about to get. */
   const given = new Set(command.messages.map(({ id }) => id));
   /** The messages the program has got. */
@@ -98,6 +94,7 @@ export function openTurn({
     stopping.end = end;
     logger.info('cli turn stopping', { outcome: end.outcome });
     stopAsked.resolve();
+    stopSignal.abort();
   }
 
   const feed = openTurnFeed({
@@ -140,13 +137,34 @@ export function openTurn({
     }));
   }
 
-  async function startProgram(): Promise<CliRunning> {
-    await previous;
+  /** The place with every file of the messages: the window prepares one only for a message the user sends himself. */
+  async function openPlace(): Promise<Place> {
+    const source =
+      start.projectId === null
+        ? await readPlace(userId, placeId)
+        : { projectId: start.projectId };
+    if (!source) throw new CliError({ reason: 'folder_not_chosen' });
+    const files = command.messages.flatMap((message) => message.files);
+    const prepared = await preparePlace(
+      { placeId, source, files },
+      { userId, send, signal: stopSignal.signal, logger },
+    );
+    if (prepared.status === 'file_not_saved')
+      throw new CliError({
+        reason: 'cli_failed',
+        detail: `${prepared.file} was not saved on this computer: ${prepared.reason}`,
+      });
+    if (prepared.status !== 'ready')
+      throw new CliError({ reason: prepared.status });
     const place = await readPlace(userId, placeId);
     if (!place) throw new CliError({ reason: 'folder_not_chosen' });
+    return place;
+  }
+
+  async function startProgram(): Promise<CliRunning> {
+    await previous;
+    const place = await openPlace();
     const { folder } = place;
-    if ((await folderState(folder)) !== 'ready')
-      throw new CliError({ reason: 'folder_unavailable' });
     const found = await findCli(adapter.program, folder, logger);
     if (found.status !== 'found')
       throw new CliError(notFound(found.status, adapter.program.name));
@@ -184,7 +202,10 @@ export function openTurn({
     const startedAt = Date.now();
     let own: CliEnd;
     try {
-      const program = await within(running, stopAsked.promise, START_MS);
+      const program = await Promise.race([
+        running,
+        stopAsked.promise.then(() => INTERRUPTED),
+      ]);
       if ('outcome' in program) own = program;
       else {
         logger.info('cli turn started', { durationMs: Date.now() - startedAt });
@@ -197,8 +218,12 @@ export function openTurn({
               errorName: (error as Error).name,
             }),
           );
-        await Promise.race([ended, stopAsked.promise]);
-        own = await within(ended, stopAsked.promise, adapter.interruptMs);
+        own = await Promise.race([
+          ended,
+          stopAsked.promise.then(() =>
+            delay(INTERRUPT_MS, INTERRUPTED, { ref: false }),
+          ),
+        ]);
       }
     } catch (error) {
       own = toEnd(error);
