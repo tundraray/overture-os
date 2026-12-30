@@ -340,7 +340,7 @@ function FolderFiles({
           type="button"
           variant="outline"
           size="sm"
-          className="shrink-0"
+          className="shrink-0 aria-disabled:opacity-50"
           disabled={reading}
           focusableWhenDisabled
           onClick={tab.refresh}
@@ -418,7 +418,7 @@ function ChangedFileRow({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-7 shrink-0"
+              className="h-7 shrink-0 aria-disabled:opacity-50"
               aria-label={t('addLabel', { file: path })}
               aria-describedby={reason === null ? undefined : reasonId}
               disabled={state?.kind === 'adding' || reason !== null}
@@ -557,6 +557,7 @@ function OtherFileButton({
         type="button"
         variant="outline"
         size="sm"
+        className="aria-disabled:opacity-50"
         aria-describedby={reason === null ? undefined : reasonId}
         disabled={choosing || state?.kind === 'adding' || reason !== null}
         focusableWhenDisabled

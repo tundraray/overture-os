@@ -41,7 +41,7 @@ export function FolderRow({
       <Button
         variant="outline"
         size="sm"
-        className="shrink-0"
+        className="shrink-0 aria-disabled:opacity-50"
         disabled={choosing}
         focusableWhenDisabled
         onClick={() => void choose()}

@@ -12,16 +12,19 @@ export const pluginPlaceKey = ({
   projectId,
 }: PluginActionsQuery): string => threadId ?? projectId ?? '';
 
+const notAsked = new Promise<never>(() => {});
+
 /**
  * The shipped plugins with their actions: the one list behind the plugin's page, its row in the panel's «+» and the
- * buttons of its tab. Read with the place it is asked for and each time the live stream opens.
+ * buttons of its tab. Read with the place it is asked for and each time the live stream opens; loading while the place
+ * is `null`, not known yet.
  */
 export function usePluginActions(
-  place: PluginActionsQuery,
+  place: PluginActionsQuery | null,
 ): Resource<PluginActions[]> {
   const plugins = useResource(
-    () => pluginActionsApi.list(place),
-    pluginPlaceKey(place),
+    () => (place === null ? notAsked : pluginActionsApi.list(place)),
+    place === null ? 'unknown' : pluginPlaceKey(place),
     'plugin actions',
     useReadErrors(),
   );

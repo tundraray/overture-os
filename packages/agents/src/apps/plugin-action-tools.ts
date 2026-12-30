@@ -16,7 +16,7 @@ import {
   readToolResultSettings,
 } from '../tools/results/large-result';
 import { storedValueResult } from '../tools/results/value-result';
-import { fieldsSchema } from '../tools/run-code/typed-fields';
+import { actionArgsSchema } from '../tools/run-code/typed-fields';
 import type {
   OutsideAgentTool,
   OutsideToolInput,
@@ -108,7 +108,7 @@ export class PluginActionTools {
       const tool: OutsideAgentTool<ActionArgs> = {
         name,
         description: declared.description,
-        argsSchema: fieldsSchema(declared.inputs),
+        argsSchema: actionArgsSchema(declared.inputs),
         mode: 'outside',
         deferred: true,
         readOnly: !declared.changes,

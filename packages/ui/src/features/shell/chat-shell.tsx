@@ -252,7 +252,9 @@ function PanelContentData({
     if (threadId !== null) return { threadId };
     return projectId == null ? {} : { projectId };
   }, [threadId, projectId]);
-  const plugins = usePluginActions(place);
+  // A new chat's id is reserved before the server has the conversation: until its first read nothing else finds it.
+  const saved = useFeedSelector(({ view }) => view !== null, false);
+  const plugins = usePluginActions(threadId === null || saved ? place : null);
   const run = useFeedSelector(selectRun, null);
   const focus = useFeedSelector(selectFocus, null);
   return (
