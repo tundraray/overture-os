@@ -105,8 +105,8 @@ export class History {
 
   /**
    * What a step works on: the entries after the boundary of the last `compaction` — its tail, the compaction
-   * entry and what follows it (context-compaction KD-5) — or all of them before the first one. The model sees
-   * nothing earlier (KD-7), and the only open calls earlier are the parked ones (`readParkedCalls`).
+   * entry and what follows it — or all of them before the first one. The model sees
+   * nothing earlier, and the only open calls earlier are the parked ones (`readParkedCalls`).
    */
   async visible(taskId: string): Promise<HistoryEntry[]> {
     return (await this.rows.visible(taskId)).map(toEntry);
@@ -129,7 +129,7 @@ export class History {
   }
 
   /**
-   * A window for the user read backwards (live-feed KD-5): the last `limit` shown entries before `beforeSeq`
+   * A window for the user read backwards: the last `limit` shown entries before `beforeSeq`
    * (of the whole history without it), in order.
    */
   async pageBefore(
@@ -162,7 +162,7 @@ export class History {
     return rows.reverse().map(toEntry);
   }
 
-  /** The successful results of the named tools and the user's first message after each, in order (KD-6). */
+  /** The successful results of the named tools and the user's first message after each, in order. */
   async successfulResults(
     taskId: string,
     tools: readonly string[],
@@ -178,14 +178,13 @@ export class History {
   }
 
   /**
-   * The session's assignment: the text of its `task` entry, its first own entry (data-model design-agents.md,
-   * KD-6). A session without one is broken.
+   * The session's assignment: the text of its `task` entry, its first own entry. A session without one is broken.
    */
   async taskText(taskId: string): Promise<string> {
     return (await this.task(taskId)).text;
   }
 
-  /** The session's first entry, its task: the text and the files a restart repeats (conversation-files DC-12). */
+  /** The session's first entry, its task: the text and the files a restart repeats. */
   async task(taskId: string): Promise<HistoryContent<'task'>> {
     const [first] = await this.through(taskId, 1);
     if (first?.kind !== 'task')
@@ -212,8 +211,8 @@ export class History {
   }
 
   /**
-   * The session's last message: its last `task` or `user_message` entry, whatever was compacted since
-   * (improvements design-server.md KD-1); `undefined` for a session without one.
+   * The session's last message: its last `task` or `user_message` entry, whatever was compacted since; `undefined`
+   * for a session without one.
    */
   async lastMessage(taskId: string): Promise<UserMessageEntry | undefined> {
     const [last] = await this.lastMessages(taskId, 1);
@@ -222,7 +221,7 @@ export class History {
 
   /**
    * The session's last `limit` messages — `task` or `user_message` entries — oldest first, whatever was compacted
-   * since (read-marks KD-5).
+   * since.
    */
   async lastMessages(
     taskId: string,
@@ -233,7 +232,7 @@ export class History {
     return rows.reverse().map((row) => toEntry(row) as UserMessageEntry);
   }
 
-  /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */
+  /** Every entry through `throughSeq`, in order: the parent's part of a fork's history. */
   async through(taskId: string, throughSeq: number): Promise<HistoryEntry[]> {
     return (await this.rows.through(taskId, throughSeq)).map(toEntry);
   }

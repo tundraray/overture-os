@@ -41,7 +41,7 @@ export function useQuality(): (value: number | null) => string {
 }
 
 /**
- * data-table.md, the two-line variant at every width: the panel is 360–480 px, so the run tab has one layout (TR-02). Each
+ * data-table.md, the two-line variant at every width: the panel is 360–480 px, so the run tab has one layout. Each
  * row is its name, then its other cells through « · »; every cell names what its number belongs to.
  */
 export function TwoLines({

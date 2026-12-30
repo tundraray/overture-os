@@ -3,7 +3,7 @@ import {
   type TrackerTaskStatus,
 } from '@overture-os/contracts';
 
-/** A card's status the board shows until the list's next answer (tracker-extras KD-3). */
+/** A card's status the board shows until the list's next answer. */
 export type PendingMove = { taskId: string; status: TrackerTaskStatus };
 
 export type BoardColumn<T> = { status: TrackerTaskStatus; tasks: T[] };
@@ -24,7 +24,7 @@ export function boardColumns<
 }
 
 /**
- * The status a card released over a column takes (KD-3): the column's own, or `null` — released over the column the
+ * The status a card released over a column takes: the column's own, or `null` — released over the column the
  * card stands in or outside the columns, which changes nothing. `over` is the column's mark, absent outside them.
  */
 export function dropStatus(

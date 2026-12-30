@@ -10,9 +10,9 @@ import { isUuid } from '../../common/is-uuid';
 import { sectionOrder } from './section-order';
 
 /**
- * The user's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»):
+ * The user's sections of his conversation list:
  * create, rename, delete and reorder. Each goes by the user of the session, so a missing,
- * another's and a malformed id answer the same 404 `SECTION_NOT_FOUND`. No live event is sent (KD-4); the log
+ * another's and a malformed id answer the same 404 `SECTION_NOT_FOUND`. No live event is sent; the log
  * carries ids and counts, never a name.
  */
 @Injectable()
@@ -54,7 +54,7 @@ export class SectionsService {
 
   /**
    * Rewrites the positions of every section of the user in one transaction: the listed first in the sent order,
-   * the rest after them in their former order; another's and unknown ids are skipped (DC-3).
+   * the rest after them in their former order; another's and unknown ids are skipped.
    */
   async reorder(ownerId: string, sectionIds: readonly string[]): Promise<void> {
     const order = await this.db.transaction(async () => {

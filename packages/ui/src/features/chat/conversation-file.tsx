@@ -24,7 +24,7 @@ import { cn } from '../../utils';
 import { useOpenFile } from './open-file';
 
 /**
- * What a press on a file's tile or row does (file-preview FP-01, FP-03; MC-1): an image or a text opens its panel tab,
+ * What a press on a file's tile or row does: an image or a text opens its panel tab,
  * a PDF a new browser tab — a button named for where it goes — and any other file stays the download link.
  */
 export const FileOpenTarget: FC<{

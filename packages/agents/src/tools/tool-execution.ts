@@ -62,7 +62,7 @@ export type ToolExecution =
       readonly output?: string | null;
       /** The tools whose calls a code run of a training tree recorded and did not send, in call order. */
       readonly recorded?: readonly string[];
-      /** The value a script gets for its call from code with `success` or `empty` (code-execution KD-2). */
+      /** The value a script gets for its call from code with `success` or `empty`. */
       readonly fullResult?: { readonly value: unknown };
       /**
        * The full result the step's commit stores with the closing, secrets masked: of a direct MCP call with `success` or
@@ -77,15 +77,15 @@ export type ToolExecution =
       readonly skill?: SkillRead;
       /** The tools a `load_tools` or `read_skill` call opened. */
       readonly tools?: readonly AgentToolDefinition[];
-      /** The file a `save_file` call saved (conversation-files DC-10). */
+      /** The file a `save_file` call saved. */
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved. */
       readonly app?: AppRef;
-      /** The `ui://` widget the listing of a direct MCP call's tool named (chat-forms KD-5). */
+      /** The `ui://` widget the listing of a direct MCP call's tool named. */
       readonly resourceUri?: string;
-      /** The links of a direct MCP call's answer, masked; the tools step numbers them (chat-elements KD-1, KD-2). */
+      /** The links of a direct MCP call's answer, masked; the tools step numbers them. */
       readonly links?: readonly McpLink[];
-      /** The images of a direct MCP call's answer; the closing in the step's commit saves them as files (chat-elements KD-3). */
+      /** The images of a direct MCP call's answer; the closing in the step's commit saves them as files. */
       readonly images?: readonly McpImage[];
     }
   | {
@@ -93,7 +93,7 @@ export type ToolExecution =
       readonly reason: ToolRefusalReason;
       /** What the refusal's text names; absent when it names nothing. */
       readonly refusalDetail?: RefusalDetail | null;
-      /** What the model reads after `[refused: <reason>]` (deep-agents KD-4); absent — the reason alone. */
+      /** What the model reads after `[refused: <reason>]`; absent — the reason alone. */
       readonly text?: string;
     };
 

@@ -53,7 +53,7 @@ import {
 } from './schedule-triggers.service';
 import { invalidSchedule } from './schedules.errors';
 
-/** Resumable: not completed and not waiting for an answer in a deleted conversation (DC-4). */
+/** Resumable: not completed and not waiting for an answer in a deleted conversation. */
 const resumable = (schedule: ScheduleRow): boolean =>
   schedule.state !== 'completed' && schedule.pausedBecause === null;
 
@@ -127,7 +127,7 @@ const ruleKey = (rule: unknown): string =>
 export type ScheduleSavedThrough = 'form' | 'chat_tool';
 
 /**
- * A user's schedules (design-schedules.md, C3, Flow 2): the routes. The owner is the
+ * A user's schedules: the routes. The owner is the
  * session's; another user's schedule answers as a missing one, and so does an id that is not a UUID. The agent
  * passes the chip rule of a message, the conversation is the owner's live one. The next term is counted in
  * the transaction that writes the schedule; «Run now» goes to the trigger service.
@@ -158,8 +158,8 @@ export class SchedulesService {
   }
 
   /**
-   * Flow 2: checks the body (`checked`), then writes the schedule with its next term; the form's route and the
-   * chat's `manage_schedule` both call it (chat-scheduling KD-1).
+   * checks the body (`checked`), then writes the schedule with its next term; the form's route and the
+   * chat's `manage_schedule` both call it.
    */
   async create(
     ownerId: string,
@@ -185,8 +185,8 @@ export class SchedulesService {
   }
 
   /**
-   * The zone and language of a schedule the chat creates, and the zone of the local time `list_schedules` gives
-   * (chat-scheduling KD-5): the zone of his profile (turn-context AC-01.9), else of the owner's schedule changed
+   * The zone and language of a schedule the chat creates, and the zone of the local time `list_schedules` gives: the
+   * zone of his profile, else of the owner's schedule changed
    * last, else the server's; the language of his profile, else of that schedule, else `en`.
    */
   async chatDefaults(
@@ -206,8 +206,9 @@ export class SchedulesService {
   }
 
   /**
-   * The saved schedule as the body of a change, and whether its conversation is deleted or closed to him: a change from the chat
-   * keeps every field it does not name (chat-scheduling KD-1), the zone and language included (AC-15.3).
+   * The saved schedule as the body of a change, and whether its conversation is deleted or closed to him: a change
+   * from the chat
+   * keeps every field it does not name, the zone and language included.
    */
   async savedBody(
     id: string,
@@ -242,8 +243,8 @@ export class SchedulesService {
   }
 
   /**
-   * Changes the schedule (AC-10.1, FR-09) after the checks of `checked`, for the form and the chat alike: the
-   * conversation is the body's by its target (chat-scheduling KD-6); the next term is counted again from now, a
+   * Changes the schedule after the checks of `checked`, for the form and the chat alike: the
+   * conversation is the body's by its target; the next term is counted again from now, a
    * completed schedule with a term ahead is active again, and a pause for a deleted conversation is lifted while
    * the schedule stays paused (`resume` restarts it).
    */
@@ -292,8 +293,8 @@ export class SchedulesService {
   }
 
   /**
-   * Resumes a paused schedule from its nearest future term (AC-02.2): 409 `SCHEDULE_NOT_RUNNABLE` for a
-   * completed one and for one waiting for an answer in a deleted conversation (DC-4). A `once` schedule whose
+   * Resumes a paused schedule from its nearest future term: 409 `SCHEDULE_NOT_RUNNABLE` for a
+   * completed one and for one waiting for an answer in a deleted conversation. A `once` schedule whose
    * term passed while it was paused is completed: a term on pause is not caught up.
    */
   async resume(id: string, ownerId: string): Promise<ScheduleView> {
@@ -312,7 +313,7 @@ export class SchedulesService {
     return this.get(id, ownerId);
   }
 
-  /** Deletes the schedule with its history; the conversations of its runs stay (AC-02.3). */
+  /** Deletes the schedule with its history; the conversations of its runs stay. */
   async delete(id: string, ownerId: string): Promise<void> {
     const deleted = isUuid(id) && (await this.schedules.delete(id, ownerId));
     if (!deleted) throw httpError('SCHEDULE_NOT_FOUND');
@@ -342,20 +343,20 @@ export class SchedulesService {
     return { runs: page.map(toRunView), nextCursor };
   }
 
-  /** «Run now» (FR-11, DC-4): the trigger service's manual trigger of the owner's schedule. */
+  /** «Run now»: the trigger service's manual trigger of the owner's schedule. */
   async runNow(id: string, ownerId: string): Promise<ScheduleRunView> {
     await this.owned(id, ownerId);
     const run = await this.triggers.runNow(id);
     return toRunView({ run, conversationOpen: true });
   }
 
-  /** The chip of the schedule's agent by the chip rule now (AC-01.3); `null` — it does not pass. */
+  /** The chip of the schedule's agent by the chip rule now; `null` — it does not pass. */
   private async agentChip(
     ownerId: string,
     agentId: string,
   ): Promise<Omit<ScheduleAgent, 'available'> | null> {
     const resolved = await this.library.resolve(ownerId, agentId);
-    // A skill never starts: it answers as a missing record (agent-guidance KD-5).
+    // A skill never starts: it answers as a missing record.
     if (
       resolved === null ||
       !isStartable(resolved) ||
@@ -375,9 +376,9 @@ export class SchedulesService {
   }
 
   /**
-   * The checks of a body the form and the chat share: the rule, the consent to `full` (chat-scheduling KD-2), the
+   * The checks of a body the form and the chat share: the rule, the consent to `full`, the
    * conversation by the target and the agent. Returns the conversation the schedule keeps: none with
-   * `new_conversation`, the owner's live one with `this_conversation` (KD-6). Nothing is written.
+   * `new_conversation`, the owner's live one with `this_conversation`. Nothing is written.
    */
   private async checked(
     ownerId: string,
@@ -425,7 +426,7 @@ export class SchedulesService {
     });
   }
 
-  /** 400 `VALIDATION_FAILED` for a rule a schedule may not have (DC-2). */
+  /** 400 `VALIDATION_FAILED` for a rule a schedule may not have. */
   private checkRule(
     { rule, timeZone }: Pick<ScheduleBody, 'rule' | 'timeZone'>,
     now: Date,
@@ -453,7 +454,7 @@ export class SchedulesService {
 
   /**
    * The owner's live conversation, a chat or the assistant's; a malformed, missing, deleted or foreign id is
-   * `THREAD_NOT_FOUND` (DC-1), and so is a training: its root refuses the trigger's message.
+   * `THREAD_NOT_FOUND`, and so is a training: its root refuses the trigger's message.
    */
   private async liveConversation(
     conversationId: string,
@@ -465,7 +466,7 @@ export class SchedulesService {
       throw httpError('THREAD_NOT_FOUND');
   }
 
-  /** The chip rule of a message (AC-01.3): an agent the owner's chat may not start is `RECORD_NOT_FOUND`. */
+  /** The chip rule of a message: an agent the owner's chat may not start is `RECORD_NOT_FOUND`. */
   private async checkAgent(
     ownerId: string,
     agentId: string | null,
@@ -474,7 +475,7 @@ export class SchedulesService {
       throw httpError('RECORD_NOT_FOUND');
   }
 
-  /** The schedule's agent: its chip and whether the chip rule passes now (UXRD SH-05). */
+  /** The schedule's agent: its chip and whether the chip rule passes now. */
   private async agentOf(
     ownerId: string,
     agentId: string | null,

@@ -45,7 +45,7 @@ const DESCRIPTION = [
 ].join('\n');
 
 /**
- * A skill as the model reads it — by `read_skill` without `part` and in the block of preloaded skills (KD-4, KD-5):
+ * A skill as the model reads it — by `read_skill` without `part` and in the block of preloaded skills:
  * its main instruction, then the lines of its parts «name — when to read» and of its scripts' tools «tool —
  * description».
  */
@@ -79,7 +79,7 @@ export function skillReading(skill: {
 
 export interface ReadSkillDeps {
   readonly library: Pick<RecordLibrary, 'skills'>;
-  /** The records chosen for the message a call answers are read from the caller's history (KD-6). */
+  /** The records chosen for the message a call answers are read from the caller's history. */
   readonly history: Pick<History, 'answeredRecords'>;
   /** Builds the tools of the scripts a reading opens. */
   readonly codeRun: Pick<RunCodeTool, 'scriptTool'>;
@@ -98,7 +98,7 @@ type FoundSkill =
     };
 
 /**
- * The skill a call names (plugins design-skills.md, KD-2, KD-6, Flow 1, Flow 2), one way for every session: a skill
+ * The skill a call names, one way for every session: a skill
  * of the step's list (`caller.listed`) chosen for the message the call answers when the call names it, else the
  * step's preloaded skill of that name (`caller.preloadedSkills`), else the winner of the name among the list's
  * skills (`nameWinner`); `null` — no skill of that name.
@@ -158,8 +158,9 @@ function openedBy(
 }
 
 /**
- * `read_skill` (plugins design-skills.md, «`read_skill`», Flow 1, Flow 2): the skill of the step's list a call
- * names (`skillOf`), its version read by the id the list gives. Without `part` the reading of the skill (`skillReading`), with it the
+ * `read_skill`: the skill of the step's list a call
+ * names (`skillOf`), its version read by the id the list gives. Without `part` the reading of the skill
+ * (`skillReading`), with it the
  * part's text; the result keeps the skill's and the version's ids, by which a call runs its scripts, and the
  * descriptions of the tools it opened (`openedBy`).
  * A name the list does not hold is refused `record_unavailable`, a part the skill has not `invalid_arguments`

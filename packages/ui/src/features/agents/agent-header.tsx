@@ -57,7 +57,7 @@ async function runControl(
 }
 
 /**
- * RN-03, MC-17: what "Start over" of a library run says and whether it can go. The new start takes
+ * what "Start over" of a library run says and whether it can go. The new start takes
  * the live version; a record gone from the read list cannot start. An unread list says nothing yet.
  */
 function restartHint(
@@ -79,7 +79,7 @@ function restartHint(
 
 /**
  * The one control button of an agent's chat, by its status, and the notices of its failure. The button is a single
- * element that changes its label, so focus stays on it after "Stop" (UXRD, focus order). In a container narrower than
+ * element that changes its label, so focus stays on it after "Stop" (focus order). In a container narrower than
  * 448 px the control is in the «⋯» menu. No optimistic status: it follows what the store read.
  */
 function AgentControl({

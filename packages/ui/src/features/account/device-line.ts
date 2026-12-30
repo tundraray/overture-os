@@ -19,8 +19,8 @@ export type BrowserTraits = {
 };
 
 /**
- * The first line of the "Notifications" section (attention-push UXRD AP-01, AP-03): the iPhone and iPad hint, the
- * device's connection, a browser that shows notifications only in the tab (MC-4), or the live-feed line of a
+ * The first line of the "Notifications" section: the iPhone and iPad hint, the
+ * device's connection, a browser that shows notifications only in the tab, or the live-feed line of a
  * permission other than `granted`.
  */
 export type DeviceLine =

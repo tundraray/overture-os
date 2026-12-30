@@ -9,7 +9,7 @@ import { builtinName } from '../../../builtin-name';
 import { RecordLabel } from '../../library/record-label';
 
 /**
- * The asking agent's record under the stack's head (RN-04): the head is one line, so the label opens the body; the
+ * The asking agent's record under the stack's head: the head is one line, so the label opens the body; the
  * chat's own request has none.
  */
 export function OriginLabel({

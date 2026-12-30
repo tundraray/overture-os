@@ -7,8 +7,8 @@ import type { FocusTarget } from '../../focus';
 import { useShellServices } from './shell-services';
 
 /**
- * What works differently inside a chat of the panel — the beside conversation's tab or a sub-agent's (feed-widgets
- * design-beside.md, KD-5, «Контекст вкладки беседы рядом»). Only the tab's body provides it; in the main area
+ * What works differently inside a chat of the panel — the beside conversation's tab or a sub-agent's. Only the tab's
+ * body provides it; in the main area
  * there is none, and the code that reads it behaves as without the tab.
  */
 export type BesideTab = {

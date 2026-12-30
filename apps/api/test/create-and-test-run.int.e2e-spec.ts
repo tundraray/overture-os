@@ -1,19 +1,3 @@
-// create-and-test / test-run and trainer-dialog - API integration (real AppModule + real Postgres + MCP fixture process, workers on,
-//   scripted model)
-// Design Docs: docs/features/create-and-test/design-test-run.md (TR-1 – TR-4: the write barrier, rights, one fix, the main
-//   path) and design-trainer-dialog.md, Test Strategy UC-1, UC-3, UC-6, UC-7 (UC-2 is folded into TR-1).
-//
-// Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`, booted again over the same database and the same
-//   scripted model for the restart (the last case). Every run starts from a chat (`start_trainer`, the chat scripted by its name) and goes through a plan:
-//   `library_overview` → `propose_plan` and its confirmed card → `create_agent`. The trainer is scripted by its description. Each test run is scripted by its test task, answering by the prompt of its version; the
-//   judge — the built-in agent `Judge`, a child of the trainer, scripted by its name — answers `passed` in JSON on a run's answer that
-//   carries `PASS`, `failed` on any other, and fails on a provider error when it carries `JUDGE_ERROR`. A judged round hands the turn
-//   to the trainer's model, which sums it up. The fixture's call log is the proof that a changing call never left.
-//
-// Not repeated here: the hand-over rules (unit `test-run-step.spec.ts`), the judge's mapping of its answer and its end (unit `judge.spec.ts`),
-//   `canTrain` rows (unit `training-rules.spec.ts`), the training's own write barrier and cap (self-learning-training), the fork's copy
-//   and its refusals (create-and-test-fork).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -570,12 +554,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     }
   }, TEST_TIMEOUT_MS);
 
-  // test-run UC-1 (AC-04.1, NFR-01) with trainer-dialog UC-2 (AC-01.3, AC-04.1, NFR-01, DC-1), the run where every test passes and
-  //   'Train' on an agent whose only conversations are its test runs (TRAINING_NO_PAST_TASKS).
-  // Catches: a changing call of a test run sent to the server or asked of the starter; a message taken by the trainer or by a
-  //   test's run; a fix round after a clean first round; test runs taken for the agent's past tasks.
   it(
-    'TR-1: a test run calls a changing and a reading tool -> only the read reaches the server, nobody is asked; messages during the round -> 404; all pass -> one round, no version',
+    'a test run calls a changing and a reading tool -> only the read reaches the server, nobody is asked; messages during the round -> 404; all pass -> one round, no version',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -692,12 +672,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // test-run UC-3 (AC-01.1, AC-08.3, AC-08.4, DC-7); trainer-dialog 'Run routes' (activation TRAINING_BASE_CHANGED).
-  // Catches: a start without the right; the trainer not shown the starter's servers; an agent visible to another user; a result
-  //   or an activation for anybody but the starter; an activation over a version the author saved since; an activation after the right
-  //   is taken; the training routes and card showing a test run.
   it(
-    "TR-2: no trainOwn -> 403 and nothing spent; the trainer lists the starter's servers; another user gets 404; a saved version -> TRAINING_BASE_CHANGED; without the right activation is 403; training routes do not see the run",
+    "no trainOwn -> 403 and nothing spent; the trainer lists the starter's servers; another user gets 404; a saved version -> TRAINING_BASE_CHANGED; without the right activation is 403; training routes do not see the run",
     async () => {
       const ownRights = await runRole('test-run-rights', { trainOwn: true });
       const anya = await user(ownRights);
@@ -810,11 +786,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // test-run UC-4 (AC-06.1 – AC-06.3, DC-5).
-  // Catches: a version proposed before the first round is judged; the fix task closed early ending the run without a fix; a third
-  //   round or a second version when the second round fails too.
   it(
-    'TR-3: an early propose_version is refused; failures in both rounds -> one version, exactly two rounds, then one model step that sums them up',
+    'an early propose_version is refused; failures in both rounds -> one version, exactly two rounds, then one model step that sums them up',
     async () => {
       const anya = await user(ownTrainers);
       const prompts = promptsOf('one-fix');
@@ -865,14 +838,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // test-run UC-5 (AC-01.2, AC-03.1, AC-03.2, AC-04.2, AC-05.1, AC-05.2, AC-07.2 – AC-07.4, AC-08.1, AC-08.2, DC-1, DC-3, DC-4, DC-6);
-  //   trainer-dialog 'Run routes' (activation by version) and the owner's rule on deleting the run's conversation.
-  // Catches: a training started beside a running test run; a failed run sent to the judge; a judge error
-  //   that decides a verdict; a wrong «N of M»; an activation while a round goes, of the active version or of one not of the run; an
-  //   activation that does not switch to the fix or changes more than the prompts; a deleted agent that loses the spend or keeps its
-  //   run links; a stop that loses or keeps the agent wrongly; a deleted conversation that marks the agent.
   it(
-    'TR-4: start -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; stops before and after the agent',
+    'start -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; stops before and after the agent',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -1071,12 +1038,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // trainer-dialog UC-1 (AC-13.5 – AC-13.7, DC-2) with one unfinished run per user (KD-8) and the run's summary (KD-9).
-  // Catches: an agent created or a test run started before the user confirmed the plan; the comment of a refused plan not
-  //   reaching the trainer; tests not of the confirmed plan run; a second run beside an unfinished one; the chat stopped or
-  //   charged by the run; a finished run woken by a message or a restart.
   it(
-    'UC-1: a plan refused with a comment -> a corrected one; only the confirmed one creates the agent and runs its tests; a second run -> 409 TEST_RUN_RUNNING; a finished run takes nothing',
+    'a plan refused with a comment -> a corrected one; only the confirmed one creates the agent and runs its tests; a second run -> 409 TEST_RUN_RUNNING; a finished run takes nothing',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -1166,15 +1129,12 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // trainer-dialog UC-3 (AC-13.1, AC-13.3).
-  // Catches: a take that writes a record into the library; another user's private agent in the trainer's list; a report that does
-  //   not name the taken agent to the chat.
   it(
-    'UC-3: an agent open to the starter is offered and taken on its card -> no record, the run ends and its report names the agent to the chat',
+    'an agent open to the starter is offered and taken on its card -> no record, the run ends and its report names the agent to the chat',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
-      // Boris leads a plugin and gives it, with a copy of his deep agent, to Anya, who turns it on (plugins KD-6)
+      // Boris leads a plugin and gives it, with a copy of his deep agent, to Anya, who turns it on
       const leads = await runRole('test-run-plugin-lead', {});
       await setRoleRights(harness.app, admin, leads.id, {
         managePlugins: true,
@@ -1236,11 +1196,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // trainer-dialog UC-7 (AC-13.4, DC-3).
-  // Catches: a server the starter may not use in a plan; an agent the starter may not start offered; a created agent shared or with
-  //   a server outside the plan.
   it(
-    "UC-7: the trainer plans a foreign server and offers another's private agent -> both refused; the agent is the starter's private record on the plan's servers",
+    "the trainer plans a foreign server and offers another's private agent -> both refused; the agent is the starter's private record on the plan's servers",
     async () => {
       const anya = await user(ownTrainers);
       const hidden = await foreignAgent(plain, 'Closed agent');
@@ -1289,11 +1246,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     TEST_TIMEOUT_MS,
   );
 
-  // trainer-dialog UC-6 (NFR-02) with test-run UC-2 (the restart under the cap). Last in the file: it boots the app again.
-  // Catches: an open card lost by a restart; a second agent after a restart; a restart that resets the spend and lets the run go
-  //   past its cap.
   it(
-    'UC-6: a restart with runs in the dialog and mid-round -> the open plan is confirmed and runs, the round keeps one agent and the spend and stops at the cap',
+    'a restart with runs in the dialog and mid-round -> the open plan is confirmed and runs, the round keeps one agent and the spend and stops at the cap',
     async () => {
       // The dialog: the plan's card is open at the restart
       const boris = await user(ownTrainers);

@@ -11,7 +11,7 @@ import type {
 
 import type { CallOrigin } from './session/call-state';
 
-/** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
+/** A tool the gate is asked about: its server, its name and its effective class. */
 export interface GateTool {
   readonly server: string;
   readonly tool: string;
@@ -29,20 +29,20 @@ export type ToolAccess =
       readonly allows: (tool: GateTool) => boolean;
     };
 
-/** Why a model call is refused (design-access.md). */
+/** Why a model call is refused. */
 export type ModelRefusalReason =
   | 'owner_disabled'
   | 'quota_exhausted'
   | 'model_not_connected'
   | 'model_not_allowed'
   | 'no_models_allowed'
-  /** The catalogue model is disabled, or cannot call tools (model-catalogue KD-4, KD-5). */
+  /** The catalogue model is disabled, or cannot call tools. */
   | 'model_disabled'
   | 'tools_not_supported';
 
 /**
  * Whether the user may call the model now: an allowed call carries the catalogue price and what the model can
- * do — a model without reasoning levels goes without reasoning (model-catalogue KD-1).
+ * do — a model without reasoning levels goes without reasoning.
  */
 export type ModelVerdict =
   | {
@@ -50,11 +50,11 @@ export type ModelVerdict =
       readonly price: ModelPrice;
       /** The reasoning levels the model supports, ascending; empty — it does not reason. */
       readonly reasoningLevels: readonly ModelReasoningLevel[];
-      /** The model sees images: image bytes go into the call (conversation-files KD-4). */
+      /** The model sees images: image bytes go into the call. */
       readonly vision: boolean;
       /** The model reads PDF files. */
       readonly pdfInput: boolean;
-      /** The longest answer in tokens; `null` — not set (model-catalogue KD-7). */
+      /** The longest answer in tokens; `null` — not set. */
       readonly maxOutputTokens: number | null;
       /** The context window in tokens, the step's compaction threshold; `null` — not set. */
       readonly contextWindowTokens: number | null;
@@ -69,7 +69,7 @@ export type ModelVerdict =
     };
 
 /**
- * Whether a call of the default embedding model may run (design-core.md, `AccessGate.embedding`): no right and
+ * Whether a call of the default embedding model may run: no right and
  * no quota is read. An allowed call carries the model, its input price and the dimensions of its vectors.
  */
 export type EmbeddingVerdict =
@@ -81,14 +81,14 @@ export type EmbeddingVerdict =
     }
   | {
       readonly kind: 'refused';
-      /** `model_disabled` — the default embedding model is disabled (model-catalogue KD-4). */
+      /** `model_disabled` — the default embedding model is disabled. */
       readonly reason:
         'owner_disabled' | 'model_not_configured' | 'model_disabled';
     };
 
 /**
- * Rights, quotas, the model catalogue and the default models as the agents see them (design-access.md,
- * ADR-0015; design-core.md KD-5, KD-6). The upper part provides it as `ACCESS_GATE`; the package
+ * Rights, quotas, the model catalogue and the default models as the agents see them. The upper part provides it as
+ * `ACCESS_GATE`; the package
  * reads no environment.
  */
 export interface AccessGate {
@@ -196,7 +196,7 @@ export const SECRET_MARK = 'changed';
 export const SYSTEM_ACTOR = 'system';
 
 /**
- * A personal token saved, replaced or removed (personal-token KD-5, DC-5): `actor` is the user or `system` after
+ * A personal token saved, replaced or removed: `actor` is the user or `system` after
  * the server rejected it; `before`/`after` is `null` when there was no token or there is none now.
  */
 export interface McpTokenChangedEntry {
@@ -211,7 +211,7 @@ export interface McpTokenChangedEntry {
 }
 
 /**
- * A tool call of an MCP App's widget that the rights let through (chat-forms KD-6, Security Considerations): how
+ * A tool call of an MCP App's widget that the rights let through (Security Considerations): how
  * the call ended, without its arguments or result. A refused one is an `access_denied` record.
  */
 export interface McpAppToolCallEntry {
@@ -351,7 +351,7 @@ export class OwnerDisabledError extends Error {
   }
 }
 
-/** `completeText` has no model to call: no default chat model is chosen (DC-3); the call does not start. */
+/** `completeText` has no model to call: no default chat model is chosen; the call does not start. */
 export class ModelNotConfiguredError extends Error {
   override readonly name = 'ModelNotConfiguredError';
   readonly reason = 'model_not_configured';

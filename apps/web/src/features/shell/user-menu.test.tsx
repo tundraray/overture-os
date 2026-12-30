@@ -117,7 +117,7 @@ afterEach(() => {
   document.documentElement.style.colorScheme = '';
 });
 
-describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
+describe('UserMenu — the signed-in user', () => {
   it("menu shows the user's name and email, «My access» and «Sign out», no dev-mode caption; «Sign out» signs out and opens the login page", async () => {
     const steps: string[] = [];
     server.use(
@@ -139,7 +139,6 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
     expect(
       within(menu).getByRole('menuitem', { name: 'My access' }),
     ).toHaveAttribute('href', '/account');
-    // Theming TP-02, KD-5: the line names the current theme and leads to its section, not just the page.
     expect(
       within(menu).getByRole('menuitem', { name: 'Theme: Graphite' }),
     ).toHaveAttribute('href', '/account#theme');

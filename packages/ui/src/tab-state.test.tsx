@@ -19,7 +19,7 @@ const resource = (
   state: Pick<Resource<string | null>, 'status' | 'data' | 'error'>,
 ): Resource<string | null> => ({ ...state, reload: () => undefined });
 
-// feed-widgets FW-03, MC-5, AC-04.6: the states every item tab shows. Catches: a deleted item (404 or `null` where the
+// the states every item tab shows. Catches: a deleted item (404 or `null` where the
 // key points) offered "Try again", which can never succeed; a failed read told as "no longer exists", which closes
 // a tab the next read would fill; the item drawn before it is read.
 describe('TabState', () => {

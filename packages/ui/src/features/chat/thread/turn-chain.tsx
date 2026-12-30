@@ -32,7 +32,7 @@ type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 /** A part as the rules below read it: its type and the fields the feed build put on it. */
 type TurnPart = { readonly type: string };
 
-/** The group paths of a turn's message (chat-aui-model KD-2). */
+/** The group paths of a turn's message. */
 type TurnGroupKey =
   'group-chain' | 'group-steps' | 'group-reasoning' | `group-launch-${number}`;
 
@@ -45,23 +45,23 @@ const LAUNCH_PREFIX = 'group-launch-';
 export const isLaunchGroup = (type: string): boolean =>
   type.startsWith(LAUNCH_PREFIX);
 
-/** The agents a call launched (KD-4): `launchOf` its artifact; none for any other call. */
+/** The agents a call launched: `launchOf` its artifact; none for any other call. */
 const launchedOf = (part: TurnPart): readonly string[] =>
   part.type === 'tool-call'
     ? (launchOf({ artifact: Reflect.get(part, 'artifact') })?.agentIds ?? [])
     : [];
 
-/** The step's subagent block a part joins: a launch call's or a step document's `stepSeq` (KD-2, KD-5). */
+/** The step's subagent block a part joins: a launch call's or a step document's `stepSeq`. */
 const launchPath = (stepSeq: unknown): readonly TurnGroupKey[] => [
   `${LAUNCH_PREFIX}${Number(stepSeq)}`,
 ];
 
 /**
- * A part's group path in its turn's message (KD-2): reasoning, the general call row, a source and a step line are the
+ * A part's group path in its turn's message: reasoning, the general call row, a source and a step line are the
  * steps of the turn's one chain, which the collapsed chain hides whole. A launch call and a document its step's agents
  * named join the step's subagent block. The turn's text, a result — a call its record draws as a card or an answer,
  * the file `save_file` saved, a trainer's or a report's card — the waiting call, the trainer's training-round line
- * (MC-15) and the event that ended the turn get no path: they stand in the turn's flow, in their order, under the
+ * and the event that ended the turn get no path: they stand in the turn's flow, in their order, under the
  * chain (`stepsFirst`). `alone` — the call's record draws it on its own (`standsAlone`).
  */
 export function turnPathOf(
@@ -117,7 +117,7 @@ export function stepsFirst<Part extends TurnPart>(
   return [...parts.filter(inChain), ...parts.filter((part) => !inChain(part))];
 }
 
-/** The `groupBy` of a turn's message, built once per feed from the registry of views (KD-2). */
+/** The `groupBy` of a turn's message, built once per feed from the registry of views. */
 export function useTurnGroupBy() {
   const { tools } = useShellServices().slots.feedWidgets;
   const feedKind = useFeedSelector((state) => state.view?.kind ?? null, null);
@@ -144,7 +144,7 @@ const useGroupParts = (group: ThreadGroupPart): readonly PartState[] =>
   );
 
 /**
- * The turn's chain (run-activity.md; TL-01, TL-02): the summary, then along the guide line the step segments, which only
+ * The turn's chain (run-activity.md): the summary, then along the guide line the step segments, which only
  * the open chain shows, and the results, which stay in view. A chain of one step is that step's own row:
  * the summary hides and the step shows, in the same tree, so open rows survive a second step. A search target among its
  * steps opens it. `thought` — what the agent thinks about now: the going turn's summary while no call runs.
@@ -204,7 +204,7 @@ function launchCallOf(part: PartState): LaunchCall | null {
 }
 
 /**
- * The subagent block of one step (`group-launch-{stepSeq}`; KD-3, TL-04 – TL-06): the list of the agents its launch
+ * The subagent block of one step: the list of the agents its launch
  * calls started, then the documents their reports named. The launch calls' own views draw nothing.
  */
 export const LaunchGroup: FC<{

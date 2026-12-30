@@ -40,7 +40,7 @@ type Recovery =
   | { kind: 'skipped' };
 
 /**
- * Recovery of lost steps (Flow 2): at the start and then every `RUNTIME_REAPER_MS`. One process
+ * Recovery of lost steps: at the start and then every `RUNTIME_REAPER_MS`. One process
  * executes steps, so a `running` task of a type registered here whose step this process does not
  * execute (`RunningTaskRegistry`) is lost: the process that claimed it crashed, or its step ended
  * without its write (the database was unreachable). The task returns to `queued` with

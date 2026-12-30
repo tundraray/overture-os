@@ -30,7 +30,7 @@ interface SkippedPair {
   readonly reason: string;
 }
 
-/** What one claim did, for the record of the pass after the commit (NFR-01). */
+/** What one claim did, for the record of the pass after the commit. */
 interface ClaimOutcome {
   readonly pairs: number;
   readonly started: number;
@@ -39,7 +39,7 @@ interface ClaimOutcome {
 }
 
 /**
- * The nightly review (daily-learning design-core.md, KD-1 – KD-3, Flow 1, Flow 2): the third pass of
+ * The nightly review: the third pass of
  * `BackgroundPasses`, which claims the review when the due rule says so, and «Run now», the same claim without the
  * rule. A claim is one transaction: it holds the row of `nightly_review_state`, moves the mark to the claim's time
  * and starts the review of every pair of the window `(previous mark, new mark]`, each in its own savepoint, so a
@@ -85,7 +85,7 @@ export class NightlyReviewService implements OnModuleInit {
   }
 
   /**
-   * «Run now» (KD-3, Flow 2): the same claim in any position of the switch and without the due rule, audited with
+   * «Run now»: the same claim in any position of the switch and without the due rule, audited with
    * the administrator as the actor; the new mark once it has committed.
    */
   async runNow(actorId: string): Promise<Date> {
@@ -201,7 +201,7 @@ export class NightlyReviewService implements OnModuleInit {
   }
 }
 
-/** The record of the pass after the commit (NFR-01): ids, counts and reasons, no texts. */
+/** The record of the pass after the commit: ids, counts and reasons, no texts. */
 function claimFields(startedAt: Date, manual: boolean, outcome: ClaimOutcome) {
   return {
     startedAt: startedAt.toISOString(),

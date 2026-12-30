@@ -45,7 +45,7 @@ const NO_INSTRUCTIONS: InstructionBlocks = {
 };
 
 /**
- * The nightly review, the `memory_review` task type (daily-learning KD-4, KD-5, KD-7): the root of one agent's review
+ * The nightly review, the `memory_review` task type: the root of one agent's review
  * of its past runs with one user, on the agent's active version, on his behalf. It takes the version's model,
  * reasoning and turn limit, but not its prompt, tools, servers, scripts, skills or subagents: its system text is the
  * review prompt and the memory block, its tools are `read_run`, the large-result reading, the memory tools on the
@@ -77,7 +77,7 @@ export class MemoryReview extends BaseAgent {
     return [this.reviewTools.readRun];
   }
 
-  /** The user's memory only: its index lists his records, and scope agent is refused (KD-5). */
+  /** The user's memory only: its index lists his records, and scope agent is refused. */
   protected override memoryOf(
     run: RunStart,
     training: boolean,

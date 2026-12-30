@@ -91,7 +91,7 @@ export type ConversationScheduleRow = Pick<ScheduleRow, 'state'> & {
 
 const { active, paused } = ScheduleStateSchema.enum;
 
-/** Active by the next term, then paused, then completed (design-schedules.md). */
+/** Active by the next term, then paused, then completed. */
 const listOrder = sql`case ${schedules.state} when ${active} then 0 when ${paused} then 1 else 2 end`;
 
 /** The joined conversation while the schedule's owner sees its project. */
@@ -109,7 +109,7 @@ const liveTask = and(
 const conversationOpen = sql<boolean>`${runtimeTasks.taskId} is not null`;
 
 /**
- * Drizzle queries of `schedules` and `schedule_runs` (schedules-search-memory design-schedules.md, Data Model).
+ * Drizzle queries of `schedules` and `schedule_runs`.
  * The service holds the claim of a term: its first write is `hold` (rule 5); a history row is only inserted
  * (rule 3).
  */
@@ -149,7 +149,7 @@ export class SchedulesRepository {
       );
   }
 
-  /** The owner's schedule changed last: the zone and language of a schedule the chat creates (chat-scheduling KD-5). */
+  /** The owner's schedule changed last: the zone and language of a schedule the chat creates. */
   async latestOwned(ownerId: string): Promise<ScheduleRow | undefined> {
     const [row] = await this.db.client
       .select()

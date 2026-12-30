@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { adminPath, type AdminSection } from '@overture-os/client';
 
 export type AdminTitles = {
-  /** UXRD MC-18: the panel's part of every tab title, "{section} — Admin panel — Overture OS". */
+  /** the panel's part of every tab title, "{section} — Admin panel — Overture OS". */
   panel: string;
   /** The title of one section, for a header, a table's name or the tab. */
   section: (section: AdminSection) => string;

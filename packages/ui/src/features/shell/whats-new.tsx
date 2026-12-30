@@ -26,7 +26,7 @@ import {
 /** Hover shows the name after 300 ms, as on every rail button (design system, rail-button). */
 const TOOLTIP_DELAY_MS = 300;
 
-/** The entries the user has not seen (KD-4); none until the user is read. */
+/** The entries the user has not seen; none until the user is read. */
 function useUnseenEntries(): NewsEntry[] {
   const user = useStore(useShellServices().currentUser, (state) => state.user);
   return useMemo(
@@ -35,7 +35,7 @@ function useUnseenEntries(): NewsEntry[] {
   );
 }
 
-/** Whether the dot burns on "What's new" and on "Menu" below 768 px (AC-25.2). */
+/** Whether the dot burns on "What's new" and on "Menu" below 768 px. */
 export function useHasNews(): boolean {
   return useUnseenEntries().length > 0;
 }
@@ -53,9 +53,9 @@ export function NewsDot() {
 }
 
 /**
- * WN-01 and WN-02: the rail button with the dot while an entry is unseen, and the window of the last twenty entries.
+ * the rail button with the dot while an entry is unseen, and the window of the last twenty entries.
  * Opening it marks the newest entry seen in the store at once and saves it once; the window keeps "New" on the entries
- * unseen at the opening until it closes (KD-3, D-21). A failed save is logged, the dot stays out in this tab (DC-1).
+ * unseen at the opening until it closes (D-21). A failed save is logged, the dot stays out in this tab.
  */
 export function WhatsNewButton({
   triggerClassName,
@@ -125,7 +125,7 @@ export function WhatsNewButton({
   );
 }
 
-/** WN-02: the popover right of the rail, its bottom on the button's; below 768 px the bottom sheet. */
+/** the popover right of the rail, its bottom on the button's; below 768 px the bottom sheet. */
 function NewsWindow({
   marked,
   onTry,
@@ -183,7 +183,7 @@ function NewsWindow({
   );
 }
 
-/** WN-03: the date line with "New" while unseen at the opening, the title, the text and "Try it" when it leads somewhere. */
+/** the date line with "New" while unseen at the opening, the title, the text and "Try it" when it leads somewhere. */
 function NewsItem({
   entry,
   unseen,

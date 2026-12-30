@@ -1,10 +1,3 @@
-// chat-library / phase 2 - the conversation's composer over a feed runtime: "Interrupt" is the library's cancel and
-// every send goes through the form (unit: a real FeedStore over a stub api, the shell's real services).
-// PRD: docs/features/chat-library/prd.md (AC-08.1, FR-09); design: agent-platform design-web.md KD-1.
-//
-// Not tested: the queue tray (queue-tray), the store's own send and interrupt (feed-store tests), the library's queue
-// adapter (use-feed-runtime.test.tsx).
-
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -141,7 +134,7 @@ function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
   return submitted;
 }
 
-describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, AC-08.2)', () => {
+describe('Composer - "Interrupt" is the library cancel of this place', () => {
   // Catches: the cancel going to the library's local cancel instead of this feed's interrupt, clearing the field, or
   //   standing while the agent is idle.
   it('while the agent works «Interrupt» interrupts this conversation and keeps the typed text', async () => {
@@ -185,7 +178,7 @@ describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, A
   });
 });
 
-describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-platform KD-1)', () => {
+describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
   // Catches: the combination taking the library's `steer` path past the form, which takes the chip, pills, files and
   //   quote of the message.
   it.each([

@@ -5,12 +5,6 @@ import {
 } from './chat-listing';
 import { type RecordHeader } from './record-library';
 
-// UC-7, AC-15.3, AC-15.5 / AC-15.7 (the budget half), Failure Mode «missing-sort-key ordering»: the
-// chat offers own records first with "yours", another's only with "offered in the main chat" and its
-// author, each kind in its tool; past the budget every name stays and the
-// descriptions go first from the records started less often, at an equal count by name without case,
-// then by id. data-model DC-25 (KD-5): of one name only the agent the name starts is listed.
-
 /** A uuid whose last group is `n`. */
 function id(n: number): string {
   return `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
@@ -144,7 +138,7 @@ describe('chatListing', () => {
       },
     },
     {
-      // plugins design-skills.md KD-3 (AC-06.1): a skill's auto-invocation flag decides the catalogue, the
+      // a skill's auto-invocation flag decides the catalogue, the
       // user's own skill too, unlike an own agent; a plugin's skill comes under its list name `<plugin>:<name>`.
       case: 'a skill is in the catalogue only with auto-invocation on, own or not',
       headers: [

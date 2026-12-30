@@ -38,13 +38,13 @@ import {
 } from './start-child';
 
 /**
- * How an agent waits for what it started (KD-2): the model reads it in the description and in every
+ * How an agent waits for what it started: the model reads it in the description and in every
  * result of `start_agent` and `start_deep_agent`, so it ends its turn instead of polling `list_agents`.
  */
 export const WAITING_RULE =
   'Do not wait for it with list_agents or any other call: when you have nothing else to do, end your turn with a short text and no tool calls. You are resumed automatically when its report arrives.';
 
-/** The `files` of a start (conversation-files KD-6): the child gets them with its assignment. */
+/** The `files` of a start: the child gets them with its assignment. */
 export const CHILD_FILES_ARG = ToolFileIdsSchema.optional().describe(
   'Ids of your files the started agent gets with its assignment, as the lines about the files name them; it sees no other file of yours',
 );
@@ -95,11 +95,11 @@ const DEEP_AGENT_NAME_TEXT =
 export interface StartAgentDeps {
   /** The start procedure asks it for the agent a name starts. */
   readonly library: RecordLibrary;
-  /** The start procedure asks it about the child's model (design-access.md KD-4). */
+  /** The start procedure asks it about the child's model. */
   readonly access: AccessGate;
-  /** The start procedure asks it whether the child's model has a ready provider (model-providers KD-2). */
+  /** The start procedure asks it whether the child's model has a ready provider. */
   readonly providers: StartDeps['providers'];
-  /** Gets the `access_denied` record of a start refused for its model, in `execute` (KD-6). */
+  /** Gets the `access_denied` record of a start refused for its model, in `execute`. */
   readonly audit: AccessAudit;
   /** `AGENT_MAX_DEPTH`. */
   readonly maxDepth: number;
@@ -109,7 +109,7 @@ export interface StartAgentDeps {
   readonly messageRows: MessagesRepository;
   /** The records chosen for the message a call by name answers are read from the caller's history. */
   readonly history: Pick<History, 'answeredRecords'>;
-  /** The files of the call are checked against the caller's (conversation-files DC-11). */
+  /** The files of the call are checked against the caller's. */
   readonly files: Pick<ConversationFiles, 'givenBy'>;
   /** Whether a CLI may start on the computer of the call. */
   readonly cliAccess: Pick<CliAccess, 'startRefusal'>;
@@ -129,12 +129,12 @@ interface PreparedStart {
 }
 
 /**
- * `start_agent` (data-model design-agents.md, KD-5, Flow 1). Before the commit,
+ * `start_agent`. Before the commit,
  * `prepare` asks the start procedure for the child's version and model on behalf of the caller's owner, the
- * caller's model the second link of the chain (KD-3): a fork repeats the caller's start; a name starts the
+ * caller's model the second link of the chain: a fork repeats the caller's start; a name starts the
  * record the user chose for the message the call answers, when it is that record's name, else the winner of
  * the name among the agents the owner sees, else a temporary general-purpose agent under that name.
- * So neither the library nor the gate is asked while the commit transaction is open (ADR-0017). In the
+ * So neither the library nor the gate is asked while the commit transaction is open. In the
  * commit the refusals go in order: `not_allowed` for a deep agent's name, then
  * the model or its provider with the model's id (`model_not_configured` without one). A refusal is the call's
  * result and creates no task; otherwise the child is started on its version and its `agentId` is the result
@@ -289,7 +289,7 @@ function cliRefusalOf(reason: CliStartRefusal | 'plugin_off') {
   };
 }
 
-/** The fork's link (KD-7): the last entry of the caller before the `model_answer` that requested this call. */
+/** The fork's link: the last entry of the caller before the `model_answer` that requested this call. */
 async function seqBeforeAnswer(
   messageRows: MessagesRepository,
   caller: ToolCaller,

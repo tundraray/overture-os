@@ -463,7 +463,7 @@ export function pendingMessage(
 }
 
 /**
- * An open record card of the chat (`library.record`, deep-agents DA-11): the conversation's root `root` asks to
+ * An open record card of the chat: the conversation's root `root` asks to
  * `{action}_record`; the arguments are the record's id and the definition after the change, as the model wrote them.
  */
 export function recordConfirmation(

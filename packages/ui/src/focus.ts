@@ -10,7 +10,7 @@ import { isFinePointer } from './use-media-query';
 
 /**
  * Where focus lands after a shell transition (UXRD 7.4). 'beside-composer' is the field of the beside conversation's
- * tab: a search for 'composer' returns the first field of the document, the main one (feed-widgets design-beside.md, KD-5).
+ * tab: a search for 'composer' returns the first field of the document, the main one.
  */
 export type FocusTarget =
   | 'composer'
@@ -90,7 +90,7 @@ export function focusShellTarget(
 export const settingsHeading = (anchor: SettingsAnchor) =>
   ({ tabIndex: -1, 'data-shell-focus': `heading:${anchor}` }) as const;
 
-/** Where an anchor of a setting group leads focus: the checked theme card for "Theme" (TP-02), else the group's heading. */
+/** Where an anchor of a setting group leads focus: the checked theme card for "Theme", else the group's heading. */
 export const anchorFocusTarget = (anchor: SettingsAnchor): FocusTarget =>
   anchor === THEME_SECTION_ID ? 'theme-picker' : `heading:${anchor}`;
 

@@ -57,14 +57,14 @@ import { ToolFallback } from '../thread/tool-fallback.aui';
 
 import { useFeedSelector, useOpenTab } from './feed-context';
 
-/** The four tools that start agents: their calls are items of the step's subagent block (chat-aui-model KD-3). */
+/** The four tools that start agents: their calls are items of the step's subagent block. */
 type LaunchTool =
   | typeof START_AGENT_TOOL
   | typeof START_DEEP_AGENT_TOOL
   | typeof START_TRAINER_TOOL
   | typeof TASK_TOOL;
 
-/** What the view of each tool that has a record in the registry reads from its call (feed-widgets KD-1). */
+/** What the view of each tool that has a record in the registry reads from its call. */
 type FeedToolData = {
   [ASK_USER_TOOL]: Form;
   [CREATE_APP_TOOL]: AppBuildData;
@@ -84,12 +84,13 @@ type FeedToolData = {
 type CardFeed = { source: FeedSource; threadId: string | null };
 
 /**
- * The shape of the feed widget registry (feed-widgets design-web.md, KD-1). A part of the
+ * The shape of the feed widget registry. A part of the
  * feed is a light row, which expands in place and leaves the panel alone, or a content card: its compact view and the
  * tab «Открыть» opens. A decision kind names its card in the waiting stack. A tool may have a record by the exact name
  * its call carries: a row, a card or `answer` (the whole view in the call's place), with the rule that reads its data
  * from the call; a call without a record, or one its rule reads nothing from, is the general call row. The shell fills
- * the registry from the areas that own the widgets (`ShellSlots.feedWidgets`); a part or a kind without its entry, or an
+ * the registry from the areas that own the widgets (`ShellSlots.feedWidgets`); a part or a kind without its entry, or
+ * an
  * entry without every view of its class, fails the typecheck.
  */
 export type FeedWidgets = {
@@ -188,7 +189,7 @@ function CardView({ entry, data }: { entry: AnyCardEntry; data: unknown }) {
   );
 }
 
-/** The feed's `data-*` parts by name for assistant-ui, derived from the registry once by the shell (KD-1). */
+/** The feed's `data-*` parts by name for assistant-ui, derived from the registry once by the shell. */
 export function feedPartComponents(widgets: FeedWidgets) {
   return {
     data: {
@@ -211,8 +212,9 @@ export function feedPartComponents(widgets: FeedWidgets) {
 }
 
 /**
- * The data a tool record draws its call with. One its rule reads no data from (a refusal, an unparsed result), and a card
- * or an answer whose call waits on a decision, has none: the general call row draws it (feed-widgets KD-1, KD-8).
+ * The data a tool record draws its call with. One its rule reads no data from (a refusal, an unparsed result), and a
+ * card
+ * or an answer whose call waits on a decision, has none: the general call row draws it.
  */
 function viewDataOf(
   entry: AnyToolEntry,
@@ -235,8 +237,8 @@ const recordOf = (
 
 /**
  * Whether a call stands on its own place in the answer and breaks the chain of thought: a card or an answer its record
- * draws, or the MCP App frame of a call without a record (chat-forms KD-5). A row and the general call row — a refused
- * or waiting card call among them — stand in the chain (KD-1).
+ * draws, or the MCP App frame of a call without a record. A row and the general call row — a refused
+ * or waiting card call among them — stand in the chain.
  */
 export function standsAlone(
   tools: FeedWidgets['tools'],
@@ -266,7 +268,7 @@ function toolView(entry: AnyToolEntry): ToolCallMessagePartComponent {
 }
 
 /**
- * The registry's tool records as the library's `Toolkit`, derived once by the shell (KD-1): each record renders its
+ * The registry's tool records as the library's `Toolkit`, derived once by the shell: each record renders its
  * calls by name. Where a call stands — in the chain of thought or on its own — follows what it draws (`standsAlone`).
  */
 export function feedToolkit(widgets: FeedWidgets): Toolkit {

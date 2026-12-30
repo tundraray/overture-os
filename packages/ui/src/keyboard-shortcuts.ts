@@ -1,5 +1,5 @@
 /**
- * The global shortcuts of the shell (chat-shell UXRD 7.3, FR-22; history-organisation HO-12; chat-elements EL-10); no
+ * The global shortcuts of the shell (chat-shell UXRD 7.3); no
  * other combination is taken from the browser.
  */
 export type Shortcut =
@@ -65,7 +65,7 @@ const COMBINATIONS: Readonly<Record<Shortcut, Combination>> = {
   },
 };
 
-/** The rows of the "Keyboard shortcuts" window by group (HO-13), in the order of HO-12. */
+/** The rows of the "Keyboard shortcuts" window by group, in the order of HO-12. */
 export const SHORTCUT_GROUPS: readonly {
   group: 'everywhere' | 'conversation';
   shortcuts: readonly Shortcut[];
@@ -183,7 +183,7 @@ export function shortcutKeys(shortcut: Shortcut, apple: boolean): string[] {
   return keys;
 }
 
-/** Hint text for tooltips (chat-shell HD-01): «Ctrl+Shift+O», «⌘+B», «⌥+↓». */
+/** Hint text for tooltips: «Ctrl+Shift+O», «⌘+B», «⌥+↓». */
 export function shortcutLabel(shortcut: Shortcut, apple: boolean): string {
   const { shift } = COMBINATIONS[shortcut];
   const keys = shortcutKeys(shortcut, apple);

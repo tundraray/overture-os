@@ -965,7 +965,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
 
   // Catches: an operation that finds a task by id alone, so another user reads or changes it.
   it(
-    "INT-4: every runtime operation called as another owner answers exactly as for a missing object and changes none of the owner's rows",
+    "every runtime operation called as another owner answers exactly as for a missing object and changes none of the owner's rows",
     async () => {
       const ownerA = await newUser();
       const ownerB = await newUser();

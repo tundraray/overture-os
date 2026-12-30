@@ -1,13 +1,3 @@
-// self-learning / training-web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/self-learning/design-training-web.md, Test Strategy UC-1 (the start from the card), UC-3 (the training
-//   conversation takes no message); UXRD SL-01, TR-01, MC-9, MC-10; create-and-test design-chat-web.md UC-7 (the tab «Training»).
-//
-// Harness (src/test/, as deep-agents-web.int.test.tsx): `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation;
-//   MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore.
-//
-// Server-side proofs are not repeated here: who may train, start, read the texts and activate is apps/api self-learning-training (TR-5).
-
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -75,7 +65,7 @@ function recordPageHandlers() {
 }
 
 describe('self-learning / training-web - integration (jsdom + MSW)', () => {
-  // UC-1, MC-9. Catches: a refused start that shows nothing (or navigates anyway); a started training that does not open its conversation.
+  // Catches: a refused start that shows nothing (or navigates anyway); a started training that does not open its conversation.
   it('WEB-T1: the start window shows the refusal TRAINING_RUNNING as its text, and a started training opens its conversation', async () => {
     let answer: 'running' | 'started' = 'running';
     server.use(
@@ -112,8 +102,6 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     );
   });
 
-  // UC-3, TR-01; trainer-continue TN-01. Catches: a composer in the training conversation while the trainer works; a «Stop»
-  //   missing while it works, or one that stops anything but the conversation's root.
   it('WEB-T3: while the training works its conversation has no composer, and «Stop» stops its root', async () => {
     const thread = threadSummary({
       id: TRAINING_ID,
@@ -156,7 +144,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
           }),
         ),
       ),
-      // The footer reads the training for its end announcement (trainer-continue MC-4).
+      // The footer reads the training for its end announcement.
       http.get(`${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}`, () =>
         HttpResponse.json({ error: 'Not Found' }, { status: 404 }),
       ),
@@ -191,9 +179,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     ),
   ];
 
-  // UC-7: AC-10.3, AC-25.1, AC-25.3. Catches: a tab other than «Training» opened by «Progress and outcome»; the round's
+  // Catches: a tab other than «Training» opened by «Progress and outcome»; the round's
   //   attempts missing or the main attempt folded; an activation past the training's route.
-  it('UC-7: «Progress and outcome» opens the tab «Training» with the spend and the attempts, the main one open with its changes and tasks; activation calls the route', async () => {
+  it('«Progress and outcome» opens the tab «Training» with the spend and the attempts, the main one open with its changes and tasks; activation calls the route', async () => {
     const thread = threadSummary({
       id: TRAINING_ID,
       title: `Training "${AGENT_NAME}"`,

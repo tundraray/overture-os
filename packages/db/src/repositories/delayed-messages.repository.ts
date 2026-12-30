@@ -23,7 +23,7 @@ const termOrder = [
 ];
 
 /**
- * Drizzle queries of `delayed_messages` (composer-context design-server.md, Data Model, KD-6). The service holds the
+ * Drizzle queries of `delayed_messages`. The service holds the
  * claim of a row: its first write is `hold` (due-row-pass.md).
  */
 export class DelayedMessagesRepository {

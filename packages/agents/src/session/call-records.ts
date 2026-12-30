@@ -47,27 +47,27 @@ export interface CallEnding {
   readonly refusalDetail?: RefusalDetail | null;
   readonly resultText?: string;
   readonly procedureValue?: ProcedureValue;
-  /** Script output of a successful `run_code` run (DC-14). */
+  /** Script output of a successful `run_code` run. */
   readonly output?: string;
   /** Why a started code run or a program on the user's computer was cut off. */
   readonly interruption?: ToolInterruption;
   /** The call's script goes on in its own task, which closes the run and its audit rows. */
   readonly background?: true;
-  /** The tools a `try_script` run recorded and did not send, in call order (design-training.md). */
+  /** The tools a `try_script` run recorded and did not send, in call order. */
   readonly recorded?: readonly string[];
   /** Agent started by `start_agent`, or the subagent of a single `task` call. */
   readonly childTaskId?: string;
-  /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
+  /** The skill and the version a successful `read_skill` call read. */
   readonly skill?: SkillRead;
   /** The tools a `load_tools` or `read_skill` call opened. */
   readonly tools?: readonly AgentToolDefinition[];
-  /** The file a `save_file` call saved (conversation-files DC-10). */
+  /** The file a `save_file` call saved. */
   readonly file?: FileSummary;
-  /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5). */
+  /** The `ui://` widget the listing of the called MCP tool named. */
   readonly resourceUri?: string;
   /** The app a `create_app` or `edit_app` call saved. */
   readonly app?: AppRef;
-  /** The call's sources, numbered by the tools step before the commit (chat-elements KD-2); none by default. */
+  /** The call's sources, numbered by the tools step before the commit; none by default. */
   readonly sources?: readonly ToolSource[];
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
   readonly startedAt?: Date;
@@ -89,7 +89,7 @@ export interface CallDecision {
   readonly approved: boolean;
   /** The arguments the user edited. */
   readonly args?: unknown;
-  /** Whose permission sent the call (improvements design-server.md KD-3). */
+  /** Whose permission sent the call. */
   readonly grant?: ToolGrant;
   /** The CLI's request was allowed until its reply ends. */
   readonly forSession?: true;
@@ -136,7 +136,7 @@ function decisionEntry(
 
 /**
  * The `tool_result` of a call that ends at `finishedAt`; a `run_code` call also carries its script
- * output (DC-14), other tools have no `output` field; a `try_script` call carries what it recorded.
+ * output, other tools have no `output` field; a `try_script` call carries what it recorded.
  */
 function resultEntry(
   call: Pick<CallState, 'callId' | 'tool' | 'server' | 'args' | 'sentAt'>,
@@ -272,8 +272,7 @@ export const endingAtEnd = (
 /**
  * The open calls as an interrupt or a stop closes them at `finishedAt`, without the changes of their scripts: a copied
  * history and the derived view of a stopped agent's one. A sent `task` call is
- * not among them: the agent's next step closes it from its subagents' `child_finished`
- * (data-model/design-runtime.md).
+ * not among them: the agent's next step closes it from its subagents' `child_finished`.
  */
 export function interruptedResults(
   open: readonly Pick<
@@ -441,7 +440,7 @@ export class CallRecords {
 
   /**
    * Writes the user's approval and the `tool_sent` intent of a call that awaits confirmation, before
-   * the call goes out (KD-4, Invariant 2). `args` — the arguments the user edited; they replace the
+   * the call goes out (Invariant 2). `args` — the arguments the user edited; they replace the
    * call's. `false` when the call does not await confirmation — then it must not be sent. With `grant` — the third
    * answer «allow in this conversation» — the decision carries it.
    */

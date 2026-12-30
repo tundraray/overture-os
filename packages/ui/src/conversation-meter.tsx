@@ -22,7 +22,7 @@ const BUTTON =
 
 type Chat = ConversationView['chat'];
 
-/** The history's fill: none yet, compacted with no call since, or a share of the threshold (chat-elements KD-3). */
+/** The history's fill: none yet, compacted with no call since, or a share of the threshold. */
 type Fill =
   | { kind: 'empty' }
   | { kind: 'compacted' }

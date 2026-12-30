@@ -95,7 +95,7 @@ function useEditState(): EditState {
   return state;
 }
 
-/** "Edit" in the action bar of a user's own message while the conversation can be forked (AC-14.2). */
+/** "Edit" in the action bar of a user's own message while the conversation can be forked. */
 export function EditMessageButton() {
   const seq = useAuiState(editableSeqOf);
   const forkable = useFeedSelector((state) => canFork(state.view), false);
@@ -152,7 +152,7 @@ function MessageEditField({
   const materialNote = useMaterialNote(material);
   const { close } = useEditState();
   const [text, setText] = useState(initialText);
-  // composer-context AC-07.5, MN-02: the original's pills; one is removed with «✕», none is added here.
+  // the original's pills; one is removed with «✕», none is added here.
   // A closed one names nothing, so it is not among them.
   const [pills, setPills] = useState(() =>
     mentions.flatMap(({ ref, title }) =>
@@ -185,14 +185,14 @@ function MessageEditField({
       seq,
       text: trimmed,
       ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
-      // Only a non-empty list goes: an edit without mentions carries none (composer-context DC-4).
+      // Only a non-empty list goes: an edit without mentions carries none.
       ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
       ...(screen !== undefined && { screen }),
     };
     const opened = await openBranch(threadId, { edit }, () =>
       setMaterialClosed(true),
     );
-    // A refusal keeps the field with its text (IM-13, a refused branch); the branch replaces the screen otherwise.
+    // A refusal keeps the field with its text (a refused branch); the branch replaces the screen otherwise.
     setSending(false);
     if (opened) close(false);
     else fieldRef.current?.focus();

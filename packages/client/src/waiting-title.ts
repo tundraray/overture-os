@@ -86,7 +86,7 @@ export function waitingTitleOf(
         message: 'agents.cli.planTitle',
         values: { cli: cliNameOf(cliExecutorOf(view, decision.agentId)) },
       };
-    // KD-3: the head, the call row and the group name read the one label of `propose_steps` in `tools.json`.
+    // the head, the call row and the group name read the one label of `propose_steps` in `tools.json`.
     case AGENTS_ACTION_PLAN_CONFIRMATION:
       return { builtinTool: PROPOSE_STEPS_TOOL };
     case AGENTS_BRIEF_CONFIRMATION: {
@@ -120,7 +120,7 @@ export function waitingTitleOf(
       return tool;
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:
       return { message: 'agents.instructions.title' };
-    // MC-44: "Connect {server}"; the card's `server` is the server it asks for.
+    // "Connect {server}"; the card's `server` is the server it asks for.
     case AGENTS_CONNECT_CONFIRMATION:
       return decision.server === null
         ? tool
@@ -128,7 +128,7 @@ export function waitingTitleOf(
             message: 'agents.connect.title',
             values: { server: decision.server },
           };
-    // create-and-test CT-08: "Plan · {name}" of the trainer's plan.
+    // "Plan · {name}" of the trainer's plan.
     case TRAINER_PLAN_CONFIRMATION: {
       const plan = TrainerPlanCardSchema.safeParse(decision.content);
       return plan.success

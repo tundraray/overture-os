@@ -17,7 +17,7 @@ import {
   type MessageMarks,
 } from './offered-tools';
 
-// turn-context KD-4, AC-03.3, AC-03.6, AC-03.7, Invariant 1. Catches: plan mode applied to a subagent's step, kept
+// 7, Invariant 1. Catches: plan mode applied to a subagent's step, kept
 // after the approved order of steps, or lost after a rejection; a message without the mark read as plan mode; the marks
 // of the previous message taken for the turn the delivered one starts.
 const ROOT = 'root-1';

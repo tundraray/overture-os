@@ -1,4 +1,4 @@
-/** Error codes of runtime operations (design-runtime.md, Error handling). */
+/** Error codes of runtime operations (Error handling). */
 export const RUNTIME_ERROR_CODES = [
   /** The task does not exist or belongs to another owner. */
   'TASK_NOT_FOUND',

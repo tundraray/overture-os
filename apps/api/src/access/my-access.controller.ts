@@ -12,7 +12,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { AccessService } from './access.service';
 
 /**
- * "My access" of the signed-in user (design-access.md, Contract Definitions). It lives in
+ * "My access" of the signed-in user (Contract Definitions). It lives in
  * `AccessAdminModule` because the readiness of the models' providers comes from `AgentsProviders` and the `chat`
  * agent's active version from the `RecordLibrary` port.
  */
@@ -26,7 +26,7 @@ export class MyAccessController {
 
   /**
    * The chat models allowed now, by name, with this month's spend, quota, `unavailableReason` and reasoning mark,
-   * and the model a new conversation starts on (turn-context KD-2).
+   * and the model a new conversation starts on.
    */
   @Get('models')
   async models(@Req() req: AuthedRequest): Promise<MyModels> {

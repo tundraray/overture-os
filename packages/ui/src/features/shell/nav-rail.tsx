@@ -57,9 +57,10 @@ type NavRailProps = {
 };
 
 /**
- * RL-01: the rail on the frame left of the sidebar card, and the left column of the drawer. On top, the chrome-row
+ * the rail on the frame left of the sidebar card, and the left column of the drawer. On top, the chrome-row
  * cell with the sidebar toggle HD-02 (not in the drawer: there "Menu" in the header opens it); below, the assistant,
- * the sections RL-02, the admin panel RL-03 while the user has the right (nothing, no room kept, while it is unknown), and at
+ * the sections RL-02, the admin panel RL-03 while the user has the right (nothing, no room kept, while it is
+ * unknown), and at
  * the bottom the bell, "What's new" WN-01 and the avatar RL-04 that opens the user menu SB-11.
  */
 export function NavRail({ onMobilePick }: NavRailProps) {
@@ -141,7 +142,7 @@ export function NavRail({ onMobilePick }: NavRailProps) {
           </div>
         )}
         <div className="mt-auto flex flex-col items-center gap-1.5">
-          {/* Below 768 px the bell stands in the header, not on the shelf (attention-push AP-08). */}
+          {/* Below 768 px the bell stands in the header, not on the shelf. */}
           {!isMobile && (
             <NotificationBell
               variant="rail"
@@ -217,7 +218,7 @@ function AssistantLink({
   );
 }
 
-/** RL-02 / RL-03: a link with its name in a tooltip to the right. */
+/** a link with its name in a tooltip to the right. */
 function RailLink({
   href,
   label,

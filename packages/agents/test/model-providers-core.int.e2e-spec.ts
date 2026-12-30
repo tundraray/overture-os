@@ -1,60 +1,3 @@
-// model-providers / core - agents-package integration skeleton (in-process `RuntimeModule` + `createAgents` over real Postgres, provider faked on the wire)
-// Design Doc: docs/features/model-providers/design-core.md (v1.0), Test Strategy UC-1, UC-2, DC-4; PRD: docs/features/model-providers/prd.md FR-01..FR-04, FR-10.
-// Generated: 2026-11-20
-// Part: core. THE PART'S BUDGET, THE FULL acProof AND THE LIST OF UNIT TABLES ARE HERE (one place).
-//   Budget Used: 7 integration skeletons for the part = 1 here (INT-1) + 6 in apps/api/test/model-providers-core.int.e2e-spec.ts (INT-2 .. INT-7).
-//   The owner's cap is 8; the skill's default is 3 (up to 5 when each extra names its defect) - every skeleton has a `Catches:` line.
-//   0 E2E: the part has no screen; the journey through the screens is the `web` part's.
-// Test Type: Integration. Run with `pnpm --filter @overture-os/agents test:e2e` (`vitest.config.e2e.ts`, `*.e2e-spec.ts`).
-//
-// Harness (follows agent-platform-agents.int.e2e-spec.ts and test/support/agentsHarness.ts):
-//   real Postgres, real `RuntimeModule` and `createAgents`, the REAL `ModelClient` + `createMastraTurnClient` + adapters of the three kinds
-//   (not the `AgentTurnModelClient` double: this level exists to prove what is BELOW that seam - the adapter's request and its usage), the
-//   provider faked at the network edge by a local HTTP server per kind. The access-gate double of the harness answers the catalogue price.
-//   The seam `AgentTurnModelClient` stays the double in apps/api (INT-2 .. INT-7), where the adapters are not under test.
-//   HARNESS GAP (support to add by the implementation tasks, not skeletons):
-//     - a fake provider server per wire format (Anthropic messages SSE, Gemini `streamGenerateContent` SSE, OpenAI `chat/completions` SSE)
-//       that answers a scripted reply with a tool call and usage "10 000 input, 8 000 from cache", records each request's URL, key header and
-//       body, and can hold a stream open (the stop row) - built: `test/support/fake-provider.ts`; no fixture tool's schema has `$ref`, `$defs`
-//       or `const`, so row B lists `get_trace` of the fixture's `logs` through a proxy that rewrites only its `tools/list` schema;
-//     - the harness gets provider rows: `model_providers` inserted through `Agents.providers` (or straight), with `baseUrl` of the fake;
-//       the harness has no provider variables any more: providers, keys and addresses are rows (FR-02);
-//     - the access-gate double answers a catalogue price per model of the three providers.
-//   If a wire fake proves too costly, the fallback is the AI SDK's own mock language models under the adapters: that still proves usage and
-//   stop, but NOT the request body (Gemini schema cleaning, DC-4) nor the base URL and key (AC-03.3, AC-01.2); say so in the task if taken.
-//   Isolation: a unique runner `newUser()`, unique provider names and model ids per test; the fake servers are closed in `afterAll`.
-//
-// Proven elsewhere, not repeated here (CLAUDE.md: one test at the lowest level that catches the defect; `provenAt: unit` = a table next to the code):
-//   - `classifyRejection` + `ModelClient` rejection rows (packages/agents/src/model/provider-rejection.spec.ts, one table: status/body x reason x
-//       ledger row): AC-04.2 (tools rejected, `responseBody` in the log), AC-09.3 (401/403: `provider_key_rejected`, no ledger row),
-//       improvements AC-02.1 (408/429/5xx/network: one request, `provider_unavailable`), AC-07.3 (same for embeddings), the per-kind
-//       "tools rejected" marker of each adapter (design-core.md table).
-//   - `providerReadiness` (packages/agents/src/model/providers/provider-readiness.spec.ts, one table): `ready` / `missing` / `disabled` / `key_missing` per kind.
-//   - adapter tables (packages/agents/src/model/providers/*.spec.ts): default base URL per kind, cache mark only on Anthropic, embedding parameters
-//       (`inputType` -> Gemini task type, none for OpenAI-compatible), the connection-check request and `ProviderCheck` mapping (AC-15.1, DC-12:
-//       200 / 401 / silence -> `works` / `key_rejected` / `unreachable`, no ledger and no audit row).
-//   - `Agents.embeddings` (packages/agents/src/model/embeddings/embeddings.spec.ts, one table with the `EmbeddingClient` double): AC-07.1 (order, length
-//       = dimensions, unit length - DC-8), AC-07.2 (`model_not_configured`, no request), AC-07.4 (`dimension_mismatch`, the batch's ledger row is
-//       written), AC-06.3 (a changed default model is the one used), DC-9 (100 per request, empty list = no request), DC-11 (no token count ->
-//       estimate, `estimated` in the log).
-//   - cost arithmetic of the cache split (AC-10.1, "8 000 at the cache-read price, 2 000 at the input price, none twice") is a unit table of the
-//       existing ledger pricing; INT-1 proves only that the real adapters deliver the numbers to it.
-//
-// `provenAt: not automated`:
-//   - AC-04.1 on the real Gemini with the test MCP servers and Sentry (PRD, Assumptions): the owner's manual run; INT-1 proves the cleaned schema
-//       in the request body, not that Google accepts it.
-//   - AC-17.1 / AC-17.2 (seed on a clean database, no key in the output or the log) and DC-13: the owner's manual seed run.
-//   - NFR-02 (first token no later than +50 ms): timing is not asserted in the regular suite; the owner measures it (UC-N1).
-//
-// acProof (the one proof of every criterion; `unit` = the tables above):
-//   AC-01.1 INT-2 · AC-01.2 INT-1 (row D) · AC-01.3 INT-6 · AC-01.4 INT-3 · AC-01.5 INT-2 · AC-02.1 INT-4 · AC-02.2 INT-1 (row A) ·
-//   AC-03.1 INT-1 · AC-03.2 INT-1 (stop) · AC-03.3 INT-1 (row C) · AC-04.1 INT-1 (request half) + not automated · AC-04.2 unit ·
-//   AC-05.1 unit · AC-05.2 unit · AC-05.3 unit · AC-05.4 unit (`packages/contracts/src/access/access.spec.ts`) · AC-06.1 INT-7 · AC-06.2 unit ·
-//   AC-06.3 unit · AC-07.1 INT-5 (row A, wiring) + unit · AC-07.2 unit · AC-07.3 unit · AC-07.4 unit · AC-07.5 INT-5 (row C) ·
-//   AC-08.1 INT-5 (row A) · AC-08.2 INT-5 (row A) · AC-08.3 INT-5 (row B) · AC-09.1 INT-4 · AC-09.2 INT-4 · AC-09.3 unit · AC-09.4 INT-4 ·
-//   AC-09.5 unit · AC-10.1 INT-1 + unit · AC-11.1 INT-2 · AC-11.2 INT-2 · AC-15.1 unit · AC-17.1 / AC-17.2 not automated ·
-//   NFR-01 INT-2 · NFR-02 not automated.
-
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
@@ -152,7 +95,7 @@ const MODEL_PRICE: ModelPrice = {
   longContext: null,
 };
 
-/** One answered call at {@link MODEL_PRICE}: 2 000 x 1 + 8 000 x 0.125 + 20 x 5 = 3 100 micro-USD (AC-10.1). */
+/** One answered call at {@link MODEL_PRICE}: 2 000 x 1 + 8 000 x 0.125 + 20 x 5 = 3 100 micro-USD. */
 const ANSWERED_CALL_COST_USD = 0.0031;
 
 /** The MCP server of the test: the fixture's `logs` behind the schema proxy. */
@@ -162,7 +105,7 @@ const GET_TRACE = `mcp__${SCHEMA_SERVER}__get_trace`;
 const TRACE = { traceId: 'c'.repeat(32) };
 
 /**
- * The schema the proxy lists for `get_trace`: every keyword Gemini rejects (DC-4). The fixture's own schemas
+ * The schema the proxy lists for `get_trace`: every keyword Gemini rejects. The fixture's own schemas
  * carry `$schema` and `additionalProperties` but no `$ref`, `$defs` or `const`.
  */
 const SCHEMA_WITH_REJECTED_KEYWORDS = {
@@ -454,8 +397,9 @@ describe('model-providers / core - agents integration (real Postgres, provider f
 
   /**
    * Runs the reader on `kind`'s provider: the fake streams a text in two parts with a `load_tools` call of `get_trace`
-   * (deferred-tools KD-2: its schema is in the request from the next step on), then a text in two parts with the
-   * `get_trace` call, then, after the tool result, a closing text in two parts. Asserts what rows A-C share — the stream, the tool call returning
+   * (its schema is in the request from the next step on), then a text in two parts with the
+   * `get_trace` call, then, after the tool result, a closing text in two parts. Asserts what rows A-C share — the
+   * stream, the tool call returning
    * to the agent, one ledger row per call at the catalogue price, every request on this kind's fake only with the
    * stored key in its header and nowhere else, no key in the log — and returns this kind's requests.
    */
@@ -491,7 +435,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     });
     await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
-    // The answer reached the hook in the parts the provider streamed (AC-03.1)
+    // The answer reached the hook in the parts the provider streamed
     expect(textPartsOf(agentId)).toEqual([
       'Loading ',
       'the tool',
@@ -515,13 +459,13 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         args: TRACE,
       }),
     ).toHaveLength(traceCallsBefore + 1);
-    // One ledger row per call on the model's id: 10 000 input of which 8 000 cache read, none charged twice (AC-10.1)
+    // One ledger row per call on the model's id: 10 000 input of which 8 000 cache read, none charged twice
     expect(await ledgerOf(harness.db, ownerId)).toEqual([
       answeredCallRow(row.model),
       answeredCallRow(row.model),
       answeredCallRow(row.model),
     ]);
-    // The three requests went to this kind's fake, at the turn path, with the stored key; no other fake got one (AC-03.3)
+    // The three requests went to this kind's fake, at the turn path, with the stored key; no other fake got one
     const requests = sent();
     const turn = `${row.turnPath} ${row.sentKey(row.key)}`;
     expect(
@@ -538,42 +482,6 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     return requests[kind];
   }
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: one chat service on three provider kinds - the request, the stream, the usage and the stop
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.1 "Given Anna is allowed models of three kinds, when she starts the same agent on each in turn, then each run
-  //   shows the answer in the conversation as it is generated, and the spend ledger has a row per model call with the id of that model";
-  //   AC-03.2 "Given an agent works on a Gemini model, when Anna stops it, then the model call is cut off, and the agent stops the same way
-  //   as on an Anthropic model"; AC-03.3 "Given an OpenAI-compatible provider has the address of a local server set, when an agent works on its
-  //   model, then the requests go to this address"; AC-10.1 "Given the provider reported that of 10 000 input tokens 8 000 were read from the cache, when
-  //   the platform computes the call's cost, then 8 000 tokens are counted at the cache read price, 2 000 at the input price, and no token is counted
-  //   twice"; AC-01.2 "Given an agent works on a provider's model, when the admin replaced the key, then the next model call goes with the new
-  //   key, and there was no server restart"; AC-02.2 / AC-05.4 (an `anthropic/...` id that rights and records already carry answers without a
-  //   restart or an edit); the request half of AC-04.1 (DC-4). Design: UC-1, UC-2, KD-2, KD-3, Flow 1.
-  // Behavior: the same agent, started once per provider -> the real `ModelClient` reads the provider row, the adapter of its kind builds the
-  //   request -> the fake answers with streamed text, one tool call and usage "10 000 input, 8 000 cache read" -> the tool result goes back to
-  //   the agent -> one ledger row per call priced at the catalogue.
-  // Rows (one table over the kind; literal expected values):
-  //   A. `anthropic` (id `anthropic/...` as already granted): text arrives in parts, the tool call returns to the agent, one ledger row of the model's
-  //      id with 10 000 input and 8 000 cache read priced as 2 000 x input + 8 000 x cache-read; the request carries the stored key and the
-  //      cache mark; then the same agent is called again after the administrator stored a NEW key (row D below) with no restart.
-  //      The provider is `mp-a-<run>` of kind `anthropic`, never the developer's `anthropic` row.
-  //   B. `google` kind Gemini (adapter on its default path replaced by the fake's address): same text, tool call, ledger row; the request body has
-  //      none of `$schema`, `additionalProperties`, `$ref`, `$defs` in any tool schema and `const` is sent as `enum` (an MCP tool whose schema
-  //      uses all five is the fixture); no cache mark in the body
-  //   C. `local` kind OpenAI-compatible with its own `baseUrl`: the request went to that address and to no other; same text, tool call, ledger row
-  //   D. key replaced between two calls on row A's provider: the first request carries the first key, the second request the second key, both
-  //      answered, no restart, no second instance
-  //   E. stop, on `gemini`: the fake holds the stream open, the user stops the run -> the request is aborted, the agent ends stopped,
-  //      and the aborted attempt is written as an estimate (as today), one row, no second row after the stop
-  // Catches: an adapter that drops the cache split from the usage (a cached token charged twice or not at all - money), Gemini receiving the MCP
-  //   schema keywords it rejects (the run dies on a tool it should call), the OpenAI-compatible request leaving for the Anthropic address or the
-  //   env default instead of the stored `baseUrl`, a key or address cached at start so a replaced key is ignored until restart, and a stop that
-  //   works on Anthropic only (the signal not wired into the adapter, the stream left running and billed).
-  // @category: core-functionality
-  // @dependency: ModelClient, createMastraTurnClient, provider adapters (anthropic, gemini, openai-compatible), Agents.providers registry, TokenLedger, runtime stop, Postgres, fake provider servers
-  // @complexity: high
-  // The shared part of the rows is `readTraceOn`: the stream, the tool call, the cost and the one address asked.
   it.each<[ModelProviderKind, object]>([
     [
       'anthropic',
@@ -600,7 +508,6 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     async () => {
       const [first, afterLoad] = await readTraceOn('gemini');
 
-      // DC-4, the request half of AC-04.1: the request after `load_tools` carries `get_trace` with its schema
       const { tools } = GeminiRequestSchema.parse(afterLoad?.body);
       expect(
         GEMINI_REJECTED_KEYWORDS.filter((keyword) =>
@@ -703,7 +610,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         agentId,
       ]);
 
-      // Then: the provider saw its one request aborted, and the agent ends stopped (AC-03.2)
+      // Then: the provider saw its one request aborted, and the agent ends stopped
       await waitFor(
         () => sent()[kind],
         (requests) => requests.length === 1 && requests[0]?.aborted,
@@ -751,21 +658,8 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // model-catalogue / runtime FR-15: a failed call whose provider reported usage is in the ledger and the month's spend
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: model-catalogue AC-15.1 (docs/features/model-catalogue/design-runtime.md, FR-15, KD-5, Risks "usage after an
-  //   error unavailable in another Mastra version"): the provider streams only reasoning, finishes at the output limit
-  //   and reports usage; Mastra ends the call with an error, and the ledger has the call's row with that usage at the
-  //   catalogue price, which the user's month spend includes. AC-15.2 (no row without reported usage before the
-  //   first answer text) is a row of packages/agents/src/model/model-client.spec.ts.
-  // Catches: a failed call that spent the output limit on reasoning leaving no ledger row (unbilled spend past the
-  //   quota), the reasoning parts counted as a begun answer and billed as an estimate instead of the reported usage,
-  //   and a Mastra upgrade that no longer gives the usage after the error.
-  // @category: core-functionality
-  // @dependency: ModelClient, createMastraTurnClient, ProviderStreamError, Anthropic adapter, TokenLedger, Postgres, fake provider
   it(
-    'model-catalogue AC-15.1: a call that only reasons up to the output limit fails, and its reported usage is one ledger row at the catalogue price in the month spend',
+    'a call that only reasons up to the output limit fails, and its reported usage is one ledger row at the catalogue price in the month spend',
     async () => {
       const { harness, fakes } = opened();
       const row = ROWS.anthropic;

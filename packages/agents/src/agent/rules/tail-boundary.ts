@@ -6,18 +6,18 @@ import {
 
 import { entryBytes } from './compaction-rules';
 
-/** The tail's share of the room the threshold leaves the history after the answer room: a quarter (context-compaction KD-5). */
+/** The tail's share of the room the threshold leaves the history after the answer room: a quarter. */
 const TAIL_SHARE_DIVISOR = 4;
 
-/** Where a compaction cuts the history it sees (context-compaction KD-5). */
+/** Where a compaction cuts the history it sees. */
 export interface TailBoundary {
   /** `seq` of the last entry the summary covers; the entries after it and before the compaction entry are the tail. */
   readonly throughSeq: number;
   /** The tail's entries. */
   readonly tailEntries: number;
-  /** The tail's tokens by the request estimate (KD-2). */
+  /** The tail's tokens by the request estimate. */
   readonly tailTokens: number;
-  /** The tail's last step alone is larger than its room: its long tool results go by their preview (AC-03.3). */
+  /** The tail's last step alone is larger than its room: its long tool results go by their preview. */
   readonly oversized: boolean;
 }
 
@@ -71,7 +71,7 @@ function tokensOf(entries: readonly HistoryEntry[]): number {
 }
 
 /**
- * The tail of a compaction (context-compaction KD-5, AC-03.2): the longest end of the history the model reads
+ * The tail of a compaction: the longest end of the history the model reads
  * verbatim, in whole steps, that fits a quarter of the room the threshold leaves after the answer room. The last
  * step is always in it, even when larger than the room (then `oversized`), but the summary covers at least one
  * step: with a single step the tail is empty. Only a parked call and its late result can be on different sides.

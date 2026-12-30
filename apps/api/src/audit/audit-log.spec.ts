@@ -29,7 +29,7 @@ const entry = (
   outcome: 'ok',
 });
 
-// AC-11.2, NFR-02: a secret or a password never reaches audit_events as plain text.
+// a secret or a password never reaches audit_events as plain text.
 describe('AuditLog', () => {
   it.each([
     {

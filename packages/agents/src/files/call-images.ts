@@ -21,7 +21,7 @@ export interface SavedImages {
 }
 
 /**
- * Saves the images of a direct MCP call as files of the conversation in the step's commit (chat-elements KD-3, Flow 1):
+ * Saves the images of a direct MCP call as files of the conversation in the step's commit:
  * each in its order, against the limit read for its write; one over the limit is not written, and its line says so.
  * The first saved one becomes the call's `file`. One log record names the saved files, their sizes and how many were
  * over the limit — never the bytes.

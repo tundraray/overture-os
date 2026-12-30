@@ -4,11 +4,11 @@ import { IdentityValidationReason } from '@overture-os/contracts';
 
 import { httpError } from '../../common/api-error';
 
-/** Password length bounds in characters (KD-5); there is no other strength rule. */
+/** Password length bounds in characters; there is no other strength rule. */
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 256;
 
-/** argon2id at the OWASP minimum (KD-5): 19 MiB of memory, 2 passes, 1 lane; 16-byte salt. */
+/** argon2id at the OWASP minimum: 19 MiB of memory, 2 passes, 1 lane; 16-byte salt. */
 const ARGON2 = { memoryKib: 19 * 1024, passes: 2, parallelism: 1 } as const;
 const SALT_BYTES = 16;
 const TAG_BYTES = 32;
@@ -77,7 +77,7 @@ let decoyHash: Promise<string> | undefined;
 
 /**
  * Whether the password matches the stored hash, compared in constant time. With no stored hash (an
- * unknown login) a decoy hash is still computed and the answer is `false` (KD-5).
+ * unknown login) a decoy hash is still computed and the answer is `false`.
  */
 export async function verifyPassword(
   password: string,

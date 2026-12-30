@@ -9,7 +9,7 @@ import { useLogger } from '../../app-platform';
 
 import { copyLink } from './copy-link';
 
-/** HO-14: the conversation's full address on the clipboard and the notice MC-14 — the menus and the palette. */
+/** the conversation's full address on the clipboard and the notice MC-14 — the menus and the palette. */
 export function useCopyThreadLink(): (threadId: string) => Promise<void> {
   const logger = useLogger();
   const t = useTranslations('shell.link');

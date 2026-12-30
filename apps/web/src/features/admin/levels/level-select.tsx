@@ -23,7 +23,7 @@ import { ServerStatusBadge } from '../servers/server-list';
 type LevelSelectProps<L extends UserLevel> = {
   /** "Access: {server}", "Access of role {role}" or "Personal access: {server}" (access-level-editor, Accessibility). */
   label: string;
-  /** `personal` — a user's own level, with "Denied" and its phrases (UXRD MC-37). */
+  /** `personal` — a user's own level, with "Denied" and its phrases. */
   variant: 'role' | 'personal';
   levels: readonly L[];
   value: L;

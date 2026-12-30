@@ -33,7 +33,7 @@ import { createTrainerTools } from './trainer-tools';
 import { createTryScriptTool } from './try-script';
 
 /**
- * The trainer's own tools (design-training.md KD-1; design-test-run.md): its training tools, `propose_version`,
+ * The trainer's own tools: its training tools, `propose_version`,
  * `retrain`, `try_script` and `test_results` of its test-run mode. Built once; `Trainer` gives them as its kind's own
  * tools (`BaseAgent.kindOwnTools`), its declaration picks those of its mode.
  */

@@ -434,7 +434,7 @@ const shownErrorText = (
       : shown.text;
 
 /**
- * KD-5: the panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
+ * the panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
  * order); disables itself while saving, so a second press sends nothing; shows a refusal at its field or
  * above the actions, keeping what was typed.
  */

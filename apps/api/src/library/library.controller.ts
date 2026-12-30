@@ -44,7 +44,7 @@ import { recordFields } from './records/library-records';
 import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
- * The user's library (design-library.md, KD-6). The user is only
+ * The user's library. The user is only
  * `req.user`; the facts only the agents package has — usable servers — are read here and handed to
  * `LibraryService`. A number that is not a UUID is answered by the service as 404, so no route
  * parses it. Static paths come before `:id`.
@@ -136,7 +136,7 @@ export class LibraryController {
     );
   }
 
-  /** Who a plugin is shared with (plugins KD-6); 404, 403 RECORD_READ_ONLY / ADMIN_REQUIRED, 422 `holder_not_found`. */
+  /** Who a plugin is shared with; 404, 403 RECORD_READ_ONLY / ADMIN_REQUIRED, 422 `holder_not_found`. */
   @RouteRequest((body) =>
     validFields(RecordAudienceBodySchema, body, (audience) => ({
       everyone: audience.everyone,
@@ -186,7 +186,7 @@ export class LibraryController {
     );
   }
 
-  /** A record its lead removed from the plugin, put back (plugins KD-4); 404, 403 RECORD_READ_ONLY, 409 `own`. */
+  /** A record its lead removed from the plugin, put back; 404, 403 RECORD_READ_ONLY, 409 `own`. */
   @RouteOutcome((detail: RecordDetail) => ({
     ...recordFields(detail),
     pluginId: detail.plugin?.id ?? null,
@@ -204,7 +204,7 @@ export class LibraryController {
     );
   }
 
-  /** The viewer turns a plugin he sees on or off for himself (plugins KD-5); 404. */
+  /** The viewer turns a plugin he sees on or off for himself; 404. */
   @RouteOutcome(({ enabled }: PluginEnabled) => ({ enabled }))
   @Put(':id/enabled')
   setEnabled(
@@ -216,7 +216,7 @@ export class LibraryController {
   }
 
   /**
-   * A personal copy of a visible record (Flow 3), named in `body.language`, or with `body.pluginId` a copy of the
+   * A personal copy of a visible record, named in `body.language`, or with `body.pluginId` a copy of the
    * viewer's personal record into a plugin he leads; 400, 403 RECORD_READ_ONLY, 404 RECORD_NOT_FOUND, 409.
    */
   @RouteRequest((body) =>

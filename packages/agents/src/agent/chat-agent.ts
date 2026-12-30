@@ -39,8 +39,9 @@ import {
 } from './step/model-step';
 
 /**
- * The chat: the root of a conversation, the agent the user talks to (design-agents.md KD-2, KD-6). Its task
- * is created only by `sessions.start` and the restart of a root, with the `chat` task type. Over the shared step it differs in this:
+ * The chat: the root of a conversation, the agent the user talks to. Its task
+ * is created only by `sessions.start` and the restart of a root, with the `chat` task type. Over the shared step it
+ * differs in this:
  * it declares itself a root — so it gets the root's tools and always keeps a task list — and is told of the user's
  * records as they are now, starts a new turn with every message of the
  * user, never ends by itself — it waits for the next message.
@@ -118,7 +119,7 @@ export class ChatAgent extends BaseAgent {
     return listing;
   }
 
-  /** Every message of the user starts a new turn (DC-1). */
+  /** Every message of the user starts a new turn. */
   override turnsAfterDelivery(
     turns: number,
     messages: readonly StepMessage[],

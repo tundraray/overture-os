@@ -37,7 +37,7 @@ export type LanguageModel = ReturnType<
   OpenAICompatibleProvider['languageModel']
 >;
 
-/** The one request of the connection check: a `GET` of the provider's model list, no model is called (FR-15). */
+/** The one request of the connection check: a `GET` of the provider's model list, no model is called. */
 export interface CheckRequest {
   readonly url: string;
   readonly headers: Readonly<Record<string, string>>;
@@ -56,9 +56,11 @@ export interface ProviderEmbeddings {
 }
 
 /**
- * Everything that depends on the provider's kind (KD-3): the AI SDK model on the connection's address and
- * key, the cache mark, whether reasoning is bound to the request's start, the tool references, the embeddings, the «tools not accepted» and context overflow markers of an error body, the check
- * request and the reading of the model list. Building a model touches no network; the key is read from the connection on every call (KD-1).
+ * Everything that depends on the provider's kind: the AI SDK model on the connection's address and
+ * key, the cache mark, whether reasoning is bound to the request's start, the tool references, the embeddings, the
+ * «tools not accepted» and context overflow markers of an error body, the check
+ * request and the reading of the model list. Building a model touches no network; the key is read from the connection
+ * on every call.
  */
 export interface ProviderAdapter {
   languageModel(
@@ -79,20 +81,20 @@ export interface ProviderAdapter {
   readonly toolReferences: boolean;
   /**
    * The provider options of a call with a reasoning level, or `null` when the kind needs none: the AI SDK turns the
-   * level into the provider's fields itself (model-catalogue KD-2).
+   * level into the provider's fields itself.
    */
   readonly reasoningOptions: ProviderOptions | null;
   /** `null` when the kind serves no embedding models. */
   readonly embeddings: ProviderEmbeddings | null;
-  /** Whether a rejection is about the request's tools (design-core.md). */
+  /** Whether a rejection is about the request's tools. */
   toolsRejected(statusCode: number, body: string): boolean;
   /**
-   * Whether a rejection says the request does not fit the model's context window (runtime-fixes
-   * design-steps.md KD-4): structured fields first, the provider's fixed error text where it has none.
+   * Whether a rejection says the request does not fit the model's context window: structured fields first, the
+   * provider's fixed error text where it has none.
    */
   contextOverflow(statusCode: number, body: string): boolean;
   checkRequest(connection: ProviderConnection): CheckRequest;
-  /** The request of one page of the model list: the check request with the page parameters (model-catalogue KD-2). */
+  /** The request of one page of the model list: the check request with the page parameters. */
   modelsPageRequest(
     connection: ProviderConnection,
     cursor: string | null,
@@ -129,7 +131,7 @@ function keyHeader(name: string, value: string | null): Record<string, string> {
 /** A rejection of a malformed request: only these statuses can carry the «tools not accepted» marker. */
 const TOOLS_REJECTION_STATUSES: ReadonlySet<number> = new Set([400, 422]);
 
-/** The only status a context overflow is read from (runtime-fixes design-steps.md). */
+/** The only status a context overflow is read from. */
 const CONTEXT_OVERFLOW_STATUS = 400;
 
 /**
@@ -209,7 +211,7 @@ const ANTHROPIC_VERSION = '2023-06-01';
 
 /**
  * Anthropic Messages through `@ai-sdk/anthropic` on the provider's versioned address (`…/v1`). Only this kind
- * marks where to cache to: an `ephemeral` breakpoint (KD-6). It serves no embeddings.
+ * marks where to cache to: an `ephemeral` breakpoint. It serves no embeddings.
  */
 const anthropicAdapter: ProviderAdapter = {
   languageModel(connection, modelName) {
@@ -284,7 +286,7 @@ const geminiAdapter: ProviderAdapter = {
   cacheMark: null,
   reasoningBoundToStart: false,
   toolReferences: false,
-  // Gemini sends the text of its reasoning only when asked; the AI SDK sets the level but does not ask (AC-11.1).
+  // Gemini sends the text of its reasoning only when asked; the AI SDK sets the level but does not ask.
   reasoningOptions: { google: { thinkingConfig: { includeThoughts: true } } },
   embeddings: {
     model(connection, modelName) {

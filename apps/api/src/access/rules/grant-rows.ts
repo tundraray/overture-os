@@ -16,7 +16,7 @@ export interface GrantHolder {
   readonly id: string;
 }
 
-/** The target of a stored grant row, `server_read` included (access-levels KD-1). */
+/** The target of a stored grant row, `server_read` included. */
 export type GrantRowTarget =
   | { readonly kind: 'server'; readonly server: string }
   | { readonly kind: 'server_read'; readonly server: string }
@@ -76,7 +76,7 @@ export function toGrantRow(row: AccessGrantRow): GrantRow {
 
 /**
  * The grant as the admin sees it, but for the role's name: the model with its catalogue name.
- * `/api/admin/grants` shows only model rows (access-levels KD-6); the service passes no other.
+ * `/api/admin/grants` shows only model rows; the service passes no other.
  */
 export function toStoredGrant({
   grant,

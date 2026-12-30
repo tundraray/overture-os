@@ -47,7 +47,6 @@ type RoleNameDialogProps = {
 );
 
 /**
- * UXRD AD-17 "New role" (with "Copy from role") and AD-06 "Rename" — one dialog form. A created role
  * opens its own page on "Tools", so the dialog closes by the navigation and focus goes to the new page's `h1`;
  * a renamed role closes the dialog and focus returns to the control that opened it.
  */
@@ -120,7 +119,7 @@ function CreateRoleForm({
   const locale = useLocale();
   const roles = useResource(audienceApi.roles, 'roles:copy');
   const createdRef = useRef<RoleRef | null>(null);
-  // Every role but "Super administrator": its copy is refused (AC-37.8); the chosen one stands even before the read.
+  // Every role but "Super administrator": its copy is refused; the chosen one stands even before the read.
   const samples =
     roles.data?.filter((entry) => entry.builtinKind !== 'super_admin') ??
     (copyOf === undefined ? [] : [copyOf]);

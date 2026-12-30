@@ -55,11 +55,11 @@ export function useDesktopConnectReturn(
   }, [mcpConnections]);
 }
 
-/** The server whose OAuth sign-in, started from its card, came back unfinished (CC-01, «Вход не завершён»). */
+/** The server whose OAuth sign-in, started from its card, came back unfinished. */
 const ConnectReturnContext = createContext<string | null>(null);
 
 /**
- * KD-4: the OAuth return into the conversation, taken off the address once. `connected` is the MC-8 notice — the
+ * the OAuth return into the conversation, taken off the address once. `connected` is the MC-8 notice — the
  * card has already left the stack; a failure is returned for the card of that server to show its error line.
  */
 function useChatConnectReturn(): string | null {

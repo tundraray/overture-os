@@ -51,9 +51,9 @@ const MessagePayloadSchemas = {
     schedule: ScheduleMarkSchema.optional(),
     /** The user's words, passed on by their personal assistant. */
     fromAssistant: z.literal(true).optional(),
-    /** The message's attachments, carried into its entry as they are (conversation-files KD-2). */
+    /** The message's attachments, carried into its entry as they are. */
     files: z.array(FileSummarySchema),
-    /** The message's mentions with their snapshots, carried into its entry as they are (composer-context KD-1). */
+    /** The message's mentions with their snapshots, carried into its entry as they are. */
     mentions: z.array(MentionSchema),
     /** What the user had open, carried into its entry as it is. */
     context: MessageContextSchema.nullable(),
@@ -64,7 +64,7 @@ const MessagePayloadSchemas = {
     text: z.string(),
     fromAgentId: z.string(),
   }),
-  /** A subagent waits for the user (turn-context KD-6): which one and what its first open card asks. */
+  /** A subagent waits for the user: which one and what its first open card asks. */
   child_waiting: z.object({
     agentId: z.string(),
     waitsFor: z.enum(['confirmation', 'answer', 'instructions']),
@@ -92,7 +92,7 @@ const WAITS_FOR_TEXT: Record<ChildWaitingPayload['waitsFor'], string> = {
   instructions: 'to decide on proposed instructions',
 };
 
-/** The text of the `notice` a parent gets when its subagent waits for the user (turn-context KD-6). */
+/** The text of the `notice` a parent gets when its subagent waits for the user. */
 function childWaitingText(
   { agentId, waitsFor }: ChildWaitingPayload,
   description: string,
@@ -118,7 +118,7 @@ function newsText({ conversationId, title, event }: ConversationNews): string {
 
 /**
  * The `complete` result of an agent: its last answer and, for a deep agent, its report document; `null` for
- * every other agent (self-learning design-notepad.md KD-4).
+ * every other agent.
  */
 const AgentResultSchema = z.object({
   report: z.string(),
@@ -251,17 +251,18 @@ async function scriptNotice(
 }
 
 /**
- * The history entries of the messages a step delivers, in queue order, each kind with its source tag
- * (design-agents.md): `user_message` of the user, `agent_message` with the
+ * The history entries of the messages a step delivers, in queue order, each kind with its source tag: `user_message`
+ * of the user, `agent_message` with the
  * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
- * description, tool call count, duration and the failure's text cut for the model (data-model
- * design-runtime.md). An `interrupt` writes nothing here: the step writes the
- * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
- * KD-5); nor does a `compact`, the user's command the step carries out by compacting (context-compaction KD-9);
+ * description, tool call count, duration and the failure's text cut for the model. An `interrupt` writes nothing
+ * here: the step writes the
+ * `interrupted` event; nor does a `retry`, which only wakes a failed root to run its turn again; nor does a
+ * `compact`, the user's command the step carries out by compacting;
  * nor does the `child_finished` of a child whose `task` call this step closes
- * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
+ * (`closedChildren`): the call's result already carries it; nor that of a question: the tool step
  * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
- * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
+ * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting`
+ * is a `notice` naming it and what
  * it waits for. A `conversation_news` is a `notice` with the news. A question and a script have no session, so only a
  * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
@@ -305,7 +306,7 @@ export async function entriesOf(
           tools,
           schedule: schedule ?? null,
           ...(fromAssistant === undefined ? {} : { fromAssistant }),
-          // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
+          // The time the message waited in the queue from.
           sentAt: message.createdAt.toISOString(),
           files,
           mentions,
@@ -333,7 +334,7 @@ export async function entriesOf(
         continue;
       }
       if (!reports) continue;
-      // An agent child has its session from its creation (KD-8); a question and a script, which have none, were
+      // An agent child has its session from its creation; a question and a script, which have none, were
       // taken above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
     } else if (message.kind === childWaiting) {
@@ -411,8 +412,8 @@ export async function hasOtherMessages(
 }
 
 /**
- * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the user — a `user_message` —
- * the user's `retry` of a failed turn or news of a followed conversation; a `compact` starts none (context-compaction KD-9).
+ * Whether the step's messages start a turn: a message of the user — a `user_message` —
+ * the user's `retry` of a failed turn or news of a followed conversation; a `compact` starts none.
  */
 export function startsTurn(messages: readonly StepMessage[]): boolean {
   return messages.some(
@@ -433,7 +434,7 @@ export function onlyStoppedWork(messages: readonly StepMessage[]): boolean {
   );
 }
 
-/** The turn counter of a chat after the step's messages are delivered (DC-1): a turn's start resets it. */
+/** The turn counter of a chat after the step's messages are delivered: a turn's start resets it. */
 export function chatTurns(
   turns: number,
   messages: readonly StepMessage[],

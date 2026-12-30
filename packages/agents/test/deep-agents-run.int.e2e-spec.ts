@@ -1,23 +1,3 @@
-// deep-agents / agent-types - the brief (`start_deep_agent`) and the deep agent run in `agents`
-// Design Doc: docs/features/deep-agents/design-agent-types.md (KD-2, the `start_deep_agent` contract, route `/run`, Test Strategy UC-6)
-// PRD: docs/features/deep-agents/prd.md (AC-03.1, AC-07.1, AC-02.2, AC-05.1, AC-05.2). Upstream: agent-platform design-workflows.md (archived), whose INT-1..INT-3 these rows were.
-// Test type: Integration (in-process `RuntimeModule` + `createAgents` over real Postgres, real MCP fixture process, scripted model), run with
-//   `pnpm --filter @overture-os/agents test:e2e` (`*.e2e-spec.ts`), never in the default `vitest run`.
-//
-// The tree root runs the library double's `chat` record without tools of its own, so the built-in, root-only `start_deep_agent` is the tool
-// it calls; the brief is confirmed through the real `agents.brief` decision. The deep agents under test are records of the double:
-// `deep-research` (INT-1, INT-2 - plan, gather over the run's `logs` server, answer as `finalSubagent`) and `limits-check` (INT-3 B - a deep
-// agent with `maxTurns` 6 and one subagent `answer` as `finalSubagent`).
-// Isolation: a unique owner `newUser()` per test, each test reads only its own tree. No sleeps for ordering: latches and rows.
-//
-// Not here: the refusals of `task` (delegation-rules.spec.ts); the brief card's content and the refusal order of `start_deep_agent`
-// (start-deep-agent.spec.ts); the run view's mapping (view-operations.spec.ts).
-//
-// AC -> proving test:
-// - AC-03.1 (the deep agent starts only after the brief is approved, once per request; a decline starts nothing): INT-1
-// - AC-07.1, AC-02.2, AC-05.1, AC-05.2 (one assignment per subagent, the final subagent's report is the answer): INT-2 A, INT-3 B
-// - the run view: INT-2 A; its isolation between owners: view-operations.spec.ts
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -129,7 +109,6 @@ function deepResearchRecord(): TestDeepAgentRecord {
   });
 }
 
-/** The INT-3 B deep agent record and its only subagent, the final one. */
 const LIMITS_DEEP_AGENT = 'limits-check';
 const LIMITS_ANSWER_AGENT = 'answer';
 
@@ -154,7 +133,6 @@ function limitsRecord(): TestDeepAgentRecord {
   });
 }
 
-/** One INT-1 conversation: the root's task, its two replies around the user's follow-up, and the brief it proposes. */
 interface BriefConversation {
   readonly task: string;
   readonly firstReply: string;
@@ -300,8 +278,6 @@ async function childrenOf(
   );
 }
 
-// ----- INT-2: the deep-research run (one per test: each test has its own harness and model) -----
-
 /** The fixture's read tool (the run's `logs` server) the first gather agent calls, and its arguments. */
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const TRACE = { traceId: 'c'.repeat(32) };
@@ -320,7 +296,6 @@ const GATHER_A_DESCRIPTION = 'Gather · auth errors';
 const GATHER_B_DESCRIPTION = 'Gather · gateway timeouts';
 const ANSWER_DESCRIPTION = 'Research answer';
 
-/** A subagent's task under the run: the brief of the deep agent's start, then its description (deep-agents/design-task.md C3). */
 function assignment(description: string): string {
   return [
     `Question: ${RUN_BRIEF.question}\nBoundaries: ${RUN_BRIEF.boundaries}\nResult: ${RUN_BRIEF.result}`,
@@ -359,7 +334,7 @@ async function startDeepResearch(
   ownerId: string,
 ): Promise<DeepResearchRun> {
   const deepAgentId = harness.library.add(deepResearchRecord());
-  // Each answer of the deep agent wakes it once, with every result of its task calls (deep-agents/design-task.md KD-4):
+  // Each answer of the deep agent wakes it once, with every result of its task calls:
   // two plans (the second over the limit), both gather subagents at once, the answer, then the closing text.
   const coordinatorScript = model.script({ task: RUN_TASK }, [
     {
@@ -450,11 +425,6 @@ async function completeGatherThenFail(
   run.gatherFailure.open();
 }
 
-/**
- * Closes the harness of a deep-research run with nothing of the owner left to run: INT-2 A and B script the
- * same task texts, and a root still working when its harness stops is requeued, then run by the next test's
- * runtime against that test's scripts.
- */
 async function closeDeepResearch(
   harness: AgentsHarness,
   ownerId: string,
@@ -468,27 +438,11 @@ async function closeDeepResearch(
   }
 }
 
-// ----- INT-3 B: the deep agent `limits-check` -----
-
 const ANSWER_RUN_TASK = 'Write the answer of the limits check.';
 
 describe('deep-agents / agent-types - the brief and the deep agent run (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1  The brief: nothing starts before the decision, a confirmed (or corrected) brief is the deep agent's only input, a declined or invalid one starts nothing
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC-03.1 (deep-agents): the deep agent starts only through the brief the user approved, once per request; a decline starts nothing.
-  // Catches: (1) a deep agent that exists before the user decided, or one started from the model's original arguments after the user
-  //   edited the question; (2) the conversation leaking into the deep agent's input - a first history entry that is not exactly the brief JSON;
-  //   (3) two deep agents from one request (a repeated decision that starts a second one); (4) a declined brief that still starts a deep agent,
-  //   or an invalid edit (empty question) that is accepted or closes the request; (5) a `start_deep_agent` result without the run id and the
-  //   confirmed brief.
-  // Rows: A "confirm with a corrected question" - one open `agents.brief` request with the record and the three fields and no deep agent
-  //   before the decision; after approve with an edited question exactly one deep agent `deep-research` whose first history entry and first
-  //   model input are the edited brief JSON; the root's next input holds the run id and the brief; a repeated decision is `already_resolved`.
-  //   B "correction with an empty question" - `INVALID_ARGUMENTS`, the request stays open, nothing starts; a valid approval starts one.
-  //   C "decline" - no deep agent ever; the call closes `rejected` and the root's next input holds it.
   it(
-    'INT-1: a brief waits without starting anything, a confirmed or corrected one starts exactly one deep agent whose only input is that brief, an empty correction is refused and keeps the request open, and a decline starts nothing',
+    'a brief waits without starting anything, a confirmed or corrected one starts exactly one deep agent whose only input is that brief, an empty correction is refused and keeps the request open, and a decline starts nothing',
     async () => {
       const model = createScriptedModel();
       const ownerA = await newUser();
@@ -499,7 +453,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
       const harness = await createDeepAgentsHarness(model);
       const deepAgentId = harness.library.add(deepResearchRecord());
       try {
-        // Row A "confirm with a corrected question" (AC-28.1, AC-28.2, AC-20.1, Invariants 1-2).
+        // Row A "confirm with a corrected question" (Invariants 1-2).
         const coordinatorA = model.script(
           {
             task: '{"question":"Why did card payments fail yesterday between 10:00 and 12:00 UTC (A)?","boundaries":"payments service only, no refunds","result":"causes with the evidence for each"}',
@@ -635,7 +589,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           1,
         );
 
-        // Row B "correction with an empty question" (DC-4): refused, the request stays open, nothing starts; a valid approval starts one.
+        // Row B "correction with an empty question": refused, the request stays open, nothing starts; a valid approval starts one.
         const coordinatorB = model.script(
           {
             task: '{"question":"Which merchants saw declined payments last week (B)?","boundaries":"","result":""}',
@@ -704,7 +658,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           1,
         );
 
-        // Row C "decline" (AC-28.3): no coordinator ever, the call closes as rejected and the root's next input holds it.
+        // Row C "decline": no coordinator ever, the call closes as rejected and the root's next input holds it.
         const c = await rootWithWaitingBrief(harness, model, ownerC, {
           task: 'How many payments timed out today? (C)',
           firstReply: 'Root reply one (C): all payment methods?',
@@ -750,19 +704,6 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2  A deep-research run reaches the report in the parent conversation, survives a failed gather subagent, and reads back as one run
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC-07.1, AC-02.2, AC-05.1, AC-05.2 (deep-agents): every subagent gets one assignment, the final subagent's report is the run's answer.
-  // Catches: (1) a team, tool or MCP wiring that does not make the plan -> gather -> answer chain run against the real loop; (2) the record's
-  //   `maxRuns` not reaching the deep agent through `start_deep_agent` (a second plan allowed); (3) the gather subagents running one after
-  //   another; (4) a failed gather subagent that kills the run, hides from the deep agent or leaves it without its answer; (5) the root
-  //   getting the deep agent's own closing text instead of the answer subagent's answer; (6) a run view that loses the brief.
-  // Rows: A "run to the report" - the second plan is refused `run_limit`; both gather subagents are inside their work at once (the first in
-  //   its read, the second in its model call); the first completes, then the second fails; the failure reaches the deep agent as the
-  //   error of its task call, in the one wake with the other gather answer; one run under the root;
-  //   the root gets one `completed` report whose text is the answer subagent's text, literally.
-  //   `sessions.run` returns the record and the brief.
   it(
     "INT-2 A: the deep-research deep agent runs plan, two gather subagents at once and the answer, refuses the second plan, goes on after a failed gather subagent, hands the root the answer subagent's text as the run's report, and reads back as one run",
     async () => {
@@ -899,7 +840,6 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
         const gatherResults = lastToolOutput(run.coordinatorScript, 3);
         expect(gatherResults).toHaveLength(2);
         expect(String(gatherResults[0]?.output)).toContain(GATHER_A_REPORT);
-        // data-model design-runtime.md, the `task` tool: the reason and the failure's text.
         expect(String(gatherResults[1]?.output)).toMatch(
           /The subagent failed: provider_unavailable: .+\./,
         );
@@ -933,12 +873,6 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3 B  The final subagent as the deep agent meets it: finishing without its completed report is refused until the run fails
-  // ---------------------------------------------------------------------------------------------------------------
-  // Catches: a deep agent whose `finalSubagent` does not reach its snapshot (it finishes with its own text and the run "completes" with no
-  //   answer); an answer subagent that fails twice leaving the run `completed` or hanging instead of `failed` with `turn_limit`, or a root
-  //   that is not told, or told without the status and reason.
   it(
     'INT-3 B: a deep agent that finishes in text while the answer subagent has failed twice gets a notice each time, the run ends failed by the turn limit and the root is told with status and reason',
     async () => {

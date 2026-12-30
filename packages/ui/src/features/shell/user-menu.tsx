@@ -44,7 +44,7 @@ import { SECTIONS } from './section-list';
 import { useCurrentTheme } from './use-current-theme';
 import { useSpend } from './use-spend';
 
-/** The mode next-themes keeps (TM-01); the colour theme is chosen on "My access" (theming UXRD, TP-02). */
+/** The mode next-themes keeps; the colour theme is chosen on "My access". */
 const MODES = [
   { value: 'light', label: 'userMenu.modeLight', icon: SunIcon },
   { value: 'dark', label: 'userMenu.modeDark', icon: MoonIcon },

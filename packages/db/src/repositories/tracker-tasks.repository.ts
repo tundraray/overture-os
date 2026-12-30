@@ -71,7 +71,7 @@ export type TrackerConversationTaskRow = {
   readonly task: TrackerTaskRow;
 };
 
-/** A row of the list: the task with its parent's title and the counts of all its subtasks (tracker-extras KD-3). */
+/** A row of the list: the task with its parent's title and the counts of all its subtasks. */
 export type TrackerTaskListRow = {
   readonly task: TrackerTaskRow;
   /** `null` for a top-level task. */
@@ -114,7 +114,7 @@ const priorityRank = sql`array_position(array[${sql.join(
   sql`, `,
 )}]::text[], ${trackerTasks.priority})`;
 
-/** The order of each sort; ties go recently changed first (AC-03.3). */
+/** The order of each sort; ties go recently changed first. */
 const SORT_ORDER: Record<TrackerTaskSort, readonly SQL[]> = {
   updated: [],
   due_date: [sql`${trackerTasks.dueDate} asc nulls last`],
@@ -122,8 +122,8 @@ const SORT_ORDER: Record<TrackerTaskSort, readonly SQL[]> = {
 };
 
 /**
- * Drizzle queries of `tracker_tasks`, `tracker_task_conversations` and `tracker_task_events` (task-tracker
- * design-server.md, Data Model). Every read and write of a task is under its owner; a feed row is only inserted
+ * Drizzle queries of `tracker_tasks`, `tracker_task_conversations` and `tracker_task_events`. Every read and write of
+ * a task is under its owner; a feed row is only inserted
  * (rule 3). The activities of the assistant in the same tables belong to `AssistantActivitiesRepository`.
  */
 export class TrackerTasksRepository {
@@ -152,7 +152,7 @@ export class TrackerTasksRepository {
   }
 
   /**
-   * The owner's tasks and subtasks of the list in one read (tracker-extras KD-3): the status and label filters and
+   * The owner's tasks and subtasks of the list in one read: the status and label filters and
    * the order are in the query; the parent's title and the subtask counts ignore the filters.
    */
   listOwned(query: TrackerTaskListFilter): Promise<TrackerTaskListRow[]> {

@@ -1,4 +1,4 @@
-/** Where the zone of a turn comes from (turn-context design-server.md KD-1). */
+/** Where the zone of a turn comes from. */
 type ZoneSource = 'schedule' | 'user' | 'system';
 
 /** The turn context of a step: the text of its section and the zone the message times are shown in. */
@@ -32,10 +32,10 @@ export function turnZoneOf(input: {
 }
 
 /**
- * The section of the state with the date, the zone and the user's name (KD-1):
+ * The section of the state with the date, the zone and the user's name:
  * no time of day, so it changes at midnight in the zone or with the zone or the name, never between the steps of
- * one day (NFR-03). The zone is the schedule's on a schedule's turn, else the user's, else the server's, marked
- * so (AC-01.5, AC-01.6); the offset is the one at the start of the date.
+ * one day. The zone is the schedule's on a schedule's turn, else the user's, else the server's, marked
+ * so; the offset is the one at the start of the date.
  */
 export function turnContextOf(input: {
   readonly now: Date;
@@ -61,7 +61,7 @@ export function turnContextOf(input: {
   return { block: lines.join('\n'), timeZone, zoneSource };
 }
 
-/** The line before the text of a user's message: when it was sent, in the turn's zone (KD-1, AC-01.2). */
+/** The line before the text of a user's message: when it was sent, in the turn's zone. */
 export function sentLine(sentAt: string, timeZone: string): string {
   const sent = Temporal.Instant.from(sentAt).toZonedDateTimeISO(timeZone);
   const hh = String(sent.hour).padStart(2, '0');

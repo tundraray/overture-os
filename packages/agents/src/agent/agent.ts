@@ -16,7 +16,7 @@ import { withCoreAgentPolicy } from './core-policy';
 export class Agent extends BaseAgent {
   /**
    * Structured answer protocols (including the judge) keep their exact role instructions; a free answer gets the
-   * shared policy and the form of a visual report its report may carry (generative-ui design, KD-6).
+   * shared policy and the form of a visual report its report may carry (generative-ui design).
    */
   override get executionPrompt(): string {
     return (this.input.answerFields?.length ?? 0) > 0

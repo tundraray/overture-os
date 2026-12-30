@@ -171,7 +171,7 @@ function unknownSubagent(
   return null;
 }
 
-/** The first named server on which the user may call no tool now (access-levels KD-2), or `undefined`. */
+/** The first named server on which the user may call no tool now, or `undefined`. */
 async function unusableServer(
   deps: Pick<ProposeDeps, 'access' | 'registry'>,
   ownerId: string,
@@ -191,7 +191,7 @@ async function unusableServer(
 }
 
 /**
- * Why a test run may not propose a version now (create-and-test design-trainer-dialog.md, Flow 4), or `null`:
+ * Why a test run may not propose a version now, or `null`:
  * the last round judged whole, and either the automatic fix — a failure in round 1, one version, task 3 in
  * progress — or a request after the summary task is closed; never while a training of the agent runs or after
  * the agent is deleted.
@@ -413,7 +413,7 @@ async function versionContent(
 }
 
 /**
- * `propose_version`, the trainer's proposal (design-training.md, KD-1): a new version of the trained agent — the one
+ * `propose_version`, the trainer's proposal: a new version of the trained agent — the one
  * it builds on with new prompts, models, servers, subagents, scripts, procedures, preloaded skills and turn limit —
  * created inactive with its hypothesis, together with the drafts of skills it preloads, in one commit. In a training
  * it is the version of the round's open attempt, written into that attempt.

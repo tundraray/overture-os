@@ -52,7 +52,7 @@ const LINK = 'rounded-sm underline underline-offset-2';
 
 /**
  * TT-07, tracker-feed.md: the task's feed, oldest first, and the comment field under it. A comment goes to the
- * agent too while "Send to agent" is on (KD-5); `onChanged` reads the task again after a comment or a refusal.
+ * agent too while "Send to agent" is on; `onChanged` reads the task again after a comment or a refusal.
  */
 export function TaskFeed({
   task,
@@ -224,8 +224,8 @@ function FeedItem({
 /**
  * The comment field (tracker-feed.md, parts 6–9; UXRD KD-5). The switch turns on when the task first gets a live
  * conversation to send to and keeps the user's choice until they leave the screen; without one it is off and
- * unavailable with the reason (Design Doc). Enter sends, Shift+Enter breaks the line; a refusal keeps
- * the text, and 409 `TRACKER_NO_CONVERSATION` or 404 read the task again (Flow 3).
+ * unavailable with the reason. Enter sends, Shift+Enter breaks the line; a refusal keeps
+ * the text, and 409 `TRACKER_NO_CONVERSATION` or 404 read the task again.
  */
 function CommentField({
   task,

@@ -1,12 +1,3 @@
-// schedules-search-memory / conversation-search - on-demand measurement, not part of any suite (testing-principles: timing-sensitive
-// checks live in a separate script). Run: `pnpm --filter api test:verify` against a test database only.
-// Design Doc: docs/features/schedules-search-memory/design-conversation-search.md, Test Strategy UC-5 (NFR-01).
-// Not counted in the integration budget (verify script, not run in CI).
-//
-// Shape (like chat-listing.verify.ts): one boot of the real `AppModule` without workers, one user with 1 000 conversations that have
-// sub-agents and stored tool results (rows written straight into the tables through the repositories of `@overture-os/db`, the model double
-// is not called), then a set of queries - frequent and rare words, the first page and the following ones - timed on the route.
-
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -27,7 +18,7 @@ import { chatApi, expectBody } from '../support/api';
 import { createTestApp } from '../support/createTestApp';
 import { createUser, seedSuperAdmin } from '../support/session';
 
-/** NFR-01: p95 of the route response with 1 000 conversations of one user. */
+/** p95 of the route response with 1 000 conversations of one user. */
 const SEARCH_P95_BUDGET_MS = 1000;
 const CONVERSATIONS = 1000;
 /** Pages read of a frequent word: the first and the following ones. */
@@ -210,7 +201,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
           expect(rare.matches).toHaveLength(1);
         }
 
-        // Then: p95 is within the budget (NFR-01)
+        // Then: p95 is within the budget
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(

@@ -54,12 +54,12 @@ interface ClaimOwner {
 }
 
 /**
- * Delayed messages (composer-context design-server.md, C3 «api — отложенное сообщение», KD-6, KD-7, Flows 2, 3):
+ * Delayed messages (C3 «api — отложенное сообщение», KD-6, KD-7, Flows 2, 3):
  * the row as the user composed it, the pass over due rows and the claim of one row (due-row-pass.md). A claim —
  * of the pass or of «send now» — holds the row, reads it again, sends the message through the chat's send without a
  * key in a savepoint and, in the same commit, deletes the row or writes the refusal on it, so a
  * message leaves at most once (Invariants 1, 2). Every change of a row tells the conversation's live streams
- * (`change` of kind `state`, DC-10). The log carries ids, the term, the refusal and the send's error — never a text.
+ * (`change` of kind `state`). The log carries ids, the term, the refusal and the send's error — never a text.
  */
 @Injectable()
 export class DelayedMessagesService implements OnModuleInit {
@@ -85,7 +85,7 @@ export class DelayedMessagesService implements OnModuleInit {
     this.logger = logger.child({ service: 'chat.delayed' });
   }
 
-  /** The pass runs in the runtime's loop with the schedules' period (KD-6, DC-7). */
+  /** The pass runs in the runtime's loop with the schedules' period. */
   onModuleInit(): void {
     this.passes.register({
       name: 'delayed-messages',
@@ -95,8 +95,9 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
-   * conversation is the owner's (404 `THREAD_NOT_FOUND`), one with a CLI takes no delayed message, and the files and tools are checked as a send checks them. The
+   * POST /threads/:threadId/delayed: a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
+   * conversation is the owner's (404 `THREAD_NOT_FOUND`), one with a CLI takes no delayed message, and the files and
+   * tools are checked as a send checks them. The
    * row keeps the mentions' references and the open document or file without snapshots: the send at the term checks
    * them and takes the snapshots. It keeps the computer it was written on too, whoever sends it later.
    */
@@ -152,7 +153,7 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * POST /threads/:threadId/delayed/:delayedId/send (Flow 3): the same claim from the request, a refused row too. A row
+   * POST /threads/:threadId/delayed/:delayedId/send: the same claim from the request, a refused row too. A row
    * that is missing or gone is 404 `DELAYED_NOT_FOUND`, a conversation the owner does not see 404 `THREAD_NOT_FOUND`.
    * A message to a CLI is refused as a new one would be, and its row stays as it was.
    */
@@ -197,7 +198,7 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * One pass (KD-6, AC-03.11): due rows without a refusal by term, a batch, each claimed in its own transaction, so a
+   * One pass: due rows without a refusal by term, a batch, each claimed in its own transaction, so a
    * failure of one is logged and leaves the rest due. `true` — the batch was full and some claim went through.
    */
   async pass(): Promise<boolean> {

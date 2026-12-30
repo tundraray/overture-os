@@ -6,10 +6,10 @@ import { ModelUnavailableReasonSchema } from '@overture-os/contracts';
 export type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 
 /**
- * MC-11 by the reason, "Couldn't get a reply." for a model error (chat-shell TH-08) and for any
+ * MC-11 by the reason, "Couldn't get a reply." for a model error and for any
  * other error of a reply; `model` is the model ID of the failed call, null when none is known (the reply error
- * block of a `failed` event with `model: null`, turn-context KD-8).
- * A provider reason names the model by its ID label (model-providers design-web.md).
+ * block of a `failed` event with `model: null`).
+ * A provider reason names the model by its ID label.
  */
 export function replyFailureText(
   t: ErrorsTranslator,

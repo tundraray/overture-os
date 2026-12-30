@@ -91,7 +91,7 @@ import { agentsModule } from './runtimeContext';
 export { toolCallRowsOf } from '@overture-os/agents/testing';
 
 /**
- * Test assembly of the agents part (design-agents.md, Test Strategy): the package's own `RuntimeModule` and
+ * Test assembly of the agents part: the package's own `RuntimeModule` and
  * `AgentsModule` over their own pool, without `apps/api`. Postgres, the runtime and every agents component
  * are real; the model is the scripted double under `ModelClient` (plan Notes 9), the library of agents and
  * deep agents is the `createLibraryDouble` of the test (a root starts from its `chat` record, a child from
@@ -104,7 +104,7 @@ export { toolCallRowsOf } from '@overture-os/agents/testing';
  */
 
 /**
- * The model provider of every harness (model-providers design-core.md, Test Strategy): an `openai_compatible`
+ * The model provider of every harness: an `openai_compatible`
  * row without a key, so it is `ready`. Never `anthropic`: the tests run on the developer's database, whose
  * `anthropic` row may hold a real key.
  */
@@ -157,7 +157,7 @@ export const ZOMBIE_RUNTIME: Partial<RuntimeConfig> = {
   reaperMs: 600_000,
 };
 
-/** What the model reads for a call whose answer was lost (improvements FR-01), written out independently of the code. */
+/** What the model reads for a call whose answer was lost, written out independently of the code. */
 export const LOST_ANSWER =
   'The run stopped while this call was in flight, so its answer was lost. Nobody rejected the call. ' +
   'The action may have been carried out. Do not repeat it before checking whether it was.';
@@ -167,7 +167,7 @@ const HISTORY_PAGE = 500;
 
 /**
  * The author of every test record: a real user of no test, made once per test file — the library double
- * writes its records' rows with their owners (data-model design-agents.md, KD-6), so the owner's foreign key
+ * writes its records' rows with their owners, so the owner's foreign key
  * must hold.
  */
 export const TEST_AUTHOR_ID = await newUser();
@@ -314,7 +314,7 @@ export async function setRootRecord(
 }
 
 /**
- * The default agents a temporary start runs on (data-model design-agents.md, KD-4, KD-5): `agent` and
+ * The default agents a temporary start runs on: `agent` and
  * `deep_agent`, system records every user sees, without a model of their own (the chain gives the
  * parent's). Added once per double; the root's `chat` is {@link setRootRecord}'s.
  */
@@ -355,7 +355,7 @@ async function addDefaultAgents(library: LibraryDouble): Promise<void> {
   }
 }
 
-/** A deep agent's `task` call of a scripted answer (deep-agents/design-task.md, the `task` tool contract). */
+/** A deep agent's `task` call of a scripted answer (the `task` tool contract). */
 export function taskCall(args: {
   readonly subagentType: string;
   readonly description?: string;

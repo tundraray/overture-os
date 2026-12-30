@@ -14,7 +14,7 @@ const models: ModelNames['models'] = [
   { model: 'anthropic/claude-sonnet-4-5', name: 'Claude Sonnet 4.5' },
 ];
 
-// AC-06.1, UXRD MP-08 / MC-8: a model reads by its title from the list; a record without its own model
+// a model reads by its title from the list; a record without its own model
 // names the default chat model, or says none is chosen; without a list the label stays as before.
 describe('formatRecordModel', () => {
   it.each<[string, string | null, ModelNames | undefined, string]>([
@@ -51,7 +51,7 @@ describe('formatRecordModel', () => {
   });
 });
 
-// AC-09.2–AC-09.5, AC-04.2, UXRD MC-9: each provider reason reads its own words, naming the model when it is
+// each provider reason reads its own words, naming the model when it is
 // known (event line) and without it (the report has no model).
 describe('failureReasonText of a provider reason', () => {
   it.each<[ProviderFailureReason, string, string]>([
@@ -70,7 +70,7 @@ describe('failureReasonText of a provider reason', () => {
     });
   });
 
-  // MC-10: a provider that does not answer asks for a retry; every other reason waits for the administrator.
+  // a provider that does not answer asks for a retry; every other reason waits for the administrator.
   it.each<[ProviderFailureReason, string]>([
     [
       'provider_unavailable',

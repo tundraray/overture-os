@@ -72,8 +72,6 @@ type Row = {
   expected: unknown;
 };
 
-// KD-2, UC-4: AC-16.1, AC-16.2, AC-17.1, AC-17.2, AC-17.3, AC-21.1, AC-21.2, AC-21.5, DC-1, Invariant 2.
-// Tool rows: the rows of each holder reach the coverage rule as his levels by server (access-levels KD-1, KD-3).
 describe('effective rights: a server right covers its tools, a personal tool right gives that tool only, a personal deny wins over a role, quotas add up and one grant without a quota lifts the limit', () => {
   it.each<Row>([
     {
@@ -189,7 +187,7 @@ describe('effective rights: a server right covers its tools, a personal tool rig
       expected: [A],
     },
     {
-      // custom-agents KD-4: the model choice must not offer a model AccessGate would refuse.
+      // the model choice must not offer a model AccessGate would refuse.
       name: 'allowed catalogue leaves out a model outside the catalogue and a denied one, in catalogue order',
       grants: [
         grant('allow', model(B)),

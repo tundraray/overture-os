@@ -1,14 +1,3 @@
-// enterprise-access / access — on-demand measurement, not part of any suite (testing-principles: timing-sensitive
-// checks live in a separate script). Run: `pnpm --filter api test:verify` (builds the workspace packages the API uses first).
-// Design Doc: docs/features/enterprise-access/design-access.md, Non-Functional Use Case UC-N1 (NFR-04).
-// Budget: `.claude/skills/project-context/SKILL.md`, «Performance Requirements» — the check before a model call adds
-// at most 50 ms (p95) to the time to the first token.
-//
-// One boot of the real `AppModule` with the fixture MCP servers registered under the run's names. One user sits in
-// ten roles of the run that hold 160 rights between them (the three servers and the thirteen tools of the fixture
-// sources), and one of the roles allows the run's model with a quota. The script times `AccessService.model` itself:
-// the time to the first token with and without the check differs by exactly this call (the provider here is scripted).
-
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
@@ -132,7 +121,7 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
           if (call > WARM_UP_CALLS) durationsMs.push(durationMs);
         }
 
-        // Then: p95 is within the budget (NFR-04)
+        // Then: p95 is within the budget
         const p50Ms = percentile(durationsMs, 0.5);
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.

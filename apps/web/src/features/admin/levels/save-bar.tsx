@@ -54,7 +54,7 @@ type SaveBarProps = {
 };
 
 /**
- * Part 11 of access-level-editor (UXRD LV-03): the bottom panel of the page container; it keeps its height. On the
+ * Part 11 of access-level-editor: the bottom panel of the page container; it keeps its height. On the
  * left the state, on the right "Discard" and "Save"; a refused save shows MC-37 above it.
  */
 export function SaveBar({

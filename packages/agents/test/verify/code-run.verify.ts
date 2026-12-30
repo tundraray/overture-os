@@ -1,12 +1,3 @@
-// code-execution / code-execution — on-demand timing checks, not part of any suite (testing-principles: timing-sensitive checks live in a separate
-// script). Run: `pnpm --filter @overture-os/agents test:verify` (builds the fixture, the code runner and the package first).
-// Design Doc: docs/features/code-execution/design-code-execution.md, Non-Functional Use Cases UC-N1 (NFR-01), UC-N2 (NFR-02).
-// Spike baseline (Windows, Node 26.13.1): 21 000 records / 6.38 MB in 205–228 ms; empty script p95 73 ms
-// (docs/features/code-execution/code-execution/20261114-feature-code-execution/analysis/spike-node-permissions.md).
-//
-// UC-N1 runs the whole path of the assembled feature: the agents harness (real Postgres, runtime, agents and executor process), the MCP
-// fixture process over HTTP with the run's `logs` server in the registry, the scripted model asking for one `run_code`. UC-N2 measures the executor alone through `createCodeRunner`.
-
 import { describe, expect, it } from 'vitest';
 
 import { parseAgentsConfig } from '@overture-os/agents';
@@ -25,9 +16,9 @@ import {
 } from '../support/agentsHarness';
 import { LOGS_SERVER } from '../support/mcp-servers';
 
-/** NFR-01: a run over 5 MB of data ends within 30 s. */
+/** a run over 5 MB of data ends within 30 s. */
 const LARGE_RUN_TARGET_MS = 30_000;
-/** NFR-02: the empty script's result arrives within 2 s, p95. */
+/** the empty script's result arrives within 2 s, p95. */
 const EMPTY_RUN_TARGET_MS = 2_000;
 /** Empty scripts in a row of UC-N2. */
 const EMPTY_RUNS = 50;
@@ -50,7 +41,7 @@ const EXPECTED = {
   records: 21_000,
   errorsByService: { 'checkout-web': 18, ledger: 23, 'payment-api': 18 },
 } as const;
-/** The page JSON the script received must be about 5 MB (NFR-01). */
+/** The page JSON the script received must be about 5 MB. */
 const MIN_DATA_BYTES = 5_000_000;
 
 const logger = createLogger({
@@ -157,7 +148,7 @@ describe('UC-N1: a script over 21 000 log records (about 5 MB) ends within 30 s'
         });
 
         // Then: the run succeeded with the totals counted from the fixture's dataset, every page reached the server once,
-        // and the run took no more than 30 s (NFR-01)
+        // and the run took no more than 30 s
         expect([ended?.fields.outcome, ended?.fields.calls]).toEqual([
           'success',
           EXPECTED.pages,
@@ -224,7 +215,7 @@ describe('UC-N2: the empty script returns within 2 s (p95)', () => {
         targetMs: EMPTY_RUN_TARGET_MS,
       });
 
-      // Then: p95 is within 2 s (NFR-02)
+      // Then: p95 is within 2 s
       expect(p95(durations)).toBeLessThanOrEqual(EMPTY_RUN_TARGET_MS);
     },
     MEASUREMENT_MS,

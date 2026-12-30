@@ -8,7 +8,7 @@ import { IntlProvider } from './intl-provider';
 import { pickLocale } from './pick-locale';
 
 /**
- * Picks the interface language of the request and hands it to the client provider (design-web.md, KD-2).
+ * Picks the interface language of the request and hands it to the client provider.
  * Reads request data, so it sits inside the root layout's <Suspense>. Imports nothing from next-intl.
  */
 export async function LocaleRoot({ children }: { children: ReactNode }) {

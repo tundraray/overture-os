@@ -120,22 +120,22 @@ export const DesktopExchangeBodySchema = z.strictObject({
 });
 export type DesktopExchangeBody = z.infer<typeof DesktopExchangeBodySchema>;
 
-/** The interface languages a user can choose (i18n design-web.md, KD-4). */
+/** The interface languages a user can choose (i18n design-web.md). */
 export const LanguageSchema = z.enum(['en', 'ru']);
 export type Language = z.infer<typeof LanguageSchema>;
 
-/** The cookie the API writes with the user's language and the Next server reads (i18n design-web.md, KD-2). */
+/** The cookie the API writes with the user's language and the Next server reads (i18n design-web.md). */
 export const LOCALE_COOKIE = 'aos_locale';
 
-/** The built-in colour themes in card order (theming design-preference.md, KD-6). */
+/** The built-in colour themes in card order. */
 export const ThemeIdSchema = z.enum(['graphite', 'petrol', 'nord']);
 export type ThemeId = z.infer<typeof ThemeIdSchema>;
 
-/** The cookie with the theme of this browser: the web's head script reads it, the API writes it at sign-in (KD-3). */
+/** The cookie with the theme of this browser: the web's head script reads it, the API writes it at sign-in. */
 export const THEME_COOKIE = 'aos_theme';
 
 /**
- * Which events the web notifies the user about (live-feed design-server.md, KD-7): `all`, decisions and
+ * Which events the web notifies the user about: `all`, decisions and
  * failures only, or none. The user's default and a conversation's own level take these values.
  */
 export const NotificationLevelSchema = z.enum([
@@ -146,7 +146,7 @@ export const NotificationLevelSchema = z.enum([
 export type NotificationLevel = z.infer<typeof NotificationLevelSchema>;
 
 /**
- * Whether an attention event is shown (attention-push KD-5): the conversation's own level beats the user's
+ * Whether an attention event is shown: the conversation's own level beats the user's
  * default; `off` stays silent, `decisions_and_failures` passes all but the answer. The tab and push call it.
  */
 export function levelAllows({
@@ -171,7 +171,7 @@ export function levelAllowsNotice(userLevel: NotificationLevel): boolean {
 /**
  * Response of GET /api/auth/me. `name` is an empty string when there is no name; `language` is null
  * while the user has not chosen one; `notificationLevel` is the user's default level; `theme` is null
- * while the user follows `organizationTheme` (theming design-preference.md, KD-4).
+ * while the user follows `organizationTheme`.
  */
 export const CurrentUserSchema = z.object({
   id: IdSchema,
@@ -180,17 +180,17 @@ export const CurrentUserSchema = z.object({
   isAdmin: z.boolean(),
   hasPassword: z.boolean(),
   language: LanguageSchema.nullable(),
-  /** The role's right to train own agents; with `trainingCapUsd`, the cap of one training now (design-test-run.md, KD-6). */
+  /** The role's right to train own agents; with `trainingCapUsd`, the cap of one training now. */
   trainOwn: z.boolean(),
   trainingCapUsd: z.number(),
-  /** The role's right to lead plugins (plugins KD-7). */
+  /** The role's right to lead plugins. */
   managePlugins: z.boolean(),
   notificationLevel: NotificationLevelSchema,
   theme: ThemeIdSchema.nullable(),
   organizationTheme: ThemeIdSchema,
-  /** The browser's IANA time zone; null until the web reports it (turn-context KD-1). */
+  /** The browser's IANA time zone; null until the web reports it. */
   timeZone: z.string().nullable(),
-  /** The largest conversation file, in megabytes (conversation-files KD-3). */
+  /** The largest conversation file, in megabytes. */
   maxFileMb: z.number().int().positive(),
   /** When the user was created, ISO 8601 UTC: the web compares the tour's release and entry dates with it (news-and-tour KD-2). */
   createdAt: z.iso.datetime(),
@@ -213,13 +213,13 @@ function knownTimeZone(timeZone: string): boolean {
   }
 }
 
-/** Body of PUT /api/auth/me/time-zone: the browser's IANA time zone (turn-context KD-1). */
+/** Body of PUT /api/auth/me/time-zone: the browser's IANA time zone. */
 export const TimeZoneBodySchema = z.object({
   timeZone: z.string().min(1).refine(knownTimeZone, 'unknown time zone'),
 });
 export type TimeZoneBody = z.infer<typeof TimeZoneBodySchema>;
 
-/** Body of PUT /api/auth/me/theme: the user's own theme, or null — as in the organisation (KD-1). */
+/** Body of PUT /api/auth/me/theme: the user's own theme, or null — as in the organisation. */
 export const ThemeBodySchema = z.object({ theme: ThemeIdSchema.nullable() });
 export type ThemeBody = z.infer<typeof ThemeBodySchema>;
 
@@ -322,7 +322,7 @@ export const AdminUserDetailSchema = AdminUserSummarySchema.extend({
 });
 export type AdminUserDetail = z.infer<typeof AdminUserDetailSchema>;
 
-/** Body of POST /api/admin/users: a local account without roles (FR-33). */
+/** Body of POST /api/admin/users: a local account without roles. */
 export const CreateLocalUserBodySchema = z.object({
   login: z.string().trim().min(1),
   name: z.string().trim(),
@@ -341,21 +341,21 @@ export type SetPersonalAdminBody = z.infer<typeof SetPersonalAdminBodySchema>;
 
 // ---------- Admin: roles ----------
 
-/** Kind of a built-in role (access-levels KD-5): at most one role of each kind. */
+/** Kind of a built-in role: at most one role of each kind. */
 export const BuiltinRoleKindSchema = z.enum(['super_admin', 'everyone']);
 export type BuiltinRoleKind = z.infer<typeof BuiltinRoleKindSchema>;
 
 export const RoleSummarySchema = z.object({
   id: IdSchema,
   name: z.string(),
-  /** Null for "All users": its membership is implicit (access-levels KD-5). */
+  /** Null for "All users": its membership is implicit. */
   memberCount: z.number().int().nonnegative().nullable(),
   isAdmin: z.boolean(),
-  /** The right to train the user's own agents (KD-8). */
+  /** The right to train the user's own agents. */
   trainOwn: z.boolean(),
-  /** The right to train any agent of the catalogue or the panel (KD-8). */
+  /** The right to train any agent of the catalogue or the panel. */
   trainAny: z.boolean(),
-  /** The right to lead plugins (plugins KD-7). */
+  /** The right to lead plugins. */
   managePlugins: z.boolean(),
   /** The kind of a built-in role; null for a role an administrator created. */
   builtinKind: BuiltinRoleKindSchema.nullable(),
@@ -376,7 +376,7 @@ export type RoleDetail = z.infer<typeof RoleDetailSchema>;
 
 /**
  * Body of POST /api/admin/roles; `copyFrom` — the id of a role whose levels and model grants the new role copies,
- * without its users, the admin right or the training rights (access-levels AC-37.8).
+ * without its users, the admin right or the training rights.
  */
 export const CreateRoleBodySchema = z.object({
   name: RoleNameSchema,

@@ -193,7 +193,7 @@ export function TrackerLabelsEditor({
   );
 }
 
-/** The filter variant over the list (tracker-labels.md, TX-03): "Label:", the label and its × that clears the filter. */
+/** The filter variant over the list (tracker-labels.md): "Label:", the label and its × that clears the filter. */
 export function TrackerLabelFilter({
   label,
   onClear,

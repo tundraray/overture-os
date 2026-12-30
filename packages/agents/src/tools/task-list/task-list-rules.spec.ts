@@ -9,10 +9,6 @@ import {
   type TaskUpdateArgs,
 } from './task-list-rules';
 
-// design-task-list.md UC-1: DC-1, DC-2, KD-1, KD-3, Contract. A new task takes the number after the last one given
-// and never reuses one; one field given is one field changed; `deleted` takes the task out; an unknown number is
-// refused with the field and the rule.
-
 function task(
   number: number,
   status: SessionTask['status'],

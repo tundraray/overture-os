@@ -5,7 +5,7 @@ import { QUESTION_TASK_TYPE, type Task } from '@overture-os/runtime';
 
 import { interruptActionOf, isRetryable } from './control-rules';
 
-// turn-context AC-04.3, AC-04.6: the one rule of the retry route and the view's `retryable`.
+// the one rule of the retry route and the view's `retryable`.
 describe('isRetryable', () => {
   it.each([
     ['failed by the model', 'failed', 'model_error', true],

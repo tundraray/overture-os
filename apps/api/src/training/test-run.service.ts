@@ -49,7 +49,7 @@ interface FoundTestRun {
 const AGENT_TASK = 1;
 
 /**
- * The test run's routes (design-test-run.md, KD-6; design-trainer-dialog.md) and its tools' writes: the
+ * The test run's routes and its tools' writes: the
  * result and the activation only for the starter — anybody else, a training's id, a deleted conversation or one whose
  * project he does not see is 404 TRAINING_NOT_FOUND. The tools of a running trainer do not ask for the project. The
  * view's numbers are counted on read.

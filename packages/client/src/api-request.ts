@@ -177,7 +177,7 @@ export function onNotFound(listener: NotFoundListener): () => void {
 
 /**
  * The page's client of the API: session cookie, JSON body, schema-checked answer. A `FormData` body goes as it is, with
- * the part boundary from the browser (history-organisation KD-7). A conversation file's bytes go through `uploadFile`,
+ * the part boundary from the browser. A conversation file's bytes go through `uploadFile`,
  * `readFileBytes` and `downloadFile` below, which share its error building.
  */
 export function apiRequest<T>(input: JsonRequest<T>): Promise<T>;
@@ -309,7 +309,7 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * POST /api/files with the file as the `multipart/form-data` part `file` (conversation-files KD-4). An
+ * POST /api/files with the file as the `multipart/form-data` part `file`. An
  * `XMLHttpRequest`, not `fetch`: only it reports how much of the body went. Errors are `ApiRequestError`s from the
  * same body parsing and shared 401 and 403 handlers as `apiRequest`; a 413 `FILE_TOO_LARGE` carries `limitMb`.
  */
@@ -370,7 +370,7 @@ export const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError';
 
 /**
- * GET of a file's bytes (file-preview KD-3): the one `fetch` of a file's bytes. Without `limit` it reads the whole
+ * GET of a file's bytes: the one `fetch` of a file's bytes. Without `limit` it reads the whole
  * body; with it, it reads chunks until it holds `limit` bytes, cancels the rest of the transfer and returns exactly
  * the first `limit` bytes — the route ignores `Range`, so the stream is cut here. Errors are `ApiRequestError`s, as
  * `apiRequest` gives.
@@ -400,7 +400,7 @@ export async function readFileBytes({
 const OBJECT_URL_LIFETIME_MS = 5_000;
 
 /**
- * A file's bytes, saved by the browser under `name` (conversation-files KD-4): read by `readFileBytes` into a `Blob`
+ * A file's bytes, saved by the browser under `name`: read by `readFileBytes` into a `Blob`
  * rather than a link with `download`, so a failure reaches the screen.
  */
 export async function downloadFile({

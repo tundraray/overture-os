@@ -22,7 +22,7 @@ type Row = {
   invalidField?: 'Current password' | 'New password';
 };
 
-// AC-33.3, AC-33.4, MC-35: success clears both fields with «Password changed»; each server reason lands on its own field.
+// success clears both fields with «Password changed»; each server reason lands on its own field.
 const ROWS: Row[] = [
   { name: '204', status: 204, text: 'Password changed' },
   {
@@ -47,7 +47,7 @@ describe('«Password» section follows hasPassword, clears the fields on success
     toast.dismiss();
   });
 
-  it('is absent without a password (AC-33.3: only a local account)', () => {
+  it('is absent without a password (only a local account)', () => {
     render(<PasswordSection hasPassword={false} />);
 
     expect(

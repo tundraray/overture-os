@@ -154,9 +154,8 @@ const QUALITY = 'Enter a number from 0 to 4';
 const PREVIEW_BELOW =
   'The preview must be shorter than the length at which a result is replaced with a link';
 
-describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16)', () => {
+describe('panel form rules', () => {
   it.each<[string, () => unknown, unknown]>([
-    // DC-4, AD-16
     [
       'empty account fields',
       () =>
@@ -182,7 +181,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => accountRules({ ...account, password: 'a'.repeat(12) }),
       {},
     ],
-    // DC-7, AD-14
     ['«0,25» hours as minutes', () => hoursToMinutes('0,25'), 15],
     ['15 minutes as hours', () => minutesToHours(format, 15), '0.25'],
     [
@@ -218,7 +216,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         publicUrl: 'Enter a full address, e.g. https://overture-os.example',
       },
     ],
-    // DC-14, GR-01
     [
       'an empty quota is no quota',
       () => [quotaRules({ quota: '' }), quotaUsdOf('')],
@@ -236,7 +233,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       [{}, 1_000_000],
     ],
     ['quota «12,345»', () => quotaRules({ quota: '12,345' }), { quota: QUOTA }],
-    // AD-09
     [
       'server name «Sentry»',
       () => serverRules({ ...oauthServer, name: 'Sentry' }),
@@ -259,7 +255,7 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         sharedToken: 'Enter a token — up to 4096 characters',
       },
     ],
-    // personal-token AD-09: the admin's own token is required in the `token` mode.
+    // the admin's own token is required in the `token` mode.
     [
       'a personal-token server without the admin token',
       () => serverRules({ ...oauthServer, mode: 'token', token: '' }),
@@ -275,13 +271,12 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
           "Enter the Client ID: a Client Secret doesn't work without it",
       },
     ],
-    // mcp-source-notes AC-01.3, DC-2: the bound without surrounding whitespace, the message names it
+    // the bound without surrounding whitespace, the message names it
     [
       'a server note of 501 characters',
       () => serverRules({ ...oauthServer, note: 'n'.repeat(501) }),
       { note: 'Note — up to 500 characters' },
     ],
-    // model-providers DC-1, MC-4
     [
       'provider name «Google»',
       () => modelProviderRules({ ...modelProvider, name: 'Google' }),
@@ -304,7 +299,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         baseUrl: 'Enter a full address, e.g. https://api.example.com/v1',
       },
     ],
-    // model-providers DC-2, MC-7
     [
       'a model without a provider',
       () => modelRules({ ...model, provider: null }),
@@ -322,7 +316,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => modelRules({ ...embedding, dimensions: '1,5' }),
       { dimensions: DIMENSIONS },
     ],
-    // AD-11
     [
       'a model name of 81 characters',
       () => modelRules({ ...model, name: 'm'.repeat(81) }),
@@ -344,7 +337,7 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => modelRules(withThreshold('200,00')),
       { aboveInputTokens: THRESHOLD },
     ],
-    // context-window CW-01, AC-01.2: a whole number above zero, digits grouped by three with a space, comma or dot
+    // a whole number above zero, digits grouped by three with a space, comma or dot
     ['no context window', () => modelRules(model), {}],
     ...['200 000', '200.000'].map((text): [string, () => unknown, unknown] => [
       `context window «${text}»`,
@@ -358,7 +351,7 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         [{ contextWindowTokens: WINDOW }, null],
       ],
     ),
-    // model-catalogue AC-03.2, MC-4: the output limit is empty or a whole number above zero, grouped like the window
+    // the output limit is empty or a whole number above zero, grouped like the window
     [
       'output limit «0»',
       () => modelRules({ ...model, maxOutputTokens: '0' }),
@@ -385,7 +378,7 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => toolResultSettingsRules({ ...tools, previewChars: '20001' }),
       { previewChars: PREVIEW },
     ],
-    // turn-context AC-12.2, MC-10: a whole number from 0 (no limit) up
+    // a whole number from 0 (no limit) up
     [
       'running agents per user «-1»',
       () => runningAgentsSettingsRules({ perUser: '-1' }),
@@ -396,7 +389,7 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => runningAgentsSettingsRules({ perUser: '0' }),
       {},
     ],
-    // conversation-files DC-14, MC-11: a whole number from 1 to 25 (the web proxy's body limit is 30 MB)
+    // a whole number from 1 to 25 (the web proxy's body limit is 30 MB)
     ...['', '26'].map((maxFileMb): [string, () => unknown, unknown] => [
       `largest file size «${maxFileMb}»`,
       () => fileLimit(maxFileMb),
@@ -461,7 +454,6 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => selfLearningWith({ qdrantUrl: 'qdrant', qdrantApiKey: 'k' }),
       {},
     ],
-    // MC-26, MC-27
     [
       'an empty role name',
       () => roleNameRules({ name: '  ' }),

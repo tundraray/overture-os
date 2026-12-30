@@ -22,7 +22,7 @@ import { useResource } from '@/hooks/use-resource';
 
 /**
  * `/admin/library/<id>` of a system record: AL-02, the record editor in mode `system` for an agent or
- * a skill (agent-guidance SK-05); a company deep agent opens in its card (deep-agents UXRD DA-13).
+ * a skill; a company deep agent opens in its card.
  */
 export function SystemRecordPage({
   record,
@@ -42,7 +42,7 @@ export function NewSystemRecordPage({ kind }: { kind: FormKind }) {
   return <SystemEditor start={{ blank: kind }} created={created} />;
 }
 
-/** The catalogue's chat models as the editor's: off by their switch or provider, never with a quota (MK-07). */
+/** The catalogue's chat models as the editor's: off by their switch or provider, never with a quota. */
 function editorModels(
   catalogue: readonly CatalogModel[],
   providers: readonly ModelProviderView[],
@@ -64,7 +64,7 @@ function editorModels(
 }
 
 /**
- * The editor's data in the panel, read on open (design-web.md): the whole registry
+ * The editor's data in the panel, read on open: the whole registry
  * (`adminApi.servers.list`), the model catalogue (`adminApi.models.list`) and the model providers
  * (`adminApi.modelProviders.list`); the platform's default model and "Maximum steps" of a new record — from
  * `choices`. The editor waits for the registry and the default model; the catalogue and the providers fill the
@@ -113,7 +113,7 @@ function SystemEditor({
       choices={{
         ...choices.data,
         servers: servers.data.map((server) => server.name),
-        // Readiness by the providers' list (KD-5); the field waits for both reads, so no model shows as broken meanwhile.
+        // Readiness by the providers' list; the field waits for both reads, so no model shows as broken meanwhile.
         models:
           providerList === undefined || models.data === undefined
             ? undefined

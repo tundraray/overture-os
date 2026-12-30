@@ -5,7 +5,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type pg from 'pg';
 import { z } from 'zod';
 
-/** Schema of the migration journal (ADR-0003); every migrator call and check passes it explicitly. */
+/** Schema of the migration journal; every migrator call and check passes it explicitly. */
 export const MIGRATIONS_SCHEMA = 'app';
 export const MIGRATIONS_TABLE = '__drizzle_migrations';
 /**

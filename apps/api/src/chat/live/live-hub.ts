@@ -82,7 +82,7 @@ const READY = messageEvent({ type: 'ready', data: {} });
 const PING = messageEvent({ type: 'ping', data: {} });
 
 /**
- * The live updates of the API (design-chat.md, KD-2, KD-3; live-feed design-server.md, KD-1, KD-2): one pooled
+ * The live updates of the API: one pooled
  * connection per process listens on `runtime_tree`, `conversation_change` and `agent_text_delta` and hands the
  * signals to the open SSE streams. A runtime signal becomes `change` events by the rule of `runtimeChanges`, sent to
  * every stream of the conversation's owner; a `conversation_change` signal carries a ready event and its owner and
@@ -90,7 +90,7 @@ const PING = messageEvent({ type: 'ping', data: {} });
  * Every event and part of a conversation that has a receiver leaves only while the owner sees its root (`rootOwner`);
  * `deleted`, whose root is already marked, and a notice, which names no conversation, go without that read.
  *
- * Only the streams live in memory (ADR-0001): a conversation is its root session, so an event names it by the
+ * Only the streams live in memory: a conversation is its root session, so an event names it by the
  * tree's root id, and the owner of a runtime signal is read only when the rule gives an event — one row of
  * `conversations` by its primary key, never remembered. A deleted conversation's root is marked and so has no
  * owner (`rootOwner` answers `undefined`): the runtime signals of its tree go to nobody, on this or another API

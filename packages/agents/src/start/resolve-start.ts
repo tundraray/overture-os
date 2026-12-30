@@ -30,15 +30,15 @@ import {
 import type { RunStart } from './run-definition';
 
 /**
- * Where a start takes its version (data-model design-agents.md). Only
+ * Where a start takes its version. Only
  * `builtin` and `record` ask the library; the others repeat a start the run already holds. A call by name
  * goes through `resolveNamedStart`. A deep agent's team members are not started here: `task` takes them from
- * the deep agent's run (deep-agents/design-task.md KD-6).
+ * the deep agent's run.
  */
 export type StartSource =
   /**
    * The default agent with this key, such as `chat` for the root of a conversation. `model` — the model the
-   * user chose for a new conversation (turn-context KD-2): it takes the place of the chain.
+   * user chose for a new conversation: it takes the place of the chain.
    */
   | {
       readonly kind: 'builtin';
@@ -66,7 +66,7 @@ export interface StartRequest {
   readonly ownerId: string;
   readonly source: StartSource;
   /**
-   * The model of the caller's conversation, the second link of the model chain (KD-3); `null` — the run
+   * The model of the caller's conversation, the second link of the model chain; `null` — the run
    * is a conversation's root, whose chain goes on to the system model.
    */
   readonly callerModel: string | null;
@@ -75,12 +75,12 @@ export interface StartRequest {
 export interface StartDeps {
   readonly library: RecordLibrary;
   readonly access: AccessGate;
-  /** The readiness of the provider of the run's model (model-providers design-core.md KD-2). */
+  /** The readiness of the provider of the run's model. */
   readonly providers: Pick<AgentsProviders, 'readyConnection'>;
 }
 
 /**
- * Why a start is refused (DC-5): `model` is the refused model on a model or provider refusal, otherwise
+ * Why a start is refused: `model` is the refused model on a model or provider refusal, otherwise
  * `null` — also for `model_not_configured`, where the chain of KD-3 ends without a model.
  */
 export interface StartRefusal {
@@ -97,10 +97,10 @@ export interface StartRefusal {
 export type StartResolution =
   { readonly kind: 'started'; readonly run: RunStart } | StartRefusal;
 
-/** A start by the name a call gives (KD-5): the kind the call starts and the caller's model. */
+/** A start by the name a call gives: the kind the call starts and the caller's model. */
 export interface NamedStartRequest {
   readonly ownerId: string;
-  /** The step's list of the owner (`ToolCaller.listed`): the record is picked from it (plugins design-skills.md, KD-2). */
+  /** The step's list of the owner (`ToolCaller.listed`): the record is picked from it. */
   readonly listed: readonly RecordHeader[];
   readonly name: string;
   /** `agent` for `start_agent`, `deep_agent` for `start_deep_agent`. */
@@ -136,7 +136,7 @@ const RECORD_UNAVAILABLE: StartRefusal = {
   denied: null,
 };
 
-/** The record when it starts; a skill answers as a missing record (agent-guidance KD-5). */
+/** The record when it starts; a skill answers as a missing record. */
 function startable(record: ResolvedRecord | null): ResolvedAgent | null {
   return record !== null && isStartable(record) ? record : null;
 }
@@ -149,13 +149,13 @@ const MODEL_NOT_CONFIGURED: StartRefusal = {
 };
 
 /**
- * The one start procedure (KD-2; ADR-0017): source → visibility for the starter → version, name and model →
+ * The one start procedure: source → visibility for the starter → version, name and model →
  * the model's rights → its provider. It runs before the transaction that starts the run and writes nothing:
  * a refused model comes back with its `access_denied` record, which the caller writes once that refusal is
- * its outcome; a provider refusal and `model_not_configured` have none (model-providers design-core.md KD-2).
- * The model is chosen here, once, by the chain of KD-3 (data-model design-agents.md): the version's, else
+ * its outcome; a provider refusal and `model_not_configured` have none.
+ * The model is chosen here, once, by the chain of KD-3: the version's, else
  * the caller's, else — only at a root — the system model; a model inherited from the caller is checked like
- * any other (DC-20). A spent quota does not stop the start — the run fails at its first call; a disabled
+ * any other. A spent quota does not stop the start — the run fails at its first call; a disabled
  * owner rejects with `OwnerDisabledError`.
  */
 export async function resolveStart(
@@ -170,8 +170,7 @@ export async function resolveStart(
 }
 
 /**
- * The start of the agent a call names (KD-5; data-model design-agents.md;
- * plugins design-skills.md, KD-2), picked from the step's list: the record the user chose for the
+ * The start of the agent a call names, picked from the step's list: the record the user chose for the
  * message, when the call names it (`chosenHeader`); else the winner of the name among the list's agents of `kind`
  * (`nameWinner`) — either under its own name, its version read by the id the list gives; else, when the list
  * holds an agent of the other kind with the name, `other_kind`; else a temporary agent — the default agent of
@@ -327,9 +326,9 @@ async function startOf(
 }
 
 /**
- * The model of a start by the chain of KD-3 (data-model design-agents.md): the version's, else the caller's, else the
+ * The model of a start by the chain of KD-3: the version's, else the caller's, else the
  * default chat model, read only when both are missing — at a root; `null` — none is set. "My access" names the model
- * a new conversation starts on by it (turn-context KD-2).
+ * a new conversation starts on by it.
  */
 export async function chainModel(chain: {
   readonly versionModel: string | null;
@@ -371,7 +370,7 @@ async function startOfRecord(
   };
 }
 
-/** The gate's answer about the run's model, as `start_agent` gives it (design-access.md KD-4). */
+/** The gate's answer about the run's model, as `start_agent` gives it. */
 async function modelRefusal(
   ownerId: string,
   model: string,
@@ -398,7 +397,7 @@ function startReasonOf(
 }
 
 /**
- * The readiness of the model's provider (KD-2): a provider that is missing,
+ * The readiness of the model's provider: a provider that is missing,
  * disabled or without its key refuses the start with the model; not a refusal of rights, so no record.
  */
 async function providerRefusal(

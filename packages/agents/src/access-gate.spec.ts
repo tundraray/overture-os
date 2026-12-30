@@ -1,7 +1,3 @@
-// design-access.md KD-5, KD-6, DC-3, DC-4, AC-22.11: an agent whose model call the gate refuses starts no
-// call and fails with the verdict's reason, with no pause; the refusal is audited once, a disabled owner never.
-// The model, the MCP server and the database are doubles: the database answers every query with no rows, as for
-// an agent with an empty history.
 import { z } from 'zod';
 
 import type { Logger } from '@overture-os/common';
@@ -180,7 +176,7 @@ function stepContext(logger: Logger): StepContext {
     guard: async () => {
       throw new Error('a refused call writes nothing outside the commit');
     },
-    // The model step writes its debt before the call (runtime-fixes KD-1): here into the empty database.
+    // The model step writes its debt before the call: here into the empty database.
     guardWithDelivery: async (work) => ({
       outcome: 'committed',
       value: await work(),
@@ -233,7 +229,7 @@ async function agentOver(access: AccessGate, session: Session) {
       (text) => text,
     ),
     promptBlocks: new PromptBlocks(
-      // The step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
+      // The step reads both instructions before the gate answers: here empty ones.
       {
         read: async () => ({ value: { text: '' } }),
       } as unknown as SettingsRepository,
@@ -458,7 +454,7 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
   });
 });
 
-// turn-context KD-2, KD-3, AC-02.6: the step that delivers the user's message runs on the saved choice and sends its
+// the step that delivers the user's message runs on the saved choice and sends its
 // level; a model without the catalogue's reasoning mark is called without reasoning, whatever the level.
 describe('the model call goes at the level of the turn, only on a model the catalogue marks as reasoning', () => {
   const delivered = (ctx: StepContext): StepContext => ({

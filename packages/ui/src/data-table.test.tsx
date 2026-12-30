@@ -39,7 +39,6 @@ function Screen({ names }: { names: readonly string[] }) {
   );
 }
 
-// UXRD Accessibility «A table row left», design-admin.md C3 · web.
 describe('DataTable', () => {
   it.each([
     {

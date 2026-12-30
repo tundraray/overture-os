@@ -154,13 +154,14 @@ interface StepInput {
 }
 
 /**
- * The trainer's code step of a training round (design-training.md, KD-2, KD-3, KD-4, Flows 1–2): no call of the
+ * The trainer's code step of a training round (Flows 1–2): no call of the
  * trainer's model.
  *
- * - A step that delivers a `retry` first resets the runs a stop cut off (`withStopped…Reset`, trainer-continue KD-3):
+ * - A step that delivers a `retry` first resets the runs a stop cut off:
  *   they start again in this step.
  * - The base: each task's replay on the base version starts as a child; a deleted past task or a refused start
- *   excludes the task with its reason, and no replay starts when too few tasks are left for a check. Once every replay has ended, attempt 1 opens if enough tasks are left for a
+ *   excludes the task with its reason, and no replay starts when too few tasks are left for a check. Once every
+ *   replay has ended, attempt 1 opens if enough tasks are left for a
  *   check and the window's rest covers the base replays' spend, else the round ends `low_coverage` or `budget`.
  * - An open attempt the model closed without a version, or whose proposal reached the reserve, leaves the
  *   attempts and the round ends `nothing_to_improve` or `budget`.
@@ -274,7 +275,7 @@ export async function runTrainerStep(
 }
 
 /**
- * The training with the runs a stop cut off reset (KD-3): the base replays while the round has no attempt yet, else
+ * The training with the runs a stop cut off reset: the base replays while the round has no attempt yet, else
  * the pairs of its open attempt. Their statuses are read here.
  */
 async function withRunsReset(
@@ -957,7 +958,7 @@ const ROUND_END_TEXT: Record<Exclude<RoundEnd, 'stopped'>, string> = {
   low_coverage: `fewer than ${ASSESSED_TASKS_MIN} past tasks could be replayed`,
 };
 
-/** A run's report document — the newest marked report since its start (design-notepad.md KD-4) — if it has one. */
+/** A run's report document — the newest marked report since its start — if it has one. */
 export async function reportDocument(
   trainer: Pick<Trainer, 'documentRows'>,
   runId: string,

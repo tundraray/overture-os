@@ -24,7 +24,7 @@ export interface ToldActivities {
   readonly closed: readonly ActivityRow[];
 }
 
-/** The lists of the agent's state, read once in a step before it chooses its work (context-compaction KD-6). */
+/** The lists of the agent's state, read once in a step before it chooses its work. */
 export interface CurrentState {
   /** The session's task list. */
   readonly tasks: readonly SessionTask[];

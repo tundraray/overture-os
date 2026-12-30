@@ -91,7 +91,7 @@ function ruleInputOf(grant: Grant, quotaUsd: number | null): GrantRuleInput {
 }
 
 /**
- * The admin operations of `access` (design-access.md, C3 api; model-providers design-core.md KD-4..KD-6): the model
+ * The admin operations of `access` (C3 api; model-providers design-core.md KD-4..KD-6): the model
  * catalogue, the default models and the model grants. An admin write and its `admin_change` record are one
  * transaction. The gate and the user's reads are `AccessService`.
  */
@@ -113,10 +113,10 @@ export class AccessAdminService {
   // ---------- Catalogue ----------
 
   /**
-   * Adds the models in one transaction, each with its `admin_change` record; the first refusal rolls all back
-   * (model-catalogue KD-3, Flow 2). `providerKinds` — the kind of each provider the ids name, `null` when none is
-   * registered; the controller reads them from `AgentsProviders.kindsOf`. 422 MODEL_PROVIDER_INVALID (AC-05.2,
-   * AC-05.3) and 409 MODEL_ID_TAKEN, a repeat within the list included, name the model in `model`.
+   * Adds the models in one transaction, each with its `admin_change` record; the first refusal rolls all back.
+   * `providerKinds` — the kind of each provider the ids name, `null` when none is
+   * registered; the controller reads them from `AgentsProviders.kindsOf`. 422 MODEL_PROVIDER_INVALID and 409
+   * MODEL_ID_TAKEN, a repeat within the list included, name the model in `model`.
    */
   async createModels(
     actorId: string,
@@ -201,7 +201,7 @@ export class AccessAdminService {
 
   /**
    * The model's grants go by cascade; a default that names it is cleared in the same transaction by the settings
-   * service's conditional replace, without its own audit (data-model DC-7). 404 MODEL_NOT_FOUND.
+   * service's conditional replace, without its own audit. 404 MODEL_NOT_FOUND.
    */
   async deleteModel(actorId: string, id: string): Promise<void> {
     await this.db.transaction(async () => {
@@ -224,8 +224,8 @@ export class AccessAdminService {
   }
 
   /**
-   * PUT /api/admin/model-defaults: each value is a catalogue model of its purpose or `null` (AC-06.2,
-   * Invariant 3), checked before the write in the transaction in which `SettingsService` writes the key with its
+   * PUT /api/admin/model-defaults: each value is a catalogue model of its purpose or `null` (* Invariant 3), checked
+   * before the write in the transaction in which `SettingsService` writes the key with its
    * `admin_change` record. 422 MODEL_DEFAULT_INVALID with the rejected id.
    */
   async setModelDefaults(
@@ -289,7 +289,7 @@ export class AccessAdminService {
 
   /**
    * The model grants of a role or a user by creation time; the rows of access levels are not
-   * grants here (access-levels KD-6). 404 ROLE_NOT_FOUND, USER_NOT_FOUND.
+   * grants here. 404 ROLE_NOT_FOUND, USER_NOT_FOUND.
    */
   async listGrants(holder: GrantHolderQuery): Promise<Grant[]> {
     await this.holderOr404(holder);
@@ -298,8 +298,8 @@ export class AccessAdminService {
   }
 
   /**
-   * Checks the grant fully before writing, so a refusal saves nothing (DC-2): 422 GRANT_INVALID (an
-   * embedding model among its reasons, DC-5), 404 ROLE_NOT_FOUND/USER_NOT_FOUND, 422
+   * Checks the grant fully before writing, so a refusal saves nothing: 422 GRANT_INVALID (an
+   * embedding model among its reasons), 404 ROLE_NOT_FOUND/USER_NOT_FOUND, 422
    * GRANT_TARGET_UNKNOWN, 409 GRANT_EXISTS.
    */
   async createGrant(actorId: string, body: CreateGrantBody): Promise<Grant> {
@@ -364,8 +364,8 @@ export class AccessAdminService {
   }
 
   /**
-   * `admin_change` with the before and after samples in the transaction of the write it records (design-access.md,
-   * Contract Definitions), as identity does: a write without its record is rolled back.
+   * `admin_change` with the before and after samples in the transaction of the write it records (* Contract
+   * Definitions), as identity does: a write without its record is rolled back.
    */
   private audit(
     actorId: string,
@@ -385,7 +385,7 @@ export class AccessAdminService {
     });
   }
 
-  /** A level row is no grant of this route: 404 like a missing one (access-levels KD-6). */
+  /** A level row is no grant of this route: 404 like a missing one. */
   private async grantOr404(id: string): Promise<Grant> {
     const stored = isUuid(id) ? await this.grants.find(id) : undefined;
     if (stored === undefined || !isModelGrant(stored))

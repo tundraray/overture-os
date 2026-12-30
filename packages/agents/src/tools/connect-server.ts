@@ -96,7 +96,7 @@ export function createConnectServerTool(deps: {
     },
     async execute({ args, answers }) {
       // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
-      // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
+      // that asked nobody, whatever `confirmed` holds.
       return answers === undefined
         ? refused(
             unattendedText(args.server),
@@ -114,7 +114,7 @@ export interface ConnectDecision {
 }
 
 /**
- * Why a decision does not fit its card (personal-token DC-3), `null` when it does: a token goes only on an
+ * Why a decision does not fit its card, `null` when it does: a token goes only on an
  * `agents.connect` card of a `token` server, and such a card is approved only with a token; `approve: false` is always
  * taken. `mode` is the card's server mode, `null` for a card of another kind.
  */

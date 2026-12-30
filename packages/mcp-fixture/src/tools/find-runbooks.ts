@@ -18,7 +18,7 @@ const definition = {
 };
 
 /**
- * The runbooks of one service, answered with the content blocks a documentation server returns (chat-elements OQ-1):
+ * The runbooks of one service, answered with the content blocks a documentation server returns:
  * a text, two links — the first with a title, the second with only a name — and one small diagram image.
  */
 export const findRunbooksTool: FixtureTool = {

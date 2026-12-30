@@ -17,7 +17,7 @@ import type { ModelListRow } from './model-list-view';
 import type { ModelsTranslator } from './translators';
 
 /**
- * Model choice (model-providers design-web.md, KD-5): readiness of a model by the list of providers, the options
+ * Model choice: readiness of a model by the list of providers, the options
  * of a model choice and their short reasons.
  */
 
@@ -34,7 +34,7 @@ export function modelUnavailableReason(
   return providerRefusalReason(provider?.state ?? 'missing');
 }
 
-/** UXRD MC-6, MC-7, MC-8: the short reason on the badge of a model that cannot be chosen. */
+/** the short reason on the badge of a model that cannot be chosen. */
 const unavailableShortText = (
   t: ModelsTranslator,
   reason: ModelChoiceReason,
@@ -80,7 +80,7 @@ const SHOWN_REASONS: ReadonlySet<ModelChoiceReason> = new Set([
 ]);
 
 /**
- * The options of a model choice (model-catalogue MK-07, model-providers MP-08): only models of `purpose`, each with
+ * The options of a model choice: only models of `purpose`, each with
  * why `place` does not let it be chosen. A model whose provider does not work or which is off is not offered, unless
  * it is the `selected` one; a model without tools or with its quota used up stays, unavailable. By provider name and
  * then by title in the page's language.

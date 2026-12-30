@@ -18,7 +18,7 @@ import { FieldGroup } from '../../field';
 import { settingsHeading } from '../../focus';
 import { PasswordField } from '../../password-field';
 
-/** UXRD MC-35: a field's message, kept as its key so a language change redraws it. */
+/** a field's message, kept as its key so a language change redraws it. */
 type FieldError = 'wrongCurrent' | 'currentRequired' | 'weak';
 type FieldErrors = { current?: FieldError; next?: FieldError };
 

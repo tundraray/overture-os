@@ -6,8 +6,6 @@ import { isOverdue } from './overdue';
 
 const TODAY = '2026-12-10';
 
-// AC-06.2, tracker-extras KD-5: a due date before today marks an open task overdue; the due day itself, a closed
-// task and a task without a due date are not.
 describe('a task is overdue', () => {
   it.each<[string, string | null, TrackerTaskStatus, boolean]>([
     ['yesterday, to do', '2026-12-09', 'todo', true],

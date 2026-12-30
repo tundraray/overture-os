@@ -58,8 +58,8 @@ export type ResolvedRecord = Omit<RecordHeader, 'kind'> & RecordBody;
 export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
 
 /**
- * The catalogue of agents and deep agents as the runtime sees it (data-model design-agents.md, the
- * `RecordLibrary` port; ADR-0016, ADR-0017). A read for a viewer is made on behalf of the user who starts the
+ * The catalogue of agents and deep agents as the runtime sees it (the
+ * `RecordLibrary` port). A read for a viewer is made on behalf of the user who starts the
  * run, so the agent's author does not decide the start: an agent the viewer may not see, a deleted and an
  * unknown one all answer `null`. Each answer carries the id and the number of the agent's active version.
  * `apps/api` implements it with `LibraryService`; the tests use `createLibraryDouble`.
@@ -67,7 +67,7 @@ export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
 export interface RecordLibrary {
   /**
    * The record by its id, with its active version: a restart, a message's chip, a record's mark, its memory.
-   * A skill comes back too; every start path answers it as a missing record (agent-guidance KD-5).
+   * A skill comes back too; every start path answers it as a missing record.
    */
   resolve(viewerId: string, recordId: string): Promise<ResolvedRecord | null>;
   /** The default agent with this key and its active version: it exists always, read without a visibility check. */

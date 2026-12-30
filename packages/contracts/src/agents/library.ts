@@ -26,7 +26,7 @@ import {
 } from './typed-fields';
 
 /**
- * Library of agents and deep agents (design-library.md, deep-agents design-agent-types.md, Contract Definitions). Lengths and shapes
+ * Library of agents and deep agents (Contract Definitions). Lengths and shapes
  * answered 400 live here; rules that carry a `reason` (all servers outside a system record, a role
  * the owner is not in, a holder that does not exist) are the service's, because the pipe's 400 has
  * no `reason`.
@@ -41,14 +41,13 @@ export const DEEP_AGENT_SUBAGENTS_MAX = 10;
 export const SUBAGENT_MAX_RUNS_MIN = 1;
 export const SUBAGENT_MAX_RUNS_MAX = 20;
 /**
- * The subagent every deep agent has besides its record's (deep-agents/design-task.md, Contract
- * `task`): a record's subagent may not take this name.
+ * The subagent every deep agent has besides its record's: a record's subagent may not take this name.
  */
 export const GENERAL_PURPOSE_SUBAGENT = 'general-purpose';
 export const RECORD_MAX_TURNS_MIN = 1;
 export const RECORD_MAX_TURNS_MAX = 200;
 /**
- * A skill's version (plugins design-skills.md): the main instruction and each part's
+ * A skill's version: the main instruction and each part's
  * text, their sum, the parts and the scripts.
  */
 export const SKILL_TEXT_MAX_LENGTH = 20_000;
@@ -57,13 +56,13 @@ export const SKILL_PARTS_MAX = 10;
 export const SKILL_PART_NAME_MAX_LENGTH = 64;
 export const SKILL_PART_DESCRIPTION_MAX_LENGTH = 300;
 export const SKILL_SCRIPTS_MAX = 10;
-/** Skills one agent or deep agent version preloads (plugins design-skills.md KD-4). */
+/** Skills one agent or deep agent version preloads. */
 export const RECORD_SKILLS_MAX = 5;
-/** The organisation's and the user's instruction alike (agent-guidance design-server.md, Data Model). */
+/** The organisation's and the user's instruction alike. */
 export const INSTRUCTIONS_MAX_LENGTH = 4_000;
 
 /**
- * Keys of the default agents, one per task type (data-model design-agents.md, KD-4): every enabled user
+ * Keys of the default agents, one per task type: every enabled user
  * sees them, their audience is fixed and they cannot be deleted.
  */
 export const BuiltinKeySchema = z.enum([
@@ -93,7 +92,7 @@ export const CHAT_BUILTIN_KEY = BuiltinKeySchema.enum.chat;
 export const ASSISTANT_BUILTIN_KEY = BuiltinKeySchema.enum.assistant;
 /** Built-in key of the trainer agent, which runs every training and test run. */
 export const TRAINER_BUILTIN_KEY = BuiltinKeySchema.enum.trainer;
-/** Built-in key of the judge agent, a child of the trainer that judges a test run or a pair of replays (judge-agent KD-1). */
+/** Built-in key of the judge agent, a child of the trainer that judges a test run or a pair of replays. */
 export const JUDGE_BUILTIN_KEY = BuiltinKeySchema.enum.judge;
 
 const PLATFORM_STARTED_KEYS: ReadonlySet<string | null> = new Set([
@@ -112,7 +111,7 @@ export function isPlatformStarted(builtinKey: string | null): boolean {
 }
 /** Key of the super administrator role in `BUILTIN_NAMES`: a role has no `builtinKey`, it is known by its name. */
 export const BUILTIN_ROLE_KEY = BuiltinRoleKindSchema.enum.super_admin;
-/** Key of the everyone role in `BUILTIN_NAMES` (access-levels KD-5). */
+/** Key of the everyone role in `BUILTIN_NAMES`. */
 export const EVERYONE_ROLE_KEY = BuiltinRoleKindSchema.enum.everyone;
 
 /**
@@ -168,7 +167,7 @@ export const LibraryRejectReasonSchema = z.enum([
   'server_not_allowed',
   'all_servers_not_allowed',
   'model_not_allowed',
-  /** A model new to the record cannot call tools (model-catalogue KD-5). */
+  /** A model new to the record cannot call tools. */
   'tools_not_supported',
   'agent_not_visible',
   'skill_not_visible',
@@ -184,7 +183,7 @@ export const RecordNameTakenReasonSchema = z.enum(['own', 'system']);
 export type RecordNameTakenReason = z.infer<typeof RecordNameTakenReasonSchema>;
 
 /**
- * `skill` is a library record that never starts (agent-guidance design-server.md, KD-5); neither does `plugin`, the
+ * `skill` is a library record that never starts; neither does `plugin`, the
  * record that holds a plugin's records and servers, nor `app`, a mini-app the
  * user opens.
  */
@@ -220,17 +219,16 @@ export const RecordToolSchema = z.enum([
 /** The names of the two start tools, as the API registers them and the web recognises them in a feed. */
 export const START_AGENT_TOOL = RecordToolSchema.enum.start_agent;
 export const START_DEEP_AGENT_TOOL = 'start_deep_agent';
-/** The tool a deep agent assigns work to its subagents with (deep-agents/design-task.md KD-6). */
+/** The tool a deep agent assigns work to its subagents with. */
 export const TASK_TOOL = 'task';
-/** The tool a model reads a skill of its catalogue with (agent-guidance design-server.md, KD-6). */
+/** The tool a model reads a skill of its catalogue with. */
 export const READ_SKILL_TOOL = 'read_skill';
 /**
- * `agent` of `start_agent` that starts a fork of the caller; no record may take this name (data-model
- * design-agents.md).
+ * `agent` of `start_agent` that starts a fork of the caller; no record may take this name.
  */
 export const FORK_AGENT = 'fork';
 
-/** The names of the record tools of the main chat (deep-agents design-agent-types.md). */
+/** The names of the record tools of the main chat. */
 export const LIST_RECORDS_TOOL = 'list_records';
 export const READ_RECORD_TOOL = 'read_record';
 export const CREATE_RECORD_TOOL = 'create_record';
@@ -252,8 +250,8 @@ const IsoDateSchema = z.iso.datetime();
 export const VersionSchema = z.number().int().positive();
 
 /**
- * The record chip of a message (custom-agents design-runtime.md, KD-4): shown next to its text. A skill's chip
- * starts nothing; the model reads the skill (plugins design-skills.md KD-6).
+ * The record chip of a message: shown next to its text. A skill's chip
+ * starts nothing; the model reads the skill.
  */
 export const ChipRecordSchema = z.object({
   id: IdSchema,
@@ -346,7 +344,7 @@ export const AgentBodyContentSchema = z.object({
 /** An agent's content as a save's body carries it: skills by record id. */
 export type AgentBodyContent = z.infer<typeof AgentBodyContentSchema>;
 
-/** A subagent: a copy inside its deep agent, called by its name (KD-1). */
+/** A subagent: a copy inside its deep agent, called by its name. */
 const SubagentSchema = z.object({
   name: nameSchema(SUBAGENT_NAME_MAX_LENGTH),
   /** When to call the subagent. */
@@ -364,7 +362,7 @@ const SubagentSchema = z.object({
 });
 export type Subagent = z.infer<typeof SubagentSchema>;
 
-/** A saved script of a deep agent's version (self-learning design-scripts.md, Contract Definitions). */
+/** A saved script of a deep agent's version (Contract Definitions). */
 export const ScriptSchema = z.object({
   name: ScriptNameSchema,
   /** When to call the script and what it returns. */
@@ -614,7 +612,7 @@ const deepAgentFields = {
     .max(DEEP_AGENT_SUBAGENTS_MAX),
   /** Subagent whose report becomes the answer; `null` — the deep agent writes it. */
   finalSubagent: z.string().nullable(),
-  /** `task` takes an instruction with a list of items, one subagent per item (FR-24); on by default. */
+  /** `task` takes an instruction with a list of items, one subagent per item; on by default. */
   listDelegation: z.boolean().default(true),
   /** Runs of the deep agent and its subagents keep a memory; only people change it, never on a default agent. */
   selfLearning: z.boolean().default(false),
@@ -689,7 +687,7 @@ function checkDeepAgent(
 
 const SkillTextSchema = z.string().min(1).max(SKILL_TEXT_MAX_LENGTH);
 
-/** A part of a skill: the model reads it with `read_skill` and `part` when its description says (KD-5). */
+/** A part of a skill: the model reads it with `read_skill` and `part` when its description says. */
 const SkillPartSchema = z.object({
   name: nameSchema(SKILL_PART_NAME_MAX_LENGTH),
   /** When to read the part. */
@@ -698,11 +696,11 @@ const SkillPartSchema = z.object({
 });
 export type SkillPart = z.infer<typeof SkillPartSchema>;
 
-/** A script of a skill: a deep agent's script without `owner` (KD-5). */
+/** A script of a skill: a deep agent's script without `owner`. */
 export const SkillScriptSchema = ScriptSchema.omit({ owner: true });
 export type SkillScript = z.infer<typeof SkillScriptSchema>;
 
-/** A skill's version (plugins design-skills.md). */
+/** A skill's version. */
 export const SkillContentSchema = z
   .object({
     /** The main instruction. */
@@ -796,7 +794,7 @@ export const PLUGIN_RECORDS_MAX = 50;
 export const PLUGIN_SERVERS_MAX = 20;
 
 /**
- * A plugin's version, its release (plugins design-plugins.md, KD-1): each record of the plugin with the id of the
+ * A plugin's version, its release: each record of the plugin with the id of the
  * version the release names, and the registry servers the lead added himself.
  */
 export const PluginContentSchema = z.object({
@@ -824,12 +822,12 @@ export type StartableBody = Extract<RecordBody, { kind: StartableKind }>;
 // ---------- Bodies ----------
 
 /**
- * The name a model calls a record by in `start_agent`, `start_deep_agent`, `read_skill` and `task` (data-model
- * design-agents.md); a plugin's record is called `plugin:name` (plugins design-plugins.md, KD-3).
+ * The name a model calls a record by in `start_agent`, `start_deep_agent`, `read_skill` and `task`; a plugin's record
+ * is called `plugin:name`.
  */
 export const RecordNameSchema = nameSchema(RECORD_NAME_MAX_LENGTH);
 
-/** The name a record is saved under: one line and no colon, which parts a plugin's name from its record's (KD-2). */
+/** The name a record is saved under: one line and no colon, which parts a plugin's name from its record's. */
 const StoredRecordNameSchema = nameSchema(
   RECORD_NAME_MAX_LENGTH,
   // oxlint-disable-next-line no-control-regex -- the C0 and C1 controls (Unicode Cc) as a range: model providers reject \p{Cc} in a tool schema's pattern
@@ -847,7 +845,7 @@ export const NEW_RECORD_OFFER_IN_CHAT = true;
 
 /**
  * A new record with content: of POST /api/library, of POST /api/admin/library and of the main chat. A skill's
- * `offerInChat` is its auto-invocation (KD-3): on unless the body says otherwise.
+ * `offerInChat` is its auto-invocation: on unless the body says otherwise.
  */
 export const CreateRecordBodySchema = withContentByKind(
   BODY_CONTENTS,
@@ -884,7 +882,7 @@ export type CreateLibraryBody = z.infer<typeof CreateLibraryBodySchema>;
 
 /**
  * Body of PUT /api/library/:id and PUT /api/admin/library/:id: `version` is the one the edit
- * started from. The kind never changes; a skill's edit always says its `offerInChat` (KD-3).
+ * started from. The kind never changes; a skill's edit always says its `offerInChat`.
  */
 export const UpdateRecordBodySchema = withContentByKind(
   BODY_CONTENTS,
@@ -962,8 +960,8 @@ export const EditAppArgsSchema = z.object({
 export type EditAppArgs = z.infer<typeof EditAppArgsSchema>;
 
 /**
- * Body of PUT /api/library/:id/audience: the holders of a plugin — "all", roles, users (plugins
- * design-plugins.md, KD-6); nobody — only its lead and the administrators see it.
+ * Body of PUT /api/library/:id/audience: the holders of a plugin — "all", roles, users; nobody — only its lead and
+ * the administrators see it.
  */
 export const RecordAudienceBodySchema = z.object({
   everyone: z.boolean(),
@@ -974,7 +972,7 @@ export type RecordAudienceBody = z.infer<typeof RecordAudienceBodySchema>;
 
 /**
  * Body of POST /api/library/:id/copy: the language of the copy mark and of an unrenamed built-in name; `pluginId` —
- * the copy goes into that plugin (plugins design-plugins.md, KD-9).
+ * the copy goes into that plugin.
  */
 export const CopyRecordBodySchema = z.object({
   language: LanguageSchema,
@@ -1021,11 +1019,11 @@ const MissingRightSchema = z.object({
 });
 export type MissingRight = z.infer<typeof MissingRightSchema>;
 
-/** `draft` of a plugin's record against the active release (KD-4); only the lead's read names it. */
+/** `draft` of a plugin's record against the active release; only the lead's read names it. */
 export const PluginDraftSchema = z.enum(['changed', 'new', 'removed']);
 export type PluginDraft = z.infer<typeof PluginDraftSchema>;
 
-/** What a plugin holds, as its viewer may see it (plugins design-plugins.md). */
+/** What a plugin holds, as its viewer may see it. */
 const PluginCompositionSchema = z.object({
   records: z.array(
     z.object({
@@ -1099,7 +1097,7 @@ export const RecordSummarySchema = z.object({
 });
 export type RecordSummary = z.infer<typeof RecordSummarySchema>;
 
-/** A skill of an agent's list as its page names it: no text (agent-guidance design-server.md, AC-06.7). */
+/** A skill of an agent's list as its page names it: no text. */
 const ConnectedSkillSchema = z.object({
   id: IdSchema,
   name: z.string(),
@@ -1179,7 +1177,7 @@ export type LibrarySettings = z.infer<typeof LibrarySettingsSchema>;
 
 // ---------- The name rule ----------
 
-/** What the name rule (KD-5) reads of a record: a header of `listVisible` or a row of the library list. */
+/** What the name rule reads of a record: a header of `listVisible` or a row of the library list. */
 export type NameCandidate = {
   kind: RecordKind;
   name: string;
@@ -1195,7 +1193,7 @@ function nameRank(record: NameCandidate): number {
 }
 
 /**
- * The agents a name starts (data-model design-agents.md, KD-5) — the one place of the rule for the start, the
+ * The agents a name starts — the one place of the rule for the start, the
  * tool listings and the web: of the records of one kind and one name without case, the viewer's own, else the
  * colleague's that comes first, else the system one. `records` come in the order of the library list, agents
  * of one name earliest created first. A record only the platform starts (`isPlatformStarted`) never wins a name.
@@ -1229,7 +1227,7 @@ export function nameWinner<T extends NameCandidate>(
   return winner ?? null;
 }
 
-/** The record starts: every start path answers a skill as a missing record (agent-guidance KD-5). */
+/** The record starts: every start path answers a skill as a missing record. */
 export function isStartable<T extends { readonly kind: RecordKind }>(
   record: T,
 ): record is Extract<T, { kind: StartableKind }> {
@@ -1271,7 +1269,7 @@ export function contentParts(
 }
 
 /**
- * Answer of `version(versionId)` (data-model design-agents.md, port `RecordLibrary`): an immutable version
+ * Answer of `version(versionId)` (port `RecordLibrary`): an immutable version
  * a run is started on, with its agent's id and kind and the parsed content, read without a visibility check.
  * A skill never starts, so a run's version is never a skill's.
  */
@@ -1281,7 +1279,7 @@ export type AgentVersion = {
   number: number;
   /**
    * The owner of a personal record; `null` — a system record or a plugin's. Only the owner's runs write the
-   * memory of a personal self-learning deep agent (plugins AC-15.9); every run writes the others'.
+   * memory of a personal self-learning deep agent; every run writes the others'.
    */
   personalOwnerId: string | null;
 } & StartableBody;

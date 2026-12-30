@@ -28,7 +28,7 @@ import type { AuthedRequest } from '../auth-user';
 
 import { RolesService } from './roles.service';
 
-/** Roles and their assignment for an administrator (design-identity.md, Contract Definitions). */
+/** Roles and their assignment for an administrator (Contract Definitions). */
 @Controller('admin')
 @AdminOnly()
 export class AdminRolesController {

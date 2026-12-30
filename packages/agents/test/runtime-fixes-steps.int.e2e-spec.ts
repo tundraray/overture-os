@@ -1,46 +1,3 @@
-// runtime-fixes / steps - agents-package integration skeletons (in-process `RuntimeModule` + `createAgents` over real Postgres, scripted model)
-// Design Doc: docs/features/runtime-fixes/design-steps.md (v1.3), KD-1, KD-2, KD-4, KD-5, Flow 1, Flow 2
-// PRD: docs/features/runtime-fixes/prd.md FR-01 (AC-01.1 .. AC-01.7), FR-02 (AC-02.1 .. AC-02.5)
-// Generated: 2026-11-28 | Part: steps | Test type: Integration (no E2E file: see "Budget")
-// Implementation timing: written alongside the slice each test names, run once at the end of the part (project rule "Tests only at the end"):
-//   INT-1 with the partial-answer function in `agents` and the `ModelClient` text holder;
-//   INT-2 with the step's debt written before the model call (phase 1a; it is also the "no write" half of KD-1 for phase 1b);
-//   INT-3 with the overflow mark: the column, the model step, the compaction step with the preview.
-// File name follows the convention of the package: `<feature>-<part>.int.e2e-spec.ts` under packages/agents/test (`vitest.config.e2e.ts`, `pnpm --filter @overture-os/agents test:e2e`,
-// DATABASE_URL on a test database only). Every test is `it.todo`: the comments above it are its specification; the implementing task replaces `it.todo` by `it` and fills the body.
-//
-// Harness: `createAgentsHarness` of support/agentsHarness.ts and the scripted model of `@overture-os/agents/testing`. Support the implementation tasks add (no test of their own):
-//   - scripted answer: a hold AFTER the text parts (`latchAfterText`; `latch` is passed before the parts stream), so a step is held with its text already streamed; and a `model_error` answer
-//     that carries a provider body (today `modelError(statusCode)` has none), to make the adapter rule see an overflow.
-//
-// Budget: Integration 3 of 3 here (+1 in packages/runtime, see below), E2E 0 of 1-2.
-//   E2E: none. The only journey the user notices (interrupt, text stays on screen) ends in the web's re-read of the history, whose rule does not change (KD-3); what it reads is
-//   the committed record that INT-1 asserts through `agents.history`.
-//   The fourth integration test (packages/runtime/test/runtime-fixes-steps.int.e2e-spec.ts) uses the "up to 5" allowance: the interrupt hook registry is new engine code, and no other test
-//   catches a throwing hook that blocks an interrupt (the existing end-hook test in data-model-runtime.int.e2e-spec.ts UC-4 covers the end registry only).
-//
-// Proven elsewhere (the plan reads this to avoid a second test for an AC already proven):
-// - unit, packages/agents/src/model/providers/context-overflow.spec.ts (new): the adapter rule, one recorded body per provider row of the table + one other 400 per kind - AC-02.5, AC-02.4 (rule), KD-4
-// - unit, packages/agents/src/model/provider-messages-preview.spec.ts (new): the preview cut of tool results with the mark set - AC-02.2 (rule), KD-5
-// - unit, packages/agents/src/model/model-client-partial-text.spec.ts (new): what `ModelClient` holds per task - AC-01.6 (rule), KD-2
-// - existing, test/agent-platform-agents.int.e2e-spec.ts INT-2 A: an interrupt closes open calls, writes `interrupted`, calls no model until a message comes - the order "text, then
-//   closures, then the event" is the only new thing and is INT-1 row A
-// - existing, test/deep-agents-agent-types.int.e2e-spec.ts UC-3: compaction by the threshold of the model's context window over the real database; INT-3 here reuses it only as the step
-//   that follows an overflow
-// - existing, test/agent-harness-core.int.e2e-spec.ts INT-4: an empty summary is a failed compaction, the next step is a model call - not repeated here
-// - unit, packages/agents/src/agent/rules/compaction-rules.spec.ts: the step's choice (an overflow mark compacts; an overflow after a compaction with nothing new
-//   since fails with `context_overflow`) - INT-3 rows A and B are its wiring (context-compaction KD-1, KD-7)
-// - not automated: the error texts `failureReason.context_overflow` (ru, en) in errors.json - a literal; the web rule for the draft (unchanged, KD-3)
-//
-// acProof:
-// - AC-01.1, AC-01.2, AC-01.4, AC-01.5, AC-01.6: INT-1 row A (A1 text, A2 no text, A3 text then a started tool call); AC-01.6 rule: unit
-// - AC-01.3: INT-1 row B (stop of a tree)
-// - AC-01.7: INT-2
-// - AC-02.1, AC-02.2 (wiring; the cut rule is unit): INT-3 row A
-// - AC-02.3: INT-3 row B
-// - AC-02.4: INT-3 row C (wiring; the recognition rule is unit)
-// - AC-02.5: unit
-
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -80,16 +37,11 @@ import { LOGS_SERVER } from './support/mcp-servers';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/**
- * Context window and answer limit of `TEST_MODEL_DEFAULT` in INT-3: the request estimate of every row stays far below
- * the threshold, so a compaction comes only from the overflow mark (context-compaction KD-1).
- */
 const CONTEXT_LIMITS = {
   contextWindowTokens: 50_000,
   maxOutputTokens: 1_000,
 } as const;
 
-/** The agents of INT-3's rows A and C: row B's carry their names in the row table. */
 const RECOVER_AGENT = 'int-3 a';
 const OTHER_AGENT = 'int-3 c';
 
@@ -144,33 +96,8 @@ function resultTexts(history: readonly AgentHistoryEntry[]): string[] {
 }
 
 describe('runtime-fixes / steps - an interrupted answer stays in the history, and an overflowing history is compacted once', () => {
-  // INT-1  The transaction that interrupts or stops writes the partial answer, once, before the mark
-  // AC-01.1: "Given the model wrote half of an answer, when the user presses "Interrupt", then the feed shows this text as an ordinary answer of the agent, the line "interrupted" under it, and after a page reload the order is the same."
-  // AC-01.2: "Given a turn was interrupted in the middle of an answer, when the user writes the next message, then the model gets its partial answer in the history, followed by the interrupt mark."
-  // AC-01.3: "Given an agent writes an answer, when a stop ends its work - "Stop" on it or on its ancestor, a parent's failure or a used-up training budget - then the written text stays in this agent's history before the stop mark."
-  // AC-01.4: "Given the model writes an answer, when the user presses "Interrupt", then the text on the screen does not vanish: it stays in place after the interrupt mark arrives too." (the part of it the server owns: the record is already readable when the command answers)
-  // AC-01.5: "Given the model did not manage to write a single word, when the turn is interrupted, then only the interrupt mark is written to the history, as today."
-  // AC-01.6: "Given in a cut-off answer the model started a tool call but did not finish it, when the turn is interrupted, then this call is neither in the history nor in the audit, and the text before it is kept."
-  // Behavior: "Interrupt" / "Stop" while the scripted answer is held after its text parts -> the interrupt or stop transaction fences the task, the hook reads the text from `ModelClient` and writes one
-  //   `model_answer` through `History.append` -> after the command answers `agents.history` already holds it, before `interrupted` / the stop mark; the model's next input has it in that order.
-  // Rows (table, one scripted run each; design v1.3: every row cuts off the answer to the user's SECOND message, after the agent answered its task):
-  //   A1 "interrupt, text": the answer streams 'Beginning of the answer' in two parts and is held; `agents.interrupt`; at once after it history holds the question, then `model_answer: Beginning of the answer []`,
-  //      and at most the `event: interrupted` the next step writes after it; that step calls no model until a message comes; the user then sends a message -> the model double's next input
-  //      lists the question, the partial answer, the interrupted mark, then the message (AC-01.2). Exactly one `model_answer` for that call; one ledger row for the aborted call by its estimate (unchanged).
-  //   A2 "interrupt, no text": the answer is held before any part; the interrupt writes no `model_answer` at all (history is the question, then the event) - AC-01.5
-  //   A3 "interrupt, text then a started tool call": the answer streams text, then a tool call that is never finished, then is held; after the interrupt the history holds the text only: no
-  //      tool call in the answer, no `tool_result` line, no row in the tool-call audit - AC-01.6
-  //   B  "stop of a tree": root R with a child C, each held mid-answer with text (R on the user's question, C on its task); `agents.stop` on R: the history of R and of C each ends
-  //      `model_answer: <its text>` followed by the stop mark (`stopped` for R, `stopped_with_parent` for C); the order holds after a reload of the history - AC-01.3
-  // Catches: (1) the text written AFTER the mark or by the next step, so a re-read right after the command misses it and the screen loses the draft (the original defect); (2) the text lost
-  //   because the hook is not called for one of the two paths (interrupt vs end `stopped`) or not for a descendant of a stopped tree; (3) an empty `model_answer` written for an empty text;
-  //   (4) a half-written tool call that leaks into the history or the audit; (5) the question standing after the partial answer, or answered again after the interrupt. No unit test sees the
-  //   transaction order or the descendant walk.
-  // @category: core-functionality
-  // @dependency: RuntimeModule (TaskControl, interrupt hook, TaskEndHooks), createAgents (interrupt, stop, history, send), ModelClient text holder, History.append, ScriptedModel (hold after parts), Postgres
-  // @complexity: high
   it(
-    'INT-1: interrupt and stop write the text the model had already written as one model_answer before the interrupted or stop mark; no text writes nothing; a half-written tool call is not kept',
+    'interrupt and stop write the text the model had already written as one model_answer before the interrupted or stop mark; no text writes nothing; a half-written tool call is not kept',
     async () => {
       const ownerId = await newUser();
       const question = 'INT-1: second question';
@@ -424,25 +351,8 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2  A restart repeats the step and a step time limit fails it; the user's question is in the history once, with no copy of the cut text
-  // AC-01.7: "Given the model writes an answer, when the server restarts or the step exceeds its time limit, then the step is repeated, and the history has one answer without a copy of the cut-off text."
-  // KD-1 (design v1.3): the model step writes its debt (prelude, delivered messages, their session fields) by the guarded write with delivery before the call, so a step repeated after a
-  //   restart gets no delivered message and writes no second copy of the question.
-  // Behavior: the agent answered its task and waits; the user's second message starts a model step held after its text parts.
-  // Rows:
-  //   A "restart": the step is held on a zombie instance ("the server died"); a second harness over the same database starts, requeues the lost step and repeats it (as INT-3 row E of
-  //     agent-platform-agents) -> the repeated step answers the script's third answer; then the zombie's held call answers and its late result is rejected.
-  //   B "step time limit": the runtime's step limit is short (5 s); the held step is cut off by it, and the runtime fails the task with `step_timeout` (the limit fails, it does not repeat).
-  // Verification: in both rows the question stands in the history exactly once, the cut answer's streamed text nowhere, no `interrupted` event (the step was not interrupted). Row A: the
-  //   history is task, first answer, question, the repeated step's answer; the repeated call's input holds the question once, after the first answer; the zombie's late result changes
-  //   nothing. Row B: the task is `failed` with `step_timeout`, and the history holds the question (before KD-1 the failed step's message was marked delivered and lost).
-  // Catches: (1) the repeated step getting the delivered messages again and writing the question a second time (the guarded write without delivery that KD-1 rejects); (2) the partial-answer
-  //   function wired to the restart / limit abort too, so the repeated step writes its answer next to a copy of the cut one (phase 1b: the guard for the hook).
-  // @category: edge-case
-  // @dependency: RuntimeModule (recovery sweeper, step time limit), createAgents x2 (second instance), StepContext.guardWithDelivery, ScriptedModel (hold after parts), Postgres
-  // @complexity: high
   it(
-    'INT-2: a step cut off by a restart or by the step time limit is repeated and the history keeps one answer, with no copy of the cut text',
+    'a step cut off by a restart or by the step time limit is repeated and the history keeps one answer, with no copy of the cut text',
     async () => {
       const ownerId = await newUser();
       const question = 'INT-2: second question';
@@ -582,30 +492,8 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3  Overflow: the step commits with the mark, the next step compacts with previews and calls the model once more; an overflow after the compaction fails the agent
-  // AC-02.1: "Given the provider answered a model call with an overflow, when the turn handles the answer, then the history is compacted, the feed shows a compaction mark, the next model call goes with the compacted history, and the turn goes on."
-  // AC-02.2: "Given the overflow was caused by tool results below the preview threshold added together, ..., when the forced compaction goes, then the compaction does not overflow, because the model sees the large ones of these results as previews, while the user sees them whole in the feed."
-  // AC-02.3: "Given the forced compaction passed, when a new model call gets an overflow again, then the turn ends with the status 'failed' with a reason saying the history does not fit the model's window even after compaction"
-  // AC-02.4: "Given the provider answered with an error that does not speak of an overflow, when the turn handles it, then there is no compaction, and the turn ends the same way as today"
-  // Behavior: the scripted provider answers 400 with a recorded overflow body -> adapter rule -> `model_error context_overflow` -> the model step commits what it owed and sets the session
-  //   mark, `last_input_tokens` keeps the provider's count -> the mark makes the next step the compaction call (context-compaction KD-1), whose input shows every tool result longer than
-  //   `previewChars` as its start with the cut count -> `compacted` event, `last_input_tokens` reset, the mark cleared -> the next step calls the model with the summary.
-  // Rows (table, one scripted run each):
-  //   A "recovers": history of several tool results each above `previewChars` and below `storeFromChars` -> overflow -> compaction input holds the preview of each (length `previewChars` + the
-  //      cut note) while `agents.history` still shows the results whole; the history has a `compaction` entry and `event: compacted`; the new model call input is the summary; the agent
-  //      answers and the mark is clear afterwards (a later overflow is again a first one, not a failure)
-  //   B "second overflow": same start, the call after the compaction also overflows and sets the mark again -> the next step, with nothing new since the compaction, fails the agent with
-  //      `failureReason` `context_overflow` and event `failed` without a call (context-compaction KD-7, AC-06.3): exactly two compaction-or-model calls after the first overflow, no
-  //      second compaction; and a variant where the compaction call itself overflows with the mark set -> the same failure
-  //   C "another 400": the provider answers 400 with a body that is not an overflow (the `otherBody` of the kind) -> `model_error` as today: no compaction call, no mark, the agent ends as before
-  // Catches: (1) the overflow failing the conversation (the original defect); (2) the compaction call overflowing because it carries the same long results (the second trap in the PRD);
-  //   (3) a mark that is never cleared, so a later healthy overflow fails at once; or never set, so the agent loops on compaction; (4) preview cutting the stored history instead of the
-  //   model's view; (5) any 400 starting a compaction. The mark and the preview are only visible across the model step, the compaction step and the real column.
-  // @category: core-functionality
-  // @dependency: ProviderAdapter overflow rule, ModelClient, model step, compaction step, BaseAgent.step (stepWork), conversations repository (overflow mark, last_input_tokens), ScriptedModel (model_error with body), Postgres
-  // @complexity: high
   it(
-    'INT-3: a provider overflow compacts the history once with previews of long tool results and the agent goes on; a second overflow fails it with context_overflow; another 400 does not compact',
+    'a provider overflow compacts the history once with previews of long tool results and the agent goes on; a second overflow fails it with context_overflow; another 400 does not compact',
     async () => {
       const ownerId = await newUser();
       const overflow = () => modelError(400, undefined, OVERFLOW_BODY);
@@ -620,7 +508,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const model = createScriptedModel();
       const recoverTask = 'INT-3 A: overflow, then recover';
       // After a compaction the model no longer sees the task, so every row is its own agent and its script is keyed by that name.
-      // The summaries are under the six headings (context-compaction KD-4): the step stores them as they are.
+      // The summaries are under the six headings: the step stores them as they are.
       const summaryA = scriptedSummary('A');
       const summaryA2 = scriptedSummary('A2');
       const recovering = model.script({ agent: RECOVER_AGENT }, [

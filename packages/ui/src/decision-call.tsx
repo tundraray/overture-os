@@ -97,7 +97,7 @@ export function taskRowsOf(
 
 /**
  * Part 8 of decision-card.md: the tools a code run can call, one phrase per line "{name} — changes" or
- * "— reads"; the mark is a word, weight only helps. The same in every state of the card (KD-7).
+ * "— reads"; the mark is a word, weight only helps. The same in every state of the card.
  */
 export function CanCallList({ items }: { items: CanCall }) {
   const t = useTranslations('agents.runCode.canCall');
@@ -143,7 +143,7 @@ export function CanCallList({ items }: { items: CanCall }) {
 }
 
 /**
- * The steps of an `agents.action_plan` card (`content.steps`, turn-context KD-3); null for any other request. Content
+ * The steps of an `agents.action_plan` card; null for any other request. Content
  * outside the contract is warned about, and the card then shows the request as an action, which can still be decided.
  */
 export function stepsOf(confirmation: Confirmation): string[] | null {

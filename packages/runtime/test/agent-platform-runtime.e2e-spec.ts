@@ -360,7 +360,6 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
       try {
         const tree = await createTree(control, types);
 
-        // The dying child runs only C1, so `:n` counts C1's passes of the point.
         const dying = await children.start({
           types: { writer: types.writer },
           crashAt: row.crashAt,

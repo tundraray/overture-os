@@ -1,39 +1,3 @@
-// schedules-search-memory / memory-hygiene - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/schedules-search-memory/design-memory-hygiene.md, Test Strategy UC-1 (an agent writes through the check
-//   and the versions), UC-2 (two edits from one version), UC-3 (rights and isolation on the screens), UC-4 (revert, conflict, erase).
-//
-// Harness (`./support/memory.ts`, shared with self-learning-memory.int.e2e-spec.ts): one `createTestApp({ workers: true })`; each run
-//   is a deep agent with `selfLearning: true` started from the user's chat (`runAgent`), its answers scripted by its brief;
-//   users run one deep agent of Anya's, the copy in a plugin she leads and gives them (`sharedAgent`). Routes are called
-//   through `apiRequest` and parsed with the schemas of `@overture-os/contracts`. The scripts are deterministic, so the version numbers in them are constants.
-//
-// Not repeated here (one defect, one test):
-//   - the patterns of the check (secret, order) and every variant of them: the unit table UC-6 (`memory-tools.spec.ts`); here
-//     one call with `API_KEY=sk-...` in the text and one with an `sk-` token in the description prove that `remember` checks
-//     both (UC-1);
-//   - the dialog on the screen and its 409 text: web UC-5 (`memory-hygiene-web.int.test.tsx`);
-//   - the 403 / 404 of GET /library/:id/memory: self-learning-memory MEM-2; the history, revert and erase routes get their rights
-//     proof in MH-3 below;
-//   - the training tree's `recorded` outcome for `remember` and `forget`: self-learning-training TR-1 (unchanged by this part).
-//
-// Budget: 4 integration tests here + 1 in the web file = 5, the cap. Each names its own defect (Catches lines):
-//   MH-1 the tool path, MH-2 the stale-number refusal of a second run, MH-3 the rights/isolation of the new routes, MH-4 the
-//   revert/erase path.
-//
-// Not tested anywhere: the concurrent insert path of `MemoryRecords.advance` — two writers from one version that both pass the
-//   number check and meet on `ON CONFLICT (memory_id, version) DO NOTHING`. MH-2's latch holds the model calls, not the tool
-//   steps, so its two edits may commit one after the other and take the early stale-number branch.
-//
-// acProof (for the plan):
-//   AC-16.1, AC-16.2 -> unit UC-6 (table, both reasons); `remember` checks both the description and the text (the secret
-//     reason, one call each) -> MH-1
-//   AC-16.3, AC-17.1, AC-17.2 (+ DC-2, DC-3, DC-6) -> MH-1
-//   AC-17.2 on the screen (deleted row, history link) -> web UC-5
-//   AC-17.3, AC-18.2, DC-4 -> MH-3
-//   AC-17.4, AC-18.1, AC-19.2 (+ DC-5) -> MH-4
-//   AC-19.1 -> MH-2, the stale-number refusal only (the concurrent insert path has no test, see above)
-//   NFR-05 (360 px) -> not automated: checked in a browser when the screen is built (design, NFR-05)
-
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createLatch, type ScriptedReply } from '@overture-os/agents/testing';
@@ -152,14 +116,8 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     await world?.close();
   }, TEST_TIMEOUT_MS);
 
-  // AC-16.1, AC-16.3, AC-17.1, AC-17.2, DC-2, DC-3, DC-6.
-  // Catches: a check that is not wired into `remember`, or checks only the text (a secret in the text or in the description
-  //   lands in memory); an edit by a stale number that overwrites a newer
-  //   text (the lost update); a refused call that still adds a version or moves the pointer; `forget` that deletes the row so the
-  //   history is lost; a deleted record that stays in the next step's index; a re-created record that makes a second row instead of
-  //   returning the first.
   it(
-    'MH-1: a run creates, edits by number, is refused a secret in the text and in the description, a taken description and a stale number, forgets and re-creates a record; the history shows five versions by the agent and every refusal changed nothing',
+    'a run creates, edits by number, is refused a secret in the text and in the description, a taken description and a stale number, forgets and re-creates a record; the history shows five versions by the agent and every refusal changed nothing',
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
@@ -252,12 +210,14 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     TEST_TIMEOUT_MS,
   );
 
-  // AC-19.1.
-  // Catches: a `remember` from a stale version number that overwrites the newer text instead of being refused, or a refusal without
-  //   the current number and text. Not caught: the concurrent insert path (see the header) — the latch holds the model calls, so
+  // 1.
+  // Catches: a `remember` from a stale version number that overwrites the newer text instead of being refused, or a
+  // refusal without
+  //   the current number and text. Not caught: the concurrent insert path (see the header) — the latch holds the model
+  //   calls, so
   //   the two edits may commit one after the other.
   it(
-    "MH-2: two runs of one agent that both read version 1 and then edit from it give exactly one new version; the other run's `remember` from the stale number is refused with memory_changed and the current text",
+    "two runs of one agent that both read version 1 and then edit from it give exactly one new version; the other run's `remember` from the stale number is refused with memory_changed and the current text",
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
@@ -339,12 +299,8 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     TEST_TIMEOUT_MS,
   );
 
-  // AC-17.3, AC-18.2, DC-4.
-  // Catches: a history that names the user in whose run the agent edited (a privacy leak the schema must make impossible); a
-  //   revert or erase route that skips `LibraryService.memoryTarget` and lets a user of the agent or another user act on a
-  //   record; an erase of someone else's "My memory" record that actually erases.
   it(
-    "MH-3: the author's history never names the user whose run edited; a user who only runs the agent gets 403 on history and revert; another user's 'My memory' record answers 404 / 404 / 204 and stays untouched",
+    "the author's history never names the user whose run edited; a user who only runs the agent gets 403 on history and revert; another user's 'My memory' record answers 404 / 404 / 204 and stays untouched",
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
@@ -459,12 +415,8 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     TEST_TIMEOUT_MS,
   );
 
-  // AC-17.4, AC-18.1, AC-19.2, DC-5.
-  // Catches: a revert that ignores `expectedVersion` and overwrites the agent's newer change; a revert that adds a version of an
-  //   impossible source (current or text-less); a deleted record a revert cannot bring back; an erase that leaves the version rows
-  //   (the secret stays in the database) or a foreign key that blocks the erase.
   it(
-    'MH-4: a revert by a stale number is 409, the same revert after re-reading adds «reverted» and the next run reads the good text; reverting the current, a deleted or an unknown version is 400; erase leaves no record and no version rows',
+    'a revert by a stale number is 409, the same revert after re-reading adds «reverted» and the next run reads the good text; reverting the current, a deleted or an unknown version is 400; erase leaves no record and no version rows',
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
@@ -516,7 +468,7 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
         200,
         MemoryHistoryViewSchema,
       );
-      // a person's version names them: by name, without one by email (KD-6)
+      // a person's version names them: by name, without one by email
       const anyaUser = await userOf(w, anya.id);
       const anyaName = anyaUser.name || anyaUser.email;
       expect(reverted.versions[0]).toMatchObject({

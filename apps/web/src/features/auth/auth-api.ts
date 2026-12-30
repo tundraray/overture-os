@@ -20,7 +20,7 @@ function authorizeDesktop(
   });
 }
 
-/** 204 also without a session; with `pushEndpoint` the server deletes this browser's subscription (attention-push KD-7). */
+/** 204 also without a session; with `pushEndpoint` the server deletes this browser's subscription. */
 async function signOut(body?: SignOutBody): Promise<void> {
   await apiRequest({ path: '/api/auth/sign-out', method: 'POST', body });
 }

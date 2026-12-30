@@ -9,8 +9,6 @@ import {
   type EndOfTurnInput,
 } from './turn-rules';
 
-// KD-2, end of turn, DC-3, DC-4 (final subagent, design-runtime.md KD-5), Invariant 4, Notes 6: an
-// answer without tool calls waits, is refused with a notice, or completes with a report.
 const CHILD: EndOfTurnInput = {
   unfinishedChildren: 0,
   pendingChildNotices: 0,
@@ -65,8 +63,6 @@ describe('the end of a turn waits, refuses or completes', () => {
   });
 });
 
-// agent-harness AC-01.1 (rule), KD-3, DC-1: a cut-off text is never a report; only an agent whose text would
-// become its report gets the cut-off notice, the others behave as without the cut.
 describe('a cut-off answer is not a report', () => {
   const CUT = { ...CHILD, cutOff: true };
   it.each<[string, EndOfTurnInput, EndOfTurn]>([
@@ -124,7 +120,7 @@ describe('an empty answer of the model', () => {
   });
 });
 
-// uxrd.md MC-15: the history entry carries what the feed line names.
+// the history entry carries what the feed line names.
 it('the notice entry names the final subagent without a completed report', () => {
   const outcome = endOfTurn({
     ...CHILD,
@@ -140,9 +136,9 @@ it('the notice entry names the final subagent without a completed report', () =>
   });
 });
 
-// deep-agents/design-task.md UC-6, AC-21.1 (KD-7): a subagent asked for answer fields finishes only with one JSON
+// a subagent asked for answer fields finishes only with one JSON
 // object holding a non-empty string in each and nothing more; the notice names what is missing and what is extra.
-// AC-21.2 — a subagent that never fixes it fails on its maxTurns — is the turn limit of the model step.
+// a subagent that never fixes it fails on its maxTurns — is the turn limit of the model step.
 describe('a subagent asked for answer fields', () => {
   const FIELDS = { ...CHILD, answerFields: ['finding', 'sources'] };
   const RULE =

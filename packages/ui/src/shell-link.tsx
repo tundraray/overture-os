@@ -17,10 +17,10 @@ function conversationOf(href: string): string | undefined {
 }
 
 /**
- * The app's link that respects unsaved changes (KD-4): while nothing is held it navigates as a plain link, in the
+ * The app's link that respects unsaved changes: while nothing is held it navigates as a plain link, in the
  * same tick; otherwise it stops the navigation, asks MC-11, and goes only on "Leave without saving". Every link
  * visible next to an editor goes through it. Inside the beside conversation's tab a link to a conversation opens it in
- * that tab instead (feed-widgets design-beside.md, KD-5); a link to the conversation on screen leaves the tab as it is.
+ * that tab instead; a link to the conversation on screen leaves the tab as it is.
  * A caller's `onClick` that prevents the default keeps the link from navigating at all.
  */
 export function ShellLink({ href, onNavigate, ...props }: AppLinkProps) {

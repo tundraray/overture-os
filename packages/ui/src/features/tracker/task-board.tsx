@@ -66,7 +66,7 @@ type CardPart = 'link' | 'status';
 
 type FocusedCard = { taskId: string; part: CardPart };
 
-/** A move on screen until the list's next answer: `over` — the answer it was made over (KD-3). */
+/** A move on screen until the list's next answer: `over` — the answer it was made over. */
 type Pending = PendingMove & {
   saving: boolean;
   over: readonly TrackerTaskSummary[];
@@ -75,7 +75,7 @@ type Pending = PendingMove & {
 /**
  * TX-05 «Задачи» as a board (tracker-board.md): six columns of the list's answer by status. Picking a status on a
  * card moves it: the card stands in its new column at once, MC-10 is announced, the status is saved and the list
- * read again (Flow 1). The pending status lasts until that answer, so a refusal brings the card back, or takes it
+ * read again. The pending status lasts until that answer, so a refusal brings the card back, or takes it
  * away when the task is gone. Focus on a card follows it into its new column, after the user's move or an
  * agent's report (DD §Risks).
  */
@@ -319,7 +319,7 @@ function BoardColumnView({
 /**
  * TX-06, tracker-board.md Anatomy 2–8: the parent of a subtask, the status button, the title link, labels, fields and
  * the conversations' state. A press anywhere on the card but its status button opens the task through its link; the
- * visible parts are decorative, the link's name says them (MC-9).
+ * visible parts are decorative, the link's name says them.
  */
 function BoardCard({
   task,

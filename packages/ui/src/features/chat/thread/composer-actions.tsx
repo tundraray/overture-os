@@ -35,11 +35,11 @@ import { SendLaterDialog } from '../send-later-dialog';
 import { useAttachFiles } from './composer-file-row';
 
 /**
- * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
- * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees (plugins CM-01)
+ * «+» of a conversation's composer: «Attach files» first opens the system file picker, and
+ * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees
  * becomes one more chip of the composer, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
- * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
+ * like "Use in chat" without the move. «My prompts» opens its dialog, which puts a sent text
  * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a trainer's
  * conversation only «Attach files» stands, for a CLI «My prompts» too.
  */
@@ -56,9 +56,9 @@ export function ComposerActions({
   const { agents, skills } = useChatRecords(target);
   const commands = useAgentCommands(target);
   const { currentUser } = useShellServices();
-  // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
+  // The field focus returns to: the beside conversation's own inside its tab.
   const field = useComposerFocusTarget();
-  // MC-1: the hint names the limit once the user is read.
+  // the hint names the limit once the user is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const attach = useAttachFiles(target);
   const logger = useLogger();
@@ -66,13 +66,13 @@ export function ComposerActions({
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const insertPrompt = useInsertAtSelection();
-  // «This conversation» needs a conversation with messages (PH-01).
+  // «This conversation» needs a conversation with messages.
   const withMessages = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
     false,
   );
   const later = useSendLaterState(target, withMessages);
-  // A trainer's message — a training's or a test run's (trainer-continue TN-01) — takes files and text only.
+  // A trainer's message — a training's or a test run's — takes files and text only.
   const trainerDialog = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
     false,
@@ -138,7 +138,7 @@ export function ComposerActions({
 }
 
 /**
- * «Send later» of «+» (composer-context PM-01, AC-11.5): its hint, or the MC-2 reason it is unavailable — a conversation
+ * «Send later» of «+»: its hint, or the MC-2 reason it is unavailable — a conversation
  * without messages, a failed or uploading tile, a field without text or tiles.
  */
 function useSendLaterState(
@@ -157,8 +157,8 @@ function useSendLaterState(
 }
 
 /**
- * Puts `text` in place of the message field's selection (composer-context DC-8): the field lost focus to a dialog, and
- * its `selectionStart` and `selectionEnd` stayed. Focus returns to the field with the caret after the text (MC-7).
+ * Puts `text` in place of the message field's selection: the field lost focus to a dialog, and
+ * its `selectionStart` and `selectionEnd` stayed. Focus returns to the field with the caret after the text.
  */
 function useInsertAtSelection(): (text: string) => void {
   const aui = useAui();
@@ -172,7 +172,7 @@ function useInsertAtSelection(): (text: string) => void {
   };
 }
 
-/** A command of the composer: a row of «+» and of the `/` list (chat-scheduling KD-6). */
+/** A command of the composer: a row of «+» and of the `/` list. */
 export function useAgentCommands(target: SeedTarget) {
   const { composerSeed, currentUser } = useShellServices();
   const user = useStore(currentUser, (state) => state.user);

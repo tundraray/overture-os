@@ -104,7 +104,7 @@ export type CreateShellServicesOptions = {
 
 type ThreadNoticeKey = keyof OperationNotifier;
 
-/** A thread operation's notice, translated where the toast renders, so it follows the interface language (KD-5). */
+/** A thread operation's notice, translated where the toast renders, so it follows the interface language. */
 function ThreadOperationNotice({ notice }: { notice: ThreadNoticeKey }) {
   return useTranslations('shell.thread')(notice);
 }
@@ -158,7 +158,7 @@ type ThreadFeedsDeps = {
 };
 
 /**
- * A feed store's announcer (feed-widgets UXRD, Accessibility «Объявления»): the beside conversation speaks only while
+ * A feed store's announcer (Accessibility «Объявления»): the beside conversation speaks only while
  * focus is in the panel, so two feeds are never read aloud at once; any other conversation speaks as before.
  */
 function feedAnnouncer(
@@ -173,10 +173,10 @@ function feedAnnouncer(
 }
 
 /**
- * Each store follows the live streams (design-web.md, KD-2; live-feed design-web.md, KD-1): its root agent's records,
+ * Each store follows the live streams: its root agent's records,
  * its state and its row re-read it, its deletion marks it deleted without a read — from the main stream alone, so
  * nothing happens twice; `ready` and the answer's text parts reach it from either stream, only while that stream
- * watches it, because a `thread:` stream carries the parts of that conversation's root alone (design-beside.md, KD-3).
+ * watches it, because a `thread:` stream carries the parts of that conversation's root alone.
  */
 function createThreadFeeds({
   api,
@@ -449,8 +449,8 @@ export function createShellServices({
     panel,
     places,
     listAdapter,
-    // Every feed's runtime renders tool calls by the registry's records (feed-widgets KD-1), and an MCP call with a
-    // widget and no record by the MCP App slot (chat-forms KD-5).
+    // Every feed's runtime renders tool calls by the registry's records, and an MCP call with a
+    // widget and no record by the MCP App slot.
     auiConfig: AuiConfig({
       tools: Tools({ toolkit: slots.feedTools, mcpApp: McpAppSlot() }),
     }),

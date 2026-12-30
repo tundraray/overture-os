@@ -35,7 +35,7 @@ import { useResource } from '@/hooks/use-resource';
 export type GrantHolderRef =
   { kind: 'role'; id: string } | { kind: 'user'; id: string };
 
-/** DC-12: the models the holder already has with this effect; the dialog offers them as "already given" (MC-20). */
+/** the models the holder already has with this effect; the dialog offers them as "already given". */
 function heldModels(
   grants: readonly Grant[],
   effect: GrantEffect,
@@ -76,7 +76,7 @@ type GrantDialogProps = {
   onSaved: () => void;
 };
 
-/** UXRD GR-01: one dialog for a role's grant, a personal grant and a personal deny. */
+/** one dialog for a role's grant, a personal grant and a personal deny. */
 export function GrantDialog({
   open,
   onOpenChange,
@@ -114,7 +114,7 @@ function GrantForm({
     'model-providers',
   );
   const held = heldModels(grants, effect);
-  // MK-07: chat models that work, a model without tools too (AC-06.3); one already held cannot be chosen (MC-20).
+  // chat models that work, a model without tools too; one already held cannot be chosen.
   const modelRows = modelOptions({
     models: models.data ?? [],
     purpose: 'chat',

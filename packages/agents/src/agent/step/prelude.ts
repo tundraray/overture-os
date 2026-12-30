@@ -27,7 +27,7 @@ import {
 
 const { user_message: userMessage } = AgentMessageKindSchema.enum;
 
-/** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
+/** The session fields a continuation sets: the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
 
 const CONTINUED_EVENT: NewHistoryEntry = {
@@ -42,11 +42,11 @@ const CONTINUED_EVENT: NewHistoryEntry = {
 /** What the step found in its messages and its session before choosing the kind of work. */
 export interface StepPlan {
   readonly continuation: Continuation | undefined;
-  /** The step took an `interrupt` message (KD-3). */
+  /** The step took an `interrupt` message. */
   readonly interrupted: boolean;
-  /** The step took a `compact` message: it compacts the history at once (context-compaction KD-9). */
+  /** The step took a `compact` message: it compacts the history at once. */
   readonly compact: boolean;
-  /** A message of another kind than `interrupt` is delivered: the `interrupted` mark goes (KD-3). */
+  /** A message of another kind than `interrupt` is delivered: the `interrupted` mark goes. */
   readonly otherMessages: boolean;
   /** Open calls of the agent before the step, without the parked ones. */
   readonly open: readonly CallState[];
@@ -59,7 +59,7 @@ export interface StepPlan {
 }
 
 /**
- * The choice a step adopts (turn-context KD-2, Invariant 2): a root's step that delivers the user's message or
+ * The choice a step adopts (Invariant 2): a root's step that delivers the user's message or
  * retry starts a turn, and it runs on the saved choice; every other step of the turn runs on the conversation's model
  * and level.
  */
@@ -124,7 +124,7 @@ export function closingCalls(
 }
 
 /**
- * The events of the prelude, which follow the results of the calls it closes (Flow 6, Flow 7, KD-3):
+ * The events of the prelude, which follow the results of the calls it closes:
  * for a stopped agent its stop event — the one `history` showed derived until now — then `continued`;
  * on an `interrupt` the `interrupted` event.
  */
@@ -138,9 +138,10 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
 }
 
 /**
- * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
+ * What the agent writes ahead of the chosen step: the continuation entries of a
  * finished agent, then the calls it closes (`closingCalls`) and on an `interrupt` the `interrupted` event; the
- * `interrupted` mark cleared by a message of another kind; the turn's choice adopted (turn-context KD-2) and its version. The model sees the open calls as the commit
+ * `interrupted` mark cleared by a message of another kind; the turn's choice adopted and its version. The model sees
+ * the open calls as the commit
  * will close them. `undefined` when there is nothing to write.
  */
 export async function preludeOf(
@@ -202,7 +203,7 @@ export function withPrelude(
 }
 
 /**
- * An `interrupt` and no other message (KD-3): the open calls closed, the `interrupted`
+ * An `interrupt` and no other message: the open calls closed, the `interrupted`
  * event, the session marked "interrupted" with its turn counter reset; the agent waits for a message.
  */
 export function interruptWait(
@@ -247,7 +248,7 @@ export function parkedWait(
   );
 }
 
-/** A finished agent continues with this step (Flow 6); `stop` is set when the runtime had stopped it (Flow 7). */
+/** A finished agent continues with this step; `stop` is set when the runtime had stopped it. */
 export interface Continuation {
   readonly stop: { readonly withParent: boolean } | null;
 }

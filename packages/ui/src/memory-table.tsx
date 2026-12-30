@@ -36,10 +36,10 @@ export type MemoryTableProps = MemoryHistoryFunctions & {
 };
 
 /**
- * UXRD ME-01 / ME-02: memory records in the server's order (newest change first) as expandable rows; the text is
+ * memory records in the server's order (newest change first) as expandable rows; the text is
  * React text only. MH-01: a record the agent deleted stays, muted and marked "Deleted"; expanded it says so and
- * opens its history (MH-02). MH-04: "Delete" in the row menu confirms, then the re-read takes the row away and
- * `DataTable` moves focus to the next row's menu; a refusal stays under the row (MC-6). Logs carry ids only, never a
+ * opens its history. MH-04: "Delete" in the row menu confirms, then the re-read takes the row away and
+ * `DataTable` moves focus to the next row's menu; a refusal stays under the row. Logs carry ids only, never a
  * record's description or text.
  */
 export function MemoryTable({

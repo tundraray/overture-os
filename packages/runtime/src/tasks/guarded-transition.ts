@@ -36,11 +36,11 @@ export const isFinished = (status: string): boolean =>
   (FINISHED_STATUSES as readonly string[]).includes(status);
 
 /**
- * Transitions of the task state diagram (design-runtime.md, State Transitions and Invariants).
+ * Transitions of the task state diagram.
  * `queued → queued` and `waiting → waiting` are the interrupt of a task that is not running: the
  * status stays or changes its wait reason, and the attempt is fenced. `queued → waiting` outside an
  * interrupt and `waiting → completed` are a question task's: created waiting for its answer, and
- * completed by it (KD-3).
+ * completed by it.
  */
 const ALLOWED_TARGETS: Record<TaskStatus, readonly TaskStatus[]> = {
   queued: [queued, running, waiting, stopped],

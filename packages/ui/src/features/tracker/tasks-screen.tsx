@@ -38,7 +38,7 @@ import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
 import { TrackerLabelFilter } from './tracker-labels';
 import { TRACKER_STATUSES } from './tracker-status';
 
-/** TX-01: the view of «Задачи», the one choice that outlives a reload (KD-2). */
+/** the view of «Задачи», the one choice that outlives a reload. */
 const ViewSchema = z.enum(['list', 'board']);
 type View = z.infer<typeof ViewSchema>;
 
@@ -107,8 +107,8 @@ export function TasksScreen() {
 
 /**
  * The user's tasks as a list — the open ones by group or one status alone — or as a board of every status, with
- * a label and an order. The view is saved for the user; the other choices live while the page is open (UXRD
- * KD-3). Each one the view reads is a part of the read's key, so a change shows Loading (KD-1). Read on open, after
+ * a label and an order. The view is saved for the user; the other choices live while the page is open. Each one the
+ * view reads is a part of the read's key, so a change shows Loading. Read on open, after
  * a new task or a move and on any conversation's state, row or deletion: an agent's report changes a task through
  * its conversation. The groups and the columns keep the server's order.
  */
@@ -120,7 +120,7 @@ function TaskLists({ userId }: { userId: string }) {
   const [sort, setSort] = useState<TrackerTaskSort>('updated');
   const [label, setLabel] = useLabelFilter();
   const newTaskRef = useRef<HTMLInputElement>(null);
-  // The board has no status filter: it reads every status (DC-2, AC-08.5).
+  // The board has no status filter: it reads every status.
   const status =
     view === 'board' ? 'all' : filter === 'open' ? undefined : filter;
   const list = useResource(
@@ -132,7 +132,7 @@ function TaskLists({ userId }: { userId: string }) {
 
   useFocusPageTitle();
 
-  /** TX-03: the filter goes, and focus lands on "New task". */
+  /** the filter goes, and focus lands on "New task". */
   const clearLabel = (): void => {
     setLabel(null);
     newTaskRef.current?.focus();
@@ -208,12 +208,12 @@ function TaskLists({ userId }: { userId: string }) {
 }
 
 /**
- * Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior); from 768 px each
+ * Below 768 px the filter and the order share the line under the title (Responsive Behavior); from 768 px each
  * stands at its width and narrows, its value cut short, only when even a line of its own is too narrow for it.
  */
 const HEADER_SELECT = 'min-w-0 flex-1 md:flex-initial';
 
-/** TX-01, MC-1: "List · Board"; below 640 px the segments take the header's line of their own. */
+/** "List · Board"; below 640 px the segments take the header's line of their own. */
 function ViewSegments({
   value,
   onChange,
@@ -237,7 +237,7 @@ function ViewSegments({
   );
 }
 
-/** TX-02, MC-2: "Order" — recently changed, by due date, by priority. */
+/** "Order" — recently changed, by due date, by priority. */
 function SortSelect({
   value,
   onChange,

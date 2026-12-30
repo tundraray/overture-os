@@ -45,7 +45,7 @@ import { apiRequest, type Method, type Session } from './session';
 export type { Method } from './session';
 
 /**
- * Typed helpers over supertest for the chat API (design-chat.md, Contract Definitions): every request
+ * Typed helpers over supertest for the chat API (Contract Definitions): every request
  * carries the user's session cookie and the web's `Origin` (session.ts; the session check is real),
  * every success body is parsed with its `packages/contracts` schema (time fields are ISO strings), and an
  * unexpected status fails with the body.

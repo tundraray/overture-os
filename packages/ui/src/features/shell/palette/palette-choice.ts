@@ -42,7 +42,7 @@ type PaletteChoiceInput = {
   saveName: () => void;
 };
 
-/** What choosing a row of the palette does (HO-11): a command, a found conversation, a section or a step's name. */
+/** What choosing a row of the palette does: a command, a found conversation, a section or a step's name. */
 export function usePaletteChoice({
   itemId,
   title,

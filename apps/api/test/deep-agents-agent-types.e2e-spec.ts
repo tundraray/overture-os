@@ -1,27 +1,3 @@
-// deep-agents / agent-types - E2E journey (real AppModule + real Postgres + real SessionGuard, runtime workers ON, scripted model)
-// Design Doc: docs/features/deep-agents/design-agent-types.md, Flow 1, Flow 2, KD-3, KD-6, Test Strategy UC-4 and UC-6 (the chain only);
-//   docs/features/deep-agents/design-task-list.md, KD-4, KD-5, Test Strategy UC-4 (the main path of the session task list);
-//   docs/features/deep-agents/design-task.md, KD-8, Contract Definitions (the delegations of the route)
-// PRD: docs/features/deep-agents/prd.md FR-01, FR-03, FR-04, FR-05, FR-06, FR-27, FR-28 (AC-01.2, AC-03.1, AC-04.1, AC-05.2, AC-06.1, AC-27.1, AC-28.1, AC-28.3);
-//   FR-12, FR-14, FR-15 (AC-12.1, AC-15.1 - the data of the route); FR-23 (AC-23.2, AC-23.3 - the data of the delegations)
-// Test type: End-to-end (HTTP routes of the API; the browser is not in it). First run is the feature's full run.
-//
-// Harness: as the integration file next to it; the scripted model answers the chat root, the deep agent and the subagents, each script keyed by its first task (the
-// conversation's first message, the brief JSON, the subagent's assignment). Decisions go through the decision route of the conversation; the stream is not read, the
-// conversation view and `GET /api/agents/:agentId/tasks` are polled with `waitFor`. The conversation view with `focus` is the route that returns it in code,
-// `GET /api/threads/:threadId/history` (plan Snapshot, question 2).
-//
-// Budget: E2E 1 of 1-2 — the main path of the part named in the PRD.
-//
-// Not repeated here (proven at a lower level): the card refusals, the stale version and the administrator edit (INT-1, INT-2 next to this file); the task list surviving
-// a replayed step, a restart and compaction, and the block in every model call (UC-3 of packages/agents); the rules of the list (packages/agents/src/tools/task-list/task-list-rules.spec.ts); the end-of-turn
-// branch by session kind (turn-rules.spec.ts); the brief's own lifecycle (deep-agents-run.int INT-1); the research team's
-// run (agents deep-agents-run INT-2 A / INT-3 B); the schema rule of 11 subagents (unit, contracts) — step 1 only shows the record tool's arguments ARE that schema.
-//
-// acProof of this file: AC-06.1, AC-01.2, AC-28.1 (the `focus` half), AC-27.1 (wiring), AC-12.1 and AC-15.1 for the chat's list: E2E-1 steps 1-3; AC-03.1 (a record
-// made by the chat starts after a brief), AC-04.1 (read route), AC-05.2, AC-28.3 (the `started` focus), AC-12.1 for the deep agent's list, AC-23.2 and
-// AC-23.3 (data) for its delegations: E2E-1 steps 4-6
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -284,8 +260,6 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
         const { id: threadId } = await api.createThread();
         await api.send(threadId, ASK);
 
-        // 1. (AC-27.1 wiring) eleven subagents: `invalid_arguments` naming `subagents` and the limit 10, no card, no record
-        // 2. (AC-06.1) the right one: one waiting `library.record` request with the whole definition; the library has no such record
         const waiting = await waitFor(
           () => api.history(threadId),
           (view) => pendingCardOf(view) !== undefined,
@@ -314,7 +288,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
         expect(
           (await listLibrary(harness.app, user)).map((record) => record.name),
         ).not.toContain(name);
-        // (AC-12.1, AC-15.1) the route of the conversation's root gives the chat's own tasks, the started one with its `progressLabel`
+        // the route of the conversation's root gives the chat's own tasks, the started one with its `progressLabel`
         const chatTasks = await expectBody(
           api.raw('get', `/agents/${waiting.chat.rootAgentId}/tasks`),
           200,
@@ -349,7 +323,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           },
         ]);
 
-        // 3. (AC-01.2, AC-28.1) approved: the record is in the library with the card's id, and in focus as `created`
+        // 3. approved: the record is in the library with the card's id, and in focus as `created`
         const approvedAt = new Date().toISOString();
         expect(
           await api.decide(pending.decision.decisionId, { approve: true }),
@@ -376,7 +350,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
         });
         expect((created.focus?.at ?? '') >= approvedAt).toBe(true);
 
-        // 4. (AC-03.1) the brief waits and no deep agent exists; confirmed, exactly one deep agent of the record's version with the brief as its first task
+        // 4. the brief waits and no deep agent exists; confirmed, exactly one deep agent of the record's version with the brief as its first task
         await api.send(threadId, RUN_REQUEST);
         const briefWaiting = await waitFor(
           () => api.history(threadId),
@@ -417,8 +391,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           briefTask(QUESTION),
         );
 
-        // 5. (AC-04.1, AC-12.1, AC-28.3, AC-23.3) the deep agent's tasks and its delegation while "gather" works, the focus `started`, 404 to another user
-        //   (AC-23.2); then both tasks and both delegations completed, "gather" with its answer
+        // 5. the deep agent's tasks and its delegation while "gather" works, the focus `started`, 404 to another user; then both tasks and both delegations completed, "gather" with its answer
         const tasksOf = () =>
           expectBody(
             api.raw('get', `/agents/${deepAgent.agentId}/tasks`),
@@ -486,7 +459,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           { subagent: ANSWER, item: ANSWER_TASK, answer: ANSWER_REPORT },
         ]);
 
-        // 6. (AC-05.2) the conversation's answer is the final subagent's report, literally, and the deep agent finished
+        // 6. the conversation's answer is the final subagent's report, literally, and the deep agent finished
         const answered = await waitFor(
           () => api.history(threadId),
           (view) =>

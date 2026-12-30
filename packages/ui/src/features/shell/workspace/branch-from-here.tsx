@@ -35,7 +35,7 @@ const BranchFromHere: FC<{ seq: number | null }> = ({ seq }) => {
   );
 };
 
-/** On an answer without tool calls, the boundary a fork takes after an answer (improvements KD-3). */
+/** On an answer without tool calls, the boundary a fork takes after an answer. */
 export const BranchFromAnswerButton: FC = () => (
   <BranchFromHere seq={useAuiState(toolFreeSeqOf)} />
 );

@@ -46,8 +46,9 @@ export function FeedProvider({
 }
 
 /**
- * A feed's own assistant-ui runtime inside the shell's (a conversation beside, a sub-agent's chat). It takes no scope of the runtime around it, so it takes the shell's config itself: without it a tool call
- * with its own view would be the general call row there (feed-widgets KD-1).
+ * A feed's own assistant-ui runtime inside the shell's (a conversation beside, a sub-agent's chat). It takes no scope
+ * of the runtime around it, so it takes the shell's config itself: without it a tool call
+ * with its own view would be the general call row there.
  */
 export function FeedRuntimeProvider({
   runtime,
@@ -123,7 +124,7 @@ export function useFeedStoreSelector<T>(
 const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set(['run']);
 
 /**
- * Opening a tab of `kind` from the feed (feed-widgets KD-6, FW-08, FW-09) in the panel of the conversation on screen;
+ * Opening a tab of `kind` from the feed in the panel of the conversation on screen;
  * only a conversation and a new chat have the panel. Null — the feed has nowhere to open it, or `kind` is
  * null: the caller has no tab.
  */

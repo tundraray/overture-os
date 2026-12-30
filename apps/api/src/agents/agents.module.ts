@@ -24,7 +24,7 @@ import { McpAdminService } from './mcp-admin.service';
 import { McpConnectionsController } from './mcp-connections.controller';
 import { ModelProvidersAdminService } from './model-providers-admin.service';
 
-/** The variables of Runtime settings (design-agents.md) that `parseAgentsConfig` checks. */
+/** The variables of Runtime settings that `parseAgentsConfig` checks. */
 const AGENTS_VARIABLES = [
   'AGENT_MAX_DEPTH',
   'MCP_CALL_TIMEOUT_MS',
@@ -39,7 +39,7 @@ const AGENTS_VARIABLES = [
 
 /**
  * Reads the agents settings through `read` (the application's environment) and parses them with
- * `parseAgentsConfig` (ADR-0004: only `apps/api` reads the environment). An invalid value throws naming
+ * `parseAgentsConfig` (only `apps/api` reads the environment). An invalid value throws naming
  * the variable, which stops the start. The assistant's default names come from the server's texts.
  */
 function readAgentsSettings(
@@ -54,7 +54,7 @@ function readAgentsSettings(
 }
 
 /**
- * The agents package in `apps/api` (design-agents.md C2 `api`, design-chat.md):
+ * The agents package in `apps/api`:
  * the package's module with the settings read from the environment and the ports of
  * `AgentsPortsModule`, over the services of `RuntimeModule` and the pool of `DbModule`. It logs through a
  * logger of its own.
@@ -64,7 +64,7 @@ const agentsPackage = AgentsPackageModule.forRootAsync({
   inject: [ConfigService],
   useFactory: (config: ConfigService) =>
     readAgentsSettings((name) => config.get<string>(name)),
-  // Provider keys reach the mask through the process's secret memory, not a list (KD-7).
+  // Provider keys reach the mask through the process's secret memory, not a list.
   logger: () => createAppLogger(process.env),
 });
 

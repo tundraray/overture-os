@@ -12,7 +12,7 @@ import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
 
 /**
- * The test run in the feed (compact-card.md, «Проверка, обучение»; CT-06, MC-14): the trainer's work on the agent from
+ * The test run in the feed (compact-card.md, «Проверка, обучение»): the trainer's work on the agent from
  * the view's `training.run` — the chat's that started the run, or its trainer's page. While it runs the line names the
  * step; then it gives the last judged round of the card. «Открыть» opens the conversation's one tab «Test».
  */

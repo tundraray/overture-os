@@ -1,17 +1,3 @@
-// schedules-search-memory / conversation-search - web integration: opening a match in the feed
-// Design Doc: docs/features/schedules-search-memory/design-conversation-search.md, Test Strategy UC-3 (open a match).
-// Generated: 2026-11-25 | Budget: 1 of the part's 4 integration skeletons (the API ones are in apps/api/test/conversation-search.int.e2e-spec.ts)
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom, real assistant-ui runtime over the feed store)
-//
-// Harness (like shell.open-thread.int.test.tsx): `renderWithRuntime` from '@/test/render-with-runtime', MSW server from '@/test/msw-server',
-//   fixtures from '@/test/fixtures' (`conversationView`, `agentPageView`, `historyEntry`). The search store is real and is given the target
-//   (conversation or agent, `seq` or `callId`) the way the list of matches does it: the test types in the field and opens a match; the page
-//   address is the conversation's `threadPath`; a sub-agent's match also opens the agent's tab in the panel. jsdom has no layout: the scroll call (a `scrollIntoView` spy, as for the queue
-//   tray) is the observable.
-// Mock boundary: network (MSW) + next/navigation only; Thread, feed store, search store, tool-call block are real.
-//
-// Not repeated here: the match list and field (UC-4), the route (API UC-1).
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -77,7 +63,7 @@ const AGENT_CALL = { callId: 'c-agent', tool: START_AGENT_TOOL, server: null };
 
 /**
  * The conversation over two windows of history: seq 2 calls a tool, drawn as its own call row; seq 6 starts a
- * sub-agent and is drawn as an item of its subagent block, not as a call block (chat-aui-model KD-3).
+ * sub-agent and is drawn as an item of its subagent block, not as a call block.
  */
 const FIRST_PAGE = [
   historyEntry({
@@ -153,22 +139,30 @@ const MATCHES: ConversationMatch[] = [
 const markedElements = (): Element[] =>
   Array.from(document.querySelectorAll('[data-search-target]'));
 
-describe('Thread: the target of an opened match (UC-3)', () => {
-  // AC-13.1: "Given a match in a month-old message, when the user opens it, then the conversation is open and the found message
+describe('Thread: the target of an opened match', () => {
+  // "Given a match in a month-old message, when the user opens it, then the conversation is open and the found message
   //   is on screen."
-  // AC-13.2: "Given a match in a subagent's conversation, when the user opens it, then that conversation is open with the subagent's
+  // "Given a match in a subagent's conversation, when the user opens it, then that conversation is open with the
+  // subagent's
   //   chat in a tab of the panel."
-  // DC-4: the target is not drawn in the feed (a call the feed shows as a card) -> the conversation opens as usual, without a mark.
-  // Behavior: a target in the store + a long history that the feed loads to the end -> Thread finds the element by its data attribute
-  //   (message `seq`; tool-call block by `callId`) -> scrolls it to the upper third, marks it and focuses it; the call block is expanded.
-  //   Rows: an old message in a long conversation, then another one in the same feed; a tool result in the sub-agent's chat, opened as a tab beside the conversation; a target that has
-  //   no element (card) -> no mark, no scroll, no error; an earlier answer of a turn -> its commentary under the turn's call row.
-  // Catches: the result's target being the message instead of the call block (collapsed block, nothing marked); the mark staying on a
-  //   previous match or the feed throwing when the target element does not exist; a commentary target not found by its own `seq`.
+  // the target is not drawn in the feed (a call the feed shows as a card) -> the conversation opens as usual, without a
+  // mark.
+  // Behavior: a target in the store + a long history that the feed loads to the end -> Thread finds the element by its
+  // data attribute
+  //   (message `seq`; tool-call block by `callId`) -> scrolls it to the upper third, marks it and focuses it; the call
+  //   block is expanded.
+  //   Rows: an old message in a long conversation, then another one in the same feed; a tool result in the sub-agent's
+  //   chat, opened as a tab beside the conversation; a target that has
+  //   no element (card) -> no mark, no scroll, no error; an earlier answer of a turn -> its commentary under the turn's
+  //   call row.
+  // Catches: the result's target being the message instead of the call block (collapsed block, nothing marked); the
+  // mark staying on a
+  //   previous match or the feed throwing when the target element does not exist; a commentary target not found by its
+  //   own `seq`.
   // @category: core-functionality
   // @dependency: Thread, tool-fallback block, search store, FeedStore, MSW
   // @complexity: high
-  it('UC-3: an old message is scrolled to, marked and focused; a tool result expands and marks its call block; a card target opens the feed unmarked', async () => {
+  it('an old message is scrolled to, marked and focused; a tool result expands and marks its call block; a card target opens the feed unmarked', async () => {
     // Arrange: the conversation's history comes in two pages; the agent's history holds the sub-agent's call and its result.
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),

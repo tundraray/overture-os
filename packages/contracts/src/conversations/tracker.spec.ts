@@ -9,9 +9,6 @@ import {
   type TaskDone,
 } from './tracker';
 
-// AC-02.2, DC-3 (tracker-extras): case and edge spaces never make a second label, the first occurrence keeps its
-// place, and the count limit is taken after duplicates are dropped. A control character, which would fake a line in
-// the task's text, is refused.
 describe('the labels of a task are normalized and limited', () => {
   const distinct = (count: number) =>
     Array.from({ length: count }, (_, index) => `label${index}`);
@@ -36,7 +33,7 @@ describe('the labels of a task are normalized and limited', () => {
   });
 });
 
-// tracker-chat KD-4: the web reads the task's card from the first line of a manage_task result; a title with a colon
+// the web reads the task's card from the first line of a manage_task result; a title with a colon
 // keeps it, and a result that names no task stays the call's row.
 describe('the first line of a manage_task result names its task', () => {
   const id = '0b6d1f2e-5c3a-4e8b-9f10-2a3b4c5d6e7f';
@@ -57,7 +54,7 @@ describe('the first line of a manage_task result names its task', () => {
   });
 });
 
-// design-extras KD-5: the web's task card reads what the tool did from the second line the tool wrote. Catches the
+// the web's task card reads what the tool did from the second line the tool wrote. Catches the
 // writer and the reader drifting apart, an agent name with a quote or a dot cut short, and a plain comment read as
 // forwarded.
 describe('the second line of a manage_task result reads back as written', () => {

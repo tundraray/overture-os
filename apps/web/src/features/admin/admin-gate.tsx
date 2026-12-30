@@ -18,9 +18,9 @@ import { AdminScreen } from './admin-screen';
 type AdminGateProps = { route: Extract<ShellRoute, { kind: 'admin' }> };
 
 /**
- * The only place the web decides whether to show the panel (design-admin.md, State Transitions). A section
+ * The only place the web decides whether to show the panel. A section
  * screen, and so every `/api/admin/…` request, mounts only for an administrator (Invariant 1); until the right
- * is known the main area holds the table's Loading state named after the section (AD-01).
+ * is known the main area holds the table's Loading state named after the section.
  */
 export function AdminGate({ route }: AdminGateProps) {
   const right = useAdminRight();
@@ -28,7 +28,7 @@ export function AdminGate({ route }: AdminGateProps) {
   const titles = useAdminTitles();
   // An administrator's screen titles the tab itself (`PageHeader`); until the right is known the tab
   // names the panel only, so a refused user never sees a section's title.
-  // UXRD MC-19: the tab title of AD-02 names neither a section of the panel nor a record.
+  // the tab title of AD-02 names neither a section of the panel nor a record.
   useDocumentTitle(
     right === 'denied'
       ? pageTitle(t('title'))

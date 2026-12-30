@@ -1,14 +1,3 @@
-// attention-push / notification centre Integration Test - Design Doc: docs/features/attention-push/design-notification-centre.md (KD-4, KD-5,
-//   DC-5, DC-6); UXRD AP-08 .. AP-11.
-// Test Type: Integration (Vitest + RTL + MSW, jsdom, the real shell over its services)
-//
-// Harness: renderWithRuntime from '@/test/render-with-runtime', MSW from '@/test/msw-server'.
-// Mock boundary: the network (MSW), the live event source and next/navigation. Real: the notification centre store, the rail's bell,
-//   the centre's screen.
-// jsdom applies no CSS: both bells (the rail's and the header's below 768 px) are in the tree, so the test finds them all.
-// Proven elsewhere and not repeated here: the server's grouping, order, counts and isolation (API e2e of the conversation list);
-//   the route of `/notifications` (`shell-route.test.ts`).
-
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -55,10 +44,7 @@ function centrePage(
 }
 
 describe('attention-push / notification centre - the bell, the groups and «Mark all as read»', () => {
-  // AC-10.1, AC-10.2, AC-12.1, AC-12.2, DC-5, DC-6 (KD-4: one read feeds the bell and the screen). Catches: the bell's number not the sum
-  //   of the centre's counts, a row under the wrong group or the groups out of order, «Mark all as read» not sending `PUT /api/threads/seen`,
-  //   or the bell and the screen not re-read after it (a stale number and stale groups).
-  it('UC-1: the bell sums the counts, the screen groups the rows; «Mark all as read» marks them and re-reads both', async () => {
+  it('the bell sums the counts, the screen groups the rows; «Mark all as read» marks them and re-reads both', async () => {
     let marked = false;
     const marks: string[] = [];
     server.use(

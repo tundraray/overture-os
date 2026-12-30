@@ -32,9 +32,9 @@ export type McpSignIn =
       cancel: () => void;
     };
 /**
- * CC-01 (personal-token KD-3, KD-4): the card of an `agents.connect` decision in the waiting stack. A personal-token
+ * the card of an `agents.connect` decision in the waiting stack. A personal-token
  * server takes the token in the card's field: it lives only in the field's state and leaves it the moment «Connect» is
- * pressed, whatever the outcome (KD-14), and goes only in the decision's body. A personal-OAuth server signs in in
+ * pressed, whatever the outcome, and goes only in the decision's body. A personal-OAuth server signs in in
  * the same tab and comes back here. «Not now» declines. The card leaves the stack once the server is connected
  * by any way — the server closes the decision.
  */

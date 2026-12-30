@@ -20,7 +20,7 @@ import type { TrainingRow } from '@overture-os/db';
 
 /**
  * The test run's rules its view and its summary share (create-and-test
- * design-trainer-dialog.md, KD-1, KD-9): pure functions over the row, the pool and the
+ * pure functions over the row, the pool and the
  * trainer's history.
  */
 
@@ -60,7 +60,7 @@ export function successfulCalls<E extends TrainerEntry>(
   });
 }
 
-/** The phase of a test run (KD-1) from its row, its trainer's status, its pool and the number of versions it proposed. */
+/** The phase of a test run from its row, its trainer's status, its pool and the number of versions it proposed. */
 export function runPhase(run: {
   readonly row: TrainingRow;
   readonly status: TaskStatus;
@@ -82,7 +82,7 @@ export function runPhase(run: {
   });
 }
 
-/** Round `round` was asked for by the user: the pool holds the task it adds (KD-7, plan Notes 3.7). */
+/** Round `round` was asked for by the user: the pool holds the task it adds (plan Notes 3.7). */
 export function requestedRound(
   pool: readonly PoolTask[],
   round: number,

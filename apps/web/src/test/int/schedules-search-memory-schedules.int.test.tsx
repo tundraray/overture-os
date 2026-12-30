@@ -1,14 +1,3 @@
-// schedules-search-memory / schedules - web integration (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/schedules-search-memory/design-schedules.md, the pages section: the open schedule page re-reads after its term.
-//
-// Harness (src/test/, as self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation;
-//   MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`
-//   (`ScheduleView`). Page TZ = 'Europe/Berlin' (vitest.config.ts).
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The page and `schedulesApi` are real.
-//
-// Server-side proofs are not repeated here: schedule rules, rights and runs are apps/api schedules-search-memory-schedules (UC-1 .. UC-6).
-// The schedule page is tested only for its re-read after the term, with no live event to prompt it.
-
 import { cleanup, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';

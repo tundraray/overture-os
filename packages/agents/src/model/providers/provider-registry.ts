@@ -64,7 +64,7 @@ export type RegistryModelsLoad =
   | { readonly result: 'works'; readonly models: ProviderModelView[] }
   | CheckRefusal;
 
-/** What one request to the provider needs, read from its row on every call (KD-1). */
+/** What one request to the provider needs, read from its row on every call. */
 export interface ProviderConnection {
   readonly name: string;
   readonly kind: ModelProviderKind;
@@ -74,7 +74,7 @@ export interface ProviderConnection {
   readonly enabled: boolean;
 }
 
-/** The connection of a ready provider, else why it refuses a call (KD-2). */
+/** The connection of a ready provider, else why it refuses a call. */
 export type ReadyConnection =
   | { readonly kind: 'ready'; readonly connection: ProviderConnection }
   | { readonly kind: 'refused'; readonly reason: ProviderRefusalReason };
@@ -113,7 +113,7 @@ function connectionOf(row: ModelProviderRow): ProviderConnection {
   };
 }
 
-/** The provider for the admin: whether a key is set and its last four characters, never its value (DC-2). */
+/** The provider for the admin: whether a key is set and its last four characters, never its value. */
 function viewOf(row: ModelProviderRow): ProviderRegistryView {
   const connection = connectionOf(row);
   return {
@@ -143,9 +143,9 @@ function auditStateOf(
 }
 
 /**
- * The model provider registry for the controllers of `apps/api` and the package's own calls (ADR-0019,
- * design-core.md, Contract). The key is write-only: no result carries its value, and a
- * key read or accepted goes to the secret memory before any log (KD-7). The registry writes no audit.
+ * The model provider registry for the controllers of `apps/api` and the package's own calls. The key is write-only:
+ * no result carries its value, and a
+ * key read or accepted goes to the secret memory before any log. The registry writes no audit.
  */
 
 @Injectable()
@@ -268,7 +268,7 @@ export class AgentsProviders {
     return readyConnectionOf(row === undefined ? null : connectionOf(row));
   }
 
-  /** One request with the stored address and key; no ledger row, no audit (FR-15). */
+  /** One request with the stored address and key; no ledger row, no audit. */
   async check(name: string): Promise<ModelProviderCheck> {
     const startedAt = Date.now();
     const check = await checkProvider(connectionOf(await this.rowOf(name)));
@@ -284,7 +284,7 @@ export class AgentsProviders {
 
   /**
    * The provider's model list with the stored address and key, all pages under the check's one timeout; nothing
-   * is stored (model-catalogue KD-2, AC-01.6). One log record: provider, result, number of models, duration.
+   * is stored. One log record: provider, result, number of models, duration.
    */
   async loadModels(name: string): Promise<RegistryModelsLoad> {
     const startedAt = Date.now();
@@ -306,7 +306,7 @@ export class AgentsProviders {
   }
 }
 
-/** No answer within this time is «the address is unreachable» (DC-12). */
+/** No answer within this time is «the address is unreachable». */
 const CHECK_TIMEOUT_MS = 10_000;
 
 const UNAUTHORIZED = 401;
@@ -346,7 +346,7 @@ function unreachableOf(error: unknown): CheckRefusal {
 }
 
 /**
- * Checks the connection with one request of its kind on the stored address and key (FR-15, AC-15.1): 2xx is
+ * Checks the connection with one request of its kind on the stored address and key: 2xx is
  * `works`, 401 and 403 `key_rejected`; any other status, a network error or no answer in 10 seconds is
  * `unreachable`. It writes neither a ledger row nor an audit entry, and logs nothing — the request headers
  * carry the key; the caller logs the result.
@@ -378,8 +378,8 @@ function parsedJson(text: string): unknown {
 }
 
 /**
- * Loads the provider's model list (model-catalogue KD-2, Flow 1): the check's request with the page parameters of
- * the kind, page after page while the provider gives a cursor, all under one timeout of the check (NFR-02). A
+ * Loads the provider's model list: the check's request with the page parameters of
+ * the kind, page after page while the provider gives a cursor, all under one timeout of the check. A
  * refusal, a network error and the timeout are laid out as by `checkProvider`; a 2xx body that is not a model list
  * of the kind is `unreachable`. Newest first when the provider dates its models. It logs nothing: the requests
  * carry the key.
@@ -419,7 +419,7 @@ export async function loadProviderModels(
   return { result: 'works', models: newestFirst(listed) };
 }
 
-/** An expected refusal of a registry operation (design-core.md, Error handling); the admin service maps `code` to its status. */
+/** An expected refusal of a registry operation (Error handling); the admin service maps `code` to its status. */
 export class ModelProviderError extends Error {
   override readonly name = 'ModelProviderError';
 

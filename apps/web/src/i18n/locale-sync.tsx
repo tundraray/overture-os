@@ -10,9 +10,9 @@ import type { CurrentUserStore } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 
 /**
- * DC-3: the page was drawn from a stale `aos_locale` (the choice changed on another device). `GET
+ * the page was drawn from a stale `aos_locale` (the choice changed on another device). `GET
  * /api/auth/me` has already set the fresh cookie, so once the user is read and the choice differs from
- * the page language, the server tree is redrawn — once per shell mount (KD-3). Only that first read
+ * the page language, the server tree is redrawn — once per shell mount. Only that first read
  * decides: a later change of the store is the language section's own save, which refreshes by itself.
  */
 export function LocaleSync({ currentUser }: { currentUser: CurrentUserStore }) {

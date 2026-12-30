@@ -15,9 +15,6 @@ import {
   type CallRuling,
 } from './call-rule';
 
-// chat-scheduling design-server.md KD-3, «How the call rule works» (FR-03). Catches: a `read` run that sends a
-// changing call; a `full` run that sends a card that is not a changing kind; a brief refused in a run; a
-// conversation's grant matched by its server alone or lost in an ordinary turn.
 const SCHEDULE = 'schedule-1';
 const CREATE_ISSUE = { server: 'tracker', tool: 'create_issue' };
 const DELETE_ISSUE = { server: 'tracker', tool: 'delete_issue' };
@@ -125,7 +122,7 @@ describe('the call rule of a call that needs a card', () => {
       }),
       unattended,
     ],
-    // personal-token KD-3: nobody connects a server in a schedule's run, at any level.
+    // nobody connects a server in a schedule's run, at any level.
     ...(['read', 'full'] as const).map(
       (scheduleAccess): [string, CallRuleFacts, CallRuling] => [
         `a ${scheduleAccess} schedule's run refuses a connection card`,

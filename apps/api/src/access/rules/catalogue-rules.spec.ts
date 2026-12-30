@@ -41,7 +41,6 @@ const EMBEDDING: CatalogModel = {
 
 type Row = { name: string; decide: () => unknown; expected: unknown };
 
-// design-core.md and PUT /api/admin/model-defaults: AC-05.1, AC-05.2, AC-05.3, AC-06.2.
 describe('the catalogue takes a model only on a known provider of a fitting kind, and a default only of its purpose', () => {
   it.each<Row>([
     {
@@ -143,8 +142,6 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
   });
 });
 
-// model-catalogue KD-1, C3 «добавление», AC-03.1, AC-03.4, AC-04.6, AC-05.2: a new model takes the defaults, levels are
-// kept ascending, and an update erases a nullable field only on `null`.
 describe('a new model takes the catalogue defaults, and an update sets, erases or keeps the new fields', () => {
   const CHAT_BODY = {
     id: CHAT.id,

@@ -112,7 +112,7 @@ export type ValueRowsProps = {
   /** Whether the rows carry the "Show as JSON" disclosure: the arguments do, a result does not. */
   disclosure: boolean;
   density: Density;
-  /** A code run's script: the last row, behind "Show script" (code-execution UXRD, KD-1, KD-2). */
+  /** A code run's script: the last row, behind "Show script". */
   script?: { label: string; text: string };
 };
 

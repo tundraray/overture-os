@@ -31,10 +31,6 @@ import { startTools, toolsToLoad } from './rules/request-tools';
 import { catalogueSections } from './step/catalogue-sections';
 import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 
-// design-runtime.md KD-6, Invariant 4, UC-E6, AC-18.4 (rule): the root's tools — the runtime tool
-// `start_deep_agent` and a tool `apps/api` registers — go to a session without a parent only; a child agent, a subagent and a deep agent get
-// none of them. deep-agents design-task-list.md KD-2: every kind has the four task tools. tool-declaration.md: at the depth limit
-// an agent gets no start tool. The turn's tools are the three groups in order: runtime, own, external.
 const OWNER = 'user-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
@@ -233,7 +229,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
 
 describe('the root alone gets the root tools; every kind has the task tools and, with no plugin on, load_tools', () => {
   it.each<[string, AgentOf, RunStart, readonly string[]]>([
-    // document-coediting KD-6: the chat gets the subagent's notepad, without the past documents.
+    // the chat gets the subagent's notepad, without the past documents.
     [
       "a conversation's root",
       CHAT,
@@ -257,7 +253,7 @@ describe('the root alone gets the root tools; every kind has the task tools and,
         'load_tools',
       ],
     ],
-    // tracker-chat design-core.md KD-1: a tracker task's conversation reports with tracker_report and manages no task.
+    // a tracker task's conversation reports with tracker_report and manages no task.
     [
       "a tracker task's conversation",
       TASK_CHAT,
@@ -307,7 +303,7 @@ describe('the root alone gets the root tools; every kind has the task tools and,
         'load_tools',
       ],
     ],
-    // design-notepad.md KD-3: a subagent writes in its deep agent's notepad, without the past documents.
+    // a subagent writes in its deep agent's notepad, without the past documents.
     [
       'a subagent',
       AGENT,
@@ -324,7 +320,7 @@ describe('the root alone gets the root tools; every kind has the task tools and,
         'load_tools',
       ],
     ],
-    // deep-agents/design-task.md KD-6: a deep agent gives work only through task.
+    // a deep agent gives work only through task.
     [
       'a deep agent',
       DEEP,
@@ -360,7 +356,7 @@ function registryOfStubs() {
   return registry;
 }
 
-// deep-agents/design-task.md AC-24.1, DC-6 — data of the version: the list fields exist only with the list form on.
+// data of the version: the list fields exist only with the list form on.
 describe("a deep agent's task follows its version", () => {
   async function taskOf(content: Partial<DeepAgentContent>) {
     const run = deepRun({ ...DEEP_CONTENT, ...content });

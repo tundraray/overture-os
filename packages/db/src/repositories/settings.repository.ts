@@ -35,7 +35,7 @@ const rowColumns = {
 };
 
 /**
- * Drizzle queries of `settings` (data-model design-schema.md KD-3). The migration creates the row of every key,
+ * Drizzle queries of `settings`. The migration creates the row of every key,
  * so a missing row is a fault.
  */
 export class SettingsRepository {
@@ -52,7 +52,7 @@ export class SettingsRepository {
 
   /**
    * Writes the key's row without changing it and returns it fresh: the first write of a claim, so claims of one
-   * key go one after the other (the nightly review's claim of `nightly_review_state`, daily-learning KD-1).
+   * key go one after the other (the nightly review's claim of `nightly_review_state`).
    */
   async hold(key: SettingsKey): Promise<SettingsRow> {
     const [row] = await this.db.client

@@ -64,12 +64,13 @@ import { runTrainerStep, trainingClosedPatch } from './trainer-step';
 import { TrainerTools } from './trainer-tool-set';
 
 /**
- * The trainer, the `trainer` task type: the root of a training, or the chat's sub-agent in a test run (self-learning
- * design-training.md, KD-1). It is not a chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
+ * The trainer, the `trainer` task type: the root of a training, or the chat's sub-agent in a test run. It is not a
+ * chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
  * start wrote into its task list: it cannot add tasks, and the list rule keeps the pool's set and order and
  * leaves the code tasks to code. While a round's code part runs its steps are code (`trainer-step.ts`,
- * `trainingMove` in `round-move.ts`); a message of the user hands the turn back to its model, which answers or starts a new round
- * with `retrain`. With `testRun` in its task input it runs a test run instead (design-test-run.md, KD-1): its
+ * `trainingMove` in `round-move.ts`); a message of the user hands the turn back to its model, which answers or starts
+ * a new round
+ * with `retrain`. With `testRun` in its task input it runs a test run instead: its
  * own tools and pool, and the hand-over between the model and code of `test-run-step.ts`; it
  * talks with the user only through its cards — `ask_user`, `offer_agent`, `propose_plan` — and nothing below it asks
  * him anything.
@@ -168,7 +169,7 @@ export class Trainer extends BaseAgent {
     return false;
   }
 
-  /** Its model adds no task to the pool (design-task-list.md «Список тренера»), so it is not offered `task_create`. */
+  /** Its model adds no task to the pool, so it is not offered `task_create`. */
   protected override get taskListTools(): readonly string[] {
     return TASK_LIST_TOOLS.filter((tool) => tool !== TASK_CREATE_TOOL);
   }
@@ -189,7 +190,7 @@ export class Trainer extends BaseAgent {
   }
 
   /**
-   * A test run's hand-over is `testRunMove`; a training's is `trainingMove` (design-training.md, KD-2) over the facts
+   * A test run's hand-over is `testRunMove`; a training's is `trainingMove` over the facts
    * of its latest round, read here: the model's step, or the round's code step (`runTrainerStep`). The model's step
    * that delivers a message of the user into a round stopped, capped or failed before its end also ends the round
    * `stopped` in its commit (`stopRound`). A model's step with nothing to answer does not call the model
@@ -408,7 +409,7 @@ export class Trainer extends BaseAgent {
     return row.capUsd - spend.spentUsd <= spend.baseReplaysUsd;
   }
 
-  /** A user's message to a training starts a new turn, as a chat's does (trainer-continue KD-5). */
+  /** A user's message to a training starts a new turn, as a chat's does. */
   override turnsAfterDelivery(
     turns: number,
     messages: readonly StepMessage[],
@@ -417,7 +418,7 @@ export class Trainer extends BaseAgent {
   }
 
   /**
-   * Its own rule (design-task-list.md «Список тренера»): the model's tasks of the pool still open keep its turn open
+   * Its own rule: the model's tasks of the pool still open keep its turn open
    * with a notice naming them; the code tasks are not its to close. In a test run without an agent yet there is no
    * such work: an answer without calls ends the run.
    */

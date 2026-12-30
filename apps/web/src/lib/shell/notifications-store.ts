@@ -79,7 +79,7 @@ function readOfferDismissed(): boolean {
 
 /**
  * Browser permission, the offer and the device's connection to push, read by the offer, the "Notifications" section
- * and a conversation's submenu (live-feed design-web.md, KD-5, KD-6; attention-push design-web.md, KD-2). The
+ * and a conversation's submenu. The
  * permission is read at creation, after the browser's answer and on `refresh`.
  */
 export function createNotificationsStore({

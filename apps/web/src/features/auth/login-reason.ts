@@ -51,7 +51,7 @@ const QUERY_REASON_VIEW = {
 
 export type LoginReason = keyof typeof QUERY_REASON_VIEW;
 
-/** The only way the /login address is built (design-identity.md, Contract Definitions). */
+/** The only way the /login address is built (Contract Definitions). */
 export function loginPath({
   reason,
   next,

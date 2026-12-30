@@ -47,7 +47,7 @@ export type QueueTrayProps = {
 };
 
 /**
- * The queue tray above the composer (message-queue.md, UXRD CV-04, MC-21): what was accepted and the
+ * The queue tray above the composer (message-queue.md, UXRD CV-04): what was accepted and the
  * agent or the chat has not received yet. An empty tray renders nothing and takes no space.
  */
 export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {

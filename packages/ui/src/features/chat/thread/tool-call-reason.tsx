@@ -86,7 +86,7 @@ export function LibraryRefusalLine({
 }
 
 /**
- * MC-23: a record tool's block names its record — "Read “{name}”", "Create “{name}”" — by the name the feed
+ * a record tool's block names its record — "Read “{name}”", "Create “{name}”" — by the name the feed
  * knows, else by the live library list; a record known by neither reads by the catalogue's title.
  */
 export function useRecordToolTitle(
@@ -107,8 +107,9 @@ export function useRecordToolTitle(
 }
 
 /**
- * tool-call.md, «Запись библиотеки»: a record an approved card created or changed — "Use in chat" puts it as a chip into
- * this conversation's field when the chat can start it, "Open" goes to its page (feed-widgets KD-5, AC-05.4).
+ * tool-call.md, «Запись библиотеки»: a record an approved card created or changed — "Use in chat" puts it as a chip
+ * into
+ * this conversation's field when the chat can start it, "Open" goes to its page.
  */
 export function SavedRecordActions({ record }: { record: ChipRecord }) {
   const tLibrary = useTranslations('library');

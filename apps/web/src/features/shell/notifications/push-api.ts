@@ -31,6 +31,6 @@ async function sendTest(endpoint: string): Promise<PushOutcome> {
   return outcome;
 }
 
-/** The device's push routes (attention-push design-server.md, Contract Definitions). */
+/** The device's push routes (Contract Definitions). */
 export const pushApi = { key, saveSubscription, sendTest };
 export type PushApi = typeof pushApi;

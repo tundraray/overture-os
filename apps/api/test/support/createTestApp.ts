@@ -64,7 +64,7 @@ export interface TestAppOptions {
   captureLog?: boolean;
   /** Replaces the runtime's `CLOCK`, so the schedules' terms come when a test says (schedules Test Strategy). */
   clock?: Clock;
-  /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process (attention-push KD-7). */
+  /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process. */
   pushSender?: PushSender;
 }
 

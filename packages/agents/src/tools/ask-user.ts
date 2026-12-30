@@ -23,11 +23,11 @@ const DESCRIPTION = [
   'The call returns the answers. A step or field the user did not answer, or a run where nobody can answer, means you act on your best judgment.',
 ].join('\n');
 
-/** What the model reads when the call ran without anyone to answer (agent-guidance KD-2, AC-02.1, AC-02.2). */
+/** What the model reads when the call ran without anyone to answer. */
 const NOBODY_TEXT =
   'Nobody can answer questions in this run. Act on your best judgment and list the assumptions you made in your answer.';
 
-/** Added when at least one step or field stayed without an answer (AC-01.3). */
+/** Added when at least one step or field stayed without an answer. */
 const UNANSWERED_RULE =
   'For each question or field without an answer, act on your best judgment and name your assumptions in your answer.';
 
@@ -47,7 +47,7 @@ function choiceText(
   return parts.length === 0 ? null : parts.join('; ');
 }
 
-/** A field's answer as text (AC-01.3): `42 kg`, `2026-12-15`, `yes`; `null` — none. */
+/** A field's answer as text: `42 kg`, `2026-12-15`, `yes`; `null` — none. */
 function fieldText(
   field: FormField,
   value: FormValue | undefined,
@@ -63,7 +63,7 @@ function fieldText(
 }
 
 /**
- * The result of an answered or skipped card (Flow 1): each step in order — a choice step's question with its
+ * The result of an answered or skipped card: each step in order — a choice step's question with its
  * answer, a fields step's title with each field and its value — «no answer» for the empty ones, then the rule for
  * the unanswered when there are any.
  */
@@ -109,7 +109,7 @@ function answeredCount(form: Form, answers: FormAnswers): number {
 }
 
 /**
- * `ask_user` (chat-forms design.md, KD-1, Flow 1; agent-guidance KD-2): a card of the kind `agents.question` whose
+ * `ask_user`: a card of the kind `agents.question` whose
  * content is the form of the arguments, never edited. The call runs on the user's decision with his answers
  * (`answers` of the input; `null` — he skipped the card), or without a decision when nobody can answer — a
  * training tree, a schedule's run — and then tells the model to act on its own. The answers stay out of the log:

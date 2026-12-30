@@ -29,7 +29,7 @@ type AccountDialogProps = {
 };
 
 /**
- * UXRD AD-16: a local account with its starting password. The form mounts with the dialog's content, so the
+ * a local account with its starting password. The form mounts with the dialog's content, so the
  * password lives only in the open dialog's state and is gone once it closes (Invariant 3).
  */
 export function AccountDialog({
@@ -57,7 +57,7 @@ export function AccountDialog({
 
   const created = (): void => {
     onOpenChange(false);
-    // DC-4: the notice names the login only, never the password.
+    // the notice names the login only, never the password.
     if (createdLogin.current !== null)
       toast.success(t('created', { login: createdLogin.current }));
     createdLogin.current = null;

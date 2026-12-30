@@ -26,9 +26,6 @@ const state = {
   summaryClosed: false,
 };
 
-// design-trainer-dialog.md, hand-over rules 1–6 in their order.
-// Catches: a model step after "take"; a round before the agent; a second round started while one is unjudged; the
-//   automatic fix skipped or repeated; a requested round not started or not marked as asked for.
 describe('testRunMove', () => {
   it.each([
     ['taken -> the code ends', { takenAgentId: 'agent' }, { kind: 'taken' }],

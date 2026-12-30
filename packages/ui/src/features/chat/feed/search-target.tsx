@@ -123,10 +123,12 @@ type Applied = {
 
 /**
  * Takes the pending target of the feed's own source from the feed target store once the whole history is drawn, and
- * returns the mark the feed hands down (DD KD-7, Flow 2; history-organisation KD-3). The target is scrolled to the upper
- * third, marked and focused; each opening is logged with its opener and whether the target was found. Without an element
- * (a call drawn as a card) nothing is marked (DC-4). A match older than the feed's first entry first has the feed
- * opened around it (live-feed KD-4), and is marked once the feed draws an entry not newer than it. The mark goes when another place is opened, when the feed shows
+ * returns the mark the feed hands down (DD KD-7). The target is scrolled to the upper
+ * third, marked and focused; each opening is logged with its opener and whether the target was found. Without an
+ * element
+ * (a call drawn as a card) nothing is marked. A match older than the feed's first entry first has the feed
+ * opened around it, and is marked once the feed draws an entry not newer than it. The mark goes when another place is
+ * opened, when the feed shows
  * another source (the screens are not remounted between conversations or agents) and when the feed unmounts.
  */
 export function useFeedSearchMark(
@@ -242,7 +244,7 @@ export function useFeedSearchMark(
     }
     const feed = containerRef.current;
     if (feed === null) return;
-    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed (DC-13). The
+    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed. The
     // find bar keeps focus in its field on every step (conversation-find.md, Accessibility).
     const { kind } = applied.target.opener;
     const keepsFocus =
@@ -259,7 +261,8 @@ export function useFeedSearchMark(
  * the stop. A freshly drawn history settles under the scroll: images and widgets take their height as they load,
  * and the viewport scrolls itself to the bottom on growth. So the element is aligned at once and again on every
  * resize of the feed (the first callback comes with observing, after the viewport's own scroll to the bottom in the
- * same frame). Instant: a smooth scroll aims at a position the settling layout moves. Used by a search target and by the "New messages" divider (improvements Flow 3).
+ * same frame). Instant: a smooth scroll aims at a position the settling layout moves. Used by a search target and by
+ * the "New messages" divider.
  */
 export function alignInUpperThird(
   element: HTMLElement,

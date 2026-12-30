@@ -29,7 +29,7 @@ export interface DeltaAddress {
 }
 
 /**
- * `watch` of `GET /events` (design-chat.md, Contract Definitions): `thread:<uuid>` or `agent:<uuid>`.
+ * `watch` of `GET /events` (Contract Definitions): `thread:<uuid>` or `agent:<uuid>`.
  * Anything else — absent, empty, another prefix, not a UUID — watches nothing; it is not an error.
  */
 export function parseWatch(value: string | undefined): Watch | null {
@@ -45,7 +45,7 @@ export function parseWatch(value: string | undefined): Watch | null {
 }
 
 /**
- * The change events of a runtime signal (live-feed design-server.md, «How the change kinds are derived»): a claim
+ * The change events of a runtime signal: a claim
  * (`running`) writes no record and gives none; `queued` — a step's commit after which the agent goes on — gives the
  * agent's `entries`; any other status, a new task and a message to the task or its delivery give `entries` and
  * `state`. The conversation's id is the tree's root id, the agent's id its task id.
@@ -67,7 +67,7 @@ export function runtimeChanges({
   ];
 }
 
-/** A conversation's `change` and `attention` events go to every stream of its owner (DC-4). */
+/** A conversation's `change` and `attention` events go to every stream of its owner. */
 export function noteTargets<S extends LiveStream>(
   ownerId: string,
   streams: Iterable<S>,

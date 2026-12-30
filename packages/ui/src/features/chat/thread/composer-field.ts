@@ -30,9 +30,9 @@ import { useFeedSelector } from '../feed/feed-context';
 const returnedFailures = new WeakSet<object>();
 
 /**
- * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
- * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
- * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
+ * the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
+ * as their uploads left them, still following them; the failure line stands under it
+ * until the next send: MC-16 for a library refusal, MC-27 otherwise. A failed upload has no
  * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it; a field
  * that already holds the text, opened from its saved draft, is left as it is.
  * A field with a target takes the failure only once it is that target's own (`savedTarget`), after its saved draft:
@@ -97,7 +97,7 @@ export const useSendFailure = (
 };
 
 export const NO_FILES: readonly ComposerFile[] = [];
-/** The composer takes its target's template text once, when it appears (custom-agents KD-5). */
+/** The composer takes its target's template text once, when it appears. */
 export function useSeedText(target: SeedTarget | undefined): void {
   const aui = useAui();
   const { composerSeed } = useShellServices();
@@ -113,11 +113,12 @@ export function useSeedText(target: SeedTarget | undefined): void {
 }
 
 /**
- * composer-context KD-1: the field of `target` is saved after every change and, once the user is read, opens with
- * its saved content — the text only into an empty field, or in place of another target's draft, which the runtime leaves
+ * the field of `target` is saved after every change and, once the user is read, opens with
+ * its saved content — the text only into an empty field, or in place of another target's draft, which the runtime
+ * leaves
  * in the field new chats and a conversation being created share. The runtime may give the target another field, which
  * then opens the same way; the caret lands after it as the value is set. The quote over
- * the field is saved and restored with it (KD-3): the target's quote in memory — the user's, or the one a branch of
+ * the field is saved and restored with it: the target's quote in memory — the user's, or the one a branch of
  * "Ask aside" waits with — replaces the field's.
  */
 export function useSavedField(target: SeedTarget | undefined): void {
@@ -186,7 +187,7 @@ type FieldMessage = {
   readonly metadata: { readonly custom: Record<string, unknown> };
 };
 
-/** The text of the last message the arrow up takes from the loaded window (composer-context KD-6); null — none. */
+/** The text of the last message the arrow up takes from the loaded window; null — none. */
 export function lastOwnText(
   messages: readonly FieldMessage[],
   trackerTask: boolean,

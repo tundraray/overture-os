@@ -51,7 +51,7 @@ function element(
 const composer = (): HTMLElement =>
   document.body.appendChild(element('textarea'));
 
-/** SB-08: the rename field sits inside the `[data-shortcuts-blocked]` wrapper. */
+/** the rename field sits inside the `[data-shortcuts-blocked]` wrapper. */
 const renameField = (): HTMLElement => {
   const wrapper = document.body.appendChild(
     element('div', { 'data-shortcuts-blocked': '' }),
@@ -59,7 +59,6 @@ const renameField = (): HTMLElement => {
   return wrapper.appendChild(element('input', { 'aria-label': 'Chat title' }));
 };
 
-/** The mobile drawer SB-13 as `ui/sidebar.tsx` renders it. */
 const DRAWER = {
   role: 'dialog',
   'aria-modal': 'true',
@@ -74,7 +73,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1, UXRD 7.3)', () => {
+describe('isShortcutBlocked — where the global shortcuts do not fire (UXRD 7.3)', () => {
   it.each([
     {
       where: 'composer, no layer open',
@@ -128,7 +127,7 @@ describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1,
 
       expect(blockedOn(target, NEW_CHAT)).toBe(newChat);
       expect(blockedOn(target, TOGGLE_SIDEBAR)).toBe(toggleSidebar);
-      // history-organisation AC-10.2, AC-11.5: Ctrl/⌘+K and the Alt shortcuts follow the rule of Ctrl/⌘+Shift+O.
+      // Ctrl/⌘+K and the Alt shortcuts follow the rule of Ctrl/⌘+Shift+O.
       expect(blockedOn(target, PALETTE)).toBe(newChat);
       expect(blockedOn(target, NEXT_THREAD)).toBe(newChat);
     },
@@ -158,7 +157,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       expected: null,
     },
     { keys: TOGGLE_SIDEBAR, expected: 'toggle-sidebar' },
-    // history-organisation HO-12, AC-11.2, DC-11: the new combinations by `event.code`, Latin and Cyrillic layouts.
+    // the new combinations by `event.code`, Latin and Cyrillic layouts.
     { keys: PALETTE, expected: 'palette' },
     { keys: { code: 'Slash', key: '.', ctrlKey: true }, expected: 'shortcuts' },
     {
@@ -178,7 +177,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       keys: { code: 'BracketRight', key: 'ъ', altKey: true },
       expected: 'next-tab',
     },
-    // chat-elements EL-10: Ctrl/⌘+F by its physical key.
+    // Ctrl/⌘+F by its physical key.
     {
       keys: { code: 'KeyF', key: 'а', metaKey: true },
       expected: 'find-in-conversation',

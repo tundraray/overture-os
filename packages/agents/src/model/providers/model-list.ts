@@ -12,7 +12,7 @@ import {
 } from '@overture-os/contracts';
 
 /**
- * Reading a provider's model list, one reader per kind (model-catalogue KD-2, DD «Как адаптер читает список каждого
+ * Reading a provider's model list, one reader per kind (DD «Как адаптер читает список каждого
  * вида»). The answer is foreign data: only known fields of the right type are taken, a value not reported is `null`
  * and a mark not reported keeps the default of a model added by hand.
  */

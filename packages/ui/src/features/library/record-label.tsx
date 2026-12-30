@@ -70,7 +70,7 @@ type LabelData = {
   author: string | null | undefined;
   /** The plugin a plugin's record belongs to, by name; `null` — not a plugin's record. */
   plugin: string | null;
-  /** A colleague's record opened to the viewer (DA-15), with the viewer's role it is opened to; `null` — not one. */
+  /** A colleague's record opened to the viewer, with the viewer's role it is opened to; `null` — not one. */
   shared: { role: string | null } | null;
 };
 

@@ -46,7 +46,7 @@ const SERVER_PARAM = 'server';
 
 /**
  * The only way the deep link «a role's "Tools" with a server's row opened» is built:
- * `/admin/roles/<id>?server=<name>` — the server page's "Choose tools" (ST-02) leads here.
+ * `/admin/roles/<id>?server=<name>` — the server page's "Choose tools" leads here.
  */
 export const roleToolsServerPath = (roleId: string, server: string): string =>
   `${adminRecordPath('roles', roleId)}?${new URLSearchParams({ [SERVER_PARAM]: server }).toString()}`;
@@ -72,7 +72,7 @@ export type RoleLevelsState = {
 
 /**
  * The role's levels and their draft, owned by the role's page and not by the tab, so switching tabs keeps unsaved
- * changes and the opened rows (access-levels KD-7).
+ * changes and the opened rows.
  */
 export function useRoleLevels(roleId: string): RoleLevelsState {
   const read = useResource(
@@ -114,7 +114,7 @@ type RoleToolsTabProps = {
   levels: RoleLevelsState;
 };
 
-/** UXRD LV-01–LV-04: the role's "Tools" — the level editor, or the read-only summary of "Super administrator". */
+/** the role's "Tools" — the level editor, or the read-only summary of "Super administrator". */
 export function RoleToolsTab({
   roleName,
   builtinKind,
@@ -166,7 +166,7 @@ export function RoleToolsTab({
 }
 
 /**
- * LV-04: what "Super administrator" gets — every tool of an enabled server except the ones switched off for
+ * what "Super administrator" gets — every tool of an enabled server except the ones switched off for
  * everyone, by the coverage rule; a server that does not work for agents reads its badge and «—».
  */
 function SuperAdminSummary({

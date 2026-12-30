@@ -7,17 +7,17 @@ import {
   type ThemeId,
 } from '@overture-os/contracts';
 
-/** The cookie that carries the session token (KD-2). */
+/** The cookie that carries the session token. */
 export const SESSION_COOKIE = 'aos_session';
 
 const DEFAULT_FRONTEND_ORIGIN = 'http://localhost:3000';
 
-/** A year, as the web's `chooseTheme` keeps the theme cookie (theming design-engine.md, Contract «Cookie `aos_theme`»). */
+/** A year, as the web's `chooseTheme` keeps the theme cookie. */
 const THEME_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 
 /**
  * The web's origin: the address the browser opens Overture OS at, the only `Origin` a changing request
- * may carry (DC-3), and the public address when none is saved (KD-3 of web-image).
+ * may carry, and the public address when none is saved.
  */
 export function frontendOrigin(): string {
   return process.env.FRONTEND_ORIGIN ?? DEFAULT_FRONTEND_ORIGIN;
@@ -74,7 +74,7 @@ export function setLocaleCookie(
 
 /**
  * The options of the theme cookie: those of every API cookie but without `HttpOnly`, so the web's head script reads
- * it and `chooseTheme` overwrites the same cookie (theming design-preference.md, KD-3).
+ * it and `chooseTheme` overwrites the same cookie.
  */
 function themeCookieOptions(): CookieOptions {
   return { ...cookieOptions(), httpOnly: false };

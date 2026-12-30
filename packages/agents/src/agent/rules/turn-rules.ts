@@ -93,7 +93,7 @@ export interface EndOfTurnInput {
   /** The last finished single `task` of `finalSubagent`, if any. */
   readonly finalSubagentReport: FinalSubagentReport | null;
   /**
-   * The fields the answer must have, named by the `task` call that started this subagent (KD-7): the answer is
+   * The fields the answer must have, named by the `task` call that started this subagent: the answer is
    * then one JSON object with a non-empty string in each; empty — the answer is free text.
    */
   readonly answerFields: readonly string[];
@@ -127,12 +127,13 @@ export type EndOfTurn =
   | { readonly kind: 'empty_answer' };
 
 /**
- * The outcome of an answer without tool calls (KD-2, end of turn, DC-3, DC-4, Invariant 4;
- * design-runtime.md KD-5), for every agent but the chat, which has its own rule (`ChatAgent`): an agent with unfinished children or an undelivered
+ * The outcome of an answer without tool calls (end of turn, DC-3, DC-4, Invariant 4;
+ * design-runtime.md KD-5), for every agent but the chat, which has its own rule (`ChatAgent`): an agent with
+ * unfinished children or an undelivered
  * child notice waits; with a final subagent, only the `completed` answer of its last
- * single `task` ends the deep agent and becomes its report (deep-agents/design-task.md KD-6); otherwise the
+ * single `task` ends the deep agent and becomes its report; otherwise the
  * answer text is the report — unless the answer was cut off before its end, or misses or adds a field of the answer
- * the `task` call named (KD-7): then a notice asks for it again. A blank text is no answer to remind of anything: the
+ * the `task` call named: then a notice asks for it again. A blank text is no answer to remind of anything: the
  * turn fails.
  */
 export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
@@ -205,8 +206,8 @@ function finishRefusal(
 }
 
 /**
- * The notice of an answer that is not one JSON object with a non-empty string in each named field and no other
- * (KD-7); `null` — the answer fits, or no fields are named.
+ * The notice of an answer that is not one JSON object with a non-empty string in each named field and no other;
+ * `null` — the answer fits, or no fields are named.
  */
 function answerFieldsNotice(
   text: string,

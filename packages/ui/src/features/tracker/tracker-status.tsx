@@ -114,7 +114,7 @@ export type TrackerMenuItem<V extends string> = {
 };
 
 /**
- * The tracker's value menu (tracker-extras KD-4): a menu of radio items in order with a check at the current one,
+ * The tracker's value menu: a menu of radio items in order with a check at the current one,
  * under one of two triggers. `choice` — a `ghost` `sm` button with the current value's icon, its label and a chevron;
  * `button` — an icon button 24 × 24 (36 × 36 under a coarse pointer) with the icon alone and the label as its hint
  * (tracker-status.md, «Кнопка»). `saving` — the new value stands on the button and a spinner takes the chevron's

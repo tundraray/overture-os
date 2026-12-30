@@ -13,7 +13,7 @@ import {
 } from './record-rules';
 
 /**
- * State of the record editor's form (an agent or a skill) (design-web.md, KD-3, «State Transitions and Invariants»). The
+ * State of the record editor's form (an agent or a skill). The
  * saved record and the typed values are kept apart: "has changes", the conflict's fields and "Undo"
  * are comparisons of two values, never flags. No action but the author's own replaces the typed values
  * (Invariant 1), and a save carries only the version the edit started from or the one the author
@@ -178,7 +178,7 @@ export type RecordFormView = {
   changed: ChangedField[];
   /** The version a save carries; `null` for a new record. */
   version: number | null;
-  /** MC-10: the record saved elsewhere and the fields it changed against the version the edit started from. */
+  /** the record saved elsewhere and the fields it changed against the version the edit started from. */
   conflict: { saved: EditorRecord | null; fields: ChangedField[] } | null;
 };
 

@@ -541,8 +541,8 @@ function ConnectionTerm({
 }
 
 /**
- * MA-04: the personal token's form under its row. The value lives only in the field's state and leaves it the moment
- * "Save" is pressed, whatever the outcome (KD-14); a failure keeps the form open with the field empty.
+ * the personal token's form under its row. The value lives only in the field's state and leaves it the moment
+ * "Save" is pressed, whatever the outcome; a failure keeps the form open with the field empty.
  */
 function TokenForm({
   server,
@@ -566,7 +566,7 @@ function TokenForm({
   const fieldRef = useRef<HTMLInputElement>(null);
   const empty = token === '';
 
-  // The form opens with the focus in its field (MA-04, «Форма открыта»), and a failure puts it back there.
+  // The form opens with the focus in its field, and a failure puts it back there.
   useEffect(() => {
     if (!saving) fieldRef.current?.focus();
   }, [saving]);

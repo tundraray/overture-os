@@ -1,14 +1,3 @@
-// chat-shell / news-and-tour Integration Test - Design Doc: docs/features/chat-shell/design-news-and-tour.md (KD-1 .. KD-6, Flows 1, 2,
-//   DC-3, Invariants 2, 3, 5).
-// Test Type: Integration (Vitest + RTL + MSW, jsdom, the real shell over its services)
-//
-// Harness: renderWithRuntime from '@/test/render-with-runtime', MSW from '@/test/msw-server'.
-// Mock boundary: the network (MSW), the live event source and next/navigation; `getBoundingClientRect` of the tour's anchors, since jsdom
-//   has no layout and the tour shows only the steps whose elements are on screen (KD-5). Real: the `currentUser` store, the rail's
-//   "What's new", the tour and the command palette.
-// Proven elsewhere and not repeated here: which entries are unseen (`whats-new-entries.test.ts`) and who gets the tour by himself
-//   (`tour-steps.test.ts`) - here only that the shell acts on them.
-
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -51,7 +40,7 @@ function useShell(user: Partial<CurrentUser>) {
   return { newsSeen, tourDone };
 }
 
-/** Puts every tour anchor on screen: jsdom gives each element an empty box, so no step would show (KD-5). */
+/** Puts every tour anchor on screen: jsdom gives each element an empty box, so no step would show. */
 function layOutTourAnchors(): void {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
@@ -63,8 +52,6 @@ function layOutTourAnchors(): void {
 }
 
 describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run tour', () => {
-  // AC-25.3, AC-25.4, Flow 1, Invariant 5. Catches: the dot not lit for an unseen entry (or lit with none), opening the window not
-  //   saving the newest entry as seen (the dot comes back on every load), or a save sent with nothing unseen.
   it.each([
     {
       name: 'an unseen entry: the dot, and opening saves the newest as seen',
@@ -76,7 +63,7 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
       newsSeenId: NEWEST_ENTRY,
       saved: [],
     },
-  ])('WN-01: $name', async ({ newsSeenId, saved }) => {
+  ])('$name', async ({ newsSeenId, saved }) => {
     const { newsSeen } = useShell({ createdAt: LONG_AGO, newsSeenId });
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
@@ -93,8 +80,6 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     expect(button).toHaveAccessibleName("What's new");
   });
 
-  // AC-26.1, AC-26.3, AC-26.4, Flow 2, Invariants 2 and 3. Catches: the tour not opening by itself for a user the rule admits, opening
-  //   for one who has the mark, or its first close not saving the mark (it would open on every load).
   it.each([
     {
       name: 'a new user without the mark: it opens, and «Skip» saves the mark',
@@ -106,7 +91,7 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
       tourDone: true,
       opens: false,
     },
-  ])('TO-01: $name', async ({ tourDone: hasMark, opens }) => {
+  ])('$name', async ({ tourDone: hasMark, opens }) => {
     layOutTourAnchors();
     const { tourDone } = useShell({ createdAt: NEW_HIRE, tourDone: hasMark });
     const user = userEvent.setup();
@@ -127,9 +112,7 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     expect(screen.queryByRole('dialog', { name: 'New chat' })).toBeNull();
   });
 
-  // DC-3, KD-6, Invariant 3. Catches: the tour from the palette writing the mark of a user who has none - he would never get the
-  //   tour by himself.
-  it('TO-01, DC-3: the tour from the palette closes without writing the mark', async () => {
+  it('the tour from the palette closes without writing the mark', async () => {
     layOutTourAnchors();
     // Created before the release: no tour by itself, and no mark either.
     const { tourDone } = useShell({ createdAt: LONG_AGO, tourDone: false });

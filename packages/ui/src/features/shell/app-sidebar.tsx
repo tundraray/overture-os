@@ -47,7 +47,7 @@ const focusMenuButton = (): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[${MENU_BUTTON_ATTRIBUTE}]`);
 
 /**
- * SB-01: the rail RL-01 and the sidebar card at ≥ 768 px (collapsed, the rail alone), the modal shelf SB-13 below.
+ * the rail RL-01 and the sidebar card at ≥ 768 px (collapsed, the rail alone), the modal shelf SB-13 below.
  * The thread list mounts inside `nav "Chat history"`. On a panel address the panel's sections take the place of
  * "New chat" and the list, unless the user has no right there (AD-02 keeps the ordinary sidebar). The search
  * field SR-01 stands above the list; while it holds a searchable text the matches take the list's place, and the
@@ -194,7 +194,7 @@ const focusUserMenu = (): void =>
 /**
  * LF-03 of the live-feed UXRD: the offer at the bottom of the sidebar card and of the drawer. "Turn on notifications"
  * asks the browser, «×» hides the offer in this browser; after the browser's answer the offer is gone and focus moves
- * to the avatar in the rail (SB-11). Its appearance is not announced: it is not urgent and stands in the sidebar's
+ * to the avatar in the rail. Its appearance is not announced: it is not urgent and stands in the sidebar's
  * Tab order.
  */
 function NotificationOffer() {

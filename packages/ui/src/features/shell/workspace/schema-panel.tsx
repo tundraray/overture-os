@@ -42,7 +42,7 @@ const NO_DECISIONS: readonly Confirmation[] = [];
 const LINK_CLASS =
   'text-foreground self-start rounded-sm text-ui underline underline-offset-2';
 
-/** The record the conversation last touched (KD-6); null off a conversation and while it touched none. */
+/** The record the conversation last touched; null off a conversation and while it touched none. */
 export const selectFocus = (state: FeedState): RecordFocus | null =>
   state.view?.kind === 'thread' ? state.view.focus : null;
 const selectRoot = (state: FeedState): string | null =>
@@ -51,7 +51,7 @@ const selectThread = (state: FeedState): string | null =>
   selectThreadId(state.view);
 /**
  * A training's own conversation, or a chat with the test run it started: its run, shown on the tab «Test» or
- * «Training» (KD-6).
+ * «Training».
  */
 export const selectRun = (state: FeedState): ConversationTraining => {
   const training = state.view?.training ?? null;
@@ -60,7 +60,7 @@ export const selectRun = (state: FeedState): ConversationTraining => {
 
 /**
  * The open conversation's task list — its root's list, read once for the shell and re-read on every live change of
- * the conversation (design-task-list.md, KD-5). `feed` is null where the panel is not offered.
+ * the conversation. `feed` is null where the panel is not offered.
  */
 export function useChatTasks(feed: FeedStore | null): ChatTasks {
   const rootAgentId = useFeedStoreSelector(feed, selectRoot, null);
@@ -102,7 +102,7 @@ type KnownRecord = { kind: RecordKind; name: string };
 
 /**
  * The record in focus, read by `GET /api/library/:id` and read again when the focus time changes (a new edit of
- * the same record, AC-28.2); the version on screen stays until the new one replaces it.
+ * the same record); the version on screen stays until the new one replaces it.
  */
 function FocusRecord({ focus }: { focus: RecordFocus }) {
   const t = useTranslations('shell.schema');

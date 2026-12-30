@@ -31,7 +31,7 @@ import {
 } from './web-mcp-connect';
 
 /**
- * The sign-out body with this browser's push endpoint, so the server deletes its subscription (attention-push KD-7);
+ * The sign-out body with this browser's push endpoint, so the server deletes its subscription;
  * none without a subscription. Signing out matters more than the subscription: a browser error goes to the log and
  * the sign-out goes on without a body.
  */

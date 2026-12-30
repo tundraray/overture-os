@@ -57,7 +57,7 @@ export class AdminSelfLearningSettingsController {
     return this.settings.update(req.user.id, body);
   }
 
-  /** «Run now» (daily-learning KD-3, Flow 2): the nightly review at once, whatever the switch; its new mark. */
+  /** «Run now»: the nightly review at once, whatever the switch; its new mark. */
   @RouteOutcome((started: NightlyReviewStarted) => started)
   @Post('review')
   @HttpCode(200)

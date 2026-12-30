@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { cn } from '../../utils';
 
 /**
- * KD-4: mounted once in the shell, it keeps the notification centre current — the bell's number and the screen's rows
+ * mounted once in the shell, it keeps the notification centre current — the bell's number and the screen's rows
  * read and re-read by one store.
  */
 export function NotificationCentreWatch() {

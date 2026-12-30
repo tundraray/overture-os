@@ -42,8 +42,8 @@ function holderQuery(
 }
 
 /**
- * Grants of roles and users for an administrator (design-access.md, Contract
- * Definitions), only on models (access-levels KD-6); the service audits every write in the
+ * Grants of roles and users for an administrator (Contract
+ * Definitions), only on models; the service audits every write in the
  * write's transaction.
  */
 @Controller('admin/grants')

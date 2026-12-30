@@ -70,14 +70,14 @@ const pluginColumns = (t: SectionTranslator): readonly DataTableColumn[] => [
 ];
 
 type LibrarySectionProps = {
-  /** A tab, a record or a new record, from the address (design-web.md KD-1). */
+  /** A tab, a record or a new record, from the address. */
   page: AdminPage;
 };
 
 /**
- * plugins UXRD AD-01: the panel's "Library", tabs "System" and "Plugins" over one read (KD-9). Each tab is an
- * address, so a reload and "Back" return it (DC-6); a system record opens its page in the panel, a plugin its page
- * in the library; "New record" on "System" opens a new system agent or skill (deep-agents DA-14). Mounted by
+ * the panel's "Library", tabs "System" and "Plugins" over one read. Each tab is an
+ * address, so a reload and "Back" return it; a system record opens its page in the panel, a plugin its page
+ * in the library; "New record" on "System" opens a new system agent or skill. Mounted by
  * `AdminScreen` only, under `AdminGate`.
  */
 export function LibrarySection({ page }: LibrarySectionProps) {
@@ -207,7 +207,7 @@ function systemRow(
 type TabProps = { caption: string; list: Resource<RecordSummary[]> };
 
 /**
- * deep-agents DA-14, MC-29: "New record" at the right end of the tab row with the kinds the editor opens; a system
+ * "New record" at the right end of the tab row with the kinds the editor opens; a system
  * deep agent is created in the administrator's chat.
  */
 function NewRecordMenu() {
@@ -250,7 +250,7 @@ function SystemTab({ caption, list }: TabProps) {
   );
 }
 
-/** "Plugins": every plugin of the company; a row opens the plugin's page in the library (MC-28). */
+/** "Plugins": every plugin of the company; a row opens the plugin's page in the library. */
 function PluginsTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');

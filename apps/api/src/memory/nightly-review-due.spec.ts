@@ -1,6 +1,6 @@
 import { nightlyReviewDue } from './nightly-review-due';
 
-// The due rule of the nightly review (daily-learning design-core.md, KD-2; AC-01.2, AC-01.3, AC-02.5): switching
+// The due rule of the nightly review: switching
 // on during the day does not start a review at once, a midnight missed while the server was down gives one review
 // after it starts, and a second review of the same night is not due. Dates are local to the process, so the table
 // holds in any time zone of the machine.

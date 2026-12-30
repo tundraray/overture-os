@@ -64,13 +64,8 @@ function lines(decision: DelegationDecision): string[] {
   ];
 }
 
-// UC-7 (AC-18.4, AC-19.4, DC-2): every wrong call of an answer is refused with its field and rule and starts
-// nothing; UC-8 (AC-19.3): list items never spend maxRuns. A wrong rule here starts subagents the user did not
-// ask for, or a list that never runs.
 describe('the task calls of one answer are refused with field and rule, or accepted', () => {
   it.each<[string, Partial<DelegationInput>, string[]]>([
-    // data-model DC-26 (KD-5, rule 2): a name outside the team starts general-purpose under that name instead of a
-    // refusal, and its runs count in the limit of general-purpose.
     [
       'a name outside the team starts general-purpose under that name',
       {
@@ -207,7 +202,7 @@ describe('the task calls of one answer are refused with field and rule, or accep
       },
       ['c1 accepted gather single 1', 'c2 accepted general-purpose single 1'],
     ],
-    // UC-8, AC-19.3: more items than maxRuns start, and the single run stays unspent.
+    // more items than maxRuns start, and the single run stays unspent.
     [
       'a list and a single call to a subagent with maxRuns 1 in one answer are both accepted',
       {
@@ -243,9 +238,6 @@ describe('the task calls of one answer are refused with field and rule, or accep
   });
 });
 
-// data-model design-runtime.md, the `task` tool contract, KD-2, KD-6: a sent call closes from the
-// `child_finished` its step delivers. A defect here closes a running subagent as failed, drops the failure's text
-// the model decides on, or hands the model a failure text past 1 000 characters.
 describe('a subagent of a closing task call', () => {
   const CHILD = '00000000-0000-4000-8000-000000000001';
   it.each<[string, Parameters<typeof subagentEnd>[0], SubagentEnd]>([
@@ -306,7 +298,7 @@ describe('a subagent of a closing task call', () => {
   });
 });
 
-// KD-5, UC-2 (AC-19.2, DC-3 at the lowest level): a long table keeps every row and cuts the answers to an equal
+// a long table keeps every row and cuts the answers to an equal
 // share within the limit, and its last line names the call whose full table read_tool_result reads.
 describe('the table of a list delegation', () => {
   const rows = [

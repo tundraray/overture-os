@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { LanguageSchema } from './identity';
 
 /**
- * The browsers' push services a subscription endpoint may point at (attention-push design-server.md, Input
+ * The browsers' push services a subscription endpoint may point at (Input
  * Validation): an exact host, or — when the entry starts with a dot — any host under it. The server sends to the
  * address the browser gave, so an address inside the organisation's network cannot be written.
  */
@@ -67,7 +67,7 @@ export type PushOutcome = z.infer<typeof PushOutcomeSchema>;
 export const PushTestResponseSchema = z.object({ outcome: PushOutcomeSchema });
 export type PushTestResponse = z.infer<typeof PushTestResponseSchema>;
 
-/** Optional body of POST /api/auth/sign-out: with `pushEndpoint`, this browser's subscription is deleted (KD-3). */
+/** Optional body of POST /api/auth/sign-out: with `pushEndpoint`, this browser's subscription is deleted. */
 export const SignOutBodySchema = z.object({
   pushEndpoint: z.string().min(1).optional(),
 });

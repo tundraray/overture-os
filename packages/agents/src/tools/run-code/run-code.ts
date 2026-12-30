@@ -71,7 +71,7 @@ import { canCallOf, type CanCallEntry } from './can-call';
 import { partlyDone, runTexts, type RunTexts } from './run-texts';
 import { checkFields } from './typed-fields';
 
-/** The text of a `write` run whose decided request has no readable list (DC-16). */
+/** The text of a `write` run whose decided request has no readable list. */
 const NO_CONFIRMED_LIST =
   'the decided request has no list of tools the script may call';
 
@@ -142,7 +142,7 @@ export type ConfirmedCalls =
 
 /**
  * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
- * request (KD-10, DC-16). A request without a readable list gives none, and the run does not start.
+ * request. A request without a readable list gives none, and the run does not start.
  */
 export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);
@@ -200,13 +200,13 @@ const ReadRunArgsSchema = RunCodeArgsSchema.extend({
   class: z.literal('read'),
 });
 
-/** A run the step can no longer write: the runtime fences its commit too, so nothing is stored (Flow 4). */
+/** A run the step can no longer write: the runtime fences its commit too, so nothing is stored. */
 function interrupted(texts: RunTexts): DoneResult {
   return failure(texts.failures.aborted);
 }
 
 /**
- * The places of users' runs in this API process (KD-11): taken right before the run, freed when
+ * The places of users' runs in this API process: taken right before the run, freed when
  * it ends. Each API process keeps its own count.
  */
 function createSeats(maxPerOwner: number) {
@@ -294,9 +294,9 @@ interface ScriptInput {
 }
 
 /**
- * The script's `input` of a `run_code` call (conversation-files KD-7): the text of each named file by id, read as
+ * The script's `input` of a `run_code` call: the text of each named file by id, read as
  * `read_file` reads it; `null` without files; a file the agent does not see or not a text fails the call, and the
- * script does not run. The log names the files by id, name and size, never their texts (NFR-01).
+ * script does not run. The log names the files by id, name and size, never their texts.
  */
 async function inputOfFiles(
   files: Pick<ConversationFiles, 'ofAgent' | 'agentText'>,

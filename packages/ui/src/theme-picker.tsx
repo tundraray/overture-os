@@ -11,14 +11,14 @@ import type { ThemeId } from '@overture-os/contracts';
 import { isThemeId, THEME_IDS } from './theme-change';
 import { cn } from './utils';
 
-/** The card "Same as organization" of the variant "User": the user's own theme is empty (theming KD-1). */
+/** The card "Same as organization" of the variant "User": the user's own theme is empty. */
 export const ORGANIZATION_CHOICE = 'organization';
 export type ThemeChoice = ThemeId | typeof ORGANIZATION_CHOICE;
 
 /**
  * One half of a card's sample: the shell in the colours of `theme`, whatever the page's theme and mode. The
  * half carries its own `data-theme` (and `dark`), so only tokens are used inside — `dark:` utilities would
- * follow the page (design-engine.md, C3).
+ * follow the page (C3).
  */
 function SampleHalf({ theme, dark }: { theme: ThemeId; dark: boolean }) {
   return (
@@ -93,8 +93,9 @@ function ThemeCard({
 
 /**
  * Theme cards of the design system's theme-picker. Given `organizationTheme`, it is the variant "User": the
- * first card is "Same as organization" with the organisation's sample and caption (MC-5); without it, the variant
- * The organization variant with the built-in themes only. The owner saves each choice and passes `error` after a refusal:
+ * first card is "Same as organization" with the organisation's sample and caption; without it, the variant
+ * The organization variant with the built-in themes only. The owner saves each choice and passes `error` after a
+ * refusal:
  * it stands under the grid in place of `hint` as an alert.
  */
 export function ThemePicker({

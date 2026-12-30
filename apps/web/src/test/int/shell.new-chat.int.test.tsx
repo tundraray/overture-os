@@ -1,19 +1,3 @@
-// chat-shell / web-shell Integration Test — Design Doc: docs/features/chat-shell/design-web-shell.md (v1.9);
-//   routes and stream: docs/features/agent-platform/design-web.md (v1.1, KD-1, KD-2)
-// File: shell.new-chat.int.test.tsx — Test Strategy, "Integration Tests (I)"
-// Generated: 2026-10-30 | Budget Used: 10 skeletons in 7 files (design-mandated: Test Strategy lists 7 integration files; over the 3/5 per-part limit, see generation report), 0/2 E2E (L1 checklist instead)
-// Budget after the plan merges: 10 tests in 7 files, all implemented — no it.todo left (plan section on the integration test budget).
-// ROI = (Business Value x Frequency + Legal x 10 + Defect Detection) / 11 (integration cost total, integration-e2e-testing skill)
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom, real assistant-ui runtime over the feed store)
-//
-// Harness (src/test/): renderWithRuntime(options) from '@/test/render-with-runtime'
-//   mounts ChatRuntimeProvider + ChatShell with mocked next/navigation (controlled pathname, router spy) and a test
-//   event source for LiveStore (`live`: what the shell opened, frames pushed by the test).
-//   MSW server from '@/test/msw-server' (onUnhandledRequest: 'error'); fixtures from '@/test/fixtures'
-//   (built from @overture-os/contracts types, pass their schemas).
-//   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it. TZ = 'Europe/Berlin'.
-// Mock boundary: network only (MSW) + the live event source + next/navigation (framework boundary). Runtime, stores,
-//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -52,18 +36,18 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)', () => {
-  // AC-03.2: "If the user opened «New chat» and went to another conversation without sending anything, then the system
+describe('Shell: new chat lifecycle', () => {
+  // "If the user opened «New chat» and went to another conversation without sending anything, then the system
   //   shall not create a conversation nor show it in the list (no POST /api/threads requests)."
   // EARS: If-then (no-send branch; the send branch is the next test)
   // ROI: 7.2 | Business Value: 8 (no junk empty threads in history) | Frequency: 9 | Legal: false | Defect Detection: 7
   // Behavior: on /chat/a click «New chat» → / welcome → click link of thread b → zero POST /api/threads, list unchanged;
-  //   the tab title follows the route (UX-04: «New chat — Overture OS», then «Conversation B — Overture OS»)
+  //   the tab title follows the route («New chat — Overture OS», then «Conversation B — Overture OS»)
   // Fails when: «New chat» eagerly creates a server thread, or a local empty thread leaks into the list
   // @category: core-functionality
   // @dependency: ChatRuntimeProvider, ThreadListAdapter.initialize, AppSidebar, ThreadHistoryList, FeedStore, MSW
   // @complexity: medium
-  it('AC-03.2: «New chat» then leaving without sending creates no thread and no list item', async () => {
+  it('«New chat» then leaving without sending creates no thread and no list item', async () => {
     // Arrange
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-28T12:00:00+01:00'));
@@ -106,7 +90,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     await waitFor(() => expect(linkA).toHaveAttribute('aria-current', 'page'));
     await screen.findByText('Message 2');
 
-    // Act: «New chat» (SB-03) → the router goes to /
+    // Act: «New chat» → the router goes to /
     const sidebarNewChat = screen
       .getAllByRole('button', { name: 'New chat' })
       .find((button) => button.closest('[data-slot="sidebar"]') !== null);
@@ -141,30 +125,40 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     );
   });
 
-  // AC-04.1: "When the first message is sent from /, the system shall replace the URL with /chat/<id> (id from POST /api/threads)
+  // "When the first message is sent from /, the system shall replace the URL with /chat/<id> (id from POST /api/threads)
   //   without a reload and without a new page request."
-  // AC-03.3 (merged into this test: the same first send): "When the first message of a new chat is sent, the system shall at once
-  //   show the new conversation first under «Today», active, as «New chat»." The sorting rule itself is proven by the unit
+  // 3 (merged into this test: the same first send): "When the first message of a new chat is sent, the system shall at
+  // once
+  //   show the new conversation first under «Today», active, as «New chat»." The sorting rule itself is proven by the
+  //   unit
   //   group-threads.test.ts; here only the wiring «accepted message → ShellStatus activity → grouping» is asserted.
-  // KD-2 (design-web.md): "The first message of a new conversation waits for the stream's `ready` with the new `watch` for at most 1 s", so the first
+  // "The first message of a new conversation waits for the stream's `ready` with the new `watch` for at most 1 s", so
+  // the first
   //   parts of the answer are not lost.
-  // Design sequence: POST /api/threads → onThreadIdChange → history.replaceState → LiveStore.watch('thread:t-1') → `ready`
+  // Design sequence: POST /api/threads → onThreadIdChange → history.replaceState → LiveStore.watch('thread:t-1') →
+  // `ready`
   //   → POST /api/threads/t-1/messages { text } (202) → GET /api/threads/t-1/history
-  // ROI: 9.0 | Business Value: 10 (thread persistence + addressable URL) | Frequency: 9 | Legal: false | Defect Detection: 9
-  // ROI (AC-03.3): 7.2 | Business Value: 8 | Frequency: 9 | Legal: false | Defect Detection: 7 (local activity + grouping)
-  // Behavior: on / type + Enter → POST /api/threads (201 {id:'t-1'}) while no source watches t-1 → the store opens the source
-  //   `/api/events?watch=thread%3At-1` → the test sends `ready` → POST /api/threads/t-1/messages with { text: 'Make a plan' };
-  //   the re-read shows the answer «Done.»; window.history.replaceState called with '/chat/t-1'; router.push / router.replace
+  // ROI: 9.0 | Business Value: 10 (thread persistence + addressable URL) | Frequency: 9 | Legal: false | Defect
+  // Detection: 9
+  // ROI: 7.2 | Business Value: 8 | Frequency: 9 | Legal: false | Defect Detection: 7 (local activity + grouping)
+  // Behavior: on / type + Enter → POST /api/threads (201 {id:'t-1'}) while no source watches t-1 → the store opens the
+  // source
+  //   `/api/events?watch=thread%3At-1` → the test sends `ready` → POST /api/threads/t-1/messages with { text: 'Make a
+  //   plan' };
+  //   the re-read shows the answer «Done.»; window.history.replaceState called with '/chat/t-1'; router.push /
+  //   router.replace
   //   not called; existing thread updated today 09:00 → after the send at 12:00 «Today» first link = «New chat»,
-  //   aria-current="page"; tab title «New chat — Overture OS» (UX-04)
+  //   aria-current="page"; tab title «New chat — Overture OS»
   // Fails when: the message is sent before the thread is created or before the stream watches it, carries another id,
-  //   the URL changes via push/navigation or is not updated; the new item lands below older ones (grouping by stale server
+  //   the URL changes via push/navigation or is not updated; the new item lands below older ones (grouping by stale
+  //   server
   //   time only), is not active, or shows an empty title
   // @category: integration
-  // @dependency: ChatRuntimeProvider, useThreadFeedRuntime, ThreadListAdapter.initialize, LiveStore (test source), FeedStore,
+  // @dependency: ChatRuntimeProvider, useThreadFeedRuntime, ThreadListAdapter.initialize, LiveStore (test source),
+  // FeedStore,
   //   url-sync, ShellStatus.activityAt, groupThreads, ThreadHistoryItem, MSW
   // @complexity: high
-  it('AC-04.1 + AC-03.3: first send creates the thread, waits for the stream watching it, sends, replaces URL with /chat/t-1 and shows it first in «Today», active, as «New chat»', async () => {
+  it('first send creates the thread, waits for the stream watching it, sends, replaces URL with /chat/t-1 and shows it first in «Today», active, as «New chat»', async () => {
     // Arrange
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-28T12:00:00+01:00'));
@@ -249,7 +243,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     );
     setPathname('/chat/t-1');
 
-    // Assert (AC-04.1, KD-2): create → the stream watches the new thread and is ready → send
+    // Assert: create → the stream watches the new thread and is ready → send
     expect(requests.filter((entry) => entry.startsWith('POST '))).toEqual([
       'POST /api/threads',
       'POST /api/threads/t-1/messages',
@@ -263,7 +257,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
 
-    // Assert (AC-03.3)
+    // Assert
     const today = within(history).getByRole('heading', {
       level: 2,
       name: 'Today',
@@ -427,10 +421,6 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     ]);
   });
 
-  // plugins CM-01, CM-02 (AC-06.1, AC-06.2 web half; UXRD MC-14): «+» lists every skill the user sees under «Skills» —
-  //   «by hand» at one agents do not take by themselves — and a plugin's namesake of one's own skill says «· plugin …».
-  // Fails when: a skill not offered to agents is left out of «Skills», a skill shows among «Agents», the two namesakes
-  //   read the same, or the chosen plugin's skill does not become the chip with its plugin.
   it('«Skills» in «+» offers own and plugin skills told apart, and the chosen one becomes the skill chip', async () => {
     // Arrange: Anna's agent, her skill «Code review» agents do not take themselves, the namesake of the plugin «db-tools»
     const pluginSkill = fixtureId(12);
@@ -488,9 +478,9 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     expect(chip).toHaveTextContent('Code review· db-tools');
   });
 
-  // improvements UC-9: AC-13.1 (design-web.md KD-7; UXRD IM-12). Catches: Enter in the open `@` list sending the message
+  // Catches: Enter in the open `@` list sending the message
   //   instead of choosing, a choice that leaves `@log` in the text, or a chip that does not reach the send.
-  it('UC-9: `@log` and Enter put the same chip as «+», remove `@log`, and the send carries the record id', async () => {
+  it('`@log` and Enter put the same chip as «+», remove `@log`, and the send carries the record id', async () => {
     // Arrange
     const RECORD = fixtureId(10);
     const thread = threadSummary({ id: 'a', title: 'Conversation A' });

@@ -17,7 +17,7 @@ const isRoleTab = (
   ADMIN_RECORD_TABS.roles.some((roleTab) => roleTab === tab);
 
 /**
- * The "Roles" section: a role's page (AD-06) on its record address, the list (AD-05) on every other. The page is
+ * The "Roles" section: a role's page on its record address, the list on every other. The page is
  * keyed by the role alone: a tab change keeps it, and with it the unsaved levels.
  */
 export function RolesSection({ page }: RolesSectionProps) {

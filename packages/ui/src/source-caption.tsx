@@ -14,9 +14,9 @@ import { agentDescription } from './builtin-name';
 import { cn } from './utils';
 
 /**
- * MC-9, MC-10 (the task captions — custom-agents MC-21): the caption above a message or an answer. On a conversation the task is the first
+ * the caption above a message or an answer. On a conversation the task is the first
  * message with no caption, a user's message never has one; a message the user did not write
- * names its source, and in a sub-agent's chat the answer that ended a turn is "Report" (AV-04).
+ * names its source, and in a sub-agent's chat the answer that ended a turn is "Report".
  */
 export function sourceCaption(
   t: ReturnType<typeof useTranslations<'chat'>>,
@@ -59,7 +59,7 @@ export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   </p>
 );
 
-/** SH-07: "On the schedule “{name}”" with the clock, the name a link to the schedule; "· manual run" for "Run now". */
+/** "On the schedule “{name}”" with the clock, the name a link to the schedule; "· manual run" for "Run now". */
 export const ScheduleCaption: FC<{
   mark: ScheduleMark;
   link: (props: {

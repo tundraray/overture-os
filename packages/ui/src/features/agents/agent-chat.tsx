@@ -66,7 +66,7 @@ function AgentFeedHeader() {
 
 const BriefContext = createContext<Brief | null>(null);
 
-/** AV-03: the deep agent's task as the three parts of its brief; an empty part is left out. */
+/** the deep agent's task as the three parts of its brief; an empty part is left out. */
 function TaskBrief() {
   const brief = useContext(BriefContext);
   const t = useTranslations('agents.brief');
@@ -90,7 +90,7 @@ const TasksContext = createContext<Resource<AgentTasksView> | null>(null);
 const NO_CHILDREN: readonly AgentNode[] = [];
 
 /**
- * DA-05 and DA-09: the deep agent's tasks and delegations in place of the feed on the tab "Tasks"; the composer
+ * the deep agent's tasks and delegations in place of the feed on the tab "Tasks"; the composer
  * stays under it. "Waiting for you" of a delegation is its subagent's status among the agent's children.
  */
 function TasksFeed() {
@@ -134,7 +134,7 @@ const BRIEF_TASKS_COMPONENTS: ThreadComponents = {
 export type AgentView = 'activity' | 'tasks';
 
 /**
- * DA-04: only a deep agent's chat has the tab row "Activity" and "Tasks · {N}" under the header; it does not
+ * only a deep agent's chat has the tab row "Activity" and "Tasks · {N}" under the header; it does not
  * scroll with the content. The list is read on open and on every live change of the agent's conversation, so the count
  * is live on both tabs.
  */
@@ -210,8 +210,8 @@ type AgentChatProps = {
 
 /**
  * An agent's chat under its `AgentFeedProvider`: the same `Thread` as a conversation on its own
- * `FeedRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
- * the composer with the MC-12 placeholder; a deep agent's chat adds its tabs (deep-agents DA-04).
+ * `FeedRuntimeProvider`, with the meta line, the inherited history, the task or brief and
+ * the composer with the MC-12 placeholder; a deep agent's chat adds its tabs.
  */
 export function AgentChat({
   agentId,
@@ -234,7 +234,7 @@ export function AgentChat({
     }),
   );
   const t = useTranslations('agents');
-  // The record labels and "changed after the run" read the library list on every visit (KD-2).
+  // The record labels and "changed after the run" read the library list on every visit.
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex, feed]);

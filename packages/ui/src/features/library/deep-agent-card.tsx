@@ -56,10 +56,10 @@ export type DeepAgentCardProps = {
 };
 
 /**
- * DA-13 the record card (deep-agents UXRD): a deep agent its viewer may change, read-only — no fields and no
+ * DA-13 the record card: a deep agent its viewer may change, read-only — no fields and no
  * "Save"; the chat changes it ("Refine in chat"). The header is the editor's (`EditorHeaderActions`), the
- * definition is `DefinitionView` in its on-a-page variant, and "Self-learning" and the scripts (self-learning KD-5) save at
- * once: the whole record by the same `PUT` with the content changed and the version shown (deep-agents design-agent-types.md, C3 web). Text written by
+ * definition is `DefinitionView` in its on-a-page variant, and "Self-learning" and the scripts save at
+ * once: the whole record by the same `PUT` with the content changed and the version shown (C3 web). Text written by
  * other people is rendered as text only.
  */
 export function DeepAgentCard({
@@ -83,7 +83,7 @@ export function DeepAgentCard({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   useHeldRecord(scriptOpen, builtinName(record, locale));
-  // A plugin's deep agent its lead or an administrator changes (plugins UXRD PE-01).
+  // A plugin's deep agent its lead or an administrator changes.
   const plugin = record.plugin;
 
   // The card follows a record read again, but not under an open script, list of skills or confirmation of a script's
@@ -136,7 +136,7 @@ export function DeepAgentCard({
             ? [titles.parent('library')]
             : [
                 { title: t('screen.title'), href: LIBRARY_PATH },
-                // KD-8: "Library / {plugin} / {name}".
+                // "Library / {plugin} / {name}".
                 ...(plugin === null
                   ? []
                   : [{ title: plugin.name, href: recordPath(plugin.id) }]),
@@ -159,7 +159,7 @@ export function DeepAgentCard({
       <div className="flex flex-col gap-1">
         <RecordLabel variant="under" summary={record} showSource={false} />
         {!system && (
-          // MC-23 on a plugin's deep agent: the chat does not change it (AC-10.6).
+          // MC-23 on a plugin's deep agent: the chat does not change it.
           <p className="text-muted-foreground text-body">
             {plugin === null
               ? t('card.refineHint')
@@ -176,7 +176,7 @@ export function DeepAgentCard({
           </p>
         )}
       </div>
-      {/* A default agent never learns (self-learning KD-4): no switch. */}
+      {/* A default agent never learns: no switch. */}
       {record.builtinKey === null && (
         <>
           <SelfLearningField
@@ -224,7 +224,7 @@ export function DeepAgentCard({
 }
 
 /**
- * SP-02 (agent-guidance UXRD, MC-14, MC-16): "Edit" under the row "Skills" opens "Skills of “{name}”" with the
+ * "Edit" under the row "Skills" opens "Skills of “{name}”" with the
  * field "Skills"; "Save" saves the list through the card's `saveContent`, closes the window and says so. The
  * field itself keeps the limit (skill-picker.md); a refusal stays at the field.
  */

@@ -9,7 +9,7 @@ import { SubtasksSkeleton } from './task-subtasks';
 /**
  * The task's two columns in the wide column (page-container, Variants): the main one gives way, the side one keeps
  * 288 px; they stack once the column is narrower than 768 px. The markup — and so Tab — goes properties,
- * description, subtasks, conversations, feed at every width (tracker-extras KD-6); in two columns the properties
+ * description, subtasks, conversations, feed at every width; in two columns the properties
  * stand on the right above the conversations.
  */
 export const TASK_GRID =
@@ -21,7 +21,7 @@ export const CONVERSATIONS_PLACE =
 export const FEED_PLACE = '@3xl:col-start-1 @3xl:row-start-2';
 
 /**
- * TT-05 – TT-08, TX-07, TX-08 Loading: the properties, the description, three subtask rows, the feed and the
+ * TT-08, TX-07, TX-08 Loading: the properties, the description, three subtask rows, the feed and the
  * conversations as skeletons.
  */
 export function TaskSkeleton() {

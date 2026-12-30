@@ -72,10 +72,10 @@ export const PillSchema = z.object({
   title: z.string(),
 });
 
-/** A mention in the field before its message goes (composer-context KD-2): the reference and the title of its list row. */
+/** A mention in the field before its message goes: the reference and the title of its list row. */
 export type Pill = z.infer<typeof PillSchema>;
 
-/** `added` after `pills`; a thing already mentioned stays once (UXRD MN-01, «Выбор»). */
+/** `added` after `pills`; a thing already mentioned stays once. */
 export const withPills = (
   pills: readonly Pill[],
   added: readonly Pill[],

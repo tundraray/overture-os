@@ -12,7 +12,7 @@ import { withoutOldState } from './rules/request-start';
 
 /** The history the model sees: the fork prefix and the own entries. */
 export interface SessionHistory {
-  /** The parent's part of a fork's history, until the fork's first compaction: a summary covers it too (KD-7). */
+  /** The parent's part of a fork's history, until the fork's first compaction: a summary covers it too. */
   readonly forkPrefix?: ForkPrefix;
   /**
    * The own entries after the last compaction's boundary (its tail, the compaction, what follows), in `seq` order,
@@ -39,7 +39,7 @@ export interface AgentState extends SessionHistory {
  * The state of the agent as the database holds it: its session, its entries after the last compaction's boundary
  * (`history.visible`), the start of its requests and, for a fork that has not compacted yet, the parent's entries
  * through the fork point. The state the parent's platform messages told is the parent's, so the fork reads none.
- * Every agent task has its session from its creation on (KD-8): one without it is a defect and throws.
+ * Every agent task has its session from its creation on: one without it is a defect and throws.
  */
 export async function loadState(
   agent: Pick<BaseAgent, 'sessions' | 'history' | 'conversationRows'>,
@@ -76,8 +76,8 @@ export async function loadState(
 }
 
 /**
- * The owner of an agent's task. Only the platform's own work runs without an owner (data-model design-schema.md
- * KD-4); an agent always runs for a user, so a task without one is a broken invariant, not a case to handle.
+ * The owner of an agent's task. Only the platform's own work runs without an owner; an agent always runs for a user,
+ * so a task without one is a broken invariant, not a case to handle.
  */
 export function agentOwner(task: {
   readonly taskId: string;

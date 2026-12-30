@@ -34,7 +34,7 @@ import { usePagedResource, type PagedResource } from '../../use-resource';
 import { cn } from '../../utils';
 
 /**
- * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the
+ * «Мои промпты» (my-prompts.md): the user's sent texts, starred first, searched by the
  * server; a chosen row's text goes to the composer. The body mounts with the open dialog, so each open starts on
  * «All conversations» with an empty search.
  */

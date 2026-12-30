@@ -23,7 +23,7 @@ const summary = (id: string) => ({
   size: 3,
 });
 
-// DC-12: every place an entry or a full result refers to a file by its id points at the new row afterwards, and no
+// every place an entry or a full result refers to a file by its id points at the new row afterwards, and no
 // other text changes — a uuid is unique, so the id is found wherever it stands.
 describe('withNewFileIds replaces each old file id by its new one', () => {
   it.each<{ row: string; value: unknown; expected: unknown }>([
@@ -79,7 +79,7 @@ const report = (documentId: number, text: string) => ({
   },
 });
 
-// DC-12: a document id is a number, so only the document field of a subagent's report is rewritten.
+// a document id is a number, so only the document field of a subagent's report is rewritten.
 describe('withNewReportDocuments rewrites only the document of a report', () => {
   it.each<{ row: string; entry: ReturnType<typeof report>; expected: unknown }>(
     [
@@ -106,7 +106,7 @@ describe('withNewReportDocuments rewrites only the document of a report', () => 
   });
 });
 
-// DC-16: the source's title, a space and the mark, cut at the title limit; an untitled source stays untitled.
+// the source's title, a space and the mark, cut at the title limit; an untitled source stays untitled.
 describe('importedTitle', () => {
   it.each<{ row: string; source: string | null; expected: string }>([
     { row: 'title and mark', source: 'Plan', expected: 'Plan (import)' },
@@ -252,7 +252,7 @@ describe('parseImportFile accepts only a file the import can write', () => {
   });
 });
 
-// KD-6: an imported conversation keeps no tie to the source's schedules, plan mode, subagent tasks or model
+// an imported conversation keeps no tie to the source's schedules, plan mode, subagent tasks or model
 // reasoning; an open delegated call without its tasks closes as interrupted when the import ends the history.
 describe('importedEntries leaves the ties to the source behind', () => {
   const AGENT_CHIP = {

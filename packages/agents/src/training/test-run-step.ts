@@ -59,13 +59,13 @@ const SUMMARY_TASK = 4;
 
 const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
 
-/** What the trainer of a test run does next (design-trainer-dialog.md). */
+/** What the trainer of a test run does next. */
 export type TestRunMove =
   | { readonly kind: 'model' }
   | {
       readonly kind: 'round';
       readonly round: number;
-      /** A round the user asked for: it starts after the summary task is closed (KD-7). */
+      /** A round the user asked for: it starts after the summary task is closed. */
       readonly requested: boolean;
     }
   | { readonly kind: 'nothing_to_fix' }
@@ -248,7 +248,7 @@ async function roundCosts(
 
 /**
  * The pool write of round k's own task: task 2 for round 1, task 3 for the automatic fix, and for a requested round
- * the task it adds — the one in progress above the pool, or else a new one after the last number (KD-7).
+ * the task it adds — the one in progress above the pool, or else a new one after the last number.
  */
 function roundTaskWrite(
   move: Extract<TestRunMove, { kind: 'round' }>,
@@ -268,8 +268,7 @@ function roundTaskWrite(
 }
 
 /**
- * The trainer's code step of a test run (design-test-run.md, KD-4, KD-5, Flow 3; design-trainer-dialog.md,
- * phases and turn handover), built as `runTrainerStep`.
+ * The trainer's code step of a test run (* phases and turn handover), built as `runTrainerStep`.
  *
  * - `taken` → the trainer completes with the model's last answer, no model call.
  * - `nothing_to_fix` → task 3 gets its description, task 4 completed, the trainer completes with the model's
@@ -285,8 +284,8 @@ function roundTaskWrite(
  *   closes tasks 3 and 4; that of a requested round closes the task it added. A round judged whole hands the turn to
  *   the model, which sums the round up for the user and ends the trainer with that answer.
  *
- * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off
- * (`withStoppedTestsReset`, trainer-continue KD-3): its run starts again in this step.
+ * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off: its
+ * run starts again in this step.
  *
  * A step lost before its commit is repeated from the start and starts or judges nothing twice.
  */
@@ -553,7 +552,7 @@ export async function runTestRunStep(
   );
 }
 
-/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off (KD-3). */
+/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off. */
 async function runStatuses(
   trainer: Pick<Trainer, 'tasks'>,
   ctx: StepContext,

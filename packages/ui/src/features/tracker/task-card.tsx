@@ -15,7 +15,7 @@ import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
 
 /**
- * The card's result word (design-extras.md, «Карточка задачи»): a delegation names its agent, a comment says it went
+ * The card's result word: a delegation names its agent, a comment says it went
  * to the agent; any other action is its own word.
  */
 function actionWord(
@@ -36,7 +36,7 @@ export function useTrackerTask(taskId: string): Resource<TrackerTaskView> {
 }
 
 /**
- * The card of a successful `manage_task` call (tracker-chat KD-4, AC-07.1 – AC-07.4): the task as it is now, read on
+ * The card of a successful `manage_task` call: the task as it is now, read on
  * show, under it "action · status". A 404 reads as "Task deleted" with the title from the call — a deleted task's card
  * too; «Открыть» still opens the tab, which says the task is gone.
  */
@@ -71,7 +71,7 @@ export function TaskCard({
 }
 
 /**
- * The tab frame of the task's body (tracker-chat KD-5): the title row stands inside the tab with the status,
+ * The tab frame of the task's body: the title row stands inside the tab with the status,
  * «Delegate», the actions and a link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 is
  * FW-03 «no longer exists». The body is a size container, so the task stacks in one column in a narrow panel.
  */

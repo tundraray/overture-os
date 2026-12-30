@@ -31,14 +31,15 @@ import { runName } from './mcp-servers';
 import { apiRequest, type Session } from './session';
 
 /**
- * The model providers, catalogue, default models and rights of the tests (design-access.md; model-providers
- * design-core.md, Test Strategy). The suites run on the developer's database, whose providers, catalogue and default
+ * The model providers, catalogue, default models and rights of the tests. The suites run on the developer's database,
+ * whose providers, catalogue and default
  * models are the developer's own and whose built-in role holds his rights (`seed:access`), and on an empty database in
  * CI. So a suite never names, changes or grants a row it did not make: its providers are `runProvider()` and
  * `runEmbeddingProvider()` (never the developer's `anthropic`), its models `runModel(base)` and
  * `runEmbeddingModel(base)`, its roles `<name>-t<runId>`, all made through the admin operations.
  *
- * The one shared row a suite changes is the default models (the key `model_defaults` of `settings`, one row per database):
+ * The one shared row a suite changes is the default models (the key `model_defaults` of `settings`, one row per
+ * database):
  * `useRunModels` points them at the run's models and returns the restore, which the suite runs in `afterAll` before
  * `removeRunRows`. Who creates and who removes what:
  *   - run providers: created by `useRunModels` (once per run; a later suite finds them), removed by the global teardown
@@ -211,7 +212,7 @@ function putModelDefaults(
 }
 
 /**
- * Makes the run's models the platform's default models (FR-02: a start reads the default chat model from the
+ * Makes the run's models the platform's default models (a start reads the default chat model from the
  * database): registers the provider of each model (`run-t<runId>` of the kind `anthropic`, `run-embed-t<runId>` of
  * the kind `gemini`), adds the models (`addModel`) and sets them through `PUT /api/admin/model-defaults`; without
  * `embedding` the default embedding model stays as it is. `chat.id` is a `runModel(base)`, `embedding.id` a
@@ -375,7 +376,7 @@ async function saveLevels(
 
 /**
  * Gives `holder` a right or a deny. A model goes through `POST /api/admin/grants` and returns the grant; a server
- * or a tool is an access level (access-levels KD-6): the holder's level is read and saved with the target added, so
+ * or a tool is an access level: the holder's level is read and saved with the target added, so
  * a new mark keeps the earlier ones. A level has no grant id; `revokeFrom` takes it away.
  */
 export function grantTo(

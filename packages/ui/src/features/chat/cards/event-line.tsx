@@ -61,8 +61,8 @@ const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
 };
 
 /**
- * A status change without a model reply (UXRD MC-14): the event-line variant of `AgentStatus`. A failure reason
- * MC-14 does not name reads "Failed: platform error" with its code as the hint (KD-6).
+ * A status change without a model reply: the event-line variant of `AgentStatus`. A failure reason
+ * MC-14 does not name reads "Failed: platform error" with its code as the hint.
  */
 export function EventLine({ data }: { data: EventPartData }) {
   const { event, reason, createdAt } = data;
@@ -158,7 +158,7 @@ function HookBlockedLine({ data }: { data: EventPartData }) {
 }
 
 /**
- * EL-06, Flow 4: «Continue» under the user's own interruption or stop while that line ends the feed and the agent is
+ * «Continue» under the user's own interruption or stop while that line ends the feed and the agent is
  * idle, on a page that takes messages. The press sends MC-4 the way a typed message goes, so a refusal stands under the
  * field as any send's does, and the button comes back.
  */
@@ -199,10 +199,9 @@ const DIVIDER_CLASS = 'flex min-h-5 w-full items-center gap-3';
 const DIVIDER_LINE = 'bg-border-seam h-px min-w-4 flex-1 max-sm:hidden';
 
 /**
- * FK-03 (feed-divider.md, MC-19): "Forked from “{title}” · {time}" with the source as a link, or the deleted
+ * "Forked from “{title}” · {time}" with the source as a link, or the deleted
  * source without one; the lines at the sides are decorative and give way when the text wraps. A history from an
- * export file (`threadId: null`) reads "Imported from file" with the import icon of its list row, without a link
- * (history-organisation MC-17).
+ * export file (`threadId: null`) reads "Imported from file" with the import icon of its list row, without a link.
  */
 function ForkDivider({ at }: { at: string }) {
   const t = useTranslations('agents.fork');
@@ -247,7 +246,7 @@ function ForkDivider({ at }: { at: string }) {
 }
 
 /**
- * IM-10 (feed-divider.md; MC-11): "New messages" and one line to the column's edge before the first unread message, without
+ * "New messages" and one line to the column's edge before the first unread message, without
  * icon, link or time. `className` adds the feed's scroll margin: the conversation opens on it.
  */
 export function NewDivider({ className }: { className?: string }) {
@@ -267,7 +266,7 @@ export function NewDivider({ className }: { className?: string }) {
 }
 
 /**
- * An agent's refused answer (uxrd.md MC-15, AC-04.1): "Answer not accepted: waiting for the report from “{name}”", built
+ * An agent's refused answer: "Answer not accepted: waiting for the report from “{name}”", built
  * from the field the `notice` entry carries. The agent keeps
  * working, so the line marks a moment rather than a status.
  */
@@ -297,7 +296,7 @@ export function NewsLine({ data }: { data: NewsPartData }) {
 }
 
 /**
- * The root waiting for a place under the running-agents limit (turn-context TC-05, MC-8): «Queued» and the note, in
+ * The root waiting for a place under the running-agents limit: «Queued» and the note, in
  * place of the reply that has not started. A row without expansion and without data; the store announces the queue.
  */
 export function QueuedLine() {
@@ -318,7 +317,7 @@ export function QueuedLine() {
 }
 
 /**
- * QS-01 (enterprise-access UXRD, KD-4): the quota failure with the model of the failed call (turn-context KD-8) and the
+ * the quota failure with the model of the failed call and the
  * month's amounts from the user's row of that model, read when the line is shown (one read for the lines of a feed
  * shown together).
  */
@@ -356,10 +355,10 @@ function QuotaFailure({ data }: { data: EventPartData }) {
 }
 
 /**
- * A provider failure (model-providers UXRD MP-09, MC-9, MC-10): "Failed: {reason}" naming the model by its
+ * A provider failure: "Failed: {reason}" naming the model by its
  * title from the user's models (the same read as the quota lines), the hint under it, and the polite
  * announcement once the text is known. Until the read settles, and when it fails, the model reads by its ID label;
- * an event without the failed call's model (turn-context KD-8) reads without the name.
+ * an event without the failed call's model reads without the name.
  */
 function ProviderFailureLine({
   data,

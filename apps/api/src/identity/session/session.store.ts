@@ -41,11 +41,11 @@ export interface FoundSession {
   user: Omit<AuthUser, 'sessionId' | 'sessionSource' | 'installationId'>;
 }
 
-/** `ended_reason` of a session ended by a block (KD-4, DC-9). */
+/** `ended_reason` of a session ended by a block. */
 export const ENDED_BY_BLOCK = 'account_disabled';
 
 /**
- * Sessions as rows of `identity_sessions` (KD-2, ADR-0001): the browser holds 32 random bytes in
+ * Sessions as rows of `identity_sessions`: the browser holds 32 random bytes in
  * base64url, the database their SHA-256. Limits are not stored in the row: the value of the
  * `sign_in_settings` key is read with the session and parsed by its schema on every request, so a new value
  * applies from the next request. The request

@@ -47,7 +47,7 @@ export const hasRepeats = (keys: readonly string[]): boolean =>
   new Set(keys).size !== keys.length;
 
 /**
- * The export file of a conversation (history-organisation KD-5, DD «Файл выгрузки»): the root's entries by `seq` in
+ * The export file of a conversation (DD «Файл выгрузки»): the root's entries by `seq` in
  * their stored form, the full results of its calls, the documents and the files of the tree with their bytes in
  * base64. The export builds it and the import parses it; the field order is the order of the file.
  */
@@ -155,14 +155,14 @@ export function exportedEntries(
   });
 }
 
-/** The limit of an export file in bytes: the largest body the web's rewrite passes to the API (KD-5). */
+/** The limit of an export file in bytes: the largest body the web's rewrite passes to the API. */
 const EXPORT_LIMIT_BYTES = MAX_FILE_MB_MAX * MEGABYTE;
 
 /** The length of `size` bytes in base64: four characters per started group of three. */
 const base64Length = (size: number): number => Math.ceil(size / 3) * 4;
 
 /**
- * Whether files of these sizes, in base64, alone make the export file larger than its limit (DC-10): checked before
+ * Whether files of these sizes, in base64, alone make the export file larger than its limit: checked before
  * any byte is read.
  */
 export function filesExceedExportLimit(sizes: readonly number[]): boolean {

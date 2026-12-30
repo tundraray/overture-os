@@ -75,7 +75,7 @@ const NO_TOOLS_CONTENT: AgentContent = {
   skills: [],
 };
 
-/** An agent's run whose version names no tool and no server (code-execution AC-01.2, UC-3). */
+/** An agent's run whose version names no tool and no server. */
 const NO_TOOLS: RunStart = {
   version: {
     id: id(901),
@@ -295,9 +295,9 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
   );
 }
 
-// code-execution AC-01.5, KD-9: direction-override and zero-width characters hide what a script does.
+// direction-override and zero-width characters hide what a script does.
 const HIDDEN_CODE_POINTS = [0x202e, 0x2067, 0x200b, 0x2060, 0xfeff];
-// KD-9 (security review): a line terminator the card draws inside a line lets code after a `//` comment run unseen.
+// a line terminator the card draws inside a line lets code after a `//` comment run unseen.
 const INLINE_LINE_BREAKS = [
   ['a lone CR', String.fromCodePoint(0x0d)],
   ['U+2028', String.fromCodePoint(0x2028)],
@@ -610,7 +610,7 @@ describe("a call from code is admitted only when the gate allows its server–to
   });
 });
 
-// agent-harness AC-02.2, AC-02.3, DC-2, KD-6: MCP arguments are held against the tool's stored JSON Schema; a
+// MCP arguments are held against the tool's stored JSON Schema; a
 // refusal names each wrong argument and what was expected, its text bounded; a schema that cannot be built lets
 // the call through unchecked, with the reason; a call from code gets the same text and one audit record.
 

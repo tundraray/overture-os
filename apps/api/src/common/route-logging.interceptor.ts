@@ -86,7 +86,7 @@ function codeOf(
 ): ThreadsErrorCode | undefined {
   if (error instanceof AgentsError) {
     switch (error.code) {
-      // A tree deleted mid-read of a conversation is the conversation missing (Flow 6).
+      // A tree deleted mid-read of a conversation is the conversation missing.
       case 'AGENT_NOT_FOUND':
         return notFound;
       case 'NOT_FINISHED':
@@ -113,7 +113,7 @@ function codeOf(
 }
 
 /**
- * 409 START_REFUSED of the first message and of a restart (design-runtime.md, Error handling): the
+ * 409 START_REFUSED of the first message and of a restart (Error handling): the
  * reason — a model refusal, `model_not_configured` or a provider refusal (`provider_missing`,
  * `provider_disabled`, `provider_key_missing`) — and the refused model, `null` on
  * `record_unavailable` and `model_not_configured`.

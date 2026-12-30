@@ -133,8 +133,8 @@ const MENU_ITEMS = [
   'Delete',
 ];
 
-describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
-  // feed-widgets AC-11.5 (UXRD FW-12): red when «Open beside» is not the first item, or stands on the row of the
+describe('ThreadHistoryItem — «⋯» menu', () => {
+  // red when «Open beside» is not the first item, or stands on the row of the
   // conversation in the main area.
   it.each([
     {
@@ -164,7 +164,7 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
   );
 });
 
-describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', () => {
+describe('ThreadHistoryItem — rename field', () => {
   it('Enter saves the trimmed title once, closes the field and returns focus to the thread link', async () => {
     const user = userEvent.setup();
     const { onRename } = renderItem('Release plan');
@@ -339,7 +339,7 @@ describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', ()
   });
 });
 
-describe('ThreadHistoryItem — title (AC-01.6, D-06)', () => {
+describe('ThreadHistoryItem — title (D-06)', () => {
   it('a thread without a title reads «New chat» and opens the field with it', async () => {
     const user = userEvent.setup();
     renderItem(undefined);

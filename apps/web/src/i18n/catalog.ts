@@ -29,7 +29,7 @@ const ru: Messages = {
 
 type MessageTree = { [key: string]: string | MessageTree };
 
-/** `over` laid on `base`, key by key, so a text missing from `over` shows from `base` (NFR-02). */
+/** `over` laid on `base`, key by key, so a text missing from `over` shows from `base`. */
 function overlay(base: MessageTree, over: MessageTree): MessageTree {
   const result: MessageTree = { ...base };
   for (const [key, value] of Object.entries(over)) {

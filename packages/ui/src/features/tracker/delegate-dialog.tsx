@@ -58,7 +58,7 @@ export type DelegateDialogProps = {
 };
 
 /**
- * TT-09 "Delegate to agent" (settings-form, dialog form; UXRD KD-6; Flow 2). The body mounts with the open dialog,
+ * TT-09 "Delegate to agent" (settings-form, dialog form; UXRD KD-6). The body mounts with the open dialog,
  * so every open starts from the agent of the last delegation — while «+» still lists it — or the chat agent.
  */
 export function DelegateDialog({

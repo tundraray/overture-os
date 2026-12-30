@@ -36,7 +36,7 @@ export function AdminScreen({ section, page }: AdminScreenProps) {
     const at = [section, page.kind, pageKey, hash].join('|');
     if (focusedFor.current === at) return;
     focusedFor.current = at;
-    // A new system record's editor leads focus to its field "Name" (deep-agents UXRD, Accessibility).
+    // A new system record's editor leads focus to its field "Name" (Accessibility).
     if (page.kind === 'new' && page.recordKind !== undefined) return;
     // A setting form's anchor (the palette's «Settings») leads focus to the form's heading instead.
     focusShellTarget(hashFocusTarget(hash) ?? 'page-title', logger);

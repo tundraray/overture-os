@@ -39,8 +39,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { TrackerService } from './tracker.service';
 
 /**
- * What a route logs of a task: ids, the status and counts, never a title, a description, a comment or a label (NFR-03,
- * tracker-extras NFR-03).
+ * What a route logs of a task: ids, the status and counts, never a title, a description, a comment or a label.
  */
 const taskOutcome = (view: TrackerTaskView) => ({
   taskId: view.id,
@@ -50,7 +49,7 @@ const taskOutcome = (view: TrackerTaskView) => ({
 });
 
 /**
- * The tracker routes (task-tracker design-server.md, Contract Definitions), under `SessionGuard`: the
+ * The tracker routes (Contract Definitions), under `SessionGuard`: the
  * owner is the session's, another user's task answers 404 `TRACKER_TASK_NOT_FOUND` as a missing one. Every
  * route is logged once with its ids, the lengths of its texts, its outcome and duration.
  */

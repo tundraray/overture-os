@@ -22,7 +22,7 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
-// AC-10.1, AC-10.2, AC-10.5; invariants 2 and 3 (design-inline-vis.md, KD-3, KD-4, KD-8).
+// 5; invariants 2 and 3.
 describe('buildFrameDocument', () => {
   it('disables the peer connection constructor during frame initialization', () => {
     const frameWindow = { RTCPeerConnection: class {} };
@@ -80,7 +80,7 @@ describe('buildFrameDocument', () => {
   });
 });
 
-// KD-6: the model's code runs in the frame's window and can send anything; the host reads a message as data only.
+// the model's code runs in the frame's window and can send anything; the host reads a message as data only.
 // Catches: an error text of any length kept in React state and drawn (a million characters stretch the feed); a height
 // that is not a finite number reaching the frame's style; a message of another shape taken for one of the three.
 describe('readFrameMessage', () => {

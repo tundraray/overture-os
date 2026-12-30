@@ -7,7 +7,6 @@ import { isFinePointer } from './use-media-query';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-/** The two focus targets as the shell renders them: the composer field and HD-03. */
 function mountTargets(): {
   composer: HTMLTextAreaElement;
   pageTitle: HTMLHeadingElement;
@@ -25,7 +24,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('lib/focus — pointer rule (AC-03.1, UXRD 7.4)', () => {
+describe('lib/focus — pointer rule (UXRD 7.4)', () => {
   it.each([
     { pointer: 'fine', fine: true, target: 'composer' },
     { pointer: 'coarse', fine: false, target: 'page-title' },

@@ -100,8 +100,8 @@ export function DocumentCompact({
 }
 
 /**
- * The tab "Documents" (UXRD DC-02, feed-widgets FW-01): the conversation's documents, newest first; a document opens as
- * its own tab (feed-widgets KD-1).
+ * The tab "Documents": the conversation's documents, newest first; a document opens as
+ * its own tab.
  */
 export function DocumentsTab({
   threadId,

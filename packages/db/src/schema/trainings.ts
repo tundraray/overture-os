@@ -24,8 +24,9 @@ import { externalJsonb, externalText } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * One training of one agent (self-learning design-training.md, KD-6, Data Model). The id is its `trainer` task
- * and that task's conversation: a training's root, or the sub-agent of a chat in a test run; who started it and when are theirs. Conversation and
+ * One training of one agent. The id is its `trainer` task
+ * and that task's conversation: a training's root, or the sub-agent of a chat in a test run; who started it and when
+ * are theirs. Conversation and
  * version ids in its lists have no foreign key — the ADR-0024 exception for slot lists: conversations are never deleted
  * physically, and a version goes only with its agent, which takes the row with it.
  */
@@ -35,7 +36,7 @@ export const trainings = app.table(
     id: uuid('id')
       .primaryKey()
       .references(() => conversations.id, { onDelete: 'cascade' }),
-    /** Empty only in a test run before its agent is created (design-test-run.md, Data Model). */
+    /** Empty only in a test run before its agent is created. */
     agentId: uuid('agent_id').references(() => agents.id, {
       onDelete: 'cascade',
     }),
@@ -49,9 +50,9 @@ export const trainings = app.table(
     }).notNull(),
     /** When the budget stopped the training at its cap; null — it did not. */
     cappedAt: timestamp('capped_at', { withTimezone: true }),
-    /** The number of a training's latest round, from 1; `retrain` adds one, a test run never changes it (KD-4). */
+    /** The number of a training's latest round, from 1; `retrain` adds one, a test run never changes it. */
     round: integer('round').notNull().default(1),
-    /** The start of the latest round: the row's insert, then the commit of each `retrain` (KD-4). */
+    /** The start of the latest round: the row's insert, then the commit of each `retrain`. */
     roundStartedAt: timestamp('round_started_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -81,9 +82,9 @@ export const trainings = app.table(
     description: externalText('description'),
     /** A test run's tests, up to 5 in order; a training's list is empty. */
     tests: externalJsonb('tests').$type<TestRunTest[]>().notNull().default([]),
-    /** The plan of a test run the user confirmed (design-trainer-dialog.md, KD-3); null before it. */
+    /** The plan of a test run the user confirmed; null before it. */
     plan: externalJsonb('plan').$type<TestRunPlan>(),
-    /** The existing agent the user took instead of a new one (KD-5); set — the test run is over. */
+    /** The existing agent the user took instead of a new one; set — the test run is over. */
     takenAgentId: uuid('taken_agent_id').references(() => agents.id, {
       onDelete: 'set null',
     }),

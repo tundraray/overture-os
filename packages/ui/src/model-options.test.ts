@@ -99,10 +99,10 @@ const offered = (
     locale: 'en',
   }).map((option) => [option.value, option.unavailableReason]);
 
-// AC-13.3, AC-14.1: a model of a provider that does not work gets its reason.
-// model-catalogue AC-06.1, AC-06.3, AC-19.2, AC-19.3, AC-04.2 (MK-07): what each place offers and why a model cannot be
+// a model of a provider that does not work gets its reason.
+// what each place offers and why a model cannot be
 // chosen there; a disabled model or one of a broken provider is offered only as the chosen one; purposes never mix.
-describe('model readiness and choice options (KD-5, MK-07)', () => {
+describe('model readiness and choice options', () => {
   it.each<[string, () => unknown, unknown]>([
     [
       'a model whose provider is missing',

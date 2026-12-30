@@ -44,9 +44,9 @@ export interface CallState {
   /** When the call went out (`tool_sent`); `null` for a call without the intent. */
   readonly sentAt: string | null;
   /**
-   * The subagent tasks a sent `task` call waits for and the task of the list it names (deep-agents/design-task.md
-   * KD-8); `null` for every other call. The next step of the agent closes such a call from the `child_finished`
-   * of its subagents (data-model/design-runtime.md).
+   * The subagent tasks a sent `task` call waits for and the task of the list it names; `null` for every other call.
+   * The next step of the agent closes such a call from the `child_finished`
+   * of its subagents.
    */
   readonly delegation: CallDelegation | null;
   /** The closing record; `null` while the call is open. */
@@ -66,7 +66,7 @@ const {
 } = ToolCallStateSchema.enum;
 
 /**
- * The agents a call launched, in launch order (chat-aui-model design-timeline.md KD-4): the child of its result
+ * The agents a call launched, in launch order: the child of its result
  * (`start_agent`, `start_deep_agent`, `start_trainer`, a single `task`), otherwise the subagents its `tool_sent`
  * names, in item order for a list; `undefined` when nothing was launched.
  */

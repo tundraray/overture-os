@@ -21,7 +21,7 @@ function renderHeaderView({ title, workspaceOpen = false }: ViewOptions) {
   );
 }
 
-describe('ChatHeaderView — HD-03 title by HeaderTitle (AC-07.2, AC-07.3, AC-12.1)', () => {
+describe('ChatHeaderView — HD-03 title by HeaderTitle', () => {
   it('loading: the h1 is busy with a skeleton and does not show «New chat» yet', () => {
     renderHeaderView({ title: { kind: 'loading' } });
 
@@ -32,7 +32,7 @@ describe('ChatHeaderView — HD-03 title by HeaderTitle (AC-07.2, AC-07.3, AC-12
     expect(screen.queryByText('New chat')).toBeNull();
   });
 
-  it('empty (TH-06 / TH-07): the h1 shows no title, no skeleton and no «New chat»', () => {
+  it('empty: the h1 shows no title, no skeleton and no «New chat»', () => {
     renderHeaderView({ title: { kind: 'empty' } });
 
     const heading = screen.getByRole('heading', { level: 1 });

@@ -71,7 +71,7 @@ export interface McpServerAuditState {
   readonly enabled: boolean;
   /** Names of the listed tools; `null` while the server has no list. */
   readonly tools: readonly string[] | null;
-  /** The administrator's note; empty when there is none (mcp-source-notes KD-4). */
+  /** The administrator's note; empty when there is none. */
   readonly note: string;
   readonly sharedToken?: typeof SECRET_MARK;
 }
@@ -112,7 +112,7 @@ export interface McpServerRemoval {
 
 /**
  * Registration as the admin sent it, with the server's own OAuth return address the controller built and the
- * admin, whose own account a `token` server gets (personal-token KD-6).
+ * admin, whose own account a `token` server gets.
  */
 export type McpServerRegistration = (
   | Exclude<RegisterMcpServerBody, { readonly mode: 'token' }>
@@ -155,7 +155,7 @@ const PROBE_REQUEST = {
   },
 };
 
-/** PKCE method the platform uses (KD-4); a server that does not announce it cannot be connected. */
+/** PKCE method the platform uses; a server that does not announce it cannot be connected. */
 const PKCE_METHOD = 'S256';
 
 /** A credential failure before a listing (an admin token refresh that got no answer) as the check's refusal. */
@@ -241,8 +241,8 @@ function toolViewOf(tool: McpTool): McpToolView {
 }
 
 /**
- * The server for the admin: whether a shared token and an OAuth client secret are set, never their values
- * (AC-13.5, AC-35.5). The row does not tell a client the admin entered from one the platform registered, so the
+ * The server for the admin: whether a shared token and an OAuth client secret are set, never their values. The row
+ * does not tell a client the admin entered from one the platform registered, so the
  * client id is shown for either.
  */
 function viewOf(row: McpServerRow): McpServerView {
@@ -348,7 +348,7 @@ function difference(
 }
 
 /**
- * The admin's registry (KD-1, KD-2): a server is checked over the network before anything is stored, and the
+ * The admin's registry: a server is checked over the network before anything is stored, and the
  * check, OAuth discovery and client registration run before the write and outside any transaction
  * (repository-over-transaction.md). Writes return the before/after without secret values for the audit (Invariant 6).
  */
@@ -385,10 +385,10 @@ export class McpRegistry {
   }
 
   /**
-   * Registers a checked server (DC-6): `shared` — enabled with the tools its token lists; `oauth` — the
+   * Registers a checked server: `shared` — enabled with the tools its token lists; `oauth` — the
    * platform's OAuth client registered at the server's authorization server, or the ready client the admin
-   * entered, waiting for the admin's account (DC-7); `token` — enabled with the tools the admin's own token lists,
-   * stored with his account in one transaction (personal-token KD-6, Flow 4). A failed check stores nothing.
+   * entered, waiting for the admin's account; `token` — enabled with the tools the admin's own token lists,
+   * stored with his account in one transaction. A failed check stores nothing.
    */
   async register(input: McpServerRegistration): Promise<McpServerWrite> {
     const startedAt = Date.now();
@@ -471,9 +471,9 @@ export class McpRegistry {
   }
 
   /**
-   * Switches the server on or off, replaces its shared token and writes its note; a new token is checked first
-   * (DC-6, DC-7). A note alone never reaches the MCP server and is written in any mode and status (mcp-source-notes
-   * DC-3). The log carries the note's length, never its text.
+   * Switches the server on or off, replaces its shared token and writes its note; a new token is checked first. A
+   * note alone never reaches the MCP server and is written in any mode and status. The log carries the note's length,
+   * never its text.
    */
   async update(
     name: string,
@@ -523,7 +523,7 @@ export class McpRegistry {
   /**
    * Reads the server's tool list anew: with the shared token, or with the account of the admin `actorId`
    * on an `oauth` or `token` server — without one, `MCP_ACCOUNT_REQUIRED`; a token the server rejects loses his
-   * account (personal-token KD-6).
+   * account.
    */
   async refreshTools(name: string, actorId: string): Promise<McpToolsRefresh> {
     const credentials = await this.accounts.credentialsFor(
@@ -656,7 +656,7 @@ export class McpRegistry {
     };
   }
 
-  /** Stores the account; an admin's account on a server waiting for its list also fills the list (Flow 1). */
+  /** Stores the account; an admin's account on a server waiting for its list also fills the list. */
   async finishConnect(input: McpConnectReturn): Promise<McpConnectResult> {
     const finished = await this.accounts.finish(input);
     const { request } = finished;
@@ -672,7 +672,7 @@ export class McpRegistry {
   }
 
   /**
-   * The admin's fresh account reads the list of a waiting server and switches it on (Flow 1). A failed read
+   * The admin's fresh account reads the list of a waiting server and switches it on. A failed read
    * leaves the server waiting: `tools_failed`; a server removed meanwhile is `connect_failed`.
    */
   private async completeAdminAccount(
@@ -704,7 +704,7 @@ export class McpRegistry {
     }
   }
 
-  /** Removes the server; the cascade removes every account on it (AC-13.6). */
+  /** Removes the server; the cascade removes every account on it. */
   async remove(name: string): Promise<McpServerRemoval> {
     const startedAt = Date.now();
     const row = await this.mcpServerRows.delete(name);
@@ -761,7 +761,7 @@ export class McpRegistry {
       const tools = listed
         .map((tool) => toMcpTool(name, tool))
         .sort((a, b) => a.tool.localeCompare(b.tool));
-      // One record per listing about the declared result shapes (tool-output-shapes design-core.md, Logging),
+      // One record per listing about the declared result shapes (Logging),
       // measured by the same function the agent's step uses; the shape text and the schema stay out of the log.
       const shapes = tools.flatMap(({ tool, outputSchema }) =>
         outputSchema === undefined
@@ -794,10 +794,11 @@ export class McpRegistry {
   }
 
   /**
-   * KD-4: the server answers a request without a token with 401; its protected-resource metadata names the
+   * the server answers a request without a token with 401; its protected-resource metadata names the
    * authorization server, whose metadata has PKCE `S256`. With a ready client of the admin that client is
    * stored as given; otherwise the metadata must have a registration endpoint, and the platform registers
-   * as a public client with one return address, the server's own. OAuth support is decided by the protected-resource metadata,
+   * as a public client with one return address, the server's own. OAuth support is decided by the protected-resource
+   * metadata,
    * never by a fallback to the server's origin.
    */
   private async oauthClientOf({
@@ -940,7 +941,7 @@ export class McpRegistry {
   }
 }
 
-/** The token was refused even after a refresh: the account it came from is lost (KD-5). */
+/** The token was refused even after a refresh: the account it came from is lost. */
 function isRejectedToken(error: unknown): boolean {
   return (
     error instanceof McpError &&

@@ -14,7 +14,7 @@ import type { IdentityProviderRow } from '@overture-os/db';
 import { httpError } from '../../common/api-error';
 
 /**
- * Settings of a provider as `identity_providers.options` stores them, the client secret as is (KD-7);
+ * Settings of a provider as `identity_providers.options` stores them, the client secret as is;
  * the column accepts any JSON, so a row is read through this schema.
  */
 export const ProviderOptionsSchema = z.object({
@@ -30,7 +30,7 @@ export interface Provider {
   type: ProviderType;
   name: string;
   enabled: boolean;
-  /** Raised by every change, so the sign-in rebuilds its client config (AC-03.3). */
+  /** Raised by every change, so the sign-in rebuilds its client config. */
   version: number;
   options: ProviderOptions;
 }
@@ -62,13 +62,13 @@ export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 const DISCOVERY_TIMEOUT_MS = 5000;
 const DISCOVERY_PATH = '/.well-known/openid-configuration';
 
-/** The settings the admin gives per type (KD-1); `google` uses the issuer fixed in code. */
+/** The settings the admin gives per type; `google` uses the issuer fixed in code. */
 const REQUIRED_FIELDS: Record<ProviderType, (keyof ProviderOptions)[]> = {
   google: ['clientId', 'clientSecret'],
   oidc: ['issuer', 'clientId', 'clientSecret'],
 };
 
-/** A type outside the list answers 400 VALIDATION_FAILED with reason `unknown_type` (AC-03.5). */
+/** A type outside the list answers 400 VALIDATION_FAILED with reason `unknown_type`. */
 export function parseProviderType(type: string): ProviderType {
   const parsed = ProviderTypeSchema.safeParse(type);
   if (!parsed.success)
@@ -76,7 +76,7 @@ export function parseProviderType(type: string): ProviderType {
   return parsed.data;
 }
 
-/** Whether every setting of the type is set (`ProviderView.complete`, DC-6). */
+/** Whether every setting of the type is set. */
 export function isComplete(
   type: ProviderType,
   options: ProviderOptions,
@@ -99,7 +99,7 @@ export function toOptionsView(
 /**
  * The settings to store after an admin change: only the fields of the type, each replaced only when
  * sent (so the secret stays unless a new one is passed). A newly sent `oidc` issuer is checked by
- * discovery first; a failed check throws 422 PROVIDER_CHECK_FAILED and nothing is to be stored (DC-6).
+ * discovery first; a failed check throws 422 PROVIDER_CHECK_FAILED and nothing is to be stored.
  */
 export async function resolveProviderOptions(params: {
   type: ProviderType;

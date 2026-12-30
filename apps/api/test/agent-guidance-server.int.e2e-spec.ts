@@ -1,28 +1,3 @@
-// agent-guidance / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/agent-guidance/design-server.md (v1.2), KD-1 .. KD-8, Flows 1, 3, 4, 5, Contract Definitions.
-// PRD: docs/features/agent-guidance/prd.md (v1.2) FR-01, FR-03, FR-04, FR-05, FR-06, FR-07; NFR-02.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `runtime-fixes-send.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users and
-// conversations per test, no sleeps (synchronise on rows and the scripted model's calls). The API is the lowest level that holds these
-// defects: `set_personal_instructions`, the library behind `read_skill` and the decision route are wired in `apps/api`.
-//
-// Budget: Integration 5 of 5, E2E 0. INT-4 is the skills isolation of plugins design-skills.md (Tests) on the real library.
-// INT-5 is the main path of the chat's `present` of generative-ui design.md (Tests); its schema rules and its place in the chat's
-// declaration are unit rows in `packages/contracts` and `packages/agents`.
-//
-// Proven elsewhere and not repeated here:
-// - unit, `packages/agents/src/agent/rules/call-rule.spec.ts`: in a schedule's run a question card is sent without asking and a card of any other
-//   non-changing kind (so `identity.instructions`) is refused `unattended` (AC-02.1, AC-04.9).
-// - `agent-platform-chat.int.e2e-spec.ts` INT-4: another user does not see or count the owner's open cards and gets
-//   `DECISION_NOT_FOUND` for a plain decision; INT-1 and INT-2 here add the bodies with `args` and `answers`, which take another path.
-// - contract schemas: the limits of a question, an answer and an instruction (library behaviour of zod).
-// - unit, `packages/agents`: `read-skill.spec.ts` (a part by name, an unknown part, a chip, `<plugin>:<name>`, the preload's name),
-//   `skill-block.spec.ts` (script tools only after a read, a preload outside the list), `chat-listing.spec.ts` (the flag of the
-//   catalogue), `tool-declaration.spec.ts` (the catalogue of every session kind, the subagent's included).
-// - not automated: the training tree's `ask_user` (the existing `sendUnasked` path).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -85,7 +60,7 @@ import {
 const TEST_TIMEOUT_MS = 120_000;
 /** The model of the file's built-in records: the chat and its agents run on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
-/** The lines the step puts before the two instruction texts (KD-3). */
+/** The lines the step puts before the two instruction texts. */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
 const PERSONAL_HEADING = 'Instructions from the user you work for:';
@@ -168,7 +143,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   let harness: TestApp;
   let admin: Session;
   let roleId: string | undefined;
-  /** The role whose members lead plugins (INT-4). */
+  /** The role whose members lead plugins. */
   let leadRoleId: string | undefined;
   /** Every user the file made: deleted in `afterAll`, their conversations and records by cascade. */
   const users: string[] = [];
@@ -179,7 +154,6 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   let lead: () => Promise<Session>;
 
   beforeAll(async () => {
-    // The log is kept for INT-1: the personal instruction must not reach it.
     harness = await createTestApp({ workers: true, captureLog: true });
     harness.model.completeText({ text: 'Conversation title' });
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
@@ -251,19 +225,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     );
   }
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.6 the text is saved with the user's edits only after the confirmation; a declined card changes nothing.
-  // AC: AC-04.8 the tool writes only the calling user's text. AC-04.3 the text reaches neither the call's audit nor the log.
-  // AC: AC-04.4 an edited text that fails the schema is 400 and the card stays open. AC-04.7 from the next step the block carries the saved text.
-  // Business constraints 1-3: rights, isolation between users, exactly one audit record per tool call.
-  // Catches: (1) the text saved when the model calls the tool, before or without the user's approval; (2) the model's proposal saved
-  //   instead of the text the user edited; (3) another user approving the card with a text of his own (the decision's `args` path
-  //   reads the question before the owner check of a plain decision); (4) a write into another user's row; (5) the instruction text
-  //   copied into the result the model reads, the audit table or the log; (6) zero or two result records for one call; (7) a saved text
-  //   that does not reach the chat's next model call.
-  // The call's arguments stay in the user's own conversation history (the answer, the decision and the result record), as the card does.
   it(
-    'INT-1 AC-04.3, AC-04.4, AC-04.6, AC-04.7, AC-04.8: a personal instruction is saved only by the owner approval, as edited, into the caller row only, with one result record per call that carries no text',
+    'a personal instruction is saved only by the owner approval, as edited, into the caller row only, with one result record per call that carries no text',
     async () => {
       const a = await user();
       const b = await user();
@@ -388,16 +351,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 the agent's question reaches the user as a card with the form. AC-01.2 the answers reach the model as the call's result.
-  // AC: AC-01.3 the model learns what the user left unanswered. chat-forms AC-01.4, KD-2 answers that fail the form's check are 400
-  //   VALIDATION_FAILED with the violations by id, the card stays open. NFR-02 isolation. AC-01.6 the call is audited like any tool.
-  // Catches: (1) a question that opens no card, or a card without the questions; (2) answers that never reach the model, or reach it for the
-  //   wrong question; (3) a skipped card told to the model as "nobody can answer" (or the reverse), so it cannot tell a silent user from
-  //   an unattended run; (4) answers that do not fit the questions accepted, or closing the card with the error; (5) another user
-  //   answering the owner's question; (6) zero or two result records for one question call.
   it(
-    'INT-2 AC-01.1, AC-01.2, AC-01.3, AC-01.6, chat-forms AC-01.4: a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers or the skip reach the model',
+    '6, chat-forms AC-01.4: a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers or the skip reach the model',
     async () => {
       const a = await user();
       const b = await user();
@@ -532,14 +487,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.1 every agent gets the organisation's text from the next step. AC-03.3, AC-03.4 only the administrator changes the text.
-  // AC: AC-04.1 the user's agent gets the personal text. AC-04.2 an agent gets the text of the one it works for. NFR-02 isolation.
-  // Catches: (1) a plain user writing or reading the organisation's instruction; (2) an instruction block that never reaches the model
-  //   call of the chat or of the agent it started; (3) one user's personal text in another user's prompt (the owner of the block
-  //   taken from anything but the task's owner).
   it(
-    'INT-3 AC-03.1, AC-03.4, AC-04.1, AC-04.2: only an administrator writes the organisation instruction; it and the task owner personal text reach every model call, another user text never',
+    'only an administrator writes the organisation instruction; it and the task owner personal text reach every model call, another user text never',
     async () => {
       const a = await user();
       const b = await user();
@@ -662,16 +611,23 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     });
   }
 
-  // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC (plugins design-skills.md, Tests: isolation; prd AC-01.1, AC-01.2, AC-04.1, AC-04.3; agent-guidance DC-3, DC-4): the chat and
-  //   an agent read a skill of the user's own list and are refused a colleague's private one; the catalogue names only the list's
-  //   skills; a skill's script is a tool from the step after its read and runs; a colleague's private skill cannot be attached by id;
-  //   a skill's name starts no skill; a plugin's agent starts by `<plugin>:<name>`, and the skill it preloads that left the plugin is
+  // ------------------------------------------------------------------------------------------------------------
+  // AC (Tests: isolation): the chat and
+  //   an agent read a skill of the user's own list and are refused a colleague's private one; the catalogue names only
+  //   the list's
+  //   skills; a skill's script is a tool from the step after its read and runs; a colleague's private skill cannot be
+  //   attached by id;
+  //   a skill's name starts no skill; a plugin's agent starts by `<plugin>:<name>`, and the skill it preloads that left
+  //   the plugin is
   //   skipped with a log line, its text never read for the recipient.
-  // Catches: (1) `read_skill` or the catalogue reading past the task owner's list (a colleague's private skill, in the chat or an agent);
-  //   (2) a foreign skill attached to one's own agent by id; (3) a preload read by id past the list - through a colleague's agent shared
-  //   in a plugin; (4) the script tool of a read skill not wired to the run; (5) a skill's text run as an agent's prompt; (6) a plugin's
-  //   agent not reachable by its list name. Reading a part, a skill with auto-invocation off and its chip are rows of `read-skill.spec.ts`
+  // Catches: (1) `read_skill` or the catalogue reading past the task owner's list (a colleague's private skill, in the
+  // chat or an agent);
+  //   (2) a foreign skill attached to one's own agent by id; (3) a preload read by id past the list - through a
+  //   colleague's agent shared
+  //   in a plugin; (4) the script tool of a read skill not wired to the run; (5) a skill's text run as an agent's
+  //   prompt; (6) a plugin's
+  //   agent not reachable by its list name. Reading a part, a skill with auto-invocation off and its chip are rows of
+  //   `read-skill.spec.ts`
   //   and `chat-listing.spec.ts`; the script offer before and after a read is a row of `skill-block.spec.ts`.
   it(
     'INT-4 skills: read_skill, the catalogue and the preload follow the owner list in the chat, an agent and a plugin agent; a foreign skill is neither read nor attached',
@@ -712,7 +668,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         agentBody(recordName('AG4 skilled agent'), { model: DEFAULT_MODEL }),
       );
 
-      // DC-4: a colleague's private skill cannot be attached by its id
+      // a colleague's private skill cannot be attached by its id
       const unseen = await expectError(
         apiRequest(
           harness.app,
@@ -882,7 +838,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       expect(resultsOf(view, scriptTool)).toEqual([
         ['success', null, 'AG4 script ran'],
       ]);
-      // DC-3: a skill's name starts what a missing name starts, a temporary agent: the skill's text is not its prompt
+      // a skill's name starts what a missing name starts, a temporary agent: the skill's text is not its prompt
       expect(named.calls.length).toBeGreaterThanOrEqual(1);
       expect(
         named.calls.filter((call) => toldState(call).includes(ownText)),
@@ -929,10 +885,6 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // INT-5 -------------------------------------------------------------------------------------------------------------
-  // generative-ui design.md (Tests): the main chat shows a visual report through its own `present` call; malformed input never becomes UI.
-  // Catches: (1) `present` not offered to the main chat or not run there; (2) the report's arguments not kept in the history the web
-  //   renders from; (3) a report that fails the schema accepted instead of refused with the field path the model must correct.
   it(
     'INT-5 generative-ui: the chat present call keeps its report in the history; a malformed report is refused naming the field',
     async () => {

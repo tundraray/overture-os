@@ -23,7 +23,7 @@ import { ComposerPlacementContext } from './composer-placement';
 /** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer (DS selection-actions, "Variants & Sizes"). */
 export const SELECTION_ACTION_CLASS = 'pointer-coarse:h-10 [&_svg]:size-3.5';
 
-/** Marks an answer "Ask aside" can cut a branch after (DC-3): its history number on the message's root. */
+/** Marks an answer "Ask aside" can cut a branch after: its history number on the message's root. */
 export const answerSeqProps = (seq: number | null) =>
   seq === null ? {} : { 'data-answer-seq': String(seq) };
 
@@ -100,7 +100,7 @@ export function SelectionActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** "Quote in message" (SQ-02): the library sets the fragment as the field's quote; the field takes focus. */
+/** "Quote in message": the library sets the fragment as the field's quote; the field takes focus. */
 export const QuoteInComposer: FC = () => {
   const t = useTranslations('chat.selection');
   const placement = useContext(ComposerPlacementContext);

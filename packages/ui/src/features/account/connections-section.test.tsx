@@ -64,14 +64,14 @@ function renderSection(): void {
 const rowOf = (name: string): HTMLElement =>
   screen.getByRole('listitem', { name });
 
-describe('«Connections» (MA-01): a row per server with its badge and action, and the OAuth return', () => {
+describe('«Connections»: a row per server with its badge and action, and the OAuth return', () => {
   afterEach(() => {
     // sonner keeps its toasts in a module store: one test's toast must not reach the next.
     toast.dismiss();
     window.history.replaceState(null, '', '/');
   });
 
-  // AC-14.1, AC-14.3, AC-14.4: «Connect» is a link to the connect route; «Disconnect» sends DELETE and flips the row.
+  // «Connect» is a link to the connect route; «Disconnect» sends DELETE and flips the row.
   it('shows each server with its state and action; «Disconnect» sends DELETE and the row turns to «Sign-in needed»', async () => {
     serveConnections([SENTRY, JIRA]);
     let deleted: string | undefined;
@@ -117,8 +117,6 @@ describe('«Connections» (MA-01): a row per server with its badge and action, a
     ).toBeInTheDocument();
   });
 
-  // AC-14.3, AC-14.5, UXRD Accessibility «Return to «My access» after connecting»: focus on the row's button.
-  // A return without `server` has no row: no focus move, the alert stands above the list.
   it.each([
     {
       name: 'connected → notice',

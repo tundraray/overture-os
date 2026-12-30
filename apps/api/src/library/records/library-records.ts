@@ -155,8 +155,8 @@ function authorOf(user: UserName): RecordAuthor {
 }
 
 /**
- * What the library's services share: the reads of records — the repository's two conditions
- * (ADR-0016) with authors and holders named through `IdentityDirectory` — who
+ * What the library's services share: the reads of records — the repository's two conditions with authors and holders
+ * named through `IdentityDirectory` — who
  * looks, the delete and the audit event.
  */
 @Injectable()
@@ -172,7 +172,7 @@ export class LibraryRecords {
 
   // ---------- Reads ----------
 
-  /** The records the viewer sees, or the one with this id when it is visible (KD-2). */
+  /** The records the viewer sees, or the one with this id when it is visible. */
   async visible(viewer: LibraryViewer, id?: string): Promise<LibraryRecord[]> {
     const rows = await this.repository.findVisible(viewer, id);
     this.logger.info('library list read', {
@@ -192,7 +192,7 @@ export class LibraryRecords {
     return this.named(await this.stored(rows));
   }
 
-  /** The default agent with this key, without a visibility check (data-model design-agents.md, port `RecordLibrary`). */
+  /** The default agent with this key, without a visibility check (port `RecordLibrary`). */
   async builtin(builtinKey: string): Promise<LibraryRecord | undefined> {
     const row = await this.repository.findBuiltin(builtinKey);
     const [record] = await this.named(await this.stored(row ? [row] : []));
@@ -259,7 +259,7 @@ export class LibraryRecords {
 
   /**
    * The plugin's records in their active versions (deleted ones too), the versions its active release names and
-   * its versions with their authors (plugins design-plugins.md).
+   * its versions with their authors.
    */
   private async pluginParts(
     pluginId: string,
@@ -308,8 +308,7 @@ export class LibraryRecords {
   }
 
   /**
-   * The preloaded skills of an agent's list that the viewer's list holds, in the agent's order; no text
-   * (plugins design-skills.md, «`GET /api/library`, `GET /api/library/:id`»).
+   * The preloaded skills of an agent's list that the viewer's list holds, in the agent's order; no text.
    */
   private async connectedSkills(
     body: RecordBody,
@@ -406,8 +405,8 @@ export class LibraryRecords {
   }
 
   /**
-   * A plugin or a record of one, found by the panel condition, for an action of the one who leads it (plugins
-   * KD-7, KD-8). A holder who does not lead it — 403 RECORD_READ_ONLY, anyone else — 404; `undefined` — the id is
+   * A plugin or a record of one, found by the panel condition, for an action of the one who leads it. A holder who
+   * does not lead it — 403 RECORD_READ_ONLY, anyone else — 404; `undefined` — the id is
    * no plugin's.
    */
   async ledOne(
@@ -501,7 +500,7 @@ export class LibraryRecords {
   // ---------- Writes ----------
 
   /**
-   * Marks the record deleted unless it is a default agent (AC-12.2; data-model design-agents.md, KD-7):
+   * Marks the record deleted unless it is a default agent:
    * its versions stay for the conversations that run on them.
    */
   async deleteChecked(actorId: string, record: LibraryRecord): Promise<void> {

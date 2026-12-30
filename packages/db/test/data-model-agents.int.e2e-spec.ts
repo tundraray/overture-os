@@ -1,21 +1,3 @@
-// data-model / agents - integration (real Postgres, one scratch database migrated by the initial set)
-// Design Doc: docs/features/data-model/design-agents.md, Test Strategy UC-6 (covers DC-21, and the row part of DC-22).
-// No PRD and no UXRD for this feature (owner's decision): the Design Doc's acceptance criteria are the source.
-// Test Type: Integration. Budget of the part: 4 of 3 integration skeletons (this file 1, apps/api 2, packages/agents 1), 0 E2E.
-//   The fourth skeleton of the part; it names a defect no other test catches: the default agents are rows of a migration, the start-up parse that
-//   used to catch a broken row is deleted with the seeder (Design Doc, KD-4), so this case is the only guard of those rows.
-//
-// File name and place follow the package convention: `test/*.e2e-spec.ts`, picked up by `vitest.config.e2e.ts` (no migration setup: the case migrates its own
-// scratch database through `ScratchDatabases`, as `data-model-schema.int.e2e-spec.ts` does); the `.int.` infix marks it as integration.
-// Do NOT run it against the development database (packages/db/CLAUDE.md).
-//
-// Already proven elsewhere and NOT repeated here:
-// - DC-22, the three defaults are visible to a user without roles, the administrator cannot delete or share one: INT-1 of
-//   `apps/api/test/custom-agents-library.int.e2e-spec.ts` and the unit rows of `audience-rules.spec.ts` / `save-rules.spec.ts`; this file checks only
-//   the rows exist and parse.
-//
-// Mock boundary: none. Real Postgres, the real migrator, the schemas of `@overture-os/contracts` applied to the rows read back.
-
 import {
   createLibrary,
   createParser,
@@ -78,10 +60,12 @@ interface MigratedAgent {
 }
 
 describe('data-model / agents: a freshly migrated database holds the default agents, each valid for its kind', () => {
-  // AC (DC-21): "A new database holds one agent for each of the keys `chat`, `assistant`, `agent`, `deep_agent`, `trainer`, `judge` and the agent `deep-research` with no key; each, with its active
+  // AC: "A new database holds one agent for each of the keys `chat`, `assistant`, `agent`, `deep_agent`, `trainer`, `judge` and the agent `deep-research` with no key; each, with its active
   //   version, passes the schema of its kind."
-  // Catches: a broken or missing default row - `chat` without the rules the root needs, a `deep_agent` content the schema refuses, two agents for one key,
-  //   a `deep-research` that still carries a key, an agent whose pointer names no version or a version without the active number 1.
+  // Catches: a broken or missing default row - `chat` without the rules the root needs, a `deep_agent` content the
+  // schema refuses, two agents for one key,
+  //   a `deep-research` that still carries a key, an agent whose pointer names no version or a version without the
+  //   active number 1.
   const scratch = new ScratchDatabases();
   let url: string;
 
@@ -93,7 +77,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
   afterAll(() => scratch.dropAll(), ROW_TIMEOUT_MS);
 
   it(
-    'DC-21: a migrated database holds one agent per key chat / assistant / agent / deep_agent / judge / trainer and deep-research without a key, each with its active version 1 valid for its kind',
+    'a migrated database holds one agent per key chat / assistant / agent / deep_agent / judge / trainer and deep-research without a key, each with its active version 1 valid for its kind',
     async () => {
       // Given: an empty database migrated by the initial set; When: every agent and deep agent outside plugins is read with its active version and its "everyone" holder
       const agents = await withDatabase(url, async (client) => {
@@ -120,7 +104,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
         [null, DEEP_RESEARCH_ID],
       ]);
       // Then: every agent is a built-in agent, not deleted, active in version 1 written by no person;
-      //   deep-research has no "everyone" holder: a built-in record is in every list by being built in (plugins AC-17.3)
+      //   deep-research has no "everyone" holder: a built-in record is in every list by being built in
       for (const agent of agents) {
         expect(agent, agent.name).toMatchObject({
           owner_id: null,

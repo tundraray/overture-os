@@ -35,7 +35,7 @@ export type AdminErrorText =
 export type AdminErrorContext = {
   /** The effect of the grant being added: `GRANT_EXISTS` names a permission or a block by it. */
   grantEffect?: GrantEffect;
-  /** The form's phrase around a failed server check (MC-29): "Couldn't register" or "Couldn't save". */
+  /** The form's phrase around a failed server check: "Couldn't register" or "Couldn't save". */
   checkFailed?: 'register' | 'save';
   /** The model provider the form saves or adds a model of: "the {provider} provider is gone" names it. */
   providerName?: string;

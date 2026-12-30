@@ -7,7 +7,7 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-/** A question to a human (data-model/design-runtime.md, KD-3): a task of the tree that is not an agent. */
+/** A question to a human: a task of the tree that is not an agent. */
 export function isQuestion(task: Pick<Task, 'type'>): boolean {
   return task.type === QUESTION_TASK_TYPE;
 }
@@ -32,8 +32,8 @@ export function isScript(task: Pick<Task, 'type'>): boolean {
 }
 
 /**
- * The agent tasks of a tree: every reader of a tree that shows or counts agents skips the questions
- * (data-model/design-runtime.md) and the background scripts.
+ * The agent tasks of a tree: every reader of a tree that shows or counts agents skips the questions and the
+ * background scripts.
  */
 export function agentTasksOf(tree: readonly Task[]): Task[] {
   return tree.filter((task) => !isQuestion(task) && !isScript(task));
@@ -63,7 +63,7 @@ export function runningScriptsOf(
     }));
 }
 
-/** A question of `agentId` waits for the user (data-model/design-runtime.md). */
+/** A question of `agentId` waits for the user. */
 export function hasOpenQuestion(
   tree: readonly Task[],
   agentId: string,
@@ -104,13 +104,13 @@ export function descendantOf(
 
 /**
  * The answer `resolveConfirmation` gives the question; `args` — the user's edit, if the tool allows one;
- * `allowInConversation` — the third answer «allow in this conversation» (improvements design-server.md Flow 2).
+ * `allowInConversation` — the third answer «allow in this conversation».
  */
 export const ConfirmationResolutionSchema = z.object({
   approve: z.boolean(),
   args: z.unknown().optional(),
   allowInConversation: z.boolean().optional(),
-  /** The user's answers to an `agents.question` card; absent — he skipped it (agent-guidance KD-1). */
+  /** The user's answers to an `agents.question` card; absent — he skipped it. */
   answers: FormAnswersSchema.optional(),
   /** What the user said with a refusal: the text of the rejected call's result. */
   comment: z.string().optional(),

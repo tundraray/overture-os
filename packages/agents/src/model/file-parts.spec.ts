@@ -41,8 +41,6 @@ const withheld = (
   reason: Extract<FileDelivery, { kind: 'withheld' }>['reason'],
 ): FileDelivery => ({ kind: 'withheld', reason });
 
-// conversation-files AC-02.1–AC-02.7, DC-7, model-catalogue AC-14.1, AC-14.2: bytes go only where the rule lets them, a withheld file keeps its reason,
-// and the call total goes to the newest files first.
 describe('the rule of kind decides how the model gets each attachment', () => {
   it.each<
     [

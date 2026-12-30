@@ -1,8 +1,9 @@
 import type { AppLogger } from '../../app-platform';
 
 /**
- * Puts the full address of an in-app `path` on the clipboard (history-organisation HO-14). A failure is logged and
- * answers false: the caller shows MC-14 "Couldn't copy the link". Only the address goes to the clipboard (DD §Security).
+ * Puts the full address of an in-app `path` on the clipboard. A failure is logged and
+ * answers false: the caller shows MC-14 "Couldn't copy the link". Only the address goes to the clipboard (DD
+ * §Security).
  */
 export async function copyLink(
   path: string,

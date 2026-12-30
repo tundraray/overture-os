@@ -48,7 +48,7 @@ const isPlaceOf =
     return group.kind === 'section' && group.section.id === request.sectionId;
   };
 
-/** A conversation whose link takes focus once it is drawn in a group `into` accepts (UXRD, «Фокус после действий»). */
+/** A conversation whose link takes focus once it is drawn in a group `into` accepts. */
 type FocusWhenPlaced = {
   entryId: string;
   into: (group: ThreadGroup) => boolean;
@@ -240,7 +240,7 @@ type SectionControls = Pick<
   insertLine: 'before' | 'after' | null;
 };
 
-/** One group of the list: a date group or the pinned ones under their label, a section under its header (HO-01, HO-02). */
+/** One group of the list: a date group or the pinned ones under their label, a section under its header. */
 function ListGroup({
   group,
   before,

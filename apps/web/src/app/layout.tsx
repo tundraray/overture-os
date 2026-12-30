@@ -39,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           disableTransitionOnChange
         >
           {/* The language is request data: with cacheComponents it is read inside a Suspense boundary,
-              and the language root fixes the static `lang` with an inline script (design-web.md, KD-2). */}
+              and the language root fixes the static `lang` with an inline script. */}
           <Suspense fallback={null}>
             <LocaleRoot>
               <TooltipProvider>{children}</TooltipProvider>

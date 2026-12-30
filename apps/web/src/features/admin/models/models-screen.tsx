@@ -11,10 +11,10 @@ import { ModelDefaultsForm } from './model-defaults-form';
 import { ModelProvidersTable } from './model-providers-table';
 
 /**
- * model-providers design-web.md, KD-1: "Models" — blocks one under another. The first three depend on each other
+ * "Models" — blocks one under another. The first three depend on each other
  * (models per provider, "No provider", the defaults' warnings), so the screen holds their three reads and any
- * change of any of them re-reads all three through `reloadAll`. The last block, "Files in conversations"
- * (conversation-files KD-7), depends on none of them and reads on its own.
+ * change of any of them re-reads all three through `reloadAll`. The last block, "Files in conversations", depends on
+ * none of them and reads on its own.
  */
 export function ModelsScreen() {
   const titles = useAdminTitles();

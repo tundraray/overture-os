@@ -9,8 +9,6 @@ const event = (name: HistoryEvent): TurnEndInput => ({
   content: { event: name },
 });
 
-// chat-elements KD-2, Invariant 5: the tools step numbers sources and the feed groups turns by this one rule; a wrong
-// row moves a turn's start and the [n] marks lead to the wrong sources.
 describe('endsTurn — a history entry ends an agent turn', () => {
   it.each<{ name: string; entry: TurnEndInput; expected: boolean }>([
     {

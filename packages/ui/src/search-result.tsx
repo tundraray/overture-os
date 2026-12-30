@@ -59,7 +59,7 @@ export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   };
 }
 
-/** The where-found line (MC-15); null for a title match, which has no such line. The archive's found rows read it too. */
+/** The where-found line; null for a title match, which has no such line. The archive's found rows read it too. */
 export function useWhere(match: ConversationMatch | null): string | null {
   const t = useTranslations('shell.search');
   if (!match || match.place === 'title') return null;

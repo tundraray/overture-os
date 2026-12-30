@@ -16,7 +16,7 @@ import { app } from './app';
 import { conversations } from './conversations';
 import { externalJsonb, externalText, isOneOf } from './helpers';
 
-/** Audit of the tool calls a `run_code` script made; the result is seen only by the script (code-execution KD-6). */
+/** Audit of the tool calls a `run_code` script made; the result is seen only by the script. */
 export const codeCalls = app.table(
   'code_calls',
   {

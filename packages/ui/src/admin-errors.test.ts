@@ -59,7 +59,6 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       {},
       { target: 'login', text: 'This login is already taken' },
     ],
-    // model-providers MC-4, MC-5, MC-7, MC-2
     [
       'MODEL_PROVIDER_NOT_FOUND names the provider',
       refusal(404, 'MODEL_PROVIDER_NOT_FOUND'),

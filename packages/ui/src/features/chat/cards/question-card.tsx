@@ -109,8 +109,9 @@ function pressesMain(
 }
 
 /**
- * The card of an `agents.question` decision in the waiting stack (question-card.md, chat-forms KD-1 – KD-3): the agent's
- * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with every
+ * The card of an `agents.question` decision in the waiting stack (question-card.md): the agent's
+ * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with
+ * every
  * answer. All the answers leave in one decision; «Skip» is `approve: true` without `answers`, and the card never sends
  * `approve: false`. A step with violations of the shared check does not go on: each stands under its field. What is
  * marked lives only here (Invariant 2).
@@ -154,8 +155,9 @@ export function QuestionCard({
 }
 
 /**
- * The card of an `agents.elicitation` decision (question-card.md, variant «Запрос сервера»; chat-forms KD-4): an MCP
- * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names the
+ * The card of an `agents.elicitation` decision (question-card.md, variant «Запрос сервера»): an MCP
+ * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names
+ * the
  * called tool); above it the server's name and address and its whole message, under it who gets the answer. «Send» is
  * `approve: true` with the answers, checked like a question's; «Don't send» is `approve: false`.
  */

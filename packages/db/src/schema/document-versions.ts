@@ -18,7 +18,7 @@ import { documentTime, externalText, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * An immutable version of a notepad document (document-coediting KD-1): rows are never updated, and go only with
+ * An immutable version of a notepad document: rows are never updated, and go only with
  * their document by cascade. Numbers run from 1 without gaps; the document's current version has the greatest one.
  */
 export const documentVersions = app.table(

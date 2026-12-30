@@ -44,24 +44,24 @@ export type ThreadNoticeProps =
       onRetry?: () => void;
       onNewChat: () => void;
     }
-  /** AD-02 (MC-19): a panel address opened without the administrator right. */
+  /** a panel address opened without the administrator right. */
   | { variant: 'no-access' }
-  /** AD-15 (MC-34): a panel record that does not exist; "Back to list" opens its section's list. */
+  /** a panel record that does not exist; "Back to list" opens its section's list. */
   | { variant: 'record-not-found'; section: AdminSection }
   /**
-   * RV-02 (MC-6): a library record page the API answered 404. One screen for a foreign personal, closed,
-   * deleted and missing record, naming nothing of the record (ADR-0016).
+   * a library record page the API answered 404. One screen for a foreign personal, closed,
+   * deleted and missing record, naming nothing of the record.
    */
   | { variant: 'library-not-found' }
-  /** RV-01, the error (MC-6): a library record page could not be read. */
+  /** RV-01, the error: a library record page could not be read. */
   | { variant: 'library-load-error'; onRetry: () => void }
-  /** schedules SH-08 (MC-13): a foreign, deleted or missing schedule. */
+  /** a foreign, deleted or missing schedule. */
   | { variant: 'schedule-not-found' }
-  /** schedules SH-05 «Error» (MC-8): the schedule page could not be read. */
+  /** schedules SH-05 «Error»: the schedule page could not be read. */
   | { variant: 'schedule-load-error'; onRetry: () => void }
-  /** task-tracker TT-12 (MC-14): a foreign, deleted or missing task. */
+  /** a foreign, deleted or missing task. */
   | { variant: 'task-not-found' }
-  /** task-tracker TT-08 «Error» (MC-6): the task could not be read. */
+  /** task-tracker TT-08 «Error»: the task could not be read. */
   | { variant: 'task-load-error'; onRetry: () => void }
   /** A project's page for a closed or missing project: one screen for both, naming nothing of it. */
   | { variant: 'project-not-found'; typedIn: SeedTarget }
@@ -97,9 +97,10 @@ const COPY = {
 } as const satisfies Record<ThreadNoticeProps['variant'], string>;
 
 /**
- * TH-06 / TH-07 replace the feed: the same screen for a foreign, missing or deleted thread (AC-14.2), with focus on its h1.
+ * TH-06 / TH-07 replace the feed: the same screen for a foreign, missing or deleted thread, with focus on its h1.
  * The panel shows the same screen with MC-19 and MC-34,
- * a library record page with MC-6 (RV-02 and its load error), a schedule page with schedules MC-13 and MC-8, a tracker task with task-tracker MC-14 and MC-6.
+ * a library record page with MC-6 (RV-02 and its load error), a schedule page with schedules MC-13 and MC-8, a
+ * tracker task with task-tracker MC-14 and MC-6.
  * `deleted` (E-8, TH-07 «Deleted while open») is the inline notice the feed shows in place of the TH-08 block.
  */
 export function ThreadNotice(props: ThreadNoticeProps) {
@@ -253,7 +254,7 @@ export function CopyTyped({ target }: { target: SeedTarget }) {
 
 type NoticeScreenProps = {
   variant: ScreenVariant;
-  /** 24 px above the heading (the panel's AD-02, AD-15). */
+  /** 24 px above the heading (the panel's AD-02). */
   Icon?: LucideIcon;
   /** The tab title, where the screen owns the tab (RV-02 "Not found — Overture OS"); others leave it to the shell. */
   tab?: string;
@@ -303,7 +304,8 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
 
 /**
  * E-8: h2 (the header keeps the page h1), the reason in an alert announced once, "New chat" described by it.
- * The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New chat" (UXRD 7.4).
+ * The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New chat"
+ * (UXRD 7.4).
  */
 function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
   const headingId = useId();

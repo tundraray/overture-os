@@ -1,22 +1,3 @@
-// agent-platform / web Integration Test — Design Doc: docs/features/agent-platform/design-web.md (v1.1)
-// File: agent-platform-web.int.test.tsx — Test Strategy, "Main Use Cases" UC-1..UC-4 and "Error and Edge Use Cases" UC-E1 (the five tested use cases)
-// Generated: 2026-11-14 | Budget Used: 5 integration skeletons (design-mandated: Test Strategy marks exactly these five surfaces as tested;
-//   over the 3-test default, within the 5-test ceiling — each names a defect no other test catches, see "Catches"), 0/2 E2E (L1 checklist instead)
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom). all five cases are implemented.
-//
-// NOT covered here on purpose (design marks them L1, real browser only): UC-5 spend (AC-29.1, AC-29.2), UC-E2 agent not found
-//   (AC-13.3, AC-21.2), UC-N1 accessibility and width (NFR-08), and the layout/animation checks of the L1 table.
-//   Not tested at all: assistant-ui behaviour with the external store (spike S-1), EventSource reconnect internals, pure presentation.
-//
-// Harness (src/test/): renderWithRuntime(options) from '@/test/render-with-runtime' mounts ChatRuntimeProvider + ChatShell with mocked
-//   next/navigation (controlled pathname, router spy). MSW server from '@/test/msw-server' (onUnhandledRequest: 'error').
-//   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it. TZ = 'Europe/Berlin'.
-//   The implementation tasks rewrite the harness: the AI SDK fixtures (sseFromChunks, historyMessages) go away; the fixtures
-//   for ConversationView, AgentPageView, AgentNode, Confirmation and the `/api/events` frames come with the tasks.
-// Mock boundary: network (MSW) and the event source injected into LiveStore (jsdom has no EventSource; the test supplies its own source and
-//   pushes `ready`, `tree` and `delta` frames through it) + next/navigation. LiveStore, FeedStore, to-feed, useFeedRuntime, the shell,
-//   assistant-ui and every component — real. Do NOT mock features/shell/*, @overture-os/client, @assistant-ui/* or the stores.
-//   Contracts: docs/features/agent-platform/design-chat.md (ConversationView, AgentPageView, AgentNode, Confirmation, history `afterSeq`).
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -65,7 +46,7 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 const THREAD = threadSummary({ id: 'a', title: 'Export' });
-/** The stream once the shell watches conversation `a` (KD-2). */
+/** The stream once the shell watches conversation `a`. */
 const WATCH_A = `${API}/api/events?watch=thread%3Aa`;
 /** The second stream while the tab of agent `c1` is on screen. */
 const WATCH_C1 = `${API}/api/events?watch=agent%3Ac1`;
@@ -155,7 +136,7 @@ const ANSWER_ROW =
   '[data-slot="chain-trigger"], [data-slot="tool-fallback-root"], [data-slot="subagent-list"], [data-slot="reasoning-root"], [data-slot="answer-text"], [data-slot="compact-card"], [data-slot="artifact-card"], [data-slot="agent-handoff"], [data-slot="agent-status-event"]';
 
 /**
- * A turn's message as rows in order (chat-aui-model TL-01): the chain by its summary, a call row by its tool and outcome,
+ * A turn's message as rows in order: the chain by its summary, a call row by its tool and outcome,
  * a subagent block by its accessible name and each item's name and status, a report handoff by its agent's name, a
  * reasoning row by its label, each text as it reads.
  */
@@ -273,7 +254,7 @@ function trackOnePlace(container: HTMLElement, message: string): string[] {
   return breaches;
 }
 
-/** Every phrase the shell's single polite live region speaks from now on, in order (MC-25). */
+/** Every phrase the shell's single polite live region speaks from now on, in order. */
 function trackAnnouncements(): string[] {
   const region = document.querySelector(
     'div[role="status"][aria-live="polite"]',
@@ -348,26 +329,8 @@ function agentHeader(tab: HTMLElement): HTMLElement {
   return header;
 }
 
-describe('Agent platform web: the conversation feed, live and after a re-read (UC-1)', () => {
-  // AC: AC-24.1 "Given a deep-research workflow runs in the conversation, when the user looks at the conversation, then they see the agents the
-  //   coordinator called and their statuses, and the picture updates without a reload."
-  // AC: AC-22.2 "Given an agent is working, when the user looks at its history, then new entries appear without a reload."
-  // AC: DC-1 (design-web) "The feed after a re-read with afterSeq matches the feed built live: entries are neither repeated nor lost."
-  // Behavior: open /chat/a (view: chat answer, an MCP tool call with its result, a confirmed brief, a deep agent run)
-  //   → the event source delivers `ready`, then `delta` parts, then a `tree` note whose re-read (afterSeq = last seq) completes the run
-  //   and adds a report → the draft text is shown until its history entry arrives and is replaced by it; the subagent
-  //   block stands after the turn's chain at its call with the run's status, and the completed run's report is a
-  //   handoff in its place there (chat-aui-model KD-9); no entry appears twice
-  // Catches: to-feed places a decision or a subagent block by the wrong rule (chat-aui-model KD-3), or a re-read with afterSeq duplicates
-  //   or drops entries (invariant 2), or the draft is left next to the entry that replaced it
-  // Verification items:
-  // - draft visible before its history entry exists, gone (not duplicated) after the re-read that brings the entry
-  // - the subagent block stands where its start call was, with the run's status; the approved brief draws no line of its own
-  // - `GET history` after the `tree` note carries afterSeq equal to the last seq of the first load
-  // @category: core-functionality
-  // @dependency: LiveStore (injected event source), FeedStore, to-feed, useFeedRuntime, threadsApiClient, Thread, AssistantMessage, SubagentBlock, MSW
-  // @complexity: high
-  it('AC-24.1 / AC-22.2 / DC-1: live draft is replaced by its history entry, the subagent block stands at its start call, and the re-read repeats no entry', async () => {
+describe('Agent platform web: the conversation feed, live and after a re-read', () => {
+  it('live draft is replaced by its history entry, the subagent block stands at its start call, and the re-read repeats no entry', async () => {
     // Arrange: a chat answer with an MCP call and its result, a confirmed brief, a deep agent run
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
@@ -561,27 +524,8 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
   });
 });
 
-describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
-  // AC: AC-23.1 "Given an agent is open, when the user sends a message, then it shows as waiting until delivery and is delivered per FR-07."
-  // AC: AC-16.1 "Given the chat is answering, when the user sends a new message, then it is accepted, shows in the conversation as waiting and is taken by the chat at the nearest boundary (FR-07)."
-  // AC: AC-16.2 "Given the chat is answering, when the user interrupts the answer, then the chat stops the current operation per FR-08."
-  // AC: DC-2 (design-web) "A message the server accepted shows at once — at the end of the feed or in the tray; one not accepted returns to the field with the MC-27 line."
-  // Behavior: /chat/a with chat status `working`
-  //   → send message 1: POST messages answers 202 → the composer clears, the message stands in the tray; the re-read now has it in history
-  //     → the tray is empty, the message is in the feed at its delivery place
-  //   → press "Interrupt": POST interrupt carries no body → the re-read adds the interrupt event
-  //   → send message 3: POST messages answers 500 → the text is back in the field with the MC-27 line, nothing in the tray
-  // Catches: an accepted message not visible between the 202 and the re-read (silent pause), a tray entry that outlives its delivery
-  //   or duplicates a `pending` record that the feed already draws (invariant 3), an interrupt with a body or without its event
-  //   after the re-read, a rejected message that is kept in the tray or loses the user's text
-  // Verification items:
-  // - "Send" stays enabled while the chat is `working` (isRunning is passed to assistant-ui together with a queue, FR-09)
-  // - tray entry removed only when the same messageId shows up in the feed (invariant 3)
-  // - after the 500 the field holds the original text and the line «Couldn't send the message. Try again.» is shown
-  // @category: core-functionality
-  // @dependency: FeedStore (optimistic entries), to-feed, useFeedRuntime (onCancel), QueueTray, Composer (ComposerPrimitive.Cancel), threadsApiClient, MSW
-  // @complexity: high
-  it('AC-23.1 / AC-16.1 / AC-16.2 / DC-2: an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with MC-27', async () => {
+describe('Agent platform web: the queue tray and "Interrupt"', () => {
+  it('an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with MC-27', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
     const firstEntries = [
       historyEntry({
@@ -671,7 +615,7 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
     const afterAccept = conversation.holdNextRead();
     await user.type(composer, queued);
     const send = screen.getByRole('button', { name: 'Send' });
-    expect(send).toBeEnabled(); // KD-1: no isRunning — sending stays open while the chat works
+    expect(send).toBeEnabled(); // no isRunning — sending stays open while the chat works
     await user.click(send);
 
     // Assert 1a: accepted → the field is empty and the message stands in the tray before any re-read
@@ -732,7 +676,6 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
     await user.type(composer, refused);
     await user.click(screen.getByRole('button', { name: 'Send' }));
 
-    // Assert 3: the text is back in the field with MC-27; nothing in the tray or the feed
     expect(
       await screen.findByText("Couldn't send the message. Try again."),
     ).toBeInTheDocument();
@@ -747,24 +690,8 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
   });
 });
 
-describe('Agent platform web: the decision card (UC-3)', () => {
-  // AC: AC-24.2 "Given an action request or a brief waits in the conversation, when the user decides it in the conversation, then the outcome matches AC-12.3, AC-12.4 or AC-28.2, AC-28.3."
-  // AC: AC-28.2 "Given a brief waits, when the user approves it, editing the text included, then one workflow starts, and its agents get the approved brief but not the conversation history."
-  // AC: AC-28.3 "Given a brief waits, when the user declines, then the workflow does not start, and the chat gets the result «rejected by the user» (as AC-12.4)."
-  // Behavior: /chat/a with an open brief and an open mutating-action request of a background agent
-  //   → edit the brief question and press "Run with edits": POST decisions carries approve, the `deepAgent` from the Confirmation
-  //     unchanged and the three brief fields with the edited question
-  //   → press "Reject" on the action request, the first POST fails with a network error → the card returns to waiting with the MC-19
-  //     error line (role="alert") → repeat the same button: the decline goes out again
-  // Catches: the brief decision sent without `deepAgent` or with the original instead of the edited text (the deep agent would start from
-  //   the wrong brief), a failed decision that leaves the card stuck in sending or loses the retry button
-  // Verification items:
-  // - request body of the brief decision: approve true, deepAgent as in the Confirmation, question = edited value
-  // - the error line of the failed decision is announced inside the card; the retry button is the same control
-  // @category: core-functionality
-  // @dependency: FeedStore.decide, to-feed (decisions placement), BriefCard, ActionCard, threadsApiClient, MSW
-  // @complexity: medium
-  it('AC-24.2 / AC-28.2 / AC-28.3: an edited brief is sent with its deep agent; a failed decline shows MC-19 and the same button retries', async () => {
+describe('Agent platform web: the decision card', () => {
+  it('an edited brief is sent with its deep agent; a failed decline shows MC-19 and the same button retries', async () => {
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
       question: 'Why does the export fail?',
@@ -950,7 +877,6 @@ describe('Agent platform web: the decision card (UC-3)', () => {
     ).toHaveTextContent('"urgent": true');
     await user.click(reject);
 
-    // Assert 2: back to waiting with the MC-19 error line inside the card; the same button retries
     expect(await within(ticketCard).findByRole('alert')).toHaveTextContent(
       "Couldn't send the decision. Try again.",
     );
@@ -972,10 +898,10 @@ describe('Agent platform web: the decision card (UC-3)', () => {
     ]);
   });
 
-  // improvements design-web.md UC-2 (AC-08.1, FR-08, IM-04): the third answer only on an MCP tool's card.
+  // the third answer only on an MCP tool's card.
   // Catches: «Allow in this conversation» on a brief or on a tool card without a server, or the answer sent without
   //   `allowInConversation`.
-  it('AC-08.1: an MCP card answers «Allow in this conversation» with allowInConversation; a brief and a code run keep their buttons', async () => {
+  it('an MCP card answers «Allow in this conversation» with allowInConversation; a brief and a code run keep their buttons', async () => {
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
       question: 'Why does the export fail?',
@@ -1094,7 +1020,6 @@ describe('Agent platform web: the decision card (UC-3)', () => {
     const open = async (card: HTMLElement): Promise<void> =>
       user.click(within(card).getByRole('button', { expanded: false }));
 
-    // Assert 1: three answers in the IM-04 order on the MCP card, none of them on the brief
     const ticketCard = await screen.findByRole('group', {
       name: 'Decision needed: Create ticket',
     });
@@ -1133,22 +1058,8 @@ describe('Agent platform web: the decision card (UC-3)', () => {
   });
 });
 
-describe("Agent platform web: a sub-agent's tab and its controls (UC-4)", () => {
-  // AC: AC-22.1 "Given an agent worked, when the user opens it, then they see the task, the model's answers, the tool calls with arguments and results, the delivered and waiting messages, the action requests and the reports of child agents."
-  // AC: AC-23.2 "Given an agent is open, when the user interrupts, stops, continues or starts it over, then the outcome matches FR-08 and FR-09, and the new status shows in the history and in the list."
-  // Behavior: a conversation whose panel stands on a sub-agent's tab: the second stream watches `agent:<id>`, its `ready` re-reads
-  //   → history and status are shown
-  //   → press "Stop": POST stop → the event line «Stopped by you» and a "Start over" button in the same place, focus kept there
-  //   → press "Start over": POST restart answers 201 with a new agentId → the tab of the new agent is selected, the old one stays
-  // Catches: the tab not following its agent (stale watch / old history), the control button not reflecting the status after
-  //   stop, restart opening the old agent instead of the new one
-  // Verification items:
-  // - the main stream keeps the conversation, and the second one watches one agent at a time
-  // - the stop button and "Start over" are one element whose label changes, so focus stays on it
-  // @category: core-functionality
-  // @dependency: LiveStore (second stream), FeedStore (agent source), PanelTabs, AgentTab, AgentTabHeader, AgentStatus, threadsApiClient, MSW
-  // @complexity: high
-  it('AC-22.1 / AC-23.2: the tab shows history and status; stop swaps to "Start over"; restart opens the new agent\'s tab', async () => {
+describe("Agent platform web: a sub-agent's tab and its controls", () => {
+  it('the tab shows history and status; stop swaps to "Start over"; restart opens the new agent\'s tab', async () => {
     // Arrange: conversation `a` with the tab of a working sub-agent, whose chat holds its task and one tool call
     const childAgent = (agentId: string, status: 'working' | 'stopped') => ({
       agentId,
@@ -1248,7 +1159,7 @@ describe("Agent platform web: a sub-agent's tab and its controls (UC-4)", () => 
     live.emit('ready', {}, { url: WATCH_C1 });
     await waitFor(() => expect(agents.afterSeqs['c1']).toEqual([0, 3]));
 
-    // Assert: the task under its caption «Assignment» (MC-21), the answer with its tool call, the status in the header (AC-22.1)
+    // Assert: the task under its caption «Assignment», the answer with its tool call, the status in the header
     expect(within(tab).getByText('Assignment')).toBeInTheDocument();
     expect(within(agentHeader(tab)).getByText('Working')).toBeInTheDocument();
 
@@ -1261,7 +1172,7 @@ describe("Agent platform web: a sub-agent's tab and its controls (UC-4)", () => 
     await user.keyboard('{Enter}');
 
     // Assert: «Stopped by you» ends the history — the last part of the turn it ended; the same button now reads «Start over»
-    // and keeps focus (AC-23.2)
+    // and keeps focus
     await waitFor(() =>
       expect(feedItems(tab).at(-1)).toMatch(/· Event: Stopped by you$/),
     );
@@ -1300,23 +1211,7 @@ describe("Agent platform web: a sub-agent's tab and its controls (UC-4)", () => 
 });
 
 describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
-  // AC: AC-01.1 (platform, via the web shell) and AC-12.5 — a restart of the server loses no state the user sees
-  // AC: DC-3 (design-web) "While the event stream is broken, a connection line stands under the header; after ready it goes away, and the screen reads the rest without repeats and without scrolling."
-  // AC: NFR-08 (connection line and announcements part only; widths and keyboard order stay L1)
-  // Behavior: /chat/a with a tray entry and an open decision card → the event source reports an error → the connection line appears and
-  //   the loss is announced → the source reopens and delivers `ready` → the view is re-read with the last afterSeq; the response has
-  //   one new entry, the full `pending` and `decisions` → the connection line goes and the recovery is announced; the feed has the new
-  //   entry once; the tray entry and the decision card are still there
-  // Catches: after a reconnect the feed repeats or loses entries (re-read without afterSeq or with a stale one), the tray or the card is
-  //   dropped because the state is not taken from the full `pending` / `decisions`, the connection line is stuck after `ready`
-  // Verification items:
-  // - the re-read request after `ready` carries afterSeq equal to the last known seq
-  // - the loss and recovery are announced once each (MC-25), through the single polite live region
-  // - the draft of the observed agent is reset by the re-read that added entries
-  // @category: core-functionality
-  // @dependency: LiveStore (injected source error → ready), FeedStore.refresh, ConnectionBar, Announcer, QueueTray, ActionCard, MSW
-  // @complexity: medium
-  it('DC-3 / AC-12.5: the connection line shows and goes, the re-read after `ready` adds one entry with no repeats, and the tray and the decision card stay', async () => {
+  it('the connection line shows and goes, the re-read after `ready` adds one entry with no repeats, and the tray and the decision card stay', async () => {
     // Arrange: the chat works with a message in the queue and a background agent's open request
     const queued = 'Add the quarter totals';
     const ticket = confirmation({

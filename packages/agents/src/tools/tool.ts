@@ -76,7 +76,7 @@ export function inheritedSchedule(attendance: Attendance): {
     : {};
 }
 
-/** Whose memory a run sees (design-memory.md KD-4): built by the agent's kind; `null` — the run has no memory. */
+/** Whose memory a run sees: built by the agent's kind; `null` — the run has no memory. */
 export interface MemoryTarget {
   /** The catalogue agent of the run's version: a subagent shares its deep agent's memory. */
   readonly agentId: string;
@@ -107,13 +107,13 @@ export interface ToolCaller {
   readonly root: boolean;
   /** 0 for a root session. */
   readonly depth: number;
-  /** The caller's start: its version, read once when its object was made, its name and model (KD-6). */
+  /** The caller's start: its version, read once when its object was made, its name and model. */
   readonly run: RunStart;
   /** The servers the caller declares (`ToolDeclaration.servers`): a `run_code` run checks its calls against their tools. */
   readonly servers: readonly string[];
   /**
    * The training the caller belongs to, its `trainer` task's id (`trainingIdOf`): no changing call is sent and the user
-   * is asked only by the trainer of a test run (KD-3); `null` — none.
+   * is asked only by the trainer of a test run; `null` — none.
    */
   readonly trainingId: string | null;
   /** Set by the task's immutable input, never by a model's arguments. */
@@ -173,7 +173,7 @@ export type ToolRunResult =
       readonly text: string;
       /** Why an action on the user's computer was cut off. */
       readonly interruption?: ToolInterruption;
-      /** Script output of a `run_code` run: text of a successful run, `null` of a failed one (DC-14). */
+      /** Script output of a `run_code` run: text of a successful run, `null` of a failed one. */
       readonly output?: string | null;
       /** The tools whose calls a code run of a training tree recorded and did not send, in call order. */
       readonly recorded?: readonly string[];
@@ -187,7 +187,7 @@ export type ToolRunResult =
       readonly skill?: SkillRead;
       /** The tools a `load_tools` or `read_skill` call opened, kept in its result; absent when it opened none. */
       readonly tools?: readonly AgentToolDefinition[];
-      /** The file a `save_file` call saved, kept in its result (conversation-files DC-10). */
+      /** The file a `save_file` call saved, kept in its result. */
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved, kept in its result. */
       readonly app?: AppRef;
@@ -197,7 +197,7 @@ export type ToolRunResult =
       readonly reason: ToolRefusalReason;
       /** What the refusal's text names; absent or `null` when it names nothing. */
       readonly refusalDetail?: RefusalDetail | null;
-      /** What the model reads after `[refused: <reason>]` in the call's `tool_result` (deep-agents KD-4). */
+      /** What the model reads after `[refused: <reason>]` in the call's `tool_result`. */
       readonly text?: string;
     };
 
@@ -240,7 +240,7 @@ export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly prepared: Prepared;
   /** The user's computer the call was made for; absent for a call that goes to none. */
   readonly installationId?: string;
-  /** `content` of the card the user approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */
+  /** `content` of the card the user approved when the call runs on confirmation; absent otherwise. */
   readonly confirmed?: unknown;
 }
 
@@ -253,7 +253,7 @@ export interface OutsideToolInput<Args> {
   /** The step's signal: the call ends when it aborts. */
   readonly signal: AbortSignal;
   readonly logger: Logger;
-  /** The step's `guard`: the tool writes its rows only from the current attempt (code-execution KD-6). */
+  /** The step's `guard`: the tool writes its rows only from the current attempt. */
   readonly guard: StepContext['guard'];
   /** The caller needs the result in this call: a code run is waited for and never goes to the background. */
   readonly toEnd: boolean;
@@ -264,12 +264,12 @@ export interface OutsideToolInput<Args> {
   readonly installationId?: string;
   /** The folder of the conversation whose CLI made the call; absent for every other call. */
   readonly placeId?: string;
-  /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
+  /** `content` of the resolved request when the call runs on confirmation; absent otherwise. */
   readonly confirmed?: unknown;
   /**
-   * Set only when the call runs on the user's decision (agent-guidance KD-1): his answers to an
-   * `agents.question` card (chat-forms KD-2), `null` — a decision without answers, he skipped the card. Absent when the call runs
-   * without a decision (`sendUnasked`): nobody was there to answer (KD-2).
+   * Set only when the call runs on the user's decision: his answers to an
+   * `agents.question` card, `null` — a decision without answers, he skipped the card. Absent when the call runs
+   * without a decision (`sendUnasked`): nobody was there to answer.
    */
   readonly answers?: FormAnswers | null;
 }
@@ -282,7 +282,7 @@ export type ToolReview =
 export type ToolConfirmation<Args> = {
   /** Decision kind of the request. */
   readonly kind: string;
-  /** Whether this call needs the decision; without it every call does (code-execution KD-4). */
+  /** Whether this call needs the decision; without it every call does. */
   required?(args: Args): boolean;
   /**
    * How a tool with `required` reads for an agent that can never make a call that needs the card, a read-only
@@ -330,7 +330,7 @@ interface AgentToolBase<Args> {
    * owner's rights or library is never here: the model is told of it by a section of the state.
    */
   describe?(declaration: ToolDeclaration): ToolDescription<Args>;
-  /** A conversation's root gets the tool without naming it, and nobody else does (KD-6, Invariant 4). */
+  /** A conversation's root gets the tool without naming it, and nobody else does (Invariant 4). */
   readonly rootOnly?: boolean;
   /**
    * The model sees the tool only as a line of the list of tools it may load, as an MCP tool, until a `load_tools` call
@@ -349,7 +349,7 @@ interface AgentToolBase<Args> {
   /**
    * What of the call's arguments may go to the log, which reaches Sentry: a tool whose arguments carry
    * a prompt, a record's content or a brief names only the fields that identify the call
-   * (design-runtime.md, Logging). Without it the arguments are logged whole. It gets only arguments that
+   * (Logging). Without it the arguments are logged whole. It gets only arguments that
    * fit `argsSchema`; of any other the log holds the keys.
    */
   loggedArgs?(args: Args): Record<string, unknown>;
@@ -363,7 +363,7 @@ export interface InCommitAgentTool<
   readonly mode: 'in_commit';
   /**
    * Runs before the commit transaction opens and hands its answer to `execute`: what must not be asked
-   * while the transaction holds a connection — the access gate (design-access.md KD-4).
+   * while the transaction holds a connection — the access gate.
    */
   prepare?(input: {
     readonly callId: string;

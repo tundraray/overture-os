@@ -41,7 +41,7 @@ import { useRecordDialog } from './use-record-dialog';
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
   PRICE_FIELDS.map((field) => format.number(prices[field], 'usdPrice'));
 
-/** An embedding model has the input price only: output and both cache prices read «—» (MP-03). */
+/** An embedding model has the input price only: output and both cache prices read «—». */
 const embeddingPriceCells = (
   format: Formatter,
   inputUsdPerMTok: number,
@@ -52,7 +52,7 @@ const embeddingPriceCells = (
       : '—',
   );
 
-/** MP-03: the catalogue by id, so the models of one provider stand together. */
+/** the catalogue by id, so the models of one provider stand together. */
 const byId = (
   models: readonly CatalogModel[],
   locale: string,
@@ -85,7 +85,7 @@ function Truncated({ text }: { text: string }) {
   );
 }
 
-/** MK-05, MC-5: what turning off a default model stops; `null` — the model is no default. */
+/** what turning off a default model stops; `null` — the model is no default. */
 function offConsequence(
   t: ModelsTranslator,
   model: CatalogModel,
@@ -101,12 +101,12 @@ type CatalogSectionProps = {
   /** `undefined` while the providers' read is loading or failed: then no row is marked "No provider". */
   providers: readonly ModelProviderView[] | undefined;
   defaults: ModelDefaults | undefined;
-  /** Re-reads the whole "Models" section after any change of this block (KD-1). */
+  /** Re-reads the whole "Models" section after any change of this block. */
   reloadAll: () => void;
 };
 
 /**
- * UXRD MP-03: the model catalogue with provider, purpose and prices, "Add model", "Edit" and
+ * the model catalogue with provider, purpose and prices, "Add model", "Edit" and
  * "Remove from catalog". The data come from `ModelsScreen`.
  */
 export function CatalogSection({
@@ -143,7 +143,7 @@ export function CatalogSection({
     toast.success(t('catalog.removed'));
   };
 
-  /** MK-05: one field saved in place; the section is read again after the answer, a refusal stays at the switch. */
+  /** one field saved in place; the section is read again after the answer, a refusal stays at the switch. */
   const saveField = async (
     model: CatalogModel,
     body: { main: boolean } | { enabled: boolean },
@@ -170,7 +170,7 @@ export function CatalogSection({
   };
 
   /**
-   * CW-02, MC-2, MK-05: the window or the output limit in the page's number format; «not set» without one; «—» for
+   * the window or the output limit in the page's number format; «not set» without one; «—» for
    * an embedding model.
    */
   const tokensCell = (key: string, tokens: number | null | undefined) => {
@@ -184,7 +184,7 @@ export function CatalogSection({
     return format.number(tokens);
   };
 
-  /** MK-05: «Main» for a chat model, «—» for an embedding model; «On» for every model, asking first for a default one. */
+  /** «Main» for a chat model, «—» for an embedding model; «On» for every model, asking first for a default one. */
   const switchCells = (model: CatalogModel) => [
     model.purpose === 'chat' ? (
       <SavingSwitch

@@ -145,8 +145,9 @@ function signedLines(before: string, after: string): DiffLine[] | undefined {
 }
 
 /**
- * Compares two texts by lines (design-web.md KD-5): a changed line is a pair — the removed one, then the added one —
- * with the words that differ marked — and an unchanged run longer than 7 lines folds, keeping 3 lines beside each change it touches. Pure: the proposal
+ * Compares two texts by lines: a changed line is a pair — the removed one, then the added one —
+ * with the words that differ marked — and an unchanged run longer than 7 lines folds, keeping 3 lines beside each
+ * change it touches. Pure: the proposal
  * block's summary and the comparison's heading come from the same call. Undefined — the texts are too large to compare.
  */
 export function diffTextLines(
@@ -260,7 +261,7 @@ const wholeLines = (kind: 'removed' | 'added', texts: string[]): DiffLine[] =>
   texts.map((text) => ({ kind, text, place: 0, pieces: unmarked(text) }));
 
 /**
- * The opened text with the kept places applied (KD-6, Invariant 3): unchanged lines as they are, folded ones included,
+ * The opened text with the kept places applied (Invariant 3): unchanged lines as they are, folded ones included,
  * a kept place its «+» lines, a dropped one its «−» lines. All kept — the second text; none — the first.
  */
 export function keptText(diff: LineDiff, kept: ReadonlySet<number>): string {

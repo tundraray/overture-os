@@ -43,18 +43,18 @@ const { todo, in_progress, in_review, needs_decision, done, cancelled } =
 /** The statuses only the user leaves: `tracker_report` changes no status of a closed task (Invariant 1). */
 const CLOSED_STATUSES: readonly TrackerTaskStatus[] = [done, cancelled];
 
-/** What a `tracker_report` call did (task-tracker design-server.md, Contract Definitions). */
+/** What a `tracker_report` call did (Contract Definitions). */
 export type TrackerReportOutcome = 'reported' | 'task_deleted' | 'task_closed';
 
 /**
- * The send to a conversation the user deleted meanwhile (KD-5): its id is taken by its rows (`THREAD_NOT_FOUND`
+ * The send to a conversation the user deleted meanwhile: its id is taken by its rows (`THREAD_NOT_FOUND`
  * of the send), or the delete and the send took turns on the root (`AGENT_NOT_FOUND` of `agents`).
  */
 const conversationGone = (error: unknown): boolean =>
   (error instanceof HttpException && error.getStatus() === 404) ||
   (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND');
 
-/** The list without `status`: every task but `done` and `cancelled` (AC-01.3). */
+/** The list without `status`: every task but `done` and `cancelled`. */
 export const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
   todo,
   in_progress,
@@ -63,10 +63,10 @@ export const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
 ];
 
 /**
- * A user's tracker tasks (task-tracker design-server.md, C3, Flow 3): the routes' rules. The
+ * A user's tracker tasks: the routes' rules. The
  * owner is the session's; another user's task answers as a missing one, and so does an id that is not a UUID.
- * The state of the conversations is read with the chat list's facts, once per read (KD-6). A change of the title
- * and a delete send `change` `summary` to each conversation of the task, in the transaction of the write (KD-1).
+ * The state of the conversations is read with the chat list's facts, once per read. A change of the title
+ * and a delete send `change` `summary` to each conversation of the task, in the transaction of the write.
  */
 @Injectable()
 export class TrackerService {
@@ -84,7 +84,7 @@ export class TrackerService {
   ) {}
 
   /**
-   * The owner's tasks and subtasks filtered by status and label, in the order of `sort` (tracker-extras KD-3), each
+   * The owner's tasks and subtasks filtered by status and label, in the order of `sort`, each
    * with its parent, its subtask counts and the state of its live conversations, read once for all rows.
    */
   async list(
@@ -110,10 +110,10 @@ export class TrackerService {
   }
 
   /**
-   * A task, or with `parentId` a subtask of the owner's top-level task (tracker-extras KD-2, Flow 1): a missing,
+   * A task, or with `parentId` a subtask of the owner's top-level task: a missing,
    * foreign or malformed parent is 404 `TRACKER_TASK_NOT_FOUND`, a parent that is itself a subtask is 409
    * `TRACKER_NESTED_SUBTASK`; nothing is created then, and the parent is never changed. Priority, due date and labels
-   * start empty (AC-01.1).
+   * start empty.
    */
   async create(
     ownerId: string,
@@ -140,10 +140,9 @@ export class TrackerService {
   }
 
   /**
-   * Changes the title, the description, the status, the priority, the due date or the labels (AC-02.1): a status
-   * really changed is a feed entry of the user (DC-3), a title really changed is `summary` of each conversation
-   * of the task (DC-8). The priority, the due date and the labels write no feed entry and send no event
-   * (tracker-extras KD-6).
+   * Changes the title, the description, the status, the priority, the due date or the labels: a status
+   * really changed is a feed entry of the user, a title really changed is `summary` of each conversation
+   * of the task. The priority, the due date and the labels write no feed entry and send no event.
    */
   async update(
     id: string,
@@ -175,9 +174,9 @@ export class TrackerService {
 
   /**
    * Deletes the task with its feed and links, and its subtasks with theirs by the cascade of one command; the
-   * conversations stay (AC-09.2, tracker-extras KD-4). The ids of the conversations of the task and its subtasks are
-   * read before the delete, and each gets `summary` (DC-8, tracker-extras DC-7). Returns how many subtasks went with
-   * it, for the route's log (tracker-extras NFR-03).
+   * conversations stay. The ids of the conversations of the task and its subtasks are
+   * read before the delete, and each gets `summary`. Returns how many subtasks went with
+   * it, for the route's log.
    */
   async delete(id: string, ownerId: string): Promise<number> {
     return this.db.transaction(async () => {
@@ -195,7 +194,7 @@ export class TrackerService {
   }
 
   /**
-   * The user's comment (AC-03.2), and with `forward` (Flow 3, KD-5) its text as a message without a chip to the
+   * The user's comment, and with `forward` its text as a message without a chip to the
    * live conversation delegated last, in one transaction: none is live, or it was deleted before the send — 409
    * `TRACKER_NO_CONVERSATION`, nothing written. The send writes the conversation's root before the task's row.
    * `installationId` — the computer it was written on; `null` — the web, or an agent wrote it.
@@ -226,11 +225,12 @@ export class TrackerService {
   }
 
   /**
-   * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets and the task's parent or
-   * subtasks as they are now (tracker-extras Flow 3), to a new conversation
+   * one transaction — the start message, with the status the delegation sets and the task's parent or
+   * subtasks as they are now, to a new conversation
    * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the user's
-   * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
-   * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here (AC-04.5).
+   * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`)
+   * rolls everything back and leaves
+   * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here.
    */
   async delegate(
     id: string,
@@ -299,9 +299,9 @@ export class TrackerService {
   }
 
   /**
-   * `tracker_report` of the chat of the conversation `rootId` (Flow 2): the task is the one its link names, never
-   * an argument (AC-07.2). No link — `task_deleted`, nothing written (AC-07.4); a closed task keeps its status and
-   * gets the comment — `task_closed` (AC-02.3). The comment is the delegation agent's (AC-03.1); `updatedAt` rises
+   * `tracker_report` of the chat of the conversation `rootId`: the task is the one its link names, never
+   * an argument. No link — `task_deleted`, nothing written; a closed task keeps its status and
+   * gets the comment — `task_closed`. The comment is the delegation agent's; `updatedAt` rises
    * only when something is written. Runs in the step's commit, which holds the conversation's root first.
    */
   async report(
@@ -404,7 +404,7 @@ export class TrackerService {
       await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
   }
 
-  /** The state of each live conversation, from one read of the facts (KD-6). */
+  /** The state of each live conversation, from one read of the facts. */
   private async statesOf(
     live: readonly TrackerTaskLinkListRow[],
   ): Promise<Map<string, ConversationState | null>> {
@@ -417,8 +417,8 @@ export class TrackerService {
 
   /**
    * The task's screen: the task with its parent and subtask counts, its subtasks oldest first, its feed, and the
-   * links of the task and its subtasks with the facts of their live conversations, each read once (tracker-extras
-   * DC-6). A task deleted meanwhile is `TRACKER_TASK_NOT_FOUND`.
+   * links of the task and its subtasks with the facts of their live conversations, each read once. A task deleted
+   * meanwhile is `TRACKER_TASK_NOT_FOUND`.
    */
   private async toView(written: TrackerTaskRow): Promise<TrackerTaskView> {
     const listed = await this.tasks.findOwnedListed(

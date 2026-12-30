@@ -78,7 +78,7 @@ function longContextOf(row: ModelRow): ChatModel['longContext'] {
 }
 
 /**
- * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions (KD-4)
+ * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions
  * and empty or `false` chat fields (model-catalogue «Data Model»); `newCatalogModel` gives a new model its defaults.
  */
 export function modelColumnsOf(model: CatalogModel): ModelColumns {

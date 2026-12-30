@@ -19,7 +19,7 @@ type ElicitationScope = Omit<McpCallScope, 'signal'> & {
 };
 
 /**
- * An MCP server's request for data during a call (chat-forms KD-4, Flow 2): the request becomes an
+ * An MCP server's request for data during a call: the request becomes an
  * `agents.elicitation` card — a question asked in the middle of the step — and the call waits in the open until the
  * question closes, its limit passes or the call ends; the server gets `accept`, `decline` or `cancel`. Neither the
  * request nor the answer reaches the agent's history: the question does not wake the agent.

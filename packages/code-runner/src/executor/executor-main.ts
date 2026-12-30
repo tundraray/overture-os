@@ -40,7 +40,7 @@ const send = (message: ExecutorMessage): void => {
 const waiting = new Map<number, (reply: ReplyMessage) => void>();
 let started = false;
 
-// The API process is trusted and bounds what it sends itself (DC-12), so frames are not limited here.
+// The API process is trusted and bounds what it sends itself, so frames are not limited here.
 const decoder = createFrameDecoder({
   frameMaxBytes: Number.MAX_SAFE_INTEGER,
   totalMaxBytes: Number.MAX_SAFE_INTEGER,

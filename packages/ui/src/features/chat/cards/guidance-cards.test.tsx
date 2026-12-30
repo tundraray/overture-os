@@ -1,9 +1,3 @@
-// agent-guidance / web - the question card and the personal instruction card (RTL; the card's `onDecide` is its only way out).
-// UXRD: docs/features/agent-guidance/uxrd.md (MC-2, MC-3). Design Doc: docs/features/chat-forms/design.md (KD-1 – KD-3).
-//
-// Not tested here: the rule of the shared check (packages/contracts form.spec.ts), the server's check of `answers`
-// (apps/api).
-
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -67,8 +61,8 @@ function decisions() {
   return { sent, state, onDecide };
 }
 
-describe('QuestionCard (chat-forms KD-1, KD-2)', () => {
-  // AC-01.1, AC-01.2, AC-01.4, AC-02.1. Catches: a step that goes on with an empty required field (the agent reads a
+describe('QuestionCard', () => {
+  // Catches: a step that goes on with an empty required field (the agent reads a
   //   form without the value it asked for); answers that leave by step instead of in one decision, or lose a field's
   //   id or a number's type (the server answers 400); a 400 with violations that closes the card, wipes what was typed
   //   or shows only a line instead of the error under its field; «Skip» that sends `answers`.
@@ -178,10 +172,7 @@ describe('QuestionCard (chat-forms KD-1, KD-2)', () => {
   });
 });
 
-describe('InstructionsCard (PI-01, KD-8)', () => {
-  // AC-06.x (the user edits the proposed instruction), KD-4. Catches: a text over the limit sent to the server (a 400
-  //   the card shows as a send failure, with no word about the length); an approval that carries the proposed text
-  //   instead of the edited one (the agent's version is saved against the user's will).
+describe('InstructionsCard', () => {
   it('a draft over the limit shows the field error and sends nothing; the edited text is what the approval carries', async () => {
     const { sent, onDecide } = decisions();
     const user = userEvent.setup();

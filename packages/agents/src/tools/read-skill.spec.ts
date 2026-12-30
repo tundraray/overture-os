@@ -14,16 +14,6 @@ import { createReadSkillTool, ReadSkillArgsSchema } from './read-skill';
 import { skillScriptToolName } from './script-tool-name';
 import type { ToolCaller, ToolRunResult } from './tool';
 
-// plugins design-skills.md KD-2, KD-3, KD-6, Flow 1, Flow 2 (AC-01.2, AC-02.1, AC-03.1, AC-03.2, AC-06.2; plugins KD-3):
-// `read_skill` takes its skill only from the step's list — the task owner's `listVisible` — in every session, so a
-// skill the list does not hold is refused even though the library would give its version by id; a part reads by its
-// name without case, an unknown part is refused with the skill's parts; a skill with auto-invocation off reads by the
-// chip of the message the call answers, a chip naming a skill outside the list opens nothing; a plugin's skill reads
-// by `<plugin>:<name>`; the step's preloaded skill wins its name over the name rule and reads at its pinned version.
-// Catches: the catalogue bypassed by a name (a colleague's private skill read), a part looked up case-sensitively or
-// a wrong part read silently, a chip taken as a right to an unlisted record, a colon refused by the arguments, a
-// preloaded skill read at the list's newer version instead of the one the agent's version pins.
-
 const OWNER = '00000000-0000-4000-8000-0000000000b1';
 const COLLEAGUE = '00000000-0000-4000-8000-0000000000c1';
 
@@ -95,9 +85,9 @@ const FOREIGN = skill(
     author: { id: COLLEAGUE, name: 'Anya', disabled: false },
   },
 );
-/** Auto-invocation off (KD-3): the catalogue leaves it out, the chip still reads it. */
+/** Auto-invocation off: the catalogue leaves it out, the chip still reads it. */
 const OFF = skill(3, 'Manual', { text: 'OFF text' }, { offerInChat: false });
-/** A plugin's skill, named by the list `<plugin>:<name>` (plugins KD-3). */
+/** A plugin's skill, named by the list `<plugin>:<name>`. */
 const PLUGIN = skill(
   4,
   'sre-tools:Deploy',
@@ -192,7 +182,7 @@ async function read(
     minLevel: 'info',
   });
   const tool = createReadSkillTool({
-    // Every version by id, as the real library reads them without a visibility check (KD-2).
+    // Every version by id, as the real library reads them without a visibility check.
     library: {
       skills: async (versionIds) =>
         ALL.flatMap((entry) =>

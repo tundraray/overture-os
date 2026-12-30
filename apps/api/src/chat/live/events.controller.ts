@@ -21,7 +21,7 @@ import { LiveHub } from './live-hub';
 const RETRY_MS = 2000;
 
 /**
- * `GET /events?watch` (design-chat.md, Contract Definitions): the owner's SSE stream of `ready`, `tree`,
+ * `GET /events?watch` (Contract Definitions): the owner's SSE stream of `ready`, `tree`,
  * `delta` and `ping` events (`LiveEventSchema`). An unknown or foreign `watch` is not an error — the
  * stream just carries no parts. Connecting and disconnecting are logged with `ownerId` and `watch`.
  */

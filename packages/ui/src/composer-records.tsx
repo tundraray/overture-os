@@ -234,7 +234,7 @@ export function RecordChoices({
                 name={skill.chip.name}
                 source={skill.source}
                 hint={skill.hint}
-                // CM-01: a skill agents do not take by themselves says so.
+                // a skill agents do not take by themselves says so.
                 mark={skill.manual ? t('manual') : null}
                 onClick={() => chooseRecord(skill)}
               />

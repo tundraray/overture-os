@@ -5,7 +5,7 @@ import type { HistoryEntryKind } from '@overture-os/contracts';
 import { exportedEntries, filesExceedExportLimit } from './export-file';
 import type { HistoryEntry } from './history-entries';
 
-// DC-10, AC-03.5: the files of the tree are measured in base64 against 25 MiB before any byte is read — exactly the
+// the files of the tree are measured in base64 against 25 MiB before any byte is read — exactly the
 // limit passes, one character more does not, and every file is padded to its own group of three bytes. The text of
 // the finished file is measured in UTF-8 bytes by `exceedsFileLimit` (file-rules.spec.ts).
 describe('filesExceedExportLimit measures the files in base64 against the export limit', () => {

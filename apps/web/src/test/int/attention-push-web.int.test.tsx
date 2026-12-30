@@ -1,23 +1,3 @@
-// attention-push / web Integration Test - Design Doc: docs/features/attention-push/design-web.md (KD-2 .. KD-7, Flows 1, 2, 4); UXRD AP-01, AP-02,
-//   AP-05, MC-1 .. MC-8.
-// File: attention-push-web.int.test.tsx
-// Generated: 2026-12-03 | Budget Used: 5/5 integration, 0/2 E2E (delivery to a device, the service worker script, the tab icon's dot and the
-//   installed app need a real browser: the part's browser check and the owner's check, plan Phase 1-4 Operational Verification)
-// Test Type: Integration (Vitest + RTL + MSW, jsdom, the real shell over its services)
-//
-// Harness: renderWithRuntime from '@/test/render-with-runtime' (ChatShell, next/navigation mocked, test live source), MSW from '@/test/msw-server'.
-// Mock boundary: the network (MSW), the live event source, next/navigation and the browser's push surface - `Notification`,
-//   `navigator.serviceWorker` (an EventTarget, so a test posts the service worker's click message) and `PushManager` - which jsdom lacks.
-//   Real: the `notifications` and `awaitingCount` stores, `PushConnection`, the "Notifications" section, the user menu, the title hook.
-//
-// Proven elsewhere and not repeated here:
-// - unit `notifications-store.test.ts`: the connection steps (another key -> resubscribe, a refused write -> not connected, the language change,
-//   the check on return to the tab) and the device state after each test outcome; `device-line.test.ts`: which AP-01 line each browser shows;
-//   `use-attention-notifications.test.tsx`: when the tab shows its own notification.
-// - API `attention-push-server.int.e2e-spec.ts`: what the server does with the subscription, the test send and the sign-out body.
-// - not automated here: "Turn on" in the offer LF-03 and in a conversation's submenu - they call the same `useEnableNotifications` and the device
-//   connects by `PushConnection` on the permission turning `granted`, whichever control asked (row 2 of WEB-1 proves that path).
-
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -155,10 +135,6 @@ afterEach(() => {
 });
 
 describe('attention-push web', () => {
-  // AC: AC-03.1, AC-03.2, DC-1, DC-5, Flow 1. With notifications granted the shell connects the device on opening, with no action; a grant from
-  //   "Turn on notifications" connects it the same way, and focus waits on the test button.
-  // Catches: (1) no subscription written when notifications were already allowed (push never works for a user who allowed them before);
-  //   (2) a grant from the section that does not connect the device; (3) the subscription written without the interface language or keys.
   it.each([
     {
       name: 'already granted: the shell connects on opening',
@@ -168,7 +144,7 @@ describe('attention-push web', () => {
       name: 'not asked: "Turn on notifications" connects',
       permission: 'default' as const,
     },
-  ])('WEB-1 AC-03.1, AC-03.2, DC-5: $name', async ({ permission }) => {
+  ])('$name', async ({ permission }) => {
     const user = userEvent.setup();
     const browser = setBrowser({ permission });
     const { written } = useApi();
@@ -200,11 +176,6 @@ describe('attention-push web', () => {
     if (permission === 'default') expect(test).toHaveFocus();
   });
 
-  // AC: AC-04.1 .. AC-04.4, DC-6, DC-7, UXRD AP-01, AP-02, MC-5, MC-6. The result line of the test button by the server's outcome, and the device
-  //   line after it.
-  // Catches: (1) `gone` leaving "connected" and no "Connect again" (the user believes the device works); (2) `unreachable` or a failed request
-  //   disconnecting the device; (3) a failure shown as a polite status instead of an alert, or a success as an alert; (4) a failed request
-  //   showing nothing.
   it.each([
     {
       test: 'sent' as const,
@@ -235,7 +206,7 @@ describe('attention-push web', () => {
       device: CONNECTED,
     },
   ])(
-    'WEB-2 AC-04.x, DC-6, DC-7: the test answers $test -> a $role and the device line',
+    'x, DC-6, DC-7: the test answers $test -> a $role and the device line',
     async ({ test, role, result, device }) => {
       const user = userEvent.setup();
       const browser = setBrowser({ permission: 'granted' });
@@ -263,9 +234,6 @@ describe('attention-push web', () => {
     },
   );
 
-  // AC: AC-06.1 (server), KD-7, Flow 4. "Sign out" sends this browser's endpoint, so the server deletes its subscription; without push nothing is sent.
-  // Catches: (1) sign-out without the endpoint (the next user in this browser gets the former one's notifications); (2) a body sent from a
-  //   browser without push, or the sign-out failing there.
   it.each([
     {
       name: 'a subscribed browser',
@@ -273,7 +241,7 @@ describe('attention-push web', () => {
       body: { pushEndpoint: ENDPOINT },
     },
     { name: 'a browser without push', push: false, body: null },
-  ])('WEB-3 KD-7: sign-out from $name', async ({ push, body }) => {
+  ])('sign-out from $name', async ({ push, body }) => {
     const user = userEvent.setup();
     setBrowser({ permission: 'granted', push });
     const { signOuts } = useApi();
@@ -287,10 +255,6 @@ describe('attention-push web', () => {
     expect(signOuts).toEqual([body]);
   });
 
-  // AC: AC-05.1, DC-8, KD-3. A click on a push reaches the tab as the service worker's message: `test` opens "My access" with focus on the section's
-  //   heading, `attention` opens the conversation.
-  // Catches: (1) a click on the test notification that leaves the user where he was; (2) focus not on the section; (3) a push of a conversation
-  //   that does not open it.
   it.each([
     {
       name: 'the test notification',
@@ -305,7 +269,7 @@ describe('attention-push web', () => {
       },
       path: '/chat/5f1d8a52-0c55-4c43-9a8e-9b1b8f2d4e11',
     },
-  ])('WEB-4 DC-8: a click on $name', async ({ message, path }) => {
+  ])('a click on $name', async ({ message, path }) => {
     const { worker } = setBrowser({ permission: 'granted' });
     useApi();
     const view = renderWithRuntime({ pathname: '/' });
@@ -325,11 +289,7 @@ describe('attention-push web', () => {
     );
   });
 
-  // AC: AC-07.1 .. AC-07.4, DC-10, DC-11, UXRD AP-05, AP-06, MC-8. One read of the waiting decisions feeds the title prefix
-  //   and the tab icon with the dot; a conversation's state change re-reads it; zero and a page outside the shell have no prefix.
-  // Catches: (1) the title and the icon disagreeing (two reads or two rules); (2) over 99 shown as a raw number in the title; (3) a prefix left at
-  //   zero; (4) a title that does not follow the stream; (5) the title hook failing or prefixing outside the shell.
-  it('WEB-5 AC-07.x, DC-10, DC-11: the title and the icon follow one count, 99+ over 99, nothing at zero or outside the shell', async () => {
+  it('x, DC-10, DC-11: the title and the icon follow one count, 99+ over 99, nothing at zero or outside the shell', async () => {
     let awaiting = 2;
     let reads = 0;
     useApi();

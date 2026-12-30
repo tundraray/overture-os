@@ -88,7 +88,7 @@ export interface NewMessage {
   revive?: boolean;
   /** Also wake a recipient waiting for its children, unless it waits for a human ({@link EnqueueMessage}). */
   wakesAwaiting?: boolean;
-  /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads (KD-2). */
+  /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads. */
   finishedChild?: FinishedChild;
 }
 
@@ -111,14 +111,15 @@ export interface InsertedMessage {
 }
 
 /**
- * The wake-up a message brings to its recipient (data-model/design-runtime.md): waiting for messages → `queued`; waiting for its children →
+ * The wake-up a message brings to its recipient: waiting for messages → `queued`; waiting for its children →
  * `queued` by the `child_finished` of an awaited child (`awaited_step` = the recipient's `step_no`)
  * that did not complete, or that completed while no awaited child is unfinished any more — counted
  * after the recipient's row was written, so two children that end at once count one after the
  * other; waiting for its children by a message with `wakesAwaiting`, unless an unfinished awaited child is
- * a question (the recipient waits for a human, turn-context KD-6); finished with `revive` → `queued` with its
+ * a question (the recipient waits for a human); finished with `revive` → `queued` with its
  * outcome cleared; otherwise (queued, running, finished without `revive`, any other message to a task waiting
- * for its children) nothing changes and the message waits. A question task gets no message at all ({@link Inbox.insertMessage}).
+ * for its children) nothing changes and the message waits. A question task gets no message at all ({@link
+ * Inbox.insertMessage}).
  */
 async function wakeChange(
   taskRows: RuntimeTasksRepository,
@@ -189,8 +190,8 @@ export class Inbox {
   }
 
   /**
-   * Puts an upper-layer message in the recipient's queue in its own transaction (design-runtime.md,
-   * queue): `TASK_NOT_FOUND` for a missing or another owner's recipient, `PAYLOAD_TOO_LARGE` over
+   * Puts an upper-layer message in the recipient's queue in its own transaction (* queue): `TASK_NOT_FOUND` for a
+   * missing or another owner's recipient, `PAYLOAD_TOO_LARGE` over
    * `INBOX_PAYLOAD_MAX_BYTES`; nothing is written then. `child_finished` is the runtime's own
    * kind, and only the end of a child names the finished child the wake-up rule reads.
    */
@@ -250,10 +251,10 @@ export class Inbox {
   /**
    * Holds the recipient's row, writes the waiting message, then wakes the recipient by the wake-up
    * rule. Throws `TASK_NOT_FOUND` for a missing, another owner's or a deleted recipient, and for a
-   * question task: nobody but `TaskControl.answer` ends it, so no agent can answer or revive it
-   * (KD-3).
+   * question task: nobody but `TaskControl.answer` ends it, so no agent can answer or revive it.
    *
-   * Holding the row (`Tasks.hold`, any status) is the first write (design-runtime.md), so the message and a step commit, a command or another message of the same task
+   * Holding the row (`Tasks.hold`, any status) is the first write, so the message and a step commit, a command or
+   * another message of the same task
    * go one after the other: the row it returns is the one the wake-up rule reads and writes. A step
    * commit that came first has left the task `waiting` and the message wakes it; one that comes
    * second sees the message. The message's `seq` is the table's insertion order, so the messages of

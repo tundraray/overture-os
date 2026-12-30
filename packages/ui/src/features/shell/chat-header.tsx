@@ -90,13 +90,13 @@ export type ChatHeaderViewProps = {
   titleOnTab?: boolean;
   /** The app's row of open screens: it takes the title's place, and «+» closes the header at any width. */
   tabs?: ReactNode;
-  /** HD-04, the panel button (feed-widgets MC-1): the panel from 1024 px, the drawer below it; only a conversation has it. */
+  /** HD-04, the panel button: the panel from 1024 px, the drawer below it; only a conversation has it. */
   showWorkspaceToggle?: boolean;
-  /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome" (KD-6). */
+  /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome". */
   action?: ReactNode;
-  /** «Find in conversation» before the panel button (chat-elements EL-10); none without an open conversation. */
+  /** «Find in conversation» before the panel button; none without an open conversation. */
   onFind?: () => void;
-  /** The notification bell before «New chat», below 768 px only (attention-push AP-08). */
+  /** The notification bell before «New chat», below 768 px only. */
   bell?: ReactNode;
   /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px (D-21). */
   hasNews?: boolean;
@@ -115,7 +115,7 @@ const ACTION = buttonVariants({
 const ACTION_TEXT = 'max-sm:sr-only';
 const ACTION_ICON = 'sm:hidden';
 
-/** HD-01: presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
+/** presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
 export function ChatHeaderView({
   title,
   agent,
@@ -216,7 +216,7 @@ export function ChatHeaderView({
           <Button
             variant="ghost"
             size="icon-sm"
-            // From 768 px it shows only while the sidebar is collapsed, before the title (HD-05): the rail has no "New chat".
+            // From 768 px it shows only while the sidebar is collapsed, before the title: the rail has no "New chat".
             className={cn(
               ICON_BUTTON,
               'md:-order-1 md:hidden md:group-has-[[data-slot=sidebar][data-state=collapsed]]/sidebar-wrapper:inline-flex',
@@ -275,7 +275,7 @@ function WithTooltip({
   );
 }
 
-/** HD-03: the page's level-one heading; focused programmatically after navigation with a coarse pointer. */
+/** the page's level-one heading; focused programmatically after navigation with a coarse pointer. */
 function PageTitle({
   title,
   className,
@@ -317,8 +317,9 @@ type ChatHeaderProps = Pick<ChatHeaderViewProps, 'tabs'> & {
 
 /**
  * HD-01 container: derives the title from the route and the runtime, and wires the shell actions.
- * `/account` → "My access" (MC-7), in a row of its own under the app's row of open screens; `/notifications` → "Notifications" (attention-push MC-12); a panel or library address → the slot its screen fills through
- * `PageHeader` (AD-01, LB-01); none of them has the panel button.
+ * `/account` → "My access", in a row of its own under the app's row of open screens; `/notifications` →
+ * "Notifications"; a panel or library address → the slot its screen fills through
+ * `PageHeader`; none of them has the panel button.
  */
 export function ChatHeader({
   tabs,
@@ -352,8 +353,8 @@ export function ChatHeader({
     (state) => cliOf(state.view)?.executor ?? state.startingCli,
     null,
   );
-  // "Progress and outcome" in place of the panel button (KD-6): in a training's own conversation, whose view needs its
-  // agent, and in a chat whose test run has its first round (UXRD CT-03).
+  // "Progress and outcome" in place of the panel button: in a training's own conversation, whose view needs its
+  // agent, and in a chat whose test run has its first round.
   const run =
     route.kind === 'chat' &&
     training !== null &&
@@ -468,9 +469,9 @@ function ProjectButton() {
 }
 
 /**
- * TT-10: "For the task “{title}”", the link to the conversation's tracker task, first in the actions row. The view
+ * "For the task “{title}”", the link to the conversation's tracker task, first in the actions row. The view
  * names the task — with its current title — only while the conversation is linked to it: a fork, an unlinked
- * conversation and one whose task was deleted read `null` (KD-5). Below 640 px the icon alone, the text its name
+ * conversation and one whose task was deleted read `null`. Below 640 px the icon alone, the text its name
  * and hint; the title is cut after 200 px, from 1024 px after 320 px, the whole one in the hint.
  */
 function TrackerTaskCaption() {
@@ -505,7 +506,7 @@ function TrackerTaskCaption() {
   );
 }
 
-/** FK-04: the source conversation's forks, while it has one (KD-10); the menu reads the list at every open. */
+/** the source conversation's forks, while it has one; the menu reads the list at every open. */
 function ForksButton() {
   const thread = useFeedStoreSelector(
     useConversationFeed(),
@@ -553,7 +554,7 @@ function ForksList({
   );
 }
 
-/** Fixed page headings: "My access" (enterprise-access MC-7), "Archive" (HO-07). */
+/** Fixed page headings: "My access", "Archive". */
 const ROUTE_TITLES: Partial<Record<ShellRoute['kind'], 'account' | 'archive'>> =
   {
     account: 'account',

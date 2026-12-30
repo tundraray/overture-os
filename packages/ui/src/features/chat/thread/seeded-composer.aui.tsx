@@ -61,7 +61,7 @@ import { QuotaLine } from './quota-line';
 const NO_CHIPS: readonly SeedChip[] = [];
 
 /**
- * The row's right group and the quota line of a conversation's field (EL-04, EL-05): the conversation's numbers before
+ * The row's right group and the quota line of a conversation's field: the conversation's numbers before
  * the model picker, and the quota line whose «Choose another model» opens that picker's menu.
  */
 function useModelNodes(target: SeedTarget): {
@@ -86,13 +86,13 @@ function useModelNodes(target: SeedTarget): {
   };
 }
 
-/** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
+/** Chips already announced: a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
 
 /**
- * custom-agents KD-5, CH-01: the composer of a conversation takes its target's template text once and
- * shows its chips until an accepted send or «✕»; a new chip is announced (MC-19), and a record that stands alone
- * puts its hint in the field (MC-20). Focus is put in the field by whoever put the seed (`useInChat`).
+ * the composer of a conversation takes its target's template text once and
+ * shows its chips until an accepted send or «✕»; a new chip is announced, and a record that stands alone
+ * puts its hint in the field. Focus is put in the field by whoever put the seed (`useInChat`).
  */
 export const SeededComposer: FC<{
   sendBlocked: boolean;
@@ -149,7 +149,7 @@ export const SeededComposer: FC<{
   });
   const threadTaken = useThreadTaken(target);
   const model = useModelNodes(target);
-  // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
+  // the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
   useEffect(() => {
     const { announce } = announcer.getState();
@@ -179,7 +179,7 @@ export const SeededComposer: FC<{
     panel.dismissMaterial();
     focusShellTarget(focusTarget, logger);
   };
-  // MN-02: Backspace in the empty field removes the last pill, and the last chip once no pill is left.
+  // Backspace in the empty field removes the last pill, and the last chip once no pill is left.
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
   const removeLast =
@@ -306,7 +306,7 @@ export const SeededComposer: FC<{
 };
 
 /**
- * The composer of a trainer's conversation (trainer-continue KD-2, TN-01): the message goes to the trainer with its
+ * The composer of a trainer's conversation: the message goes to the trainer with its
  * files, as in the main chat — tiles, «+» with «Attach files», paste and drop — and the model picker; without a chip,
  * plan mode or the `@` list.
  */

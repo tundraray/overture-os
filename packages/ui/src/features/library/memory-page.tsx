@@ -32,9 +32,9 @@ import { RecordSkeleton } from './record-skeleton';
 export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 
 /**
- * UXRD ME-01: a deep agent's memory in the library and in the panel. The record and the memory are read in
+ * a deep agent's memory in the library and in the panel. The record and the memory are read in
  * parallel on open (read-on-open). A 404 of either read, the memory's 403 `MEMORY_FORBIDDEN` or an agent at this
- * address is the place's "Not found" (ME-04), which names nothing; until the memory has answered nothing of the
+ * address is the place's "Not found", which names nothing; until the memory has answered nothing of the
  * record is drawn, so a closed memory never shows its deep agent's name first.
  */
 export function MemoryPage({ id, variant }: MemoryPageProps) {
@@ -127,7 +127,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   return <PageContainer variant="narrow">{page}</PageContainer>;
 }
 
-/** MC-2: the `h1`, the parent of the place and "Open deep agent"; focus lands on the `h1` once it is drawn. */
+/** the `h1`, the parent of the place and "Open deep agent"; focus lands on the `h1` once it is drawn. */
 function MemoryHeader({
   record,
   title,

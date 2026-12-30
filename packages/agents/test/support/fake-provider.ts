@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import type { ModelProviderKind } from '@overture-os/contracts';
 
 /**
- * A model provider faked at the network edge (model-providers design-core.md, Test Strategy, INT-1): a local HTTP
+ * A model provider faked at the network edge: a local HTTP
  * server that speaks one kind's streaming wire format — Anthropic `messages`, Gemini `streamGenerateContent`,
  * OpenAI `chat/completions` — so the real adapters, `ModelClient` and turn client run above it. It answers each
  * request of a model turn with the next reply the test queued, records every request it gets (address, the kind's

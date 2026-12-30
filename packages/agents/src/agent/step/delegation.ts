@@ -46,7 +46,7 @@ export interface Delegation {
 }
 
 /**
- * The last finished single `task` given to the final subagent (deep-agents/design-task.md KD-6): how it ended
+ * The last finished single `task` given to the final subagent: how it ended
  * and its last message.
  */
 export interface FinalSubagentReport {

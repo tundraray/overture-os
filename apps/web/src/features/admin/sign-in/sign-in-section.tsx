@@ -17,7 +17,7 @@ type SignInSectionProps = {
 };
 
 /**
- * The "Sign-in" section: the sign-in methods and settings (AD-07, AD-14), the new provider, or one
+ * The "Sign-in" section: the sign-in methods and settings, the new provider, or one
  * provider's page. The page is keyed by the provider, so another provider's address starts from a fresh read.
  */
 export function SignInSection({ page }: SignInSectionProps) {

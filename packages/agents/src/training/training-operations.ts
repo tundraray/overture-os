@@ -39,14 +39,14 @@ export interface TrainingStartRequest {
   readonly pastTasks: number;
 }
 
-/** How the start of a training ends (design-training.md, Contract). */
+/** How the start of a training ends. */
 export type TrainingStart =
   | { readonly kind: 'started'; readonly trainingId: string }
   | { readonly kind: 'running'; readonly trainingId: string }
   | { readonly kind: 'no_past_tasks' }
   | { readonly kind: 'refused'; readonly reason: StartRefusal['reason'] };
 
-/** The start of a training: a `trainer` root (design-training.md, KD-1, Flow 1). A test run starts with `start_trainer`. */
+/** The start of a training: a `trainer` root. A test run starts with `start_trainer`. */
 @Injectable()
 export class TrainingOperations {
   private readonly logger: Logger;

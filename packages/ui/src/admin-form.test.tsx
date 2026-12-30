@@ -42,7 +42,7 @@ function renderForm(onSubmit: (values: Values) => Promise<void>): void {
   );
 }
 
-describe('AdminForm (KD-5, settings-form «Field error», «Saving», «Server refused»)', () => {
+describe('AdminForm', () => {
   it('a form with field errors sends nothing and focuses its first field with an error; while saving it is disabled and a second press sends nothing; a server refusal shows above the actions with the fields kept', async () => {
     let refuse: (error: Error) => void = () => {};
     const onSubmit = vi.fn(

@@ -39,7 +39,7 @@ export function useMessageMentions(): readonly MessageMention[] {
   return mentions.success ? mentions.data : NO_MENTIONS;
 }
 
-/** Where a pill leads (UXRD MN-03): a conversation, a document's conversation, a task's page in the tracker. */
+/** Where a pill leads: a conversation, a document's conversation, a task's page in the tracker. */
 const hrefOf = (ref: MentionRef): string =>
   ref.kind === 'task'
     ? trackerTaskPath(ref.id)

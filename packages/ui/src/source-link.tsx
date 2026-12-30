@@ -20,7 +20,7 @@ import { isFinePointer } from './use-media-query';
 import { cn } from './utils';
 
 /**
- * The turn's sources an answer's `[n]` marks lead to (chat-elements KD-1). Only the answer's text provides it, so
+ * The turn's sources an answer's `[n]` marks lead to. Only the answer's text provides it, so
  * reasoning, documents and reports drawn by the same markdown keep their numbers as text.
  */
 export const AnswerSourcesContext = createContext<readonly ToolSource[] | null>(
@@ -38,7 +38,7 @@ type SourceLinkProps = {
 };
 
 /**
- * One source in either form (source-link.md): a new-tab link when its address is a web page (NFR-01), else a button;
+ * One source in either form (source-link.md): a new-tab link when its address is a web page, else a button;
  * hover, focus and a first touch show the card with its title and address, drawn as text. A web page's card shows the
  * host and path of the parsed address, so the text cannot claim another site than the link opens.
  */
@@ -120,7 +120,7 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
 };
 
 /**
- * `[n]` of an answer's text (EL-01): a mark of the turn's source with that number, or the text as written when the
+ * `[n]` of an answer's text: a mark of the turn's source with that number, or the text as written when the
  * text has no sources or none with the number (source-link.md, «Номер без источника»).
  */
 export const SourceMark: FC<{ number: number; children: ReactNode }> = ({
@@ -142,7 +142,7 @@ export const SourceMark: FC<{ number: number; children: ReactNode }> = ({
 };
 
 /**
- * The block «Sources» of a tool call's details (TL-07; tool-call.md, part 10): its first block, the chips of the call's
+ * The block «Sources» of a tool call's details (tool-call.md, part 10): its first block, the chips of the call's
  * sources in number order, a 1 px line between it and the arguments; nothing without sources.
  */
 export const SourceChips: FC<{ sources: readonly ToolSource[] }> = ({

@@ -64,11 +64,11 @@ export type AnswerOutcome = 'answered' | 'already_answered';
 
 /**
  * The message an interrupt puts in the task's own queue, by the rules of `inbox.enqueue`; every
- * interrupt carries one (design-runtime.md).
+ * interrupt carries one.
  */
 export type InterruptMessage = Omit<EnqueueMessage, 'recipientId'>;
 
-/** A task as the runtime's operations return it (design-runtime.md, Task). */
+/** A task as the runtime's operations return it (Task). */
 export interface Task {
   readonly taskId: string;
   readonly type: string;
@@ -113,7 +113,7 @@ export interface CreateTask {
 
 /**
  * A task an interrupt can reach: `queued`, `running`, or `waiting` for messages. One waiting for its
- * children (KD-2) or a question waiting for its answer (KD-3) is woken only by them.
+ * children or a question waiting for its answer is woken only by them.
  */
 const isInterruptible = (task: RuntimeTaskRow): boolean =>
   task.status === queued ||
@@ -143,7 +143,7 @@ function toTask(row: RuntimeTaskRow): Task {
 }
 
 /**
- * Creation, reading and the commands of tasks (design-runtime.md, KD-4, Flow 4). Another
+ * Creation, reading and the commands of tasks. Another
  * owner's task and a task of a deleted tree answer as a missing one: `TASK_NOT_FOUND` for a single
  * task, `[]` for a list (plan Notes 1). A command changes the status in its own transaction and
  * raises the attempt, so the step in flight is fenced; the step is then cut off at once.
@@ -182,7 +182,7 @@ export class TaskControl {
    * The parent must not be finished. Returns the `taskId`.
    *
    * Inside a caller's transaction the caller commits or rolls back the whole of it, the task with
-   * it (KD-3, self-learning). The tree's NOTIFY goes out at that commit; the dispatcher's
+   * it. The tree's NOTIFY goes out at that commit; the dispatcher's
    * poll is the guarantee anyway.
    *
    * With `exclusiveKey`: `null` when an unfinished task of the type holds the key. Only the partial
@@ -267,7 +267,7 @@ export class TaskControl {
   /**
    * Interrupts a `queued`, `running` or `waiting(messages)` task: it becomes `queued` with
    * `attempt + 1` and `recoveries = 0`, the message goes into its queue, and then the interrupt hook
-   * runs in the same transaction (runtime-fixes KD-1). A task that waited for messages also has its own open
+   * runs in the same transaction. A task that waited for messages also has its own open
    * questions stopped there, before the message; a task at work keeps them, and other children go on either way. The
    * step in flight is cut off after the commit,
    * without waiting for it. A finished task or one
@@ -324,7 +324,7 @@ export class TaskControl {
   }
 
   /**
-   * Asks a human in the middle of the asker's step, in its own transaction (step-handler.md, chat-forms KD-4):
+   * Asks a human in the middle of the asker's step, in its own transaction (step-handler.md):
    * a question child of `askerId` in `waiting` (`human`) that no step waits for. Its answer, a stop of it or of
    * the asker's tree ends it as any question, but writes the asker no `child_finished`: the end neither wakes
    * the asker nor enters its history, and the asking step learns of it from the tree's signal. Returns the
@@ -369,9 +369,10 @@ export class TaskControl {
   }
 
   /**
-   * The human's answer to a question (KD-3) in its own transaction: `answered` — the question is
+   * The human's answer to a question in its own transaction: `answered` — the question is
    * `completed` with `answer` as its `result`, and its `child_finished` wakes the asking task by the
-   * wake-up rule (KD-2) — a mid-step question ({@link ask}) writes none; `already_answered` — answered or stopped before, nothing written.
+   * wake-up rule — a mid-step question ({@link ask}) writes none; `already_answered` — answered or stopped before,
+   * nothing written.
    * `TASK_NOT_FOUND` for a missing question, another owner's, one of a deleted tree or a task that
    * is no question; `PAYLOAD_TOO_LARGE` for an answer over `INBOX_PAYLOAD_MAX_BYTES`, as it travels
    * in `child_finished`.
@@ -469,8 +470,8 @@ export class TaskControl {
   /**
    * Stops the tree as {@link stop} does and marks every task of it deleted: from then on each
    * answers as a missing one. The rows, their messages, requests and the token ledger
-   * stay (KD-5). This is the only deletion mark: what an upper layer keeps for the tree answers as
-   * missing through it (KD-2). Only a root can be deleted: another task, a missing, another owner's or an
+   * stay. This is the only deletion mark: what an upper layer keeps for the tree answers as
+   * missing through it. Only a root can be deleted: another task, a missing, another owner's or an
    * already deleted one gives `TASK_NOT_FOUND`.
    *
    * This process's steps of the stopped tasks are cut off right after the write, also when the
@@ -594,7 +595,7 @@ export class TaskControl {
    * The owner's unfinished task that takes a child outside a step, its row held by this transaction: a
    * stop of it comes before the hold, and the child is refused (`PARENT_FINISHED`), or after the child's
    * creation, and stops the child too. `TASK_NOT_FOUND` for a missing, another owner's task or a question,
-   * which has no children: it is ended only by its answer or a stop (KD-3).
+   * which has no children: it is ended only by its answer or a stop.
    */
   private async heldParent(
     parentId: string,
@@ -669,7 +670,7 @@ export class TaskControl {
   }
 
   /**
-   * The interrupt hook on the fenced task, in its own savepoint (runtime-fixes KD-1): a hook that throws
+   * The interrupt hook on the fenced task, in its own savepoint: a hook that throws
    * rolls back only its writes and is logged, and the interrupt goes on; an error after which the
    * transaction cannot go on is thrown, so the whole interrupt is repeated.
    */

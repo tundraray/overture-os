@@ -155,7 +155,7 @@ export function ReportView({ spec }: { spec: GenerativeUISpec }) {
 }
 
 /**
- * The `present` record's view (generative-ui KD-5): the report whole at its call's place in the feed, found and marked
+ * The `present` record's view: the report whole at its call's place in the feed, found and marked
  * by conversation search as the call.
  */
 export function PresentationView({

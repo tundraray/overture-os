@@ -35,7 +35,7 @@ import {
 import { editDocument, type DocumentEdit } from './edit-document';
 import type { NotepadDocuments } from './notepad-documents';
 
-/** The most past documents `notepad_past` lists (KD-6). */
+/** The most past documents `notepad_past` lists. */
 const PAST_DOCUMENTS_MAX = 30;
 
 /** The longest part of a document one call should carry, in characters: well within the answer limit of a model. */
@@ -140,7 +140,7 @@ const LIST_DESCRIPTION =
 const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this user, most recently changed first; read one with notepad_read.`;
 
 /**
- * The notepad the caller works in (design-notepad.md KD-3; document-coediting KD-6): the whole tree for a
+ * The notepad the caller works in: the whole tree for a
  * conversation's root, the deep agent's run for itself and for the subagent it started. Only from the caller, never
  * from the arguments.
  */
@@ -154,7 +154,7 @@ function scopeOf(caller: ToolCaller): NotepadScope {
   return { runId: caller.parentId };
 }
 
-/** Past documents are the deep agent's only (design-notepad.md KD-6), never a subagent's or the chat agent's. */
+/** Past documents are the deep agent's only, never a subagent's or the chat agent's. */
 function readsPast(caller: ToolCaller): boolean {
   return !caller.root && caller.run.subagent === null;
 }
@@ -205,7 +205,7 @@ function written(
   return done(`${documentLine(document)}\nSize: ${sizeOf(text)}`);
 }
 
-/** The answer of a write that landed in the proposal (DC-3): the same first line, then what happened. */
+/** The answer of a write that landed in the proposal: the same first line, then what happened. */
 function proposed(
   document: { id: number; title: string },
   text: string,
@@ -222,7 +222,7 @@ function proposed(
 }
 
 /**
- * The six notepad tools (design-notepad.md KD-2, KD-3, KD-5, KD-6; Contract). Each runs
+ * The six notepad tools. Each runs
  * in the step's commit, so a document changes with the call's `tool_result` or not at all. The notepad comes from
  * the caller; a document number of the arguments is looked up only in that notepad or under the KD-6 rule of past
  * documents. A write lands only when the document is unchanged since the tool read it.
@@ -266,7 +266,7 @@ export function createNotepadTools(deps: {
     };
   }
 
-  /** Reads the notepad's document and writes the edit through the one rule of changing a document (KD-5). */
+  /** Reads the notepad's document and writes the edit through the one rule of changing a document. */
   async function edit(
     document: number,
     change: DocumentEdit,
@@ -292,7 +292,7 @@ export function createNotepadTools(deps: {
     async run(args, scope, caller) {
       const decision = editDocument('', { kind: 'append', text: args.text });
       if (decision.kind === 'refused') return refused(decision.text);
-      // The chat agent's document belongs to the conversation's root (KD-6).
+      // The chat agent's document belongs to the conversation's root.
       const row = await documents.create({
         conversationId: 'runId' in scope ? scope.runId : scope.rootId,
         title: args.title,
@@ -342,7 +342,7 @@ export function createNotepadTools(deps: {
     description: READ_DESCRIPTION,
     argsSchema: ReadArgsSchema,
     async run(args, scope, caller) {
-      // Past documents are read without a proposal (AC-02.4).
+      // Past documents are read without a proposal.
       const own = await documentRows.findInNotepad(scope, args.document);
       const row =
         own ??

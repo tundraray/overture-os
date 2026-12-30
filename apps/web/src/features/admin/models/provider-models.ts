@@ -11,7 +11,7 @@ import {
 } from '@overture-os/ui';
 
 /**
- * The provider's model list, pure parts (model-catalogue design-web KD-3): which fields of a review row the
+ * The provider's model list, pure parts: which fields of a review row the
  * administrator must fill, and where the server's refusal of "Add" is shown.
  */
 
@@ -45,7 +45,7 @@ export type AddRefusal =
 const ISSUE = /(?:^|; )models\.(\d+)\.([\w.]+): ([^;]*)/;
 
 /**
- * KD-3, AC-16.4: `VALIDATION_FAILED` names the row by its number in the body and a field it draws;
+ * `VALIDATION_FAILED` names the row by its number in the body and a field it draws;
  * `MODEL_ID_TAKEN` names the model; `MODEL_PROVIDER_INVALID`, a field the row does not draw and any other failure
  * are the form's error.
  */
@@ -89,8 +89,8 @@ export const needsInput = (values: ModelValues): boolean =>
   requiredFields(values).some((field) => isBlank(valueOf(values, field)));
 
 /**
- * The check of "Add" (MK-03): the model dialog's rules, and an empty required field reads "Enter a price" or
- * "Enter the dimensions" (MC-3).
+ * The check of "Add": the model dialog's rules, and an empty required field reads "Enter a price" or
+ * "Enter the dimensions".
  */
 export function reviewErrors(
   values: ModelValues,

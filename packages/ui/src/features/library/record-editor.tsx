@@ -67,12 +67,12 @@ import { useHeldRecord } from './use-held-record';
 import { useInChat } from './use-in-chat';
 import { useRecordForm } from './use-record-form';
 
-/** The editor's two starts: an own agent or skill as saved, or the blank definition of a new one (KD-5). */
+/** The editor's two starts: an own agent or skill as saved, or the blank definition of a new one. */
 export type RecordEditorSource =
   { saved: EditorRecord } | { blank: EditorDefinition };
 
 export type RecordEditorProps = {
-  /** `user` — the owner in the library; `system` — the administrator on a company record in the panel (AL-02). */
+  /** `user` — the owner in the library; `system` — the administrator on a company record in the panel. */
   mode: EditorMode;
   source: RecordEditorSource;
   choices: EditorChoices;
@@ -105,7 +105,7 @@ function formErrorOf(error: LibraryErrorText | null): ReactNode {
 }
 
 /**
- * Whether the record was just created on the previous address (design-web.md, KD-6), read when the page component
+ * Whether the record was just created on the previous address, read when the page component
  * mounts, before the page's data is read, so leaving during loading or after a failed read still drops it. The
  * read has no side effect (a StrictMode double mount runs it twice); the handoff is taken once in an effect. A
  * handoff of another page is dropped there too: that page was left.
@@ -125,11 +125,12 @@ export function useCreatedHandoff(page: string | null): boolean {
 }
 
 /**
- * The record editor (design-web.md, KD-3, Flow 1; record-editor.md; UXRD ED-01): the form's state is
+ * The record editor (record-editor.md; UXRD ED-01): the form's state is
  * `useRecordForm`, the saves go through `recordAction`, and nothing leaves the editor as an event — it
  * calls the library client and moves between addresses itself. A save carries only the form's version
  * (Invariant 2); an error, a conflict or a refusal never touches the typed values (Invariant 1). While the
- * form has changes or a script is under edit, `leaveGuard` holds them. Text written by other users is rendered as text only.
+ * form has changes or a script is under edit, `leaveGuard` holds them. Text written by other users is rendered as
+ * text only.
  */
 export function RecordEditor({
   mode,
@@ -184,7 +185,7 @@ export function RecordEditor({
   const formError = formErrorOf(state.error);
 
   // UXRD, focus order: the page's title once the editor is on screen; a new system record — its field "Name"
-  // (deep-agents UXRD, Accessibility).
+  // (Accessibility).
   const newSystem = system && saved === null;
   const focusName = useRef(newSystem);
   useEffect(() => {
@@ -213,7 +214,7 @@ export function RecordEditor({
       ?.focus();
   }, [errorsShown]);
 
-  // UXRD: after "Save" the focus goes to the button that took its place.
+  // after "Save" the focus goes to the button that took its place.
   useEffect(() => {
     if (view.status === 'saved') nextStepRef.current?.focus();
   }, [view.status]);
@@ -251,7 +252,7 @@ export function RecordEditor({
               action: 'create',
               version: null,
             },
-            // The library creates the owner's record; the panel a system record without an owner (deep-agents DA-14).
+            // The library creates the owner's record; the panel a system record without an owner.
             () => client.create(definition),
           ),
         );
@@ -342,7 +343,7 @@ export function RecordEditor({
     void send(values, view.version);
   };
 
-  /** Saves the typed values over the version saved elsewhere, as its next version (Flow 1). */
+  /** Saves the typed values over the version saved elsewhere, as its next version. */
   const saveMine = (): void => {
     if (saving || scriptOpen || !passes()) return;
     const version = view.conflict?.saved?.version ?? view.version;
@@ -419,7 +420,7 @@ export function RecordEditor({
             ? [titles.parent('library')]
             : [
                 { title: tLibrary('screen.title'), href: LIBRARY_PATH },
-                // KD-8: "Library / {plugin} / {name}".
+                // "Library / {plugin} / {name}".
                 ...(plugin === null
                   ? []
                   : [{ title: plugin.name, href: recordPath(plugin.id) }]),
@@ -464,7 +465,7 @@ export function RecordEditor({
               </p>
             )}
             {!system && plugin === null && record.kind === 'skill' && (
-              // plugins MC-5: how the saved skill reaches the agents, by its saved auto-invocation.
+              // how the saved skill reaches the agents, by its saved auto-invocation.
               <p className="text-muted-foreground text-body">
                 {tLibrary(
                   record.offerInChat
@@ -485,12 +486,12 @@ export function RecordEditor({
           </div>
         )}
         {newSystem && (
-          // deep-agents MC-29: who sees a new system record and who changes it.
+          // who sees a new system record and who changes it.
           <FormNote>{tLibrary('editor.systemNewHint')}</FormNote>
         )}
         {/* A disabled fieldset disables every native field inside while the save runs. */}
         <fieldset disabled={saving} className="contents">
-          {/* A record never changes its kind: the base and the values are of one kind (KD-5). */}
+          {/* A record never changes its kind: the base and the values are of one kind. */}
           {values.kind === 'agent' && base.kind === 'agent' ? (
             <AgentFields
               mode={mode}
@@ -548,7 +549,7 @@ export function RecordEditor({
                   }
             }
             onDiscard={discard}
-            // deep-agents DA-14: a new system record leaves back to the tab "System".
+            // a new system record leaves back to the tab "System".
             onCancel={
               newSystem ? () => leave(adminLibraryTabPath('system')) : undefined
             }

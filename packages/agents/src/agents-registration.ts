@@ -48,13 +48,16 @@ import { ScriptChanges } from './tools/run-code/script-changes';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**
- * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`, `CliAgent`)
- * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
- * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
+ * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`,
+ * `CliAgent`)
+ * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the
+ * partial
+ * answer as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the closing of the calls an ended agent had sent, and of its open calls of plugins' actions, as a task end hook,
  * the closing of a CLI's turn as a task end hook of `cli_agent` tasks,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
- * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review as a task end hook of `memory_review` tasks,
+ * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review
+ * as a task end hook of `memory_review` tasks,
  * and the handler of a background script's task with its end hook.
  * Once every module has registered its external tools it closes the registry.
  */

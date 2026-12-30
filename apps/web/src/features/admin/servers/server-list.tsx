@@ -30,7 +30,7 @@ import { useResource } from '@/hooks/use-resource';
 
 import { ToolResultSettingsForm } from './tool-result-settings-form';
 
-/** MC-29: the credentials mode as the panel names it. */
+/** the credentials mode as the panel names it. */
 export const serverModeLabel = (
   t: ServersTranslator,
   mode: McpServerMode,
@@ -84,7 +84,7 @@ const toRow = (
 });
 
 /**
- * UXRD AD-08: the registered servers as link rows in the server's order (by name); under them the settings of
+ * the registered servers as link rows in the server's order (by name); under them the settings of
  * large tool results (tool-result-reading R-5).
  */
 export function ServerList() {

@@ -73,7 +73,7 @@ type VisualizationKey = {
   end: number;
 };
 
-/** The block's text — its fence included — from its answer (feed-widgets KD-4); null when no such block stands there. */
+/** The block's text — its fence included — from its answer; null when no such block stands there. */
 async function readBlock(
   api: ThreadsApiClient,
   { source, seq, start, end }: VisualizationKey,
@@ -93,7 +93,7 @@ function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   );
 }
 
-/** FW-05: the block on the whole body of its tab, drawn by the same Markdown as in the answer, with FW-03 states. */
+/** the block on the whole body of its tab, drawn by the same Markdown as in the answer, with FW-03 states. */
 export function VisualizationTab({
   visualization,
   onClose,

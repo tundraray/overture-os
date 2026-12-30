@@ -1,9 +1,8 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 /**
- * What an unsaved change is: a library record by its name (MC-11), access levels by the number of changed rows
- * (access-levels UXRD MC-37), an instruction by its section's title (agent-guidance MC-9), or a document by its title
- * (document-coediting MC-3); the dialog words its question by it.
+ * What an unsaved change is: a library record by its name, access levels by the number of changed rows, an
+ * instruction by its section's title, or a document by its title; the dialog words its question by it.
  */
 export type LeaveSubject =
   | { kind: 'record'; name: string }
@@ -25,7 +24,7 @@ export type LeaveGuardState = {
 };
 
 /**
- * Unsaved changes, held by key (custom-agents KD-4, document-coediting KD-2). A holder holds while it has changes;
+ * Unsaved changes, held by key. A holder holds while it has changes;
  * a navigation asks `confirmLeave()` and a panel tab's close asks `confirmLeave(key)` first. Nothing held for the
  * question → the answer needs no question, so a caller that must stay synchronous checks `isHeld` before awaiting.
  */
@@ -124,7 +123,7 @@ export function createLeaveGuard(): LeaveGuard {
 }
 
 /**
- * KD-4: with nothing held `go()` runs at once, in the same tick — callers and tests expect `router.push`
+ * with nothing held `go()` runs at once, in the same tick — callers and tests expect `router.push`
  * synchronously; otherwise only after MC-11 answers "Leave without saving".
  */
 export function leaveThenGo(leaveGuard: LeaveGuard, go: () => void): void {

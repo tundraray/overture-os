@@ -16,7 +16,7 @@ import {
 import type { ToolGrant } from '../../session/history-entries';
 import type { Attendance } from '../../tools/tool';
 
-/** What the rule decides on, read by the step before it (improvements design-server.md KD-1, KD-2). */
+/** What the rule decides on, read by the step before it. */
 export interface CallRuleFacts {
   /** The pair of an MCP tool; `null` for `run_code`, a script, a library write and every other built-in tool. */
   readonly pair: ToolPair | null;
@@ -109,8 +109,7 @@ function cardRefusalText(
 }
 
 /**
- * The rule of a call that needs a card (improvements design-server.md KD-1, KD-4; chat-scheduling KD-3, «How the
- * call rule works»). In a schedule's run: a brief and an `ask_user` question (agent-guidance KD-2) are sent
+ * The rule of a call that needs a card. In a schedule's run: a brief and an `ask_user` question are sent
  * without a card under the schedule's grant at any level; a changing kind of card is sent so at `full` and refused
  * `unattended` at `read`; any other kind is refused `unattended`. In an ordinary run: a pair of the conversation's
  * permission is sent under the conversation's grant, any other call gets its card. Where nobody attends every card is
@@ -136,7 +135,7 @@ export function callRule(facts: CallRuleFacts): CallRuling {
 
 /**
  * The refusal of a call of a tool only the user's own turn makes (`AgentTool.attendedOnly`) in a schedule's run,
- * at any level (chat-scheduling KD-4): the tool builds no card, so the tools step asks this instead of `callRule`.
+ * at any level: the tool builds no card, so the tools step asks this instead of `callRule`.
  */
 export const ATTENDED_ONLY_REFUSAL = unattended(PERSON_ONLY_TEXT);
 

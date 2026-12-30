@@ -94,7 +94,7 @@ export function ChatRuntimeProvider({
 }
 
 /**
- * The stream follows the screen (design-web.md, KD-2): `thread:<id>` once `/chat/<id>` has its item
+ * The stream follows the screen: `thread:<id>` once `/chat/<id>` has its item
  * open, no target on any other screen. While the URL thread
  * is still opening the current stream stays, except on the first mount, which opens the stream at once.
  * `watch` closes the previous source before opening the next one (Invariant 1).

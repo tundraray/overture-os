@@ -25,7 +25,7 @@ type RunArgs = z.infer<typeof RunArgsSchema>;
 const NO_SUCH_RUN: ToolRunResult = refused('no such run in this review');
 
 /**
- * `read_run` of the nightly review (daily-learning KD-7, Contract Definitions): one run of the review's own list,
+ * `read_run` of the nightly review (Contract Definitions): one run of the review's own list,
  * the list its start wrote into its task input — never a run the model names otherwise. The value is the trainer's
  * read of a past run (`readPastRun`), masked and stored, a wrapper to the model when it is long; the log names the
  * ids and the length only.

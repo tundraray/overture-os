@@ -26,7 +26,7 @@ type Pressed = 'save' | 'saveEdited' | 'reject';
 const REJECT: DecisionRequest = { approve: false };
 
 /**
- * PI-01 "How to work with me" (UXRD Screen 2, MC-6; design-web.md KD-8, Flow 4) in the waiting stack: the card of an
+ * PI-01 "How to work with me" (UXRD Screen 2, MC-6; design-web.md KD-8) in the waiting stack: the card of an
  * `identity.instructions` decision. Buttons and editing are the brief's; the body is the instruction field in its card
  * variant. How the save ended shows on the call's row in the feed.
  */

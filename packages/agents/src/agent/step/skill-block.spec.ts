@@ -236,7 +236,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           minLevel: 'info',
         }),
       } as unknown as StepContext;
-      // The library gives every version by id, as the real one does without a visibility check (KD-2).
+      // The library gives every version by id, as the real one does without a visibility check.
       const library = {
         skills: async (versionIds: readonly string[]) =>
           versionIds.flatMap(

@@ -136,7 +136,7 @@ function ExhaustedLabel() {
 }
 
 /**
- * model-providers UXRD MP-08: the name with "not working" ("Off") when its provider does not work — the row
+ * the name with "not working" ("Off") when its provider does not work — the row
  * stays, its spend is real — and the provider as a Caption under it.
  */
 function ModelName({ row }: { row: MyModel }) {

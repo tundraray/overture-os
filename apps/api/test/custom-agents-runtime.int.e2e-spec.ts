@@ -1,75 +1,3 @@
-// custom-agents / runtime - API integration skeletons (the real AppModule + real Postgres + real library, workers on, scripted model)
-// Design Doc: docs/features/custom-agents/design-runtime.md (v1.1), Test Strategy UC-1..UC-4, UC-8..UC-11, UC-E1, UC-E2, UC-E5, Flows 1 and 3;
-//   PRD: docs/features/custom-agents/prd.md FR-12..FR-19 (AC-12.1 .. AC-19.1). Depends on design-library.md; its skeletons
-//   (apps/api/test/custom-agents-library.int.e2e-spec.ts) own visibility, versions, sharing, copy and audit of records and are NOT repeated.
-// Generated: 2026-11-17
-// Part: runtime. Files of the part (one budget, counted here):
-//   - packages/agents/test/custom-agents-runtime.int.e2e-spec.ts     INT-1  the start procedure and the snapshot (library double)
-//     (its INT-2 A row: a deep agent run on one copy of its team; the former INT-2 of `packages/workflows` moved there)
-//   - apps/api/test/custom-agents-runtime.int.e2e-spec.ts (this file) INT-3  the chat path over the REAL library
-// Test Type: Integration. Run with `pnpm --filter api test:e2e` (`vitest.config.e2e.ts`, `*.e2e-spec.ts`), never in the default `vitest run`.
-//
-// Budget Used: 3/3 integration skeletons for the part (INT-1 .. INT-3), 0/1-2 E2E. The draft tool and its INT-4 are gone with the drafts
-//   (deep-agents agent-types): the chat's door into the library is proven by apps/api/test/deep-agents-agent-types.int.e2e-spec.ts INT-1.
-//   0 E2E: the journey a user notices first (write in chat -> a colleague's agent starts -> the run is labelled) crosses the web part's screens and
-//   there is no browser E2E tool in the repo; its API half is INT-3 over real HTTP. A child-process kill row would repeat runtime E2E-1.
-//
-// Harness (follows apps/api/test/support/* and agent-platform-chat.int.e2e-spec.ts):
-//   `createTestApp({ workers: true, mcpServers? })` with the run's provider and default chat model of `useRunModels` - the real AppModule with the REAL `LibraryService` behind the
-//   `RecordLibrary` port, the real `AccessService`, `IdentityDirectory` and `AuditLog`; the scripted `ModelClient` (`AGENT_TURN_CLIENT`) is the
-//   only double. No library double here: this level exists to prove that the real library is what the chat and the starts ask, for the
-//   right person. Users: `createUser` + sessions, the administrator `seedSuperAdmin`; roles, membership, models and servers through the
-//   existing admin routes (`allowRole`, `POST /api/admin/roles`, `PUT /api/admin/users/:id/roles/:roleId`); records through
-//   `POST /api/library`, a plugin (`shareThroughPlugin`: copy, release, `PUT .../audience`, `PUT .../enabled`), the panel routes. Every row uses its own users, roles and records (run-suffixed names), no
-//   check of a global list; `afterAll` deletes the run's rows. Responses are parsed with the schemas of `@overture-os/contracts`
-//   (`ConversationView`, `AgentView`, `ApiErrorSchema`). The scripted model is keyed by the task (the latest user message the
-//   call sees, a chip line included) and a recorder in front of it keeps each call's instructions and messages; "the chat's list" is
-//   read from the recorded root call (its lists of agents and deep agents to start). One recorder serves every boot of the file.
-//   Support the implementation tasks add (not skeletons): `test/support/library.ts` already named by the library file (`createRecord`, `putRecord`,
-//   `shareThroughPlugin`); `createTestApp` gets no new option - a second boot over the same database is a
-//   second `createTestApp()` after the first one's `close()`.
-//
-// Proven elsewhere, not repeated here (one test at the lowest level that catches the defect; `provenAt: unit` = a table next to the code,
-//   named for the plan, never a second proof in this file):
-//   - `packages/agents/src/start/resolve-start.spec.ts`: ONE table, start kind (builtin key, record by number, executor, fork, restart of
-//       executor/fork/record) x outcome - AC-14.1, AC-14.3 (rows `record_unavailable`: missing, not visible, wrong kind), AC-14.4
-//       (`model_not_connected`, `model_not_allowed` with the model's number), DC-3 (which source each kind uses), DC-4, DC-5; the library and
-//       the access gate are the doubles.
-//   - `packages/agents/src/tools/agents/tool-gate.spec.ts` (new rows of the existing table): UC-E4 - `run_limit`, `not_allowed` for a name outside the
-//       team, `not_allowed` for a fork at a coordinator, `not_allowed` for the wrong kind or a record outside the launch set, root launch set =
-//       records the chat may offer (AC-15.2 rule half).
-//   - `packages/agents/src/chat-listing.spec.ts`: UC-7 - own first and marked, a colleague's with the author, no colleague's record with the
-//       switch off, over the budget every name stays and descriptions vanish first from the records launched least (AC-15.3, AC-15.5, AC-15.7
-//       rule half). The choice between same-named records by the model is a manual run (Success Criteria of the PRD).
-//   - `packages/agents/src/agent/tool-declaration.spec.ts`: UC-E6 - `start_deep_agent` only for a session without a parent;
-//       a child, a subagent and a deep agent do not get it (AC-18.4).
-//   - `packages/agents/src/start/snapshot-definition.spec.ts`: the one pure function snapshot -> definition for a model call (prompt, tools,
-//       servers, turn limit; coordinator: shared text + rules + team lines, no `finalExecutor` -> the coordinator's text ends the turn) and
-//       workflow content -> coordinator snapshot.
-//   - `apps/api/src/chat/conversation-view.spec.ts` (existing, new rows): `origin` (author, executor), `firstRun`, the chip in `user_message`,
-//       `refusalDetail` with the model's number - AC-17.1 (mapping half).
-//   - existing and rewritten by the implementation tasks, not new: agents INT-3 row A (a tool of a server the runner has no right on never reaches
-//       it, with either account - AC-14.2), workflows INT-1..INT-3 (brief, run to the report, final-step rule), runtime E2E-1 (restart).
-//
-// `provenAt: not automated`:
-//   - AC-19.1 (the one-time erase migration, UC-12): a destructive one-shot that a PoC runs once; the repo's migration test has no data-bearing
-//       row and building a partial-migration harness costs more than the single run it would guard. It is checked once by hand on a copy of the
-//       dev database before release (conversations, tasks, sessions gone; users, roles, grants, the monthly token ledger, library records
-//       unchanged).
-//   - AC-15.5, AC-15.7 (which of two same-named records the model picks) and AC-18.3 second half (the chat answers a request to share with text
-//       and the "Share" button): a judgement of the chat record's prompt, the manual run of the PRD's Success Criteria.
-//   - UC-N1 (a hundred visible records, NFR-04): an on-demand script like `test/verify/*.verify.ts`, not the suite.
-//
-// acProof (the one proof of every criterion; `rule` = the unit table above; INT-1/INT-2 are in the sibling files):
-//   AC-12.1 INT-3 · AC-12.2 unit (library delete rule, row to add) · AC-12.3 INT-3 (the seeded `deep-research` starts) + rewritten workflows INT-2 ·
-//   AC-12.4 INT-3 · AC-12.5 INT-3 (the list of a user outside SRE) ·
-//   AC-13.1 INT-1 · AC-13.2 INT-1 · AC-13.3 INT-1 · AC-13.4 INT-2 ·
-//   AC-14.1 INT-1 + INT-3 (real roles) · AC-14.2 existing agents INT-3 row A · AC-14.3 INT-1 + row "invisible" of data-model-agents.int.e2e-spec.ts (real library) · AC-14.4 INT-1 + INT-3 (the route answers 409) ·
-//   AC-15.1 INT-3 · AC-15.2 INT-3 · AC-15.3 unit · AC-15.5 unit + not automated · AC-15.6 INT-3 · AC-15.7 unit + not automated ·
-//   AC-16.1 INT-2 · AC-16.2 INT-2 · AC-16.3 INT-2 · AC-16.4 INT-2 · AC-16.5 unit (library `WorkflowContentSchema`, design-library) · AC-16.6 unit + INT-2 ·
-//   AC-17.1 INT-3 (+ unit mapping) · AC-18.4 unit · AC-19.1 not automated. AC-15.4, AC-18.1..AC-18.3, AC-18.5 (the draft tool) are
-//   replaced by the record tools of deep-agents agent-types.
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -135,7 +63,6 @@ const TEST_TIMEOUT_MS = 300_000;
 
 /** The platform's default chat model while the file runs (`useRunModels`) and the model of the built-in records (`pointBuiltinsAt`): the chat runs on it. */
 const DEFAULT_MODEL = runModel('haiku');
-/** The model of Anya's agent R (INT-3 B): allowed through SRE only, so a personal deny takes it from Anya alone. */
 const R_MODEL = runModel('sonnet');
 /** The title every first message gets (the text script of `beforeAll`). */
 const TITLE = 'Runtime title';
@@ -522,58 +449,6 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
     }
   }, TEST_TIMEOUT_MS);
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3: the real library is what the chat lists and what a start asks - built-ins, a colleague's agent, the chip
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-12.1 "Given an administrator changed the prompt of `general-purpose`, when a user starts that agent in a new
-  //   conversation, then the agent works with the new prompt without a platform release"; AC-12.3 "Given a new installation without
-  //   administrator records, when a user writes in the chat and starts the deep research, then the chat and the research work as
-  //   before the feature"; AC-12.4 "Given a user has no role but has personal rights, when he writes in the chat, then the chat
-  //   answers him"; AC-12.5 "when he opens `deep-research` only to the role SRE, then users outside that role do not see the deep
-  //   research"; AC-14.1 (real roles); AC-14.4 "Given Anya's agent has a model Anya no longer has the right to, when Anya starts the
-  //   agent from the chat, then the agent does not start and Anya sees which model is unavailable to her"; AC-15.1 "Given Anya shared
-  //   the agent with the role SRE and turned on 'offer in the main chat', when Boris writes his next message in any conversation, then
-  //   his chat knows that agent and can start it"; AC-15.2 "Given Anya turned the switch off, when Boris names the agent, then his chat
-  //   neither offers nor starts it, while in Anya's chat the agent starts"; AC-15.6 "Given Boris put Anya's agent into the message field
-  //   with the 'Use in chat' button, when he sends the message, then Anya's agent starts, although Boris has his own of the same name";
-  //   AC-17.1 "then the conversation and the agent list show the author 'Anya' at the name". Design: UC-1, UC-2 (the
-  //   second half), UC-3 (the listing half), UC-4, UC-8, UC-9, UC-10, UC-E1, UC-E2 (route half), DC-1, DC-2, DC-6, KD-4, KD-7.
-  // Behavior: a message reaches the root, which reads the real `listVisible` of its owner on EVERY model step -> a start asks the real
-  //   `resolve` for the runner -> the child's view carries the record's origin.
-  // Rows (ordered; each row states its own Given):
-  //   A. The agents of the built-in rows migration (AC-12.3, AC-12.4; data-model design-agents.md KD-4, DC-22). Given Vera with no role and only
-  //      a personal model right; When she writes in a new conversation; Then the chat answers (the root starts from the default agent `chat` by
-  //      its key, whatever its audience) and her chat lists `deep-research`: a built-in record, a row without an owner, is seen by every
-  //      enabled user, with a role or without (plugins design-plugins.md, KD-3). Given Boris and Gleb, each in some role; When each
-  //      writes; Then both chats list `deep-research` too;
-  //      Boris confirms an `agents.brief` card for it and the run's `team` equals the subagents of its active version - the migrated
-  //      content is a valid, startable deep agent.
-  //   B. A colleague's agent in the chat (AC-14.1, AC-14.4, AC-15.1, AC-15.2, AC-15.6, AC-17.1; UC-8, UC-9, UC-10, UC-E1, UC-E2).
-  //      Given Anya leads a plugin with R, a copy of her agent, the administrator gives it to SRE and Boris turned it on; When Boris writes
-  //      any message; Then his root's first model call lists R as `<plugin>:<name>` (author Anya); Boris turns the plugin off and writes again:
-  //      R is gone from the list (plugins KD-5; the 'offer in the main chat' switch of a share is gone), while Anya's own root starts her
-  //      personal agent. Boris turns the plugin on; he sends a message with R in its `tools`: 200, the
-  //      root's input carries R's number and the chip appears in the history (`tools`: id, kind, name); the root starts R by its name; the child's
-  //      `AgentView.origin` names R, version 1, author `{ Anya }`, `firstRun: true`, and the second start of R by Boris has `firstRun: false`.
-  //      The chip with a number the chat of Boris cannot launch (a personal record of Gleb, a record of a plugin given to Payments, R with the plugin off, a
-  //      number that does not exist) -> 404 `RECORD_NOT_FOUND`, the same body for each, and no `runtime_*` queue row or history entry was added
-  //      for that send. (A name the runner does not see starting a temporary agent, data-model KD-5, DC-24: row "invisible" of
-  //      `data-model-agents.int.e2e-spec.ts`.)
-  //      Given R's model is disallowed for Anya by the administrator (`AccessAdminController`); When Anya starts R from her chat; Then the root's
-  //      tool result carries `model_not_allowed` and the model's number and there is no child; `POST /api/agents/:id/restart` of her earlier
-  //      finished run of R -> 409 `START_REFUSED` with `reason: 'model_not_allowed'` and `model` the same number; the agent list is unchanged.
-  // Catches: a chat that refuses a
-  //   user with no role because it asks the audience of the chat record; a list read once per conversation (a colleague's new agent or
-  //   a switched-off one appears or lingers until a new conversation); the list built from the AUTHOR's view or including `offerInChat` off;
-  //   a chip checked against the whole library instead of what the chat may launch (a colleague's private record is launched through a
-  //   crafted id), or a rejected chip that still enqueued the message; the author's label missing; a restart whose refusal is a 500 or whose
-  //   `model` is lost; a migrated agent that violates its own content schema and fails only at the first real start.
-  // @category: core-functionality
-  // @dependency: LibraryService (listVisible, resolve, resolveBuiltin), ConversationsService (chip), ThreadsController, start_agent / start_deep_agent, AccessService, IdentityDirectory, runtime workers, Postgres
-  // @complexity: high
-  // Implementation: `api` e2e runs on a test database migrated by the initial set, so the agents of the built-in rows migration are there;
-  //   their models are pointed at the run's model by `pointBuiltinsAt` and given back in `afterAll`. Row B gives Anya's agent R a model of its
-  //   own, allowed through SRE only: a personal deny for Anya changes R and nothing of her chat.
   it(
     'INT-3 A: the chat starts from the default agent `chat` by key for a user with no role, and `deep-research`, a built-in record every user sees, starts through its brief',
     async () => {
@@ -670,7 +545,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
     async () => {
       // Given: SRE allows R's model and is R's audience; every user's chat model comes from Chat, so a change of
       // SRE touches R only. Gleb is in Payments.
-      // Anya and Gleb lead plugins (plugins KD-7); the administrator gives the plugins to roles
+      // Anya and Gleb lead plugins; the administrator gives the plugins to roles
       const chatRole = await newRole('chat-int3b', [DEFAULT_MODEL]);
       const sre = await newRole('sre-int3b', [R_MODEL]);
       const payments = await newRole('payments-int3b', []);
@@ -692,7 +567,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       });
       const [r] = sreTools.records;
       if (r === undefined) throw new Error('no plugin record R');
-      // What Boris's chat calls R by: `<plugin>:<name>` (plugins KD-3)
+      // What Boris's chat calls R by: `<plugin>:<name>`
       const rName = listedNameOf(r);
       const glebPersonal = await createRecord(
         liveApp,

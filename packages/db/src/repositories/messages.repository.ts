@@ -116,8 +116,8 @@ export type SentChangeRow = SentChangePosition & {
 const OUTLINE_KINDS = [...USER_MESSAGE_KINDS, 'model_answer'];
 
 /**
- * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps
- * (history-organisation KD-6), now when absent.
+ * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps,
+ * now when absent.
  */
 export type NewMessageRow = Pick<
   typeof messages.$inferInsert,
@@ -213,7 +213,7 @@ export class MessagesRepository {
 
   /**
    * The entries after the boundary of the last `compaction` — its `throughSeq` — in order, or all of them before the
-   * first one: the tail, the compaction entry itself and what follows it (context-compaction KD-5).
+   * first one: the tail, the compaction entry itself and what follows it.
    */
   visible(taskId: string): Promise<MessageRow[]> {
     const boundary = sql`coalesce((
@@ -274,7 +274,7 @@ export class MessagesRepository {
 
   /**
    * The last `limit` entries of any kind but `hiddenKinds` with `seq` less than `beforeSeq` (all of them without it),
-   * newest first: a window read backwards by the primary key (live-feed KD-5).
+   * newest first: a window read backwards by the primary key.
    */
   pageBefore(
     taskId: string,
@@ -297,7 +297,7 @@ export class MessagesRepository {
 
   /**
    * The successful `tool_result` entries of the named tools and the first `user_message` after each of them, in
-   * order (live-feed KD-6): what the record in focus and a test run's summary read instead of the whole history.
+   * order: what the record in focus and a test run's summary read instead of the whole history.
    */
   successfulResults(
     taskId: string,
@@ -393,7 +393,7 @@ export class MessagesRepository {
       .orderBy(messages.conversationId, desc(messages.seq));
   }
 
-  /** The session's last `limit` messages, `task` or `user_message` entries, newest first (read-marks KD-5). */
+  /** The session's last `limit` messages, `task` or `user_message` entries, newest first. */
   lastMessages(taskId: string, limit: number): Promise<MessageRow[]> {
     return this.db.client
       .select(ENTRY_COLUMNS)
@@ -481,7 +481,7 @@ export class MessagesRepository {
   }
 
   /**
-   * The outline of a session (history-organisation KD-7): its user messages and the answers with text or
+   * The outline of a session: its user messages and the answers with text or
    * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
    * the attachments but the snapshots hidden from their owner; the content of the other entries is never read.
    */
@@ -610,7 +610,7 @@ export class MessagesRepository {
 
   /**
    * Whether the session has a `model_answer` after its last compaction — its own `compaction` entry or the `compacted`
-   * event of its CLI — or any one when it has none (context-compaction KD-10, the view's `compactable`).
+   * event of its CLI — or any one when it has none (the view's `compactable`).
    */
   async answeredSinceCompaction(taskId: string): Promise<boolean> {
     const lastCompactionSeq = this.db.client

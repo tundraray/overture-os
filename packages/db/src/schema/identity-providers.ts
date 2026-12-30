@@ -15,7 +15,7 @@ export const identityProviders = app.table(
     enabled: boolean('enabled').notNull().default(false),
     /** Grows with every change of the provider. */
     version: integer('version').notNull().default(1),
-    /** Settings of the type, the client secret included as is (KD-7). */
+    /** Settings of the type, the client secret included as is. */
     options: externalJsonb('options').notNull().default({}),
     /** Orders the providers. */
     createdAt: createdAt(),

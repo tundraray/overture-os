@@ -55,7 +55,7 @@ import { TaskProperties, type EditedField } from './task-properties';
 import { TaskSubtasks } from './task-subtasks';
 import { TrackerStatusSelect } from './tracker-status';
 
-/** How much of an agent's comment the announcement reads (MC-8). */
+/** How much of an agent's comment the announcement reads. */
 const ANNOUNCED_TEXT_LENGTH = 120;
 
 /**
@@ -80,7 +80,7 @@ export function useLiveTask(id: string, conversationId: string | null) {
   return { resource, agents };
 }
 
-/** MC-8: a new agent comment, found by its id against the previous read; the first read announces nothing. */
+/** a new agent comment, found by its id against the previous read; the first read announces nothing. */
 function useAnnounceAgentComments(task: TrackerTaskView | undefined): void {
   const { announcer } = useShellServices();
   const tAgent = useTranslations('common.agentField');
@@ -106,7 +106,7 @@ function useAnnounceAgentComments(task: TrackerTaskView | undefined): void {
   }, [task, announcer, tAgent]);
 }
 
-/** What the task's body gives its frame's header (tracker-chat KD-5): the title, its rename field, status, actions. */
+/** What the task's body gives its frame's header: the title, its rename field, status, actions. */
 export type TaskHeaderParts = {
   taskId: string;
   title: string;
@@ -117,7 +117,7 @@ export type TaskHeaderParts = {
 };
 
 /**
- * The task's body, shared by the page and the panel tab (tracker-chat KD-5): properties, description, subtasks, the
+ * The task's body, shared by the page and the panel tab: properties, description, subtasks, the
  * task's conversations, its feed and the delegation and deletion dialogs. The frame draws the header from `header`
  * and decides where a deletion leads (`onDeleted`, with the parent's id).
  */

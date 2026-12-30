@@ -45,7 +45,7 @@ import { selectedPillElement } from '../../workspace-panel';
 
 import { ThreadImportInput } from './history/import-thread';
 
-/** The shell's window open over the screen: the command palette, "Keyboard shortcuts" or the tour (KD-6). */
+/** The shell's window open over the screen: the command palette, "Keyboard shortcuts" or the tour. */
 export type ShellDialog = 'palette' | 'shortcuts' | 'tour' | null;
 
 const ShellDialogContext = createContext<ShellDialog>(null);
@@ -145,7 +145,7 @@ export function ShellActionsProvider({
         };
         let next = neighbour();
         if (next?.kind === 'load-more') {
-          // A failed page is logged by the runtime and shown by the list (SB-10); the key then does nothing.
+          // A failed page is logged by the runtime and shown by the list; the key then does nothing.
           await aui.threads.loadMore();
           next = neighbour();
         }
@@ -159,7 +159,7 @@ export function ShellActionsProvider({
       selectAdjacentTab: (step) => {
         if (!chatShown()) return;
         services.panel.selectAdjacent(step);
-        // The pill's visible name, read once it is drawn — a hidden panel mounts first (MC-16).
+        // The pill's visible name, read once it is drawn — a hidden panel mounts first.
         requestAnimationFrame(() => {
           const name = selectedPillElement()?.textContent?.trim();
           if (name)

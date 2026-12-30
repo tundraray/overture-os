@@ -45,7 +45,7 @@ export interface ListAgentsDeps {
   readonly sessions: Pick<Sessions, 'getMany'>;
 }
 
-/** A descendant of an agent as `list_agents` and the agent's state show it (context-compaction KD-6). */
+/** A descendant of an agent as `list_agents` and the agent's state show it. */
 export interface AgentSnapshot {
   readonly agentId: string;
   readonly description: string;
@@ -96,7 +96,7 @@ export async function startedWork(
 }
 
 /**
- * `list_agents` (design-agents.md): the caller's descendants — id, description, name, model, status — and after them
+ * `list_agents`: the caller's descendants — id, description, name, model, status — and after them
  * its running scripts — id, title.
  */
 export function createListAgentsTool(
@@ -135,7 +135,7 @@ const MessageAgentArgsSchema = z.object({
 type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 
 /**
- * `message_agent` in the commit transaction (design-agents.md): the target is only a
+ * `message_agent` in the commit transaction: the target is only a
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
  * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
@@ -216,7 +216,7 @@ const StopAgentArgsSchema = z.object({
 type StopAgentArgs = z.infer<typeof StopAgentArgsSchema>;
 
 /**
- * `stop_agent` (design-agents.md): stops a descendant of the caller and its own
+ * `stop_agent`: stops a descendant of the caller and its own
  * descendants, or a background script of the caller itself, through `tasks.stop`; any other target is refused with
  * `unknown_agent`.
  */

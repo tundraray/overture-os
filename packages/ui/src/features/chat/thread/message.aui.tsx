@@ -75,7 +75,7 @@ import {
 import { thinkingOf, useHeldThought, useThought } from './use-thought';
 
 /**
- * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01);
+ * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row;
  * a report and the document it names stand as two cards in a row.
  */
 export const FeedPartMessage: FC = () => {
@@ -84,7 +84,7 @@ export const FeedPartMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_feed-part"
-      // A card or an event line is no message's text: no selection actions over it (DC-1).
+      // A card or an event line is no message's text: no selection actions over it.
       data-aui-quote-selectable="false"
       {...markProps}
       className={cn('relative flex flex-col gap-2', SEARCH_MARK_CLASS)}
@@ -93,7 +93,7 @@ export const FeedPartMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
-/** TH-08 under a failed reply, with «Try again» where the server takes a retry (turn-context KD-4). */
+/** TH-08 under a failed reply, with «Try again» where the server takes a retry. */
 const MessageError: FC = () => (
   <MessagePrimitive.Error>
     <ReplyErrorBlock />
@@ -101,8 +101,8 @@ const MessageError: FC = () => (
 );
 
 /**
- * An answer's text: its visualization blocks offer "Open in panel" (feed-widgets FW-08) where the feed can open a tab,
- * by the same rule as a card's «Открыть» (KD-6).
+ * An answer's text: its visualization blocks offer "Open in panel" where the feed can open a tab,
+ * by the same rule as a card's «Открыть».
  */
 const AnswerText: FC = () => {
   const openTab = useOpenTab('visualization');
@@ -137,7 +137,7 @@ const AnswerText: FC = () => {
             },
             button,
           );
-  // Every text of a turn is found and marked by its own `seq` (KD-1); the draft's has none.
+  // Every text of a turn is found and marked by its own `seq`; the draft's has none.
   const markProps = useSeqMarkProps(seq);
   return (
     <div data-slot="answer-text" {...markProps} className={SEARCH_MARK_CLASS}>
@@ -154,14 +154,14 @@ const AnswerText: FC = () => {
   );
 };
 
-/** The file `save_file` saved, right after its call (KD-5; conversation-file.md): a picture «Крупная». */
+/** The file `save_file` saved, right after its call (conversation-file.md): a picture «Крупная». */
 const TurnFile: FC = () => {
   const part = useAuiState((s) => s.part);
   const file = useMemo(() => feedFileOf(part), [part]);
   return file === null ? null : <CallFile file={file} size="large" />;
 };
 
-/** The calls of the message that wait for the user: they stand under the chain (TL-03). */
+/** The calls of the message that wait for the user: they stand under the chain. */
 const waitingCallsOf = (
   s: AssistantState,
   warn: WarnUnknownToolValue,
@@ -174,7 +174,6 @@ const waitingCallsOf = (
   );
 
 /**
- * UXRD §Accessibility, «Строка, которая уходит»: focus on a waiting call's row that goes back into the chain once
  * answered follows it — to its row when the chain is open, else to the chain's summary.
  */
 function useFocusFollowsAnsweredCall() {
@@ -233,7 +232,7 @@ export const AssistantMessage: FC = () => {
   const isBlank = useAuiState(isBlankReply);
   const isDraftReasoning = useAuiState(reasonsInDraft);
   const markProps = useMessageMarkProps();
-  // DC-3: "Ask aside" on a selection cuts its branch only after an answer without tool calls (improvements KD-3), and
+  // "Ask aside" on a selection cuts its branch only after an answer without tool calls, and
   // only in the feed whose screen gives that action.
   const { SelectionAction: selectionTakesAnswer } = useContext(
     ThreadComponentsContext,
@@ -307,7 +306,7 @@ export const AssistantMessage: FC = () => {
                     case 'file':
                       return <TurnFile />;
                     case 'source':
-                      // A call's row draws its sources (KD-6): the part itself shows nothing.
+                      // A call's row draws its sources: the part itself shows nothing.
                       return <></>;
                     case 'data':
                       return <FeedDataPart name={part.name} data={part.data} />;
@@ -329,7 +328,7 @@ export const AssistantMessage: FC = () => {
               <MessageError />
             </ChatMessageRow>
 
-            {/* TH-10: the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
+            {/* the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
               finished reply without text has no row at all («Reply without text»). Its first icon stands on the text's
               edge: the 28 px button centres a 16 px icon (36 and 20 px under a finger). */}
             <AuiIf condition={hasActionRow}>
@@ -346,7 +345,7 @@ export const AssistantMessage: FC = () => {
 };
 
 /**
- * EL-09: the reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this
+ * the reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this
  * row alone, not the message or the feed (DD §Risks); the first second reads «Reasoning».
  */
 
@@ -355,7 +354,7 @@ export const AssistantMessage: FC = () => {
 const isBlankReply = (s: AssistantState) =>
   s.message.parts.length === 0 && s.message.status?.type !== 'running';
 
-/** The text of the final answer: the message's text parts without a step's intermediate text (chat-aui-model KD-2). */
+/** The text of the final answer: the message's text parts without a step's intermediate text. */
 const answerTextOf = (parts: AssistantState['message']['parts']): string =>
   parts
     .flatMap((part) =>
@@ -384,7 +383,7 @@ const reasonsInDraft = (s: AssistantState) =>
   );
 
 /**
- * TH-10: the action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
+ * the action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
  * message shows it at rest; earlier ones reveal it on hover or focus within the message, and a coarse pointer always
  * shows it. Hidden by opacity only — never display:none or visibility:hidden.
  */
@@ -405,7 +404,7 @@ export const MessageCopy: FC = () => {
   );
 };
 
-/** The history number of the turn's final answer without tool calls, the only boundary a branch takes (KD-3). */
+/** The history number of the turn's final answer without tool calls, the only boundary a branch takes. */
 export const toolFreeSeqOf = (s: AssistantState): number | null => {
   const custom = s.message.metadata.custom;
   return custom['kind'] === 'answer' && typeof custom['answerSeq'] === 'number'
@@ -414,8 +413,9 @@ export const toolFreeSeqOf = (s: AssistantState): number | null => {
 };
 
 /**
- * "Quote" (composer-context KD-9, SQ-05) right after "Copy", on a message with text in a feed with a field: the
- * selection inside this message, else the whole text "Copy" takes, becomes the quote over the field — the keyboard's path
+ * "Quote" right after "Copy", on a message with text in a feed with a field: the
+ * selection inside this message, else the whole text "Copy" takes, becomes the quote over the field — the keyboard's
+ * path
  * to what the selection panel does.
  */
 export const MessageQuote: FC = () => {
@@ -441,7 +441,7 @@ const MessageTime: FC = () => (
   />
 );
 
-/** AC-07.2: no message of the feed has its actions while the feed's own agent works. */
+/** no message of the feed has its actions while the feed's own agent works. */
 const AssistantActionBar: FC = () => {
   const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();

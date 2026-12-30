@@ -90,7 +90,7 @@ export type UserLevelsState = {
 
 /**
  * The user's personal levels and their draft, owned by the user's page and not by the tab, so switching
- * tabs keeps unsaved changes and the opened rows (access-levels KD-7).
+ * tabs keeps unsaved changes and the opened rows.
  */
 export function useUserLevels(userId: string): UserLevelsState {
   const read = useResource(
@@ -121,7 +121,7 @@ export function useUserLevels(userId: string): UserLevelsState {
   return { read, shown, draft };
 }
 
-/** What the coverage rule gives one tool of the server with the personal level on screen (access-levels KD-3). */
+/** What the coverage rule gives one tool of the server with the personal level on screen. */
 const coverageOf = (
   server: UserServerLevel,
   superAdmin: boolean,
@@ -158,7 +158,7 @@ type UserToolsTabProps = {
   levels: UserLevelsState;
 };
 
-/** UXRD EA-01: the user's "Tools" — personal levels, effective access and where it comes from. */
+/** the user's "Tools" — personal levels, effective access and where it comes from. */
 export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   const t = useTranslations('admin.users.tools');
   const tLevels = useTranslations('admin.levels');
@@ -275,7 +275,7 @@ function useSourceName(
 }
 
 /**
- * "From" (MC-40): "Super administrator"; otherwise "denied personally" first under a personal "Denied", then
+ * "From": "Super administrator"; otherwise "denied personally" first under a personal "Denied", then
  * every role with its level, "All users" among them, and "personally" while the personal level gives something.
  */
 function AccessFrom({

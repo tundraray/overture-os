@@ -52,15 +52,15 @@ type DefinitionViewProps = {
   modelNames?: ModelNames;
   /** The record's skills as its read names them (`connectedSkills`); the row "Skills" stands only with them. */
   connectedSkills?: readonly ConnectedSkill[];
-  /** The owner's "Edit" under the row "Skills" (agent-guidance SP-02); with it the row stands even empty. */
+  /** The owner's "Edit" under the row "Skills"; with it the row stands even empty. */
   skillsAction?: ReactNode;
 };
 
 /**
  * A record's definition, read-only (design-system definition-view.md; custom-agents UXRD MC-9, MC-12;
- * deep-agents UXRD MC-26, MC-27). Instructions, subagent names and descriptions are other people's text:
+ * deep-agents UXRD MC-26). Instructions, subagent names and descriptions are other people's text:
  * rendered as plain text with the author's line breaks, never as markdown or HTML. A server is named as the
- * MCP registry names it, without a description (design-web.md, KD-8).
+ * MCP registry names it, without a description.
  */
 export function DefinitionView({
   definition,
@@ -106,7 +106,7 @@ export function DefinitionView({
   );
 }
 
-/** The note to the recipient (definition-view.md, part 12; plugins MC-22). */
+/** The note to the recipient (definition-view.md, part 12). */
 export function RecipientNoteView({ note }: { note: RecipientNote }) {
   const t = useTranslations('library');
   return <RecordNote>{t('definition.recipient', note)}</RecordNote>;

@@ -29,7 +29,7 @@ const positiveInteger = (fallback: number) =>
 
 /**
  * Runtime settings of design-agents.md: env names and defaults. Model providers, their keys and the
- * default models live in the database, never here (model-providers FR-02).
+ * default models live in the database, never here.
  */
 const AgentsEnvSchema = z.object({
   AGENT_MAX_DEPTH: positiveInteger(4),
@@ -69,7 +69,7 @@ export function assistantNameOf(
   return naming.assistantName ?? names[language];
 }
 
-/** `CODE_RUN_*` (design-code-execution.md, Runtime settings). */
+/** `CODE_RUN_*` (Runtime settings). */
 export interface CodeRunConfig {
   /** `CODE_RUN_TIMEOUT_MS`. */
   readonly timeoutMs: number;
@@ -77,11 +77,11 @@ export interface CodeRunConfig {
   readonly memoryMb: number;
   /** `CODE_RUN_MAX_TOOL_CALLS`. */
   readonly maxToolCalls: number;
-  /** `CODE_RUN_MAX_CONCURRENT`: runs at once in one API process (DC-13). */
+  /** `CODE_RUN_MAX_CONCURRENT`: runs at once in one API process. */
   readonly maxConcurrent: number;
-  /** `CODE_RUN_MAX_CONCURRENT_PER_USER`: runs of one user at once in one API process (KD-11). */
+  /** `CODE_RUN_MAX_CONCURRENT_PER_USER`: runs of one user at once in one API process. */
   readonly maxConcurrentPerUser: number;
-  /** The limit of a run's result, bytes: the executor's protocol, not a setting (AC-07.3). */
+  /** The limit of a run's result, bytes: the executor's protocol, not a setting. */
   readonly resultMaxBytes: number;
   /** The protocol's byte budgets of a run: not settings. */
   readonly budgets: RunBudgets;
@@ -89,9 +89,10 @@ export interface CodeRunConfig {
 
 /**
  * Parses Runtime settings of the agents package. `variables` are the environment variables the
- * composition root hands over, `NODE_ENV` among them; it adds the assistant's names itself (ADR-0004: the package reads no environment). An
+ * composition root hands over, `NODE_ENV` among them; it adds the assistant's names itself (the package reads no
+ * environment). An
  * invalid value throws naming the variable — the start stops. Rights and model prices are not settings: they
- * come from the access gate (design-access.md KD-1).
+ * come from the access gate.
  */
 export function parseAgentsConfig(
   variables: Readonly<Record<string, unknown>>,

@@ -54,7 +54,7 @@ function stillHeld(held: HeldMcpAccount) {
 }
 
 /**
- * Drizzle queries of `mcp_accounts` (ADR-0014): tokens are read by
+ * Drizzle queries of `mcp_accounts`: tokens are read by
  * the pair "server — owner" only. No method opens a transaction or calls out of the process.
  */
 export class McpAccountsRepository {

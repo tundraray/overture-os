@@ -39,7 +39,7 @@ const SUBAGENT_COLUMN_MAX = '10rem';
 
 /**
  * A session's tasks and delegations (`GET /api/agents/:agentId/tasks`), read on open and again on every live change
- * of its conversation (deep-agents design-task-list.md, KD-5): new rows and statuses show without a reload. A null
+ * of its conversation: new rows and statuses show without a reload. A null
  * `agentId` — the session is not known yet — reads as an empty list without a request.
  */
 export function useAgentTasks(
@@ -61,8 +61,8 @@ export function useAgentTasks(
 
 /**
  * «panel» — the diagram panel: the conversation's tasks only, always by the narrow rules (run-task-list.md,
- * Anatomy); «page» — the plan in a deep agent's chat: its tasks and, under them, its delegations (deep-agents UXRD DA-05,
- * DA-09). `awaitingAgents` — the subagents waiting for a decision, from the agent tree: the route's row lacks it;
+ * Anatomy); «page» — the plan in a deep agent's chat: its tasks and, under them, its delegations. `awaitingAgents` —
+ * the subagents waiting for a decision, from the agent tree: the route's row lacks it;
  * `onOpenAgent` opens a delegation's subagent.
  */
 export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
@@ -75,8 +75,9 @@ export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
 );
 
 /**
- * The task list (design-system run-task-list.md; deep-agents UXRD KD-4, KD-8, MC-10–MC-14): the tasks variant — one
- * session's tasks, all of them, drawn by the plan element; on the page, variant "Delegations" under it. Read-only: the agent keeps the list, the user asks the chat to change it.
+ * The task list (design-system run-task-list.md; deep-agents UXRD KD-4): the tasks variant — one
+ * session's tasks, all of them, drawn by the plan element; on the page, variant "Delegations" under it. Read-only:
+ * the agent keeps the list, the user asks the chat to change it.
  */
 export function SessionTaskList(props: SessionTaskListProps) {
   const { tasks } = props;
@@ -134,7 +135,7 @@ type DelegationSectionProps = {
 };
 
 /**
- * The delegations variant, parts 4–7 (deep-agents UXRD DA-09): the heading with the count, the summary of non-zero
+ * The delegations variant, parts 4–7: the heading with the count, the summary of non-zero
  * statuses, then one row per subagent or list item in the route's order.
  */
 function DelegationSection({

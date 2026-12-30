@@ -1,5 +1,3 @@
-// attention-push / web - the rule of the device line AP-01 (DD FR-03, DC-4, Invariants 2, 3; UXRD AP-01, AP-03).
-
 import { describe, expect, it } from 'vitest';
 
 import { deviceLine, type BrowserTraits, type DeviceLine } from './device-line';
@@ -25,10 +23,7 @@ const IPHONE_TAB: BrowserTraits = {
 };
 const IPHONE_APP: BrowserTraits = { ...IPHONE_TAB, standalone: true };
 
-describe('deviceLine (AP-01)', () => {
-  // AC: AC-03.3 "…the section shows whether this device gets notifications with tabs closed, and why not"; DC-4.
-  // Catches: an iPad tab that looks like a Mac shown as "can't"; `granted` without push shown as "allowed"; the
-  //   installed app on iPhone shown the hint; a failed or connecting device shown as connected.
+describe('deviceLine', () => {
   it.each<{
     name: string;
     permission: 'default' | 'granted' | 'denied' | 'insecure' | 'unsupported';

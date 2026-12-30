@@ -29,9 +29,6 @@ const MODELS = [
   row('anthropic/claude-haiku-4-5', false),
 ];
 
-// turn-context KD-1, AC-02.5, model-catalogue AC-09.3: the level travels with the model when the model has it, else
-// the model's recommended level; any other level is refused by the server (`reasoning_not_supported`). One rule for a
-// started and a new conversation.
 describe('choiceFor', () => {
   it.each<[string, string, ReasoningLevel, ReasoningLevel]>([
     [
@@ -87,7 +84,7 @@ function menuNames(models: MyModel[], current: string | null) {
   return { main: names(menu.main), others: names(menu.others) };
 }
 
-// model-catalogue AC-18.2, AC-18.3, AC-18.7, AC-04.1, AC-04.2 (KD-2): main models on top by name, the rest in «More
+// main models on top by name, the rest in «More
 // models»; without main models everything is the list on top; a disabled model is gone unless it is the conversation's,
 // which stands first; a model without tool calling or with its quota used up cannot be chosen.
 describe('modelMenu', () => {
@@ -155,7 +152,7 @@ describe('modelMenu', () => {
   });
 });
 
-// model-catalogue AC-18.5, AC-09.1 (KD-2): only the model's levels, ascending; «recommended» on medium, else on the
+// only the model's levels, ascending; «recommended» on medium, else on the
 // lowest; «costliest» on the last of two or more.
 describe('depthItems', () => {
   const marks = (levels: ModelReasoningLevel[]) =>

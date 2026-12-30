@@ -11,7 +11,7 @@ import {
 } from './threads';
 
 /**
- * The task tracker API (task-tracker design-server.md, Contract Definitions): a user's own tasks,
+ * The task tracker API (Contract Definitions): a user's own tasks,
  * their feed of comments and status changes, and the conversations their delegations opened. Every time field is
  * an ISO string.
  */
@@ -20,7 +20,7 @@ import {
 export const TRACKER_DESCRIPTION_MAX_LENGTH = 6000;
 /** Max length of a comment, of a delegation's note and of a `tracker_report` comment. */
 export const TRACKER_COMMENT_MAX_LENGTH = 4000;
-/** Max length of a label after its edge spaces are trimmed (tracker-extras design-server.md, «Метка»). */
+/** Max length of a label after its edge spaces are trimmed. */
 export const TRACKER_LABEL_MAX_LENGTH = 50;
 /** Max number of a task's labels after duplicates are dropped. */
 export const TRACKER_LABELS_MAX = 20;
@@ -47,7 +47,7 @@ export const TrackerTaskPrioritySchema = z.enum([
 export type TrackerTaskPriority = z.infer<typeof TrackerTaskPrioritySchema>;
 
 /**
- * A label: trimmed and lower-cased, so case and edge spaces never make a second label (KD-7). The same schema reads a
+ * A label: trimmed and lower-cased, so case and edge spaces never make a second label. The same schema reads a
  * patch's labels and the list's filter, so a stored label and a filter compare as equal strings. No line break or
  * other control character: the labels are written into the text a delegation starts with, where one would fake a line.
  */
@@ -296,7 +296,7 @@ export type TrackerDelegationResponse = z.infer<
   typeof TrackerDelegationResponseSchema
 >;
 
-/** The tool of a task conversation's chat that reports on its task (task-tracker KD-4). */
+/** The tool of a task conversation's chat that reports on its task. */
 export const TRACKER_REPORT_TOOL = 'tracker_report';
 
 /** The statuses `tracker_report` may set (Invariant 1). */
@@ -307,7 +307,7 @@ export const TrackerReportStatusSchema = TrackerTaskStatusSchema.extract([
 
 /**
  * Arguments of `tracker_report` (Contract Definitions, tool `tracker_report`): a comment, a status or both.
- * No task id: the task is the one the caller's conversation is linked to (AC-07.2).
+ * No task id: the task is the one the caller's conversation is linked to.
  */
 export const TrackerReportArgsSchema = z
   .object({
@@ -332,11 +332,11 @@ export const TrackerErrorCodeSchema = z.enum([
 ]);
 export type TrackerErrorCode = z.infer<typeof TrackerErrorCodeSchema>;
 
-/** The main chat's tool that reads the user's tracker tasks (tracker-chat KD-1). */
+/** The main chat's tool that reads the user's tracker tasks. */
 export const LIST_TASKS_TOOL = 'list_tasks';
 /**
- * The main chat's tool over the user's tracker tasks (tracker-chat KD-1): it creates, changes or comments at once,
- * and deletes or delegates after the user's confirmation (tracker-chat design-extras.md KD-1).
+ * The main chat's tool over the user's tracker tasks: it creates, changes or comments at once,
+ * and deletes or delegates after the user's confirmation.
  */
 export const MANAGE_TASK_TOOL = 'manage_task';
 
@@ -467,7 +467,7 @@ export const TaskToolArgsSchema = z
   .superRefine(heldToCall(TaskCallSchema));
 export type TaskToolArgs = z.infer<typeof TaskToolArgsSchema>;
 
-/** The first line of a successful `manage_task` result (tracker-chat KD-4): the web builds the task's card from it. */
+/** The first line of a successful `manage_task` result: the web builds the task's card from it. */
 export function taskLine(task: {
   readonly id: string;
   readonly title: string;
@@ -486,7 +486,7 @@ export function parseTaskLine(
   return { id: match[1] ?? '', title: match[2] ?? '' };
 }
 
-/** What a successful `manage_task` call did, as its result's second line says (tracker-chat design-extras.md KD-5). */
+/** What a successful `manage_task` call did, as its result's second line says. */
 export type TaskDone =
   | {
       readonly action: 'create' | 'change';
@@ -509,7 +509,7 @@ const DONE_WORD = { create: 'Created', change: 'Changed' } as const;
 const FORWARDED_WORD = 'Comment added and forwarded to the agent';
 const CHAT_AGENT_WORD = 'Delegated to the chat agent';
 
-/** The second line of a successful `manage_task` result (design-extras.md, «Вторая строка итога»). */
+/** The second line of a successful `manage_task` result. */
 export function taskDoneLine(done: TaskDone): string {
   switch (done.action) {
     case 'create':
@@ -546,8 +546,8 @@ export function parseTaskDoneLine(result: string): {
 }
 
 /**
- * `content` of the confirmation card of a `manage_task` delete or delegation (design-extras.md, «Содержимое карточки
- * подтверждения»): the task's title, and the count of its subtasks of every status or the agent (`null` — the chat
+ * `content` of the confirmation card of a `manage_task` delete or delegation: the task's title, and the count of its
+ * subtasks of every status or the agent (`null` — the chat
  * agent) and the note.
  */
 export const TaskConfirmationContentSchema = z.discriminatedUnion('action', [

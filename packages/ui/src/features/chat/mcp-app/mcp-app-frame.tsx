@@ -59,7 +59,7 @@ import {
   useMcpAppHostContext,
 } from './mcp-app-host';
 
-/** The body's height limit in the feed (KD-5, mcp-app-frame.md, Anatomy 2); the lower limit is the body's `min-h-30`. */
+/** The body's height limit in the feed (mcp-app-frame.md, Anatomy 2); the lower limit is the body's `min-h-30`. */
 const BODY_MAX_HEIGHT = 480;
 
 /** The text a widget's `ui/message` offers: its text blocks, one per line (MCP Apps, `ui/message`). */
@@ -83,7 +83,7 @@ const isFrameLoadError = (error: Error): boolean =>
   'code' in error &&
   (error.code === 'shim-unavailable' || error.code === 'shim-error');
 
-/** A route refusal of the widget's request (KD-6): the MCP server got nothing. */
+/** A route refusal of the widget's request: the MCP server got nothing. */
 const refusalOf = (error: unknown) =>
   isApiRequestError(error) && error.code === 'MCP_APP_REFUSED'
     ? (error.reason ?? null)
@@ -175,7 +175,7 @@ function useFrameTitle(
 type FrameFit = { maxHeight?: number; className: string };
 
 /**
- * One copy of a call's MCP App widget (mcp-app-frame.md; chat-forms KD-5): the server's page in the isolated frame of
+ * One copy of a call's MCP App widget (mcp-app-frame.md): the server's page in the isolated frame of
  * `McpAppRenderer`, the refusal line and the address dialog. The page's requests go through `McpAppsRemoteHost` to the
  * `mcp-apps` route of the feed's agent; the bridge's link, message and error handlers are ours, and a display mode or
  * model context request is not offered. Each copy loads the page itself and keeps its own state.
@@ -343,7 +343,7 @@ function useMcpAppWidget({
 }
 
 /**
- * The body in the feed (KD-5, Anatomy 2): filled with the card's colour until the page paints, and the page fades in
+ * The body in the feed (Anatomy 2): filled with the card's colour until the page paints, and the page fades in
  * over it; the height the page asks for changes over 150 ms within 120–480 px (mcp-app-frame.md, States).
  */
 const CARD_FIT: FrameFit = {
@@ -516,7 +516,7 @@ const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
 const MCP_APP_SLOT: McpAppResourceOutput = { render: McpAppPart };
 
 /**
- * The MCP App slot the shell passes to the library's `Tools` next to the registry's `Toolkit` (chat-forms KD-5):
+ * The MCP App slot the shell passes to the library's `Tools` next to the registry's `Toolkit`:
  * class `answer`, no record by tool name, since MCP tool names are arbitrary. Each card builds its own
  * `McpAppRenderer`, so its host knows the feed's agent and its handlers know the card.
  */

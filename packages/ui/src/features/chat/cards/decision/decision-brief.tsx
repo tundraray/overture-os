@@ -12,7 +12,7 @@ import { RecordLabel } from '../../../library/record-label';
 import { useRecordNamed } from '../launch-context';
 
 /**
- * RN-05, deep-agents MC-22: "Brief · {name}" by the name of the brief's content (design-web.md);
+ * RN-05, deep-agents MC-22: "Brief · {name}" by the name of the brief's content;
  * under it the label of the deep agent record that name starts, from the live list (the
  * run's origin does not exist before the confirmation), none for a temporary one.
  */
@@ -27,7 +27,7 @@ export function BriefRecordLabel({ deepAgentName }: { deepAgentName: string }) {
 }
 
 /**
- * SL-02, MC-9 (self-learning design-web.md, KD-6) for the deep agent record the brief's name starts; a
+ * SL-02, MC-9 for the deep agent record the brief's name starts; a
  * temporary deep agent has no record and learns nothing, so it has no line.
  */
 export function SelfLearningNote({ deepAgentName }: { deepAgentName: string }) {
@@ -38,7 +38,7 @@ export function SelfLearningNote({ deepAgentName }: { deepAgentName: string }) {
 /**
  * The summary in the library list carries no content, so the deep agent's record is read once on mount. While
  * the read is in flight, when it fails (the log is `useResource`'s) and when the flag is off there is no line,
- * and the card decides as before (DC-4).
+ * and the card decides as before.
  */
 function SelfLearningLine({ deepAgentId }: { deepAgentId: string }) {
   const t = useTranslations('agents');

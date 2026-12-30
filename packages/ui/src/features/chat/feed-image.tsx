@@ -122,7 +122,7 @@ export function FeedImage({
   );
 }
 
-/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble (CF-06): pictures «Малая». */
+/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble: pictures «Малая». */
 export const MessageFiles: FC<{
   files: readonly FileSummary[];
   threadId: string;

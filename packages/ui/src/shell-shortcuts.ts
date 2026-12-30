@@ -23,7 +23,7 @@ export function useShellShortcuts(
         isShortcutBlocked(event)
       )
         return;
-      // Ctrl/⌘+F is taken from the browser only on a conversation's screen (chat-elements EL-10).
+      // Ctrl/⌘+F is taken from the browser only on a conversation's screen.
       if (invoke(shortcut) === false) return;
       event.preventDefault();
       event.stopPropagation();

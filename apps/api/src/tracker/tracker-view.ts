@@ -14,9 +14,9 @@ import type {
   TrackerTaskRow,
 } from '@overture-os/db';
 
-// The tracker's rows mapped into what its routes answer (task-tracker design-server.md, Contract Definitions).
+// The tracker's rows mapped into what its routes answer (Contract Definitions).
 
-/** The states of conversations in the order they need the user (AC-10.2). */
+/** The states of conversations in the order they need the user. */
 const ORDER: readonly ConversationState[] = [
   'waiting_for_you',
   'failed',
@@ -25,7 +25,7 @@ const ORDER: readonly ConversationState[] = [
 ];
 
 /**
- * The state of a task's row in the list (task-tracker design-server.md, KD-6): of the states of its live
+ * The state of a task's row in the list: of the states of its live
  * conversations, the one that needs the user first; `null` — every one is read and idle, or none is live.
  */
 function taskState(
@@ -34,7 +34,7 @@ function taskState(
   return ORDER.find((state) => states.includes(state)) ?? null;
 }
 
-/** The order of feed entries written at one moment, in one transaction (DC-4): a note before its delegation. */
+/** The order of feed entries written at one moment, in one transaction: a note before its delegation. */
 const FEED_RANK: Record<TrackerFeedItem['kind'], number> = {
   created: 0,
   comment: 1,
@@ -68,7 +68,7 @@ function toFeedItem(row: TrackerTaskEventRow): TrackerFeedItem {
   };
 }
 
-/** The task's feed, oldest first: its creation, its delegations from the links and its stored entries (KD-6). */
+/** The task's feed, oldest first: its creation, its delegations from the links and its stored entries. */
 export function feedOf(
   task: TrackerTaskRow,
   links: readonly TrackerTaskLinkListRow[],
@@ -98,7 +98,7 @@ function parentOf(row: TrackerTaskListRow) {
 }
 
 /**
- * A row of the list or of a task's subtasks with the state of its live conversations (tracker-extras KD-3, DC-5).
+ * A row of the list or of a task's subtasks with the state of its live conversations.
  */
 export function toSummary(
   row: TrackerTaskListRow,

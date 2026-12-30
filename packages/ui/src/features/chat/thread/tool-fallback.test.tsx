@@ -47,7 +47,6 @@ const AUTH_REQUIRED: ToolCallArtifact = {
 };
 
 describe('ToolFallback', () => {
-  // AC-14.5 (web), UXRD RF-01 «The token did not refresh», MC-10.
   it('an auth_required call shows «sign-in needed», the MC-10 line with a link to /account and no result block', async () => {
     const user = userEvent.setup();
     const props: ComponentProps<typeof ToolFallback> = {
@@ -87,8 +86,6 @@ describe('ToolFallback', () => {
     expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
   });
 
-  // UC-3, IM-03 (server AC-03.2): a schedule's run refused a change no one could confirm — MC-2, never the
-  // general refusal and never a record tool's «Not saved:».
   it.each([
     { toolName: 'send_email', server: 'gmail' },
     { toolName: EDIT_RECORD_TOOL, server: null },
@@ -202,7 +199,7 @@ describe('ToolFallback', () => {
     },
   );
 
-  // chat-aui-model AC-06.1, AC-06.2 (TL-07, MC-5): the collapsed row names the number of the call's own sources; the
+  // the collapsed row names the number of the call's own sources; the
   // open row shows their chips as the first block of its details.
   it.each([
     {

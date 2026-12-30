@@ -7,10 +7,10 @@ import type { FeedTargetStore } from './feed-target-store';
 import type { PanelStore } from './panel-store';
 import type { ThreadsApiClient } from './threads-api-client';
 
-/** Pause after the last keystroke before a search starts (UXRD SR-01). */
+/** Pause after the last keystroke before a search starts. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** The field searches from this many characters after trimming (UXRD SR-01, `ConversationSearchQuery.q`). */
+/** The field searches from this many characters after trimming. */
 const SEARCH_MIN_LENGTH = 2;
 
 /** `idle` while the field holds fewer than SEARCH_MIN_LENGTH characters; `failed` — the last search failed. */
@@ -27,7 +27,7 @@ export type SearchState = {
   loadMoreFailed: boolean;
   /** `matchKey` of the last opened match (the opened state, search-result.md); lives until the field is cleared. */
   openedKey: string | null;
-  /** The conversation searched alone (chat-elements KD-5): the find bar's; null — every conversation. */
+  /** The conversation searched alone: the find bar's; null — every conversation. */
   threadId: string | null;
 };
 
@@ -44,14 +44,14 @@ export type SearchStore = StoreApi<SearchState> & {
   open: (match: ConversationMatch, position: number) => void;
   /**
    * Searches only `threadId` from now on, or every conversation again with null; either way the text, the matches and
-   * the opened match go (chat-elements KD-5). Only the find bar's instance calls it.
+   * the opened match go. Only the find bar's instance calls it.
    */
   scope: (threadId: string | null) => void;
 };
 
 type SearchInput = {
   api: Pick<ThreadsApiClient, 'searchConversations'>;
-  /** The shell's one feed target: every instance of the search store sets it (history-organisation KD-3). */
+  /** The shell's one feed target: every instance of the search store sets it. */
   feedTargets: Pick<FeedTargetStore, 'open'>;
   /** A match of a sub-agent opens that agent's tab in its conversation's panel. */
   panel: Pick<PanelStore, 'open'>;
@@ -59,7 +59,7 @@ type SearchInput = {
     'info' | 'warn',
     (message: string, fields: Record<string, unknown>) => void
   >;
-  /** Searches only the archived conversations: the archive screen's instance (history-organisation KD-5). */
+  /** Searches only the archived conversations: the archive screen's instance. */
   archived?: boolean;
 };
 
@@ -75,7 +75,7 @@ export function matchKey(match: ConversationMatch): string {
 
 const trimmed = (query: string): string => query.trim();
 
-/** The field holds a searchable text: matches stand in place of the conversation list (UXRD SR-01). */
+/** The field holds a searchable text: matches stand in place of the conversation list. */
 export const isSearchActive = (state: SearchState): boolean =>
   trimmed(state.query).length >= SEARCH_MIN_LENGTH;
 
@@ -110,7 +110,7 @@ export function createSearchStore({
 
   /**
    * A page's matches. A scoped search drops the title: it is not a place in the feed, so the find bar neither counts
-   * nor opens it (chat-elements Flow 2).
+   * nor opens it.
    */
   const placesOf = (
     matches: readonly ConversationMatch[],

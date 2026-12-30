@@ -1,13 +1,3 @@
-// enterprise-access / personal-token Integration Test - Design Doc: docs/features/enterprise-access/design-personal-token.md (web part: KD-1,
-//   KD-3, KD-14; Test Strategy, «Веб»); UXRD MA-04, CC-01.
-// Test Type: Integration (Vitest + RTL + MSW, jsdom, the real shell over its services)
-//
-// Harness: renderWithRuntime from '@/test/render-with-runtime', MSW from '@/test/msw-server'.
-// Mock boundary: the network (MSW), the live event source and next/navigation. Real: "My access" with its connections section and the
-//   `mcpConnections` store, the conversation's feed with the waiting stack and the connect card.
-// Proven elsewhere and not repeated here: that the token never reaches the model, the logs, the audit or another user, and the
-//   card's server-side outcomes (API e2e UC-1 .. UC-5, UC-E1 .. UC-E3).
-
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -75,7 +65,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
     server.events.removeAllListeners('request:start');
   });
 
-  // AC-41.2, KD-1, KD-14 (MA-04). Catches: «Save» not sending `PUT /api/mcp/connections/:server/token` with the token, the token left
+  // Catches: «Save» not sending `PUT /api/mcp/connections/:server/token` with the token, the token left
   //   in the field after a failed save, or the row not turning connected after a saved one.
   it.each([
     { name: 'saved: the form closes and the row is connected', status: 204 },
@@ -83,7 +73,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
       name: 'refused: the form stays with an empty field and the error',
       status: 500,
     },
-  ])('MA-04: $name', async ({ status }) => {
+  ])('$name', async ({ status }) => {
     const bodies: unknown[] = [];
     let saved = false;
     server.use(
@@ -130,10 +120,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
     }
   });
 
-  // AC-42.1, AC-42.3, KD-3, KD-14 (CC-01; Test Strategy, «Веб»: one card test). Catches: the token sent anywhere but the decision's body
-  //   (the conversation's message, an address, another request), left in the card's field after «Connect» failed, or «Not now» sending
-  //   anything but a refusal.
-  it('CC-01: «Connect» sends the token only in the decision body and empties the field; «Not now» declines', async () => {
+  it('«Connect» sends the token only in the decision body and empties the field; «Not now» declines', async () => {
     const thread = threadSummary({ id: 'c1', title: 'Sprint report' });
     const card = confirmation({
       decisionId: 'd-connect',

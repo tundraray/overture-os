@@ -1,6 +1,6 @@
 import type { HistoryGroup } from './history-groups';
 
-/** Where Alt+↑ / Alt+↓ lead from the conversation on screen (history-organisation AC-11.1). */
+/** Where Alt+↑ / Alt+↓ lead from the conversation on screen. */
 type AdjacentThread =
   | { kind: 'open'; remoteId: string }
   /** The last loaded row and more pages exist: the next page is read and its first conversation opened. */
@@ -8,7 +8,7 @@ type AdjacentThread =
   | null;
 
 /**
- * The neighbour of `currentRemoteId` in the list's order — the pinned ones, the sections, the date groups (KD-4). A
+ * The neighbour of `currentRemoteId` in the list's order — the pinned ones, the sections, the date groups. A
  * conversation the list does not hold (archived, or the new chat) has the first one after it and nothing before it;
  * a row without a server id cannot be opened by its address and is passed over.
  */

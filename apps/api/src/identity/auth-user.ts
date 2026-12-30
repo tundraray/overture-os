@@ -8,7 +8,7 @@ import type {
   ThemeId,
 } from '@overture-os/contracts';
 
-/** The user of a request with a live session, put into `req.user` by `SessionGuard` (KD-3). */
+/** The user of a request with a live session, put into `req.user` by `SessionGuard`. */
 export interface AuthUser {
   /** `identity_users.id`, a server-issued UUID; the owner columns hold the same value. */
   id: string;
@@ -17,11 +17,11 @@ export interface AuthUser {
   name: string;
   /** The personal mark or a role with the admin right, as of this request. */
   isAdmin: boolean;
-  /** A role with the right to train own agents, as of this request (KD-8). */
+  /** A role with the right to train own agents, as of this request. */
   trainOwn: boolean;
-  /** A role with the right to train any agent, as of this request (KD-8). */
+  /** A role with the right to train any agent, as of this request. */
   trainAny: boolean;
-  /** A role with the right to lead plugins, as of this request (plugins KD-7). */
+  /** A role with the right to lead plugins, as of this request. */
   managePlugins: boolean;
   /** A local account: it has a password (`CurrentUser.hasPassword`). */
   hasPassword: boolean;

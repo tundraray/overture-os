@@ -10,7 +10,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 
 import { AgentControlService } from './agent-control.service';
 
-/** `GET /spend` (design-chat.md): the owner's cost in the current UTC month. */
+/** `GET /spend`: the owner's cost in the current UTC month. */
 @Controller('spend')
 export class SpendController {
   constructor(private readonly control: AgentControlService) {}

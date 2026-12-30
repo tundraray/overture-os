@@ -43,8 +43,6 @@ async function changingCall(agentId: string) {
   );
 }
 
-// KD-3 under a chat root. Catches: a replay of a test run sending a changing call because the root is a chat; the chat's
-//   own changing calls, or another sub-agent's, swallowed as a training's.
 describe('the training mark under a chat root', () => {
   it.each([
     ['chat', null],
@@ -58,7 +56,6 @@ describe('the training mark under a chat root', () => {
   });
 });
 
-// KD-5 under a chat root. Catches: the chat's spend counted against the cap; a replay's left out; the cap stopping the chat.
 describe('the cap of a test run under a chat root', () => {
   const COSTS: Record<string, number> = {
     chat: 100,

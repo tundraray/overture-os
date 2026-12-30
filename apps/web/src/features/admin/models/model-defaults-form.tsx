@@ -81,7 +81,7 @@ type ModelDefaultsFormProps = {
   reloadAll: () => void;
 };
 
-/** MP-01: the chat and the embedding model by default, the first block of "Models". */
+/** the chat and the embedding model by default, the first block of "Models". */
 export function ModelDefaultsForm({
   defaults,
   providers,
@@ -97,7 +97,7 @@ export function ModelDefaultsForm({
   const ready =
     saved !== undefined && providerList !== undefined && models !== undefined;
 
-  // MK-07: a chat model without tools is unavailable; the chosen model that is off or broken stays first.
+  // a chat model without tools is unavailable; the chosen model that is off or broken stays first.
   const optionsOf = (
     purpose: ModelPurpose,
     selected: string | null,
@@ -131,7 +131,7 @@ export function ModelDefaultsForm({
           />
         </div>
       ) : (
-        // KD-1: remounted only when the saved values change, so a change in another block keeps an unsaved choice.
+        // remounted only when the saved values change, so a change in another block keeps an unsaved choice.
         <AdminForm<DefaultsValues>
           key={`${saved.chatModel}|${saved.embeddingModel}`}
           variant="page"

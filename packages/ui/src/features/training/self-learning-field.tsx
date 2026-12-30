@@ -11,7 +11,7 @@ import { Switch } from '../../switch';
 import { cn } from '../../utils';
 
 /**
- * "Self-learning" on the deep agent's card (deep-agents UXRD DA-13; self-learning UXRD, MC-1): the switch saves
+ * "Self-learning" on the deep agent's card: the switch saves
  * at once. While the save runs it stands in its new position, unavailable, with `LoaderCircle`; a refusal moves
  * it back and shows MC-26 under it. The «kept» note follows a switch-off made here. The hint and the note are the
  * switch's description, not alerts.

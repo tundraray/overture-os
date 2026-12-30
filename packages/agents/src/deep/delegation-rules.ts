@@ -12,19 +12,19 @@ import type { CallState } from '../session/call-state';
 import { descriptionLine } from '../start/chat-listing';
 import { failureTextOf } from '../tools/tool-runner';
 
-/** The longest result table of a list delegation, in characters (deep-agents/design-task.md KD-5). */
+/** The longest result table of a list delegation, in characters. */
 export const TASK_TABLE_MAX_CHARS = 20_000;
 
 /** The longest item a row of a cut table shows: the full table keeps every item whole. */
 const CUT_ITEM_MAX_CHARS = 100;
 
-/** A field of the answer a delegation asks for (KD-7). */
+/** A field of the answer a delegation asks for. */
 interface AnswerField {
   readonly name: string;
   readonly description: string;
 }
 
-/** An item of a list call: its text, or its text with the files only its subagent gets (conversation-files KD-6). */
+/** An item of a list call: its text, or its text with the files only its subagent gets. */
 export type TaskItem =
   string | { readonly item: string; readonly files: readonly string[] };
 
@@ -93,13 +93,13 @@ export interface DelegationInput {
   /** The deep agent's subagents and `general-purpose`. */
   readonly team: readonly DelegationTeamMember[];
   /**
-   * Single assignments each `subagentType` got before this answer; list items do not count (KD-6). A name
+   * Single assignments each `subagentType` got before this answer; list items do not count. A name
    * outside the team was a temporary subagent: it counts for `general-purpose`.
    */
   readonly singleRuns: ReadonlyMap<string, number>;
   /** A subagent would be deeper than `AGENT_MAX_DEPTH`. */
   readonly childTooDeep: boolean;
-  /** The caller's files (conversation-files KD-2): a call may hand only these to its subagents (DC-11). */
+  /** The caller's files: a call may hand only these to its subagents. */
   readonly visibleFiles: readonly FileSummary[];
 }
 
@@ -335,7 +335,7 @@ export interface SubagentEnd {
 
 /**
  * How a subagent of a call stands, from its `child_finished` delivered in the closing step (data-model
- * design-runtime.md, the `task` tool contract; KD-2, KD-6): `completed` — its report; `failed` — the reason
+ * design-runtime.md, the `task` tool contract): `completed` — its report; `failed` — the reason
  * and the failure's text cut for the model; `stopped`; without a `child_finished` in this step — still
  * running, its report coming later as a message.
  */
@@ -421,7 +421,7 @@ function render(
 }
 
 /**
- * The result of a list delegation (KD-5, the `task` tool contract): a table of number,
+ * The result of a list delegation (the `task` tool contract): a table of number,
  * item, status and the answer or the reason — with answer fields, a column per field and one for the reason.
  * A table longer than `maxChars` keeps every row: each answer cell is cut to an equal share and the items to
  * a line, and a last line says the full table is read with `read_tool_result` by the call's id. `full` is the

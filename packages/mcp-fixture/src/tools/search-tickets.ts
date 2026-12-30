@@ -10,7 +10,7 @@ import {
 
 import { defineTool } from './fixture-tool';
 
-/** Small pages on purpose: a full summary needs the cursor (AC-01.4, paged search). */
+/** Small pages on purpose: a full summary needs the cursor (paged search). */
 const SEARCH_PAGE_SIZE_MAX = 100;
 
 const SearchTicketsArgsSchema = z.strictObject({

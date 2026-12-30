@@ -1,7 +1,7 @@
 import { defineConfig } from 'drizzle-kit';
 
 /**
- * drizzle-kit configuration for schema `app` (ADR-0003). Only `app` is generated and diffed;
+ * drizzle-kit configuration for schema `app`. Only `app` is generated and diffed;
  * `public` stays outside. The migration journal lives in `app`.
  */
 export default defineConfig({

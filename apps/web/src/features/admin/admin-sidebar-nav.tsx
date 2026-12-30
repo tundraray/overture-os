@@ -36,7 +36,7 @@ import {
   type AdminSidebarNavProps,
 } from '@overture-os/ui';
 
-/** A section's title is `admin.section.{section}` of the catalogue (UXRD MC-18), read by `useAdminTitles`. */
+/** A section's title is `admin.section.{section}` of the catalogue, read by `useAdminTitles`. */
 type AdminSectionEntry = {
   section: AdminSection;
   Icon: LucideIcon;
@@ -56,7 +56,7 @@ const ICON: Readonly<Record<AdminSection, LucideIcon>> = {
 };
 
 /**
- * The panel's sections in sidebar order (AD-01, MC-18; the agents and deep agents section — AL-01; the organisation's
+ * The panel's sections in sidebar order (the agents and deep agents section — AL-01; the organisation's
  * instruction — agent-guidance OI-01; "Appearance" — theming TP-03; the journal of external actions).
  */
 const ADMIN_SECTIONS: readonly AdminSectionEntry[] = ADMIN_SECTION_IDS.map(
@@ -71,7 +71,8 @@ const ADMIN_SECTIONS: readonly AdminSectionEntry[] = ADMIN_SECTION_IDS.map(
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2'] as const;
 
 /**
- * AD-01: "Back to chat", the "Admin panel" label and the panel's sections in place of "New chat", the sections and the history.
+ * "Back to chat", the "Admin panel" label and the panel's sections in place of "New chat", the sections and the
+ * history.
  * Rows are 28 px like SB-06; the selected section is the `--state-active` fill alone.
  */
 export function AdminSidebarNav({

@@ -49,7 +49,7 @@ const SECTION_GUIDE = {
   'Next step': 'the one thing you will do next.',
 };
 
-/** The request that follows the history in the compaction call (FR-27; context-compaction KD-4, NFR-02). */
+/** The request that follows the history in the compaction call. */
 export const COMPACTION_REQUEST = [
   'The conversation above is getting too long. Write a summary of it that replaces it for you from now on.',
   'Write it under these six headings, in this order; put each heading alone on its own line and its text on the lines below it:',
@@ -70,7 +70,7 @@ export const COMPACTION_REQUEST = [
 /** What the request adds to the estimate of the step's. */
 const REQUEST_TOKENS = tokensOfBytes(utf8Bytes(COMPACTION_REQUEST));
 
-/** What the compaction step's log record names besides the agent and the conversation (context-compaction NFR-01). */
+/** What the compaction step's log record names besides the agent and the conversation. */
 function thresholdOf(
   agent: Pick<BaseAgent, 'compaction'>,
   session: Pick<Session, 'model'>,
@@ -87,7 +87,7 @@ function thresholdOf(
 
 /**
  * A compaction ran and nothing but events followed it, yet the request is at the threshold again or the provider
- * overflowed after it (context-compaction KD-7, AC-05.3, AC-06.3): a second compaction would free no room, so the
+ * overflowed after it: a second compaction would free no room, so the
  * agent fails with `context_overflow` and neither the summary nor the model is called. The prelude and the
  * delivered messages go before the `failed` event.
  */
@@ -122,7 +122,7 @@ export async function overflowAfterCompaction(
   });
 }
 
-/** The `compaction_failed` event of a summary not taken (KD-7). */
+/** The `compaction_failed` event of a summary not taken. */
 function failureEvent(
   reason: CompactionFailureReason,
 ): Extract<NewHistoryEntry, { kind: 'event' }> {
@@ -175,7 +175,7 @@ export async function runCompactionStep(
   const { delivered } = request;
   const { start } = request.state;
   // The prelude is written before the summary and goes after the tail's boundary with the last step; the delivered
-  // messages follow the compaction entry (context-compaction KD-5).
+  // messages follow the compaction entry.
   const shown = previewEntries(view.lastSeq, prelude?.entries ?? []);
   const { threshold, outputRoom, estimate, window } = agent.compaction;
   const tail = tailBoundary({
@@ -190,7 +190,7 @@ export async function runCompactionStep(
     overflowed: session.overflowed,
   });
   // The setting is read when a long tool result is to be shown by its start; the history itself stays whole. A tail
-  // whose last step passes its room is shown so in every call until the next compaction (KD-5, AC-03.3).
+  // whose last step passes its room is shown so in every call until the next compaction.
   const previewChars =
     summaryRequest === 'separate' || tail.oversized
       ? (await agent.promptBlocks.toolResultSettings()).previewChars
@@ -250,13 +250,13 @@ export async function runCompactionStep(
     verdict: agent.compaction.verdict,
   });
   const { manual } = agent.compaction;
-  // A manual compaction ends in a wait unless the step delivers something else (KD-9).
+  // A manual compaction ends in a wait unless the step delivers something else.
   const outcome =
     manual && ctx.messages.every((message) => message.kind === compact)
       ? 'wait'
       : 'continue';
 
-  // The compaction call is not a turn (DC-1).
+  // The compaction call is not a turn.
   const turns = agent.turnsAfterDelivery(
     prelude?.patch.turns ?? session.turns,
     ctx.messages,
@@ -371,7 +371,7 @@ export async function runCompactionStep(
         ...(await writePrelude()),
         {
           kind: 'compaction',
-          // The tasks and files are not in the summary: the new start holds them (context-compaction KD-6).
+          // The tasks and files are not in the summary: the new start holds them.
           content: {
             summary: result.text,
             throughSeq: tail.throughSeq,
@@ -401,7 +401,7 @@ export async function runCompactionStep(
 }
 
 /**
- * A summary not taken (context-compaction KD-7, Flow 2): nothing is compacted. The prelude, the `compaction_failed`
+ * A summary not taken: nothing is compacted. The prelude, the `compaction_failed`
  * event and the delivered messages are written; `last_input_tokens` stays, so the next step calls the model on the
  * whole history, and the overflow mark is cleared. The third failure in a row and any failure of a forced
  * compaction also end the agent with `compaction_failed`. The log names the reason and the failure's number in a
@@ -474,7 +474,7 @@ function failedCompaction(input: {
 }
 
 /**
- * A manual compaction compacted nothing (context-compaction KD-9, Flow 5; AC-07.4): the prelude, the
+ * A manual compaction compacted nothing: the prelude, the
  * `compaction_failed` event with `manual` and the delivered messages are written, and nothing else changes — the
  * agent does not fail, `last_input_tokens` and the overflow mark stay, so no forced compaction follows, and the event
  * counts in no fact of the rule. The log names the reason, never the summary's text.
@@ -514,7 +514,7 @@ function manualFailure(input: {
       const event = failureEvent(reason);
       await agent.history.append(ctx.taskId, [
         ...(await input.writePrelude()),
-        // A manual compaction's failure carries `manual` (KD-9).
+        // A manual compaction's failure carries `manual`.
         { ...event, content: { ...event.content, manual: true } },
         ...input.delivered,
       ]);

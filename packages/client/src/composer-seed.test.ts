@@ -135,7 +135,6 @@ const cases: [
     },
     { t1: ['Log review'] },
   ],
-  // composer-context DC-4, Invariant 4: the first message of a new conversation carries its pills to the created one.
   [
     'the pills move with the chip to the created conversation, a thing mentioned on both standing once',
     (seed) => {
@@ -150,7 +149,6 @@ const cases: [
   ],
 ];
 
-// Invariant 4, KD-5: the text is taken once, the chip waits for send or «✕».
 describe('composerSeed', () => {
   it.each(cases)('%s', (_title, run, expected) => {
     const seed = seedAs(null);
@@ -208,8 +206,6 @@ const EMPTY_FIELD: Field = {
   files: [],
 };
 
-// composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the user and the
-// target and comes back on a new page; another user, an unknown one and a broken value read an empty field.
 describe('composerSeed saves the field', () => {
   it.each<[string, () => ComposerSeed, Field, number]>([
     [
@@ -237,7 +233,7 @@ describe('composerSeed saves the field', () => {
       },
       1,
     ],
-    // AC-10.1: a pill comes back with its title.
+    // a pill comes back with its title.
     [
       'a pill comes back with its title',
       () => {
@@ -249,7 +245,7 @@ describe('composerSeed saves the field', () => {
       { ...EMPTY_FIELD, pills: ['Payment outage'] },
       1,
     ],
-    // chat-library AC-11.6: the quote over the field comes back with the draft, and alone it keeps the key.
+    // the quote over the field comes back with the draft, and alone it keeps the key.
     [
       'the quote comes back, alone too',
       () => {

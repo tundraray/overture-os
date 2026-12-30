@@ -34,7 +34,7 @@ import { useLogger } from './app-platform';
 import { Button } from './button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
-/** Duration of the archive notice with the Restore action (HO-05). */
+/** Duration of the archive notice with the Restore action. */
 export const ARCHIVE_NOTICE_MS = 6000;
 
 /**

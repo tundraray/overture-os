@@ -52,19 +52,19 @@ export const models = app.table(
     ),
     /** Never changes after the model is added. */
     purpose: text('purpose').notNull().default(ModelPurposeSchema.enum.chat),
-    /** The reasoning levels the chat model supports, ascending; empty — it does not reason (model-catalogue KD-1). */
+    /** The reasoning levels the chat model supports, ascending; empty — it does not reason. */
     reasoningLevels: text('reasoning_levels')
       .array()
       .$type<ModelReasoningLevel[]>()
       .notNull()
       .default(sql`'{}'::text[]`),
-    /** The chat model sees images: image bytes go into its calls (conversation-files KD-4). */
+    /** The chat model sees images: image bytes go into its calls. */
     vision: boolean('vision').notNull().default(NEW_CHAT_MODEL_FIELDS.vision),
-    /** Context window of a chat model in tokens; null — not set (context-window KD-1). */
+    /** Context window of a chat model in tokens; null — not set. */
     contextWindowTokens: integer('context_window_tokens'),
-    /** The longest answer of a chat model in tokens; null — not set (model-catalogue KD-7). */
+    /** The longest answer of a chat model in tokens; null — not set. */
     maxOutputTokens: integer('max_output_tokens'),
-    /** The chat model can call tools (model-catalogue KD-5). */
+    /** The chat model can call tools. */
     toolCalling: boolean('tool_calling')
       .notNull()
       .default(NEW_CHAT_MODEL_FIELDS.toolCalling),
@@ -74,9 +74,9 @@ export const models = app.table(
       .default(NEW_CHAT_MODEL_FIELDS.pdfInput),
     /** The model's description for a user; null — none. */
     description: externalText('description'),
-    /** The model may be called (model-catalogue KD-4). */
+    /** The model may be called. */
     enabled: boolean('enabled').notNull().default(true),
-    /** A main chat model (model-catalogue KD-6). */
+    /** A main chat model. */
     main: boolean('main').notNull().default(false),
     /** Vector length of an embedding model; null for a chat model. */
     dimensions: integer('dimensions'),

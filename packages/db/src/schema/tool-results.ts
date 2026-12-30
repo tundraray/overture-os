@@ -28,7 +28,7 @@ export const toolResults = app.table(
   },
   (t) => [
     primaryKey({ columns: [t.conversationId, t.callId] }),
-    /** The full results a search finds (conversation-search KD-3). */
+    /** The full results a search finds. */
     index('tool_results_text_search_idx').using('gin', searchVector(t.text)),
   ],
 );

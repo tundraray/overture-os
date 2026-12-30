@@ -9,7 +9,7 @@ import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
 
 /**
- * What a feed puts into its field without sending. `quote` puts a quote over it (SQ-02): a given quote replaces the
+ * What a feed puts into its field without sending. `quote` puts a quote over it: a given quote replaces the
  * field's; then the selection goes, focus goes into the field and MC-1 is announced. Without a quote only the second
  * half runs — the selection panel's quote is set by the library. `text` puts text into it (mcp-app-frame.md, «Текст
  * из виджета»): an empty field gets the text, a filled one gets it on a new line after what was typed; focus goes into
@@ -21,7 +21,7 @@ type ComposerPlacement = {
 };
 
 /**
- * Null in a feed without a field (composer-context KD-3): no selection panel, no "Quote", no text from a widget there.
+ * Null in a feed without a field: no selection panel, no "Quote", no text from a widget there.
  */
 export const ComposerPlacementContext = createContext<ComposerPlacement | null>(
   null,

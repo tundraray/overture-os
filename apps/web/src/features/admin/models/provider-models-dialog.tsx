@@ -103,7 +103,7 @@ type ProviderModelsDialogProps = {
 };
 
 /**
- * MK-02, MK-03 (KD-3): "Load models" of a provider — the steps "Pick" and "Review" in one window. The window's body
+ * "Load models" of a provider — the steps "Pick" and "Review" in one window. The window's body
  * mounts with the window and goes with it, so each opening reads the provider's list anew and keeps no ticks or
  * edits (Invariant 1).
  */
@@ -259,7 +259,7 @@ function ProviderModelsBody({
     };
   };
 
-  /** MC-3: "{model} has no “{field}”", the field named by its label in the dialog. */
+  /** "{model} has no “{field}”", the field named by its label in the dialog. */
   const fieldLabel = (key: string): string => {
     const labels: Record<string, string> = {
       name: t('dialog.name'),
@@ -453,7 +453,7 @@ type PickStepProps = {
   close: () => void;
 };
 
-/** MK-02: the provider's list with the filter, ticks, the counter and "Next". */
+/** the provider's list with the filter, ticks, the counter and "Next". */
 function PickStep({
   provider,
   list,
@@ -568,7 +568,7 @@ type PickTableProps = {
   onTicked: (ticked: ReadonlySet<string>) => void;
 };
 
-/** data-table, "Selection row": the states of the list (MK-02) and the ticks. */
+/** data-table, "Selection row": the states of the list and the ticks. */
 function PickTable({
   provider,
   list,
@@ -771,7 +771,7 @@ type ReviewTableProps = {
 const REVIEW_GRID =
   'grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-start gap-2 md:grid-cols-[1.75rem_minmax(10rem,1fr)_8rem_repeat(4,5.5rem)_1.75rem]';
 
-/** data-table, "Edit row" (MK-03): one row per ticked model, the rest of its fields under it. */
+/** data-table, "Edit row": one row per ticked model, the rest of its fields under it. */
 function ReviewTable({
   rows,
   provider,

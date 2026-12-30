@@ -76,7 +76,7 @@ export type ServerAccessState = {
 
 /**
  * The roles' levels on one server and their draft, owned by the server's page so switching tabs keeps unsaved
- * changes (access-levels KD-7). The role list gives the "Super administrator" row and the roles to add
+ * changes. The role list gives the "Super administrator" row and the roles to add
  * (access-levels «ServerAccess»).
  */
 export function useServerAccess(server: string): ServerAccessState {
@@ -123,9 +123,9 @@ type AccessRole = {
 const table = SERVER_ROLES_TABLE;
 
 /**
- * UXRD ST-02: access-level-editor, variant for the server's roles — "Super administrator" first with "All" and no choice,
+ * access-level-editor, variant for the server's roles — "Super administrator" first with "All" and no choice,
  * then "All users" when it has access, then the other roles with access by name; "Give roles access" adds roles
- * at "Read only", and the save bar sends the changed roles only (UXRD KD-11).
+ * at "Read only", and the save bar sends the changed roles only.
  */
 export function ServerAccessTab({
   server,

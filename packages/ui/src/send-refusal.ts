@@ -26,7 +26,8 @@ import type { enErrors as errorMessages } from './translations';
 
 /**
  * model-providers MC-12 of a refused start: "{Reason} — the {kind} didn't start" for a start refused for the
- * model's provider, a disabled model, a model without tools or no default chat model; `null` — another reason. `model` is null only on
+ * model's provider, a disabled model, a model without tools or no default chat model; `null` — another reason.
+ * `model` is null only on
  * `model_not_configured`, or when the refusal names no model.
  */
 export function providerNotStarted(
@@ -87,7 +88,7 @@ export function startRefusal(
   return { text: modelNotStarted(t, model, kind, own), open: true };
 }
 
-/** The key of a `MODEL_REFUSED` reason's phrase (turn-context design-web.md, Error handling). */
+/** The key of a `MODEL_REFUSED` reason's phrase (Error handling). */
 function modelRefusedKey(
   reason: ModelRefusedReason,
 ): keyof typeof errorMessages.modelChoice.reason {
@@ -112,7 +113,7 @@ function modelRefusedKey(
   }
 }
 
-/** The phrase of a 409 `MODEL_REFUSED` (turn-context MC-2, MC-3); `null` — another error, or a reason without one. */
+/** The phrase of a 409 `MODEL_REFUSED`; `null` — another error, or a reason without one. */
 function modelRefusedReasonText(
   t: ErrorsTranslator,
   error: unknown,
@@ -128,7 +129,7 @@ function modelRefusedReasonText(
     : null;
 }
 
-/** MC-2: the line under the model menu after a choice the server did not save. */
+/** the line under the model menu after a choice the server did not save. */
 export function modelChoiceFailureText(
   t: ErrorsTranslator,
   error: unknown,

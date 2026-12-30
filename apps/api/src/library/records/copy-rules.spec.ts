@@ -72,7 +72,6 @@ function copy(fields: Partial<CopyInput>): CopyInput {
 
 const LONG_NAME = 'a'.repeat(80);
 
-// Flow 3: AC-05.4, AC-05.5, DC-5, DC-6, DC-7; Failure Mode «missing config» (no allowed model).
 describe("copy rule: a free name with the copy suffix, the copier's servers, each model replaced by the four steps of Flow 3, agents the copier does not see dropped and listed", () => {
   it.each<{ name: string; input: CopyInput; expected: unknown }>([
     {
@@ -167,7 +166,6 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
         name: `${'a'.repeat(71)} — copy 2`,
       }),
     },
-    // i18n UC-3: AC-07.1 (MC-8).
     {
       name: 'own record ru: the copy mark in the copier’s language',
       input: copy({ language: 'ru' }),

@@ -4,7 +4,7 @@ import type { McpTool } from './mcp-tool';
 
 /**
  * The longest shape block in characters — header, text and truncation mark — appended to an MCP tool's
- * description for the model (tool-output-shapes KD-3). A code constant: no setting, no environment variable.
+ * description for the model. A code constant: no setting, no environment variable.
  */
 export const TOOL_SHAPE_LIMIT = 1_500;
 
@@ -235,8 +235,9 @@ function definitionsOf(root: Schema): Definitions {
 }
 
 /**
- * The shape block of a declared `outputSchema` (design-core.md): the header, the TypeScript-style text and, when the text reached the limit, the mark. The text stops
- * being read at the limit and is cut at the end of the last whole field (DC-3).
+ * The shape block of a declared `outputSchema`: the header, the TypeScript-style text and, when the text reached the
+ * limit, the mark. The text stops
+ * being read at the limit and is cut at the end of the last whole field.
  */
 export function shapeBlockOf(
   outputSchema: Readonly<Record<string, unknown>>,
@@ -260,7 +261,7 @@ export function shapeBlockOf(
 }
 
 /**
- * The description the model sees (DC-1): the server's description as it is, or — for a tool with a declared
+ * The description the model sees: the server's description as it is, or — for a tool with a declared
  * shape — the server's description whole, an empty line and the shape block.
  */
 export function mcpToolDescription(tool: McpTool): string {

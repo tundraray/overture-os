@@ -1,37 +1,3 @@
-// data-model / schema - integration skeletons (real AppModule + real Postgres)
-// Design Doc: docs/features/data-model/design-schema.md, Test Strategy UC-6 (covers DC-6, DC-8).
-// No PRD and no UXRD for this feature (owner's decision): the Design Doc's acceptance criteria are the source.
-// Test Type: Integration. Budget of the part: 4 of 3 integration skeletons (packages/db 1, packages/agents 1, this file 2), 0 E2E.
-//   The first-save race below is the extra one: it names the lost-write defect that nothing else can see (a repository
-//   test sees one statement, a PUT test sees one request), and the 5-test ceiling allows it for a named defect.
-// Implementation timing: with step 2 of the Design Doc's build order (the settings table, the registry and the service).
-// First run: the feature's full run, after the last part.
-//
-// File name and place follow the package convention: `test/*.e2e-spec.ts` with the `.int.` infix, picked up by
-// `vitest.config.e2e.ts`; harness `createTestApp` and the admin helpers of `test/support/*`, as in `enterprise-access-identity.int.e2e-spec.ts`.
-// The suite shares one migrated database: each case uses its own users and restores the settings it changed.
-//
-// Already proven elsewhere and NOT repeated here (these suites are adapted by the build to the new names, one owner type
-// and one deletion mark, not duplicated):
-// - DC-5, the four settings rows exist and pass their key's schema: every request runs the sign-in settings read, the group suites read
-//   their own key; a missing or invalid seed breaks them. The `updatedAt: null` mapping is not asserted separately.
-// - DC-6 for `sign_in_settings` (the write with its `admin_change`, the new session limits acting from the next request, a refused
-//   value changing nothing): INT-1 row 7 of `enterprise-access-identity.int.e2e-spec.ts`.
-// - DC-6, a non-admin PUT answering 403 `ADMIN_REQUIRED` and an out-of-bounds `library_settings` value answering 400: INT-1 row 3 of
-//   `custom-agents-library.int.e2e-spec.ts`.
-// - DC-7, deleting the default model empties it and the start answers `model_not_configured`: INT-6 and INT-7 of `model-providers-core.int.e2e-spec.ts`.
-// - DC-3, DC-4, DC-14: INT-2 A, INT-3 A, INT-3 C and INT-4 of `agent-platform-chat.int.e2e-spec.ts`, INT-4 and INT-5 D of
-//   `packages/runtime/test/agent-platform-runtime.int.e2e-spec.ts`, INT-4 of `packages/agents/test/agent-platform-agents.int.e2e-spec.ts`;
-//   the build adds "the deletion mark is on every task of the tree and the conversation row is unchanged" to INT-3 A.
-// - DC-13, the platform's own work without an owner: INT-5 row C of `model-providers-core.int.e2e-spec.ts` (a ledger row
-//   without an owner is nobody's spend).
-// - Unit level (`provenAt: unit`, table-driven, cases as rows): the bounds and the rule between fields of the sign-in settings
-//   (`sign-in-settings.spec.ts`), the first save of the public address with its losing branch (`identity-settings.spec.ts`), and
-//   the registry's "a stored value that fails its key's schema is a failure, not a default" - one unit case of the registry in
-//   `@overture-os/contracts`.
-//
-// Mock boundary: the model is the scripted double; AuditLog, the settings service, the repositories and Postgres are real.
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
@@ -190,25 +156,33 @@ describe('data-model / schema: settings are written through one service', () => 
     }
   }, TEST_TIMEOUT_MS);
 
-  // AC (DC-6): "A settings PUT writes the key's row and one `admin_change` record in one transaction; a value out of bounds answers 400
+  // AC: "A settings PUT writes the key's row and one `admin_change` record in one transaction; a value out of bounds answers 400
   //   `VALIDATION_FAILED` and changes nothing; new session lifetimes apply from the next request."
-  // Behavior: the administrator PUTs a valid value for a key -> the settings service validates it by the key's schema, replaces the
-  //   key's row and writes one `admin_change` in the same transaction -> the response and the next GET carry the new value, time and
-  //   author; the same PUT with a refused value answers 400 `VALIDATION_FAILED` and neither the row nor the audit changes.
+  // Behavior: the administrator PUTs a valid value for a key -> the settings service validates it by the key's schema,
+  // replaces the
+  //   key's row and writes one `admin_change` in the same transaction -> the response and the next GET carry the new
+  //   value, time and
+  //   author; the same PUT with a refused value answers 400 `VALIDATION_FAILED` and neither the row nor the audit
+  //   changes.
   // Catches: one of the groups still writing around the service (the three old audit places collapse into one) - a write
-  //   without its `admin_change`, an audit row with the wrong before/after or author, or a refused value that still changes the
+  //   without its `admin_change`, an audit row with the wrong before/after or author, or a refused value that still
+  //   changes the
   //   row or the audit.
-  // Verification items (rows of one table-driven case; one row per key, restored afterwards; `sign_in_settings`, the non-admin
+  // Verification items (rows of one table-driven case; one row per key, restored afterwards; `sign_in_settings`, the
+  // non-admin
   //   PUT and the out-of-bounds `library_settings` value are proven by the suites the file header names):
-  // - library_settings: valid -> row replaced with its time and author, exactly one `admin_change` with the before/after values
-  // - tool_result_settings: valid, the same assertions; preview not shorter than the saving threshold (rule between fields) ->
+  // - library_settings: valid -> row replaced with its time and author, exactly one `admin_change` with the
+  //   before/after values
+  // - tool_result_settings: valid, the same assertions; preview not shorter than the saving threshold (rule between
+  //   fields) ->
   //   400, row and audit unchanged
-  // - model_defaults: valid, and a model of the wrong purpose -> refused by the group's rule before the write, row and audit unchanged
+  // - model_defaults: valid, and a model of the wrong purpose -> refused by the group's rule before the write, row and
+  //   audit unchanged
   // @category: core-functionality
   // @dependency: SettingsService, the settings group services, SettingsRepository, AuditLog, SessionGuard, Postgres
   // @complexity: medium
   it(
-    'DC-6: a PUT writes the key row and one admin_change in one transaction, and a refused value changes neither - for the library, tool result and model default keys',
+    'a PUT writes the key row and one admin_change in one transaction, and a refused value changes neither - for the library, tool result and model default keys',
     async () => {
       const { app } = harness;
 
@@ -255,22 +229,27 @@ describe('data-model / schema: settings are written through one service', () => 
     TEST_TIMEOUT_MS,
   );
 
-  // AC (DC-8): "Two concurrent first saves of the public address leave one address, and both requests get it."
-  // Behavior: two requests that each find no public address and save the one they derived from their own request, sent at the same
-  //   time -> the conditional replace writes the first and reports that it did not write the second -> both requests continue with
+  // AC: "Two concurrent first saves of the public address leave one address, and both requests get it."
+  // Behavior: two requests that each find no public address and save the one they derived from their own request, sent
+  // at the same
+  //   time -> the conditional replace writes the first and reports that it did not write the second -> both requests
+  //   continue with
   //   the stored address; no `admin_change` and no change of time and author.
-  // Catches: a read-then-write first save that lets the second request overwrite the first, so two requests of one moment build
+  // Catches: a read-then-write first save that lets the second request overwrite the first, so two requests of one
+  // moment build
   //   sign-in links on two different addresses and one of them is not the stored one.
   // Verification items:
-  // - exactly one stored address, equal to the one of the request that won (two direct conditional replaces with different values)
+  // - exactly one stored address, equal to the one of the request that won (two direct conditional replaces with
+  //   different values)
   // - `updated_at` and `updated_by` of the row are still null, no `admin_change` was written
-  // - the losing request answering with the stored address is the unit row of `identity-settings.spec.ts` (the replace reports
+  // - the losing request answering with the stored address is the unit row of `identity-settings.spec.ts` (the replace
+  //   reports
   //   "not written" -> `publicUrlFor` re-reads), not repeated here
   // @category: edge-case
   // @dependency: SettingsService conditional replace, SettingsRepository, Postgres
   // @complexity: medium
   it(
-    'DC-8: two concurrent first saves of the public address leave one address, with no admin_change and no change of time and author',
+    'two concurrent first saves of the public address leave one address, with no admin_change and no change of time and author',
     async () => {
       const settings = harness.app.get(SettingsService);
       const original = await settingsRow('sign_in_settings');

@@ -1,29 +1,3 @@
-// chat-scheduling / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/chat-scheduling/design-server.md, KD-1 .. KD-6, Test Strategy.
-// PRD: docs/features/chat-scheduling/prd.md (v1.2) FR-01, FR-02, FR-04, FR-11, FR-14.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `agent-guidance-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users and
-// conversations per test, no sleeps (synchronise on rows). The clock is the system's: every rule here is `once` in 2099, so the
-// background pass never claims a term, and a schedule's run is started by «Run now» (`POST /schedules/:id/run`), which sends the
-// instruction with the schedule's mark as a term does. The API is the lowest level that holds these defects: the two tools are
-// registered and wired to `SchedulesService` in `apps/api`.
-//
-// Budget: Integration 3 of 4, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - `schedules-search-memory-schedules.int.e2e-spec.ts`, improvements UC-3 .. UC-7: the access rule of a schedule's run end to end on
-//   the MCP fixture - a `read` schedule's changing call and `run_code` write are refused `unattended` and the source is not called once
-//   (UC-4, AC-03.1), a `full` schedule's call goes without a card with the schedule's grant on its decision (UC-3, AC-03.2, AC-03.4),
-//   `full` without the owner's right is refused `tool_not_in_definition`, the tool not in the run's set (UC-6, AC-03.3), the owner's own turn asks
-//   a card at `full` (UC-7, AC-03.5); UC-6 there: another user's schedule answers as a missing one on the routes.
-// - unit, `packages/agents/src/agent/rules/call-rule.spec.ts`: the table of the call rule by level and card kind.
-// - unit, `apps/api/src/schedules/schedule-rule.spec.ts`: terms, zones, DST.
-// - contract schema `ScheduleToolArgsSchema`: which action takes which fields (library behaviour of zod).
-// - not automated: the model choosing the schedule by the user's words and not making a second one (AC-01.4, AC-02.1: a judgement
-//   of the prompt); a reading MCP call in a run (it builds no card, so the call rule is never asked).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -245,19 +219,8 @@ describe('chat-scheduling / server - integration (real AppModule + real Postgres
     args,
   });
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 "when the agent answers, then the user's list already has the schedule" (at once, no card). AC-02.2 "the next run
-  //   is computed by the new rule." AC-11.1 .. AC-11.3 pause, resume, delete in words.
-  // AC: AC-02.3, AC-11.5 "agent B passes schedule A's id to the tool - B gets the same refusal as for a missing schedule, and
-  //   schedule A is unchanged."
-  // Business constraints 2-3: isolation between users; exactly one result record per tool call.
-  // Catches: (1) a create that opens a card or writes nothing until a decision; (2) a schedule written for another owner, at another
-  //   level than `read`, or answering in another conversation than the caller's; (3) a change that drops the fields it does not name;
-  //   (4) pause, resume or delete that do not reach the row; (5) `manage_schedule` acting on another user's schedule by its id, on
-  //   any of the four actions, or telling a foreign id from a missing one; (6) `list_schedules` showing another user's schedule;
-  //   (7) zero or two result records for one call.
   it(
-    'INT-1 AC-01.1, AC-02.2, AC-02.3, AC-11.1, AC-11.2, AC-11.3, AC-11.5: manage_schedule acts at once on the caller schedules only; another user schedule is a missing one for every action and for list_schedules',
+    'manage_schedule acts at once on the caller schedules only; another user schedule is a missing one for every action and for list_schedules',
     async () => {
       const a = await user();
       const b = await user();
@@ -385,19 +348,8 @@ describe('chat-scheduling / server - integration (real AppModule + real Postgres
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "full access without the consent mark - the schedule is not created or changed." AC-04.2 "the audit shows the user, the time and
-  //   the level." AC-04.3 "with full access, saving is possible only with a new consent mark."
-  // AC: AC-04.4 "the agent creates a schedule - the level is read-only." AC-04.5 "the agent changes any setting - it becomes read-only, and
-  //   the agent gets this in the call's result." AC-11.4 "pause and resume do not change the level."
-  // Business constraint 1: rights - full access is the user's own consent, never the model's and never another user's.
-  // Catches: (1) `full` saved without the consent, on create or on a change; (2) a consented save that leaves no audit record, or a
-  //   refused one that leaves one; (3) another user giving full access to the owner's schedule; (4) the chat creating a schedule at
-  //   `full` by an argument; (5) a chat change that keeps `full` (a text the chat read rewrites a schedule that writes without a person),
-  //   or drops it without telling the model, so the user is not told, or without an audit record; (6) pause or resume dropping
-  //   the level or writing an audit record.
   it(
-    'INT-2 AC-04.1 .. AC-04.5, AC-11.4: full access is saved only by the owner form with consent and one audit record; the chat never gives it, keeps it on pause and resume, and drops it on a change, saying so',
+    'full access is saved only by the owner form with consent and one audit record; the chat never gives it, keeps it on pause and resume, and drops it on a change, saying so',
     async () => {
       const a = await user();
       const b = await user();
@@ -496,14 +448,8 @@ describe('chat-scheduling / server - integration (real AppModule + real Postgres
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.6 "a schedule's turn at any level calls a schedule create or change - the call is refused, the schedule is not created or
-  //   changed, and the model got an explanation." AC-11.6 "... a pause, resume or delete of any schedule - the call is refused."
-  // Catches: a schedule's run that creates, changes, pauses or deletes a schedule (its own or another of the owner) because the tool
-  //   does not read the schedule mark of the turn, or reads it only at `read`: a text the run met in a source would multiply or rewrite
-  //   the schedules that run without a person. `manage_schedule` builds no card, so the call rule's unit table does not see it (KD-4).
   it(
-    'INT-3 AC-04.6, AC-11.6: in a schedule run, at read and at full, every manage_schedule action is refused unattended and no schedule changes',
+    'in a schedule run, at read and at full, every manage_schedule action is refused unattended and no schedule changes',
     async () => {
       const a = await user();
       const apiA = chatApi(harness.app, a);

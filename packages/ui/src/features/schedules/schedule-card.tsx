@@ -21,14 +21,14 @@ import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
 import { ScheduleForm } from './schedule-dialog';
 import { ruleLine, zoneLine } from './schedule-parts';
 
-/** The result word that starts the line (MC-1); a create and a change have none. */
+/** The result word that starts the line; a create and a change have none. */
 const RESULT_WORD: Partial<Record<ScheduleToolAction, 'paused' | 'resumed'>> = {
   pause: 'paused',
   resume: 'resumed',
 };
 
 /**
- * CS-01, CS-02 (schedule-card.md; compact-card.md, «Расписание»): the card of a successful `manage_schedule` call. It
+ * the card of a successful `manage_schedule` call. It
  * shows the schedule as it is now, read on show; from the call it takes only the result word and "Full access
  * removed". A 404 reads as "Schedule deleted", and «Открыть» still opens the tab, which says the schedule is gone.
  */
@@ -44,7 +44,7 @@ export function ScheduleCard({
   const format = useFormatter();
   const deletedByCall = action === 'delete';
   const read = useResource(
-    // The delete card reads nothing: the schedule is gone (CS-02).
+    // The delete card reads nothing: the schedule is gone.
     () =>
       deletedByCall ? Promise.resolve(null) : schedulesApi.get(scheduleId),
     scheduleId,
@@ -106,9 +106,10 @@ function useReloadOnScheduleCall(scheduleId: string, reload: () => void): void {
 }
 
 /**
- * FW-06: the schedule form in the schedule's tab. "Save" keeps the tab open with the saved values, a change the agent
+ * the schedule form in the schedule's tab. "Save" keeps the tab open with the saved values, a change the agent
  * made in the chat starts the form again with the new ones, dropping unsaved edits, and "Cancel" closes the tab. While
- * reading that change fails, a line offers "Try again" and the old values cannot be saved over it. A notice stands above the fields while the conversation's last call on the schedule took full access away; a deleted
+ * reading that change fails, a line offers "Try again" and the old values cannot be saved over it. A notice stands
+ * above the fields while the conversation's last call on the schedule took full access away; a deleted
  * schedule reads as «no longer exists».
  */
 export function ScheduleTab({

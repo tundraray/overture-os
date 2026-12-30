@@ -22,7 +22,7 @@ import {
 import { identityUsers } from './identity-users';
 
 /**
- * A user's schedule (schedules-search-memory design-schedules.md, Data Model): the instruction, the
+ * A user's schedule: the instruction, the
  * agent, the rule in its time zone and where a run answers. The rule is checked by `ScheduleRuleSchema` of
  * `@overture-os/contracts`, which the service parses. The conversation it was created in is a key without
  * cascade: a conversation is deleted by a mark.
@@ -42,12 +42,12 @@ export const schedules = app.table(
     }),
     rule: externalJsonb('rule').notNull(),
     timeZone: text('time_zone').notNull(),
-    /** The language of the day in a new conversation's title (KD-6). */
+    /** The language of the day in a new conversation's title. */
     language: text('language').notNull(),
     target: text('target').notNull(),
-    /** The conversation a `this_conversation` run answers in (chat-scheduling KD-6); null with `new_conversation`. */
+    /** The conversation a `this_conversation` run answers in; null with `new_conversation`. */
     conversationId: uuid('conversation_id').references(() => conversations.id),
-    /** What a run does without a person (chat-scheduling KD-3). */
+    /** What a run does without a person. */
     access: text('access').notNull().default(ScheduleAccessSchema.enum.read),
     state: text('state').notNull(),
     pausedBecause: text('paused_because'),

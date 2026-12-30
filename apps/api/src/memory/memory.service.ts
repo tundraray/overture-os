@@ -33,7 +33,7 @@ function viewsOf(rows: readonly ListedMemoryRow[]): MemoryRecordView[] {
   }));
 }
 
-/** The agent's versions carry no author; a person is named by name, without one by email (KD-6). */
+/** The agent's versions carry no author; a person is named by name, without one by email. */
 function versionViewsOf(rows: readonly MemoryHistoryRow[]) {
   return rows.map(
     ({ version, kind, text, changedAt, authorName, authorEmail }) => ({
@@ -47,7 +47,7 @@ function versionViewsOf(rows: readonly MemoryHistoryRow[]) {
 }
 
 /**
- * The memory screens (self-learning design-memory.md KD-5, memory-hygiene KD-3, KD-6, KD-7): an agent's memory
+ * The memory screens: an agent's memory
  * behind the library's access rule (`LibraryService.memoryTarget`), and the user's own memory, whose owner is
  * only the signed-in user. Another owner's record answers as a missing one: history and revert 404, delete
  * silent. A revert goes through `MemoryRecords` in this service's transaction.

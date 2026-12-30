@@ -1,10 +1,3 @@
-// design-core.md KD-6, Flow 2, Contract `Agents.embeddings.embed`: AC-07.1 and DC-8 (vectors in the texts' order,
-// each of unit length), AC-07.2 (no model chosen — no request, no ledger row), AC-07.3 (503 after one request —
-// `provider_unavailable`, the provider's body in the log, no ledger row), AC-07.4 (a vector of another length —
-// `dimension_mismatch`, the batch's ledger row written), AC-06.3 (the model the gate names now is the one called),
-// AC-07.5 (no user — the `platform` owner), DC-9 (101 texts — two batches and two rows; an empty list — no
-// request), DC-11 (no token count — an estimate by bytes, `estimated` in the log). The service, `classifyRejection`
-// and the Gemini adapter are real; the seam, the gate, the registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
 import type { Clock, ModelCallRecord } from '@overture-os/runtime';
 
@@ -23,7 +16,7 @@ const SMALL: EmbeddingVerdict = {
   inputUsdPerMTok: 0.15,
   dimensions: 2,
 };
-/** The catalogue's input rate and zeros elsewhere (KD-6). */
+/** The catalogue's input rate and zeros elsewhere. */
 const INPUT_ONLY_PRICE = {
   prices: {
     inputUsdPerMTok: 0.15,

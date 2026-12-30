@@ -71,7 +71,7 @@ export type MdNode = {
   data?: { hName?: string; hProperties?: Record<string, unknown> };
 };
 
-/** `[n]` of digits: a source number (chat-elements KD-1); `[1, 3]` and `[^1]` are not. */
+/** `[n]` of digits: a source number; `[1, 3]` and `[^1]` are not. */
 const SOURCE_NUMBER = /\[(\d+)\]/g;
 
 /** Nodes whose text never becomes a source mark: a link's own text. Code and formulas hold no text nodes. */
@@ -106,7 +106,7 @@ const markSourceNumbers = (node: MdNode) => {
 };
 /**
  * `[n]` in text outside code and links becomes its own element; whether it is a mark decides the element by the
- * sources its answer provides, so the parse is the same for every text (chat-elements KD-1).
+ * sources its answer provides, so the parse is the same for every text.
  */
 const remarkSourceNumbers = () => markSourceNumbers;
 
@@ -156,7 +156,7 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
   return math;
 }
 
-/** The smoothed status of the text the markdown shows, as its container gets it (chat-elements KD-7); null outside one. */
+/** The smoothed status of the text the markdown shows, as its container gets it; null outside one. */
 const MarkdownStatusContext = createContext<string | null>(null);
 
 /**

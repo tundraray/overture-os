@@ -17,8 +17,8 @@ const carriesFiles = (event: DragEvent): boolean =>
   event.dataTransfer.types.includes('Files');
 
 /**
- * The drop zone over the conversation column — the feed and the composer, not the right panel (drop-zone.md;
- * conversation-files CF-03). It shows while files are dragged over the column and takes them when they are dropped;
+ * The drop zone over the conversation column — the feed and the composer, not the right panel (drop-zone.md). It
+ * shows while files are dragged over the column and takes them when they are dropped;
  * the dropped files become tiles and focus goes to the message field. It is hidden from screen readers: «Attach
  * files» does the same from the keyboard. Without `attach` the column takes no files and draws no zone.
  */

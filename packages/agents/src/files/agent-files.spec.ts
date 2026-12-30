@@ -73,9 +73,6 @@ const result = (seq: number, saved: FileSummary | null): HistoryEntry => ({
   },
 });
 
-// KD-2, Invariant 2: an agent reads only the files its history refers to. A fork subagent also sees the parent's
-// entries it inherited (DC-9; the history read stops at the fork point); a file the agent saved itself stays in its
-// list (AC-04.4).
 describe('agentFiles is the files the agent history refers to', () => {
   const parent = [task(1, [REPORT]), result(2, null), message(3, [LATER])];
 

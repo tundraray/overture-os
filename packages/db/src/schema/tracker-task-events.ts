@@ -14,8 +14,9 @@ import { STORED_STATUSES, trackerTasks } from './tracker-tasks';
 const { comment, status, progress } = TrackerEventKindSchema.enum;
 
 /**
- * The comments and status changes of a task (task-tracker design-server.md, Data Model) and the progress entries of an
- * activity: the only feed entries nothing else holds. A row never changes after its insert (rule 3). The conversation is the one an agent's entry
+ * The comments and status changes of a task and the progress entries of an
+ * activity: the only feed entries nothing else holds. A row never changes after its insert (rule 3). The conversation
+ * is the one an agent's entry
  * came from or a user's comment was sent to; nulled when its row goes.
  */
 export const trackerTaskEvents = app.table(

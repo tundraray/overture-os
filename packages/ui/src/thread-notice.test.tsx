@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from './test-support';
 import { ThreadNotice } from './thread-notice';
 
-describe('ThreadNotice — TH-06 / TH-07 (AC-04.3, AC-02.5)', () => {
+describe('ThreadNotice — TH-06 / TH-07', () => {
   it('deleted (E-8): focus moves to «New chat» when it fell out of the hidden composer, and stays put otherwise', () => {
     // The composer held focus and was removed: focus fell back to <body>.
     const first = render(<input aria-label="Message" />);

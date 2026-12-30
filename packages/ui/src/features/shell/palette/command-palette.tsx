@@ -47,7 +47,7 @@ type PaletteProps = {
 };
 
 /**
- * HO-11: the command palette over any screen (history-organisation KD-5), opened by Ctrl/⌘+K. A chosen command runs
+ * the command palette over any screen, opened by Ctrl/⌘+K. A chosen command runs
  * once the window has closed, so the focus it sets is not taken back by the window's own return of focus.
  */
 export function CommandPalette({ feed, chatTasks, placeShown }: PaletteProps) {
@@ -238,7 +238,7 @@ function PaletteBody({
       onRun(() => void services.places.createSectionWith(threadId, name));
       return;
     }
-    // The same path as the list's rename field (chat-shell SB-08): the runtime renames and rolls back on a refusal.
+    // The same path as the list's rename field: the runtime renames and rolls back on a refusal.
     onRun(() => {
       if (name !== title) aui.threads.item({ id: itemId }).rename(name);
     });

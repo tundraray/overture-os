@@ -40,8 +40,7 @@ type RowState = {
 };
 
 /**
- * UXRD AD-04 and AD-06 "Models": the holder's model grants with GR-01 and "Change quota"; servers and tools
- * are given by levels (access-levels KD-6).
+ * are given by levels.
  */
 export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   const t = useTranslations('admin.grants');

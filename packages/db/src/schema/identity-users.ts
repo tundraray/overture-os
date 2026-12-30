@@ -35,15 +35,15 @@ export const identityUsers = app.table(
     lastSignInAt: timestamp('last_sign_in_at', { withTimezone: true }),
     /** The chosen interface language; null while the user has not chosen one (i18n KD-4). */
     language: text('language'),
-    /** The user's own colour theme; null — as in the organisation (theming design-preference.md, KD-1). */
+    /** The user's own colour theme; null — as in the organisation. */
     theme: text('theme'),
-    /** The user's default notification level (live-feed design-server.md, KD-7). */
+    /** The user's default notification level. */
     notificationLevel: text('notification_level')
       .notNull()
       .default(NotificationLevelSchema.enum.all),
-    /** The user's personal instruction, read by every step of their tasks; empty — none (agent-guidance KD-4). */
+    /** The user's personal instruction, read by every step of their tasks; empty — none. */
     instructions: externalText('instructions').notNull().default(''),
-    /** The browser's IANA time zone; null until the web reports it. Checked on write (turn-context KD-1). */
+    /** The browser's IANA time zone; null until the web reports it. Checked on write. */
     timeZone: text('time_zone'),
     /** Id of the newest "What's new" entry the user has seen; null until the window was opened (news-and-tour KD-1). */
     newsSeenId: text('news_seen_id'),

@@ -120,8 +120,8 @@ export function SchedulesScreen() {
 }
 
 /**
- * SP-03: where a row leads — the schedule's conversation, else the last run's (a new-conversation schedule), else the
- * schedule's page when there is no conversation yet or it is deleted (AC-09.3 – AC-09.5).
+ * where a row leads — the schedule's conversation, else the last run's (a new-conversation schedule), else the
+ * schedule's page when there is no conversation yet or it is deleted.
  */
 function rowHref(schedule: ScheduleView): string {
   if (schedule.conversation !== null && !schedule.conversation.deleted)
@@ -132,7 +132,7 @@ function rowHref(schedule: ScheduleView): string {
     : threadPath(lastConversation);
 }
 
-/** MC-3: "{next run or state} · {rule} · {access}", the time in the schedule's zone. */
+/** "{next run or state} · {rule} · {access}", the time in the schedule's zone. */
 function rowOf(
   schedule: ScheduleView,
   t: SchedulesTranslator,
@@ -154,7 +154,7 @@ function rowOf(
         className="flex min-w-0 flex-col py-1 whitespace-normal"
       >
         <span className="wrap-break-word">{schedule.name}</span>
-        {/* The link reads "{name}, {second line}" (UXRD Accessibility, SP-03). */}
+        {/* The link reads "{name}, {second line}" (UXRD Accessibility). */}
         <span className="sr-only">, </span>
         <span className="text-caption wrap-break-word text-muted-foreground">
           {line}

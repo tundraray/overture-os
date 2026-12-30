@@ -15,7 +15,7 @@ import { ARCHIVE_NOTICE_MS } from '../../../selection-bar';
 export type ArchivedRow = { id: string; remoteId: string | undefined };
 
 /**
- * "Archive" from the row's menu and the palette (history-organisation KD-2): the row's `custom` gets `archivedAt`, the
+ * "Archive" from the row's menu and the palette: the row's `custom` gets `archivedAt`, the
  * library hides the row at once and the list adapter sends the archive. Resolves false when the server refused: the
  * library shows the row again and the adapter has reported MC-5.
  */

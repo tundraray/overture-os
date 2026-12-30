@@ -106,7 +106,6 @@ const cases: [
   ],
 ];
 
-// custom-agents KD-4, document-coediting KD-2, DC-3: a question about one tab never asks about or releases another's edit.
 describe('leaveGuard', () => {
   it.each(cases)('%s', async (_title, run, expected) => {
     const guard = createLeaveGuard();

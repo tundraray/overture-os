@@ -19,7 +19,7 @@ const CHILD_ENTRY = join(PACKAGE_ROOT, 'test/support/runtimeChildMain.ts');
 /** Exit code of a crash point (the code of a process killed by SIGKILL). */
 const CRASH_EXIT_CODE = 137;
 
-/** Runtime settings at their design defaults (design-runtime.md, Runtime settings). */
+/** Runtime settings at their design defaults (Runtime settings). */
 export const DEFAULT_SETTINGS: Readonly<Record<string, string>> = {
   RUNTIME_CONCURRENCY: '16',
   RUNTIME_POLL_MS: '500',

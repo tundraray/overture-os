@@ -43,12 +43,12 @@ async function loadUsersPage(
   return { items: page.users, nextCursor: page.nextCursor };
 }
 
-/** A non-empty `login` is a local account (design-admin.md, DC-4). */
+/** A non-empty `login` is a local account. */
 export const isLocalAccount = (
   user: Pick<AdminUserSummary, 'login'>,
 ): boolean => user.login !== null && user.login !== '';
 
-/** "Active" / "Suspended" of the list and the user's page (MC-22). */
+/** "Active" / "Suspended" of the list and the user's page. */
 export function UserStatusBadge({ status }: { status: UserStatus }) {
   const t = useTranslations('admin.users');
   return status === 'active' ? (
@@ -108,8 +108,8 @@ function rowOf(
 }
 
 /**
- * UXRD AD-03: the users in the server's order, 50 a page with "Show more", searched by name, login and
- * email. The search reads 300 ms after the last keystroke, and an answer for an older text never shows (DC-3).
+ * the users in the server's order, 50 a page with "Show more", searched by name, login and
+ * email. The search reads 300 ms after the last keystroke, and an answer for an older text never shows.
  * "Create account" opens AD-16; a created account reads the list again.
  */
 export function UserList() {

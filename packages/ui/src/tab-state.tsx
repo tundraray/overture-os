@@ -11,7 +11,7 @@ import type { Resource } from './use-resource';
 
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
-/** What «Больше нет» names (MC-5). */
+/** What «Больше нет» names. */
 export type GoneItem =
   'schedule' | 'document' | 'task' | 'app' | 'agent' | 'conversation' | 'other';
 
@@ -47,7 +47,7 @@ export function TabState<T>({
 
 /**
  * A tab that has nothing to show and only closes: `text` and "Close tab" in the middle of the body — an item that no
- * longer exists (FW-03), a file that did not open (file-preview KD-6).
+ * longer exists, a file that did not open.
  */
 export function TabClosed({
   text,

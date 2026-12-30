@@ -22,8 +22,8 @@ function useAwaitingCount(): number {
 /**
  * Sets the browser tab title and keeps it: Next puts the layout's own `<title>` into the head when its
  * metadata arrives, which on a direct load can be after this effect ran, so every change of the head that
- * leaves another title is undone. Inside the shell the title starts with the count of waiting decisions
- * (attention-push KD-5, MC-8): it is written and compared together with the title, or the observers would wipe it.
+ * leaves another title is undone. Inside the shell the title starts with the count of waiting decisions: it is
+ * written and compared together with the title, or the observers would wipe it.
  * `undefined` keeps the current title and changes only its prefix, so the count stays current meanwhile.
  */
 export function useDocumentTitle(title: string | undefined): void {

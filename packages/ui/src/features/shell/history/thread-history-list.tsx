@@ -82,7 +82,7 @@ export type ThreadHistoryListState =
 /** What started a next-page load: only a keyboard start moves focus to the first new thread (UXRD 6.8 Loaded). */
 export type LoadMoreSource = 'keyboard' | 'pointer' | 'viewport';
 
-/** SB-10: the runtime's `hasMore`/`isLoadingMore`, ShellStatus `loadMoreFailed` and `threads.loadMore()`. */
+/** the runtime's `hasMore`/`isLoadingMore`, ShellStatus `loadMoreFailed` and `threads.loadMore()`. */
 export type ThreadListPagination = {
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -93,16 +93,16 @@ export type ThreadListPagination = {
 /** What the view hands each row: `onRequestDelete` opens DLG-01 for it, `place` drives its HO-03 items. */
 export type RowControls = {
   onRequestDelete: () => void;
-  /** "Archive" (HO-05): the row leaves the list, focus moves on and the notice offers "Restore". */
+  /** "Archive": the row leaves the list, focus moves on and the notice offers "Restore". */
   onArchive: () => void;
   place: RowPlace;
-  /** The row is being dragged onto a section (HO-04). */
+  /** The row is being dragged onto a section. */
   dragged: boolean;
   selection: RowSelection;
 };
 
 /**
- * The archive of a row and the return from it (KD-2): `archive` resolves false when the server refused (the library
+ * The archive of a row and the return from it: `archive` resolves false when the server refused (the library
  * shows the row again and the adapter reports MC-5); `restore` re-reads page 1 and resolves false on a refusal.
  */
 export type ListArchiving = {
@@ -121,7 +121,7 @@ export type ThreadHistoryListViewProps = {
   openThreadId: string | undefined;
   /** A deletion confirmed in DLG-01. */
   onDelete: (entry: ThreadListEntry) => void;
-  /** The selection panel's actions (read-marks KD-7). */
+  /** The selection panel's actions. */
   selectionActions: SelectionActions;
 };
 
@@ -332,7 +332,7 @@ export function ThreadHistoryListView({
   );
 }
 
-/** SB-10: "Show more", its loading rows or its error, under the last group (UXRD 6.8). */
+/** "Show more", its loading rows or its error, under the last group (UXRD 6.8). */
 function NextPage({
   isLoadingMore,
   loadMoreFailed,
@@ -449,7 +449,7 @@ export function ThreadHistoryList() {
   const activityAt = useShellStatus((s) => s.activityAt);
   const titleWaiting = useShellStatus((s) => s.titleWaiting);
   // The beside conversation while its tab is selected and the panel shown: on screen as the main one is
-  // (feed-widgets design-beside.md, C3 «живой ответ»).
+  // (C3 «живой ответ»).
   const besideThreadId = useStore(services.panel, (s) => {
     const tab = selectedTabOf(s);
     return s.open && tab?.kind === 'beside' ? tab.threadId : null;
@@ -506,7 +506,7 @@ export function ThreadHistoryList() {
   if (!isLoading && !hasError && !listShown) setListShown(true);
   if (hasError && listShown) setListShown(false);
 
-  // Page 1 is re-read only while no later page was loaded after it: reload() drops pages 2+ (history-organisation KD-1).
+  // Page 1 is re-read only while no later page was loaded after it: reload() drops pages 2+.
   const onePageLoaded = !useStore(services.places, (s) => s.nextPageLoaded);
   useEffect(() => {
     if (!onePageLoaded) return;
@@ -522,9 +522,9 @@ export function ThreadHistoryList() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [aui, onePageLoaded]);
 
-  // Page 1 carries each row's state (improvements KD-5): a conversation's state, row or deletion re-reads it — a new
-  // conversation, a reply started or finished, a question asked — on the same terms as coming back to the tab
-  // (live-feed design-web.md, KD-1). A deletion in this tab comes back from the server like any other.
+  // Page 1 carries each row's state: a conversation's state, row or deletion re-reads it — a new
+  // conversation, a reply started or finished, a question asked — on the same terms as coming back to the tab. A
+  // deletion in this tab comes back from the server like any other.
   const reads = useMemo(
     () =>
       createCoalescedRunner(() => aui.threads.reload(), {
@@ -543,14 +543,14 @@ export function ThreadHistoryList() {
   const requestRead = useEffectEvent(() => {
     if (onePageLoaded) void reads.request();
   });
-  // Leaving a conversation takes its "new answer" off the row only once page 1 is read again (KD-5).
+  // Leaving a conversation takes its "new answer" off the row only once page 1 is read again.
   const previousMainThread = useRef(mainThreadId);
   useEffect(() => {
     if (previousMainThread.current === mainThreadId) return;
     previousMainThread.current = mainThreadId;
     requestRead();
   }, [mainThreadId]);
-  // A branch from "Ask aside" has no message yet, so no live change announces it (KD-5). The list may be off screen
+  // A branch from "Ask aside" has no message yet, so no live change announces it. The list may be off screen
   // while the panel folds the sidebar, so the check also runs when it mounts again.
   const isUnlisted = useEffectEvent(
     (threadId: string) => !entries.some((entry) => entry.remoteId === threadId),
@@ -565,12 +565,12 @@ export function ThreadHistoryList() {
     focusAfterNewChat(logger);
   }, [pathname, logger]);
 
-  // Flow 3: the fork opens like any conversation by its address, and its row joins the list there (KD-8).
+  // the fork opens like any conversation by its address, and its row joins the list there.
   const openBranch = useOpenBranch();
   const fork = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined) void openBranch(entry.remoteId);
   };
-  // feed-widgets FW-12 (design-beside.md, KD-4): the panel of the conversation on screen takes it beside; nothing else
+  // the panel of the conversation on screen takes it beside; nothing else
   // in the list changes.
   const openBeside = (
     entry: ThreadListEntry,
@@ -641,7 +641,7 @@ export function ThreadHistoryList() {
     [archiveThread, restoreFromArchive],
   );
 
-  // The conversation open in the main area or beside it: its row shows no "new answer" (KD-5).
+  // The conversation open in the main area or beside it: its row shows no "new answer".
   const isOnScreen = (entry: ThreadListEntry): boolean =>
     entry.id === mainThreadId ||
     (entry.remoteId !== undefined && entry.remoteId === besideThreadId);
@@ -652,7 +652,7 @@ export function ThreadHistoryList() {
       onScreen: isOnScreen(entry),
     });
 
-  // read-marks Flow 1: the live `summary` of the mark re-reads the list; a refusal leaves the row as it was.
+  // the live `summary` of the mark re-reads the list; a refusal leaves the row as it was.
   const markEntry = async (
     entry: ThreadListEntry,
     mark: Mark,
@@ -684,7 +684,7 @@ export function ThreadHistoryList() {
     if (!(await markEntry(entry, mark))) toast.error(t('markFailed'));
   };
 
-  // read-marks Flow 3: the new title comes with the live `summary`. A title the user set meanwhile (409) is in the
+  // the new title comes with the live `summary`. A title the user set meanwhile (409) is in the
   // list once page 1 is read again, and the row's menu drops the item.
   const updateTitle = async (entry: ThreadListEntry): Promise<void> => {
     const remoteId = entry.remoteId;
@@ -728,7 +728,7 @@ export function ThreadHistoryList() {
     }
   };
 
-  // read-marks KD-7: each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
+  // each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
   const quietly = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined)
       services.listAdapter.quiet(entry.remoteId);
@@ -744,7 +744,7 @@ export function ThreadHistoryList() {
       const restored = await eachOf(entries, async (entry) =>
         entry.remoteId === undefined ? false : unarchiveThread(entry.remoteId),
       );
-      // Only the server knows where the conversations return (KD-2); a failed read shows the list's own error.
+      // Only the server knows where the conversations return; a failed read shows the list's own error.
       if (restored.length > 0) await aui.threads.reload();
       return restored;
     },

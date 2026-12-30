@@ -1,27 +1,3 @@
-// data-model / agents - integration test (in-process agents harness + real Postgres, scripted model)
-// Design Doc: docs/features/data-model/design-agents.md, Test Strategy UC-5 (the model chain) and the second half of UC-3 (`task` with a name outside the team).
-// No PRD and no UXRD for this feature (owner's decision): the Design Doc's acceptance criteria are the source.
-// Test Type: Integration. Budget of the part: 4 of 3 integration skeletons (this file 1, apps/api 2, packages/db 1), 0 E2E.
-// First run: the feature's full run, after the last part.
-//
-// File name and place follow the package convention: `test/*.e2e-spec.ts` with the `.int.` infix, picked up by `vitest.config.e2e.ts`; the harness
-// is `test/support/agentsHarness.ts`, as in `agent-platform-agents.int.e2e-spec.ts` (its library double writes real `agents` and
-// `agent_versions` rows: a conversation holds a foreign key to a version). Do NOT run it against the development database.
-//
-// Already proven elsewhere and NOT repeated here:
-// - The chain itself and every start path of the start table (model of the version, then the parent, then the system model,
-//   `model_not_configured`; an inherited model the owner may not use is `model_not_allowed`): one table-driven unit test, the rows of
-//   `src/start/resolve-start.spec.ts` (DC-19, DC-20 rule). This file proves only that the resolved values reach the stored conversation and the model call.
-// - The refusal wiring with exactly one `access_denied` and no child task: INT-2 / INT-3 of `apps/api/test/enterprise-access-access.int.e2e-spec.ts`.
-// - The root without a system model answers `model_not_configured`: INT-6 and INT-7 of `apps/api/test/model-providers-core.int.e2e-spec.ts`.
-// - Pinning of a running conversation to its version: INT-1 A of `custom-agents-runtime.int.e2e-spec.ts` (this directory).
-// - The rule of `task` (a name outside the team is a temporary subagent, counted in `run_limit`): the rows of `deep/delegation-rules.spec.ts`;
-//   the wiring row below shows it in the stored conversation. A `task` call past the limit refused with `run_limit` and starting
-//   nothing: INT-2 A of `deep-agents-run.int.e2e-spec.ts` (this directory).
-//
-// Mock boundary: the model is the scripted double of the harness and records the model id of every call. Repositories, the engine, the step handler,
-//   resolveStart and Postgres are real; the library is the harness's double over real catalogue rows.
-
 import { asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -120,24 +96,32 @@ async function firstChildOf(
 }
 
 describe('data-model / agents: a child takes its model, version, name and parent link from the right place and runs on them', () => {
-  // AC (DC-19): "A child's conversation whose agent has no model set gets the parent conversation's model; a root gets the system model; a root without a system
+  // AC: "A child's conversation whose agent has no model set gets the parent conversation's model; a root gets the system model; a root without a system
   //   model gets the refusal `model_not_configured`." (the stored-value and model-call half)
-  // AC (DC-26): "A deep agent that called `task` with a name not from its team starts the general subagent under this name instead of a refusal."
-  // AC (design-schema.md DC-1, DC-2): a child names its parent conversation and the tool call that started it, a restart copies the call,
+  // AC: "A deep agent that called `task` with a name not from its team starts the general subagent under this name
+  // instead of a refusal."
+  // AC: a child names its parent conversation and the tool call that started it, a restart copies the call,
   //   a root has neither.
-  // Behavior: a chat runs on model A and starts an agent without its own model; another chat runs on the system model and starts a deep
-  //   agent with model B, which runs a team member without a model, a member with model C and a call with a name outside the team -> each
-  //   child conversation row stores the resolved `model`, the version it stands on, its `name` and `subagent`, and its first model call uses
+  // Behavior: a chat runs on model A and starts an agent without its own model; another chat runs on the system model
+  // and starts a deep
+  //   agent with model B, which runs a team member without a model, a member with model C and a call with a name
+  //   outside the team -> each
+  //   child conversation row stores the resolved `model`, the version it stands on, its `name` and `subagent`, and its
+  //   first model call uses
   //   that stored model.
-  // Catches: an agent without a model that still runs on the system default instead of the parent's model (R19 not applied on one of the
-  //   paths), a stored model different from the one the model call uses, a `task` with an unknown name that is refused, a temporary
-  //   subagent stored under a wrong version or name, and a starter or a restart that writes the child without the starting call or with
+  // Catches: an agent without a model that still runs on the system default instead of the parent's model (R19 not
+  // applied on one of the
+  //   paths), a stored model different from the one the model call uses, a `task` with an unknown name that is refused,
+  //   a temporary
+  //   subagent stored under a wrong version or name, and a starter or a restart that writes the child without the
+  //   starting call or with
   //   a wrong one (the link the web and the parent report rely on).
   // @category: core-functionality
-  // @dependency: AgentStepHandler, resolveStart, start_agent / start_test_deep_agent / task, ConversationsRepository, Postgres, ScriptedModel
+  // @dependency: AgentStepHandler, resolveStart, start_agent / start_test_deep_agent / task, ConversationsRepository,
+  // Postgres, ScriptedModel
   // @complexity: medium
   it(
-    'DC-19 / DC-26: every start path stores the parent, the starting call, the version, name, subagent and the model of the chain (member, then parent, then system), a task with an unknown name starts a general subagent under that name, a restart copies the starting call, and the first model call uses the stored model',
+    'every start path stores the parent, the starting call, the version, name, subagent and the model of the chain (member, then parent, then system), a task with an unknown name starts a general subagent under that name, a restart copies the starting call, and the first model call uses the stored model',
     async () => {
       const ownerId = await newUser();
 

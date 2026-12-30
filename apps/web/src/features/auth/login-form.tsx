@@ -52,7 +52,7 @@ export type LoginFormProps = {
 
 type FieldErrors = { login?: string; password?: string };
 
-/** LG-01..LG-03 of uxrd Screen 1: the reason, the login and password form and the provider buttons. */
+/** LG-03 of uxrd Screen 1: the reason, the login and password form and the provider buttons. */
 export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   const t = useTranslations('login');
   const returnPath = nextPath(next);
@@ -220,7 +220,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   );
 }
 
-/** LG-02: the danger block for a failure, the muted one for "You signed out" and "Your session has ended". */
+/** the danger block for a failure, the muted one for "You signed out" and "Your session has ended". */
 function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   const t = useTranslations('login.reason');
   const neutral = reason.tone === 'neutral';
@@ -247,7 +247,7 @@ function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   );
 }
 
-/** One text for a wrong login and a wrong password (AC-01.3); the disabled account only after a right password. */
+/** One text for a wrong login and a wrong password; the disabled account only after a right password. */
 function passwordFailureReason(cause: unknown): LoginReasonView {
   if (
     isApiRequestError(cause) &&

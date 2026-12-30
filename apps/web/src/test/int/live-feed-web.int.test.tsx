@@ -1,16 +1,3 @@
-// live-feed / web Integration Test - Design Doc: docs/features/live-feed/design-web.md (KD-1, KD-2, KD-7); UXRD LF-01, LF-05, LF-06.
-// File: live-feed-web.int.test.tsx
-// Generated: 2026-11-28 | Budget Used: 3/3 integration, 0/2 E2E (the journeys need a real browser: scroll anchoring and
-//   notification replacement across tabs are checked by the browser-check skill and spikes S-1 / S-2, not by a test)
-// Test Type: Integration (Vitest + RTL + MSW, jsdom, real assistant-ui runtime over the feed store)
-//
-// Harness: as shell.open-thread.int.test.tsx - renderWithRuntime from '@/test/render-with-runtime' (ChatRuntimeProvider + ChatShell,
-//   next/navigation mocked, test event source for LiveStore: `source.emit('change', {...})`), MSW server from '@/test/msw-server',
-//   fixtures from '@/test/fixtures', deferred() to hold a response.
-// Mock boundary: network (MSW) + the live event source + next/navigation. Real: LiveStore, FeedStore, runtime, adapters, components.
-// Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
-// Requests are recorded with `server.events.on('request:start')`; a request without a handler fails the test (onUnhandledRequest: 'error').
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -48,13 +35,8 @@ function recordReads(): string[] {
 const answer = (seq: number, text: string) =>
   historyEntry({ kind: 'model_answer', seq, content: { text } });
 
-describe('live-feed web (FR-06, FR-07, FR-10)', () => {
-  // AC: AC-06.1 "…the agent finishes an entry, then the feed shows it after one read of the feed, while the conversation list, the waiting counter and the agent tree are not re-read."
-  // AC: AC-06.2 "Given the state of another conversation changed, when the signal arrives, then the mark of that conversation in the list is updated, while the feed of the open conversation is not re-read."
-  // Catches: any of the listeners still subscribed to every `change` (a re-read per entry); a feed that re-reads on another
-  //   thread's `state`; a listener subscribed with the wrong kinds so its part of the screen goes stale (the count or list does
-  //   not update on `state`).
-  it("AC-06.1 AC-06.2: an entry of the open thread re-reads only its feed; another thread's state re-reads only the list", async () => {
+describe('live-feed web', () => {
+  it("an entry of the open thread re-reads only its feed; another thread's state re-reads only the list", async () => {
     const x = threadSummary({ id: 'x', title: 'Open one' });
     const y = threadSummary({ id: 'y', title: 'Other one' });
     const entries = [
@@ -135,12 +117,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     expect(reads.filter((read) => read.includes('/history'))).toEqual([]);
   });
 
-  // AC: AC-07.1 "…a conversation of several thousand entries with nothing unread, when the user opens it, then the last entries are visible."
-  // AC: AC-07.3 "…presses «Show earlier messages» and the earlier window loads…" (the entries go above; the scroll position is a browser check)
-  // AC: design-web FR-07 "A load that failed shows MC-1 and «Retry» in place of the button, and the entries already read stay in place."
-  // Catches: a button that stays silent because the runtime gets no `hasOlder` or no load handler (the state before this feature);
-  //   an error that only goes to the log and leaves the button looking idle; a failed load that clears the feed.
-  it('AC-07.1 AC-07.3: the last window opens with the load-earlier button; a failure shows MC-1 with retry, and the retry puts the earlier window above', async () => {
+  it('the last window opens with the load-earlier button; a failure shows MC-1 with retry, and the retry puts the earlier window above', async () => {
     const thread = threadSummary({ id: 't-long', title: 'Long one' });
     const older = [
       historyEntry({ kind: 'task', seq: 1, content: { text: 'Beginning' } }),
@@ -190,7 +167,6 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
       button.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    // The window fails: MC-1 and «Retry» with focus, the read entries stay
     await user.click(button);
     expect(
       await screen.findByText("Couldn't load earlier messages."),
@@ -225,11 +201,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     ).toBeNull();
   });
 
-  // AC: AC-10.1 "…the conversation has «Decisions and failures» chosen…" and AC-10.2 "…«Off» is chosen, then there are no notifications about it…" (UI half: the choice is saved and shown)
-  // AC: design-web KD-7 "After 204 the row in this tab shows the saved level… after an error the previous mark stays."
-  // Catches: a row that waits for `summary` and shows the old level on page 2 of the list (KD-7); a mark moved before the answer
-  //   and left wrong after a failure; a PUT to the wrong route or with the wrong body (the server would reject it with 400).
-  it('AC-10.1 AC-10.2: the row keeps the old mark with MC-9 after an error and takes the saved level after 204', async () => {
+  it('the row keeps the old mark with MC-9 after an error and takes the saved level after 204', async () => {
     const thread = threadSummary({ id: 'a', title: 'Release plan' });
     let listReads = 0;
     let status = 500;
@@ -272,7 +244,6 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
       await user.keyboard('{Enter}');
     };
 
-    // The save fails: MC-9, no «notifications off» on the row, the old level still marked
     let items = await levels();
     expect(checkedLevel(items)).toEqual(['Default · All events']);
     await pick(items, 'Off');

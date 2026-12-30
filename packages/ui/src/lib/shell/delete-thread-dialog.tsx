@@ -41,7 +41,7 @@ type DeleteThreadDialogProps = {
 };
 
 /**
- * DLG-01: confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel.
+ * confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel.
  * A thread with agents adds a paragraph about them; the last one says that its items stay in Space.
  */
 export function DeleteThreadDialog({

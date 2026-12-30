@@ -32,7 +32,7 @@ import { chatApi, expectBody, type ChatApi } from './api';
 import { apiRequest, createUser, type Session } from './session';
 
 /**
- * The library of the tests (custom-agents/design-library.md, Contract Definitions): record bodies, the
+ * The library of the tests (Contract Definitions): record bodies, the
  * user's and the panel's calls with their bodies parsed by `@overture-os/contracts`, the walk over every
  * route with a record number, and the audit trail of one record. Record names carry a random suffix, so a
  * suite never collides with the developer's own records.
@@ -158,7 +158,7 @@ export function listLibrary(
 }
 
 /**
- * `PATCH /api/admin/roles/:id`, 200: the role's rights to train and to lead plugins (plugins KD-7). Rights are
+ * `PATCH /api/admin/roles/:id`, 200: the role's rights to train and to lead plugins. Rights are
  * read from the role on every request, so a signed-in member has them at once.
  */
 export async function setRoleRights(
@@ -289,9 +289,10 @@ export interface SharedPlugin {
 }
 
 /**
- * What took the place of sharing a record (plugins KD-1, KD-6): `lead` (an administrator or a member of a role
+ * What took the place of sharing a record: `lead` (an administrator or a member of a role
  * with `managePlugins`) makes a plugin, copies his personal records into it and releases it; `sharer` (the lead, or
- * an administrator for roles and "everyone") gives it to the holders, and each of `enabledBy` turns it on. The colleagues
+ * an administrator for roles and "everyone") gives it to the holders, and each of `enabledBy` turns it on. The
+ * colleagues
  * then have the copies in their list, in the released version.
  */
 export async function shareThroughPlugin(
@@ -318,7 +319,7 @@ export async function shareThroughPlugin(
 }
 
 /**
- * The name a model calls the record by: `<plugin>:<name>` for a plugin's record (plugins KD-3), else its own. Takes
+ * The name a model calls the record by: `<plugin>:<name>` for a plugin's record, else its own. Takes
  * the record as its lead reads it (e.g. {@link SharedPlugin.records}); anyone else already reads the joined name.
  */
 export function listedNameOf(record: {
@@ -338,14 +339,14 @@ export function pluginName(base: string): string {
 /** An agent of the built-in rows migration: its constant id, its key and its name. */
 export interface BuiltinRecord {
   readonly id: string;
-  /** `null` — an ordinary system agent (`deep-research`, data-model design-agents.md KD-4). */
+  /** `null` — an ordinary system agent. */
   readonly builtinKey: string | null;
   readonly name: string;
 }
 
 /**
- * The agents of the built-in rows migration (`packages/db/src/migrations/0001_builtin_rows.sql`, data-model
- * design-agents.md KD-4): the three default agents every user sees and `deep-research`, shown to everyone.
+ * The agents of the built-in rows migration: the three default agents every user sees and `deep-research`, shown to
+ * everyone.
  */
 export const BUILTIN = {
   chat: {

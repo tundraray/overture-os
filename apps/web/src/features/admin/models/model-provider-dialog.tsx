@@ -138,7 +138,7 @@ function ProviderFields({
           />
         </>
       ) : (
-        // KD-3: name and type are fixed once added — text, not fields.
+        // name and type are fixed once added — text, not fields.
         <div className="flex flex-col gap-0.5">
           <p className="text-ui wrap-break-word text-foreground">
             {t('providerDialog.fixed', {
@@ -182,15 +182,15 @@ type ModelProviderDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** `null` adds a provider; a provider is changed in place, its name and type never change. */
   provider: ModelProviderView | null;
-  /** Re-reads the "Models" section: after a save, and on closing once the provider turned out gone (KD-1). */
+  /** Re-reads the "Models" section: after a save, and on closing once the provider turned out gone. */
   reloadAll: () => void;
   /** The notice's "Check connection": the table's check of this provider. */
   checkConnection: (name: string) => void;
 };
 
 /**
- * UXRD MP-04: "Add provider" and "Edit" — one dialog form. The key lives only in this form's state
- * and in the body of one request (KD-4); `secretFields` empties it after a successful save, and it never goes
+ * "Add provider" and "Edit" — one dialog form. The key lives only in this form's state
+ * and in the body of one request; `secretFields` empties it after a successful save, and it never goes
  * into an address, a notice or the log (the form logs the event name and the request's shape only).
  */
 export function ModelProviderDialog({
@@ -204,7 +204,7 @@ export function ModelProviderDialog({
   const adding = provider === null;
   // The name of the saved provider, for the notice: the response's, not the form's.
   const savedName = useRef('');
-  // A 404 on save: the error stays in the open dialog, the section is re-read once it closes (MP-04).
+  // A 404 on save: the error stays in the open dialog, the section is re-read once it closes.
   const gone = useRef(false);
 
   const changeOpen = (next: boolean): void => {

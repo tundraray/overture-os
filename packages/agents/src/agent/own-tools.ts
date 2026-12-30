@@ -60,9 +60,9 @@ export class OwnTools {
   readonly named: readonly AgentTool[];
   /** `read_tool_result` and `search_tool_result` (tool-result-reading R-2): every agent has them. */
   readonly reading: readonly AgentTool[];
-  /** `read_file` and `save_file` (conversation-files KD-5): given when the declaration names them (`FILES_AND_CODE`). */
+  /** `read_file` and `save_file`: given when the declaration names them (`FILES_AND_CODE`). */
   readonly files: readonly AgentTool[];
-  /** `run_code` (every agent's, code-execution KD-3) and the tools of scripts, over the one code run. */
+  /** `run_code` (every agent's) and the tools of scripts, over the one code run. */
   readonly codeRun: Pick<RunCodeTool, 'runCodeTool' | 'scriptTool'>;
   /** `connect_server`: given to every agent that declares servers, whichever of them its owner may connect. */
   readonly connectServer: AgentTool;
@@ -92,16 +92,16 @@ export class OwnTools {
     });
     this.files = createFileTools({ files, settingsRows, logger });
     this.named = [
-      // `read_skill` of a version with skills and of the chat (agent-guidance KD-6), `ask_user` of every kind but the
-      // trainer (KD-1).
+      // `read_skill` of a version with skills and of the chat, `ask_user` of every kind but the
+      // trainer.
       createReadSkillTool({ library, history, codeRun: runCode, logger }),
       createAskUserTool({ logger }),
-      // The chat's order of steps in plan mode (turn-context KD-4).
+      // The chat's order of steps in plan mode.
       proposeStepsTool,
-      // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
+      // Declared by a deep agent with self-learning on and each of its subagents.
       ...createMemoryTools({ records: memoryRecords, maskSecrets }),
       createSearchMemoryTool({ search: memorySearch }),
-      // Declared by every deep agent and its subagents (design-notepad.md KD-3) and by the chat (document-coediting KD-6).
+      // Declared by every deep agent and its subagents and by the chat.
       ...createNotepadTools({
         documentRows,
         documents,

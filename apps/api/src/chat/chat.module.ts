@@ -42,17 +42,20 @@ import { ThreadsController } from './threads/threads.controller';
 import { TitleService } from './threads/title.service';
 
 /**
- * The conversations of the agent platform (design-chat.md, C3 `api`). The root of a conversation starts
- * from the default agent with the key `chat`, a row of the built-in rows migration (data-model
- * design-agents.md, KD-4); `start_deep_agent`, a tool of the root, is a built-in tool of `agents`.
- * A message's record chip is checked through `LibraryModule`, a conversation's model choice through `AccessModule`. `LiveHub` opens its `LISTEN` connection
- * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService` registers
- * the pass over delayed messages in the runtime's background passes (composer-context KD-6); a disabled owner's
+ * The conversations of the agent platform. The root of a conversation starts
+ * from the default agent with the key `chat`, a row of the built-in rows migration; `start_deep_agent`, a tool of the
+ * root, is a built-in tool of `agents`.
+ * A message's record chip is checked through `LibraryModule`, a conversation's model choice through `AccessModule`.
+ * `LiveHub` opens its `LISTEN` connection
+ * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService`
+ * registers
+ * the pass over delayed messages in the runtime's background passes; a disabled owner's
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
- * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry, the view and the documents of a trainer's
- * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
+ * event of an owner without streams to `PushService`. A send, a retry, the view and the documents of a trainer's
+ * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message.
  * Who may write to a conversation with a CLI is asked of `CliAccessService` of `AgentsPortsModule`.
- * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of `SpaceModule`.
+ * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of
+ * `SpaceModule`.
  */
 @Module({
   imports: [

@@ -8,7 +8,7 @@ import type {
 import { mcpRedirectUrl } from '@overture-os/agents/testing';
 
 /**
- * MCP servers of the tests in the registry (design-mcp-connect.md, KD-7). The tests run on the developer's
+ * MCP servers of the tests in the registry. The tests run on the developer's
  * database, whose registry holds the developer's own `logs`, `backoffice` and `tracker` (`seed:mcp`), so a
  * test never registers those names: every server of a test run is `<source>-t<runId>`, where the suite's
  * global setup makes `runId` (six hex digits), hands it over through `provide`, and deletes the run's

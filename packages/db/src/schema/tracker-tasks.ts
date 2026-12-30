@@ -28,8 +28,8 @@ export const STORED_STATUSES = [
 ];
 
 /**
- * A user's own task (task-tracker design-server.md, Data Model): title, description and status. Goes with
- * the user by cascade; a delete is physical and takes the task's links and feed with it (KD-7). Priority, due
+ * A user's own task: title, description and status. Goes with
+ * the user by cascade; a delete is physical and takes the task's links and feed with it. Priority, due
  * date, labels and the parent task are tracker-extras design-server.md, Data Model.
  *
  * An activity of the assistant is a row too, told apart by `led_by`: its goal is the description, its feed holds

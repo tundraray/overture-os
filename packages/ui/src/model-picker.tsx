@@ -109,7 +109,7 @@ export function ChatModelMenu({
   const models = list.data?.models;
   const known = models ?? [];
   const startModel = list.data?.startModel ?? null;
-  // A new conversation shows its start model on that model's recommended level (model-catalogue KD-2).
+  // A new conversation shows its start model on that model's recommended level.
   const current =
     value ??
     (fresh && startModel !== null ? choiceFor(known, startModel, 'off') : null);
@@ -121,13 +121,13 @@ export function ChatModelMenu({
 
   const row = known.find((model) => model.model === current?.model);
   // A model outside the list or one that does not work now is "not working"; a new conversation without a start model
-  // reads the same, named «Conversation model» (KD-1). Without the list nothing is known to be down.
+  // reads the same, named «Conversation model». Without the list nothing is known to be down.
   const down =
     models !== undefined && (row === undefined || menuReason(row) !== null);
   const name =
     current === null ? t('label') : (row?.name ?? formatModel(current.model));
   const levels = row?.reasoningLevels ?? [];
-  // The level the call goes on, never `off` for a reasoning model (model-catalogue KD-2, «Глубины беседы нет у модели»).
+  // The level the call goes on, never `off` for a reasoning model.
   const level =
     current === null ? 'off' : sentReasoningLevel(current.reasoning, levels);
   const levelWord = level === 'off' ? null : t(`levelWords.${level}`);
@@ -145,7 +145,7 @@ export function ChatModelMenu({
     </>
   );
 
-  // «Nothing to choose»: no chevron, no menu; the hint says why (MC-2).
+  // «Nothing to choose»: no chevron, no menu; the hint says why.
   if (models?.length === 0)
     return (
       <TooltipProvider>
@@ -295,7 +295,7 @@ export function ChatModelMenu({
       <DropdownMenuContent
         side="top"
         align="end"
-        // Below 768 px a submenu takes the sheet's place: the menu's own sheet hides while one is open (KD-2).
+        // Below 768 px a submenu takes the sheet's place: the menu's own sheet hides while one is open.
         className="w-80 max-w-[calc(100vw-2rem)] max-md:has-data-popup-open:invisible"
         aria-describedby={describedBy === '' ? undefined : describedBy}
       >

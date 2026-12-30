@@ -21,7 +21,7 @@ import { conversations } from './conversations';
 import { createdAt, externalJsonb, isOneOf, searchVector } from './helpers';
 
 /**
- * The entries a search reads: the texts the feed shows (conversation-search KD-3). Call records, notices,
+ * The entries a search reads: the texts the feed shows. Call records, notices,
  * events, compactions, child reports and platform messages are not searched.
  */
 export const SEARCHED_MESSAGE_KINDS = [
@@ -32,7 +32,7 @@ export const SEARCHED_MESSAGE_KINDS = [
   'tool_result',
 ] as const satisfies readonly HistoryEntryKind[];
 
-/** The entries of the user's messages: the first one and each later one (composer-context KD-4, KD-5). */
+/** The entries of the user's messages: the first one and each later one. */
 export const USER_MESSAGE_KINDS = [
   'task',
   'user_message',

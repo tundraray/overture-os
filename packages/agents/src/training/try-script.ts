@@ -25,7 +25,7 @@ const DESCRIPTION = [
 ].join(' ');
 
 /**
- * `try_script`, the trainer's trial run of a draft script (design-training.md): the one code
+ * `try_script`, the trainer's trial run of a draft script: the one code
  * run of `run_code` and the saved scripts, as the trainer with the servers of the script's owner in the base
  * version — the trainer's own session does not have them. In a training tree nobody is asked: a `write` run's
  * list comes from `review` over those servers, and its changing calls end `recorded`.

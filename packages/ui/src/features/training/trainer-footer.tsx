@@ -16,10 +16,11 @@ import { ModelPicker } from '../chat/thread/model-picker';
 import { useTrainingView } from './use-training-view';
 
 /**
- * The footer of a training's own conversation (trainer-continue KD-1, TN-01), by `training.closedReason` alone: the
+ * The footer of a training's own conversation, by `training.closedReason` alone: the
  * composer while it is empty; "The trainer is working" with the model and "Stop"; the deleted agent. Focus that was in
- * the field or on "Stop" follows the footer: the field to "Stop", "Stop" to the field, either to the closing line's text
- * (UXRD, Accessibility).
+ * the field or on "Stop" follows the footer: the field to "Stop", "Stop" to the field, either to the closing line's
+ * text
+ * (Accessibility).
  */
 export function TrainerFooter({
   training,
@@ -104,7 +105,7 @@ export function TrainerFooter({
 }
 
 /**
- * trainer-continue MC-4: "Training finished: {status}" once, when the training stops running during this visit. The
+ * "Training finished: {status}" once, when the training stops running during this visit. The
  * status is the tab's: `TrainingView`, read on open and on each live change of the conversation (read-on-open).
  */
 function TrainingEnd({

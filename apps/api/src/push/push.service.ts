@@ -92,7 +92,7 @@ function pushServiceOf(endpoint: string): string {
 }
 
 /**
- * Push to the user's devices (attention-push design-server.md, C3): the platform's VAPID pair, the browsers'
+ * Push to the user's devices (C3): the platform's VAPID pair, the browsers'
  * subscriptions and the sends through `PushSender`. Every outcome is logged with the subscription's id and the push
  * service's host; the endpoint, the browser's keys and the private key never are (Security Considerations).
  */
@@ -112,13 +112,13 @@ export class PushService {
     this.logger = logger.child({ service: 'push' });
   }
 
-  /** GET /api/push/key: the public key; the pair is created on the first call (KD-4, DC-4). */
+  /** GET /api/push/key: the public key; the pair is created on the first call. */
   async publicKey(): Promise<PushKey> {
     const { publicKey } = await this.keys();
     return { publicKey };
   }
 
-  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves (KD-2). */
+  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves. */
   async saveSubscription(
     userId: string,
     body: PushSubscriptionBody,
@@ -139,7 +139,7 @@ export class PushService {
   }
 
   /**
-   * POST /api/push/test (Flow 3): the test notification to the user's device of this endpoint, past streams and
+   * POST /api/push/test: the test notification to the user's device of this endpoint, past streams and
    * levels. Another user's endpoint answers `gone`, as a missing one; `gone` from the push service deletes the row.
    */
   async sendTest(userId: string, endpoint: string): Promise<PushOutcome> {
@@ -161,7 +161,7 @@ export class PushService {
   }
 
   /**
-   * An attention event of an owner without streams (KD-1, Flow 1): started and not awaited, so a slow push service
+   * An attention event of an owner without streams: started and not awaited, so a slow push service
    * holds nothing of the live hub. A failure is logged here in full and goes no further.
    */
   sendAttention(ownerId: string, attention: Attention): void {

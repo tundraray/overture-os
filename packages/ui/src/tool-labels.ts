@@ -5,7 +5,7 @@ export type ToolLabels = {
 };
 
 /**
- * The labels of a built-in tool from the catalogue by its name (UXRD MC-9); `null` for a tool the catalogue
+ * The labels of a built-in tool from the catalogue by its name; `null` for a tool the catalogue
  * does not hold, which then reads by its name. `tools` is the page's catalogue (`useMessages().tools`). Only
  * a call with `server === null` is a built-in tool's.
  */
@@ -29,8 +29,9 @@ type ToolCall = {
 };
 
 /**
- * The title and argument labels a tool-call block shows (UXRD MC-9): a built-in tool's from the catalogue,
- * an MCP tool's from its server, sent with the call; a plugin's action reads by the catalogue too, else by the title its
+ * The title and argument labels a tool-call block shows: a built-in tool's from the catalogue,
+ * an MCP tool's from its server, sent with the call; a plugin's action reads by the catalogue too, else by the title
+ * its
  * call carries. Without any, the title is the tool's name.
  */
 export function toolCallLabels(

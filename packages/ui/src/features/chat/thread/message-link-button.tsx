@@ -16,14 +16,14 @@ import { useFeedSelector } from '../feed/feed-context';
 import { toolFreeSeqOf } from './message.aui';
 
 /**
- * The entry a message's link names: the user's message by its own `seq`, a turn by its final answer without tool calls
- * (chat-aui-model DC-5); null — no link.
+ * The entry a message's link names: the user's message by its own `seq`, a turn by its final answer without tool
+ * calls; null — no link.
  */
 const linkSeqOf = (s: AssistantState): number | null =>
   s.message.role === 'assistant' ? toolFreeSeqOf(s) : feedSeqOf(s.message.id);
 
 /**
- * "Link to message" after "Copy" in the action bar of a conversation's message with a history entry (HO-14): puts the
+ * "Link to message" after "Copy" in the action bar of a conversation's message with a history entry: puts the
  * message address on the clipboard, shows a check for 2 s and announces MC-14 without a notice; a failure is a notice.
  */
 export const MessageLinkButton: FC = () => {

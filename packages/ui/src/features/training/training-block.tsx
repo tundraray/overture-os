@@ -151,7 +151,6 @@ function StartTrainingDialog({
 }
 
 /**
- * UXRD SL-01 parts 2–4, "Training": the training state is read on open (KD-1), and nothing shows without
  * `canTrain` or after a failed read (logged by `useResource`). `selfLearning` is the host's switch; `null` — a
  * host without one: the flag comes from the state, with its MC-1 line.
  */
@@ -165,7 +164,7 @@ export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
   );
   useReloadOnReconnect(state);
   const { panel } = useShellServices();
-  // The training's conversation opens with its tab «Training» (feed-widgets KD-2): put in that conversation before going there.
+  // The training's conversation opens with its tab «Training»: put in that conversation before going there.
   const showRun = (threadId: string) => (): void =>
     panel.open(threadId, { kind: 'run' });
 

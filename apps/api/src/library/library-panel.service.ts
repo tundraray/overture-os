@@ -21,9 +21,9 @@ import { LibrarySave } from './records/library-save';
 import { isShipped } from './records/plugin-rules';
 
 /**
- * The library of the admin panel (design-library.md, KD-2; plugins design-plugins.md, KD-8): its list holds the
+ * The library of the admin panel: its list holds the
  * system records and every plugin, read under the panel condition; its record routes reach only the system
- * records, which it creates and deletes (KD-11) — a plugin and its records are led on the library's own routes. A
+ * records, which it creates and deletes — a plugin and its records are led on the library's own routes. A
  * record outside answers as a missing one. A shipped plugin and its records have no owner either: they are read here
  * and never changed.
  */
@@ -61,7 +61,7 @@ export class LibraryPanelService {
     return this.records.detail(record, viewer, actor, 'panel', facts);
   }
 
-  /** POST /api/admin/library: a system record without an owner, its version 1 by the administrator (KD-11). */
+  /** POST /api/admin/library: a system record without an owner, its version 1 by the administrator. */
   async createSystem(
     actor: LibraryActor,
     body: CreateRecordBody,

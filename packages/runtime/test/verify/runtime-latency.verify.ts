@@ -1,11 +1,3 @@
-// agent-platform / runtime — on-demand timing checks, not part of any suite (testing-principles: timing-sensitive checks live in a separate
-// script). Run: `pnpm --filter @overture-os/runtime test:verify`.
-// Design Doc: docs/features/agent-platform/design-runtime.md, Non-Functional Use Case UC-N1 (NFR-05).
-// UC-N1: the step runs in a child process (test/support/runtimeChild.ts) with the Runtime settings at their defaults; the test
-// process creates the task through its own runtime with `RUNTIME_WORKERS=off`.
-// NFR-01 has no scenario here: an interrupt and a stop write the new status in the command's own transaction, so the status is
-// read as soon as the command returns (agent-platform-runtime.int INT-3 rows A, B); nothing is left to measure.
-
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { consoleSink, createLogger } from '@overture-os/common';
@@ -24,7 +16,7 @@ import {
 } from '../support/runtimeHarness';
 import { uniqueType } from '../support/testHandlers';
 
-/** NFR-05: the step is started again within 60 s of the kill. */
+/** the step is started again within 60 s of the kill. */
 const RESUME_TARGET_MS = 60_000;
 const WAIT_MS = 120_000;
 const MEASUREMENT_MS = 900_000;

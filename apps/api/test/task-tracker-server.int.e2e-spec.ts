@@ -1,26 +1,3 @@
-// task-tracker / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/task-tracker/design-server.md (v1.2), KD-1, KD-2, KD-4, KD-5, Flows 1, 2, Contract Definitions, Invariants.
-// PRD: docs/features/task-tracker/prd.md (v1.2) FR-01, FR-02, FR-03, FR-04, FR-07, FR-09, FR-12; DC-5, DC-7, DC-8 of the design.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `live-feed-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per
-// test, the SSE client of `support/sseClient.ts`, no sleeps (synchronise on rows and events). A "no event" claim is never a timed
-// wait: the hub hands signals out in commit order, so the test makes a later write of its own, waits for that write's event and reads
-// what the stream carried before it. The scripted model finds a script by the latest user message, so a delegation's script is keyed
-// by the start message, written here as a literal: that the script answers is the proof the message reached the agent.
-//
-// Budget: Integration 3 of 4, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - `agent-platform-chat.int.e2e-spec.ts` INT-4 and `live-feed-server.int.e2e-spec.ts` INT-2: a `summary` of one user's
-//   conversation never reaches another user's stream by the hub's own filter; INT-3 here adds the tracker's sender.
-// - contract schemas: lengths, the empty patch, `tracker_report` without a comment and a status (library behaviour of zod).
-// - not automated: a task deleted while its delegation is in flight (the harness cannot hold a route between two writes of one
-//   transaction; the code orders the writes and guards the update); a restart in the middle of a delegation (AC-04.6: one
-//   transaction); whether a real model calls `tracker_report` (design Risks); the state of a task's conversations in the list
-//   (the chat list's facts and their unit table `chat-status.spec.ts`).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -353,16 +330,8 @@ describe('task-tracker / server - integration (real AppModule + real Postgres, s
     return view;
   }
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.4 "user A's task: user B - an administrator included - reads, changes, comments on, delegates or deletes it
-  //   by id - gets the same answer as for a missing task, and the task is unchanged." AC-01.1, AC-01.3 the list is the caller's.
-  // Business constraints 1-2: rights, isolation between users (an administrator has no right to another user's tasks either).
-  // Catches: (1) one route that reads or writes a task by id without the owner condition; (2) a foreign id answered differently from a
-  //   missing one (a leak in itself); (3) an administrator let through; (4) a foreign comment with `forward` sent as a message into the
-  //   owner's conversation, or a foreign delegation that opens a conversation or moves the status before the owner check; (5) a list
-  //   that shows another user's tasks.
   it(
-    'INT-1 AC-01.1, AC-01.3, AC-01.4: every task route answers another user, an administrator included, as for a missing task and changes nothing; the list is the caller own',
+    'every task route answers another user, an administrator included, as for a missing task and changes nothing; the list is the caller own',
     async () => {
       const a = await user();
       const b = await user();
@@ -431,21 +400,8 @@ describe('task-tracker / server - integration (real AppModule + real Postgres, s
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "the clarification is in the feed as the user's comment, a conversation linked to the task is open, the task is in progress, and the start
-  //   message carries the title, the description and the last comments." AC-12.2 the caption (`trackerTask`).
-  // AC: AC-07.1 "a comment in the feed, and the status needs decision." AC-07.2 "the comment and the status appear only on the first task."
-  // AC: AC-02.2 "the chat tries to set "done" - the status does not change." AC-02.3 "the user set "done", the chat sets in review -
-  //   the status does not change, the comment is written, the chat gets a refusal." AC-07.3, DC-5 "outside the task's conversation and in a fork there is no tool."
-  // Business constraint 2 (isolation of one task from another) and data integrity (Invariant 1: only the user leaves a closed status).
-  // Catches: (1) a delegation that opens no conversation, leaves the task `todo`, loses the note or sends a start message without the
-  //   task's text; (2) a conversation that does not name its task, or names it by the title at delegation, not the current one;
-  //   (3) `tracker_report` writing on a task named by an argument, or on a task of another conversation; (4) the chat closing a task, or
-  //   reopening one the user closed; (5) the report's comment lost with the refused status; (6) the tool offered or working in an
-  //   ordinary conversation or in a fork of a task's conversation (a fork writing on the source's task); (7) zero or two feed entries
-  //   for one call.
   it(
-    'INT-2 AC-04.1, AC-07.1, AC-07.2, AC-07.3, AC-02.2, AC-02.3, DC-5, DC-7: a delegation opens the task conversation and its chat reports on that task only, never closes or reopens it; a fork and an ordinary conversation have no tool and no task',
+    'a delegation opens the task conversation and its chat reports on that task only, never closes or reopens it; a fork and an ordinary conversation have no tool and no task',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
@@ -526,7 +482,7 @@ describe('task-tracker / server - integration (real AppModule + real Postgres, s
         [
           'refused',
           'invalid_arguments',
-          // AC-02.2: the refusal lists the statuses the chat may set
+          // the refusal lists the statuses the chat may set
           expect.stringMatching(/in_review.*needs_decision/s),
         ],
       ]);
@@ -608,18 +564,8 @@ describe('task-tracker / server - integration (real AppModule + real Postgres, s
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: DC-8 "the user changes the task's title or deletes it - the user's streams get a `change` `summary` for every conversation of the task; a change
-  //   of the description or the status gives no event." DC-7 "after the task is deleted `trackerTask` is null." AC-09.2 "the conversation stays and goes on
-  //   working." AC-07.4 "the user deleted the task, the chat calls `tracker_report` - nothing is written, the chat gets a refusal: the task is deleted."
-  // AC: AC-04.2 "the task is delegated again - the task has one more conversation."
-  // Catches: (1) a rename or a delete that tells the open conversations nothing, so their caption shows the old title or a deleted task
-  //   until a reload; (2) the signal sent for one conversation of the task only, or read after the delete, when the links are gone;
-  //   (3) a description or status change that makes every tab reread its list; (4) the signal handed to another user's stream (the
-  //   tracker names the owner itself); (5) a delete that takes the conversations with it, or leaves the caption; (6) a report after the
-  //   delete written to a task that is gone or to another one.
   it(
-    'INT-3 DC-7, DC-8, AC-04.2, AC-07.4, AC-09.2: a title change and a delete send summary for each conversation of the task to the owner only, a description or status change sends nothing; after the delete the conversations stay without a task and a report is refused',
+    'a title change and a delete send summary for each conversation of the task to the owner only, a description or status change sends nothing; after the delete the conversations stay without a task and a report is refused',
     async () => {
       const a = await user();
       const b = await user();

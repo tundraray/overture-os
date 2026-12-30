@@ -5,7 +5,7 @@ import { loginPath } from '@/features/auth/login-reason';
 type PageLocation = Pick<Location, 'pathname' | 'search' | 'assign'>;
 
 /**
- * Sends the tab to /login after a 401, with the reason and the current page as `next` (DC-13).
+ * Sends the tab to /login after a 401, with the reason and the current page as `next`.
  * A full page load drops every in-memory store of the signed-out session.
  */
 export function redirectToLogin(

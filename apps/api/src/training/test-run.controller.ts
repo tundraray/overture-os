@@ -21,7 +21,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 
 import { TestRunService } from './test-run.service';
 
-/** The test runs of a new agent (design-test-run.md); no `@AdminOnly` (KD-6). */
+/** The test runs of a new agent; no `@AdminOnly`. */
 @Controller('test-runs')
 export class TestRunController {
   constructor(private readonly testRuns: TestRunService) {}

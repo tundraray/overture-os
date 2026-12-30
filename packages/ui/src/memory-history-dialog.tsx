@@ -71,9 +71,8 @@ export type MemoryHistoryDialogProps = MemoryHistoryFunctions & {
 };
 
 /**
- * UXRD MH-02, MH-03 on design-system version-history: a memory record's versions, newest first, read when the
  * dialog opens. The body mounts with the open dialog, so every open reads the history anew. Everyone who reaches
- * a memory screen may delete there (ME-04), so every version with text except the current one can be restored.
+ * a memory screen may delete there, so every version with text except the current one can be restored.
  */
 export function MemoryHistoryDialog({
   open,

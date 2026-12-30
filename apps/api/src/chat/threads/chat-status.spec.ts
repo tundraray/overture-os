@@ -20,9 +20,6 @@ type Row = {
   expected: { status: ChatStatus; failureReason: string | null };
 };
 
-// design-chat.md, State Transitions: the composer's status follows the root's view and its task. data-model
-// design-runtime.md, DC-38: a root waiting for its children is `awaiting_confirmation` only
-// with an open question, which its view carries.
 describe('chat status', () => {
   it.each<Row>([
     {

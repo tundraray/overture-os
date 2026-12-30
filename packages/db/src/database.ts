@@ -16,7 +16,7 @@ export interface DatabaseOptions {
   connectionTimeoutMillis?: number;
 }
 
-/** The application's single `pg.Pool` and the Drizzle client over it (KD-7). */
+/** The application's single `pg.Pool` and the Drizzle client over it. */
 export interface DatabaseConnection {
   db: Database;
   pool: pg.Pool;
@@ -26,7 +26,7 @@ export interface DatabaseConnection {
 
 /**
  * Opens the pool and the Drizzle client. Settings come as parameters: the package reads no
- * environment (ADR-0004), and it neither checks nor applies migrations on its own.
+ * environment, and it neither checks nor applies migrations on its own.
  */
 export function createDatabase(options: DatabaseOptions): DatabaseConnection {
   const pool = new pg.Pool({

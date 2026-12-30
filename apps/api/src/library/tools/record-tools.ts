@@ -47,7 +47,7 @@ const RecordIdSchema = z
   .describe('The id of the record, as list_records names it');
 
 /**
- * The agent's content without the skills: only a person sets them (agent-guidance KD-5); the library keeps the
+ * The agent's content without the skills: only a person sets them; the library keeps the
  * stored ones.
  */
 const AgentToolContentSchema = AgentBodyContentSchema.omit({ skills: true });

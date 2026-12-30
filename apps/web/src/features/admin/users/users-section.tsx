@@ -20,7 +20,7 @@ const isUserTab = (
   ADMIN_RECORD_TABS.users.some((userTab) => userTab === tab);
 
 /**
- * The "Users" section: the list (AD-03, with AD-16) or one user's page (AD-04). The page is keyed by
+ * The "Users" section: the list (with AD-16) or one user's page. The page is keyed by
  * the user alone: another user's address starts from a fresh read, a tab change keeps the unsaved levels.
  */
 export function UsersSection({ page }: UsersSectionProps) {

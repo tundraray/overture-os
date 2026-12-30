@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 /**
- * A form (chat-forms design.md, KD-1, Contract Definitions «Форма», «Ответы формы»): the arguments of `ask_user` and
+ * A form (Contract Definitions «Форма», «Ответы формы»): the arguments of `ask_user` and
  * the content of an `agents.question` card. A form is one to four steps; a step is a question with options
  * (`choice`) or a group of fields in sections (`fields`). Answers are values by the id of a step or a field, and one
- * check (`formViolations`) serves the web and the server (KD-2).
+ * check (`formViolations`) serves the web and the server.
  */
 
 const FORM_TITLE_MAX_LENGTH = 80;
@@ -433,7 +433,7 @@ function choiceViolation(
 }
 
 /**
- * The one check of a form's answers (KD-2): the violations by the id of a step or a field, empty when the answers
+ * The one check of a form's answers: the violations by the id of a step or a field, empty when the answers
  * fit. A `choice` step is never required — the user may leave it; a field is, unless `required: false`.
  */
 export function formViolations(

@@ -34,10 +34,10 @@ const CUTOUT_PAD = 4;
 const EDGE = 8;
 
 /**
- * KD-2, KD-6: mounted once in the shell. It opens the tour by itself once per load for a user the rule admits,
+ * mounted once in the shell. It opens the tour by itself once per load for a user the rule admits,
  * only while no shell window is open, else after it closes (Invariants 1, 2); the palette opens it through `openTour`.
  * The first close of a tour that opened by itself marks it in the store at once and saves it; a failed save is logged
- * and the tour opens again only after a reload (Invariant 3, DC-4). A tour from the palette sends nothing (DC-3).
+ * and the tour opens again only after a reload (Invariant 3). A tour from the palette sends nothing.
  */
 export function Tour() {
   const logger = useLogger();
@@ -85,7 +85,7 @@ export function Tour() {
 type AskState = 'idle' | 'asking' | 'answered' | 'refused';
 
 /**
- * TO-01, TO-02: the darkened screen with the step's element in a cutout and the card beside it. The steps are those
+ * the darkened screen with the step's element in a cutout and the card beside it. The steps are those
  * whose elements are on screen when the tour opens, which the counter counts (D-23); a step whose element is gone is
  * skipped, and with none left the tour closes as after "Done".
  */
@@ -301,7 +301,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
 
 /**
  * TO-02, the line under the text: a refusal from the tour's button is live-feed MC-3, announced as an alert; any other
- * state is the device line of the section (attention-push MC-1, MC-3, MC-4, live-feed MC-6) or the iPhone hint.
+ * state is the device line of the section or the iPhone hint.
  */
 function DeviceStatus({
   line,

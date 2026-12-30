@@ -94,7 +94,6 @@ const analyze: CallState = {
   delegation: { taskIds: ['child'] },
 };
 
-// UX-01/03: the projection reflects checked output, not merely a sent call.
 describe('procedure progress', () => {
   it('keeps pending, checked and awaited operations distinct', () => {
     expect(procedureView(definition, parent, [], false)).toMatchObject({

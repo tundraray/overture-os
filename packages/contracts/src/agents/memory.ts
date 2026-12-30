@@ -16,10 +16,10 @@ export const MEMORY_TOOLS = [
   SEARCH_MEMORY_TOOL,
 ] as const;
 
-/** The nightly review's tool that reads one run of its list (daily-learning design-core.md, KD-7). */
+/** The nightly review's tool that reads one run of its list. */
 export const READ_RUN_TOOL = 'read_run';
 
-/** What a version of a memory record did to it (memory-hygiene KD-1); only `deleted` has no text. */
+/** What a version of a memory record did to it; only `deleted` has no text. */
 export const MemoryVersionKindSchema = z.enum([
   'created',
   'changed',
@@ -52,7 +52,7 @@ export const MemoryVersionViewSchema = z.object({
   /** `null` for `deleted`. */
   text: z.string().nullable(),
   changedAt: z.iso.datetime(),
-  /** `null` — the agent made it; otherwise the person's name, or their email without a name (KD-6). */
+  /** `null` — the agent made it; otherwise the person's name, or their email without a name. */
   changedBy: z.string().nullable(),
 });
 export type MemoryVersionView = z.infer<typeof MemoryVersionViewSchema>;
@@ -64,7 +64,7 @@ export const MemoryHistoryViewSchema = z.object({
 });
 export type MemoryHistoryView = z.infer<typeof MemoryHistoryViewSchema>;
 
-/** Body of POST .../memory/:memoryId/revert (KD-7). */
+/** Body of POST .../memory/:memoryId/revert. */
 export const RevertMemoryBodySchema = z.strictObject({
   /** The version whose text comes back. */
   version: MemoryVersionNumberSchema,
@@ -86,11 +86,11 @@ export const MyMemoryViewSchema = z.object({
 });
 export type MyMemoryView = z.infer<typeof MyMemoryViewSchema>;
 
-/** Estimated tokens of the memory index in the step prompt (KD-6). */
+/** Estimated tokens of the memory index in the step prompt. */
 export const MEMORY_INDEX_TOKENS_MIN = 200;
 export const MEMORY_INDEX_TOKENS_MAX = 20_000;
 
-/** Cap of one training's spend in dollars, taken at its start (design-training.md, Runtime settings). */
+/** Cap of one training's spend in dollars, taken at its start (Runtime settings). */
 export const TRAINING_CAP_USD_MIN = 0.1;
 export const TRAINING_CAP_USD_MAX = 100;
 
@@ -111,7 +111,7 @@ const selfLearningSettingsFields = {
     .number()
     .min(TRAINING_CAP_USD_MIN)
     .max(TRAINING_CAP_USD_MAX),
-  /** The nightly review of runs into the users' memory (daily-learning KD-2): off by default. */
+  /** The nightly review of runs into the users' memory: off by default. */
   nightlyReview: z.boolean(),
   /** The most attempts of a training round. */
   trainingAttempts: z
@@ -207,7 +207,7 @@ export const SelfLearningSettingsSchema = z.object({
 });
 export type SelfLearningSettings = z.infer<typeof SelfLearningSettingsSchema>;
 
-/** Response of POST /api/admin/self-learning/review: the start of the review it began (daily-learning KD-3). */
+/** Response of POST /api/admin/self-learning/review: the start of the review it began. */
 export const NightlyReviewStartedSchema = z.object({
   startedAt: z.iso.datetime(),
 });

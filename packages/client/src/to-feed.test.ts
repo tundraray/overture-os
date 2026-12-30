@@ -412,11 +412,6 @@ const testRunTraining = {
 };
 
 describe('the feed build', () => {
-  // chat-aui-model KD-1, KD-2, KD-5, DC-1, Invariants 1, 2, AC-01.1, AC-01.2, AC-01.6, AC-02.1, AC-02.2, AC-03.3,
-  // AC-08.1, AC-08.2 (the rule): one message per turn, its parts in entry order with each call's results right after
-  // the call, the waiting call under the chain; and the tray. Catches a card message between a turn's opening message
-  // and its answer, a message of the user that does not split the turn, a result away from its call, a waiting call
-  // left in the chain or not back in place, and a failed turn that is not `incomplete`.
   it.each<{
     name: string;
     view: ReturnType<typeof conversationView>;
@@ -441,7 +436,7 @@ describe('the feed build', () => {
       turn: { seqs: [2, 3, 4], answerSeq: 4 },
     },
     {
-      // improvements KD-3: a turn without an answer without calls has no boundary for a branch.
+      // a turn without an answer without calls has no boundary for a branch.
       name: 'a turn not ended yet has no final answer',
       view: conversationView({
         entries: [task, answer(2, [['c1', 'create_ticket']])],
@@ -450,7 +445,7 @@ describe('the feed build', () => {
       turn: { seqs: [2], answerSeq: null },
     },
     {
-      // DC-1: the message mid-turn stands in its place; each half has its own chain.
+      // the message mid-turn stands in its place; each half has its own chain.
       name: "a user's message mid-turn splits the turn into two messages",
       view: conversationView({
         entries: [
@@ -469,7 +464,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // KD-5, KD-6: sources and the file `save_file` saved stand right after their own call — not at the end of the
+      // sources and the file `save_file` saved stand right after their own call — not at the end of the
       // turn; a file another call returned is only in that call's details, no part of the chain.
       name: "a call's sources and saved file stand right after it; a returned file stays in the call",
       view: conversationView({
@@ -495,7 +490,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // KD-3, KD-5, KD-9, TL-04: a launch call is drawn; the document of its agent's report stands after it in the
+      // a launch call is drawn; the document of its agent's report stands after it in the
       // step's block, and the report itself draws nothing — the block shows it as a handoff; the answer the report woke
       // stays in the turn.
       name: "a launch call is drawn and its agent's report document stands after it in its step's block",
@@ -515,7 +510,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // KD-5, TL-05: the documents of a step's launches follow its last launch call, so the step's launches stay one
+      // the documents of a step's launches follow its last launch call, so the step's launches stay one
       // subagent block.
       name: "a step's report documents stand after its last launch call",
       view: conversationView({
@@ -553,7 +548,7 @@ describe('the feed build', () => {
       feed: ['turn-5 text'],
     },
     {
-      // AC-08.2: the test run card stands right after the call that started its round.
+      // the test run card stands right after the call that started its round.
       name: 'a test run card stands after the call that started its round',
       view: conversationView({
         training: testRunTraining,
@@ -606,7 +601,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // AC-02.1: the waiting call stands under the chain, after the steps that came after it.
+      // the waiting call stands under the chain, after the steps that came after it.
       name: 'a call waiting for its decision stands under the chain; no decision is drawn',
       view: conversationView({
         entries: [
@@ -625,7 +620,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // AC-02.2: once the decision is closed the call is back in its place.
+      // once the decision is closed the call is back in its place.
       name: 'a call whose decision is closed is back in its place',
       view: conversationView({
         entries: [
@@ -644,7 +639,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // feed-widgets AC-05.1: the question card waits in the stack, its call keeps the row in the feed.
+      // the question card waits in the stack, its call keeps the row in the feed.
       name: 'an ask_user call keeps its row while its question card waits',
       view: conversationView({
         entries: [task, askAnswer(2, 'c1')],
@@ -653,7 +648,7 @@ describe('the feed build', () => {
       feed: ['seq-1', 'turn-1 text~ tool:ask_user#c1'],
     },
     {
-      // AC-01.6: the chat's failure is the turn's error, not a message of its own.
+      // the chat's failure is the turn's error, not a message of its own.
       name: "a turn the chat's failure ended is incomplete",
       view: conversationView({
         entries: [
@@ -727,7 +722,6 @@ describe('the feed build', () => {
       feed: ['seq-1', 'turn-1(running) tool:create_ticket#c1 text text'],
     },
     {
-      // uxrd.md MC-15, deep-agents AC-05.1: the refusal for a lacking final report names the subagent from the entry.
       name: 'a notice over a lacking final report is a step of its turn, also after its answer',
       view: conversationView({
         entries: [
@@ -778,7 +772,7 @@ describe('the feed build', () => {
       turn: { seqs: [2, 3, 4, 5], answerSeq: 5 },
     },
     {
-      // KD-1: a window that begins inside a turn draws it from its first entry in the window.
+      // a window that begins inside a turn draws it from its first entry in the window.
       name: 'a window that begins inside a turn',
       view: conversationView({
         hasOlder: true,
@@ -792,7 +786,7 @@ describe('the feed build', () => {
       feed: ['turn-50 text~ tool:create_ticket#c1', 'seq-52', 'turn-52 text'],
     },
     {
-      // KD-1, KD-2, AC-01.3: the step being written ends the open turn, which runs while the chat works.
+      // the step being written ends the open turn, which runs while the chat works.
       name: 'the draft ends the open turn, which is running',
       view: conversationView({
         chat: workingChat(),
@@ -845,7 +839,7 @@ describe('the feed build', () => {
       ],
     },
     {
-      // turn-context KD-5, AC-11.1: the root waiting for a place shows the queued row at the end of the feed.
+      // the root waiting for a place shows the queued row at the end of the feed.
       name: 'the root queued at the limit without a draft ends the feed with the queued row',
       view: conversationView({
         chat: workingChat('agent_limit'),
@@ -854,7 +848,7 @@ describe('the feed build', () => {
       feed: ['seq-1', 'turn-1 text', 'queued data-queued'],
     },
     {
-      // turn-context KD-5, AC-11.3: once the answer is being written the queued row is gone.
+      // once the answer is being written the queued row is gone.
       name: 'a draft replaces the queued row',
       view: conversationView({
         chat: workingChat('agent_limit'),
@@ -885,7 +879,7 @@ describe('the feed build', () => {
     },
   );
 
-  // conversation-files DC-10, CF-06, AC-01.4: a tray entry of the user's message with files names their count, and a
+  // a tray entry of the user's message with files names their count, and a
   // message without text is the count only. Catches a tray line that drops the files and leaves an empty entry.
   it.each([
     {
@@ -928,7 +922,7 @@ describe('the feed build', () => {
     },
   );
 
-  // conversation-files AC-09.1, DC-9: the files of a message ride in its metadata in their order — a user's message,
+  // the files of a message ride in its metadata in their order — a user's message,
   // a subagent's task and a message the server accepted that the feed has not read yet. Catches lost or reordered files
   // and a message without text that drops out of the feed.
   it.each([
@@ -995,7 +989,7 @@ describe('the feed build', () => {
     },
   );
 
-  // composer-context DC-5, DC-6, UXRD MN-03: a message's mentions as its pills show them and the tiles beside them.
+  // a message's mentions as its pills show them and the tiles beside them.
   // Catches an unavailable mention that still leads to its thing, and a large snapshot's file shown as a tile.
   const outage = { kind: 'conversation' as const, id: fixtureId(7) };
   const snapshot = {
@@ -1072,7 +1066,7 @@ describe('the feed build', () => {
     },
   );
 
-  // chat-aui-model FR-10, FR-12: a call that asked the user carries its decision as the library's approval gate — pending
+  // a call that asked the user carries its decision as the library's approval gate — pending
   // while open, answered, or cancelled — paired by the call's id. Catches a waiting row paired with another call of
   // the same tool, and a call that ended unanswered still spinning as «running».
   it.each([
@@ -1158,7 +1152,7 @@ describe('the feed build', () => {
     expect(call?.type === 'tool-call' ? call.approval : null).toEqual(approval);
   });
 
-  // chat-aui-model AC-11.2, AC-12.1: the call's row shows the arguments the call ran with — the user's edit of an
+  // the call's row shows the arguments the call ran with — the user's edit of an
   // approved request, else the model's. Catches a row that shows the text the user corrected away, and an approved
   // call the answer entry marks done before its result is read, which would read «outcome unknown» instead of running.
   it.each<{
@@ -1247,7 +1241,7 @@ describe('the feed build', () => {
     },
   );
 
-  // feed-widgets AC-05.4, KD-5: an approved record card's call offers "Use in chat" and "Open" by the record it saved,
+  // an approved record card's call offers "Use in chat" and "Open" by the record it saved,
   // paired by the `recordSaveOf` rule — the first call of its tool written after the decision.
   it.each<{
     name: string;
@@ -1319,9 +1313,6 @@ describe('the feed build', () => {
     ).toEqual(saved);
   });
 
-  // chat-scheduling KD-1, tracker-chat KD-4 and design-extras KD-5 (AC-07.1, AC-07.5, AC-09.2): what a tool record's card
-  // reads from its call. A delegated task names its agent from the result's second line, not from the call's arguments,
-  // which hold only the agent's id; a refused call or a first line of another kind is no card (null: the call's row).
   it.each<{
     name: string;
     read: (call: ToolCallOf) => unknown;
@@ -1447,9 +1438,6 @@ describe('the feed build', () => {
     ).toBe(text);
   });
 
-  // chat-aui-model KD-6, chat-elements KD-4 / AC-14.1, AC-14.2, KD-2 / AC-16.1: the turn's time in `metadata.timing`
-  // and its first task-list call. Catches a time on a turn a report woke or on an answer before an interrupt, a time
-  // from the wrong start, and a second task-list call of a turn marked as the plan's place.
   it.each<{
     name: string;
     entries: HistoryEntry[];
@@ -1540,8 +1528,8 @@ describe('the feed build', () => {
     expect(turns).toEqual(row.turns);
   });
 
-  // chat-aui-model KD-2, KD-4: every call carries its run — start and end from its result, a running call from its
-  // answer's time — the agents it launched and their last reports (KD-5, KD-9). Catches a running call without a start
+  // every call carries its run — start and end from its result, a running call from its
+  // answer's time — the agents it launched and their last reports. Catches a running call without a start
   // (no «Worked» time), a launch call that loses its agents or their order, a handoff showing an earlier report, and a
   // fork's copied launch call that names agents the fork has not (a subagent block item spinning forever).
   it.each([
@@ -1584,9 +1572,8 @@ describe('the feed build', () => {
     expect(calls).toEqual(expected);
   });
 
-  // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer; a draft whose
-  // answer or reasoning changed while the read was on the way belongs to the next step and stays (model-catalogue
-  // KD-5).
+  // a `delta` that arrives after its stored answer was read leaves no draft behind the answer; a draft whose
+  // answer or reasoning changed while the read was on the way belongs to the next step and stays.
   const lateDraft: Draft = {
     ...answerDraft('Note '),
     calls: callDraft(['c8', 'create_app', '{"name":"Errors"}']).calls,
@@ -1655,7 +1642,7 @@ describe('the feed build', () => {
     expect(summary(feedMessages(view, draft))).toEqual(feed);
   });
 
-  // chat-forms KD-5, AC-05.1, «Часть вызова в ленте»: only a successful MCP call whose result names a `ui://` widget
+  // 1, «Часть вызова в ленте»: only a successful MCP call whose result names a `ui://` widget
   // carries `mcp.app`. Catches a widget drawn over a failed call, or a call without a widget handed to the MCP App slot.
   it.each<{
     name: string;
@@ -1709,10 +1696,6 @@ describe('the feed build', () => {
     expect(part?.type === 'tool-call' ? part.mcp?.app : null).toEqual(app);
   });
 
-  // trainer-continue KD-5, DC-3, AC-03.5, AC-08.4, Invariant 4, chat-aui-model KD-5, AC-08.1, AC-08.3: a card per
-  // training of the read window — the first at the history's start, a message of its own; each next one right after
-  // the `retrain` call that succeeded, in its turn; a training's result notice is the trainer's line — a step of the
-  // open turn, else a line of its own — and its own card's result; numbers count back from `training.round`.
   describe('training cards', () => {
     const roundNotice = (seq: number, version: number): HistoryEntry => ({
       seq,
@@ -1854,7 +1837,7 @@ describe('the feed build', () => {
       expect(cards(view)).toEqual(feed);
     });
 
-    // MC-15: the line of a training that ended without a version after the trainer's answer stands under that answer,
+    // the line of a training that ended without a version after the trainer's answer stands under that answer,
     // outside the turn's chain.
     it('a training that ended without a version after its answer leaves a line under the answer', () => {
       const view = trainingView([
@@ -1877,7 +1860,7 @@ describe('the feed build', () => {
 });
 
 describe('waitingDecisions', () => {
-  // feed-widgets AC-05.2, AC-05.5: the stack holds the open decisions of the whole tree in the order they were made.
+  // the stack holds the open decisions of the whole tree in the order they were made.
   // Catches a stack that loses a subagent's decision, keeps an answered one or mixes up the order.
   it.each([
     {
@@ -1932,7 +1915,7 @@ describe('canFork', () => {
     costUsd: 0,
   });
 
-  // improvements KD-3, AC-14.2, AC-09.3: the branch buttons hide exactly when the server would refuse the fork.
+  // the branch buttons hide exactly when the server would refuse the fork.
   it.each([
     { name: 'an idle chat', view: conversationView(), expected: true },
     {
@@ -1979,7 +1962,7 @@ describe('canFork', () => {
   });
 });
 
-// chat-aui-model DC-3, AC-04.5, AC-05.4, AC-05.5: the nodes a launch call's row draws, by its `agentIds` in the feed's tree;
+// the nodes a launch call's row draws, by its `agentIds` in the feed's tree;
 // `none` is an agent the tree does not hold yet — the row is the call's «running» row.
 describe('launchNodesOf', () => {
   const tree = [
@@ -2029,7 +2012,7 @@ describe('newDividerSeq', () => {
       null,
     );
 
-  // improvements KD-4, AC-11.2, FR-11: the divider stands before the first unread message the user did not write.
+  // the divider stands before the first unread message the user did not write.
   it.each([
     {
       name: 'before the first unread answer',
@@ -2051,7 +2034,7 @@ describe('newDividerSeq', () => {
       expected: 1,
     },
     {
-      // chat-aui-model KD-1: a turn's message holds every entry of its turn.
+      // a turn's message holds every entry of its turn.
       name: 'before the turn whose unread entry lies inside it',
       entries: [
         task,
@@ -2079,8 +2062,6 @@ describe('newDividerSeq', () => {
   });
 });
 
-// turn-context KD-8: the reply error block and the QS-01 line name the model of the failed call from the `failed`
-// event, never the conversation's model (the next turn's) or the agent's.
 describe('a failed event carries the model of the failed call', () => {
   const failed = (reason: string, model: string | null) =>
     historyEntry({

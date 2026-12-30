@@ -1,28 +1,3 @@
-// composer-context / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/composer-context/design-server.md, KD-1 .. KD-5, Contract Definitions, Invariants 3 .. 5.
-// PRD: docs/features/composer-context/prd.md FR-01, FR-02, FR-04, NFR-01, NFR-02; DC-1 .. DC-6, DC-11 .. DC-13 of the design.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per
-// test, no sleeps (synchronise on rows). The model reads a user's message with its send time, mention lines and file references
-// around the text, so the main chat answers by a marker the message contains (`support/chat-replies.ts`), not by its whole text.
-// The delayed messages are in `composer-context-delayed.int.e2e-spec.ts`: they need the runtime clock replaced.
-//
-// Budget (part server): Integration 5 (3 here, 2 in the delayed file), E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `mention-rules.spec.ts`: where a snapshot goes by length, the cut at the file limit, the file name, what a conversation
-//   snapshot keeps; `mentions.service.spec.ts`: the owner check of each kind of snapshot over the repositories (another's, deleted,
-//   missing, malformed number); `task-text.spec.ts`: the task's text.
-// - `conversation-search.int.e2e-spec.ts`: word forms and the loose query of the search words the history shares (AC-04.2).
-// - `schedules-search-memory-schedules.int.e2e-spec.ts`, `task-tracker-server.int.e2e-spec.ts`: a schedule's message carries its mark,
-//   the tracker's start message and forwarded comment go into the task's conversation (KD-3, the callers of the one send).
-// - contract schemas: `MENTIONS_MAX`, the merge of equal references, the `q` length (library behaviour of zod).
-// - not automated: a restart of an agent keeps the mentions of its task (Invariant 3; only a finished subagent restarts, and a
-//   subagent's task carries no mentions in this harness); a message without text (the harness uploads no files); a subagent's
-//   conversation among the options (AC-02.2; `roots` reads roots only, as the conversation list does).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -253,19 +228,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     }
   }, TEST_TIMEOUT_MS);
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1 "his live conversations, documents and tasks whose title has the text". AC-02.2 "a deleted conversation and the
-  //   current one are not among the options". AC-02.3 "another user's conversation, document or task, also around the interface:
-  //   not in the list, and at the send AC-01.7 holds". DC-6 tasks of any status. NFR-02: the history and the stars of another's
-  //   conversation answer as a missing one.
-  // Business constraints: rights and isolation between users (Invariant 4, Invariant 5, Security Considerations).
-  // Catches: (1) an options query without the owner condition in one of its three groups (another's conversation, a document of
-  //   another's tree, another's task listed); (2) a deleted or the current conversation among the options, a task filtered by status;
-  //   (3) `%` of the query read as a wildcard; (4) a snapshot of another's conversation, document or task taken at a send through the
-  //   SQL of the owner check, or the reference not named unavailable in the view; (5) the history or a star route that reads or
-  //   changes another's conversation, or answers it differently from a missing one.
   it(
-    'INT-1 AC-02.1, AC-02.2, AC-02.3, DC-6, NFR-02: the options and the snapshots are the user own only; another user gets nothing of them, and his history and star routes answer as for a missing conversation',
+    'the options and the snapshots are the user own only; another user gets nothing of them, and his history and star routes answer as for a missing conversation',
     async () => {
       const a = await user();
       const b = await user();
@@ -426,20 +390,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.5 "the agent sees the snapshot at the time of sending in this and the next turns". AC-01.6, DC-1 a snapshot longer than
-  //   the limit is a conversation file the agent knows by name, listed as added by the user. DC-3 a line per mention after the
-  //   text. AC-01.8 "a task mention does not make the conversation the task's: no `tracker_report`, no link on the task". DC-5 the view
-  //   names a mention the user cannot open now. AC-01.9, DC-4 a fork carries the same snapshot; an edit takes new snapshots and
-  //   leaves the old snapshot files behind.
-  // Business constraint: data integrity (Invariant 3: a snapshot never changes after the send).
-  // Catches: (1) a long snapshot kept inline, or its file not in the message's files, not listed for the conversation or listed as an
-  //   agent's; (2) the model not told the file's name and id, or not given the task's text; (3) a snapshot read again at a later turn or
-  //   in the view, so a change of the mentioned shows through; (4) a task mention that links the conversation to the task or offers
-  //   `tracker_report`; (5) a deleted mentioned conversation not named unavailable; (6) a fork that drops or rereads the snapshots, an
-  //   edit that keeps the old snapshot file or the old snapshot text.
   it(
-    'INT-2 AC-01.5, AC-01.6, AC-01.8, AC-01.9, DC-1, DC-3, DC-4, DC-5: a send takes the snapshots once - a long one as a file of the user - a fork keeps them, an edit takes new ones; a task mention links nothing',
+    'a send takes the snapshots once - a long one as a file of the user - a fork keeps them, an edit takes new ones; a task mention links nothing',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
@@ -563,20 +515,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "own messages newest first, starred first, no answers, no other user's". AC-04.3 this conversation only.
-  //   AC-04.4 "the same text once; starred while a star lies on one of its messages; a star taken off is taken off all of them".
-  //   AC-04.6 "a schedule's message and a tracker start message are not in the history". AC-04.7 "a deleted conversation's messages
-  //   leave, a text stays starred only with a star in a live conversation". DC-11 pages by cursor. DC-12, DC-13 a forwarded tracker
-  //   comment stays. KD-3 a schedule's message into the conversation keeps its mark and carries no files.
-  // Business constraint: data integrity of the user's own history (Invariant 5).
-  // Catches: (1) a text listed once per message, or with an older message's conversation; (2) a schedule's message, a tracker start
-  //   message or another user's message in the history, or a forwarded comment left out; (3) the starred not first, or the
-  //   second page losing the group (repeating or skipping a row); (4) a star taken off one message only; (5) a text starred by a star
-  //   in a deleted conversation, or a deleted conversation's text still listed; (6) a feed window not marking a message whose text is
-  //   starred elsewhere; (7) the thread filter ignored.
   it(
-    'INT-3 AC-04.1, AC-04.3, AC-04.4, AC-04.6, AC-04.7, DC-11 .. DC-13, KD-3: the history lists each own sent text once, starred first, by pages; schedule and tracker start messages stay out, a forwarded comment stays',
+    'the history lists each own sent text once, starred first, by pages; schedule and tracker start messages stay out, a forwarded comment stays',
     async () => {
       const a = await user();
       const b = await user();

@@ -20,7 +20,7 @@ import { TrackerLabelsEditor } from './tracker-labels';
 /** A field of the task a choice changes at once: the header's status and the properties. */
 export type EditedField = 'status' | 'priority' | 'dueDate' | 'labels';
 
-/** The pairs' grid: the label in an 88 px column, the value beside it (UXRD TX-07). */
+/** The pairs' grid: the label in an 88 px column, the value beside it. */
 const PAIRS =
   'grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1';
 

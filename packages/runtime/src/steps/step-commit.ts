@@ -51,7 +51,7 @@ const FAILURE = RuntimeFailureReasonSchema.enum;
 
 /**
  * Retries of a commit transaction after a passing error ({@link mustRetryTransaction}); then the step
- * is left to the recovery sweeper (Flow 1).
+ * is left to the recovery sweeper.
  */
 const COMMIT_RETRIES = 3;
 

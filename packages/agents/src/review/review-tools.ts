@@ -15,7 +15,7 @@ import type { AgentTool } from '../tools/tool';
 import { createReadRunTool } from './read-run';
 
 /**
- * The nightly review's own tool `read_run` (daily-learning KD-7). Built once; `MemoryReview` gives it as its kind's
+ * The nightly review's own tool `read_run`. Built once; `MemoryReview` gives it as its kind's
  * own tool (`BaseAgent.kindOwnTools`).
  */
 @Injectable()

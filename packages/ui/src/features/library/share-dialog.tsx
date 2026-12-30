@@ -242,11 +242,12 @@ const recordHolders = (
     users: audience.users ?? [],
   });
 
-/** Holders shown by name before "and {N} more" (MC-21). */
+/** Holders shown by name before "and {N} more". */
 const HOLDERS_NAMED = 3;
 
 /**
- * MC-21 "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
+ * MC-21 "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N}
+ * more";
  * `null` — the record is shared with no one.
  */
 export function audienceText(
@@ -485,7 +486,7 @@ function HoldersForm({
 
 /**
  * The search: the administrator's finds roles (with "All users") by the text here and users by the panel's
- * search; the lead's (`roles` `null`) finds only users (MC-27).
+ * search; the lead's (`roles` `null`) finds only users.
  */
 function HolderSearch({
   roles,

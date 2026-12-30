@@ -13,9 +13,10 @@ import { AGENTS_LOGGER } from '../agents.tokens';
 import { runTasks } from './training-tree';
 
 /**
- * The spending cap of a training (self-learning design-training.md KD-5, Flow 3), asked before every model call of
+ * The spending cap of a training, asked before every model call of
  * its trainer and the agents below it. The spend is the token ledger summed over those tasks (`runTasks`), never
- * the chat's above a test run, read from the database, so a restart does not reset it; the cap is the one copied into the training row at its start.
+ * the chat's above a test run, read from the database, so a restart does not reset it; the cap is the one copied into
+ * the training row at its start.
  */
 @Injectable()
 export class TrainingBudget {

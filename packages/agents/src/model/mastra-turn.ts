@@ -66,7 +66,7 @@ export type ProviderMetadata = Readonly<
 
 /**
  * One reasoning part of a model answer: its text, the provider metadata it must go back with, and the
- * catalog id of the model that wrote it — a signature is valid only for that model (KD-3).
+ * catalog id of the model that wrote it — a signature is valid only for that model.
  */
 export interface ReasoningPart {
   readonly text: string;
@@ -77,7 +77,7 @@ export interface ReasoningPart {
 
 /**
  * One part of a user message: a text, or a file whose bytes the provider reads itself — an image or a
- * PDF, told apart by the content type (KD-4). The name goes to the provider with the bytes.
+ * PDF, told apart by the content type. The name goes to the provider with the bytes.
  */
 export type UserContentPart =
   | { readonly type: 'text'; readonly text: string }
@@ -89,7 +89,7 @@ export type UserContentPart =
     };
 
 /**
- * A file a user message refers to (conversation-files KD-4): the message builder puts it in place of an attachment
+ * A file a user message refers to: the message builder puts it in place of an attachment
  * without reading bytes, and `ModelClient` replaces it with the file's line and, when the rule allows, its bytes.
  */
 export interface FileRefPart {
@@ -114,7 +114,7 @@ type AnswerOrResults =
 /**
  * One message of an agent session: a text (or a user message of text parts and file references), a model answer
  * with its tool calls, or the results of those calls. A model answer carries the reasoning parts that go back to
- * the provider with it; which answers carry them is the caller's choice (KD-3).
+ * the provider with it; which answers carry them is the caller's choice.
  */
 export type AgentTurnMessage =
   | {
@@ -144,7 +144,7 @@ export interface AgentTurnCall {
   /** Catalog model id `<provider>/<model name>`; the name goes to the adapter of the connection's kind. */
   readonly model: string;
   /**
-   * The model provider's connection read from its row for this call (KD-1, KD-2): the address and key the
+   * The model provider's connection read from its row for this call: the address and key the
    * request goes with. It carries the key, so it is never logged or recorded.
    */
   readonly connection: ProviderConnection;
@@ -163,7 +163,7 @@ export interface AgentTurnCall {
   /**
    * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
    * provider's default; the other levels go to the AI SDK's one `reasoning` setting, and the provider adapter
-   * turns it into its own form (KD-3).
+   * turns it into its own form.
    */
   readonly reasoning: ReasoningLevel;
 }
@@ -192,7 +192,7 @@ export interface AgentTurnGeneration {
 
 /**
  * How a streamed turn is watched: its cancel, the receiver of each part of the answer's text and the receiver of
- * each part of the reasoning text, in stream order (KD-3, model-catalogue KD-6).
+ * each part of the reasoning text, in stream order.
  */
 export interface StreamTurnOptions {
   readonly signal: AbortSignal;
@@ -383,8 +383,8 @@ function turnMessage(message: SentTurnMessage) {
 
 /**
  * The cache mark on a sent message. Mastra drops the message-level provider options of a `tool`
- * message, so there the mark goes on its last result part, where the provider reads it the same way
- * (KD-6). Mastra copies a result part's options onto the tool call it answers, so the answer just
+ * message, so there the mark goes on its last result part, where the provider reads it the same way. Mastra copies a
+ * result part's options onto the tool call it answers, so the answer just
  * before carries a mark too: three breakpoints with the system block, within the provider's four. A result of
  * references is never the last message: its text follows it.
  */
@@ -704,16 +704,18 @@ function hasTokens(usage: CallUsage): boolean {
 /**
  * The production turn client: a new request agent per turn — a plain Mastra `Agent` without a `Mastra`
  * instance, memory or storage — and `Agent.stream` with `maxSteps: 1`, so one stream is one request and
- * its tool calls come back as data (ADR-0001, KD-3, KD-6). `errorProcessorDefaults: false` drops
+ * its tool calls come back as data. `errorProcessorDefaults: false` drops
  * Mastra's default error processors, which retry a provider error on their own, so a provider error ends
- * the call after one request (improvements KD-5). `noopLogger` silences Mastra's console line on a provider error, which carries the request
+ * the call after one request. `noopLogger` silences Mastra's console line on a provider error, which carries the
+ * request
  * body with the prompt. Each text part of `fullStream` goes to `onText` and each reasoning part to `onReasoning`;
  * the text, tool calls and usage come from the output's promises. A provider error ends `fullStream` without an
  * exception: Mastra keeps it as the output's `error` (what `generate` throws after reading the whole stream), so it
  * is thrown here inside `ProviderStreamError`, with the usage the provider reported before it, and `ModelClient`
  * reads its reason. A cancel ends the stream the same quiet way, with the finish reason
- * `aborted` and no usage, so it is thrown too. The model, the cache mark and the reasoning options come from the adapter of the
- * connection's kind, built per call from the connection's address and key (KD-1, KD-3); the client reads
+ * `aborted` and no usage, so it is thrown too. The model, the cache mark and the reasoning options come from the
+ * adapter of the
+ * connection's kind, built per call from the connection's address and key; the client reads
  * no settings. When the adapter gives a mark, the system block carries it, so the tools and instructions
  * before it are cached.
  */
@@ -745,7 +747,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           maxOutputTokens: call.maxOutputTokens,
           ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
         },
-        // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
+        // The kind's options of a call with a level; a call without one sends none.
         ...(call.reasoning === 'off' || adapter.reasoningOptions === null
           ? {}
           : { providerOptions: adapter.reasoningOptions }),
@@ -757,7 +759,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         onToolArgs,
       });
       if (output.error !== undefined) {
-        // Mastra still gives the usage the provider reported before the failure (build check A, model-catalogue KD-5).
+        // Mastra still gives the usage the provider reported before the failure (build check A).
         // A usage that fails too is just absent: the provider's error is what the turn reports.
         const usage = await Promise.resolve(output.usage).then(
           callUsage,

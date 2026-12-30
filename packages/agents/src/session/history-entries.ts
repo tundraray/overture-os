@@ -25,7 +25,7 @@ const ChildEndSchema = AgentStatusSchema.extract([
 ]);
 
 /**
- * One reasoning part of a model answer as stored (turn-context KD-3, Data Model `messages.content`): its text, the
+ * One reasoning part of a model answer as stored: its text, the
  * provider metadata it goes back with (Anthropic's signature) or `null`, and the catalogue id of the model that
  * wrote it — the part goes back only to that model.
  */
@@ -52,8 +52,8 @@ const AnswerPartSchema = z.discriminatedUnion('kind', [
 export type AnswerPart = z.infer<typeof AnswerPartSchema>;
 
 /**
- * The permission a call went by without a card, or with the third answer of one (improvements design-server.md,
- * Data Model): a schedule's, with its id, or the conversation's.
+ * The permission a call went by without a card, or with the third answer of one: a schedule's, with its id, or the
+ * conversation's.
  */
 export const ToolGrantSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schedule'), scheduleId: z.string().min(1) }),
@@ -61,7 +61,7 @@ export const ToolGrantSchema = z.discriminatedUnion('kind', [
 ]);
 export type ToolGrant = z.infer<typeof ToolGrantSchema>;
 
-/** The skill and the version a successful `read_skill` call read (plugins design-skills.md, «`read_skill`»). */
+/** The skill and the version a successful `read_skill` call read. */
 export const SkillReadSchema = z.object({
   skillId: z.string().min(1),
   versionId: z.string().min(1),
@@ -166,7 +166,7 @@ export function attachedFiles(message: {
 }
 
 /**
- * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`
+ * The content of a history entry by its kind: the `content`
  * of an `messages` row. A tool call is an item of its `model_answer`; what happened to it are the
  * later call records with its `callId` (`CALL_RECORD_KINDS`), and its state is which of them exist
  * (`foldCalls`). Nothing is updated in place.
@@ -175,7 +175,7 @@ export const HistoryContentSchemas = {
   /**
    * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the
    * mark of the schedule that started it (schedules KD-5) and when it was sent: the start operation's time; a
-   * subagent's `sentAt` is `null` (turn-context KD-1).
+   * subagent's `sentAt` is `null`.
    */
   task: z.object({
     ...sentMessageFields,
@@ -190,7 +190,7 @@ export const HistoryContentSchemas = {
   /**
    * A message of the user, with what he chose for it and the mark
    * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
-   * when the agent took it (turn-context KD-1).
+   * when the agent took it.
    */
   user_message: z.object({
     ...sentMessageFields,
@@ -207,7 +207,7 @@ export const HistoryContentSchemas = {
     description: z.string(),
     status: ChildEndSchema,
     reason: z.string().nullable(),
-    /** The failure's text, cut to 1 000 characters (KD-6); `null` unless the child failed. */
+    /** The failure's text, cut to 1 000 characters; `null` unless the child failed. */
     message: z.string().nullable(),
     /** The report text; none when the child ended without one. */
     text: z.string().nullable(),
@@ -218,7 +218,7 @@ export const HistoryContentSchemas = {
   }),
   /**
    * A model answer: its text, the calls it requested, in order, and its reasoning parts — absent when the answer
-   * had none (turn-context KD-3). `parts` is there only when the model did not write them in the usual order:
+   * had none. `parts` is there only when the model did not write them in the usual order:
    * reasoning, text, calls.
    */
   model_answer: z.object({
@@ -228,7 +228,7 @@ export const HistoryContentSchemas = {
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),
     parts: z.array(AnswerPartSchema).optional(),
-    /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
+    /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded. */
     firstTokenAt: z.iso.datetime().nullable(),
     /** The `cli_agent` call whose sub-agent answered: not an answer of the conversation; absent for every other answer. */
     parentCallId: z.string().min(1).optional(),
@@ -242,7 +242,7 @@ export const HistoryContentSchemas = {
   /** A call of a plugin's action by the CLI of the conversation. */
   action_call: z.object({ call: ActionCallSchema }),
   /**
-   * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
+   * The call was put before the user: written in the commit that asks the question
    * and ends the step; `questionId` — the question's task.
    */
   tool_confirmation: z.object({
@@ -256,7 +256,7 @@ export const HistoryContentSchemas = {
   }),
   /**
    * The user's decision, written by the step that consumed it; `args` — the edited arguments, if any; `grant` —
-   * whose permission sent the call (improvements design-server.md KD-3), absent when the user decided alone.
+   * whose permission sent the call, absent when the user decided alone.
    */
   tool_decision: z.object({
     callId: z.string(),
@@ -284,7 +284,7 @@ export const HistoryContentSchemas = {
     procedureValue: ProcedureValueSchema.optional(),
     /**
      * The agent a `start_agent` call started, or the subagent of a single `task` call — the final subagent's
-     * answer is read through it (deep-agents/design-task.md KD-6); absent for other calls.
+     * answer is read through it; absent for other calls.
      */
     childTaskId: z.string().optional(),
     /**
@@ -301,9 +301,9 @@ export const HistoryContentSchemas = {
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({
     text: z.string(),
-    /** The final subagent whose completed report the notice asks for, when its absence is the reason (deep-agents AC-05.1). */
+    /** The final subagent whose completed report the notice asks for, when its absence is the reason. */
     missingReport: z.string().min(1).optional(),
-    /** The outcome of a training round (trainer-continue design-server.md, KD-7); `null` — nothing to improve. */
+    /** The outcome of a training round; `null` — nothing to improve. */
     trainingRound: TrainingRoundSchema.nullable().optional(),
     /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
     goesOn: z.literal(true).optional(),
@@ -312,7 +312,7 @@ export const HistoryContentSchemas = {
     /** The background script whose end the notice tells; absent for other notices. Not shown to the web. */
     scriptId: z.string().min(1).optional(),
   }),
-  /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
+  /** A lifecycle event; `failed` carries its reason and the model of the failed call; a runtime failure and the others — `model: null`. */
   event: z.object({
     event: HistoryEventSchema,
     /** The failure's reason, or a `CliInterruption` of `interrupted`. */
@@ -320,14 +320,14 @@ export const HistoryContentSchemas = {
     /** Only on the `failed` of a CLI's turn. */
     ...CliFailureDetailShape,
     model: z.string().nullable(),
-    /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
+    /** `true` on the `compaction_failed` of a manual compaction; absent on every other event. */
     manual: z.literal(true).optional(),
   }),
-  /** A summary that replaces for the model every entry through `throughSeq` (KD-7). */
+  /** A summary that replaces for the model every entry through `throughSeq`. */
   compaction: z.object({
     summary: z.string(),
     throughSeq: z.number().int().nonnegative(),
-    /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
+    /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim. */
     tailPreviewChars: z.number().int().min(1).nullable(),
   }),
   /**

@@ -8,7 +8,7 @@ import { ChatTextSchema } from './chat';
 import { SendRefusalSchema } from './notices';
 
 /**
- * The schedules API (schedules-search-memory design-schedules.md, Contract Definitions): a
+ * The schedules API (Contract Definitions): a
  * user's schedules, their next term and the history of their runs. Every time field is an ISO string.
  */
 
@@ -40,7 +40,7 @@ export type ScheduleState = z.infer<typeof ScheduleStateSchema>;
 export const SchedulePauseReasonSchema = z.enum(['conversation_deleted']);
 
 /**
- * What a schedule's run does without a person (chat-scheduling KD-3): `read` — changing calls are refused
+ * What a schedule's run does without a person: `read` — changing calls are refused
  * `unattended`; `full` — the changing kinds of cards are sent without one, within the owner's rights.
  */
 export const ScheduleAccessSchema = z.enum(['read', 'full']);
@@ -90,26 +90,26 @@ export const ScheduleBodySchema = z.object({
   target: ScheduleTargetSchema,
   /**
    * The conversation a `this_conversation` run answers in: required then, a live conversation of the user; with
-   * `new_conversation` the schedule keeps none, whatever comes here (chat-scheduling KD-6).
+   * `new_conversation` the schedule keeps none, whatever comes here.
    */
   conversationId: z.string().min(1).nullable(),
-  /** The interface language: the day in a new conversation's title (KD-6). */
+  /** The interface language: the day in a new conversation's title. */
   language: LanguageSchema,
-  /** What a run may do without a person (chat-scheduling KD-3); `full` needs `consent: true`. */
+  /** What a run may do without a person; `full` needs `consent: true`. */
   access: ScheduleAccessSchema,
-  /** The user ticked the consent to `full` in the form (chat-scheduling KD-2). */
+  /** The user ticked the consent to `full` in the form. */
   consent: z.boolean().optional(),
 });
 export type ScheduleBody = z.infer<typeof ScheduleBodySchema>;
 
-/** The chat agent's tool that reads the user's schedules and the local time (chat-scheduling KD-5). */
+/** The chat agent's tool that reads the user's schedules and the local time. */
 export const LIST_SCHEDULES_TOOL = 'list_schedules';
-/** The chat agent's tool that creates, changes, pauses, resumes or deletes a schedule at once (chat-scheduling KD-1). */
+/** The chat agent's tool that creates, changes, pauses, resumes or deletes a schedule at once. */
 export const MANAGE_SCHEDULE_TOOL = 'manage_schedule';
 
 /**
  * The result of `manage_schedule` starts with `Schedule <id>: <name>`; a change that set a `full` schedule back to
- * `read` has this fixed second line (chat-scheduling KD-2). The model and the web card read both.
+ * `read` has this fixed second line. The model and the web card read both.
  */
 export const SCHEDULE_ACCESS_DROPPED_LINE = 'Access: full -> read';
 

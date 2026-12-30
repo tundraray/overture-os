@@ -1,5 +1,3 @@
-// design-mcp-connect.md DC-5, Invariant 5, UC-E2: a connection request is taken once, within
-// 10 minutes and only by the user who began it; any take of a known `state` removes it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectRequests } from './connect-requests';

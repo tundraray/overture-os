@@ -7,8 +7,6 @@ import {
   type ProviderReadinessInput,
 } from './provider-readiness';
 
-// design-core.md, Terms: the order `missing` → `disabled` → `key_missing` → `ready`,
-// the first that holds; a disabled provider without a key is `disabled`, an OpenAI-compatible one needs no key.
 const KEY = 'fake-key-0000';
 
 describe('providerReadiness', () => {

@@ -8,7 +8,7 @@ const NEW_KEY = 'fake-provider-key-new-0002';
 rememberSecret(OLD_KEY);
 rememberSecret(NEW_KEY);
 
-// AC-11.1 (Sentry half, KD-7): a Sentry event carries neither the replaced nor the later-set key; query params are cut as before.
+// 1 (Sentry half): a Sentry event carries neither the replaced nor the later-set key; query params are cut as before.
 describe('maskSentryEvent masks exception texts', () => {
   it.each([
     [

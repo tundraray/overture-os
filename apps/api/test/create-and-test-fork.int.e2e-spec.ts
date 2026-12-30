@@ -1,15 +1,3 @@
-// create-and-test / fork - API integration (real AppModule + real Postgres + MCP fixture process, workers on, scripted model)
-// Design Doc: docs/features/create-and-test/design-fork.md, Test Strategy UC-1 (a complete and independent copy), UC-2 (the last answer
-//   and the inherited mark; an inherited open call), UC-3 (only the owner forks), UC-4 (the four refusals); and
-//   docs/features/improvements/design-server.md, Test Strategy UC-10 (a fork through a message and an edit).
-//
-// Harness: one `createTestApp({ workers: true, mcpServers: ['logs', 'backoffice'] })`. The chat is scripted by the user's messages;
-//   `search_logs` answers oversized (fixture fault `oversize`), so its result is stored and read back with `read_tool_result`. The
-//   double records every model call: the proof that a fork calls no model and of what the fork's first turn reads.
-//
-// Not repeated here: the refusal rule's order (`forkRefusal` is reached once per reason here, which is the whole rule), the copy's SQL
-//   (one row per table through these forks), the deletion of a conversation and the stop of a root (agent-platform chat INT-3, INT-2).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -221,7 +209,6 @@ describe('create-and-test / fork - a conversation forks into an independent copy
       models: [MODEL],
       servers: [LOGS_SERVER, BACKOFFICE_SERVER],
     });
-    // UC-4 forks a test run, which needs the right to train one's own agents.
     await apiRequest(harness.app, admin, 'patch', `/admin/roles/${role.id}`, {
       trainOwn: true,
     }).expect(200);
@@ -245,11 +232,8 @@ describe('create-and-test / fork - a conversation forks into an independent copy
     }
   }, TEST_TIMEOUT_MS);
 
-  // UC-1 (AC-11.1, AC-11.5, AC-11.8, DC-1, invariants 1, 2, 4).
-  // Catches: a model call at the fork; an entry, a stored result or the task list left out of the copy; a message of one conversation
-  //   in the other; the fork missing from the source's forks; a fork lost or cut when its source is deleted.
   it(
-    'FK-1: the fork copies the history, the stored result and the task list without a model call; both go on apart; the fork outlives its source',
+    'the fork copies the history, the stored result and the task list without a model call; both go on apart; the fork outlives its source',
     async () => {
       const api = chatApi(harness.app, await user());
       const [searched, planned, summed] = [
@@ -376,11 +360,8 @@ describe('create-and-test / fork - a conversation forks into an independent copy
     TEST_TIMEOUT_MS,
   );
 
-  // UC-2 (AC-11.4, AC-11.6, AC-11.7, DC-3, invariant 3).
-  // Catches: the fork's first turn reading the history out of order or answering the inherited question again; an inherited open
-  //   call left open in the fork or sent to its server; a write into the source.
   it(
-    "FK-2: the fork's first turn reads the inherited history, the last answer, the forked event and the new message in order; an inherited open call is closed interrupted and never sent",
+    "the fork's first turn reads the inherited history, the last answer, the forked event and the new message in order; an inherited open call is closed interrupted and never sent",
     async () => {
       const owner = await user();
       const api = chatApi(harness.app, owner);
@@ -447,10 +428,8 @@ describe('create-and-test / fork - a conversation forks into an independent copy
     TEST_TIMEOUT_MS,
   );
 
-  // UC-3 (AC-11.2, invariant 5).
-  // Catches: a foreign conversation forked or its forks listed, by a user or an administrator.
   it(
-    'FK-3: another user and an administrator get 404 THREAD_NOT_FOUND and no conversation is made',
+    'another user and an administrator get 404 THREAD_NOT_FOUND and no conversation is made',
     async () => {
       const owner = chatApi(harness.app, await user());
       const sourceId = await conversation(
@@ -477,11 +456,8 @@ describe('create-and-test / fork - a conversation forks into an independent copy
     TEST_TIMEOUT_MS,
   );
 
-  // UC-4 (AC-11.3, DC-2).
-  // Catches: a fork of a conversation whose chat answers, that waits for a decision or whose agent works; a
-  //   conversation made by a refused fork.
   it(
-    'FK-4: an answering chat, an open decision and a working agent -> 409 FORK_REFUSED with the reason, nothing made',
+    'an answering chat, an open decision and a working agent -> 409 FORK_REFUSED with the reason, nothing made',
     async () => {
       const session = await user();
       const api = chatApi(harness.app, session);
@@ -552,12 +528,8 @@ describe('create-and-test / fork - a conversation forks into an independent copy
     TEST_TIMEOUT_MS,
   );
 
-  // improvements design-server.md UC-10 (AC-05.1, AC-05.2, NFR-02; KD-6, Flow 3).
-  // Catches: a boundary moved off the named message; an edit's fork made without its message, or not answered; a fork made while
-  //   the tree is busy; the task list copied past the boundary; a boundary on a non-message (or both fields) accepted; another
-  //   user's conversation forked through a message.
   it(
-    'FK-5: a fork through a message inherits through it; an edit forks before the message and answers the edited text (also of the first and of a message delivered mid-turn); busy -> 409, not a message -> 400, foreign -> 404',
+    'a fork through a message inherits through it; an edit forks before the message and answers the edited text (also of the first and of a message delivered mid-turn); busy -> 409, not a message -> 400, foreign -> 404',
     async () => {
       const owner = await user();
       const api = chatApi(harness.app, owner);

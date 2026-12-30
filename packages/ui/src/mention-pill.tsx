@@ -29,8 +29,8 @@ export const mentionKey = (ref: MentionRef): string =>
     : `${ref.kind}:${ref.id}`;
 
 /**
- * mention.md, variant «В поле» (UXRD MN-02): a pill after the chip, sized as the chip, its name at most 200 px — 160 px
- * below 480 px; only its «✕» acts. A mention without a title (the edit field's, DC-6) reads by its kind's word.
+ * mention.md, variant «В поле»: a pill after the chip, sized as the chip, its name at most 200 px — 160 px
+ * below 480 px; only its «✕» acts. A mention without a title (the edit field's) reads by its kind's word.
  */
 export function FieldPill({
   pill,

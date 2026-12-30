@@ -21,7 +21,7 @@ import { failedText } from '../../server-text';
 import { cn } from '../../utils';
 
 /**
- * TT-04 "New task", and with a parent TX-08 "New subtask" (tracker-extras KD-7): Enter creates a task with the
+ * TT-04 "New task", and with a parent TX-08 "New subtask": Enter creates a task with the
  * typed title; an empty field creates nothing, Esc clears it. While the request runs the field is read-only, not
  * disabled, so focus stays in it; a refusal keeps the text and shows the reason under the field.
  */
@@ -32,7 +32,7 @@ export function NewTaskField({
 }: {
   /** The task the new one is a subtask of; the field then speaks of subtasks. */
   parentId?: string;
-  /** The screen focuses the field when the label filter goes (TX-03). */
+  /** The screen focuses the field when the label filter goes. */
   inputRef?: Ref<HTMLInputElement>;
   onCreated: () => void;
 }) {

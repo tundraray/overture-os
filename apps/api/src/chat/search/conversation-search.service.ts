@@ -59,8 +59,8 @@ function toMatch(row: ConversationSearchRow): ConversationMatch {
 
 /**
  * Search over the user's live conversations (conversation-search design, C3 api): reads one page of
- * found places, turns the headline marks into ranges (KD-6) and the extra row into the next cursor
- * (KD-5). One read, no transaction; a first page the strict query leaves empty is read again by the loose
+ * found places, turns the headline marks into ranges and the extra row into the next cursor. One read, no
+ * transaction; a first page the strict query leaves empty is read again by the loose
  * query, and its cursor keeps that mode.
  */
 @Injectable()
@@ -76,9 +76,9 @@ export class ConversationSearchService {
   }
 
   /**
-   * A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's (KD-4). `archived` keeps only the
+   * A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's. `archived` keeps only the
    * places of archived conversations and `threadId` the places of that one conversation, in the strict and the loose
-   * query alike (history-organisation KD-3, chat-elements KD-6); the cursor does not carry the conversation.
+   * query alike; the cursor does not carry the conversation.
    */
   async search(
     ownerId: string,

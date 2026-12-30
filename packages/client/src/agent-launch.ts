@@ -6,8 +6,8 @@ export type LaunchReport = Pick<
 > & { createdAt: string };
 
 /**
- * What the subagent block reads from a launch call: the agents it started, in launch order (KD-4), and the last
- * reports of those of them whose report the feed holds (KD-5).
+ * What the subagent block reads from a launch call: the agents it started, in launch order, and the last
+ * reports of those of them whose report the feed holds.
  */
 export type LaunchData = {
   agentIds: readonly string[];

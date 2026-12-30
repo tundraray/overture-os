@@ -15,7 +15,7 @@ import { RadioGroupItem } from '../../radio-group';
 
 import { ChoiceGroup } from './choice-group';
 
-/** MC-2: each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */
+/** each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */
 const OPTION_LABEL = {
   en: 'optionEn',
   ru: 'optionRu',

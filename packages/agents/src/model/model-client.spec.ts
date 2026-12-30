@@ -1,8 +1,3 @@
-// KD-3 (offset), Flow 1 Failure handling (a failure after the answer began ends the call), Invariant 4 (a
-// `completeText` call is a ledger row without `taskId`), Contract (extensions of the lower packages) (a failing
-// hook is logged and does not break the step); an answered request is one ledger row, a request cut by a
-// cancel or failed after its answer began is one with an estimate from UTF-8 bytes. The port, the gate, the
-// provider registry and the ledger are doubles.
 import { z } from 'zod';
 
 import type { Logger } from '@overture-os/common';
@@ -429,7 +424,7 @@ function deniedTitle(reason: string): AccessDeniedEntry {
   };
 }
 
-// UC-6, DC-7, KD-3, KD-4. Provider rejections and their ledger rows: provider-rejection.spec.ts.
+// Provider rejections and their ledger rows: provider-rejection.spec.ts.
 describe('the model verdict comes before the request: a refusal makes no call, a cancelled request is recorded by its estimate, and a refused title calls the audit hook once', () => {
   it.each<[string, VerdictRow]>([
     [

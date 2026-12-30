@@ -6,7 +6,7 @@ export const quoteLines = (text: string): string =>
     .join('\n');
 
 /**
- * The text a message goes with when the field holds a quote (composer-context UXRD SQ-02, design-web.md KD-3): every
+ * The text a message goes with when the field holds a quote: every
  * line of the quote behind «> », an empty line, then the typed text. Without a quote the text goes as typed; a quote
  * without text is no message — null.
  */

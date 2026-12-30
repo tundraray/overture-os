@@ -104,7 +104,7 @@ export class AgentControlService {
     private readonly conversations: ConversationsRepository,
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
-    /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
+    /** The training of an agent for its page and its closing reason. */
     private readonly training: TrainingService,
     private readonly trainings: TrainingsRepository,
     private readonly cliAccess: CliAccessService,
@@ -112,7 +112,7 @@ export class AgentControlService {
     private readonly files: Pick<ConversationFiles, 'ownSummaries'>,
     @Inject(DelayedMessagesRepository)
     private readonly delayedRows: DelayedMessagesRepository,
-    /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
+    /** The bridge of MCP App widgets. */
     @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(TaskControl)
     private readonly taskControl: Pick<TaskControl, 'get'>,
@@ -121,7 +121,7 @@ export class AgentControlService {
     this.logger = logger.child({ service: 'chat.agent-control' });
   }
 
-  /** NV-01: open decision requests across all the owner's conversations. */
+  /** open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
     const roots = await this.conversations.roots(ownerId);
     const open = await this.taskRows.listWaitingOfType(
@@ -132,7 +132,7 @@ export class AgentControlService {
     return { count: open.length };
   }
 
-  /** `AgentPageView`: the agent with its conversation, a window of its history (live-feed KD-5), its queue, own requests, subtree and background scripts. */
+  /** `AgentPageView`: the agent with its conversation, a window of its history, its queue, own requests, subtree and background scripts. */
   async history(
     requestedAgentId: string,
     ownerId: string,
@@ -213,7 +213,7 @@ export class AgentControlService {
     };
   }
 
-  /** AV-05: the fork parent's entries through `throughSeq`; empty for an agent that is not a fork. */
+  /** the fork parent's entries through `throughSeq`; empty for an agent that is not a fork. */
   async inherited(
     agentId: string,
     ownerId: string,
@@ -247,7 +247,7 @@ export class AgentControlService {
 
   /**
    * The task list of any of the owner's sessions, the conversation's root included, in number order; a
-   * session without one has an empty list (deep-agents KD-5), and the subagents of its `task` calls (design-task.md).
+   * session without one has an empty list, and the subagents of its `task` calls.
    * A malformed, missing or foreign id is `AGENT_NOT_FOUND`.
    */
   async tasks(agentId: string, ownerId: string): Promise<AgentTasksView> {
@@ -257,7 +257,7 @@ export class AgentControlService {
 
   /**
    * A message to the agent; to a finished agent it continues with its history. One transaction takes the send key
-   * first (runtime-fixes design-send.md, KD-1, KD-2), then checks the agent and queues the message; a key this
+   * first, then checks the agent and queues the message; a key this
    * user has already sent is a repeat: `messageId` null and nothing is queued.
    */
   async send(
@@ -311,7 +311,7 @@ export class AgentControlService {
     return this.control.send({ agentId, ownerId, text, files, installationId });
   }
 
-  /** As the conversation's interrupt (FR-16). */
+  /** As the conversation's interrupt. */
   async interrupt(
     agentId: string,
     ownerId: string,
@@ -347,12 +347,12 @@ export class AgentControlService {
   }
 
   /**
-   * Flow 4: a decision on a request of any agent of the owner; edited arguments (a brief's too) pass unchanged.
-   * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open
-   * (improvements design-server.md Flow 2). A token goes only on a connection card of a `token` server, and such a
-   * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
+   * a decision on a request of any agent of the owner; edited arguments (a brief's too) pass unchanged.
+   * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open. A token
+   * goes only on a connection card of a `token` server, and such a
+   * card is approved only with one: 400 `connect_mismatch` otherwise; a server gone or no
    * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
-   * card's form are 400 `answers_invalid` with the violations by id, and the card stays open (chat-forms KD-2); a
+   * card's form are 400 `answers_invalid` with the violations by id, and the card stays open; a
    * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400, as is
    * «allow until the reply ends» on a card that does not offer it. A card of an action
    * on the user's computer is answered only there: 409 `ACTION_UNAVAILABLE` from any other client, the card stays open.
@@ -444,7 +444,7 @@ export class AgentControlService {
     );
   }
 
-  /** The owner's spend in the current UTC month (AC-29.1). */
+  /** The owner's spend in the current UTC month. */
   async spend(ownerId: string): Promise<SpendResponse> {
     const month = monthOf(new Date());
     const { costUsd } = await this.ledger.monthSpend(ownerId, month);

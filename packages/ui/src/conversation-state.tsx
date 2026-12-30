@@ -102,7 +102,7 @@ export function ConversationStateGlyph({
 
 /**
  * A conversation's state as an icon with its label beside it in the state's colour (agent-status.md):
- * a tracker task's row and its conversations (task-tracker TT-03, TT-08). Decorative — the row says the
+ * a tracker task's row and its conversations. Decorative — the row says the
  * state in its own name.
  */
 export function ConversationStateLabel({

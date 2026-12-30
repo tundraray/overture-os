@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { isClosedFence } from './visualization-fence';
 
-// AC-09.3, AC-11.1: an open or cut-off fragment never runs as a page (design-inline-vis.md, KD-2).
+// an open or cut-off fragment never runs as a page.
 describe('isClosedFence', () => {
   it.each<[string, string, boolean]>([
     ['open', '```inline-vis\n<svg></svg>\n', false],

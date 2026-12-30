@@ -63,7 +63,7 @@ describe('the logged arguments of a tool that hides its text', () => {
   });
 });
 
-// personal-token DC-1, AC-42.6: the servers `connect_server` names are the declared enabled ones (the registry reads
+// the servers `connect_server` names are the declared enabled ones (the registry reads
 // only those) in a personal mode, without the owner's account, with at least one tool the admin left on that the gate
 // allows him; a disabled owner gets none.
 // Catches: a shared server, a connected one, or one without a right offered for connection.

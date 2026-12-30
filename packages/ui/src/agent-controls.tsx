@@ -27,7 +27,7 @@ import {
 } from './dropdown-menu';
 
 /**
- * MC-11 and KD-6: the one control of the header, by status (UXRD Screen 3, control by status); its
+ * the one control of the header, by status (UXRD Screen 3, control by status); its
  * label is `agents.header.{name}` and its failure `agents.header.{name}Failed`.
  */
 type Control = {

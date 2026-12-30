@@ -1,73 +1,3 @@
-// enterprise-access / access - API integration skeletons (real AppModule + real Postgres + MCP fixture process, workers on, scripted model)
-// Design Doc: docs/features/enterprise-access/design-access.md (v1.6, Approved), Test Strategy UC-1 (= INT-1), UC-2 (= INT-2 and INT-3), UC-3 (proven
-//   by identity INT-2, see below), plus the one `GRANT_TARGET_UNKNOWN` / `GRANT_EXISTS` step of UC-7 that needs the registry and the database;
-//   PRD: docs/features/enterprise-access/prd.md (v2.4) FR-16..FR-23 (AC-16.1, AC-16.2, AC-16.3, AC-17.1, AC-17.2, AC-17.3, AC-18.1..18.4,
-//   AC-19.1..19.3, AC-20.1..20.4, AC-21.1, AC-21.3, AC-22.1, AC-22.2, AC-22.3, AC-22.7, AC-22.11, AC-23.1).
-// Budget Used: 3/3 integration skeletons for the part (INT-1, INT-2, INT-3), all in this file. 0 E2E: the Test Strategy names none. 0 web
-//   skeletons: the part's screens (the "Models and spend" section, the refusal and failure texts) are a unit table (UC-8), not an integration test.
-// Test Type: Integration.
-//
-// Harness (follows apps/api/test/support/*, enterprise-access-identity.int.e2e-spec.ts and enterprise-access-mcp-connect.int.e2e-spec.ts): one
-//   `createTestApp({ workers: true, captureLog: true, mcpServers: [] })` against the docker-compose Postgres, the real AppModule with
-//   the real SessionGuard and the real `AccessService` behind `AccessGate`. Users are written by `insertUser` and sign in with
-//   `signInWithPassword`; the administrator is `seedSuperAdmin`; roles and their members go through `POST /api/admin/roles` and
-//   `PUT /api/admin/users/:id/roles/:roleId` of `identity`. Only `AGENT_TURN_CLIENT` is the scripted model (it records, per request, the tool names
-//   it was offered, and counts calls; the token counts of every scripted call are chosen by the test, so spend is known to the cent). MCP is the
-//   `packages/mcp-fixture` PROCESS over HTTP, registered by the test through the `mcp-connect` admin operations under the run's names
-//   (`runName`; shared-token servers `logs` and `tracker`, and `backoffice` with the mutating tool `create_incident_note`); its journal is the
-//   proof that a server received nothing. The catalogue, rights and quotas are made ONLY through the admin operations of this design
-//   (`POST /api/admin/models`, `POST /api/admin/grants`, `PATCH /api/admin/grants/:id`), so those routes are part of every setup. Time is never faked.
-//   Models are named by the run (`runModel('a')`, a form `run-t<runId>/<name>` under the run's provider), never the developer's real catalogue
-//   rows, and the platform's default chat model is one of them while the file runs (`useRunModels`, restored in `afterAll`). Every case uses its own users, roles and models, so rows of one case never meet another's; a case deletes
-//   what it made in `afterAll` (users, roles, models - rights go with them by cascade - and the run's servers) and writes no setting that outlives
-//   the file. Responses are parsed with `@overture-os/contracts` schemas.
-//   Support the implementation tasks add (not skeletons):
-//   - `test/support/access.ts`: `runModel(base)`; `addModel(admin, { id, prices })`, `grantTo(admin, holder, { effect, target, quotaUsd? })` and
-//     `removeRunRows(pool, ...)` over the admin routes and the pool; `spendOf(pool, ownerId, model)` that reads `runtime_model_calls` for the cost
-//     assertions; `auditOf(pool, { kind, objectType, ... })` that reads `access_denied` rows by object type (the kind is shared with the
-//     administrator-route refusals of identity, so rows of tools and models are filtered by `objectType`).
-//   - `createTestApp`: the `mcpAccess` option, `MCP_ACCESS_TABLE` and the price file are deleted.
-//   - A test deep agent record of the user whose subagent names the `backoffice` server and runs a model script and a `run_code` script,
-//     started by `start_deep_agent` of the user's chat (INT-1 step 4).
-//   - Agent records on a given model (a plugin record its lead, allowed the model, gives to one user, who turns the plugin on), which the
-//     chat starts by `<plugin>:<name>`: the model of a start is the record's, the rights the user's (INT-2, INT-3). The built-in records run on `A` (`pointBuiltinsAt`).
-//   - A latch around a scripted model call (the scripted model's `hold`/latch of the existing chat suite) so two calls stay in flight (INT-3).
-// Mock boundary: the model only. Do NOT mock the database, `AccessService`, `effectiveAccess`, `IdentityDirectory`, the fixture process, `TokenLedger`.
-//
-// Proven elsewhere, not repeated here:
-//   - `owner_disabled` (UC-3, DC-3, AC-07.2): identity INT-2 row 5 (apps/api/test/enterprise-access-identity.int.e2e-spec.ts) - the blocked
-//       user's agent ends `failed` with `owner_disabled` at its next model or tool call, and no call is made after the block. It passes through
-//       the real application, so after this part it runs through `AccessService`; that file is ADAPTED by the implementation task (its
-//       `IdentityOwnerGate` check of an unknown owner becomes `AccessGate.tools(unknownOwner)` answering `owner_disabled`; the assertions stay).
-//       The inside of a `run_code` script for a refused owner is mcp-connect INT-2 row 6 (adapted the same way: its `ownerGate` double becomes an
-//       `AccessGate` double). The verdict ORDER (disabled user first) is the unit table of UC-5.
-//   - the refusals of a user with NO right on a server (a direct call `tool_not_in_definition`, a call from code `no_access`): mcp-connect INT-1 row 6 and agent-platform-agents INT-3 A (adapted to
-//       the gate double). INT-1 here starts from tool-level rows - a personal deny, a personal right on one tool, a removal at run time, a workflow.
-//   - NFR-03 for this part's routes (`/api/admin/...`, `GET /api/access/models`): the route walk of identity INT-1 takes the new routes from the
-//       router (no session -> 401; a user without the admin right -> 403 `ADMIN_REQUIRED` on the admin ones).
-//   - The cost of a conversation title entering spend: agent-platform-chat INT-3 B (adapted: its user gets a right to the default model
-//       through `grantTo`). Spend endpoint `GET /spend`: agent-platform-chat INT-3 C and INT-4 (the model's price comes from `addModel`).
-//
-// `provenAt: unit` (tables next to the code, not skeletons - a rule never gets a second proof here):
-//   - UC-4 `apps/api/src/access/effective-access.spec.ts`, one table over `effectiveAccess`: AC-16.1, AC-16.2, AC-17.1, AC-17.2, AC-17.3, AC-21.1
-//       (quotas 50 + 20 + personal 30 = 100), AC-21.2, AC-21.5 (one grant without a quota removes the limit, also when added later), DC-1 (a tool
-//       absent from the registry list gives nothing).
-//   - UC-5 `apps/api/src/access/model-verdict.spec.ts`, the verdict order table: AC-16.3 (`no_models_allowed`), AC-20.2, AC-21.4 (prior-month spend
-//       does not count), `owner_disabled` -> `model_not_connected` -> `model_not_allowed` / `no_models_allowed` -> `quota_exhausted` -> `allowed`
-//       with the catalogue price; spend equal to the quota is exhausted, one cent below is not.
-//   - UC-6 `model-client.spec.ts`: DC-7 (the title's `completeText` makes no call and calls the hook once on a refusal), verdict `allowed` passes
-//       the price to `TokenLedger.record`, provider retries do not ask again.
-//   - UC-7 `grant-rules.spec.ts`: the `GRANT_INVALID` rows (a deny for a role; a quota on a server or tool right; a quota outside 0,01..1 000 000
-//       or with sub-cent digits). The `GRANT_TARGET_UNKNOWN` and `GRANT_EXISTS` rows need the registry, the catalogue and the unique index, so
-//       they are one step of INT-1.
-//   - UC-8 web tables next to the code: reason -> text (MC-10, MC-11, MC-14), `MyModels` row -> cell texts (MA-02): AC-20.2, AC-22.1, AC-23.1 as text.
-//   - `packages/agents/src/model/model-choice.spec.ts` (no prices, the `unknown_model` rows deleted), `tool-gate.spec.ts` (the refusal reason
-//       becomes `model_not_connected` / `model_not_allowed`), `packages/runtime` `monthOf` and `monthSpendByModel` tables; `model-cost.spec.ts`
-//       loses the `parseModelPrices` rows, `callCostUsd` rows stay.
-//
-// Not automated: NFR-04 (the cost of the check) - UC-N1 is an on-demand measuring script, outside the suite (a slow machine must not turn the
-//   suite red); `seed:access` on a clean development database - a developer tool, run by hand as `seed:mcp` is (mcp-connect AC-15.1).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -183,7 +113,6 @@ const HELPER_USAGE = { inputTokens: 1, outputTokens: 1 } as const;
 const HELPER_CALL_USD = 0.00001;
 /** 1000 input and 100 output tokens: 0,0015 USD at 1 / 5, 0,003 USD at 2 / 10. */
 const SMALL_CALL = { inputTokens: 1_000, outputTokens: 100 } as const;
-/** The call INT-3 holds in flight: 10 000 input and 1 000 output tokens = 0,015 USD at 1 / 5. */
 const HELD_CALL = { inputTokens: 10_000, outputTokens: 1_000 } as const;
 /** The title every conversation gets (the text script of `beforeAll`); a model call of the user at the helper usage. */
 const TITLE = 'Access title';
@@ -202,13 +131,8 @@ const SEARCH_LOGS = mcpTool(LOGS_SERVER, 'search_logs');
 const SEARCH_TICKETS = mcpTool(TRACKER_SERVER, 'search_tickets');
 const RUN_CODE = 'run_code';
 
-/** The one subagent of the INT-1 deep agent, which the deep agent gives work to by name with `task`. */
 const ACCESS_SUBAGENT = 'access-subagent';
 
-/**
- * The INT-1 deep agent record: the deep agent on `A` without servers and one subagent on `A` that names the run's
- * `backoffice`. Every session has `run_code` without naming it, and a record never holds it.
- */
 function accessCheckDeepAgent(): Extract<
   CreateRecordBody,
   { kind: 'deep_agent' }
@@ -420,7 +344,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       ...(quotaUsd === undefined ? {} : { quotaUsd }),
     });
 
-  /** A server or tool right of `holder`, kept as an access level (access-levels KD-6). */
+  /** A server or tool right of `holder`, kept as an access level. */
   const level = (
     holder: { roleId: string } | { userId: string },
     effect: 'allow' | 'deny',
@@ -445,8 +369,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
 
   /**
    * An agent record on `model` that only `viewer` (besides its lead) sees: the plugin lead, allowed `model`, saves a
-   * personal agent on it, copies it into a plugin of his own, releases it and gives it to `viewer`, who turns it on
-   * (plugins KD-6). Returns the name the chat starts it by, `<plugin>:<name>`; the start runs on the record's model
+   * personal agent on it, copies it into a plugin of his own, releases it and gives it to `viewer`, who turns it on.
+   * Returns the name the chat starts it by, `<plugin>:<name>`; the start runs on the record's model
    * and the viewer's rights. Like the general agent it stands in for, it may list its agents.
    */
   async function agentOn(model: string, viewer: Session): Promise<string> {
@@ -589,65 +513,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     }
   }, TEST_TIMEOUT_MS);
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: a tool is offered, called, confirmed and run from code only by the rights of that moment
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-16.1 "the role SRE has the right to the Sentry MCP and Anya, in that role, connected her account: when her agent works, every Sentry
-  //   tool is available to it"; AC-16.2 "the user has no right to the server but a personal right to one of its tools: of that server only
-  //   this tool is available"; AC-17.1 "a role gives the right to the server and the user has a personal deny of one mutating tool of it:
-  //   every tool of the server but the denied one is available, and a call of the denied one is refused by rights"; AC-17.2 "a personal deny of
-  //   the server and a personal right to one of its tools: no tool of the server is available"; AC-18.1 "the user has no right to a tool and
-  //   the model of his agent still asks for it: the MCP server gets no call, the agent gets a refusal and the audit holds exactly one record
-  //   'refused by rights'"; AC-18.2 "an agent works and the administrator takes the right away: the tool is gone from the set from the next model
-  //   call, and a call started after that is refused"; AC-18.3 "the administrator gives the right: the tool appears in the set from the next model
-  //   call"; AC-18.4 "a role gives the user his rights, he starts a workflow and its agent calls a tool from a `run_code` script: the workflow's
-  //   agents and the script get the same tools and the same refusals as the main chat". Design: DC-1, DC-2, DC-4 (the tool half); UC-1, and the target-existence and duplicate rows of UC-7.
-  // Behavior: the administrator makes rights through the admin operations -> the users' agents run (workers on, scripted model) -> the set offered
-  //   to the model, the check at the call (direct, after confirmation, from `run_code`, from a workflow agent) and the changes made while agents run all
-  //   answer from the rights of that moment -> the fixture journal, tool calls in `messages` / `code_calls` rows and the audit.
-  // Steps (one story, literal expectations; the registry holds `backoffice` with the mutating tools `create_incident_note`, `send_mail` and the read
-  //   tools `get_order`, `search_orders`, `search_sent_mail`, `logs` with `aggregate_logs`, `get_trace`, `search_logs`, and `tracker` with `search_tickets`,
-  //   `suggest_meeting_slots`, `show_ticket_card`, `get_ticket` and the mutating `close_ticket`; shared-token servers, so no account of a user
-  //   is involved):
-  //   1. DC-2, before any right exists: `POST /api/admin/grants` for a model deny to a role -> 422 `GRANT_INVALID`; a right on a model outside
-  //      the catalogue -> 422 `GRANT_TARGET_UNKNOWN`; the same personal model right created twice -> 201 then 409 `GRANT_EXISTS`. The `access_grants` count after the step equals the
-  //      successful creations only (nothing half saved). The step removes its one right.
-  //   2. Setup: role `sre` holds the right to server `backoffice`; Anya is in `sre` and has a personal deny of `create_incident_note`; Boris has a
-  //      personal right on the tool `logs/get_trace`, a personal deny of the server `logs`, and a personal right on the one tool
-  //      `tracker/search_tickets` with no right on the server; Gleb has a role right on `logs` and a personal right on the mutating tool
-  //      `backoffice/create_incident_note`.
-  //   3. AC-16.1, AC-17.1, AC-16.2, AC-17.2: the request the scripted model receives for Anya offers `run_code` and every `backoffice` tool except
-  //      `create_incident_note`; Boris's offers `run_code` and exactly `tracker/search_tickets` (the deny of `logs` closes `get_trace`); Gleb's offers
-  //      all `logs` tools and `create_incident_note`.
-  //   4. AC-18.1, AC-18.4, DC-4, the doors: Anya's model asks `create_incident_note`; Boris's model asks `get_trace` of `logs`; Boris's `run_code`
-  //      script calls the same tool; Anya starts a workflow whose agent asks `create_incident_note` and whose `run_code` script calls it -> each of
-  //      the five is refused as the result of the call (the agent continues): the three direct calls `tool_not_in_definition` (the turn's tools do not
-  //      hold them) with no audit, the two from code `no_access` with exactly one `access_denied` each (objectType `tool`, id `<server>/<tool>`, the
-  //      user, the reason `no_access`) - two, not more; the fixture journal holds no call for them. The
-  //      workflow agent's set is the same as Anya's chat set. Boris's allowed `search_tickets` call reaches the fixture once (the check lets the
-  //      right through).
-  //   5. After approval: Gleb's agent asks `create_incident_note` (the call changes data, so the confirmation opens); before he approves, the administrator
-  //      deletes his personal right; he approves -> the answer starts a new turn whose tools no longer hold it: the call is refused
-  //      `tool_not_in_definition`, the journal has no `create_incident_note`, and no `access_denied` is added.
-  //   6. AC-18.2 / AC-18.3, no restart: Gleb's running agent has the `logs` tools in its set; the administrator deletes the role right on `logs`, and in
-  //      the next turn the model, still holding the old set in its script, asks a `logs` tool -> `tool_not_in_definition`, the journal unchanged, no
-  //      audit (a right revoked mid-turn takes effect at the next turn's tools); the administrator gives Gleb a personal
-  //      right on the one tool `backoffice/get_order`; his next model call is offered `get_order` and no `logs` tool.
-  // Catches: a deny that loses to a role right at one door only (the set, `run_code`, or a workflow agent); a set kept past the turn, so a removed
-  //   right still opens a call of the next turn or of an approval; a workflow agent or a script with its own looser rule than the main chat; a
-  //   refusal that reaches the server, a refusal from code that leaves zero or two audit rows, or a direct call outside the set that leaves one;
-  //   a grant for a model that does not exist, or a
-  //   duplicate, saved and then silently never matching.
-  // @category: core-functionality
-  // @dependency: AdminAccessController, AccessService, effectiveAccess, ToolRegistry, ToolRunner, run_code, start_deep_agent, AuditLog, McpRegistry, runtime workers, scripted model, MCP fixture process, Postgres
-  // @complexity: high
-  // Implementation (task T3.1; where the comment above differs, the task's text and the built code decide): Anya, Boris
-  //   and Gleb each get `A` through the run's role `int1-models`; Gleb's `logs` comes from the role `int1-logs`. The deep agent
-  //   is Anya's own record; its subagent names `backoffice` and has `run_code` without naming it (a record never holds it).
-  //   «Exactly one record per refusal»: the audit is written before the commit of the refusal (plan Notes 3), so the test
-  //   waits for the refused call rows first and counts the audit after.
   it(
-    'INT-1: tools are offered, run, confirmed and run from code or a workflow only by the rights of the turn, a deny wins at every door, a refusal reaches no server, and a refusal from code leaves exactly one audit record',
+    'tools are offered, run, confirmed and run from code or a workflow only by the rights of the turn, a deny wins at every door, a refusal reaches no server, and a refusal from code leaves exactly one audit record',
     async () => {
       // Given: three users on the run's model; the roles that will hold the server rights have none yet
       const anya = await user('int1-anya');
@@ -694,8 +561,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       };
       const toolAudit = () => deniedAudit('tool', people);
 
-      // 1. DC-2, before any right of the step's holders exists: a deny for a role, a model outside the catalogue, a
-      //    duplicate - nothing of them is saved. Server and tool rights are access levels (access-levels UC-6 checks them)
       const holderGrants = async (): Promise<number> => {
         const { rows } = await harness.pool.query<{ count: number }>(
           'SELECT count(*)::int AS count FROM app.access_grants WHERE role_id = $1 OR user_id = $2',
@@ -893,7 +758,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const borisThread = await startConversation(borisApi, borisTask);
       const glebThread = await startConversation(glebApi, glebTask);
 
-      // 3. AC-16.1, AC-17.1, AC-16.2, AC-17.2: the sets the scripted model was offered
       await Promise.all([
         anyaChat.called(1),
         borisChat.called(1),
@@ -915,10 +779,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         RUN_CODE,
       ]);
 
-      // 4. AC-18.1, AC-18.4, DC-4, the doors: Anya's chat, Boris's chat and its script, the subagent and its
-      //    script -> five refusals, each the call's result (the agents go on): the direct calls outside the turn's
-      //    tools `tool_not_in_definition` with no audit, the calls from code `no_access` with exactly one audit
-      //    record each; no call reaches the fixture but Boris's allowed `search_tickets`
       const brief = await waitFor(
         () => anyaApi.history(anyaThread),
         (view) =>
@@ -1049,9 +909,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       ]);
       expect(journal()).toEqual(['tracker shared search_tickets']);
 
-      // 6. AC-18.2 / AC-18.3, no restart: the role right on `logs` goes -> the next turn is offered no `logs` tool,
-      //    and the call its script still asks for is refused `tool_not_in_definition`; a personal right on
-      //    `get_order` -> offered next
       await revokeFrom(
         harness.app,
         admin,
@@ -1112,52 +969,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2: a model call is made only on a verdict, at every place that starts one, and costs the price read before it
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-19.1 "the administrator added a model with a price and allowed it to the user: the call goes and its cost is counted at that price";
-  //   AC-19.2 "the administrator changed the price: calls before the change are counted at the old price, after it at the new one"; AC-19.3 "the
-  //   model is not in the catalogue: the choice is refused with the reason 'model not connected'"; AC-17.3 "a role allows the model and the
-  //   user has a personal deny of it: the choice is refused"; AC-20.1 "Anya is allowed only Haiku and the chat starts an agent on Sonnet for
-  //   her: the agent does not start and the parent's history gets the refusal 'model not allowed: Sonnet'"; AC-20.3 "an agent works on a model,
-  //   the administrator takes the permission away and the agent makes its next call: the call does not go and the agent gets the status 'failed'
-  //   with the reason 'model not allowed'"; AC-20.4 "a model choice was refused: the audit holds a record with the user, the model and the
-  //   reason"; AC-16.3 / AC-20.2 (the first-call half, the verdict itself is the unit table of UC-5) "the user has neither roles nor personal
-  //   rights and writes to the chat: no model answers, and the user sees that no model is allowed to him". Design: KD-4, DC-4 (the model half), DC-5,
-  //   DC-6; UC-2 (the model rights half).
-  // Behavior: the administrator makes the catalogue and the rights -> agents of different users call a model, start agents and answer in the chat
-  //   -> every place asks the verdict before the call -> `runtime_model_calls` rows, the agent's status and failure reason, results in the parent's
-  //   history, the audit, and the scripted model's call counter (read before and after each step).
-  // Steps (catalogue made through `POST /api/admin/models`: `A` at 1 USD input and 5 USD output per million tokens, `B` at 3 and 15, cache prices 0; the
-  //   app's default model is `A`):
-  //   1. AC-19.1 / AC-19.2: Anya is allowed A by a role; her agent calls A with 1000 input and 100 output tokens -> the ledger row costs 0,0015 USD;
-  //      the administrator `PATCH`es A to 2 and 10 -> the next call of the same size costs 0,003 USD and the first row still reads 0,0015.
-  //   2. AC-20.1, AC-19.3, AC-17.3, AC-20.4: Anya's model runs `start_agent` on B (not allowed to her), then on `runModel('not-in-catalogue')`, then
-  //      (after the administrator gives her a personal deny of A while the role still allows it) on A -> three refusals as call results in the parent's
-  //      history, `model_not_allowed` (B), `model_not_connected`, `model_not_allowed` (A); no child task exists; three `access_denied` rows (objectType
-  //      `model`, the user, the model, the reason), one per refusal.
-  //   3. AC-16.3 / AC-20.2, the main chat's first message (the root's start checks the `chat` record's model, design-runtime.md Notes 9g): Boris has no
-  //      role and no right and writes the first message of a new conversation -> 409 START_REFUSED with the model, no model call (the counter
-  //      unchanged), no root, one `access_denied` row exists for him.
-  //   4. AC-20.3, DC-5, a change at run time: Dima's agent on B waits for a message; the administrator deletes the role right on B; the next message makes it
-  //      call B -> no call, the agent is `failed` with `model_not_allowed`, its parent gets one `child_finished` with the reason, one `access_denied`;
-  //      a second agent of Dima's on A (allowed): the administrator `DELETE`s A from the catalogue -> its next call fails `model_not_connected` (the rights
-  //      on A went with the model), and the same for a new `start_agent` on A.
-  // Catches: a model call made without a verdict at one place - the chat's first call, a `start_agent` start, the first call after a right was
-  //   removed, a call on a model that left the catalogue; the cost taken from a cached or file price, so a price change rewrites or misprices history
-  //   (money); a refused start that still creates the child or loses the refusal from the parent's history; a missing audit row, or one per retry; a
-  //   catalogue removal that leaves rights or running agents on a model that is gone; a personal deny of a model that loses to the role's right.
-  // @category: core-functionality
-  // @dependency: AdminModelsController, AdminAccessController, AccessService, ModelClient, ModelStep, start_agent, TokenLedger, AuditLog, runtime workers, scripted model, Postgres
-  // @complexity: high
-  // Implementation (task T3.2, plan Notes 5 and 7; where the comment above differs, the task's text decides): the catalogue
-  //   of the case is `A` (the file's default model), `B` (3 / 15), `C` and `D` (1 / 5). Step 1 changes the price of `A` and puts
-  //   1 / 5 back in its `finally`. Step 2: Anya's role allows `A` and `C`, a personal deny closes `C` (her chat runs on `A`, so the
-  //   call that starts the agents is made); the agents are plugin records given to her on `B`, `C` and a model that left the catalogue
-  //   after the record was saved. Step 3: the refused start rolls the send back, so no title starts and Boris gets ONE
-  //   `access_denied`. Step 4 deletes the separate model `D`, not `A`.
   it(
-    'INT-2: every model call - chat first call, agent start, running agent - is made only on a verdict, costs what the catalogue said before that call, and a refusal is recorded once',
+    'every model call - chat first call, agent start, running agent - is made only on a verdict, costs what the catalogue said before that call, and a refusal is recorded once',
     async () => {
       // Given: the case's catalogue and users
       const modelB = await catalogueModel('b', PRICES_3_15);
@@ -1180,8 +993,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const borisApi = chatApi(harness.app, boris);
       const dimaApi = chatApi(harness.app, dima);
 
-      // 1. AC-19.1 / AC-19.2: a call at 1 / 5 costs 0,0015 USD; after the price is changed to 2 / 10 the same call costs
-      //    0,003 USD and the first row still reads 0,0015
       const atFirstPrice = 'INT-2 step 1: a call at the first price';
       const atSecondPrice = 'INT-2 step 1: a call at the second price';
       harness.model.script({ task: atFirstPrice }, [
@@ -1225,9 +1036,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       }
       await untilTitled(anyaApi, priced);
 
-      // 2. AC-20.1, AC-19.3, AC-17.3, AC-20.4: `start_agent` of agent records on `B` (not allowed to her), on a model outside
-      //    the catalogue and on `C` (the role allows it, a personal deny closes it) -> three refusals as call results, no
-      //    child, three records
       const anyaOnB = await agentOn(modelB, anya);
       const anyaOutside = await agentOn(leftCatalogue, anya);
       const anyaOnC = await agentOn(modelC, anya);
@@ -1279,9 +1087,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       ]);
       await untilTitled(anyaApi, starts);
 
-      // 3. AC-16.3 / AC-20.2, the chat's first message: the root starts from the `chat` record only when its model is
-      //    allowed (design-runtime.md, Notes 9g). Boris has no role and no right -> 409 START_REFUSED naming the model, no
-      //    root, no model call of the chat or of the title (the send is rolled back), one record
       const borisTask = 'INT-2 step 3: Boris writes his first message';
       harness.model.script({ task: borisTask }, [
         { text: 'a call Boris may not make' },
@@ -1318,10 +1123,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         `boris ${MODEL_A} rejected no_models_allowed`,
       ]);
 
-      // 4. AC-20.3, DC-5, a change at run time: Dima's agents on `B` and on `D` finish their turn and wait; the role right on
-      //    `B` goes -> the next message makes the agent on `B` fail `model_not_allowed` without a call, its parent gets one
-      //    report with the reason; `D` leaves the catalogue -> its rights go with it, the agent on `D` fails
-      //    `model_not_connected`, and a new `start_agent` on `D` is refused `model_not_connected`
       const dimaTask = 'INT-2 step 4: start agents on B and on D';
       const onB = 'INT-2 step 4: the agent on B';
       const onD = 'INT-2 step 4: the agent on D';
@@ -1451,69 +1252,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3: money - quotas add up across roles and personal rights, the call that reaches the quota is the last one, continuation after a raise
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-21.1 (the wiring of the sum, the arithmetic is the unit table of UC-4) "the role has a quota on Sonnet, Anya has one personally too and
-  //   is in the role: her effective quota is the sum"; AC-21.3 "the spend is below the effective quota: the call goes at once"; AC-22.1 "the spend
-  //   reached the quota: the call does not go, the agent gets the status 'failed' with the reason 'quota exhausted', Anya sees the model, her spend
-  //   and her monthly quota, and the audit gets a record"; AC-22.2 "two calls are in flight and the quota runs out during them: their cost counts
-  //   in the spend and the next call does not start"; AC-22.3 "an agent ended failed on the quota, the administrator raised the quota above the
-  //   spend and Anya writes to it: the agent goes on from where it ended"; AC-22.7 "an agent on Sonnet ended failed on the quota and another agent of
-  //   the same conversation works on Haiku within its quota: it goes on"; AC-22.11 "the quota is still exhausted and Anya writes to the agent: no
-  //   model answers and Anya again sees the reason 'quota exhausted'"; AC-23.1 "Anya is allowed Haiku without a quota and Sonnet with one: she sees
-  //   both models and the monthly spend on each, for Sonnet the quota and what is left, for Haiku 'no limit'". Design: KD-5, DC-3 (the quota
-  //   end), DC-8, DC-9; UC-2 (the money half).
-  // Behavior: scripted calls of known size spend a quota to the cent -> the next call of the agent that needs the exhausted model does not start and
-  //   the agent ends `failed` with `quota_exhausted` -> the user's own message after a raise continues the conversation -> history, ledger, audit,
-  //   `GET /api/access/models`.
-  // Steps (`A` is 1 and 5 USD per million tokens and the app's default model, `B` is 3 and 15; Anya's quota on A is two rights, a role `duty` with
-  //   0,01 USD and a personal one with 0,03 USD, so the sum is 0,04 USD; her right on B has its own quota of 1 USD; Boris has a personal right on A
-  //   with its own quota 0,01 USD; the call that stays in flight is 10 000 input and 1 000 output tokens = 0,015 USD):
-  //   1. AC-21.1, AC-23.1, DC-9, before any call: `GET /api/access/models` for Anya parses with `MyModels`: A `quotaUsd` 0,04 (the sum of the role's and
-  //      the personal grant), `spentUsd` 0, `remainingUsd` 0,04, `exhausted` false; B `quotaUsd` and `remainingUsd` 1, `exhausted` false; a model she
-  //      is not allowed is absent from the list. Then one ledger row of 0,01 USD for Anya on A is written straight into the table, as a call another
-  //      process recorded: the check must read the spend from the ledger.
-  //   2. AC-21.3, AC-22.2: Anya's main chat and a background agent of the same conversation, both on A, each hold a call in flight on a latch (spend was
-  //      0,01 < 0,04, so both calls start); an agent of Anya's in another conversation works on B. The latch is released -> both results stand in the
-  //      histories and her spend on A reads 0,04 USD; the next model call of each agent on A is not made (the counter shows no new call).
-  //   3. AC-22.1, AC-22.7, KD-5: the main chat and the background agent are each `failed` with `quota_exhausted`; the background agent's parent has one
-  //      `child_finished` with the reason; the conversation view carries the reason; the audit holds one `access_denied` per ended agent (objectType
-  //      `model`, the model, the reason `quota_exhausted`); the agent on B makes one more model call after A is exhausted - it goes through, costs
-  //      0,0045 USD against B only - and finishes its turn. `GET /api/access/models`: A `spentUsd` 0,04, `remainingUsd` 0, `exhausted` true; B
-  //      `spentUsd` 0,0045, `remainingUsd` 0,9955.
-  //   4. Isolation between users: Boris's agent on A works and finishes while Anya's A is exhausted; his `GET /api/access/models` reads A `spentUsd` 0,
-  //      `remainingUsd` 0,01 (Anya's spend is not his), and nothing of his is refused.
-  //   5. AC-22.11, DC-9: Anya writes to the failed main chat while the quota is still exhausted -> no model call (the counter unchanged), the chat is
-  //      `failed` with `quota_exhausted` again, one more `access_denied`; the page and the check agree - the same row said `exhausted` true.
-  //   6. AC-22.3: the administrator `PATCH`es the personal grant's quota to 1 USD (the sum is 1,01) -> the response is 200 and the row reads the new
-  //      quota; Anya writes to the main chat -> the model is called with the earlier history of the conversation, the answer arrives and the chat ends
-  //      its turn as after any message; her spend on A is 0,04 USD plus the cost of that call (0,0015) and `GET /api/access/models` reads `exhausted`
-  //      false with the remaining amount from those numbers.
-  // Catches: the quota checked against a stale or per-process spend, so an agent runs one call too many or ends one call early; the in-flight calls
-  //   lost from the spend or blocked by the first one's end; a quota that counts only the personal grant or only the role's; spend summed over all
-  //   users so Boris is stopped by Anya's calls (isolation, money); an agent on another model ended with no reason or ended by an exhausted model
-  //   it never calls; a continuation after a raise that does not happen, or a message sent while the quota stays exhausted that makes a model call;
-  //   a page of the user that says "Quota exhausted" while the next call still goes (or the reverse).
-  // @category: core-functionality
-  // @dependency: AccessService, effectiveAccess, TokenLedger.monthSpendByModel, ModelClient, ModelStep, AdminAccessController, MyAccessController, AuditLog, runtime workers, scripted model, Postgres
-  // @complexity: high
-  // Implementation (task T3.3, plan Notes 7 and 8; where the comment above differs, the task's text and the built code decide):
-  //   a quota is whole cents from 0,01 (grant-rules: `quota_out_of_range` below it or with sub-cent digits). Anya's quota on `A`
-  //   is the role `duty` 0,01 USD plus a personal 0,03 USD = 0,04 USD; the ledger row written through the pool is 0,01 USD and
-  //   the call held in flight is 10 000 input and 1 000 output tokens = 0,015 USD at 1 / 5, so the row and the two held calls
-  //   spend exactly the quota - a spend counted in the process would stop at 0,03 and let one more call through. Anya gets `A`
-  //   ONLY through `duty` and the personal grant (a grant without a quota would lift the limit, AC-21.5); her `B` (the case's
-  //   own model at 3 / 15) has a quota of 1 USD; Boris has a personal `A` with 0,01 USD. Every other call of the case - the
-  //   titles, the call that starts the background agent, the calls of Boris and the first calls of the other conversation -
-  //   is zero tokens (Notes 7). Both held calls start while the spend is 0,01 and stay in flight together; the main chat's latch opens first and the background agent's only once
-  //   the main call's ledger row is written, so the background agent's next check reads both costs (the order of the two
-  //   ledger writes is not left to the scheduler). The agent on `B` in the other conversation is held on its own latch until
-  //   `A` is exhausted; its held answer asks a tool, so its next call (1000 / 100 tokens = 0,0045 USD at 3 / 15) starts after
-  //   that, and its report then wakes its root on `A`, which ends `quota_exhausted` too. Step 6: `PATCH` of the
-  //   personal grant to 1 USD (sum 1,01), and the continuation call is 1000 / 100 tokens = 0,0015 USD.
   it(
-    'INT-3: quotas of a role and of the user add up, calls in flight finish and count, the next call of an exhausted model ends that agent with quota_exhausted, other agents and other users go on, and a message after a raise continues the conversation',
+    'quotas of a role and of the user add up, calls in flight finish and count, the next call of an exhausted model ends that agent with quota_exhausted, other agents and other users go on, and a message after a raise continues the conversation',
     async () => {
       // Given: Anya's `A` = `duty` 0,01 + personal 0,03; her `B` with a quota of 1; Boris's `A` = personal 0,01
       const modelB = await catalogueModel('quota-b', PRICES_3_15);
@@ -1553,8 +1293,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           (cost) => cost > HELPER_CALL_USD,
         );
 
-      // 1. AC-21.1, AC-23.1, DC-9, before any call: the quota on `A` is the sum of the two grants, `B` has no limit, a model
-      //    she is not allowed is not listed
       expect(await myModels(anya)).toEqual([
         {
           model: MODEL_A,
@@ -1585,9 +1323,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         [randomUUID(), anya.id, MODEL_A],
       );
 
-      // 2. AC-21.3, AC-22.2: in another conversation Anya's root on `A` starts an agent on `B`, whose call is held; in the main
-      //    conversation the chat starts a background agent on `A`, and both hold a call of 0,015 USD in flight - each started
-      //    at a spend of 0,01 below the quota of 0,04
       const otherTask = 'INT-3 step 2: start an agent on B';
       const onB = 'INT-3 step 2: the agent on B';
       const bHeld = createLatch();
@@ -1653,10 +1388,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       ).toEqual([0.015]);
       backgroundHeld.open();
 
-      // 3. AC-22.1, AC-22.7, KD-5: both results stand and cost 0,015 USD each; the background agent's next call is not made, it
-      //    ends `quota_exhausted` and its report wakes the main chat, whose call is not made either; the agent on `B` makes its
-      //    next call after that - it goes through and counts against `B` only - and finishes, and its report ends its root on
-      //    `A` the same way - one record per ended agent
       const ended = await waitFor(
         () => anyaApi.history(mainThread),
         (view) => view.chat.status === 'failed' && reportsOf(view).length === 1,
@@ -1761,8 +1492,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       ]);
       expect(await deniedAudit('model', { boris })).toEqual([]);
 
-      // 5. AC-22.11, DC-9: a message to the failed main chat while the quota is still exhausted -> no model call, `failed` with
-      //    `quota_exhausted` again, one more record; the page says `exhausted` as the check did
       const callsBeforeMessage = harness.model.calls.length;
       const stillExhausted = 'INT-3 step 5: are you there?';
       await anyaApi.send(mainThread, stillExhausted);
@@ -1798,8 +1527,6 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         unavailableReason: null,
       });
 
-      // 6. AC-22.3: the personal quota is raised to 1 USD (the sum is 1,01) -> 200 with the new quota; Anya writes to the main
-      //    chat -> the model is called, the answer arrives, and the spend and the page follow from those numbers
       const raised = await expectBody(
         adminRequest('patch', `/admin/grants/${anyaQuota.id}`, { quotaUsd: 1 }),
         200,

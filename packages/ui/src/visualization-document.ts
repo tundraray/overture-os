@@ -1,12 +1,12 @@
-/** The only sandbox flag of the frame: scripts run, the origin stays opaque (design-inline-vis.md, KD-3, invariant 2). */
+/** The only sandbox flag of the frame: scripts run, the origin stays opaque (invariant 2). */
 export const FRAME_SANDBOX = 'allow-scripts';
 
-/** The first policy of the frame document: no network, no external resource of any kind (KD-3). */
+/** The first policy of the frame document: no network, no external resource of any kind. */
 const BASE_POLICY =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
 /**
- * Removes WebRTC from the window before any other code of the script runs (KD-8). `try` stays per step: a
+ * Removes WebRTC from the window before any other code of the script runs. `try` stays per step: a
  * property the browser made non-configurable refuses one of them, and the script must still go on.
  */
 export const WEBRTC_DELETE = `
@@ -16,7 +16,7 @@ for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel
 }`;
 
 /**
- * Our script in the frame's `<head>`, before the model's code (KD-6, KD-5): reports the height after `load` and on
+ * Our script in the frame's `<head>`, before the model's code: reports the height after `load` and on
  * every resize, an uncaught exception and the address of a clicked link; applies the tokens the host sends.
  * An anchor link stays with the frame: the script scrolls to its target, because following it would navigate the
  * frame to the host's address, which the host's `frame-src` blocks.
@@ -90,7 +90,7 @@ export type ThemeTokens = {
 /** The message the host sends the frame when the theme, mode or contrast changes, and on the frame's `load`. */
 export type TokensMessage = { type: 'tokens' } & ThemeTokens;
 
-/** The current values on `<html>` (design-engine.md, Contract Definitions). */
+/** The current values on `<html>` (Contract Definitions). */
 export function readThemeTokens(): ThemeTokens {
   const style = getComputedStyle(document.documentElement);
   return {
@@ -144,7 +144,7 @@ function themeStyle({ variables, colorScheme }: ThemeTokens): string {
 }
 
 /**
- * The frame document (KD-4, KD-8): the two policies first, then our `<head>` with the charset, the tokens and the
+ * The frame document: the two policies first, then our `<head>` with the charset, the tokens and the
  * frame script, then the model's markup. The markup is parsed inertly in a `template`; every executable script in it,
  * SVG ones included, starts with the delete code, and the second policy allows exactly the hashes of the final texts.
  * The model's `doctype`, `<html>`, `<head>` and `<body>` fall away in that parse; their content stays.
@@ -175,7 +175,7 @@ export async function buildFrameDocument(
   );
 }
 
-/** A message of the frame, read as data only (KD-6): the model's code runs in the same window and can send these. */
+/** A message of the frame, read as data only: the model's code runs in the same window and can send these. */
 export type FrameMessage =
   | { type: 'height'; height: number }
   | { type: 'error'; message: string }

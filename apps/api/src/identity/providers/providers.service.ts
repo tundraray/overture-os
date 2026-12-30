@@ -29,7 +29,7 @@ import {
 
 /**
  * The provider fields an audit entry keeps. The secret appears only when the admin sent a new one,
- * under its own name, so `AuditLog` writes `secret_changed` (AC-11.2).
+ * under its own name, so `AuditLog` writes `secret_changed`.
  */
 function auditState(
   provider: Omit<Provider, 'id'>,
@@ -57,7 +57,7 @@ function stateFields(provider: Omit<Provider, 'id'>) {
 }
 
 /**
- * Sign-in providers under an administrator (KD-1, DC-6, AC-03.1, AC-03.5). A provider is created
+ * Sign-in providers under an administrator. A provider is created
  * disabled; the settings of its type are checked before anything is stored; the secret never leaves
  * the server in an answer, the log or the audit.
  */

@@ -28,9 +28,7 @@ const SONNET: MyModel = {
   main: false,
 };
 
-describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
-  // AC-20.2, AC-16.3, AC-22.1, i18n AC-05.1: each known reason reads its own catalogue phrase, never «platform error»
-  // or a message key; the quota failure names model, spend, quota and month.
+describe('access texts', () => {
   it.each([
     {
       where: 'refusal',
@@ -77,7 +75,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
     expect(text).toBe(expected);
   });
 
-  // QS-01: the amounts come from the row of the event's model only while it is the same month and the quota is still spent.
+  // the amounts come from the row of the event's model only while it is the same month and the quota is still spent.
   it.each([
     {
       name: 'same model, month, exhausted',
@@ -114,7 +112,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
     );
   });
 
-  // chat-elements AC-08.1, AC-08.4: the composer's quota line shows from a tenth of the quota left down, and used up.
+  // the composer's quota line shows from a tenth of the quota left down, and used up.
   it.each([
     {
       name: 'a tenth left',
@@ -166,7 +164,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
     },
   );
 
-  // AC-08.3: the quota resets on the first of the next month by UTC, whatever the viewer's local day is.
+  // the quota resets on the first of the next month by UTC, whatever the viewer's local day is.
   it.each([
     {
       name: 'mid-December',

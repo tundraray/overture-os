@@ -71,7 +71,7 @@ export const runtimeTasks = app.table(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /**
      * The parent's `step_no` after the commit that created this child, set once when the parent
-     * waits for it (data-model/design-runtime.md, KD-2); null for a background child.
+     * waits for it; null for a background child.
      */
     awaitedStep: integer('awaited_step'),
     /** An opaque string of the creator: one unfinished task of a type holds it at a time; null — none. */
@@ -94,7 +94,7 @@ export const runtimeTasks = app.table(
     index('runtime_tasks_ready_idx')
       .on(t.createdAt, t.taskId)
       .where(sql`${t.status} = ${literal(TaskStatusSchema.enum.queued)}`),
-    /** The owner's running tasks: the claim's limit and the view's wait reason count them (turn-context KD-7). */
+    /** The owner's running tasks: the claim's limit and the view's wait reason count them. */
     index('runtime_tasks_owner_running_idx')
       .on(t.ownerId)
       .where(sql`${t.status} = ${literal(TaskStatusSchema.enum.running)}`),

@@ -15,7 +15,7 @@ const PLAIN: TaskTextInput = {
   comments: [],
 };
 
-// tracker-extras KD-5, AC-05.1 – AC-05.3: the priority, the due date, the labels, the parent and the subtasks lines of
+// the priority, the due date, the labels, the parent and the subtasks lines of
 // the task's text — each only when it has a value.
 describe('taskText: the tracker-extras lines', () => {
   it.each<{ name: string; input: TaskTextInput; expected: string[] }>([

@@ -23,7 +23,7 @@ type TokenFieldProps = {
 
 /**
  * design-system secret-field, variant «Token»: a user's own token, pasted and never shown — no reveal, no
- * badge; the block it stands in sends it and empties it at that moment (KD-14).
+ * badge; the block it stands in sends it and empties it at that moment.
  */
 export function TokenField({
   id,

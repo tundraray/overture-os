@@ -1,9 +1,3 @@
-// chat-scheduling - the consent of «Full access» in the schedule dialog and the schedule card of the feed (RTL + MSW).
-// UXRD: docs/features/chat-scheduling/uxrd.md v1.2 (SP-04, CS-01, CS-02). Design Doc: design-web.md (KD-1, KD-2, KD-3, KD-5).
-//
-// Not tested here: the server's own refusal of `full` without `consent` and the drop of full access by a chat change
-// (apps/api chat-scheduling), the rule field (schedule-rule-field.test.ts).
-
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -69,7 +63,7 @@ const schedule = (overrides: Partial<ScheduleView>): ScheduleView =>
     ...overrides,
   } satisfies ScheduleView);
 
-describe('ScheduleDialog — the consent of «Full access» (KD-3, AC-04.3)', () => {
+describe('ScheduleDialog — the consent of «Full access»', () => {
   // Catches: a schedule saved with full access without the user's tick, by the button or by Enter in a field; a body
   //   without `consent: true` (the server refuses it); a tick remembered from the last save, so the next edit of a
   //   full-access schedule goes through with no consent given.
@@ -153,10 +147,7 @@ function cardOfResult(text: string): ScheduleCardData {
   return card;
 }
 
-describe('ScheduleCard (CS-01, CS-02)', () => {
-  // KD-1, KD-2, AC-04.4; feed-widgets AC-04.6. Catches: a chat change that silently took full access away (the result's
-  //   `Access: full -> read` line never reaches the card); a deleted schedule shown as a live card, or one whose «Open»
-  //   no longer opens its tab, which says the schedule is gone.
+describe('ScheduleCard', () => {
   it('the result line of dropped full access shows the notice; a schedule that answers 404 reads «Schedule deleted» and «Open» still opens', async () => {
     let exists = true;
     server.use(

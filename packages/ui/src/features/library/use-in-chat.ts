@@ -22,7 +22,7 @@ import { leaveThenGo } from '../../documents/leave-guard';
 import { focusShellTarget } from '../../focus';
 import { useShellServices } from '../../lib/shell/shell-services';
 
-/** A screen's own navigation that respects unsaved changes (KD-4): the shell's `leaveThenGo` bound to its `leaveGuard`. */
+/** A screen's own navigation that respects unsaved changes: the shell's `leaveThenGo` bound to its `leaveGuard`. */
 export function useLeaveThenGo(): (go: () => void) => void {
   const { leaveGuard } = useShellServices();
   return useCallback(

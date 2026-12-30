@@ -49,7 +49,7 @@ type SectionDeletionInput = {
 };
 
 /**
- * MC-4: a section's deletion — the request from its menu, the confirmation dialog and where focus goes once the
+ * a section's deletion — the request from its menu, the confirmation dialog and where focus goes once the
  * dialog closes. Returns the request and the dialog to render.
  */
 export function useSectionDeletion({
@@ -111,7 +111,7 @@ export function useSectionDeletion({
           name: sectionDeletion.section.name,
         })}
         confirmLabel={t('section.deleteConfirm')}
-        // The store reports a refusal itself (MC-6) and never rejects: the dialog closes either way.
+        // The store reports a refusal itself and never rejects: the dialog closes either way.
         onConfirm={async () => {
           const deleted = await deleteSection(sectionDeletion.section.id);
           sectionDeletionRef.current = { ...sectionDeletion, deleted };

@@ -1,4 +1,4 @@
-/** The bytes of a file's text the panel shows (file-preview AC-04.2): 200 KB. */
+/** The bytes of a file's text the panel shows: 200 KB. */
 export const TEXT_PREVIEW_BYTES = 204_800;
 
 /** The first `limit` bytes of the stream; a stream that goes on past them is cancelled. */

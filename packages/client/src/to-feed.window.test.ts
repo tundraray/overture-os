@@ -1,10 +1,3 @@
-// live-feed / web - the feed build over a window that does not start at the first entry (pure function, no React).
-// Design Doc: docs/features/live-feed/design-web.md (KD-3).
-// PRD: docs/features/live-feed/prd.md (AC-07.2).
-// Generated: 2026-11-28 | Part: web | Test type: Unit (provenAt: unit)
-//
-// One table: the three conditions of live-feed KD-3 are one rule - "something older than the window exists".
-
 import { describe, expect, it } from 'vitest';
 
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
@@ -20,9 +13,6 @@ const entries = [
 ];
 
 describe('the feed build - partial history window', () => {
-  // AC: AC-07.2 "given more unread than fits, then the feed stands on the last entries, and the divider is found in the earlier entries."
-  // Catches: a divider on the first reply of the window while the first unread lies above it; the first message text
-  //   shown as the refusal text of a send in a long conversation.
   it.each([
     {
       name: 'a window whose «seen» mark lies above it',

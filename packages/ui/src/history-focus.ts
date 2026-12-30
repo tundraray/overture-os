@@ -17,7 +17,6 @@ const isRowOf = (threadId: string) => (row: HTMLElement) =>
   row.getAttribute(THREAD_ROW_ATTRIBUTE) === threadId;
 
 /**
- * UXRD 7.4, removing threads that are not open: the first thread link after the last of them, else the nearest one
  * before it, skipping the removed rows, else SB-03. Read before the rows leave the list.
  */
 export function focusTargetAfterRemoval(

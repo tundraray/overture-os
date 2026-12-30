@@ -29,7 +29,7 @@ import { useFileDownload } from '../open-file';
 export type CompactCardState =
   'default' | 'working' | 'gone' | 'loading' | 'failed';
 
-/** «Открыть» of a compact card: gets the button and the name the card shows, which the tab keeps for its pill (KD-4). */
+/** «Открыть» of a compact card: gets the button and the name the card shows, which the tab keeps for its pill. */
 export type OpenCard = ((button: HTMLElement, name: string) => void) | null;
 
 /** The panel's id for `aria-controls` of a control that opens a tab: only while the panel is open. */
@@ -40,7 +40,7 @@ export function usePanelControls(): string | undefined {
 
 /**
  * The card's actions: «Открыть» of an item with a tab; or «Скачать» of a file, alone, or as an icon before «Открыть»
- * of a file that opens (file-preview KD-5).
+ * of a file that opens.
  */
 type CardAction =
   | {
@@ -56,7 +56,7 @@ type CardAction =
       download: FileSummary;
       onOpen?: OpenCard;
       openLabel?: string;
-      /** «Открыть» of the file opens a panel tab, not a new browser tab (file-preview MC-1). */
+      /** «Открыть» of the file opens a panel tab, not a new browser tab. */
       opensInPanel?: boolean;
     };
 
@@ -71,8 +71,9 @@ export type CompactCardProps = {
 } & CardAction;
 
 /**
- * The compact card (compact-card.md; feed-widgets FW-04): the kind's icon, the item's name and one line about it, and
- * «Открыть», which opens the full view as a tab of the panel — or, for a file, «Скачать», which downloads it, as an icon
+ * The compact card (compact-card.md): the kind's icon, the item's name and one line about it, and
+ * «Открыть», which opens the full view as a tab of the panel — or, for a file, «Скачать», which downloads it, as an
+ * icon
  * before «Открыть» when the file opens. Two lines, one height whatever the state.
  */
 export function CompactCard({
@@ -116,7 +117,7 @@ export function CompactCard({
           </span>
         ) : (
           // A file's name is cut in the middle, so its extension shows (compact-card.md, «Файл»); the slot is the File
-          // element's (chat-aui-model KD-7).
+          // element's.
           <FileNameSlot title={name} className="flex font-medium">
             <FileName name={name} />
           </FileNameSlot>

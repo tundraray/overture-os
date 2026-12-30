@@ -204,7 +204,7 @@ export const chatApi = {
       schema: ThreadOutlineResponseSchema,
     }),
 
-  /** 202 without a body: the root compacts its history (context-compaction Flow 4); 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
+  /** 202 without a body: the root compacts its history; 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
   compactThread: (threadId: string): Promise<void> =>
     apiRequest({
       path: `${threadRoute(threadId)}/compact`,

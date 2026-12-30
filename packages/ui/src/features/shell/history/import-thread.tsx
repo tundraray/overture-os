@@ -38,7 +38,7 @@ type ThreadImportInputProps = {
 };
 
 /**
- * HO-10, Flow 4: the hidden file choice of JSON files. A file over `MAX_FILE_MB_MAX` is refused before sending (DC-8):
+ * the hidden file choice of JSON files. A file over `MAX_FILE_MB_MAX` is refused before sending:
  * the API behind the Next forwarding would never see it whole. While the server takes the file a status MC-11 with a
  * spinner stands at the bottom; a refusal replaces it with the reason MC-11. The log holds the size, never the file's
  * name or text.

@@ -295,7 +295,7 @@ export function maskValue(
 }
 
 /**
- * The key `tool_result_settings` of `settings`, parsed by its schema (data-model KD-3). Read anew on every MCP
+ * The key `tool_result_settings` of `settings`, parsed by its schema. Read anew on every MCP
  * call, code run and reading, so a change takes effect on the next one without a restart.
  */
 export async function readToolResultSettings(

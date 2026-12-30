@@ -1,57 +1,3 @@
-// custom-agents / web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/custom-agents/design-web.md, Test Strategy UC-1..UC-11, UC-E1..UC-E6;
-//   PRD: docs/features/custom-agents/prd.md FR-20..FR-29 (AC-20.1 .. AC-29.1); UXRD: docs/features/custom-agents/uxrd.md.
-// Budget Used: 3/3 integration tests for the part (INT-1, INT-2, INT-3), all in this file, each naming the defect no other test catches
-//   (see "Catches"). The three are three different surfaces with three different data sources (the record page, the editor form, the
-//   feed's run labels); merging them would put unrelated failures into one test.
-//   0/2 E2E: the repo has no browser tool (no Playwright, no `e2e` directory), so
-//   the design's table of L1 browser scenarios stays the manual real-browser acceptance, exactly as in agent-platform-web and
-//   enterprise-access-admin. The two spikes of that table (the browser «Back» guard, the chip in a new conversation) are L1 only:
-//   jsdom has no real history stack.
-// Test Type: Integration. Each `it` is a long scenario of rows; `resetRow()` separates the rows (toasts dismissed, handlers reset).
-//
-// Harness (src/test/, same as agent-platform-web.int.test.tsx and enterprise-access-admin.int.test.tsx):
-//   `renderWithRuntime({ pathname })` mounts ChatRuntimeProvider + ChatShell + Toaster inside a RouterContext.Provider (a `next/link`
-//   click reaches the router spy) with mocked next/navigation (controlled pathname, router spy). setup.ts dismisses the toasts after each
-//   test. MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`: a request a screen must NOT send fails the test);
-//   `trackRequests`, `logRecords`, `loggerModule` from '@/test/admin-support'; the fixtures of '@/test/fixtures' (`recordSummary`,
-//   `recordDetail`, `agentContent`, `copyResult`, `agentNode`, `conversationView`, ...),
-//   built to pass the schemas of `packages/contracts`; `createTestLiveSource()` for the `/api/events` frames.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore, the clipboard, and `@/lib/logger` (the Sentry/console
-//   boundary). Real: shell route parsing, `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` and the other shell stores,
-//   `libraryApi`, `systemLibraryApi`, `apiRequest` with its handlers, `useResource`, `to-feed`, `useFeedRuntime`, `RecordEditor`,
-//   `useRecordForm`, the cards, toast and announcer. Do NOT mock any of them.
-//
-// Server-side proofs are NOT repeated here: that an invisible record answers like a missing one, who may change what, the version check on
-//   the server, the copy's dropped tools and replaced model, `START_REFUSED` and the run limit are proven by the API tests of `library`
-//   and `agents` (apps/api/test/custom-agents-library.int.e2e-spec.ts, apps/api/test/custom-agents-runtime.int.e2e-spec.ts,
-//   packages/agents/test/custom-agents-runtime.int.e2e-spec.ts). Every
-//   server answer below is a scripted MSW response; the test proves what the browser shows, sends and keeps for it. The panel's
-//   administrator gate is proven by enterprise-access-admin.int.test.tsx (INT-1).
-//
-// Proven by unit tests (NOT repeated here):
-//   - `parseShellRoute` table (lib/shell-route.test.ts): `/library`, `/library/<id>`, `/library/new/agent` before the id, the
-//     panel's `/admin/library`, `/shared`, `new/...`, `<id>`; a tab is an address (DC-6, AC-24.1 half "the tab survives a
-//     reload and «Back»").
-//   - `describeLibraryError` table (packages/ui, features/library/library-errors.test.ts): the library's refusals -> place and text; unknown code ->
-//     «Couldn't save: {reason}».
-//   - the web rules table (packages/ui, features/library/record-rules.test.ts): «Use in chat» (AC-26.2, `missingRights` with a null subagent and a
-//     model), «changed after the run», «the note for the recipient», the one function comparing two agent definitions into field labels (MC-7).
-//   - `useRecordForm` reducer (packages/ui, features/library/use-record-form.test.ts): clean / changed / saving / saved / conflict, «has
-//     changes» as a comparison, «Discard changes», «Take the saved version» and «Undo» (invariants 1 and 2).
-//   - `leaveGuard` store (features/shell/leave-guard.test.ts): `hold` / `release` / `confirmLeave`, nothing held -> no question.
-//   - `composerSeed` store (features/chat/composer-seed.test.ts): one chip per conversation, the text is taken once.
-//
-// `not automated`: the browser «Back» guard and the beforeunload question (KD-4, the spike), the chip in a new conversation across a real
-//   navigation, 360 px width, touch targets, theme and contrast, focus order and announcements across screens (NFR-05) - the L1 table.
-//   Logging fields are asserted only where a row below shows an error being handled.
-//
-// AC proof map (one proof per AC; the DC rows of the design are listed beside):
-//   AC-20.1 INT-1 | AC-20.2 INT-1 | AC-21.1 INT-2 | AC-21.2 INT-2 | AC-24.1 unit (the tab as an address) | AC-25.1 INT-3 | AC-25.2 INT-1 (library) + INT-3 (card) | AC-26.2 INT-1 + unit (the rule) | AC-27.1 INT-3 |
-//   AC-27.2 INT-3 | AC-27.3 INT-3 | AC-28.1 INT-3 (card and the sub-agent's tab) | AC-29.1 INT-1 + INT-3 | DC-1 INT-1 | DC-2 INT-2 | DC-3 INT-2 |
-//   DC-5 INT-1 | DC-6 unit | DC-7 INT-3 | DC-11 INT-3. The workflow form (AC-22.x, DC-4) and the record drafts (AC-26.1, DC-8–DC-10, DC-12)
-//   were removed by deep-agents (design-agent-types.md, KD-1, KD-3).
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -115,7 +61,7 @@ const SONNET = 'anthropic/claude-sonnet-4-5';
 /** «Maximum steps» of a new record as the administrator set it; not the platform's 40. */
 const NEW_MAX_TURNS = 25;
 
-/** The one body of every invisible record: the server answers it like a missing one (ADR-0016). */
+/** The one body of every invisible record: the server answers it like a missing one. */
 const RECORD_NOT_FOUND = {
   statusCode: 404,
   message: 'Record not found',
@@ -174,35 +120,7 @@ function resetRow(): void {
 }
 
 describe('custom-agents / web - integration (jsdom + MSW)', () => {
-  // INT-1 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-20.1 "Given Anna's agent has Jira and Bob has no right to Jira, when Bob opens the agent in the library, then Jira is marked as
-  //   unavailable to him"; AC-20.2 "Given Bob copies the record, then he sees the list of dropped tools (AC-05.1) and the replaced model
-  //   (AC-05.3, AC-05.4)"; AC-25.2 "Given the system agent
-  //   `general-purpose`, when a user sees it in the library or on a card, then a plain-words mark says the company gave the agent,
-  //   and the user nowhere sees that the agent is built in"; AC-26.2 "…turned off «offer in the main chat», when Bob opens the agent in
-  //   the library, then he has no «Use in chat» button"; AC-29.1 (the page half: the explanation to the recipient). Design: UC-1,
-  //   UC-2, UC-E1, UC-E3, DC-1, DC-5, invariant 3 and 5.
-  // Behavior: the user opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
-  //   the card, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
-  // Rows (Bob is the viewer; responses are `recordSummary` / `recordDetail` fixtures):
-  //   1. Given Anna's agent in her plugin «sre-tools» with `offerInChat: false` and Jira that Bob has no right to, and `general-purpose` from the company;
-  //      When Bob opens `/library` and then `/library/<id>` of Anna's agent; Then the card carries the note about Jira, the card menu and the page
-  //      have no «Use in chat» (the button is absent, not disabled), the page shows the recipient's
-  //      explanation (who shared it and with which role, rights and accounts are Bob's, changes only after confirmation, who may remove it)
-  //      with no field to answer; `general-purpose` sits in «System» labelled «built-in».
-  //   2. Given Anna's agent with Jira and a model Bob has no access to; When he chooses «Copy to yourself» and confirms the dialog (the
-  //      dialog names Jira); Then `POST …/copy` is sent once, the toast names the dropped tool and both models (the replaced and the
-  //      replacement), and its «Open» leads to the copy's page.
-  //   3. `GET /api/library/:id` answers 404 for each of: a deleted one (the list still holds its row) and a missing one (two calls, one
-  //      body); Then every address shows the same RV-02 screen with «Go to library», focus on the `h1`, and nothing of the record's name.
-  // Catches: an action button drawn for a viewer the flags forbid (the web trusting nothing but the server, then showing a button whose use is
-  //   always refused); the recipient asked a question instead of told; a
-  //   copy that hides the dropped tools or the replaced model from the one who must know; two different screens for a deleted and a
-  //   missing record, which would let a viewer tell «exists» from «does not exist» (ADR-0016).
-  // @category: core-functionality
-  // @dependency: parseShellRoute, MainView, libraryIndex, libraryApi, LibraryScreen, LibraryCard, RecordPage, DefinitionView, RecordLabel, ThreadNotice (RV-02), MSW, next/navigation mock
-  // @complexity: high
-  it("INT-1: a colleague's record shows only the actions its flags allow with the recipient's explanation, a copy tells what was dropped, and every 404 is one screen", async () => {
+  it("a colleague's record shows only the actions its flags allow with the recipient's explanation, a copy tells what was dropped, and every 404 is one screen", async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
 
@@ -368,7 +286,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       pathname: `/library/${hidden[0] ?? ''}`,
     });
 
-    // Assert (row 3): every address shows the same RV-02 screen, focus on its `h1`, nothing of the record
     const screens: string[] = [];
     for (const [index, id] of hidden.entries()) {
       if (index > 0) hiddenView.setPathname(`/library/${id}`);
@@ -398,31 +315,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     hiddenView.unmount();
   });
 
-  // INT-2 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-21.1 "Given Anna lost the right to Jira and her agent has Jira, when she opens the editor, then Jira is marked and the agent can
-  //   still be saved"; AC-21.2 "Given the record was changed in another tab, when Anna saves, then she sees the conflict (AC-08.1)". Design: UC-3, UC-E2,
-  //   DC-2, DC-3, KD-3, Flow 1, invariants 1 and 2.
-  // Behavior: the author edits -> the form keeps the saved version and the typed values apart -> «Save» sends the version the edit started
-  //   from -> a conflict leaves the typed values in place and offers two actions -> leaving with unsaved changes asks first.
-  // Rows (`PUT /api/library/:id` and `GET /api/library/:id` scripted per row; the tracker reads the request bodies):
-  //   1. Given Anna's agent with Jira and no right to it (version 3); When she opens the editor, changes the instruction and saves; Then Jira is
-  //      marked and does not block «Save»; the `PUT` body carries `version: 3` and the new instruction; the panel shows «Saved»
-  //      and `libraryIndex` is re-read.
-  //   2. Same form, the save answers 409 `RECORD_VERSION_CONFLICT` and `GET` returns version 4 with a different description; Then the block of
-  //      MC-10 stands above the panel, names the fields that differ between 4 and 3 (and only them), the typed instruction is still in the
-  //      field; «Save my changes» sends `version: 4`. «Take the saved version» makes form and saved version 4 and the toast «Undo»
-  //      puts the typed instruction back over version 4. In a second pass the `GET` after the conflict fails: the block is shown
-  //      without the field list and without «Take the saved version».
-  //   3. Given a changed form; When she clicks a sidebar item, then «New chat»; Then the dialog of MC-11 opens with the focus on
-  //      «Stay»; «Stay» keeps the route and the typed values, «Leave without saving» goes (router `replace` of the spare entry). Given a clean form the
-  //      same two clicks go without a question.
-  // Catches: a save that sends the current stored version instead of the version the edit started from (a silent overwrite of the other tab's
-  //   change - invariant 2); a conflict that clears what the author typed (invariant 1); a sidebar or «New chat» route that bypasses
-  //   `leaveGuard` and loses a long instruction.
-  // @category: core-functionality
-  // @dependency: RecordEditor, useRecordForm, leaveGuard, ShellLink, newChat action, libraryApi, libraryIndex, ConfirmDialog (MC-11), MSW, next/navigation mock
-  // @complexity: high
-  it('INT-2: the editor saves with the version the edit started from, keeps the typed values through a conflict, and asks before leaving with unsaved changes', async () => {
+  it('the editor saves with the version the edit started from, keeps the typed values through a conflict, and asks before leaving with unsaved changes', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
     const ANYA_VIEWER = currentUser();
@@ -545,7 +438,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       within(conflicted.panel).getByRole('button', { name: 'Save' }),
     );
 
-    // Assert (row 2): MC-10 names only the field that differs between 4 and 3; the typed instruction stays; the record is read once
     expect(
       await screen.findByText(`${CONFLICT_HEAD} Changed there: Description.`),
     ).toBeInTheDocument();
@@ -610,7 +502,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     ).toBeNull();
     unread.view.unmount();
 
-    // Row 3: a changed form -> the sidebar item and «New chat» each ask MC-11 first
     resetRow();
     const sidebar = (): HTMLElement => {
       const element = document.querySelector<HTMLElement>(
@@ -673,28 +564,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     clean.view.unmount();
   });
 
-  // INT-3 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-25.1 "Given Anna's agent in Bob's conversation asks to confirm a changing action, then the card shows the agent's name and the plugin «sre-tools»";
-  //   AC-28.1 "…Bob sees that the agent changed after the start and can run it again on version 2" (the half of the sub-agent's tab). Design: UC-7,
-  //   UC-9, UC-10 (render half), UC-E6, DC-7, DC-11, KD-2.
-  // Behavior: the conversation and `GET /api/library` are read on open -> the decision card's label takes name and author from `origin` and
-  //   the plugin from the live data; the sub-agent's tab shows the run's version and the restart hint of the live one.
-  // Rows (`conversationView` with `agentNode.origin`, `confirmation`):
-  //   1. Given Anna's agent that asks Bob to confirm an action, with `origin` (record, version 1, name) and the record in the live data in
-  //      the plugin «sre-tools»; When Bob opens the conversation; Then the decision card is labelled «… · plugin sre-tools» (name from
-  //      `origin`, plugin from the live data).
-  //   3. Given Anna's agent whose run started on version 1 and the live data at version 2; When Bob opens the sub-agent's tab; Then the hint reads
-  //      «Will run on version 2», the running agent still shows version 1, and the tab has the line of MC-17 and no button of its own.
-  //      With the record absent from the live data the tab's «Start over» is disabled with the hint of MC-17; pressing the enabled one
-  //      while the restart answers 409 `START_REFUSED` `model_not_allowed` shows the notice with the reason, and the address does not change.
-  //   4. `GET /api/library` fails; Then the labels render without the plugin and without the version line, the error is logged once with the
-  //      route, the status and the reason, and nothing else on the screen breaks.
-  // Catches: a label that takes author, version or name from the live record instead of `origin`; an absent record rendered as a broken
-  //   link or as a «changed» line; a refused restart that opens a new agent anyway.
-  // @category: core-functionality
-  // @dependency: to-feed, FeedStore, libraryIndex, ActionCard, AgentMeta, AgentTabHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
-  // @complexity: high
-  it('INT-3: record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
+  it('record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
     const THREAD = threadSummary({ id: 'a', title: 'Export' });
@@ -840,7 +710,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       name: 'Start over',
     });
 
-    // Assert (row 3, the tab): the hint names the live version; the running agent keeps version 1; MC-17 without a button of its own
     await waitFor(() =>
       expect(restart).toHaveAccessibleDescription('Will run on version 2'),
     );
@@ -889,7 +758,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(tabView.router.push.mock.calls).toEqual([[`/library/${agentId}`]]);
     tabView.unmount();
 
-    // Row 3, the record absent from the live data: the tab's «Start over» is disabled with the MC-17 hint
     resetRow();
     serveRuns([]);
     const goneView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });

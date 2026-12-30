@@ -1,26 +1,3 @@
-// deep-agents / agent-types - API integration (real AppModule + real Postgres + real SessionGuard, scripted model, workers on)
-// Design Doc: docs/features/deep-agents/design-agent-types.md, Test Strategy UC-2, UC-2a, UC-3, UC-4 (the refusal and confirmation halves), KD-3, KD-4, DC-5, DC-6, DC-7, Invariants 3 and 4
-// PRD: docs/features/deep-agents/prd.md FR-06, FR-26 (AC-06.2, AC-06.3, AC-06.4, AC-06.6, AC-26.1 by the tool answer only)
-// Test type: Integration (the journey is in deep-agents-agent-types.e2e-spec.ts). Run once, at the end of the part (project rule "Tests only at the end").
-//
-// Harness (follows custom-agents-runtime.int.e2e-spec.ts and custom-agents-library.int.e2e-spec.ts): one `createTestApp({ workers: true, mcpServers })`, the real AppModule with the
-//   real library, `IdentityDirectory`, `Agents.mcp` and `AuditLog`; the only double is the scripted model of the chat root, keyed by the conversation's first message. Servers
-//   `jira` and `logs` of the design are the run's `LOGS_SERVER` (granted by tool) and `BACKOFFICE_SERVER` (not granted). Users from `createUser`, the administrator from
-//   `seedSuperAdmin`. Every row makes its own users, roles and records (names carry `recordName`'s run suffix), so the order of the rows decides nothing. Refusal texts are
-//   asserted by their path and rule here; the platform's literal texts are fixed after the first run of the part (plan Notes, the full run).
-//
-// Budget: Integration 2 here (INT-1, INT-2); with INT-3 (agents package) the part uses 3 of 3, each naming a defect no other test catches.
-//
-// Proven elsewhere (not repeated): the content schema of a deep agent (unit, contracts, UC-1); the `decideSave` table with paths (unit, save-rules.spec.ts, UC-2); the
-//   list text — whose a record is, servers only with allowed tools, the cut (unit, record-listing.spec.ts, UC-2a text); `rootOnly` of a built-in tool (unit, packages/agents
-//   src/agent/tool-declaration.spec.ts, AC-06.5); the rights of an MCP call at call time (agents INT-3 A, AC-26.2); the library routes' own visibility, versions and audit
-//   (custom-agents-library INT-1, INT-5). INT-1 and INT-2 here prove the same rules for the CHAT door, a second door into `LibraryService`.
-//
-// acProof of this file:
-// - AC-06.3: INT-1 rows A and B; AC-06.4: INT-1 row D (wiring), unit (rule); AC-26.1: INT-1 row C (tool answer), manual (the model's choice, PRD)
-// - AC-06.2: INT-2 row A; DC-5 (`version_conflict`): INT-2 row C; Invariant 4 and plugins AC-10.6 (a plugin's record is `read_only` to the chat, a built-in one
-//   `admin_only` to a user who is not an administrator): INT-1 row A; DC-3 (the administrator's chat deletes a built-in record: `builtin` before the card): INT-1 row A.
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -250,17 +227,6 @@ describe('deep-agents / agent-types - the chat is a second door into the library
     }
   }, TEST_TIMEOUT_MS);
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: record tools act only within the asking user's rights - foreign, shared, system and built-in records are refused before any card, the data is not leaked
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-06.3, AC-06.4, AC-26.1 (the tool answer), DC-6, DC-7, Invariant 4. Design: UC-2, UC-2a, UC-3; KD-3; Flow 1 (the refusal branch).
-  // Catches: (1) the chat edits or deletes a colleague's record, a record opened to a role, or a system record for a non-administrator; (2) the refusal arriving AFTER a card;
-  //   (3) the administrator deleting a built-in record; (4) `read_record` / `list_records` leaking a private record or a server the user has no right to; (5) a chat call
-  //   that touches the stored self-learning flag.
-  // Plan correction (phase 6, item 7): R1 of row A is B's record OPENED to A's role (`read_only`); B's private record is row B's (`record_unavailable`, the text of a missing one).
-  // Plugins (design-plugins.md, the main chat's tools, AC-10.6): the chat changes only the user's personal records; a plugin's record - to its
-  //   recipient and to its own lead alike — answers `read_only`; a built-in record answers `admin_only` to a user who is not an administrator,
-  //   and its delete answers `builtin` to the administrator (KD-3, DC-3).
   it(
     'INT-1 A "rights": the chat refuses before any card a plugin record (read_only), a built-in record to a user (admin_only) and its delete to the administrator (builtin); nothing changes',
     async () => {
@@ -531,12 +497,6 @@ describe('deep-agents / agent-types - the chat is a second door into the library
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2: nothing is saved without the approved card, and what is saved is what the user saw - reject, stale version, administrator edit of the default deep agent
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-06.2, AC-06.6, DC-5, Invariant 3. Design: UC-3 (administrator half), UC-4 (reject and stale halves); KD-3 (`review`, `confirmed`); Flow 1.
-  // Catches: (1) a record created or changed before the decision, or after a rejection; (2) a lost update - an old card's approval overwriting an edit made in the library
-  //   after the card was shown; (3) a chat edit by the administrator that does not bump the version, writes no audit event, or is not what the users read next.
   it(
     'INT-2 A "reject": a rejected card saves nothing, the next approved card saves exactly one record with the id that card carried and the flag off',
     async () => {

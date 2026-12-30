@@ -28,7 +28,7 @@ import { TrackerSubtaskCount } from './tracker-fields';
 import { TrackerLabelsText } from './tracker-labels';
 import { TrackerStatusIcon } from './tracker-status';
 
-/** The filter's value: "Open" or one status (UXRD TT-02). */
+/** The filter's value: "Open" or one status. */
 export type Filter = 'open' | TrackerTaskStatus;
 
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'];
@@ -90,7 +90,7 @@ function TaskRows({
 }
 
 /**
- * One row (tracker-list.md, TX-04): status, the parent of a subtask, title, labels, priority, due date, the done
+ * One row (tracker-list.md): status, the parent of a subtask, title, labels, priority, due date, the done
  * subtasks, the conversations' state, the time of the last change; an empty field takes no place in the text and
  * keeps its slot in the columns. From 768 px of the list's width in columns, below in lines (the narrow variant).
  * The link's name tells them in hidden text in the order of MC-9; the visible parts are decorative.
@@ -201,7 +201,7 @@ export function ListSkeleton() {
   );
 }
 
-/** UXRD KD-2: the open statuses, what waits for the user first. */
+/** the open statuses, what waits for the user first. */
 const OPEN_GROUPS: readonly TrackerTaskStatus[] = [
   'needs_decision',
   'in_review',
@@ -215,7 +215,7 @@ type TaskGroup = {
 };
 
 /**
- * The open tasks by group (task-tracker KD-3): the groups in the order of UXRD KD-2, no empty group, and inside a
+ * The open tasks by group: the groups in the order of UXRD KD-2, no empty group, and inside a
  * group the server's order — recently changed first.
  */
 function groupOpenTasks(tasks: readonly TrackerTaskSummary[]): TaskGroup[] {

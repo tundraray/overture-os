@@ -88,7 +88,7 @@ export type OwnPreferences = Partial<{
   tourDoneAt: Date;
 }>;
 
-/** Users managed by an administrator (FR-33) and the user's own password (AC-33.3). */
+/** Users managed by an administrator and the user's own password. */
 @Injectable()
 export class UsersService {
   constructor(
@@ -162,7 +162,7 @@ export class UsersService {
   }
 
   /**
-   * A local account without roles (AC-33.1). 400 `weak_password`, 409 LOGIN_TAKEN or EMAIL_TAKEN;
+   * A local account without roles. 400 `weak_password`, 409 LOGIN_TAKEN or EMAIL_TAKEN;
    * the audit `admin_change` carries `password_changed` instead of the password.
    */
   async createLocal(
@@ -283,17 +283,17 @@ export class UsersService {
   }
 
   /**
-   * Blocks the user (KD-4, Flow 4, AC-07.2): in one transaction the status becomes `disabled`,
+   * Blocks the user: in one transaction the status becomes `disabled`,
    * every live session ends with `account_disabled` and `admin_change` is written. Running agents are
    * not stopped here: each ends at its next model or tool call, which the access gate refuses with
-   * `owner_disabled` (design-access.md KD-5). 404 USER_NOT_FOUND.
+   * `owner_disabled`. 404 USER_NOT_FOUND.
    */
   async disable(actorId: string, userId: string): Promise<AdminUserSummary> {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.disabled);
   }
 
   /**
-   * Sign-out on a device deletes its push subscription by the endpoint, whoever owns it (attention-push KD-3): only
+   * Sign-out on a device deletes its push subscription by the endpoint, whoever owns it: only
    * the browser knows its endpoint, and the answer is the same whatever happened.
    */
   async forgetPushDevice(endpoint: string): Promise<void> {
@@ -303,7 +303,7 @@ export class UsersService {
     });
   }
 
-  /** Unblocks the user (AC-07.4): only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
+  /** Unblocks the user: only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
   async enable(actorId: string, userId: string): Promise<AdminUserSummary> {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.active);
   }
@@ -320,7 +320,7 @@ export class UsersService {
       await this.users.update(user.id, { status });
       if (disabling) {
         await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
-        // attention-push KD-3: a disabled user has no device subscriptions; enabling does not bring them back.
+        // a disabled user has no device subscriptions; enabling does not bring them back.
         await this.pushSubscriptions.deleteByUser(user.id);
       }
       await this.auditLog.record({
@@ -405,7 +405,7 @@ export class UsersService {
     });
   }
 
-  /** Logs a refused own change and gives its 400 answer; the password stays as it was (AC-33.4). */
+  /** Logs a refused own change and gives its 400 answer; the password stays as it was. */
   private refuseOwnChange(
     userId: string,
     reason: IdentityValidationReason,

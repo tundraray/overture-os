@@ -168,7 +168,7 @@ export function TestRunRounds({
   );
 }
 
-/** "Agent" (CT-04 part 4, MC-10): the label, then version 1's definition folded until asked. */
+/** "Agent" (CT-04 part 4): the label, then version 1's definition folded until asked. */
 function AgentPart({ agent }: { agent: Agent }) {
   const t = useTranslations('library.testRun');
   const [open, setOpen] = useState(false);

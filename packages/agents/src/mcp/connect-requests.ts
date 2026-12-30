@@ -1,11 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 
-/** How long a connection request stays valid (design-mcp-connect.md, Runtime settings). */
+/** How long a connection request stays valid (Runtime settings). */
 const CONNECT_REQUEST_TTL_MS = 10 * 60 * 1000;
 const STATE_BYTES = 32;
 
-/** Whose account the connection makes: a user's, or the admin's that enables the server (Flow 1). */
+/** Whose account the connection makes: a user's, or the admin's that enables the server. */
 export type ConnectTarget = 'user' | 'admin';
 
 /** What a connection is begun with. */
@@ -18,7 +18,7 @@ export interface ConnectRequestInput {
   readonly redirectUrl: string;
   /** Issuer of the authorization server, compared with `iss` of the return (RFC 9207). */
   readonly issuer: string;
-  /** The conversation of the connection card the request was begun from; `null` — from the list (personal-token KD-4). */
+  /** The conversation of the connection card the request was begun from; `null` — from the list. */
   readonly conversationId: string | null;
 }
 
@@ -30,9 +30,9 @@ export interface ConnectRequest extends ConnectRequestInput {
 }
 
 /**
- * Connection requests in process memory (KD-6, ADR-0001: one API process; a restart loses begun
+ * Connection requests in process memory (one API process; a restart loses begun
  * connections). A request is taken at most once, within 10 minutes and only by the user who
- * began it (DC-5, Invariant 5).
+ * began it (Invariant 5).
  */
 @Injectable()
 export class ConnectRequests {

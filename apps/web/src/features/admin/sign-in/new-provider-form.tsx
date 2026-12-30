@@ -43,7 +43,6 @@ function chooseType(
 }
 
 /**
- * UXRD "New provider": the type and the button's name. "Create" saves a disabled provider and opens its
  * page, where its settings and "Data for the provider" are.
  */
 export function NewProviderForm() {

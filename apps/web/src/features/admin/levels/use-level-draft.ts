@@ -26,7 +26,7 @@ type LevelDraftOptions<R, L extends string, M> = {
   /** The value of a row the answer does not hold: a role of a server without access. */
   blank: LevelValue<L, M>;
   sameMarks: (a: M, b: M) => boolean;
-  /** The marks "Selected" starts with when the row comes from `from` (UXRD KD-10), by the response shown. */
+  /** The marks "Selected" starts with when the row comes from `from`, by the response shown. */
   startPick: (key: string, from: LevelValue<L, M>, shown: R | undefined) => M;
   /** Sends the changed rows; answers the route's response after the save. */
   save: (changed: readonly DraftRow<L, M>[]) => Promise<R>;
@@ -59,7 +59,7 @@ export type LevelDraftState<R, L extends string, M> = {
 };
 
 /**
- * The draft of a level tab (access-levels KD-7, UXRD KD-10, KD-11): it lives on the page, so switching tabs keeps
+ * The draft of a level tab: it lives on the page, so switching tabs keeps
  * it, and while it has changes the shell's `leaveGuard` asks MC-37 before leaving. "Save" sends only the
  * changed rows and takes the answer as the saved rows until the next read; a refusal leaves every change on screen.
  */

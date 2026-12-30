@@ -53,7 +53,7 @@ export interface MemoryWorld {
   readonly harness: TestApp;
   readonly admin: Session;
   readonly role: RunRole;
-  /** `managePlugins` (plugins KD-7): the author of a shared agent leads the plugin it is given through. */
+  /** `managePlugins`: the author of a shared agent leads the plugin it is given through. */
   readonly leads: RunRole;
   readonly model: string;
   readonly made: { readonly users: string[]; readonly roles: string[] };
@@ -139,7 +139,7 @@ export interface AgentRef {
 }
 
 /**
- * A self-learning deep agent of `author` given to `users` (plugins KD-1, KD-6): `author` joins the world's lead role,
+ * A self-learning deep agent of `author` given to `users`: `author` joins the world's lead role,
  * copies his agent into a plugin of his, releases it and gives it to `users`; he and they turn it on. Returns the
  * plugin's copy — the one agent every run of the case starts, by `<plugin>:<name>`.
  */

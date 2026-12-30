@@ -7,8 +7,6 @@ import type { NewHistoryEntry } from '../../session/history';
 import { chatTurns, entriesOf, writeDelivered } from './deliver';
 import { childrenInFlight } from './model-step';
 
-// DC-1, turn-context KD-2: in a chat every `user_message` of the user and every `retry` of a failed turn starts a
-// new turn; nothing else resets the counter here. Only `ChatAgent` counts so: every other agent keeps its counter.
 const message = (kind: string, payload: Record<string, unknown>): StepMessage =>
   ({ messageId: 'm1', kind, payload }) as StepMessage;
 
@@ -21,7 +19,7 @@ describe('the turn counter after delivery', () => {
     ],
     ['a chat resets on a retry', [message('retry', {})], 0],
     ['a chat keeps the counter on an interrupt', [message('interrupt', {})], 3],
-    // context-compaction KD-9: a compaction the user asked for starts no turn.
+    // a compaction the user asked for starts no turn.
     ['a chat keeps the counter on a compact', [message('compact', {})], 3],
     ['a chat keeps the counter without messages', [], 3],
   ])('%s', (_name, messages, expected) => {
@@ -29,10 +27,10 @@ describe('the turn counter after delivery', () => {
   });
 });
 
-// data-model design-runtime.md, KD-6, DC-44: a child's end becomes a `child_report` with the
+// a child's end becomes a `child_report` with the
 // failure's text cut to 1 000 characters, except when this step closes the child's `task` call — the call's
-// result already carries it, and a second report would tell the model twice — and except a question's end
-// (KD-3): the tool step reads the answer, the model gets no report of it.
+// result already carries it, and a second report would tell the model twice — and except a question's end: the tool
+// step reads the answer, the model gets no report of it.
 describe('the child reports of a step', () => {
   const FAILED = '00000000-0000-4000-8000-000000000001';
   const DONE = '00000000-0000-4000-8000-000000000002';

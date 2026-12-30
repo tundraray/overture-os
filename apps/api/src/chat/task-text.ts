@@ -66,7 +66,7 @@ export function lastTaskComments(
 }
 
 /**
- * The text of a tracker task (composer-context design-server.md, KD-2; tracker-extras KD-5): the title, the
+ * The text of a tracker task: the title, the
  * description, the status, the priority, the due date and the labels when set, the parent of a subtask, the subtasks
  * of a task and the last comments with their authors. The tracker's start message and a task mention's snapshot are
  * built on it.

@@ -1,23 +1,3 @@
-// tracker-extras / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/tracker-extras/design-server.md, KD-5 .. KD-7, Flows 1 .. 3, Contract Definitions, Invariants.
-// PRD: docs/features/tracker-extras/prd.md AC-01.x .. AC-05.x, NFR-02; DC-1 .. DC-8 of the design.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users
-// per test, the SSE client of `support/sseClient.ts`, no sleeps (synchronise on rows and events). A delegation's script is keyed by
-// its start message, written here as a literal: that the script answers is the proof the message reached the agent with exactly
-// these lines. A message with mentions is answered by a marker (`support/chat-replies.ts`): the model reads mention lines around it.
-//
-// Budget: Integration 4, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `packages/contracts/src/conversations/tracker.spec.ts`: the label rule (trim, case, duplicates, length, count, control
-//   characters); zod's own refusals of an empty patch, a malformed due date or an unknown priority (library behaviour).
-// - unit `apps/api/src/chat/task-text.spec.ts`: every line of the task text and when it is left out.
-// - `task-tracker-server.int.e2e-spec.ts`: rights on every task route by id, `tracker_report` rules, a title change's `summary`.
-// - not automated: a restart in the middle of a delete (AC-04.8: one `DELETE` in one transaction); NFR-01 (timing).
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -234,16 +214,8 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
     };
   }
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.9 "a subtask under another user's task by its id - the same answer as for a missing task, nothing created."
-  //   AC-02.4, NFR-02 "the label filter, the subtask counts and the parent of a row read only the user's own tasks."
-  //   Contract: `parentId` longer than 36 characters - 400 (it is logged before the check).
-  // Business constraint: rights and isolation between users.
-  // Catches: (1) the parent read without the owner condition, so B hangs a subtask on A's task (it would then show in A's view,
-  //   A's counts and A's cascade); (2) a foreign parent answered differently from a missing or a malformed one (a leak in itself);
-  //   (3) the label filter or `status=all` without the owner condition; (4) an unbounded `parentId` reaching the log.
   it(
-    'INT-1 AC-04.9, AC-02.4, NFR-02: a subtask under another user task answers as under a missing one and is not created; the label filter, the counts and the subtasks are the caller own',
+    'a subtask under another user task answers as under a missing one and is not created; the label filter, the counts and the subtasks are the caller own',
     async () => {
       const a = await user();
       const b = await user();
@@ -296,20 +268,8 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "a subtask is created with priority none, no due date and no labels; the parent does not change." AC-04.2 "a subtask
-  //   of a subtask - 409, nothing created." DC-6 "the task's view lists its subtasks of every status in the order they were created."
-  //   AC-04.4, DC-5 "a task's row counts all its subtasks - done of those not cancelled - whatever the filter hides; a subtask's row
-  //   names its parent when the filter hides the parent." DC-4 "`status=all` lists every status." AC-03.1 "by due date: nearest
-  //   first, none last." AC-03.2 "by priority: urgent first." AC-03.3 "ties - recently changed first." AC-01.3 "`dueDate: null`
-  //   removes the due date." DC-1 "a patch of one new field is accepted."
-  // Business constraint: data integrity of what the list shows (the order and the counts live in one query - no unit test sees them).
-  // Catches: (1) a new field not written by the repository (its closed insert and change types); (2) a subtask that inherits the
-  //   parent's fields or touches the parent; (3) a nested subtask let through; (4) counts taken over the filtered rows ("0 of 2"),
-  //   or counting cancelled ones; (5) a parent title lost when the parent is filtered out; (6) a wrong order key, nulls first, or
-  //   ties in creation order; (7) `status=all` read as the default open filter.
   it(
-    'INT-2 AC-01.3, AC-03.1 .. AC-03.3, AC-04.1, AC-04.2, AC-04.4, DC-1, DC-4 .. DC-6: subtasks start empty under one level only; the list counts and names parents past its filter and orders by due date and priority with ties recently changed first',
+    'subtasks start empty under one level only; the list counts and names parents past its filter and orders by due date and priority with ties recently changed first',
     async () => {
       const a = await user();
       const tracker = trackerOf(chatApi(harness.app, a));
@@ -442,16 +402,8 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.7 "deleting a task deletes its subtasks; the conversations of both stay and keep working." AC-04.8 "no subtask without
-  //   its parent." DC-7 "each conversation of the task and of its subtasks gets `change` `summary`, and its view reads
-  //   `trackerTask: null`."
-  // Business constraint: data integrity (the cascade's scope) and the user's open tabs.
-  // Catches: (1) a delete that leaves the subtasks, or takes another task's subtasks, or the conversations; (2) the signal sent to
-  //   the task's own conversations only, so an open subtask conversation keeps the caption of a deleted task; (3) the subtask
-  //   conversations read after the delete, when the links are gone; (4) a signal to a conversation of a task that stays.
   it(
-    'INT-3 AC-04.7, AC-04.8, DC-7: a delete takes the task and its subtasks only; every conversation of both gets summary and loses its task, a bystander keeps its own',
+    'a delete takes the task and its subtasks only; every conversation of both gets summary and loses its task, a bystander keeps its own',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
@@ -552,17 +504,8 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-05.1 .. AC-05.3 "the start message carries the priority, the due date, the labels, the subtasks with their statuses, and
-  //   for a subtask its parent's title and description." AC-05.4 "a change of the due date after the delegation writes nothing to
-  //   the conversation." DC-8 "a task mention's snapshot carries the same lines." AC-04.6 "delegating the parent does not touch its
-  //   subtasks; a report from its conversation changes the parent only; delegating a subtask does not touch the parent."
-  // Business constraint: what the agent is told about the task, and isolation of one task from another.
-  // Catches: (1) a delegation that reads the task text without the new fields, the parent or the subtasks (the service's
-  //   reads, not the pure function); (2) a mention snapshot built from other reads than the delegation's; (3) a field change that
-  //   is pushed into the running conversation; (4) a delegation or a report that moves the statuses of the related tasks.
   it(
-    'INT-4 AC-04.6, AC-05.1 .. AC-05.4, DC-8: the start message and a mention carry the priority, due date, labels, subtasks and parent; a later change writes nothing; delegations and reports move only their own task',
+    'the start message and a mention carry the priority, due date, labels, subtasks and parent; a later change writes nothing; delegations and reports move only their own task',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);

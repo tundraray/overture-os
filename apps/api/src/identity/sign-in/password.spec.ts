@@ -13,7 +13,7 @@ function policyAnswer(password: string): string {
   }
 }
 
-// KD-5, NFR-01: a password is 12..256 characters and is stored only as an argon2id hash.
+// a password is 12..256 characters and is stored only as an argon2id hash.
 describe('password policy and argon2id round trip', () => {
   it.each([
     ['11 characters', 'a'.repeat(11), 'weak_password'],

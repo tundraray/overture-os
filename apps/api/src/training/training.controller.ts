@@ -25,7 +25,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 
 import { TrainingService } from './training.service';
 
-/** The training of a deep agent (self-learning design-training.md); no `@AdminOnly` (KD-8). */
+/** The training of a deep agent; no `@AdminOnly`. */
 @Controller('library/:agentId/training')
 export class TrainingController {
   constructor(private readonly training: TrainingService) {}

@@ -32,8 +32,9 @@ export interface SentrySdk {
 }
 
 /**
- * `dataCollection` of every `Sentry.init` (personal-token KD-7): no HTTP body in any direction and no request header,
- * so a token in a body or an `Authorization` header never rides an event. The wrapper's own records carry what is needed.
+ * `dataCollection` of every `Sentry.init`: no HTTP body in any direction and no request header,
+ * so a token in a body or an `Authorization` header never rides an event. The wrapper's own records carry what is
+ * needed.
  */
 export const SENTRY_DATA_COLLECTION: {
   httpBodies: [];

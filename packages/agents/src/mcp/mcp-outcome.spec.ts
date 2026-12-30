@@ -11,7 +11,7 @@ import {
   type McpOutcomeResult,
 } from './mcp-outcome';
 
-// AC-13.1 (outcomes of a call): an MCP response becomes exactly one outcome with the server's whole text;
+// 1 (outcomes of a call): an MCP response becomes exactly one outcome with the server's whole text;
 // what the model gets of a long text is decided by the runner (large-result.spec.ts).
 
 const SERVER = 'backoffice';
@@ -78,7 +78,7 @@ describe('an MCP response becomes one outcome and read-only comes only from read
       },
     ],
     [
-      // chat-elements AC-01.3: the outcome is judged on the whole answer, not on what is left of it without links
+      // the outcome is judged on the whole answer, not on what is left of it without links
       'an answer of links only is a success',
       result({ content: [runbook] }),
       { outcome: 'success', text: '' },
@@ -90,9 +90,9 @@ describe('an MCP response becomes one outcome and read-only comes only from read
     ).toEqual(expected);
   });
 
-  // agent-harness AC-03.1, AC-03.2, AC-04.2, DC-3, DC-4 (KD-4): a call with no answer names its reason; a changing
+  // a call with no answer names its reason; a changing
   // call whose request may have run is `unknown` and must not be repeated unchecked. A `run_code` script's call
-  // goes through the same function (DC-5).
+  // goes through the same function.
   const failed = (why: string) => `The call to backoffice failed: ${why}.`;
   const maybeDone = (why: string) =>
     `The call to backoffice got no answer: ${why}. The action may have been carried out. ` +
@@ -186,7 +186,7 @@ describe('an MCP response becomes one outcome and read-only comes only from read
   });
 });
 
-// chat-elements AC-01.3, KD-1: a direct call's links leave its text and become sources — titled by their title, else
+// a direct call's links leave its text and become sources — titled by their title, else
 // their name, secrets masked.
 describe("a direct call's answer keeps its links apart from its text", () => {
   const mask = (text: string): string =>
@@ -278,8 +278,6 @@ describe("a direct call's answer keeps its links apart from its text", () => {
     expect({ text: answerText(shown), links }).toEqual(expected);
   });
 
-  // chat-elements Invariant 3, KD-3: an image block goes neither to the text nor to the full result (the script value
-  // `stored` is built from), but rides as bytes with the type the server named. Catches: base64 reaching the model.
   const PNG_BASE64 = 'iVBORw0KGgo=';
   const image = (data: string, mimeType: string) =>
     ({ type: 'image', data, mimeType }) as const;

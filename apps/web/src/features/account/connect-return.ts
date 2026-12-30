@@ -5,8 +5,8 @@ import {
 } from '@overture-os/client';
 
 /**
- * The outcome of the administrator's own connection, handed back on `/admin/servers/<name>` (design-admin.md,
- * DC-9): `?connected=1`, `?error=connect_failed` or `?error=tools_failed`.
+ * The outcome of the administrator's own connection, handed back on `/admin/servers/<name>`: `?connected=1`,
+ * `?error=connect_failed` or `?error=tools_failed`.
  */
 export type AdminConnectReturn =
   'connected' | 'connect_failed' | 'tools_failed';

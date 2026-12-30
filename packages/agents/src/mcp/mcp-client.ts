@@ -20,7 +20,7 @@ export const CLIENT_INFO = {
   version: '1.0.0',
 } as const;
 
-/** The MCP Apps extension every connection declares (chat-forms KD-5): a server may then list tools with a `ui://` widget. */
+/** The MCP Apps extension every connection declares: a server may then list tools with a `ui://` widget. */
 const UI_EXTENSION = {
   'io.modelcontextprotocol/ui': { mimeTypes: [MCP_APP_MIME_TYPE] },
 };
@@ -60,7 +60,7 @@ export interface McpCallToolOptions extends McpConnectionOptions {
 }
 
 /**
- * Answers the server's `elicitation/create` of one call (chat-forms KD-4): the client declares only the form mode.
+ * Answers the server's `elicitation/create` of one call: the client declares only the form mode.
  * The time it waits is not counted in `MCP_CALL_TIMEOUT_MS`; `signal` aborts when the call ends for any reason.
  */
 export interface McpElicitationHandler {
@@ -143,7 +143,7 @@ function callBudget(timeoutMs: number): CallBudget {
 
 /**
  * Opens a connection with the caller's credentials, runs `use` on it and closes it whatever happens, so no
- * token and no session outlives the call (KD-3, Invariant 1). One deadline bounds the whole call, the handshake
+ * token and no session outlives the call (Invariant 1). One deadline bounds the whole call, the handshake
  * included: `MCP_CALL_TIMEOUT_MS` or the step's signal, whichever comes first. With `elicitation` the client
  * declares the form mode and answers the server's requests through it, the waits not counted in the deadline.
  */
@@ -200,7 +200,7 @@ async function withConnection<T>(
 }
 
 /**
- * MCP over Streamable HTTP with a connection per call (KD-3): each call creates its client and transport,
+ * MCP over Streamable HTTP with a connection per call: each call creates its client and transport,
  * does `initialize` and its request, and closes the connection. Nothing is kept between calls.
  */
 @Injectable()
@@ -230,7 +230,7 @@ export class McpClient {
     );
   }
 
-  /** Reads one resource (an MCP App's `ui://` widget, chat-forms KD-5); a client error comes back as with `callTool`. */
+  /** Reads one resource (an MCP App's `ui://` widget); a client error comes back as with `callTool`. */
   async readResource(
     options: McpReadResourceOptions,
   ): Promise<McpAnswer<ReadResourceResult>> {

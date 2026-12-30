@@ -4,7 +4,7 @@ import { app } from './app';
 import { identityUsers } from './identity-users';
 
 /**
- * A send key a user's send took (runtime-fixes design-send.md, Data Model, KD-1): written first in
+ * A send key a user's send took: written first in
  * the send's transaction, so a retry with the same key finds the row and creates nothing. The primary key
  * starts with the user and serves as the index of the reference.
  */

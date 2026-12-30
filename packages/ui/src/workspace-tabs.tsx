@@ -75,8 +75,8 @@ export function WorkspaceTabs({
   const selected = selectedTabOf(state);
   const hintId = useId();
 
-  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7); "Ask aside" in the beside
-  // conversation's field, which appears with its tab's body (design-beside.md, KD-4).
+  // An open from the feed or the menu puts focus on the selected pill; "Ask aside" in the beside
+  // conversation's field, which appears with its tab's body.
   useEffect(() => {
     if (focusPending === null) return;
     panel.setState({ focusPending: null });
@@ -336,7 +336,7 @@ function Pill({
   );
 }
 
-/** «+» (MC-3): the conversation's views; an open view is selected, another opens at the end of the row. */
+/** «+»: the conversation's views; an open view is selected, another opens at the end of the row. */
 function ViewMenu({
   panel,
   views,

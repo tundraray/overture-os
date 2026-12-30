@@ -92,7 +92,7 @@ type TabOf<K extends PanelTabKind> = Extract<PanelTab, { kind: K }>;
 type BodyProps<T> = { tab: T; onClose: () => void };
 
 /**
- * A kind of tab (feed-widgets design-web.md, «Вид вкладки»): the pill's name and the body, its icon in `PANEL_TAB_ICON`; `Hint` — what the
+ * A kind of tab: the pill's name and the body, its icon in `PANEL_TAB_ICON`; `Hint` — what the
  * pill's tooltip always shows, where the name alone does not say it (a widget's server, an agent's start).
  */
 type TabView<K extends PanelTabKind> = {
@@ -108,7 +108,7 @@ type AnyTabView = {
   Body: FC<BodyProps<PanelTab>>;
 };
 
-/** The name of a view of the conversation, without a count (UXRD FW-01). */
+/** The name of a view of the conversation, without a count. */
 function ViewName({
   view,
 }: {
@@ -131,7 +131,7 @@ function RunName() {
   return t(run?.testRun === true ? 'testRun.tab' : 'training.tab');
 }
 
-/** An item's pill: the name its card or list showed, kept in the tab's params (KD-4); it reads nothing. */
+/** An item's pill: the name its card or list showed, kept in the tab's params; it reads nothing. */
 function ItemName({ tab }: { tab: { name: string } }) {
   return tab.name;
 }
@@ -168,7 +168,7 @@ function AgentHint({ tab }: { tab: TabOf<'agent'> }) {
   );
 }
 
-/** The view «Memory» (EL-12): the MC-9 line over the table of «My memory». */
+/** The view «Memory»: the MC-9 line over the table of «My memory». */
 function MemoryBody() {
   const t = useTranslations('account.memory');
   return (
@@ -180,8 +180,8 @@ function MemoryBody() {
 }
 
 /**
- * The tabs the panel holds (feed-widgets KD-2): views of the conversation keep their own bodies (UXRD FW-03), items
- * read themselves by their key with the FW-03 states (KD-4).
+ * The tabs the panel holds: views of the conversation keep their own bodies, items
+ * read themselves by their key with the FW-03 states.
  */
 const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   schema: {
@@ -244,7 +244,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   },
   beside: {
     Label: ({ tab }) => <BesideName threadId={tab.threadId} />,
-    // Another conversation mounts a fresh runtime and field (design-beside.md, KD-1).
+    // Another conversation mounts a fresh runtime and field.
     Body: ({ tab, onClose }) => (
       <BesideTabBody
         key={tab.threadId}
@@ -348,7 +348,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
 const viewOf = (tab: PanelTab): AnyTabView =>
   PANEL_TABS[tab.kind] as AnyTabView;
 
-/** A file's pill shows its kind's icon (file-preview FP-04); any other tab its kind's. */
+/** A file's pill shows its kind's icon; any other tab its kind's. */
 function PillIcon({ tab }: { tab: PanelTab }) {
   const Icon =
     tab.kind === 'file' ? fileKindIcon(tab.name) : PANEL_TAB_ICON[tab.kind];
@@ -356,7 +356,7 @@ function PillIcon({ tab }: { tab: PanelTab }) {
   return <Icon aria-hidden />;
 }
 
-/** The views of the conversation the menu «+» offers, in its order (UXRD FW-01); the palette lists the same ones. */
+/** The views of the conversation the menu «+» offers, in its order; the palette lists the same ones. */
 export function menuViews({
   chatTasks,
   documents,
@@ -372,7 +372,7 @@ export function menuViews({
   if ((documents.data?.documents.length ?? 0) > 0)
     views.push({ kind: 'documents' });
   if (run !== null) views.push({ kind: 'run' });
-  // Every conversation has its files view (conversation-files DC-11) and, after it, the user's memory (EL-12).
+  // Every conversation has its files view and, after it, the user's memory.
   views.push({ kind: 'files' }, { kind: 'memory' });
   return views;
 }

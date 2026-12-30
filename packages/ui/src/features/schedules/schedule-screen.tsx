@@ -64,7 +64,7 @@ import {
   zoneLine,
 } from './schedule-parts';
 
-/** Rows of the settings skeleton (SH-05, Loading). */
+/** Rows of the settings skeleton (Loading). */
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
 
 type Action = 'pause' | 'resume' | 'run';
@@ -171,7 +171,7 @@ function SchedulePage({
         ...fields(),
         ...describeApiError(cause),
       });
-      // MC-9: a `this_conversation` schedule whose conversation is gone has nowhere to send; "Edit" fixes it.
+      // a `this_conversation` schedule whose conversation is gone has nowhere to send; "Edit" fixes it.
       if (
         isApiRequestError(cause) &&
         cause.code === SchedulesErrorCodeSchema.enum.SCHEDULE_NOT_RUNNABLE &&
@@ -318,7 +318,7 @@ function SchedulePage({
 
 /**
  * An action of the header. While any action runs it is unavailable only to the pointer (`aria-disabled`), so the
- * focused button keeps focus — "Pause" and "Resume" swap in the same button (UXRD, focus order).
+ * focused button keeps focus — "Pause" and "Resume" swap in the same button (focus order).
  */
 function ActionButton({
   busy,
@@ -348,7 +348,7 @@ function ActionButton({
   );
 }
 
-/** SH-05 pairs (MC-8, chat-scheduling SP-02): the label over the value below 640 px, at its left from 640 px. */
+/** SH-05 pairs: the label over the value below 640 px, at its left from 640 px. */
 function Settings({
   schedule,
   conversationTitle,

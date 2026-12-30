@@ -22,7 +22,7 @@ function saveFile({
 }
 
 /**
- * The text of a file's first `TEXT_PREVIEW_BYTES` (file-preview KD-3): the rest is not transferred. A character cut by
+ * The text of a file's first `TEXT_PREVIEW_BYTES`: the rest is not transferred. A character cut by
  * the limit is left out rather than shown as a replacement mark.
  */
 async function readFileText(fileId: string): Promise<string> {
@@ -34,13 +34,13 @@ async function readFileText(fileId: string): Promise<string> {
   return decodeFilePreview(bytes);
 }
 
-/** A file's whole bytes (file-preview KD-2: a PDF for a new browser tab). */
+/** A file's whole bytes (a PDF for a new browser tab). */
 function readFile(fileId: string): Promise<Uint8Array<ArrayBuffer>> {
   return readFileBytes({ path: fileContentUrl(fileId) });
 }
 
 /**
- * The conversation's export file, saved by the browser under `name` (history-organisation KD-7): the API sends it
+ * The conversation's export file, saved by the browser under `name`: the API sends it
  * without a name. 422 `EXPORT_TOO_LARGE` carries the limit.
  */
 function exportThread(threadId: string, name: string): Promise<void> {
@@ -48,7 +48,7 @@ function exportThread(threadId: string, name: string): Promise<void> {
 }
 
 /**
- * A new conversation from an export file (history-organisation Flow 4): the file and the title mark `titleSuffix` as
+ * A new conversation from an export file: the file and the title mark `titleSuffix` as
  * `multipart/form-data` parts. 400 `IMPORT_INVALID`, 413 `FILE_TOO_LARGE` or `IMPORT_FILE_TOO_LARGE` refuse it.
  */
 async function importThread(

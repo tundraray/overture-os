@@ -1,7 +1,7 @@
 import type { ScheduleRule } from '@overture-os/contracts';
 
 /**
- * The due-time rule of schedules (design-schedules.md, KD-7): terms of a rule in its IANA time zone, counted
+ * The due-time rule of schedules: terms of a rule in its IANA time zone, counted
  * with the `Temporal` built into Node 26. A local time the day does not have (clocks moved forward) becomes
  * the first time that exists after it; a repeated one (clocks moved back) is taken the first time.
  */
@@ -76,7 +76,7 @@ function nextOnDays(
 
 /**
  * Why the rule cannot be a schedule's, or `null`: an unknown time zone, a date the calendar lacks, or a `once`
- * term not after `now` (design-schedules.md, DC-2). The shape of the rule is the contract schema's.
+ * term not after `now`. The shape of the rule is the contract schema's.
  */
 export function ruleProblem(
   rule: ScheduleRule,
@@ -119,7 +119,7 @@ export function nextTermAfter(
 
 /**
  * The terms from `expected` through `now`, earliest first: `expected` itself and every later one not after
- * `now`. All but the last are the terms the server missed (FR-06); `[]` when `expected` is still ahead.
+ * `now`. All but the last are the terms the server missed; `[]` when `expected` is still ahead.
  */
 export function termsThrough(
   input: RuleInput,

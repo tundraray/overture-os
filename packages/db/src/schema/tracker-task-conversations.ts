@@ -7,7 +7,7 @@ import { externalText } from './helpers';
 import { trackerTasks } from './tracker-tasks';
 
 /**
- * The link of a task with a conversation its delegation opened (task-tracker design-server.md, KD-1, Data Model):
+ * The link of a task with a conversation its delegation opened:
  * written in the delegation's transaction with the conversation's root (rule 1). The conversation is the key — it
  * belongs to at most one task, and its view and `tracker_report` find the task by it. The agent and its name at
  * the delegation are both null for the chat agent; the agent's key is nulled when its row goes, the name stays.

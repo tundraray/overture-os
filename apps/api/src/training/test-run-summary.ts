@@ -22,7 +22,7 @@ const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
 export const TEST_RUN_SUMMARY_TOOLS = [CREATE_AGENT_TOOL, PROPOSE_VERSION_TOOL];
 
 /**
- * The summary of a test run in its trainer's history view (create-and-test design-trainer-dialog.md, KD-9):
+ * The summary of a test run in its trainer's history view:
  * the phase, the task in progress, the agent and the rounds with the call that started each — all
  * derived from the row, the pool, the run's versions and the trainer's history.
  */

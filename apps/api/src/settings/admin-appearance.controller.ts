@@ -16,7 +16,7 @@ import { settingsResponse, SettingsService } from './settings.service';
 const APPEARANCE_SETTINGS = 'appearance_settings';
 
 /**
- * The organisation's theme for an administrator (theming design-preference.md, KD-2, Flow 4), the key
+ * The organisation's theme for an administrator, the key
  * `appearance_settings` of `settings`. The body is checked by the contract schema (400 VALIDATION_FAILED, nothing
  * changes); `SettingsService` writes the key with its `admin_change`.
  */

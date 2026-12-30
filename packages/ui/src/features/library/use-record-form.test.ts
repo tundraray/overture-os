@@ -86,14 +86,14 @@ type Row = {
   status: RecordFormStatus;
   values: AgentDefinition;
   version: number | null;
-  /** MC-10: the saved version and the changed fields' labels; `null` — no conflict block. */
+  /** the saved version and the changed fields' labels; `null` — no conflict block. */
   conflict?: { saved: number | null; fields: string[] } | null;
   error?: LibraryErrorText | null;
   /** Who sees the record, as the header shows it. */
   audience?: RecordAudience;
 };
 
-// Transitions of the editor's form (design-web.md, «State Transitions and Invariants»; Invariants 1, 2; DC-3, DC-4).
+// Transitions of the editor's form («State Transitions and Invariants»; Invariants 1, 2).
 const rows: Row[] = [
   {
     name: 'typing the saved value back is no change',

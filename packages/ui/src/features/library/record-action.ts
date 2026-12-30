@@ -37,7 +37,7 @@ export type RecordActionInput = {
   action: RecordChange;
   /** The version the edit started from; `null` for a change that sends none. */
   version: number | null;
-  /** Reads the saved record after a version conflict (Flow 1), so the log and MC-10 get its version. */
+  /** Reads the saved record after a version conflict, so the log and MC-10 get its version. */
   readSaved?: () => Promise<RecordDetail>;
 };
 

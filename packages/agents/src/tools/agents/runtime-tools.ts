@@ -48,7 +48,7 @@ import { createStartAgentTool } from './start-agent';
 import { childTooDeep } from './start-child';
 import { createStartDeepAgentTool } from './start-deep-agent';
 
-/** The tool whose declaration also gives `read_agent_history` (descendant-history KD-1). */
+/** The tool whose declaration also gives `read_agent_history`. */
 const LIST_AGENTS_TOOL = RecordToolSchema.enum.list_agents;
 
 /** The tools that start a child: not given at the depth limit. */
@@ -59,8 +59,9 @@ const START_TOOLS: readonly string[] = [
 
 /**
  * The runtime tools (tool-declaration.md), what the platform gives every agent as a system capability: the session's
- * task list (`task_create`, `task_update`, `task_get`, `task_list`; design-task-list.md KD-2) and `start_agent`,
- * `start_deep_agent`, `stop_agent`, `message_agent`, `list_agents` and `read_agent_history`, built once on the runtime's primitives and the
+ * task list and `start_agent`,
+ * `start_deep_agent`, `stop_agent`, `message_agent`, `list_agents` and `read_agent_history`, built once on the
+ * runtime's primitives and the
  * session write. An agent gets them at the start of each turn, bound to its launch context — the caller carries the
  * owner, root, parent and depth (`runtimeToolsOf`).
  */
@@ -140,8 +141,8 @@ export class RuntimeTools {
 
 /**
  * The runtime tools of an agent's turn: those its declaration selects (`declaredTools`: the named ones, and
- * `start_deep_agent` of a root), `read_agent_history` right after `list_agents` when it selects that one
- * (descendant-history KD-1), without the start tools when a child of the caller would be deeper than
+ * `start_deep_agent` of a root), `read_agent_history` right after `list_agents` when it selects that one, without the
+ * start tools when a child of the caller would be deeper than
  * `AGENT_MAX_DEPTH`.
  */
 export function runtimeToolsOf(

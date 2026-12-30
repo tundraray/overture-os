@@ -72,7 +72,7 @@ export class AdminModelProvidersController {
     return this.providersAdmin.remove(req.user.id, name);
   }
 
-  /** One request with the stored address and key, no model call (FR-15). 404. */
+  /** One request with the stored address and key, no model call. 404. */
   @Post(':name/check')
   @HttpCode(200)
   check(@Param('name') name: string): Promise<ModelProviderCheck> {

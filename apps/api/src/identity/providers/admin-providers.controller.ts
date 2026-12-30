@@ -15,7 +15,7 @@ import type { AuthedRequest } from '../auth-user';
 
 import { ProvidersService } from './providers.service';
 
-/** Sign-in providers for an administrator (design-identity.md, Contract Definitions). */
+/** Sign-in providers for an administrator (Contract Definitions). */
 @Controller('admin/providers')
 @AdminOnly()
 export class AdminProvidersController {

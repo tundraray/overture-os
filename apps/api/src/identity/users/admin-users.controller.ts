@@ -31,7 +31,7 @@ import type { AuthedRequest } from '../auth-user';
 
 import { UsersService } from './users.service';
 
-/** Users for an administrator (design-identity.md, Contract Definitions). */
+/** Users for an administrator (Contract Definitions). */
 @Controller('admin/users')
 @AdminOnly()
 export class AdminUsersController {
@@ -54,7 +54,7 @@ export class AdminUsersController {
       : this.users.listForShare(query);
   }
 
-  /** A local account without roles (AC-33.1): 201 `AdminUserSummary`. */
+  /** A local account without roles: 201 `AdminUserSummary`. */
   @Post()
   create(
     @Body(new ZodValidationPipe(CreateLocalUserBodySchema))
@@ -70,7 +70,7 @@ export class AdminUsersController {
     return this.users.detail(id);
   }
 
-  /** 204; the user's sessions are ended (DC-16). */
+  /** 204; the user's sessions are ended. */
   @Put(':id/password')
   @HttpCode(204)
   resetPassword(
@@ -93,7 +93,7 @@ export class AdminUsersController {
     return this.users.setPersonalAdmin(req.user.id, id, body.enabled);
   }
 
-  /** Blocks the user (Flow 4): 200 `AdminUserSummary`; his sessions are ended at once. */
+  /** Blocks the user: 200 `AdminUserSummary`; his sessions are ended at once. */
   @Post(':id/block')
   @HttpCode(200)
   block(

@@ -7,7 +7,7 @@ import {
   type FormViolation,
 } from './form';
 
-// chat-forms AC-01.4, KD-2: the one check of a form's answers, shared by the web and `POST /api/decisions/:decisionId`.
+// the one check of a form's answers, shared by the web and `POST /api/decisions/:decisionId`.
 // Catches an answer that passes although a required field is empty, a number is out of bounds or not whole, a value
 // has the wrong format or kind, a label is not among the options, the count of chosen labels breaks the limits,
 // several answers are given where one is allowed, an id is unknown, or "Other" is written where the step allows none.
@@ -180,7 +180,7 @@ const fields = (...list: Record<string, unknown>[]) => ({
 });
 const text = (id: string) => ({ kind: 'text', id, label: id });
 
-// chat-forms KD-2: a form the agent sends is closed beyond the shape of its parts. Catches a form accepted although
+// a form the agent sends is closed beyond the shape of its parts. Catches a form accepted although
 // its ids repeat, it holds more than twelve fields, its labels repeat, or its bounds cross or are not dates.
 describe('FormSchema', () => {
   it.each<[string, unknown[], string]>([

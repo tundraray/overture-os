@@ -21,7 +21,7 @@ Overture OS is a proof of concept, not a product in production.
 - Types carry invariants: a value always present in a case is required there (a discriminated union), so no caller guards or stubs an impossible state.
 - English is the default language of the product and the only language of code and tests: identifiers, comments, literals, built-in rows, test data and test expectations. Russian lives only in the `ru` translation catalogue and in `docs/`.
 - Rules, skills and model prompts (CLAUDE.md, `.claude/`, system prompts, tool descriptions) are written in English; only a quoted interface label keeps its language. Answer the user in the language they write in, and every prompt of a product agent leads to the same: `LANGUAGE_RULE` in `packages/agents` adds it to each agent call.
-- A comment or test name says what this place does, in plain words. It carries no document codes, decision ids or history (AC-, KD-, FR-, MC-, ADR numbers, «as decided», «was»), so it never needs an edit when a document changes.
+- A comment or test name says what this code does, in plain words, and nothing else. It never refers to a requirement, a document or a decision: no document names or paths, no codes (AC-, KD-, FR-, DC-, UC-, MC-, INT-, ADR and the like), no feature names as a source, no history («as decided», «was»). A test file has no header that maps tests to criteria.
 - Simple, readable code first: clear names, small functions and files with one job each, straight control flow. Clever code loses to obvious code.
 - Describe the architecture: layers, package boundaries and dependency direction are written down (Design Docs, ADRs, `docs/code-system/`) and kept in step with the code.
 - Review red flags for simplicity — each needs a reason or goes:

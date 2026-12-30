@@ -4,7 +4,7 @@ import { trackerTickets } from '../tracker';
 
 import { defineTool, type FixtureTool } from './fixture-tool';
 
-/** The address of the tracker's widget (MCP Apps, chat-forms FR-05). */
+/** The address of the tracker's widget (MCP Apps). */
 export const TICKET_CARD_URI = 'ui://tracker/ticket-card';
 
 /** The type of an MCP App's widget resource. */
@@ -54,7 +54,7 @@ export const getTicketTool: FixtureTool = {
   ui: APP_ONLY,
 };
 
-/** The widget's change, which the platform refuses (KD-6): it answers without changing the dataset. */
+/** The widget's change, which the platform refuses: it answers without changing the dataset. */
 export const closeTicketTool: FixtureTool = {
   ...defineTool({
     name: 'close_ticket',

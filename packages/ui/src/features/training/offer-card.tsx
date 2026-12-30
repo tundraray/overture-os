@@ -21,7 +21,7 @@ import { RecordLabel } from '../library/record-label';
 type Pressed = 'take' | 'create';
 
 /**
- * "There is a similar agent" (CT-07, MC-15) in the waiting stack: the card of a `trainer.offer` decision — a library
+ * "There is a similar agent" in the waiting stack: the card of a `trainer.offer` decision — a library
  * agent the trainer found for the task and why it fits. "Take this agent" accepts it, "Create a new one" refuses it.
  */
 export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {

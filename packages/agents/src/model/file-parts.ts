@@ -1,9 +1,9 @@
 import type { FileSummary } from '@overture-os/contracts';
 
 /**
- * What a provider kind takes in one call (conversation-files design-server.md, «Как модель получает вложение»):
+ * What a provider kind takes in one call:
  * the image formats, the largest image and the bytes of all images and PDFs together. Sizes count the base64 the
- * request carries, not the raw bytes. Whether a PDF goes is the model's mark, not the kind's (model-catalogue KD-7).
+ * request carries, not the raw bytes. Whether a PDF goes is the model's mark, not the kind's.
  */
 export interface FileThresholds {
   readonly imageTypes: readonly string[];
@@ -60,7 +60,7 @@ function deliveryByKind(file: FileSummary, model: FileModel): FileDelivery {
 }
 
 /**
- * The rule of kind (KD-4, DC-7): how the model gets each attachment of a call, `files` in message order, oldest
+ * The rule of kind: how the model gets each attachment of a call, `files` in message order, oldest
  * first. Images and PDFs the rule lets through take bytes from the newest message back while the call total lasts;
  * an older one past it is withheld as too large.
  */

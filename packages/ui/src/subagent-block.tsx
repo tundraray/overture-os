@@ -44,7 +44,7 @@ type SubagentAnnouncement =
       };
     };
 /**
- * A launch call of the step as the block reads it (KD-3, KD-4, KD-5): its agents in launch order, their reports and
+ * A launch call of the step as the block reads it: its agents in launch order, their reports and
  * its arguments.
  */
 export type LaunchCall = LaunchData & {
@@ -61,7 +61,7 @@ function argOf(args: unknown, key: string): string | undefined {
 }
 
 /**
- * The name a call gives an agent not created yet (DC-3): the task's description, else the deep agent's name, else the
+ * The name a call gives an agent not created yet: the task's description, else the deep agent's name, else the
  * subagent's name — never a record name while a description is there.
  */
 const pendingNameOf = (args: unknown, toolName: string): string =>
@@ -70,7 +70,7 @@ const pendingNameOf = (args: unknown, toolName: string): string =>
   argOf(args, 'subagentType') ??
   toolName;
 
-/** The delegation's status (UXRD TL-06): waiting while one waits, working while one works, failed when none is done. */
+/** The delegation's status: waiting while one waits, working while one works, failed when none is done. */
 function delegationStatus(nodes: readonly AgentNode[]): AgentStatusView {
   if (nodes.some(subtreeWaits)) return 'awaiting_confirmation';
   if (nodes.some((node) => isActive(node.status))) return 'working';
@@ -110,7 +110,7 @@ export function LaunchBlock({
   const to = feedAgent ?? t('report.to');
 
   const items = useMemo((): BlockItem[] => {
-    /** The handoff of a completed agent's report (KD-9, MC-9). */
+    /** The handoff of a completed agent's report. */
     const handoffOf = (
       key: string,
       node: AgentNode,

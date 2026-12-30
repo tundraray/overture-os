@@ -24,7 +24,7 @@ export type AgentFieldProps = {
 };
 
 /**
- * "Agent" of the schedule dialog and of "Delegate to agent" (task-tracker KD-4; schedules SH-02): "Chat agent" first,
+ * "Agent" of the schedule dialog and of "Delegate to agent" (schedules SH-02): "Chat agent" first,
  * then the given agents with the icons of their kinds.
  */
 export function AgentField({

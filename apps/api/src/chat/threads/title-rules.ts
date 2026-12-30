@@ -4,7 +4,7 @@ import {
 } from '@overture-os/contracts';
 
 /**
- * The system instruction of the title call (read-marks KD-5): the user's messages, oldest first, are data; the answer
+ * The system instruction of the title call: the user's messages, oldest first, are data; the answer
  * is the title only, naming the topic of the conversation by its latest messages. The first title sends one message.
  */
 export const TITLE_SYSTEM_PROMPT = [
@@ -24,7 +24,7 @@ export type TitleSource = {
 };
 
 /**
- * The title of a message without text but with files (conversation-files DC-4): their names joined with
+ * The title of a message without text but with files: their names joined with
  * ", ", cut to `GENERATED_THREAD_TITLE_MAX_LENGTH` code points, with no model call; `null` when the message has text
  * or no files, and the title model decides.
  */

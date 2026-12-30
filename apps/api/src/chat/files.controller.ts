@@ -73,9 +73,9 @@ function toFileItem({ access, item }: Opened<FileItemRow>): FileItem {
 }
 
 /**
- * Upload of a conversation file (conversation-files design-server.md, KD-1, KD-3, Flow 1): before any message and any
+ * Upload of a conversation file: before any message and any
  * conversation, owned by the user of the session. The limit of `file_settings` is read for this request. The log
- * record holds the file's id, name, kind and size, never its bytes (NFR-01). One file and its bytes are read at the
+ * record holds the file's id, name, kind and size, never its bytes. One file and its bytes are read at the
  * file's own address by its owner and its holders; a missing, a closed and a malformed `fileId` answer alike, 404.
  */
 @Controller('files')

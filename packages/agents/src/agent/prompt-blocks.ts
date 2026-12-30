@@ -25,13 +25,13 @@ import { readToolResultSettings } from '../tools/results/large-result';
 import { agentOwner } from './agent-state';
 import { turnContextOf, type TurnContext } from './step/turn-context';
 
-/** The line before the administrator's text (agent-guidance design-server.md, KD-3): no envelope, it is instructions. */
+/** The line before the administrator's text: no envelope, it is instructions. */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
 /** The line before the text of the user the task runs for. */
 const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
-/** The two instruction blocks of an agent's state, each `null` when its text is empty (AC-03.2, AC-04.7). */
+/** The two instruction blocks of an agent's state, each `null` when its text is empty. */
 export interface InstructionBlocks {
   readonly organisation: string | null;
   readonly personal: string | null;
@@ -43,7 +43,7 @@ function block(heading: string, text: string): string | null {
 
 /**
  * The data of the state an agent tells its model, read fresh once a step and never kept in the
- * object (ADR-0023): the instructions, the turn context, the memory index, the session's task list; and a schedule's
+ * object: the instructions, the turn context, the memory index, the session's task list; and a schedule's
  * access level and the settings of large results.
  */
 @Injectable()
@@ -59,20 +59,20 @@ export class PromptBlocks {
     >,
     @Inject(MemoriesRepository)
     private readonly memoryRows: Pick<MemoriesRepository, 'index'>,
-    /** The schedule whose mark the conversation's last message carries (improvements KD-2). */
+    /** The schedule whose mark the conversation's last message carries. */
     @Inject(SchedulesRepository)
     private readonly scheduleRows: Pick<SchedulesRepository, 'findOwned'>,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
-    /** The date of the turn context (turn-context KD-1); the tests fix it. */
+    /** The date of the turn context; the tests fix it. */
     @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(AGENTS_CONFIG)
     private readonly config: Pick<AgentsConfig, 'assistantNames'>,
   ) {}
 
   /**
-   * The organisation's and the task owner's instructions (KD-4): the key `organisation_instructions` and the owner's
-   * `instructions` — the user the run is for, not the version's author (AC-04.2). The log carries lengths only.
+   * The organisation's and the task owner's instructions: the key `organisation_instructions` and the owner's
+   * `instructions` — the user the run is for, not the version's author. The log carries lengths only.
    */
   async instructions(ctx: StepContext): Promise<InstructionBlocks> {
     const ownerId = agentOwner(ctx);
@@ -113,8 +113,9 @@ export class PromptBlocks {
   }
 
   /**
-   * The turn context of a step (KD-1, NFR-02): by the owner of the step's task only — his name and zone, and the zone
-   * of `scheduleId`, the schedule whose permission the step has (`attendanceOf`, read once by the step); a deleted schedule's turn takes the user's zone.
+   * The turn context of a step: by the owner of the step's task only — his name and zone, and the zone
+   * of `scheduleId`, the schedule whose permission the step has (`attendanceOf`, read once by the step); a deleted
+   * schedule's turn takes the user's zone.
    */
   async turnContext(
     ctx: StepContext,
@@ -160,14 +161,14 @@ export class PromptBlocks {
     );
   }
 
-  /** The session's task list, a section of the state (context-compaction KD-6). */
+  /** The session's task list, a section of the state. */
   taskList(taskId: string): ReturnType<ConversationTasksRepository['list']> {
     return this.sessionTaskRows.list(taskId);
   }
 
   /**
    * The access level of a schedule, read by its id and the owner; a deleted or another's schedule reads as none:
-   * `read` (chat-scheduling KD-3).
+   * `read`.
    */
   async scheduleAccess(
     scheduleId: string,

@@ -105,7 +105,7 @@ interface Told {
   readonly schedules: number;
 }
 
-/** A personal token to store for the pair «user — server» (personal-token KD-1); never logged. */
+/** A personal token to store for the pair «user — server»; never logged. */
 export interface McpTokenSave {
   readonly ownerId: string;
   readonly server: string;
@@ -113,7 +113,7 @@ export interface McpTokenSave {
   readonly source: McpTokenSource;
 }
 
-/** A server the user may use and the names of its tools he has the right to (deep-agents KD-3). */
+/** A server the user may use and the names of its tools he has the right to. */
 export interface UsableMcpServer {
   readonly server: string;
   readonly tools: readonly string[];
@@ -124,11 +124,11 @@ export interface McpConnectBegin {
   readonly server: string;
   readonly target: ConnectTarget;
   /**
-   * The id of the connection card the user connects from (personal-token KD-4): when it names his open
+   * The id of the connection card the user connects from: when it names his open
    * `agents.connect` card for this server, the return leads to the card's conversation; otherwise it does nothing.
    */
   readonly decision?: string;
-  /** The server's own return address, `<public address>/api/mcp/oauth/callback/<server>`, built by the controller (ADR-0014). */
+  /** The server's own return address, `<public address>/api/mcp/oauth/callback/<server>`, built by the controller. */
   readonly redirectUrl: string;
 }
 
@@ -143,7 +143,7 @@ export type McpConnectStart =
 /** The return from the authorization server, as the callback received it, with the session's user. */
 export interface McpConnectReturn {
   readonly ownerId: string;
-  /** The session's admin right at the moment of the return (DC-13). */
+  /** The session's admin right at the moment of the return. */
   readonly isAdmin: boolean;
   /** The server of the return address the callback arrived at (its path). */
   readonly server: string;
@@ -167,7 +167,7 @@ export interface McpConnectFinish {
   } | null;
 }
 
-/** The credentials of one call, or why the call gets none and is not sent (KD-5, DC-3). */
+/** The credentials of one call, or why the call gets none and is not sent. */
 export type McpCredentials =
   | {
       readonly kind: 'ready';
@@ -232,7 +232,7 @@ export function connectCardOf(input: unknown): McpConnectCard | undefined {
   return parsed.success ? parsed.data.payload.content : undefined;
 }
 
-/** The audit record of a personal token that was there before or not, and is there now or not (DC-5). */
+/** The audit record of a personal token that was there before or not, and is there now or not. */
 function tokenChanged(
   actor: string,
   server: string,
@@ -432,7 +432,7 @@ export class McpAccounts {
   }
 
   /**
-   * Saves or replaces the user's own token on an enabled `token` server he may use (AC-41.2, KD-1): the token
+   * Saves or replaces the user's own token on an enabled `token` server he may use: the token
    * is not checked. A server that is missing, switched off, in another mode or not allowed to him is the same
    * `MCP_SERVER_NOT_FOUND`, and nothing is stored.
    */
@@ -481,8 +481,8 @@ export class McpAccounts {
   /**
    * Writes the pair's account with the token as its access token — no refresh token, no end — its
    * `mcp_token_changed` record and `{ approve: true }` to every open connection card of the pair, in the transaction
-   * open here or in its own (DC-2). Returns the ids of the cards it closed. The caller has decided the user may
-   * hold the token: `saveToken` by the right, the registration as the admin's own account (KD-6).
+   * open here or in its own. Returns the ids of the cards it closed. The caller has decided the user may
+   * hold the token: `saveToken` by the right, the registration as the admin's own account.
    */
   async storeToken(input: McpTokenSave): Promise<readonly string[]> {
     const { ownerId, server, token, source } = input;
@@ -517,7 +517,7 @@ export class McpAccounts {
 
   /**
    * Answers `{ approve: true }` to every open `agents.connect` card of the user for the server, in the
-   * transaction open here: the card leaves the stack once the server is connected by any path (DC-2, Invariant 2).
+   * transaction open here: the card leaves the stack once the server is connected by any path (Invariant 2).
    * Returns the ids of the cards this answer closed.
    */
   private async closeConnectCards(
@@ -561,7 +561,7 @@ export class McpAccounts {
   }
 
   /**
-   * Opens a connection request and gives the authorization address (Flow 2, PKCE `S256`, `resource` — the
+   * Opens a connection request and gives the authorization address (PKCE `S256`, `resource` — the
    * server's address). A user connects only to an enabled server he is allowed; the admin to his `oauth`
    * server in any status. Otherwise `refused`, and the authorization server gets nothing.
    */
@@ -624,7 +624,7 @@ export class McpAccounts {
   }
 
   /**
-   * The return from the authorization server (DC-5, DC-13): the request is taken once and only by its own
+   * The return from the authorization server: the request is taken once and only by its own
    * user; a return at another server's address than the request's, an `error` of the authorization
    * server, a missing or foreign `iss` (checked by the SDK before the code is redeemed), or an admin target
    * without the admin right end it without an exchange. Otherwise
@@ -834,15 +834,15 @@ export class McpAccounts {
     });
   }
 
-  /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name (KD-4). */
+  /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name. */
   async usable(ownerId: string): Promise<string[]> {
     return (await this.usableServers(ownerId)).rows.map((row) => row.name);
   }
 
   /**
    * The servers of `usable` with the names of their tools the gate allows the user, in the server's
-   * list order (deep-agents KD-3, DC-7); none for a disabled user. A tool only a widget calls is left out: these
-   * names reach the model (chat-forms AC-05.6).
+   * list order; none for a disabled user. A tool only a widget calls is left out: these
+   * names reach the model.
    */
   async usableTools(ownerId: string): Promise<UsableMcpServer[]> {
     const { rows, access } = await this.usableServers(ownerId);

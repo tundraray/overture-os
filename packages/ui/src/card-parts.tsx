@@ -46,10 +46,10 @@ export type WaitingFrame = {
 
 export const WaitingFrameContext = createContext<WaitingFrame | null>(null);
 
-/** What every waiting card receives from the stack (feed-widgets KD-1, «Запись реестра», a waiting card). */
+/** What every waiting card receives from the stack («Запись реестра», a waiting card). */
 export type WaitingCardProps = {
   confirmation: Confirmation;
-  /** The conversation's root asks (MC-19). */
+  /** The conversation's root asks. */
   byChat: boolean;
   /** Sends the decision and re-reads; rejects when the server did not take it. */
   onDecide: (decision: DecisionRequest) => Promise<void>;
@@ -174,7 +174,7 @@ export function useDecisionSend<Which extends string, Decision>(
 }
 
 /**
- * A card's edit state, local to the card (design-web.md KD-8): the draft lives while the card is being edited (null
+ * A card's edit state, local to the card: the draft lives while the card is being edited (null
  * outside it). "Edit" puts focus in the field; "Cancel" and Esc drop the draft and return focus to "Edit".
  * Each card checks its own draft. `onCancel` runs with every cancel; Esc does nothing while a send is on its way.
  */

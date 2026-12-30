@@ -4,7 +4,7 @@ import { GrantEffectSchema } from './access';
 import { BuiltinRoleKindSchema } from './identity';
 import { McpServerStatusSchema, McpToolViewSchema } from './mcp';
 
-/** A role's level of access to one MCP server (access-levels KD-1). */
+/** A role's level of access to one MCP server. */
 export const RoleLevelSchema = z.enum(['none', 'read', 'all', 'pick']);
 export type RoleLevel = z.infer<typeof RoleLevelSchema>;
 
@@ -32,7 +32,7 @@ export interface PersonalCoverageLevel {
   readonly marks: readonly ToolMark[];
 }
 
-/** What the coverage rule is asked: one tool of one server and the levels on that server (KD-3). */
+/** What the coverage rule is asked: one tool of one server and the levels on that server. */
 export interface CoverageInput {
   /** The tool's name on its server, its effective class and whether the admin left it on. */
   readonly tool: {
@@ -74,7 +74,7 @@ function covers(
 }
 
 /**
- * The coverage rule (access-levels KD-3, «How the tool check works», checks 2–5): a switched-off tool is
+ * The coverage rule («How the tool check works», checks 2–5): a switched-off tool is
  * refused for everyone, the super-administrator included; then the super-administrator has every tool; then a
  * personal deny — `denied` or a deny mark — beats every role; then the tool is available when a role's level
  * or the personal level covers it.
@@ -103,7 +103,7 @@ export function toolCoverage(input: CoverageInput): ToolCoverage {
   return { state: sources.length === 0 ? 'none' : 'available', sources };
 }
 
-// ---------- Admin: levels of roles, users and servers (access-levels KD-6) ----------
+// ---------- Admin: levels of roles, users and servers ----------
 
 /** Error code of the level routes (`errorCode` of ApiErrorSchema). */
 export const AccessLevelsErrorCode = {
@@ -113,7 +113,7 @@ export const AccessLevelsErrorCode = {
 /**
  * `reason` of a 422 LEVELS_INVALID: `server_unknown` — no such server in the registry; `role_unknown` — no such
  * role; `tool_unknown` — a picked tool is neither in the server's list nor among the holder's saved marks;
- * `pick_without_list` — `pick` on a server that has not given its list. Nothing is changed (DC-2).
+ * `pick_without_list` — `pick` on a server that has not given its list. Nothing is changed.
  */
 export const LevelsInvalidReasonSchema = z.enum([
   'server_unknown',
@@ -157,7 +157,7 @@ const MarksSchema = z
     { message: 'a tool is marked twice' },
   );
 
-/** A role's level on one server; `picked` — its marks, orphans too (AC-37.7). */
+/** A role's level on one server; `picked` — its marks, orphans too. */
 export const RoleServerLevelSchema = z.object({
   ...levelServerFields,
   level: RoleLevelSchema,

@@ -100,7 +100,7 @@ const documentTab = (
     : { kind: 'document', documentId: data.documentId, name };
 
 /**
- * Each of the four tools that start agents (chat-aui-model KD-3): the step's subagent block draws its calls, so the call
+ * Each of the four tools that start agents: the step's subagent block draws its calls, so the call
  * with `agentIds` draws nothing of its own; without the record the general call row would draw it inside the block.
  */
 const LAUNCH_ROW = {
@@ -110,7 +110,7 @@ const LAUNCH_ROW = {
 } satisfies FeedWidgets['tools'][typeof START_AGENT_TOOL];
 
 /**
- * The plan card under each of the four task-list tools (chat-elements KD-2): the turn's first call in a conversation's
+ * The plan card under each of the four task-list tools: the turn's first call in a conversation's
  * feed; «Открыть» selects the conversation's one tab «Plan».
  */
 const PLAN_CARD = {
@@ -140,7 +140,7 @@ const CLI_ROW = {
 } satisfies FeedWidgets['tools'][CliTool];
 
 /**
- * The registry of feed widget kinds (feed-widgets design-web.md, KD-1): each part and
+ * The registry of feed widget kinds: each part and
  * decision kind to the views of the area that owns it. Its shape is chat's `FeedWidgets`.
  */
 const FEED_WIDGETS = {
@@ -173,11 +173,11 @@ const FEED_WIDGETS = {
   [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: CliPlanCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: RecordCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
-  // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).
+  // A server's request in the middle of its tool's call: the question card's body.
   [AGENTS_ELICITATION_CONFIRMATION]: { waiting: ElicitationCard },
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: StepsCard },
-  // A server the agent needs connected (personal-token KD-3, CC-01).
+  // A server the agent needs connected.
   [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
   // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
   [TRAINER_PLAN_CONFIRMATION]: { waiting: TrainerPlanCard },
@@ -196,7 +196,7 @@ const FEED_WIDGETS = {
     [CliToolSchema.enum.cli_agent]: CLI_ROW,
     [CliToolSchema.enum.cli_notice]: CLI_ROW,
     [CliToolSchema.enum.cli_other]: CLI_ROW,
-    // Only the chat agent's document is a card: a subagent's comes in its launch's subagent block (document-coediting KD-7; chat-aui-model KD-5).
+    // Only the chat agent's document is a card: a subagent's comes in its launch's subagent block.
     [NOTEPAD_CREATE_TOOL]: {
       class: 'card',
       dataOf: documentCardOf,

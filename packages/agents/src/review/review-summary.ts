@@ -28,7 +28,7 @@ function argOf(args: unknown, key: string): unknown {
 }
 
 /**
- * The counts of a review's history (daily-learning NFR-01): the runs read, and the memory records created — a
+ * The counts of a review's history: the runs read, and the memory records created — a
  * successful `remember` without a version —, changed — with one — and deleted — a successful `forget`.
  */
 function reviewCounts(entries: readonly HistoryEntry[]): ReviewCounts {
@@ -51,7 +51,7 @@ function reviewCounts(entries: readonly HistoryEntry[]): ReviewCounts {
 }
 
 /**
- * The summary of a review at any end of its task (daily-learning DD, C3 «Итог пары»; NFR-01): one log record with
+ * The summary of a review at any end of its task (daily-learning DD, C3 «Итог пары»): one log record with
  * the agent, the user, midnight or the button, the runs given and read, the records created, changed and
  * deleted, the cost of the tree by the token ledger, the duration and the error — ids and numbers only, never a
  * record's or a run's text.

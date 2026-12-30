@@ -1,16 +1,3 @@
-// feed-widgets / web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/feed-widgets/design-web.md (KD-2, KD-3, KD-5, KD-6, Flow 1, Flow 3); UXRD FW-01 – FW-09; PRD FR-03,
-//   FR-04, FR-06, FR-08, FR-09.
-//
-// Harness (src/test/): `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation and a test live source;
-//   MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The panel store, the feed stores, to-feed, the
-//   widget registry, assistant-ui and every component are real.
-//
-// Lower levels hold the rules these tests only wire: the panel store's matching, closing and saving rules
-//   (panel-store.test.ts), the item tab states (tab-state.test.tsx), the waiting stack's choice (to-feed.test.ts).
-// A reload is a new mount of the shell over the same `localStorage`.
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -38,7 +25,7 @@ const API = 'http://api.test';
 const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
 const THREAD = threadSummary({ id: 'a', title: 'Export' });
 
-/** The panel button of the chat header (MC-1): the one «Hide panel» that says whether the panel is expanded. */
+/** The panel button of the chat header: the one «Hide panel» that says whether the panel is expanded. */
 const headerToggle = (): HTMLElement => {
   const button = screen
     .getAllByRole('button', { name: /^(Open|Hide) panel$/ })
@@ -141,10 +128,10 @@ const LOG_READER_PAGE = agentPageView({
 const AGENT_ROW = /^Log reader, Working/;
 
 describe('feed-widgets / web - integration (jsdom + MSW)', () => {
-  // chat-aui-model AC-04.1, AC-04.2, AC-05.1 (KD-3; TL-04; agent-run-card.md). Catches: a subagent block whose item does
+  // 1 (agent-run-card.md). Catches: a subagent block whose item does
   //   not open the agent's chat, a status that does not follow the agent's record without a reload, a block that reads
   //   the agent's steps, and a block that opens the panel.
-  it("FR-03: the sub-agent's item follows its status live without reading its steps, and its name alone opens its chat as a panel tab", async () => {
+  it("the sub-agent's item follows its status live without reading its steps, and its name alone opens its chat as a panel tab", async () => {
     const subagent = (status: 'working' | 'completed') =>
       agentNode({
         agentId: 'a1',
@@ -153,7 +140,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         createdAt: fixtureTime(2),
       });
     let agents = [subagent('working')];
-    // The block stands at the call that started the subagent (chat-aui-model KD-3, KD-4).
+    // The block stands at the call that started the subagent.
     serveThreads(() => ({
       a: conversationView({
         thread: THREAD,
@@ -229,10 +216,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
   });
 
-  // AC-06.4, AC-05.7 (Invariant 1), then AC-04.1, AC-04.2 (KD-2, Flow 1). Catches: the panel opening by itself when a
-  //   document card, a changed record or a waiting card arrives; «Open» of a document card that opens no tab, a second
-  //   tab of the same document from the card or from «Documents».
-  it('FR-04 / FR-06: new cards leave the panel shut; the document card opens its tab, and the card or the list select it again', async () => {
+  it('new cards leave the panel shut; the document card opens its tab, and the card or the list select it again', async () => {
     const entries = [
       historyEntry({
         kind: 'task',
@@ -353,9 +337,9 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     ]);
   });
 
-  // AC-09.1, AC-04.3 (KD-4, KD-7; schedule-card.md). Catches: «Open» of a schedule card that opens the dialog instead
+  // 3 (schedule-card.md). Catches: «Open» of a schedule card that opens the dialog instead
   //   of the tab, or two tabs of one schedule from the cards after its creation and its change.
-  it('FR-09: «Open» of a schedule card shows its form as a panel tab; both cards of one schedule share it', async () => {
+  it('«Open» of a schedule card shows its form as a panel tab; both cards of one schedule share it', async () => {
     const manage = (callId: string, action: string, seq: number) => [
       historyEntry({
         kind: 'model_answer',
@@ -446,10 +430,10 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     expect(pills(shown)).toEqual(['Overview', 'Payments summary (selected)']);
   });
 
-  // AC-08.1 – AC-08.3 (KD-3, Flow 1): the shell hands the store the conversation on screen. Catches: tabs lost after a
+  // the shell hands the store the conversation on screen. Catches: tabs lost after a
   //   reload, the selection back on the first tab, a hidden panel open again after a reload, tabs of A shown in B or
   //   gone on the way back to A.
-  it('FR-08: each conversation keeps its tabs, the selected one and a hidden panel through a reload and a visit elsewhere', async () => {
+  it('each conversation keeps its tabs, the selected one and a hidden panel through a reload and a visit elsewhere', async () => {
     const other: ThreadSummary = threadSummary({ id: 'b', title: 'Payments' });
     serveThreads(() => ({
       a: conversationWithTurns(THREAD, [
@@ -470,7 +454,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       return view;
     };
 
-    // Two tabs in A, the second selected; a reload brings both back with the second selected (AC-08.1)
+    // Two tabs in A, the second selected; a reload brings both back with the second selected
     let view = await reload('/chat/a', 'Looking.');
     await user.click(screen.getByRole('button', { name: 'Open panel' }));
     await chooseView(user, 'Diagram');
@@ -486,7 +470,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       'Documents (selected)',
     ]);
 
-    // Hidden in A; B has no tabs of A (AC-08.2)
+    // Hidden in A; B has no tabs of A
     await user.click(headerToggle());
     view.setPathname('/chat/b');
     await screen.findByText('Done.');
@@ -496,7 +480,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     expect(pills(inB)).toEqual(['Overview (selected)']);
     await user.click(headerToggle());
 
-    // Back in A and after a reload: still hidden, and opening it shows A's tabs (AC-08.2, AC-08.3)
+    // Back in A and after a reload: still hidden, and opening it shows A's tabs
     view.setPathname('/chat/a');
     await screen.findByText('Looking.');
     expect(panel()).toBeNull();

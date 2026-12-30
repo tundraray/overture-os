@@ -9,7 +9,7 @@ import { Button } from '../../button';
 import { Textarea } from '../../textarea';
 
 /**
- * TT-06: "Description" and "Edit"; the text as written, or "Add description". The editor saves on "Save",
+ * "Description" and "Edit"; the text as written, or "Add description". The editor saves on "Save",
  * Ctrl+Enter or ⌘+Enter and cancels on Esc; a refusal keeps it open with the text. Focus goes back to the button.
  */
 export function Description({

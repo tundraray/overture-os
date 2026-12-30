@@ -6,7 +6,7 @@ import { normalizeIdentifier } from '../identity-fields';
 
 import { verifyPassword } from './password';
 
-/** The real reason of a refused password; the client always gets the same answer (KD-5). */
+/** The real reason of a refused password; the client always gets the same answer. */
 export type PasswordRejection = 'unknown_login' | 'wrong_password';
 
 export type PasswordCheck =
@@ -14,7 +14,7 @@ export type PasswordCheck =
   | { ok: false; reason: PasswordRejection; user: IdentityUserRow | undefined };
 
 /**
- * Checks a login and a password (KD-5, C3 api): the user by the normalized login, then the
+ * Checks a login and a password (C3 api): the user by the normalized login, then the
  * argon2id hash, computed for an unknown login too so the timing does not tell whether it exists.
  */
 @Injectable()

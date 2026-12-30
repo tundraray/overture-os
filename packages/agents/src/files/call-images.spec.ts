@@ -7,7 +7,7 @@ import type { BytesSave, FileWrite } from './conversation-files';
 
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
-// chat-elements KD-3: an image a call brought is held only to the file size limit, never to a count. Catches: an image
+// an image a call brought is held only to the file size limit, never to a count. Catches: an image
 // over the limit that stops the images after it, takes the call's `file`, or reaches the model without its note.
 describe('saveCallImages', () => {
   it('skips an image over the file limit with a note and saves the next one', async () => {

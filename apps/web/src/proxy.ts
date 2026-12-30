@@ -18,7 +18,7 @@ function escapedAddress({ nextUrl }: NextRequest): URL | undefined {
 }
 
 // The root layout is prerendered at build, so the browser learns the runtime DSN from this cookie,
-// read synchronously in `instrumentation-client.ts` before hydration (design-web-image.md, KD-4).
+// read synchronously in `instrumentation-client.ts` before hydration.
 export function proxy(request: NextRequest): NextResponse {
   const address = escapedAddress(request);
   if (address !== undefined) return NextResponse.redirect(address);

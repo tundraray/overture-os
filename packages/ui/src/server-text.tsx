@@ -6,7 +6,7 @@ import type { ErrorsTranslator } from './reply-failure';
 
 /**
  * The API's own text inside a phrase of the interface: the API writes it in English, so it is marked as
- * English for screen readers in any interface language (UXRD Accessibility, WCAG 3.1.2; DC-6).
+ * English for screen readers in any interface language (UXRD Accessibility, WCAG 3.1.2).
  */
 function ServerText({ children }: { children: ReactNode }) {
   return <span lang="en">{children}</span>;
@@ -27,13 +27,13 @@ type FailedAction =
   | 'status'
   | 'move'
   | 'delegate'
-  /** Models added together from a provider's list (model-catalogue MC-3). */
+  /** Models added together from a provider's list. */
   | 'add_models'
   /** An action that names itself on its button: "Couldn't do it: …". */
   | 'action';
 
 /**
- * The shared fallback of a refusal whose code has no message (design-web.md):
+ * The shared fallback of a refusal whose code has no message:
  * "Couldn't save: {server text}" with the server's text marked English, or "… no connection to the
  * server" when the request never got an answer. A node, so the language mark reaches the form or notice.
  */

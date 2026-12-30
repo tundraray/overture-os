@@ -6,14 +6,14 @@ import { THREAD_LINK_SELECTOR, THREAD_ROW_ATTRIBUTE } from './history-focus';
 import { SECTION_HEADER_ATTRIBUTE } from './section-header';
 import { usePointerDrag, type PointerDragMove } from './use-pointer-drag';
 
-/** Holds the section id on a section's group: the drop target of a drag (HO-04). */
+/** Holds the section id on a section's group: the drop target of a drag. */
 export const SECTION_GROUP_ATTRIBUTE = 'data-section-group';
 
 /** history-group.md: a press becomes a drag after this move. */
 const DRAG_THRESHOLD_PX = 4;
 
 /**
- * A drag in progress (HO-04): a conversation over a section it can go to, or a section over the gap it can be put in —
+ * A drag in progress: a conversation over a section it can go to, or a section over the gap it can be put in —
  * `gap` i stands before the i-th section, the last one after them all. A `null` target: a drop changes nothing.
  */
 type ListDrag =
@@ -30,7 +30,7 @@ type ListDragInput = {
 };
 
 /**
- * HO-04: a conversation dragged onto a section, a section dragged between the others — the menu's actions. Returns
+ * a conversation dragged onto a section, a section dragged between the others — the menu's actions. Returns
  * the drag in progress, to draw, and the list's pointer-down handler.
  */
 export function useListDrag({ groups, sections, places }: ListDragInput) {
@@ -75,7 +75,7 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
     };
   };
 
-  // The same store actions as the menu items: a pinned conversation put in a section is no longer pinned (AC-01.2).
+  // The same store actions as the menu items: a pinned conversation put in a section is no longer pinned.
   const drop = (dropped: ListDrag): void => {
     if (dropped.kind === 'thread') {
       const entry = groups

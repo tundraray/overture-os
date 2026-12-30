@@ -6,7 +6,7 @@ import { useShellServices } from './lib/shell/shell-services';
 import { CopyAction } from './message-actions';
 import { useCopyToClipboard } from './use-copy-to-clipboard';
 
-/** TH-10 "Copy" under a message or a report; "Copied" goes to the shell's only live region (UXRD, announcements). */
+/** TH-10 "Copy" under a message or a report; "Copied" goes to the shell's only live region (announcements). */
 export function CopyTextButton({ getText }: { getText: () => string }) {
   const { announcer } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();

@@ -193,7 +193,7 @@ function proposalTool(
   return { tool, propose, createVersion, insertDraft, update, proposal };
 }
 
-// AC-05: omitting procedures keeps the base list; specifying it replaces
+// omitting procedures keeps the base list; specifying it replaces
 // the list. The proposal's complete definition must still resolve references.
 describe('procedure proposals', () => {
   const revised = { ...procedure, description: 'Investigate payment failures' };

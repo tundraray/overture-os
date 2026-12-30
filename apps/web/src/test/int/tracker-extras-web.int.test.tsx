@@ -1,24 +1,3 @@
-// tracker-extras / web - Integration (Vitest + RTL + MSW 2, jsdom): the board's move by the status button, the label link to
-//   "Tasks", a new subtask and the task's property edits while their saves run.
-// Design Doc: docs/features/tracker-extras/design-web.md (DC-1, DC-3, DC-5, DC-7); UXRD: docs/features/tracker-extras/uxrd.md.
-// PRD: docs/features/tracker-extras/prd.md AC-06.3, AC-07.1, AC-08.3; the plan's fix round (a pending edit survives a re-read
-//   while saves run, a refusal takes back only its fields, a value menu closes on a pick).
-//
-// Harness: `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation and a test live source; the tracker
-//   screens read only what each test serves (`/api/tracker/*` has no default handler).
-// Mock boundary: network (MSW), next/navigation, the live source. The screens, their menus, fields and the announcer are real.
-//
-// Budget (part web): Integration 4, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `board-columns.test.ts`: where a pending move puts a card, and when it lapses.
-// - unit `pending-edit.test.ts`: which fields a pending edit keeps through reads and refusals, case by case; here only that the
-//   task screen is wired to it.
-// - unit `overdue.test.ts`, `tracker-status.test.tsx`: the overdue rule and the status menu's items.
-// - apps/api `tracker-extras-server.int.e2e-spec.ts`: filters, order, counts and rights on the server.
-// - not automated: dragging a card (jsdom has no layout or pointer capture) and the board's full-height columns (layout) — both
-//   checked in the browser; the view kept per user (DC-2, one `localStorage` key per user id, read by the screen once).
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -118,12 +97,14 @@ function announcer(): HTMLElement {
 }
 
 describe('tracker-extras web', () => {
-  // DC-7, AC-08.3 "a move a server refuses: 404 — the card goes with the notice that the task was deleted; any other refusal —
+  // 3 "a move a server refuses: 404 — the card goes with the notice that the task was deleted; any other refusal —
   //   the card is back in its column and the reason is shown".
-  // Catches: (1) a refused move that leaves the card in the new column until a reload; (2) a card of a deleted task that stays
-  //   on the board, or is put back; (3) a 404 told as a generic failure, or another refusal without its reason; (4) a move that
+  // Catches: (1) a refused move that leaves the card in the new column until a reload; (2) a card of a deleted task
+  // that stays
+  //   on the board, or is put back; (3) a 404 told as a generic failure, or another refusal without its reason; (4) a
+  //   move that
   //   sends something other than the picked status.
-  it('DC-7, AC-08.3: a move refused with 404 takes the card off with "deleted", another refusal puts it back with the reason', async () => {
+  it('a move refused with 404 takes the card off with "deleted", another refusal puts it back with the reason', async () => {
     const user = userEvent.setup();
     const gone = summary({ id: 'tk-gone', title: 'Rotate the keys' });
     const kept = summary({ id: 'tk-kept', title: 'Renew the certificate' });
@@ -206,12 +187,14 @@ describe('tracker-extras web', () => {
     ]);
   });
 
-  // DC-1, AC-06.3 "a label on the task screen leads to "Tasks" filtered by it; the address loses the parameter, × removes the
+  // 3 "a label on the task screen leads to "Tasks" filtered by it; the address loses the parameter, × removes the
   //   filter and focus lands in "New task"".
-  // Catches: (1) a link that does not carry the label; (2) a list read without the label, or no strip naming it; (3) the parameter
-  //   left in the address, so a reload keeps a filter the user removed; (4) × that keeps reading by the label, or leaves focus
+  // Catches: (1) a link that does not carry the label; (2) a list read without the label, or no strip naming it; (3)
+  // the parameter
+  //   left in the address, so a reload keeps a filter the user removed; (4) × that keeps reading by the label, or
+  //   leaves focus
   //   on a button that is gone.
-  it('DC-1, AC-06.3: a label link opens "Tasks" filtered by it with the parameter taken off the address; × reads all and focuses "New task"', async () => {
+  it('a label link opens "Tasks" filtered by it with the parameter taken off the address; × reads all and focuses "New task"', async () => {
     const user = userEvent.setup();
     serveTask(() => taskView({ labels: ['prod'] }));
     const labels: (string | null)[] = [];
@@ -263,11 +246,12 @@ describe('tracker-extras web', () => {
     expect(labels).toEqual(['prod', null]);
   });
 
-  // DC-5, AC-07.1 "Enter in "New subtask" creates a subtask of the task: it is the last row, the count follows, the creation is
+  // 1 "Enter in "New subtask" creates a subtask of the task: it is the last row, the count follows, the creation is
   //   announced; a refusal keeps the typed text and shows the reason under the field".
-  // Catches: (1) a create without `parentId`, so the "subtask" is a top-level task; (2) a screen not read again, so the row and
+  // Catches: (1) a create without `parentId`, so the "subtask" is a top-level task; (2) a screen not read again, so the
+  // row and
   //   the count lag; (3) a refusal that loses the typed title or shows no reason.
-  it('DC-5, AC-07.1: "New subtask" creates under the task — the row last, the count updated, announced; a refusal keeps the text and says why', async () => {
+  it('"New subtask" creates under the task — the row last, the count updated, announced; a refusal keeps the text and says why', async () => {
     const user = userEvent.setup();
     const first = summary({
       id: 'tk-s1',
@@ -335,12 +319,7 @@ describe('tracker-extras web', () => {
     ]);
   });
 
-  // DC-3 and the fix round: a choice shows at once and stays while its save runs, a re-read that lands meanwhile does not take it
-  //   back, the next choice builds on it, a refusal takes back only its own field, and the value menu closes on a pick.
-  // Catches: (1) a label that blinks out when a background read lands during its save; (2) a second label saved over the read
-  //   without the first, so the first is lost on the server; (3) a refused priority that stays on screen, or takes the labels
-  //   with it; (4) a priority menu left open after the pick.
-  it('DC-3: a pending label survives a re-read and the next label builds on it; a refused priority goes back alone and its menu closed on the pick', async () => {
+  it('a pending label survives a re-read and the next label builds on it; a refused priority goes back alone and its menu closed on the pick', async () => {
     const user = userEvent.setup();
     let saved = taskView({ labels: ['prod'] });
     const { reads } = serveTask(() => saved);

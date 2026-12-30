@@ -1,10 +1,10 @@
 import type { StartRefusedError } from '@overture-os/contracts';
 
-/** Error codes of agents operations (design-agents.md, Error handling; design-runtime.md, Error handling). */
+/** Error codes of agents operations (Error handling; design-runtime.md, Error handling). */
 export type AgentsErrorCode =
   /** The agent does not exist or belongs to another owner. */
   | 'AGENT_NOT_FOUND'
-  /** The run view: the agent does not exist, belongs to another owner or is not a deep agent (deep-agents KD-2). */
+  /** The run view: the agent does not exist, belongs to another owner or is not a deep agent. */
   | 'RUN_NOT_FOUND'
   /** The new agent would be deeper than `AGENT_MAX_DEPTH`. */
   | 'DEPTH_LIMIT'
@@ -14,9 +14,9 @@ export type AgentsErrorCode =
   | 'INVALID_ARGUMENTS'
   /** The start procedure refused the record: `refusal` names the reason and the model. */
   | 'START_REFUSED'
-  /** The conversation's root is not failed, failed by the quota or a disabled account, or is retried already (turn-context KD-5). */
+  /** The conversation's root is not failed, failed by the quota or a disabled account, or is retried already. */
   | 'RETRY_NOT_AVAILABLE'
-  /** The conversation's root was not idle, or failed, when the compact message came (context-compaction KD-8). */
+  /** The conversation's root was not idle, or failed, when the compact message came. */
   | 'COMPACT_NOT_AVAILABLE';
 
 /**

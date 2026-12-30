@@ -1,6 +1,6 @@
 import { turnContextOf } from './turn-context';
 
-// turn-context design-server.md KD-1, AC-01.1, AC-01.3, AC-01.5, AC-01.6, NFR-03: the block holds the date in the
+// the block holds the date in the
 // turn's zone with its weekday, the zone and its offset at the start of that date, and the name when there is one;
 // the zone is the schedule's, else the user's, else the server's, marked as such. Red if the date follows the
 // server's zone, the server's zone is not marked, an empty name reaches the text or the offset is not the one at

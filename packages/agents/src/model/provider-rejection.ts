@@ -1,8 +1,8 @@
 import type { ProviderAdapter } from './providers/adapters';
 
 /**
- * The named reason of a provider rejection (design-core.md;
- * runtime-fixes design-steps.md KD-4 for `context_overflow`). `provider_error` is any other status: the chat
+ * The named reason of a provider rejection (* runtime-fixes design-steps.md KD-4 for `context_overflow`).
+ * `provider_error` is any other status: the chat
  * reports it as `model_error`, the embeddings as it is.
  */
 export type ProviderRejectionReason =
@@ -16,7 +16,7 @@ export type ProviderRejectionReason =
 export interface ProviderError {
   readonly statusCode: number | null;
   readonly reason: ProviderRejectionReason;
-  /** The provider's error body as it came, for the log only (AC-04.2); `null` when there is none. */
+  /** The provider's error body as it came, for the log only; `null` when there is none. */
   readonly responseBody: string | null;
 }
 

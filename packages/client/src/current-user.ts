@@ -24,15 +24,15 @@ export type CurrentUserStore = StoreApi<CurrentUserState> & {
   revokeAdmin: () => void;
   /** The API confirmed the user's interface language: the read user carries it from now on. */
   setLanguage: (language: Language) => void;
-  /** The API confirmed the user's default notification level (live-feed FR-10). */
+  /** The API confirmed the user's default notification level. */
   setNotificationLevel: (level: NotificationLevel) => void;
-  /** The API saved the user's own theme; null — as in the organisation (theming KD-1). */
+  /** The API saved the user's own theme; null — as in the organisation. */
   setTheme: (theme: ThemeId | null) => void;
   /** The API saved the assistant's name; null — the default one. */
   setAssistantName: (name: string | null) => void;
-  /** The API saved the organisation's theme (theming Flow 4). */
+  /** The API saved the organisation's theme. */
   setOrganizationTheme: (organizationTheme: ThemeId) => void;
-  /** The user opened "What's new" up to this entry: the dot goes out at once, before the API answers (KD-3). */
+  /** The user opened "What's new" up to this entry: the dot goes out at once, before the API answers. */
   setNewsSeen: (newsSeenId: string) => void;
   /** The user closed the tour that opened itself: it does not open itself again in this tab (Invariant 3). */
   setTourDone: () => void;

@@ -166,7 +166,7 @@ export function ChatComposer({
   );
 }
 
-/** "Send" stays available while the agent works (FR-16); stopping the agent is "Interrupt". */
+/** "Send" stays available while the agent works; stopping the agent is "Interrupt". */
 export function ComposerToolbar({
   sendDisabled,
   sendHint,
@@ -192,7 +192,7 @@ export function ComposerToolbar({
       <div className="flex min-w-0 items-center gap-1">
         {picker}
         {interrupt}
-        {/* The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
+        {/* The form's own submit button: the library's "Send" stays disabled without
             text, so a message with only files could not go. */}
         <TooltipIconButton
           tooltip={sendHint}

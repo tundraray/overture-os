@@ -1,30 +1,3 @@
-// model-providers / core - API integration skeletons (real AppModule + real Postgres, the scripted model and the embedding double as the only seams)
-// Design Doc: docs/features/model-providers/design-core.md (v1.0), Test Strategy UC-E1, UC-E2, UC-E3, UC-E5, UC-E6, UC-E7, UC-3, UC-4;
-//   PRD: docs/features/model-providers/prd.md FR-01, FR-02, FR-05, FR-06, FR-08, FR-09, FR-11, NFR-01.
-// Generated: 2026-11-20
-// Part: core. THE PART'S BUDGET, THE FULL acProof AND THE LIST OF UNIT TABLES ARE IN `packages/agents/test/model-providers-core.int.e2e-spec.ts`
-//   (one place; this file holds INT-2 and INT-4 .. INT-7). The 403 of every admin route for a user without the right: the route walk of
-//   `enterprise-access-identity.int.e2e-spec.ts`, INT-1. 0 E2E: the part has no screen.
-// Test Type: Integration. Run with the api e2e config (`*.e2e-spec.ts`), like the other `*.int.e2e-spec.ts` files of this folder.
-//
-// Harness (follows enterprise-access-identity.int.e2e-spec.ts, agent-platform-chat.int.e2e-spec.ts and custom-agents-runtime.int.e2e-spec.ts):
-//   one `createTestApp()` against the docker-compose Postgres, the real AppModule with the real SessionGuard, `AccessService` + `AccessGate`,
-//   `Agents.providers`, `Agents.embeddings`, `ModelClient`, `TokenLedger` and `AuditLog`; the seams are the scripted `AGENT_TURN_CLIENT` (the model
-//   of a chat run - the provider check, rights and price above it are real) and the `EmbeddingClient` double. Users from `createUser` /
-//   `insertUser` + sessions, the administrator from `seedSuperAdmin`; roles, grants, quotas and catalogue models through the existing admin
-//   routes (`allowRole`); providers, the catalogue and the defaults through the new admin routes; responses parsed with the schemas of
-//   `@overture-os/contracts` (`ModelProviderView`, `ModelProviderCheck`, `CatalogModel`, `ModelDefaults`, `ApiErrorSchema`). Every case makes its
-//   own users, roles, provider names (`runName('mp-…')`, so the global teardown removes them too), models and records; `afterAll` gives the
-//   default models and the `chat` record back and deletes the run's rows. The real `anthropic` provider row is never named.
-//   Harness (test/support, Task 5.3): `createTestApp({ captureLog: true, embeddings })`, `useRunModels` (run providers, models and default
-//   models with their restore), `addModel`. The connection check goes to a provider double on 127.0.0.1 (`startProviderDouble` below): it
-//   answers 401 and echoes the key it received, so the check's message is a real path for the key, and its count of requests is the proof
-//   that a refused check sent none. The Sentry half of AC-11.1 is a unit test of the `beforeSend` text mask (sentry-mask.spec.ts, not here).
-//
-// Proven elsewhere: see the list in `packages/agents/test/model-providers-core.int.e2e-spec.ts` (catalogue rule rows - `embeddings_not_supported`,
-//   `provider_unknown`, `not_chat` / `not_embedding`, grant `embedding_model` - are one unit table of the access service and `modelVerdict`; the
-//   validation rows - name pattern, key 8..512, `apiKey: null` - are contract-schema rows).
-
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -90,27 +63,26 @@ import {
 
 /** Bound of a case and of the hooks; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
-/** The suite's default models (`useRunModels`): the chat model and an embedding model, so INT-6 sees the embedding choice kept. */
 const RUN_CHAT_MODEL = runModel('mp-chat');
 const RUN_EMBEDDING_MODEL = runEmbeddingModel('mp-embed');
 
-/** INT-2: the provider the administrator keys and re-keys, and the one another instance wrote straight into the table. */
+/** the provider the administrator keys and re-keys, and the one another instance wrote straight into the table. */
 const KEYED_PROVIDER = runName('mp-key');
 const OTHER_INSTANCE_PROVIDER = runName('mp-other');
-/** INT-6: the provider with two catalogue models. */
+/** the provider with two catalogue models. */
 const DELETE_PROVIDER = runName('mp-delete');
 const DELETE_MODEL_A = `${DELETE_PROVIDER}/chat-a`;
 const DELETE_MODEL_B = `${DELETE_PROVIDER}/chat-b`;
-/** INT-4: a Gemini provider of the case with one chat model, made missing, disabled and keyless in turn. */
+/** a Gemini provider of the case with one chat model, made missing, disabled and keyless in turn. */
 const REFUSE_PROVIDER = runName('mp-refuse');
 const REFUSE_MODEL = `${REFUSE_PROVIDER}/chat-refuse`;
-/** INT-5: the default embedding model of the case (1 USD per million input tokens, 4 dimensions) and Sonnet with a spent quota. */
+/** the default embedding model of the case (1 USD per million input tokens, 4 dimensions) and Sonnet with a spent quota. */
 const INT5_EMBEDDING_MODEL = runEmbeddingModel('mp-embed5');
 const INT5_SONNET = runModel('mp-sonnet5');
-/** INT-7: the default chat model before and after the change. */
+/** the default chat model before and after the change. */
 const INT7_HAIKU = runModel('mp-haiku7');
 const INT7_SONNET = runModel('mp-sonnet7');
-/** model-catalogue AC-02: three models added in one request, and the model already in the catalogue that refuses the first try. */
+/** three models added in one request, and the model already in the catalogue that refuses the first try. */
 const BATCH_MODELS = [
   runModel('mc-batch-a'),
   runModel('mc-batch-b'),
@@ -171,7 +143,7 @@ const ProbeLineSchema = z.object({
   fields: z.object({ detail: z.object({ text: z.string() }) }),
 });
 
-/** The console line of a refused start (`agents start refused`): the owner, the reason and the refused model (DC-3). */
+/** The console line of a refused start (`agents start refused`): the owner, the reason and the refused model. */
 const StartRefusedLineSchema = z.object({
   message: z.literal('agents start refused'),
   fields: z.object({
@@ -290,7 +262,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       poolMax: 2,
     });
     double = await startProviderDouble();
-    // Workers on: INT-4 and INT-7 run agents and a deep agent to their model calls.
     harness = await createTestApp({ captureLog: true, workers: true });
     const { app } = harness;
     admin = await seedSuperAdmin(
@@ -327,7 +298,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         roles: roleIds,
         users: userIds,
       });
-      // INT-5 row C: the platform's ledger row belongs to no user.
       await database.pool.query(
         'DELETE FROM app.runtime_model_calls WHERE owner_id IS NULL AND model = ANY($1::text[])',
         [CASE_MODELS],
@@ -424,34 +394,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     return rows.map((row) => ({ ...row, costUsd: Number(row.costUsd) }));
   };
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2: a provider key never leaves - not in a response, not in the audit, not in a log line, also when set or replaced while the process runs
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 "Given an administrator added a Gemini-kind provider with a key, when the administrator reads the provider, then the answer has no key, only
-  //   a flag that the key is set and its last four characters"; AC-01.5 "Given an administrator replaced the key, when the audit is read, then it has
-  //   a record with the provider and the mark "secret changed", without the key's value"; AC-11.1 "Given an administrator set a key while the server runs, when
-  //   a log record gets text with this key, then the console and Sentry show a mask instead of the key"; AC-11.2 "Given an administrator replaced the key, when
-  //   a log record gets text with the old key, then a mask stands in its place"; NFR-01 "A provider's key appears neither in an API answer, nor in a log,
-  //   nor in the audit, nor in a failure reason". Design: UC-E1, KD-7, Flow 3, Invariants 1 and 2, DC-2.
-  // Behavior: the administrator adds a Gemini provider with key K1 (POST) -> replaces it with K2 (PATCH) -> reads it back (GET one, GET list) ->
-  //   the app logs text carrying K1 and K2 -> responses, audit and captured console lines hold neither key.
-  // Rows (literal keys of 8+ characters made for the run):
-  //   1. POST and PATCH and GET one and GET list and the connection-check response: `apiKeySet: true`, `apiKeyLast4` = the last four characters of the
-  //      current key, no field named or valued like the key anywhere in the body (searched as text, not by property name)
-  //   2. audit: one `admin_change` on the provider per change; for the replacement `apiKey` is `changed` in before and after - the key value is in no
-  //      field; no other audit row of the run holds either key
-  //   3. a line logged by the app's logger (a record whose message and a nested field both carry K1 and K2): the captured console line has
-  //      `[redacted]` in both places and neither key - K2 was never in the logger's startup list, K1 was replaced and must stay hidden
-  //   4. a provider row written straight into the database (as another instance would), read by a call of the registry: its key is masked in the
-  //      next log line too - the read path feeds the mask, not only the write path
-  // Catches: the key echoed in a response or the audit, a mask built at start from a fixed list that does not know a key set or replaced while the
-  //   process runs (the part's top risk, KD-7), a replaced key that is shown again as soon as it stops being "current", and a key read from the
-  //   database by another instance that the mask never saw.
-  // @category: core-functionality
-  // @dependency: AdminModelProvidersController, Agents.providers, AuditLog, maskSecrets / rememberSecret (common), app logger (captureLog), Postgres
-  // @complexity: high
   it(
-    'INT-2: a provider key set or replaced while the server runs is in no API response, no audit row and no log line',
+    'a provider key set or replaced while the server runs is in no API response, no audit row and no log line',
     async () => {
       const { app } = harness;
       const keys = [INT2_FIRST_KEY, INT2_SECOND_KEY, INT2_OTHER_INSTANCE_KEY];
@@ -522,7 +466,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         result: 'key_rejected',
         message: `401 rejected key ${REDACTED}`,
       });
-      // When: `apiKey: null` removes the key (FR-01)
+      // When: `apiKey: null` removes the key
       const removed = await view(call('patch', path, { apiKey: null }), 200);
       expect([...keyShown(removed), removed.state]).toEqual([
         false,
@@ -614,19 +558,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // model-catalogue AC-02: a list of models is added all or none
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: model-catalogue AC-02.1 "three models added at once are all in the catalogue, and the audit records each addition as a
-  //   manual one"; AC-02.3 "a model already in the catalogue among the added ones: none is added, the answer names it".
-  //   Design: design-catalogue.md KD-3 (`POST /api/admin/models` takes a list in one transaction). The field rows of AC-02.2
-  //   are contract-schema rows (`CreateCatalogModelsBodySchema`).
-  // Catches: a list whose last model fails leaving the models before it in the catalogue and in the audit (half a load the
-  //   administrator does not see), a conflict answer that does not name the model, and a list write that skips the audit.
-  // @category: core-functionality
-  // @dependency: AdminModelsController, AccessService.createModels, ModelsRepository, AuditLog, Postgres
   it(
-    'model-catalogue AC-02: a list with a taken id adds no model and names it; the same list without it adds all three, each audited',
+    'a list with a taken id adds no model and names it; the same list without it adds all three, each audited',
     async () => {
       const { app } = harness;
       const chatModel = (id: string) => ({
@@ -695,38 +628,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-4: a start or a running agent whose provider is not ready gets the named reason - and it is not a rights denial
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1 "Given no default chat model is chosen on the deployment, when a user writes to the chat, then there is no model answer, and the user sees
-  //   that the model is not set up and they should contact the administrator"; AC-09.1 "Given the provider of a record's model is off, when Anna starts the record from
-  //   the chat, then the agent does not start, and Anna sees that the model is unavailable because its provider is off"; AC-09.2 "Given an agent is running, when
-  //   the administrator switched off its model's provider, then the next model call does not go out, and the agent gets the status "failed" with the reason "the model's
-  //   provider is off""; AC-09.4 "Given a Gemini-kind provider has no key, when an agent calls its model, then the provider gets no request, and
-  //   the agent gets the status "failed" with the reason "the model's provider has no key"". Design: UC-E3, KD-2, DC-3, DC-10, Flow 1.
-  // Behavior: a user writes in chat / starts a record -> `resolveStart` reads the default model and the provider's readiness -> 409
-  //   `START_REFUSED` with the reason and the model, or the run starts -> a later model call re-checks the provider (`providerReadiness` inside
-  //   `ModelClient`) -> the agent ends `failed` with the named reason.
-  // Rows:
-  //   1. no chat model chosen by default: the first message of a new conversation -> 409 `START_REFUSED` `model_not_configured`; no conversation
-  //      title is created; the reason is in the captured log (DC-3); the scripted model received no call
-  //   2. model chosen, its provider disabled, and Gemini without key -> the same request is refused 409 `START_REFUSED` `provider_disabled`,
-  //      `provider_key_missing`, each with the `model` field; the scripted model received no call. `provider_missing` is not exercised here: the
-  //      database forbids a catalogued model without its provider; the reason remains for the race between the catalogue read and the provider
-  //      read and is proven in packages/agents/src/model/provider-rejection.spec.ts and packages/agents/src/model/providers/provider-readiness.spec.ts
-  //   3. a run is in progress (the scripted model is held at its second call by a latch); the administrator disables the provider (PATCH
-  //      `enabled: false`); the latch is released -> the run ends `failed` with `failureReason` `provider_disabled`, not `model_error`; the
-  //      scripted model's second call never happened; then the same with the key removed (`apiKey: null`) -> `provider_key_missing`
-  //   4. across rows 1-3: no `access_denied` audit row for the user (a provider refusal is not a rights refusal) and the ledger has no row
-  //      for a refused or failed-before-request call
-  // Catches: a start that goes on to a model call that cannot be made (a cryptic provider error instead of the named reason), a run that keeps
-  //   calling a provider the administrator just switched off (readiness checked only at start, below the seam where tests do not see it), and a
-  //   provider refusal written to the audit as an `access_denied` rights denial - which would put provider outages into the rights-violation report.
-  // @category: core-functionality
-  // @dependency: resolveStart, providerReadiness, ModelClient, AccessGate.defaultChatModel, AdminModelProvidersController, AuditLog, ConversationsService, scripted AGENT_TURN_CLIENT, Postgres
-  // @complexity: high
   it(
-    'INT-4: a disabled or keyless provider refuses a start and fails a running agent with the named reason, writes no access_denied row and sends no model call',
+    'a disabled or keyless provider refuses a start and fails a running agent with the named reason, writes no access_denied row and sends no model call',
     async () => {
       const { app } = harness;
       const providerPath = `/admin/model-providers/${REFUSE_PROVIDER}`;
@@ -810,7 +713,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       ]);
       // And: rows 1 and 2 sent no model call
       expect(harness.model.calls.length).toBe(modelCallsBefore);
-      // And: each refusal is in the log with its reason and model (DC-3)
+      // And: each refusal is in the log with its reason and model
       const refusalsLogged = harness.log
         .filter(
           (line) =>
@@ -898,33 +801,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-5: embeddings are charged to the starter with no grant or quota, refused for a disabled user, and a call with no user is platform spend
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-08.1 "Given Anna has no grant on the embedding model, when the self-learning of her run asks for vectors, then the vectors are received, and their cost
-  //   shows in Anna's monthly spend"; AC-08.2 "Given Anna's Sonnet quota is exhausted, when the self-learning of her run asks for vectors, then the vectors
-  //   are received, and Anna's Sonnet spend against the quota did not grow"; AC-08.3 "Given Anna is disabled, when a function asks for vectors on her behalf, then it
-  //   gets "unavailable" with the reason "user disabled", and the provider gets no request"; AC-07.5 "Given a function recomputes vectors
-  //   after a model change, when it asks for vectors without a user, then the vectors are received, and their cost is recorded as platform spend and
-  //   shows in no one's monthly spend"; AC-07.1 (wiring half: vectors in the order of the texts with the model's id). Design: UC-4, UC-E5, UC-E6,
-  //   KD-6, DC-9, Flow 2, Invariant 6.
-  // Behavior: platform code calls `Agents.embeddings.embed` -> the real `AccessGate.embedding` (no right, no quota, only "is the user active"
-  //   and "which embedding model is chosen") -> the `EmbeddingClient` double answers vectors and a token count -> one ledger row per batch.
-  // Rows:
-  //   A. Anna (no grant on the embedding model, Sonnet quota exhausted), 101 texts: 101 vectors in the texts' order with the model id; two ledger
-  //      rows (a batch of 100 and a batch of 1) with Anna as owner, input tokens only, zero rates elsewhere, priced at the catalogue's input
-  //      price; her monthly spend rose by exactly their sum; her usage against the Sonnet quota did not move
-  //   B. Anna disabled: `unavailable` `owner_disabled`; the embedding double received no request; no ledger row
-  //   C. no user (`ownerId: null`): vectors returned; one ledger row with the owner `platform`; no user's monthly spend changed (checked on
-  //      Anna and on a second user through "My access")
-  // Catches: embeddings refused for lack of a grant the platform never asks anyone for, charged against a chat model's quota (a starter locked
-  //   out of Sonnet by the platform's own learning), billed to nobody or to a real user when no one asked, a disabled user still spending
-  //   money through a background feature, or platform spend that shows up in someone's month.
-  // @category: core-functionality
-  // @dependency: Agents.embeddings, AccessGate.embedding, AccessService (monthly spend, quota usage), TokenLedger, EmbeddingClient double, catalogue, Postgres
-  // @complexity: high
   it(
-    'INT-5: embeddings are charged to the starter without grant or quota, refused for a disabled user, and recorded as platform spend when no user is named',
+    'embeddings are charged to the starter without grant or quota, refused for a disabled user, and recorded as platform spend when no user is named',
     async () => {
       const { app } = harness;
       const logger = app.get<Logger>(LOGGER);
@@ -1086,29 +964,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-6: a provider that still has catalogue models is not deleted; a deleted default model clears the choice
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.3 "Given the catalogue has a model of the provider, when the administrator deletes the provider, then the delete is refused with the reason "the provider
-  //   has models in the catalogue", and the provider stays"; DC-6 "Deleting a model chosen by default clears that choice: there is no default model for this
-  //   purpose until the administrator chooses another". Design: UC-E7, KD-5, Data Model (the `model_defaults` key clears on delete),
-  //   Invariants 4 and 5.
-  // Behavior: the administrator deletes a provider that has a model -> refused; deletes the model chosen as the chat default -> the choice is
-  //   cleared in the same step -> the provider is then deletable.
-  // Rows:
-  //   1. `DELETE /api/admin/model-providers/:name` of a provider with two catalogue models -> 409 `MODEL_PROVIDER_HAS_MODELS` with `count: 2`;
-  //      the provider, its key and its models are still there (GET) and the audit has no delete row
-  //   2. the chat default is one of those models: `DELETE /api/admin/models/:id` of it -> 204; `GET /api/admin/model-defaults` shows `chatModel: null`
-  //      (the embedding choice untouched); the next conversation start is refused `model_not_configured` (the proof is the same 409 as INT-4 row 1,
-  //      reached here by the deletion rather than by an empty database)
-  //   3. after the last model is deleted the provider deletes: 204, and it is gone from the list
-  // Catches: a provider deleted out from under its models (their runs fail later with `provider_missing` instead of the admin being stopped), a
-  //   default pointing at a model that no longer exists (a start on a ghost model), or the choice cleared so late that one more run starts on it.
-  // @category: core-functionality
-  // @dependency: Agents.providers (delete with `catalogModels` input), AccessService (catalogue, the `model_defaults` key), AdminModelProvidersController, catalogue controller, AuditLog, Postgres
-  // @complexity: medium
   it(
-    'INT-6: deleting a provider that still has catalogue models is refused, and deleting the default model clears the default',
+    'deleting a provider that still has catalogue models is refused, and deleting the default model clears the default',
     async () => {
       const { app } = harness;
       const providerPath = `/admin/model-providers/${DELETE_PROVIDER}`;
@@ -1231,30 +1088,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-7: a record with no model starts on the current default; a run already started does not follow a change
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-06.1 "Given the administrator changed the default chat model to Sonnet, when an author creates a new agent record, then it has Sonnet";
-  //   DC-7 "A built-in record with the model `null` starts on the default chat model at the moment of start; a run already going does not notice the change".
-  //   Design: UC-3, KD-5, run-snapshot pattern (ADR-0017).
-  // Behavior: a library record is saved with `model: null` -> a run starts: `resolveStart` replaces `null` with the default chat model into the
-  //   snapshot -> the administrator changes the default -> the running agent's next calls and its subagents started later in that run use
-  //   the snapshot's model; a NEW start takes the new default.
-  // Rows:
-  //   1. default = Haiku; a built-in-style record with `model: null` (a record created by an author with no model chosen is the same row): the
-  //      scripted model's call carries the Haiku id
-  //   2. the administrator sets the default to Sonnet while that run is held at a latch: its next call and a subagent the run starts after the
-  //      change still carry Haiku (the snapshot); a second run of the same record started after the change carries Sonnet
-  //   3. a record created after the change by an author with no model chosen: `GET` of it holds Sonnet (AC-06.1), a record with a model of its
-  //      own is untouched by the change
-  // Catches: `null` resolved late - on every call instead of at start - so a default change flips a run in the middle (a user's agent changes
-  //   model and price while it works), or `null` resolved never (the model id sent empty), or built-in records that keep the old model after the
-  //   default moves.
-  // @category: core-functionality
-  // @dependency: resolveStart, run snapshot, AccessGate.defaultChatModel, LibraryService, AdminModelDefaults route, scripted AGENT_TURN_CLIENT (recorder, latch), Postgres
-  // @complexity: medium
   it(
-    'INT-7: a record with a null model starts on the current default model and a run already started keeps the model it began with',
+    'a record with a null model starts on the current default model and a run already started keeps the model it began with',
     async () => {
       const { app } = harness;
       // Given: Haiku and Sonnet of the run in the catalogue, Vera allowed both, Haiku the default chat model

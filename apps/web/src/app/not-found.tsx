@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { buttonVariants, pageTitle, useDocumentTitle } from '@overture-os/ui';
 
 /**
- * uxrd NF-01: laid out as the error page and, like it, reads nothing from the API. The link opens the start
+ * laid out as the error page and, like it, reads nothing from the API. The link opens the start
  * address: a new chat for a signed-in user, the sign-in page otherwise.
  */
 export default function NotFound() {

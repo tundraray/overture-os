@@ -12,7 +12,7 @@ import { FileListRow } from './conversation-file';
 const NO_FILES: ThreadFilesResponse = { files: [] };
 
 /**
- * The conversation's files (conversation-files KD-6), read again on its live changes, so a file an agent saves while
+ * The conversation's files, read again on its live changes, so a file an agent saves while
  * the view is open stands first; a null `threadId` reads as none, without a request.
  */
 export function useThreadFiles(

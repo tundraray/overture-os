@@ -103,11 +103,11 @@ const PUBLIC_SERVICES = [
   ConversationOperations,
   // A new conversation from an existing history: a fork, an import.
   ConversationCopies,
-  // The start of a training (self-learning design-training.md, KD-1).
+  // The start of a training.
   TrainingOperations,
-  // The start of a nightly review of one pair (daily-learning KD-4).
+  // The start of a nightly review of one pair.
   ReviewOperations,
-  // The MCP registry and the users' connections (ADR-0014).
+  // The MCP registry and the users' connections.
   McpRegistry,
   McpAccounts,
   // The bridge of MCP App widgets and open apps to MCP servers.
@@ -116,29 +116,29 @@ const PUBLIC_SERVICES = [
   AppStore,
   // The functions of an open app in the sandbox.
   AppFunctions,
-  // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).
+  // The model provider registry: the only entry point of `apps/api` to `model_providers`.
   AgentsProviders,
-  // Vectors on the default embedding model for the platform's own features (KD-6).
+  // Vectors on the default embedding model for the platform's own features.
   AgentsEmbeddings,
   // `completeText`: one call of the default chat model outside any task (the conversation title).
   ModelClient,
-  // The one rule of changing a memory record, for the tools and the memory screens (memory-hygiene KD-3).
+  // The one rule of changing a memory record, for the tools and the memory screens.
   MemoryRecords,
-  // The one rule of changing a notepad document, for the tools and the document routes (document-coediting KD-5).
+  // The one rule of changing a notepad document, for the tools and the document routes.
   NotepadDocuments,
   // What a person sees of a message's mentions and files, for the queue the API reads itself.
   ShownMessages,
-  // Conversation files: the write, its kind and limit, and the files of a tree (conversation-files KD-1, KD-3).
+  // Conversation files: the write, its kind and limit, and the files of a tree.
   ConversationFiles,
 ];
 
 /**
- * The agents package (design-agents.md, Contract). It works over the pool and the repositories of
- * `DbModule` and the services of `RuntimeModule`, both global; the package reads no environment (ADR-0004).
+ * The agents package. It works over the pool and the repositories of
+ * `DbModule` and the services of `RuntimeModule`, both global; the package reads no environment.
  *
  * In memory it keeps only the tools (the runtime tools, the agents' own tools and the registry of external tools),
- * the open MCP connection requests, the token refreshes in flight and the scripts running in the background — an agent object lives for one step; the MCP registry, the accounts and every run's version are in Postgres
- * (ADR-0001, ADR-0017).
+ * the open MCP connection requests, the token refreshes in flight and the scripts running in the background — an
+ * agent object lives for one step; the MCP registry, the accounts and every run's version are in Postgres.
  *
  * `onModuleInit` — the registrations in the runtime (`AgentsRegistration`); `onApplicationBootstrap` — the
  * registry of external tools closes.
@@ -161,7 +161,7 @@ export class AgentsModule {
           useFactory: (logger: Logger): Logger =>
             (options.logger?.() ?? logger).child({ component: 'agents' }),
         },
-        // Keys come only from the process's secret memory: the provider registry remembers each one it reads (KD-7).
+        // Keys come only from the process's secret memory: the provider registry remembers each one it reads.
         { provide: MASK_SECRETS, useValue: maskSecrets },
         { provide: AGENT_TURN_CLIENT, useFactory: createMastraTurnClient },
         { provide: EMBEDDING_CLIENT, useFactory: createEmbeddingClient },

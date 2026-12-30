@@ -1,21 +1,3 @@
-// enterprise-access / personal-token - API integration (real AppModule + real Postgres + MCP fixture process)
-// Design Doc: docs/features/enterprise-access/design-personal-token.md, Test Strategy UC-1 («Для ревью тестов: изоляция»),
-//   UC-E1 («проверка права»), UC-E3 («никогда не в логах»); PRD: docs/features/enterprise-access/prd.md FR-41, FR-42, NFR-02
-//   (AC-41.1, AC-41.2, AC-41.3, AC-41.6, AC-42.6).
-// Test Type: Integration.
-//
-// Harness (follows apps/api/test/support/*): one `createTestApp({ workers: true, captureLog: true, mcpServers: [] })` - the fixture
-//   process runs and its `/tracker/token/mcp` path accepts only personal tokens the test issues (`fixture.control.personalToken`); its
-//   call log names the account of every call. The administrator registers the run's `tracker-personal` server in mode `token` with his
-//   own token in `beforeAll`. Users come from `conversationsSetup` (the run's default model, a role allowed it); their right on the
-//   server is a personal access level the administrator gives (`grantTo`). The main chat is scripted by marker (`chatReplies`).
-// Mock boundary: the model. Real: SessionGuard, controllers, `McpRegistry`, `McpAccounts`, the access gate, the tool step, `AuditLog`, Postgres, the
-//   fixture process over HTTP.
-//
-// NOT here on purpose: UC-2 (card with «Не сейчас», two waiting cards), UC-3 (OAuth card), UC-4 (server rejects a token: its account and
-//   audit are asserted here only as a secrets channel), UC-5 (admin registration) and UC-E2 (`unattended`) - unit tables and the
-//   existing mcp-connect specs carry them; the web card - its component test.
-
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -210,7 +192,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     );
     userIds.push(admin.id);
     setup = await conversationsSetup(harness.app, admin);
-    // The administrator registers the server with his own token (KD-6): it becomes his account.
+    // The administrator registers the server with his own token: it becomes his account.
     const adminToken = await issue('admin');
     await expectBody(
       call(admin, 'post', '/admin/mcp-servers', {
@@ -239,12 +221,8 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     }
   }, TEST_TIMEOUT_MS);
 
-  // UC-1 (AC-41.1, AC-41.2, AC-41.3, AC-41.6, DC-5) and the main path - Для ревью тестов: изоляция.
-  // Catches: a token stored or read by server alone, so one user's call goes with another's token; `PUT .../token` writing to an
-  //   account other than the session's; a token echoed by the list or the save; a save or replacement left out of the audit, or
-  //   audited with its value.
   it(
-    'UC-1: each user saves his own token in My access, each call goes with its owner token, another user cannot write it, every save is audited without a value',
+    'each user saves his own token in My access, each call goes with its owner token, another user cannot write it, every save is audited without a value',
     async () => {
       const anna = await user();
       const boris = await user();
@@ -317,9 +295,11 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     TEST_TIMEOUT_MS,
   );
 
-  // UC-E1 (AC-42.6, AC-41.3, DC-1, DC-3) - Для ревью тестов: проверка права.
-  // Catches: a server the user has no right on listed as one to connect, or a card asked for it anyway; `PUT .../token` storing
-  //   a token on a server not allowed to the user; a card answer with a token that stores it after the right was taken away.
+  // UC-E1 - Для ревью тестов: проверка права.
+  // Catches: a server the user has no right on listed as one to connect, or a card asked for it anyway; `PUT .../token`
+  // storing
+  //   a token on a server not allowed to the user; a card answer with a token that stores it after the right was taken
+  //   away.
   it(
     'UC-E1: without the right the server is not listed to connect, there is no card, no stored token, and a card answered after the right was taken stores nothing',
     async () => {
@@ -400,9 +380,11 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     TEST_TIMEOUT_MS,
   );
 
-  // UC-E3 (NFR-02) - Для ревью тестов: никогда не в логах. Runs last: it scans what the cases above produced too.
-  // Catches: a personal token in the process log (the decision body, the save body, the transport's error text, a failed schema check),
-  //   in the audit, in an API answer (the list, the conversation view and its cards, the decision), in the agent's history (the call
+  // UC-E3 - Для ревью тестов: никогда не в логах. Runs last: it scans what the cases above produced too.
+  // Catches: a personal token in the process log (the decision body, the save body, the transport's error text, a
+  // failed schema check),
+  //   in the audit, in an API answer (the list, the conversation view and its cards, the decision), in the agent's
+  //   history (the call
   //   records, the question's result, the `child_finished` message) or in a request to the model.
   it(
     'UC-E3: no personal token appears in the log, the audit, the API answers, the agent history or the model requests',

@@ -22,7 +22,7 @@ describe('lib/shell-route', () => {
     { pathname: '/chat/abc', expected: { kind: 'chat', threadId: 'abc' } },
     // history-organisation: the archive screen, never a conversation with the id `archive`.
     { pathname: '/chat/archive', expected: { kind: 'archive' } },
-    // attention-push DC-1: the notification centre.
+    // the notification centre.
     { pathname: '/notifications', expected: { kind: 'notifications' } },
     { pathname: '/chat/%E0', expected: { kind: 'chat', threadId: '%E0' } },
     { pathname: '/', expected: { kind: 'chat' } },
@@ -57,7 +57,7 @@ describe('lib/shell-route', () => {
     },
   );
 
-  // KD-1: the user's library pages; `new/agent` is parsed before a record id, and a deep agent has no form (UXRD KD-1).
+  // the user's library pages; `new/agent` is parsed before a record id, and a deep agent has no form.
   const libraryList = { kind: 'library', page: { kind: 'list' } };
   it.each([
     { pathname: '/library', expected: libraryList },
@@ -74,7 +74,6 @@ describe('lib/shell-route', () => {
     },
     { pathname: '/library/new/deep_agent', expected: libraryList },
     { pathname: '/library/new/other', expected: libraryList },
-    // Self-learning ME-01: a deep agent's memory is parsed before a single record id, otherwise it opens the list.
     {
       pathname: '/library/abc/memory',
       expected: { kind: 'library', page: { kind: 'memory', id: 'abc' } },
@@ -211,7 +210,7 @@ describe('lib/shell-route', () => {
     );
   });
 
-  // KD-1, DC-6: the panel's «Agents and deep agents» keeps its tab in the path, so a reload and «Back» return the
+  // the panel's «Agents and deep agents» keeps its tab in the path, so a reload and «Back» return the
   // same tab; a memory address is parsed before a record id.
   const libraryTab = (tab: string) => ({
     kind: 'admin',
@@ -221,7 +220,7 @@ describe('lib/shell-route', () => {
   it.each([
     { pathname: '/admin/library', expected: libraryTab('system') },
     { pathname: '/admin/library/plugins', expected: libraryTab('plugins') },
-    // deep-agents DA-14: a new system record's address opens the new-record page, not a record keyed `new`.
+    // a new system record's address opens the new-record page, not a record keyed `new`.
     {
       pathname: '/admin/library/new/agent',
       expected: {
@@ -231,7 +230,6 @@ describe('lib/shell-route', () => {
       },
     },
     { pathname: '/admin/library/new/other', expected: usersList },
-    // Self-learning ME-01: a deep agent's memory is parsed after the tabs, before a single record key.
     {
       pathname: '/admin/library/abc/memory',
       expected: {

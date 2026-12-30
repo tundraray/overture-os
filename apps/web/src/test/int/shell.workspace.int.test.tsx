@@ -1,17 +1,3 @@
-// chat-shell / web-shell Integration Test — Design Doc: docs/features/chat-shell/design-web-shell.md (v1.9)
-// File: shell.workspace.int.test.tsx — Test Strategy, "Integration Tests (I)" (replaced workspace-panel.test.tsx in v1.2, N003)
-// Generated: 2026-10-30 | Budget Used: 10 skeletons in 7 files (design-mandated: Test Strategy lists 7 integration files; over the 3/5 per-part limit, see generation report), 0/2 E2E (L1 checklist instead)
-// Budget after the plan merges: 10 tests in 7 files, all implemented — no it.todo left (plan section on the integration test budget).
-// ROI = (Business Value x Frequency + Legal x 10 + Defect Detection) / 11 (integration cost total, integration-e2e-testing skill)
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom, real assistant-ui runtime)
-//
-// Harness (src/test/): renderWithRuntime(options) from '@/test/render-with-runtime'
-//   mounts ChatRuntimeProvider + ChatShell with mocked next/navigation (controlled pathname, router spy).
-//   options.media: { '(min-width: 1024px)': true, '(min-width: 768px)': true } drives the matchMedia polyfill (src/test/setup.ts).
-//   MSW server from '@/test/msw-server' (onUnhandledRequest: 'error'); fixtures from '@/test/fixtures'.
-//   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it.
-// Mock boundary: network only (MSW, empty list) + next/navigation. ChatShell, WorkspacePanel, ChatHeader,
-//   react-resizable-panels — real. Panel widths (40 %, 360 px / 480 px limits) are NOT asserted here (jsdom has no layout) → L1-1.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -32,22 +18,8 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 
-describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
-  // AC-11.3: "When the same button or «×» is pressed, the system shall hide the panel, with focus on the header button."
-  // AC-11.1 (merged into this test as the after-load assertion, before the first click):
-  //   "When / or /chat/<id> loads on a desktop, the system shall not show the workspace."
-  // EARS: When (event: close). The panel's «×» hides the panel and lands focus on the header button.
-  //   AC-11.1: When (event: page load at ≥ 1024 px) — the same ChatShell render, asserted before the panel is opened.
-  // ROI: 3.5 | Business Value: 6 | Frequency: 5 | Legal: false | Defect Detection: 8 (focus is lost when the focused «×» unmounts)
-  // ROI (AC-11.1): 6.0 | Business Value: 6 (chat gets full width by default) | Frequency: 10 | Legal: false | Defect Detection: 6
-  // Behavior: render at '/', desktop media → button «Open panel» aria-expanded="false", no complementary «Panel» (AC-11.1)
-  //   → click HD-04 → panel visible, aria-expanded="true" → close by the panel's «×» → panel gone, aria-expanded="false", focus on HD-04
-  // Primary failure mode: closing via «×» leaves focus on <body> (the focused element unmounted), the HD-04 toggle only opens,
-  //   or focus jumps into the panel/body on close; AC-11.1: the panel is open by default (the pre-feature layout kept a permanent 60 % panel)
-  // @category: ux
-  // @dependency: ChatShell (workspaceOpen state), ChatHeader (HD-04), WorkspacePanel (WS-03), MSW
-  // @complexity: medium
-  it('AC-11.3 + AC-11.1: the workspace is hidden on load; closing it by the panel button hides it and leaves focus on the header button', async () => {
+describe('Shell: workspace panel', () => {
+  it('the workspace is hidden on load; closing it by the panel button hides it and leaves focus on the header button', async () => {
     // Arrange
     server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();
@@ -59,7 +31,6 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
     // Act 1: load
     await screen.findByText('No chats yet');
 
-    // Assert 1 (AC-11.1): hidden by default, HD-04 not pressed
     const toggle = screen.getByRole('button', { name: 'Open panel' });
     expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -72,14 +43,14 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
     // Act 3: close by the panel's «×»
     await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
 
-    // Assert 2 (AC-11.3)
+    // Assert 2
     expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).toHaveFocus();
   });
 });
 
-describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11 .. FR-13)', () => {
+describe('Shell: the beside conversation', () => {
   const SOURCE = fixtureId(81);
   const BRANCH = fixtureId(82);
   const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
@@ -88,10 +59,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
     toast.dismiss();
   });
 
-  // improvements UC-4 (a): AC-09.1, AC-09.3, FR-09 (design-web.md KD-1, KD-3, Flow 1; UXRD IM-05, IM-06); feed-widgets
-  //   AC-13.2 (design-beside.md KD-1, KD-4). Catches: the branch opening in place of the main conversation, a wrong
-  //   boundary, the button while an agent works, a tab after a refusal, a quote not cut at a word boundary.
-  it('UC-4: «Ask aside» forks through the answer and opens the branch as the beside conversation', async () => {
+  it('«Ask aside» forks through the answer and opens the branch as the beside conversation', async () => {
     // 40 five-letter words: 239 characters, cut to the 33 words that fit in 200 with «…».
     const answer = Array<string>(40).fill('words').join(' ');
     const quote = `${Array<string>(33).fill('words').join(' ')}…`;
@@ -115,7 +83,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
           conversationView({
             thread,
             entries,
-            // A subagent still works: the server would refuse the fork (KD-3).
+            // A subagent still works: the server would refuse the fork.
             agents: busy
               ? [agentNode({ agentId: 'a1', status: 'working' })]
               : [],
@@ -183,7 +151,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
     const tab = await screen.findByRole('tab', { name: 'Analysis' });
     expect(tab).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('tabpanel', { name: 'Analysis' });
-    // The conversation row names the branch as text (UXRD FW-11).
+    // The conversation row names the branch as text.
     expect(within(panel).queryByRole('link', { name: 'Analysis' })).toBeNull();
     expect(await within(panel).findByText('Analysis')).toBeVisible();
     expect(
@@ -202,10 +170,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
     ).toBeInTheDocument();
   });
 
-  // feed-widgets design-beside.md, Tests: AC-11.1, AC-11.2, AC-12.1, AC-12.2 (KD-1, KD-3, KD-4). Catches: a message from the
-  //   beside tab sent into the main conversation, and an answer's text parts shown in the wrong conversation — the beside
-  //   stream's parts in the main feed, or the main stream's in the tab.
-  it('UC-1: «Open beside» shows B in the tab; its field sends to B; each stream’s parts appear only in their own conversation', async () => {
+  it('«Open beside» shows B in the tab; its field sends to B; each stream’s parts appear only in their own conversation', async () => {
     const MAIN = fixtureId(83);
     const BESIDE = fixtureId(84);
     const main = threadSummary({ id: MAIN, title: 'Incident analysis' });
@@ -318,10 +283,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
     expect(view.router.push).not.toHaveBeenCalled();
   });
 
-  // improvements UC-4 (b): AC-09.2 (design-web.md KD-7, Flow 1; UXRD IM-06, IM-07, MC-7); feed-widgets AC-11.3. Catches:
-  //   the text sent into the beside conversation instead of the main one, sent with a chip, or put into the main
-  //   field. The popover over a selection is left to the browser check: jsdom has no selection layout.
-  it('UC-4: «To main chat» of an answer in the beside conversation sends its text as the main conversation’s next message', async () => {
+  it('«To main chat» of an answer in the beside conversation sends its text as the main conversation’s next message', async () => {
     const answer = 'The log collector failed at 03:12.';
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
     const entries = [

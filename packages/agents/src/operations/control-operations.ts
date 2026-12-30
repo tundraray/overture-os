@@ -91,7 +91,7 @@ function offersSession(card: z.infer<typeof QuestionInputSchema>): boolean {
   );
 }
 
-/** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
+/** The cards whose content is a form the user fills. */
 const FORM_CARDS: ReadonlySet<string> = new Set([
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
@@ -159,7 +159,7 @@ export class ControlOperations {
       MessagesRepository,
       'answeredSinceCompaction'
     >,
-    /** The user's token from a connection card goes to his account (personal-token DC-3). */
+    /** The user's token from a connection card goes to his account. */
     @Inject(McpAccounts)
     private readonly accounts: Pick<McpAccounts, 'saveToken'>,
     @Inject(ConversationsRepository)
@@ -178,7 +178,7 @@ export class ControlOperations {
   /**
    * Puts the user's message in the agent's queue; a schedule's message carries its mark (schedules KD-5).
    * Inside a transaction the caller opened the message joins it (the queue's `withTxRetry` catches nothing
-   * there), so the caller's other writes and the message commit together (KD-2).
+   * there), so the caller's other writes and the message commit together.
    */
   async send({
     agentId,
@@ -222,11 +222,12 @@ export class ControlOperations {
   }
 
   /**
-   * Retries the failed turn of a conversation's root (turn-context KD-5, Flow 3): the `retry` message with `revive` wakes
+   * Retries the failed turn of a conversation's root: the `retry` message with `revive` wakes
    * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable
-   * (`isRetryable`) in the row the message's insert held, and the message woke it: a second retry or a message that came
-   * first has woken the root already, so the whole transaction rolls back (AC-04.3, AC-04.4).
-   * In a training tree only its root is retried, as on `send` (trainer-continue design-server.md, KD-1).
+   * (`isRetryable`) in the row the message's insert held, and the message woke it: a second retry or a message that
+   * came
+   * first has woken the root already, so the whole transaction rolls back.
+   * In a training tree only its root is retried, as on `send`.
    */
   async retry({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
@@ -270,8 +271,8 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the user's command to compact the history in the queue of a conversation's root (context-compaction
-   * KD-8, Flow 4): the `compact` message with `revive` wakes the root as a new message would and writes no history
+   * Puts the user's command to compact the history in the queue of a conversation's root: the `compact` message with
+   * `revive` wakes the root as a new message would and writes no history
    * entry; to a stopped root it carries the `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE`
    * unless the message woke the root and the row its insert held was not `failed`: a working root, one waiting on a
    * card, or one a message woke first stays as it is, and the whole transaction rolls back with the message. Nor
@@ -360,7 +361,7 @@ export class ControlOperations {
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
-    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
+    // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
     return asAgent(
       this.tasks.stop(
         agentId,
@@ -528,7 +529,7 @@ export class ControlOperations {
   }
 
   /**
-   * A decision that brings a token or answers a connection card, open or closed (personal-token DC-2, DC-3): a
+   * A decision that brings a token or answers a connection card, open or closed: a
    * decision that does not fit the card is `connect_mismatch`; an approval with a token saves it to the user's
    * account, which closes his open cards of the server in the same transaction — this one among them while it is
    * open, else `already_resolved`. `undefined` — any other decision (a refusal among them), answered as before; the

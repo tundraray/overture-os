@@ -13,15 +13,6 @@ import type {
 import type { DocumentEdit } from './edit-document';
 import { NotepadDocuments } from './notepad-documents';
 
-// document-coediting / server - UNIT. Design Doc: docs/features/document-coediting/design-server.md KD-1, KD-2, KD-4,
-// KD-5, Flows 1, 2 and 3, Invariants 1 - 4; plan Phases 1, 2 and 3 Proof Obligations (the version and proposal rule).
-// Catches: a write that changes the text without a new version, a version with the wrong author or kind, a refusal
-// (stale read or version, edit over the limit, revert of the current or a missing version) that leaves a version or
-// moves the pointer, a revert that brings back the wrong text or number, a user's version with an author or without the user (it
-// would not count as the user's first edit, KD-2), an agent's write after the first edit that changes the saved
-// text, a second write that loses the first or moves the base, an accept that loses the agent or the person or goes from a stale
-// version, a reject that adds a version, a save that drops the proposal.
-
 const RUN = 'run-conversation';
 const CREATOR = 'deep-agent-conversation';
 const WRITER = 'subagent-conversation';
@@ -246,7 +237,7 @@ async function proposedOverShared(document: CreatedDocument) {
 
 const PROPOSAL = { text: 'Edited.\n\nBody.', authorId: WRITER, base: 2 };
 
-describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2)', () => {
+describe('NotepadDocuments: versions of a write (Flows 1 and 2)', () => {
   it.each([
     {
       case: 'a write — version 2 changed, its author the writing agent',

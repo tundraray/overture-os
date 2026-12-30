@@ -108,7 +108,7 @@ function writtenDecision({ approve, args }: CardDecision) {
 }
 
 /**
- * The user's decision the step delivers (Flow 2): the `child_finished` of an answered question among the
+ * The user's decision the step delivers: the `child_finished` of an answered question among the
  * step's messages — the answer from its `result`, what was shown from the question's input. Ends of the
  * children in `closedChildren` are a `task` call's, never a question's. A stopped question carries no answer.
  */
@@ -228,7 +228,7 @@ export function endingOf(
 }
 
 /**
- * A call's ending with the images its closing saved (chat-elements KD-3): the first saved one is its `file`, and a line
+ * A call's ending with the images its closing saved: the first saved one is its `file`, and a line
  * about each image follows the server's text; `undefined` — the call brought none.
  */
 function withImages(
@@ -262,8 +262,8 @@ async function closeAll(
  * The commit of the step: the closings in call order, each with its `tool_result`, then the question of the
  * call the step asks about (`asked`: `effects.ask` and the call's `tool_confirmation` with the question's id) or
  * the start of the accepted delegated calls (`opening`), with a subagent's first open question its `child_waiting` to
- * the parent (KD-6), then the entries of the messages the step delivers
- * (KD-1: a message stands after the results of its answer), without the ends of the children whose `task` calls
+ * the parent, then the entries of the messages the step delivers
+ * (a message stands after the results of its answer), without the ends of the children whose `task` calls
  * this step closes and of the question it answers.
  */
 function commitOf(
@@ -310,7 +310,7 @@ function commitOf(
           ]),
       ...(await entriesOf(agent, ctx, closedChildren)),
     ]);
-    // A question in any agent of the tree opens a decision of the root conversation (live-feed KD-4).
+    // A question in any agent of the tree opens a decision of the root conversation.
     if (questionId === undefined) return;
     await agent.attention(ctx, 'decision');
     await agent.news.needsDecision({
@@ -435,7 +435,7 @@ export async function runToolStep(
     decision?.callId === call.callId ? decision : undefined;
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
-  // The numbered sources of the turn so far (KD-2): those of its results, then each call of this step adds its
+  // The numbered sources of the turn so far: those of its results, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
   let turnSources = sourcesOfTurn(state.entries);
   const numbered = (
@@ -534,7 +534,7 @@ export async function runToolStep(
       return closeExecuted(call, { ...run, execution }, userDecision);
     };
   /**
-   * Runs an in-commit tool and closes its call in a savepoint of the commit (data-model KD-6): a tool that
+   * Runs an in-commit tool and closes its call in a savepoint of the commit: a tool that
    * throws rolls back only its own writes and what it did through the effects (`effects.savepoint`), and its
    * call is closed `tool_error` with the error's text. An error after which the transaction cannot go on is
    * thrown by the savepoint, so the commit repeats whole; a
@@ -587,7 +587,7 @@ export async function runToolStep(
       commit: commitOf(agent, ctx, closings, closedChildren),
     };
   };
-  /** The agent fails with `owner_disabled`: the calls that ran are closed, the rest never start (KD-5). */
+  /** The agent fails with `owner_disabled`: the calls that ran are closed, the rest never start. */
   const ownerDisabled = (): Promise<StepResult> =>
     refusedResult({
       agent,
@@ -628,11 +628,11 @@ export async function runToolStep(
     closings.push(close(call, ending));
   }
 
-  /** The delegated calls the check let through, run together after every other call of the answer (KD-4). */
+  /** The delegated calls the check let through, run together after every other call of the answer. */
   const delegatedCalls: DelegatedCall[] = [];
 
   /**
-   * The delegated calls of the answer, checked together by the agent once every other call is closed (KD-4):
+   * The delegated calls of the answer, checked together by the agent once every other call is closed:
    * a refusal is closed with its text; the accepted ones start in the commit, and the step waits for them.
    */
   const delegate = async (): Promise<StepResult> => {
@@ -936,15 +936,14 @@ export async function runToolStep(
       sessionTools,
     );
     if (card.kind === 'refused') {
-      // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
+      // The tool's check before the card refused it: no request, the model reads why.
       refuse(call, card);
       return undefined;
     }
     const { request } = card;
     let grant: ToolGrant | undefined;
     if (trainingUnasked) {
-      // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
-      // place 1).
+      // In a training the card's content is the decision, written by no one; the intent goes alone (* place 1).
       ctx.logger.info('confirmation skipped: a training', {
         callId: call.callId,
         tool: call.tool,
@@ -1026,7 +1025,7 @@ export async function runToolStep(
         { callId: call.callId, ...target },
         { ownerId: session.ownerId, logger: ctx.logger, audit },
       );
-      // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
+      // Before any confirmation: a tool outside the turn's tools is never offered to the user.
       if (check.kind === 'refused') {
         // Only a name outside the step's tools is refused without a text of its own.
         refuse(call, {
@@ -1046,7 +1045,7 @@ export async function runToolStep(
         continue;
       }
 
-      // A training asks the user nothing (KD-3, place 1) but what the trainer of a test run asks him itself: its MCP
+      // A training asks the user nothing (place 1) but what the trainer of a test run asks him itself: its MCP
       // call goes the usual way, and `callMcp` ends a changing one `recorded`. Only there is a card skipped; where
       // nobody attends outside a training the card is refused.
       const trainingUnasked =

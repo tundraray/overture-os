@@ -19,7 +19,7 @@ const THREE: Card[] = [
   { id: 'c', status: 'in_progress' },
 ];
 
-// AC-08.1, AC-08.2: six columns in the status order, the response's order inside a column, a pending status puts
+// six columns in the status order, the response's order inside a column, a pending status puts
 // the card in its new column at its place by that order. Red if a pending card stays, doubles or reorders.
 describe('the board lays the list out by columns', () => {
   it.each<[string, Card[], PendingMove | null, string[]]>([
@@ -67,7 +67,7 @@ describe('the board lays the list out by columns', () => {
   });
 });
 
-// AC-08.2: a card released over another column takes its status; over its own column or outside the columns no
+// a card released over another column takes its status; over its own column or outside the columns no
 // move is made. Red if a release over the card's own column sends an edit.
 describe('a released card', () => {
   it.each<[string, TrackerTaskStatus, string | null, TrackerTaskStatus | null]>(

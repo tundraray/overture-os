@@ -100,8 +100,8 @@ function sameContent(a: MessageContent, b: MessageContent): boolean {
 }
 
 /**
- * The marks of the entries through `throughSeq` that `previous` read and a re-read after them does not report again
- * (composer-context DC-5, KD-6): the re-read's pages join theirs to these.
+ * The marks of the entries through `throughSeq` that `previous` read and a re-read after them does not report again:
+ * the re-read's pages join theirs to these.
  */
 function keepMarks(
   view: FeedView,
@@ -137,19 +137,19 @@ export const viewSourceKeyOf = (view: FeedView | null): string | null =>
 export type FeedState = {
   /**
    * Every entry read so far, with the rest of the latest page; null until the first read succeeds. Its `hasOlder` comes
-   * from the first read and from each earlier window (live-feed KD-2).
+   * from the first read and from each earlier window.
    */
   view: FeedView | null;
   /** The greatest `seq` read: the next re-read continues after it. */
   lastSeq: number;
-  /** The last load of an earlier window failed: the feed shows MC-1 with "Retry" in place of the button (KD-2). */
+  /** The last load of an earlier window failed: the feed shows MC-1 with "Retry" in place of the button. */
   earlierFailed: boolean;
   /** The last re-read failed: `view` is what an earlier read brought, null when none did. */
   refreshFailed: boolean;
   /** The observed agent's answer and reasoning assembled from `delta` parts. */
   draft: Draft | null;
   /**
-   * How long each reasoning the feed saw live took, by its answer's `seq` (chat-elements KD-4): kept while the store
+   * How long each reasoning the feed saw live took, by its answer's `seq`: kept while the store
    * lives, so a reload shows none.
    */
   reasoningTimes: ReadonlyMap<number, ReasoningTime>;
@@ -167,7 +167,7 @@ export type FeedState = {
   /**
    * The last message the server did not accept: the composer returns its text with the refusal's notice
    * under the field — MC-16 for a library refusal (an unavailable record, a refused first message), else MC-27.
-   * The chips go back to `composerSeed` through the composer's send (KD-5).
+   * The chips go back to `composerSeed` through the composer's send.
    */
   sendFailure: FailedMessage | null;
 };
@@ -178,11 +178,11 @@ type SendOptions = {
   choice?: ModelChoice;
   /** What the user chose in the composer: records and plan mode; a sub-agent's chat and a trainer's conversation have none. */
   tools?: readonly MessageTool[];
-  /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
+  /** The composer's tiles, in their order; the message goes once each is uploaded. */
   files?: readonly ComposerFile[];
   /**
-   * The field's pills (composer-context KD-2): their references go as `mentions` — a message without them sends no such
-   * field — and the optimistic entry shows them until the re-read (Flow 1).
+   * The field's pills: their references go as `mentions` — a message without them sends no such
+   * field — and the optimistic entry shows them until the re-read.
    */
   pills?: readonly Pill[];
   /** The document or file open beside the field at the press; a trainer's conversation and a sub-agent's chat send none. */
@@ -236,27 +236,29 @@ export type FeedStore = StoreApi<FeedState> & {
   announcer: FeedAnnouncer;
   /**
    * The first read takes the last window of the history, and its failure is the screen's load error; a later one
-   * reads on from `lastSeq`, and its failure keeps the view (design-web.md, Error handling).
+   * reads on from `lastSeq`, and its failure keeps the view (Error handling).
    */
   load: () => Promise<void>;
   /**
-   * Reads the window before the first entry and puts it in front (live-feed KD-2); never rejects: a failure sets
+   * Reads the window before the first entry and puts it in front; never rejects: a failure sets
    * `earlierFailed`, and the next call asks for the same window.
    */
   loadEarlier: () => Promise<void>;
   /**
    * Replaces the entries with the window that ends at `seq` and the page after it in one change, then reads on to
-   * the end (live-feed KD-4); never rejects: a failure is logged and keeps the feed.
+   * the end; never rejects: a failure is logged and keeps the feed.
    */
   openAt: (seq: number) => Promise<void>;
   /** Takes a part of the observed model call: the answer's text, the reasoning or a tool call's arguments. */
   applyDelta: (part: LiveDelta) => void;
   /**
    * Rejects when the server did not accept the message. `tools` — what the user chose in the
-   * composer (KD-5, Invariant 4): a message without any sends no `tools` field. `quiet` — a card's button sent it: a refusal
+   * composer (Invariant 4): a message without any sends no `tools` field. `quiet` — a card's button sent it: a refusal
    * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
-   * level a new conversation's first message starts on (turn-context KD-1). `files` — the message's tiles; a message without files sends no `files`
-   * field. `pills` — the field's pills (composer-context KD-2). A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
+   * level a new conversation's first message starts on. `files` — the message's tiles; a message without files sends
+   * no `files`
+   * field. `pills` — the field's pills. A composer's messages go in the order they were sent (Invariant 2): one whose
+   * files
    * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
    * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
    * `sendFailure`, and the ones after it go on without it.
@@ -264,17 +266,17 @@ export type FeedStore = StoreApi<FeedState> & {
   send: (text: string, options?: SendOptions) => Promise<void>;
   /**
    * Saves a conversation's model and level for its next turn, then re-reads the view, so the picker shows the saved
-   * choice (turn-context KD-1, Flow 1). Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
+   * choice. Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
    */
   chooseModel: (choice: ModelChoice) => Promise<void>;
   /**
-   * Stars the conversation's message `seq`, or takes the star off every message with its text (composer-context Flow 5,
-   * design-server.md DC-12), then re-reads the stars of the whole window, since taking one off may clear others. Rejects
+   * Stars the conversation's message `seq`, or takes the star off every message with its text, then re-reads the
+   * stars of the whole window, since taking one off may clear others. Rejects
    * when the server did not take it; a failed re-read keeps this message's new mark and is only logged.
    */
   setStar: (seq: number, starred: boolean) => Promise<void>;
   /**
-   * Delays the field's message to `sendAt` (composer-context KD-5, Flow 3): past the send queue and without an optimistic
+   * Delays the field's message to `sendAt`: past the send queue and without an optimistic
    * entry (Invariant 3). Re-reads the conversation after the answer, so the block «Scheduled» shows the row; rejects
    * when the server did not take it.
    */
@@ -292,19 +294,19 @@ export type FeedStore = StoreApi<FeedState> & {
    */
   revokeTool: (pair: ToolPair) => Promise<void>;
   /**
-   * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does (turn-context KD-4,
-   * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
+   * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does. Rejects when the
+   * server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
    */
   retry: () => Promise<void>;
   /**
-   * Compacts the conversation root's history for the model, then re-reads the view (context-compaction KD-10, Flow 4).
+   * Compacts the conversation root's history for the model, then re-reads the view.
    * A 409 `COMPACT_NOT_AVAILABLE` means the screen is behind the server: no error, the re-read hides the command.
    * Rejects on another failure.
    */
   compact: () => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
   interrupt: () => Promise<void>;
-  /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card (KD-6). */
+  /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card. */
   decide: (decisionId: string, decision: DecisionRequest) => Promise<void>;
   /** Stops the agent, or a conversation's root. */
   stop: () => Promise<void>;
@@ -321,7 +323,7 @@ export type DelayedFieldMessage = {
   text: string;
   sendAt: string;
   tools: readonly MessageTool[];
-  /** The field's tiles, all uploaded: «Send later» is unavailable while one uploads or failed (AC-11.5). */
+  /** The field's tiles, all uploaded: «Send later» is unavailable while one uploads or failed. */
   files: readonly FileSummary[];
   pills: readonly Pill[];
   screen: Screen | undefined;
@@ -441,7 +443,7 @@ export function createFeedStore({
     next: FeedView,
     added: readonly HistoryEntry[],
   ): void {
-    // turn-context MC-8: once, when the root starts to wait for a place; its return to work is not announced.
+    // once, when the root starts to wait for a place; its return to work is not announced.
     if (
       previous.kind === 'thread' &&
       next.kind === 'thread' &&
@@ -449,7 +451,7 @@ export function createFeedStore({
       next.chat.waitReason === 'agent_limit'
     )
       announcer.getState().announce('announce.agentQueued');
-    // feed-widgets MC-7: each card new to the waiting stack, once, in the stack's order.
+    // each card new to the waiting stack, once, in the stack's order.
     const known = new Set(previous.decisions.map((d) => d.decisionId));
     for (const decision of waitingDecisions(next)) {
       if (!known.has(decision.decisionId))
@@ -481,7 +483,7 @@ export function createFeedStore({
     }
   }
 
-  /** Optimistic entries a successful read retires (KD-4); `eligible` existed when the read started. */
+  /** Optimistic entries a successful read retires; `eligible` existed when the read started. */
   function remaining(
     optimistic: readonly OptimisticEntry[],
     eligible: ReadonlySet<string>,
@@ -593,7 +595,7 @@ export function createFeedStore({
     minIntervalMs: 0,
   });
 
-  /** The window before the first entry goes in front; the conversation's facts stay those of the newer read (KD-2). */
+  /** The window before the first entry goes in front; the conversation's facts stay those of the newer read. */
   async function readEarlier(): Promise<void> {
     const before = get().view;
     const first = before?.entries[0];
@@ -625,7 +627,7 @@ export function createFeedStore({
     });
   }
 
-  /** The window that ends at `seq` and the page after it replace the entries in one change (KD-4). */
+  /** The window that ends at `seq` and the page after it replace the entries in one change. */
   async function readAround(seq: number): Promise<void> {
     let older: ConversationView | AgentPageView;
     let newer: ConversationView | AgentPageView;
@@ -713,7 +715,7 @@ export function createFeedStore({
     }
   }
 
-  /** The stars of every entry read: the window from its first entry again, whose pages each report their own (KD-6). */
+  /** The stars of every entry read: the window from its first entry again, whose pages each report their own. */
   async function rereadStars(): Promise<void> {
     const first = get().view?.entries[0];
     if (first === undefined) return;
@@ -734,7 +736,7 @@ export function createFeedStore({
 
   type Accepted = Pick<OptimisticEntry, 'messageId' | 'first'>;
 
-  /** The conversation has no task yet: this message would start its root (409 `START_REFUSED`, Flow 2). */
+  /** The conversation has no task yet: this message would start its root (409 `START_REFUSED`). */
   function firstMessage(): boolean {
     if (source.kind !== 'thread') return false;
     const { view, optimistic } = get();
@@ -808,7 +810,7 @@ export function createFeedStore({
     },
   ): void {
     const { tools } = message;
-    // A trainer's refusal names the agent being trained (trainer-continue MC-3), kept after its deletion.
+    // A trainer's refusal names the agent being trained, kept after its deletion.
     const name = get().view?.training?.agentName ?? undefined;
     const [record, ...others] = chosenRecords(tools);
     onNotSent?.(message);
@@ -824,7 +826,7 @@ export function createFeedStore({
         context: {
           // A message for the trainer is refused as its start (create-and-test MC-3).
           where: choosesTrainer(tools) ? 'test_run' : where,
-          // A refused skill chip names its skill (plugins MC-8); a refusal of several records names none.
+          // A refused skill chip names its skill; a refusal of several records names none.
           ...(record !== undefined &&
             others.length === 0 && { kind: record.kind, name: record.name }),
           ...(name !== undefined && { name }),
@@ -833,13 +835,13 @@ export function createFeedStore({
     });
   }
 
-  // The composer's sends in the order they were made (conversation-files KD-3): each goes once the server accepted or
+  // The composer's sends in the order they were made: each goes once the server accepted or
   // refused the ones before it, without waiting for their re-read; never rejects.
   let outbox: Promise<unknown> = Promise.resolve();
 
   /**
    * A composer's message waits for its files and for the messages sent before it, then goes; while it waits it stands
-   * in the tray (KD-3). The send key is taken at the press: that of the failed message when this one repeats
+   * in the tray. The send key is taken at the press: that of the failed message when this one repeats
    * it unchanged, else new: the server drops a message under a key it has already taken.
    */
   function inOrder(

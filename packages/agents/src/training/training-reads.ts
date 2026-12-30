@@ -51,12 +51,11 @@ const PAST_TASKS_SCANNED = 50;
 
 /**
  * The past tasks of the agent outside the projects the owner does not see, newest first, whose runs called no MCP tool
- * he has no right to
- * (design-training.md, KD-2): the tasks of a round and every trainer's read take them by this one rule.
+ * he has no right to: the tasks of a round and every trainer's read take them by this one rule.
  * A past call names only its server and tool, so the gate is asked of the tool in the server's current list;
- * a tool gone from the list, of a switched-off server, or switched off is not available (access-levels KD-4).
+ * a tool gone from the list, of a switched-off server, or switched off is not available.
  * `filter` narrows the scan (`ConversationsRepository.pastTasks`): only that conversation when it is one, only the
- * runs of one owner, only the runs that ended in a window (daily-learning KD-6). The trainer gives no owner and no
+ * runs of one owner, only the runs that ended in a window. The trainer gives no owner and no
  * window.
  */
 async function pastTaskRows(
@@ -161,7 +160,7 @@ export interface TrainingBase {
 
 /**
  * The trainer's training — the row under its id — with the version the trainer works on: a training's base,
- * a test run's latest (design-trainer-dialog.md, KD-7); never from the model's arguments. A test run before its
+ * a test run's latest; never from the model's arguments. A test run before its
  * agent is created gets a refusal for the model.
  */
 export async function trainingBase(

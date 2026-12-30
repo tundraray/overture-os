@@ -142,7 +142,6 @@ const nameTaken = (reason: string, name: string) => ({
   values: [name],
 });
 
-// KD-4, Flow 1: AC-06.1, AC-06.2, AC-07.1, AC-07.2, AC-07.3, DC-8, DC-9, DC-10; deep-agents KD-4, UC-2: AC-06.4 (the path and the values).
 describe('save rule: names unique per owner and against system records, only added servers and agents checked, the model checked when the user has one allowed, a refusal names the path and the values', () => {
   it.each<{ name: string; input: SaveInput; expected: unknown }>([
     {
@@ -180,7 +179,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: nameTaken('system', 'general-purpose'),
     },
     {
-      // data-model design-agents.md: a record named `fork` could never be started by name.
+      // a record named `fork` could never be started by name.
       name: 'a user record takes the name of the fork in any case',
       input: save({ name: 'Fork' }),
       expected: nameTaken('system', 'Fork'),
@@ -344,7 +343,6 @@ describe('save rule: names unique per owner and against system records, only add
   });
 });
 
-// AC-12.2; data-model design-agents.md KD-4, DC-22: no default agent can be deleted - one branch, any key.
 describe('delete rule: a default agent is never deleted, any other agent is', () => {
   it.each<{ builtinKey: string | null; expected: unknown }>([
     { builtinKey: 'chat', expected: { kind: 'refused', reason: 'builtin' } },

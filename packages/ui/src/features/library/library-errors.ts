@@ -26,8 +26,8 @@ import type { ErrorsTranslator } from '../../translators';
 
 /**
  * The memory and training result screens show "Not found" only for this: a 404, or a 403 `MEMORY_FORBIDDEN`
- * or `TRAINING_FORBIDDEN` of a deep agent the viewer sees but whose memory or training is closed to them
- * (UXRD ME-04). Any other refusal stays an error.
+ * or `TRAINING_FORBIDDEN` of a deep agent the viewer sees but whose memory or training is closed to them. Any other
+ * refusal stays an error.
  */
 export const isHiddenFromViewer = (error: unknown): boolean =>
   isNotFound(error) ||
@@ -147,7 +147,7 @@ function nameTaken(
   error: ApiRequestError,
   context: LibraryErrorContext,
 ): LibraryErrorText {
-  // `own` names the group the name is taken in; the place says which: the plugins (MC-26) or one plugin's records (MC-25).
+  // `own` names the group the name is taken in; the place says which: the plugins or one plugin's records.
   if (context.name !== undefined) {
     if (context.where === 'new_plugin' || context.where === 'plugin_release')
       return at(
@@ -167,7 +167,7 @@ function nameTaken(
   const reason = RecordNameTakenReasonSchema.safeParse(error.reason);
   if (reason.success && reason.data === 'system')
     return at(place, t('library.systemName'));
-  // In the panel an administrator's own names are the system records' (deep-agents MC-29).
+  // In the panel an administrator's own names are the system records'.
   if (
     reason.success &&
     reason.data === 'own' &&
@@ -276,7 +276,7 @@ export type RefusalText = {
 };
 
 /**
- * The text and action of a refused library call (MC-16, MC-17; model-providers MC-12). `null` — not the library's refusal,
+ * The text and action of a refused library call. `null` — not the library's refusal,
  * or one without a UXRD text: the block shows the platform's general refusal text.
  */
 export function describeRefusal(

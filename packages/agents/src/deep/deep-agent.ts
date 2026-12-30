@@ -57,7 +57,7 @@ import {
 
 const { refused } = ToolOutcomeSchema.enum;
 
-/** `task`, the deep agent's own tool (design-task.md KD-6): its calls run through the tool step, never alone. */
+/** `task`, the deep agent's own tool: its calls run through the tool step, never alone. */
 const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 
 /** The `child_finished` of the step's messages, by child task id. */
@@ -72,7 +72,7 @@ function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
 }
 
 /**
- * The deep agent, the `deep_agent` task type, over the shared step of `BaseAgent` (deep-agents KD-2; design-task.md KD-4, KD-6): it gives
+ * The deep agent, the `deep_agent` task type, over the shared step of `BaseAgent`: it gives
  * work to its subagents with `task`, whose calls of one answer are checked together and wait for their subagents;
  * with a final subagent only that subagent's completed answer ends the run.
  */

@@ -17,7 +17,7 @@ function subscribe(onChange: () => void): () => void {
 
 /**
  * The current theme, following the attribute on `<html>`. The server does not know the cookie, so a page drawn
- * on the server shows the default until hydration (design-engine.md, Risks). It lives apart from `theme.ts`
+ * on the server shows the default until hydration. It lives apart from `theme.ts`
  * because the server root layout imports that module, and a React hook import is not allowed there.
  */
 export const useCurrentTheme = (): ThemeId =>

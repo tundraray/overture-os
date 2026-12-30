@@ -1,6 +1,6 @@
 import { parseRuntimeConfig, type RuntimeConfig } from '@overture-os/runtime';
 
-/** The variables of Runtime settings (design-runtime.md) plus `NODE_ENV`, which turns crash points off in production. */
+/** The variables of Runtime settings plus `NODE_ENV`, which turns crash points off in production. */
 const RUNTIME_VARIABLES = [
   'RUNTIME_WORKERS',
   'RUNTIME_CONCURRENCY',
@@ -17,7 +17,7 @@ const RUNTIME_VARIABLES = [
 
 /**
  * Reads the runtime settings through `read` (the application's environment) and parses them with
- * `parseRuntimeConfig` (ADR-0004: only `apps/api` reads the environment). An unset or empty variable
+ * `parseRuntimeConfig` (only `apps/api` reads the environment). An unset or empty variable
  * takes its default; an invalid value throws, naming the variable, which stops the start.
  */
 export function readRuntimeSettings(

@@ -19,7 +19,7 @@ const refusal = (
     model,
   });
 
-// AC-16.4: the server's answer to "Add" becomes the row and field it names, the row of a taken model, or the form's.
+// the server's answer to "Add" becomes the row and field it names, the row of a taken model, or the form's.
 describe('addRefusalOf', () => {
   it.each([
     [

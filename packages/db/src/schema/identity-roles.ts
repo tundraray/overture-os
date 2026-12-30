@@ -17,9 +17,9 @@ export const identityRoles = app.table(
     isAdmin: boolean('is_admin').notNull().default(false),
     trainOwn: boolean('train_own').notNull().default(false),
     trainAny: boolean('train_any').notNull().default(false),
-    /** The right to lead plugins (plugins KD-7). */
+    /** The right to lead plugins. */
     managePlugins: boolean('manage_plugins').notNull().default(false),
-    /** Kind of a built-in role, created by the migration (access-levels KD-5); null for any other role. */
+    /** Kind of a built-in role, created by the migration; null for any other role. */
     builtinKind: text('builtin_kind').$type<BuiltinRoleKind>(),
     createdAt: createdAt(),
   },

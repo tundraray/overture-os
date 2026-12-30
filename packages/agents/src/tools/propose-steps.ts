@@ -13,12 +13,12 @@ const DESCRIPTION = [
   'On approval plan mode ends and you may act; changing calls still ask their own confirmation. On rejection keep only reading and answer in text.',
 ].join('\n');
 
-/** What the model reads when the user approved the steps (turn-context KD-4, AC-03.3). */
+/** What the model reads when the user approved the steps. */
 const APPROVED_TEXT =
   'The user approved these steps. Carry them out now; each changing call still asks its own confirmation.';
 
 /**
- * `propose_steps` (turn-context design-server.md, KD-4, Flow 2): the main chat's order of steps for a message sent
+ * `propose_steps`: the main chat's order of steps for a message sent
  * in plan mode, always on a card of the kind `agents.action_plan` with the steps of the arguments, never edited.
  * The call runs only on the user's approval and tells the model to act; a rejection closes it `rejected`
  * in the tools step. The steps stay out of the log.

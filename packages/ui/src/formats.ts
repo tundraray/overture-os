@@ -6,8 +6,8 @@ import { MEGABYTE } from '@overture-os/contracts';
 import type { FormatsTranslator } from './translators';
 
 /**
- * The shared date and number formats the interface-language provider receives (design-web.md;
- * design-system foundations.md). The month is always a word and the clock 24-hour in both languages;
+ * The shared date and number formats the interface-language provider receives (* design-system foundations.md). The
+ * month is always a word and the clock 24-hour in both languages;
  * the currency is always the dollar, its sign placed where the language puts it.
  */
 export const formats = {
@@ -79,7 +79,7 @@ const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The day of a moment: “Nov 12”, with the year when it is not this year's. A calendar day `YYYY-MM-DD` reads as
- * midnight UTC and prints in UTC, so it shows the day it names in every time zone (tracker-extras KD-5).
+ * midnight UTC and prints in UTC, so it shows the day it names in every time zone.
  */
 export function formatDay(
   format: Formatter,

@@ -84,7 +84,7 @@ type SwitchedPlugin = Pick<
   'id' | 'name' | 'builtinKey' | 'plugin' | 'enabled' | 'composition'
 >;
 
-/** The names of the viewer's schedules that send tasks to the plugin's agents (OF-01). */
+/** The names of the viewer's schedules that send tasks to the plugin's agents. */
 async function schedulesOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
   const records = new Set(
     plugin.composition?.records.map((record) => record.id) ?? [],
@@ -103,8 +103,8 @@ async function schedulesOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
 /**
  * The plugin's switch (design-web.md KD-5; library-row.md; plugin-record.md, part 1): `SavingSwitch` turns the
  * plugin on at once. Off always goes through the plugin's off function: the viewer's schedules on the plugin's agents
- * are read first, and with any of them OF-01 names them before the plugin goes off (AC-27.1). Every change re-reads
- * `libraryIndex`, so the plugin's group and the menu «+» follow without a reload (AC-24.2). A refused read or switch
+ * are read first, and with any of them OF-01 names them before the plugin goes off. Every change re-reads
+ * `libraryIndex`, so the plugin's group and the menu «+» follow without a reload. A refused read or switch
  * is a Caption under the switch, and the plugin stays on.
  */
 export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
@@ -198,7 +198,7 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
 /** The plugin as `GET /api/library/:id` answers it. */
 export type PluginRecord = Extract<RecordDetail, { kind: 'plugin' }>;
 
-/** Versions the list shows before "Show all" (plugins UXRD PL-06). */
+/** Versions the list shows before "Show all". */
 const VERSIONS_SHOWN = 5;
 
 /** The kinds of the composition in the order of PL-04; a kind without records is not shown. */
@@ -223,7 +223,7 @@ export function PluginPage({
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const { libraryIndex } = useShellServices();
-  // KD-5: the switch stands where the viewer's list holds the plugin; an administrator on another's plugin has none.
+  // the switch stands where the viewer's list holds the plugin; an administrator on another's plugin has none.
   const row = useStore(
     libraryIndex,
     (state) => state.records?.get(plugin.id) ?? null,
@@ -289,7 +289,7 @@ export function PluginPage({
   );
 }
 
-/** The base of a plugin: what the lead edits in the page's form and sends with a release (KD-2). */
+/** The base of a plugin: what the lead edits in the page's form and sends with a release. */
 type Base = { name: string; description: string; servers: readonly string[] };
 
 const baseOf = (plugin: PluginRecord): Base => ({
@@ -304,7 +304,7 @@ const sameBase = (a: Base, b: Base): boolean =>
   a.servers.length === b.servers.length &&
   a.servers.every((server) => b.servers.includes(server));
 
-/** Moves focus to the element once `ready` holds after a re-read (UXRD, focus after actions). */
+/** Moves focus to the element once `ready` holds after a re-read (focus after actions). */
 function useFocusWhen(ready: boolean, target: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (ready) target.current?.focus();
@@ -312,8 +312,8 @@ function useFocusWhen(ready: boolean, target: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The lead's and an administrator's part of the page (PL-02 – PL-06). The base is an unsaved form under `leaveGuard`
- * until "Release version {N}" sends it (KD-2). Every action re-reads the page, and those of KD-3 `libraryIndex` too.
+ * The lead's and an administrator's part of the page. The base is an unsaved form under `leaveGuard`
+ * until "Release version {N}" sends it. Every action re-reads the page, and those of KD-3 `libraryIndex` too.
  */
 function LeadPlugin({
   plugin,
@@ -418,7 +418,7 @@ function LeadPlugin({
       toast.success(tPage('released', { version: result.version }));
       void libraryIndex.refresh();
     } catch (cause) {
-      // `recordAction` has logged the refusal; the form stays, the plugin is re-read (Flow 1).
+      // `recordAction` has logged the refusal; the form stays, the plugin is re-read.
       const refusal = describeLibraryError(tErrors, cause, {
         where: 'plugin_release',
         name: sent.name,
@@ -562,8 +562,8 @@ function LeadPlugin({
 }
 
 /**
- * PL-04: the composition by kind with the draft marks, "Open" and the row's menu. After an addition the new row
- * takes focus and, when the copy lost links, carries MC-18 (Flow 3).
+ * the composition by kind with the draft marks, "Open" and the row's menu. After an addition the new row
+ * takes focus and, when the copy lost links, carries MC-18.
  */
 function Composition({
   plugin,
@@ -784,9 +784,9 @@ function CompositionLine({
 }
 
 /**
- * PL-05: the systems the plugin's records need, each named by the agents that need it, and those the lead added by
+ * the systems the plugin's records need, each named by the agents that need it, and those the lead added by
  * hand with «✕». "Add system" offers only the systems the lead may use himself (DD, Out of scope). The hand-added
- * list is part of the base: it goes with the release (KD-2).
+ * list is part of the base: it goes with the release.
  */
 function Servers({
   composition,
@@ -890,7 +890,7 @@ function Servers({
   );
 }
 
-/** PL-06: newest first, the last five and "Show all"; "Active" at the active one. Lines only inform. */
+/** newest first, the last five and "Show all"; "Active" at the active one. Lines only inform. */
 function Versions({
   versions,
 }: {

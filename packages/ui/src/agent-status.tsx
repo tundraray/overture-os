@@ -32,7 +32,7 @@ type StatusLook = { Icon: LucideIcon; tone: string };
 
 /**
  * What the status component shows for an agent: one of the six statuses, or «Queued» — a working agent waiting for a
- * place under the running-agents limit (turn-context KD-5). Not a seventh status: the contract's enum stays as is.
+ * place under the running-agents limit. Not a seventh status: the contract's enum stays as is.
  */
 export type AgentStatusView = AgentStatusValue | 'queued';
 
@@ -46,7 +46,7 @@ export function agentStatusView(agent: {
     : agent.status;
 }
 
-/** Icons and colour roles (agent-status.md, States); the labels are `agents.status.{status}` (MC-3, turn-context MC-8). */
+/** Icons and colour roles (agent-status.md, States); the labels are `agents.status.{status}`. */
 const STATUS_LOOK: Record<AgentStatusView, StatusLook> = {
   working: WORKING_GLYPH,
   awaiting_confirmation: WAITING_GLYPH,
@@ -101,7 +101,7 @@ export type AgentStatusProps =
       text: string;
       /** ISO time of the event. */
       at: string;
-      /** A failure code the text does not name (KD-6): shown as the line's hint. */
+      /** A failure code the text does not name: shown as the line's hint. */
       hint?: string | null;
     });
 

@@ -76,7 +76,7 @@ export type DataTableAction = {
   pending?: boolean;
   /** Unavailable while another action of the screen runs; in the «⋯» menu only this item is unavailable. */
   disabled?: boolean;
-  /** With the «⋯» menu: a button in the row before the menu, not a menu item (model-catalogue MK-01). */
+  /** With the «⋯» menu: a button in the row before the menu, not a menu item. */
   inline?: boolean;
 };
 
@@ -271,7 +271,6 @@ function displayRows(shown: Shown): { row: DataTableRow; leaving: boolean }[] {
 }
 
 /**
- * UXRD Accessibility, a table row gone: when focus was in the row that left or fell to `body`, it moves to the
  * first target of the next row, else of the previous one, else to the page `h1`.
  */
 function moveFocusAfterDeparture(
@@ -305,7 +304,7 @@ function moveFocusAfterDeparture(
 }
 
 /**
- * design-system data-table on shadcn `table` at the panel's compact density (design-admin.md, KD-5, KD-6): rows
+ * design-system data-table on shadcn `table` at the panel's compact density: rows
  * of 32 px, cells padded 12 px, Data text, technical names in Mono. Rows keep the server's order.
  */
 export function DataTable({

@@ -401,7 +401,7 @@ function ScriptForm({
 
 export type AgentScriptsProps = {
   scripts: readonly Script[];
-  /** For whoever edits the agent; absent — the section is read-only (AC-24.2). */
+  /** For whoever edits the agent; absent — the section is read-only. */
   edit?: {
     subagents: readonly string[];
     /** Saves the whole list by the record's `PUT`. */
@@ -508,8 +508,8 @@ function ScriptRows({
 }
 
 /**
- * SC-01 "Scripts · {n}" (self-learning UXRD): each script in its on-a-card variant; whoever edits the agent changes,
- * adds and deletes them in place (SC-02), each change a new version of the record (KD-5).
+ * SC-01 "Scripts · {n}": each script in its on-a-card variant; whoever edits the agent changes,
+ * adds and deletes them in place, each change a new version of the record.
  */
 export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   const t = useTranslations('library.scripts');
@@ -650,8 +650,8 @@ const asSkillScript = ({
 });
 
 /**
- * SE-05 "Scripts · {n}" (plugins UXRD; agent-script.md, the in-a-skill variant): "Done" and "Delete" change only the
- * skill's unsaved form, without a confirmation; the version is created by the editor's save panel (KD-5).
+ * SE-05 "Scripts · {n}" (agent-script.md, the in-a-skill variant): "Done" and "Delete" change only the
+ * skill's unsaved form, without a confirmation; the version is created by the editor's save panel.
  */
 export function SkillScripts({
   scripts,

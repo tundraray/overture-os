@@ -64,10 +64,11 @@ import { useChatAgents } from '../chat/thread/composer-actions';
 import { AgentField } from '../library/agent-field';
 
 /**
- * SP-04: the schedule dialog (settings-form, dialog form, comfortable density), opened by the schedules pages; the
- * same form stands in a schedule's panel tab (feed-widgets KD-7). A new schedule starts empty, with the chat agent, the default rule, the browser's zone and "Read
+ * the schedule dialog (settings-form, dialog form, comfortable density), opened by the schedules pages; the
+ * same form stands in a schedule's panel tab. A new schedule starts empty, with the chat agent, the default rule, the
+ * browser's zone and "Read
  * only"; an edit starts from the saved schedule. The body mounts with the open dialog, so every open starts from
- * those values — and with the consent unticked (chat-scheduling KD-3, KD-5).
+ * those values — and with the consent unticked.
  */
 
 export type ScheduleDialogMode =
@@ -171,7 +172,7 @@ function startOf(mode: ScheduleDialogMode, now: Date): Start {
 }
 
 /**
- * The schedule form with its own row of "Save" and "Cancel" (feed-widgets KD-7): the dialog passes its close, the
+ * The schedule form with its own row of "Save" and "Cancel": the dialog passes its close, the
  * panel tab the tab's close; the checks, the consent and the save are the form's alone.
  */
 export function ScheduleForm({
@@ -202,7 +203,7 @@ export function ScheduleForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<ReactNode>(null);
   const [saving, setSaving] = useState(false);
-  /** The consent to "Full access": never ticked on open, cleared by every new choice of the access (AC-04.3). */
+  /** The consent to "Full access": never ticked on open, cleared by every new choice of the access. */
   const [consent, setConsent] = useState(false);
   /** Grows with every set of field errors shown, so focus moves to the first of them again. */
   const [errorsShown, setErrorsShown] = useState(0);
@@ -229,12 +230,12 @@ export function ScheduleForm({
   const agentName =
     agents.find((agent) => agent.id === values.agentId)?.name ?? null;
   const conversation = start.conversation;
-  // SP-04: the schedule's own conversation is a choice while it is there; a new schedule has none.
+  // the schedule's own conversation is a choice while it is there; a new schedule has none.
   const replyConversation =
     conversation === null || conversation.deleted || conversationGone
       ? null
       : conversation;
-  /** KD-3: "Full access" without the consent ticked holds the save. */
+  /** "Full access" without the consent ticked holds the save. */
   const consentMissing = values.access === 'full' && !consent;
 
   const set = <Key extends keyof Values>(
@@ -323,7 +324,7 @@ export function ScheduleForm({
     }
   }
 
-  /** MC-5: a new schedule names its next run and opens from the notice; an edit says it was saved. */
+  /** a new schedule names its next run and opens from the notice; an edit says it was saved. */
   function notifySaved(saved: ScheduleView): void {
     if (mode.kind === 'edit' || saved.nextRunAt === null) {
       toast.success(t('dialog.saved'));

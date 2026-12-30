@@ -64,7 +64,7 @@ export type RecordPageProps = { id: string };
 /**
  * The record page `/library/<id>` (UXRD Screen 2). The record is read on every entry (read-on-open), the
  * library list too, for "Can start" and the launch hint. Any 404 — a foreign personal, closed,
- * deleted or missing record — is the one screen RV-02, which names nothing of the record (ADR-0016).
+ * deleted or missing record — is the one screen RV-02, which names nothing of the record.
  */
 export function RecordPage({ id }: RecordPageProps) {
   const record = useResource(() => libraryApi.get(id), id, 'library');
@@ -102,14 +102,13 @@ function RecordBody({
   reload: () => void;
   created: boolean;
 }) {
-  // plugins KD-1: a plugin opens its page — to its lead and an administrator (`canEdit`) as the lead's, else to read.
+  // a plugin opens its page — to its lead and an administrator (`canEdit`) as the lead's, else to read.
   if (record.kind === 'plugin')
     return <PluginPage plugin={record} reload={reload} />;
   // An app has a page of its own; the record page does not show it.
   if (record.kind === 'app')
     return <ThreadNotice variant="library-not-found" />;
-  // An own record its owner may edit, or a plugin's record its lead edits: an agent or a skill opens in the editor
-  // (agent-guidance KD-5), a deep agent in its card (DA-13); company records change only in the panel (Invariant 3).
+  // An own record its owner may edit, or a plugin's record its lead edits: an agent or a skill opens in the editor, a deep agent in its card; company records change only in the panel (Invariant 3).
   // A plugin's record without `canEdit` is read like any record the viewer does not edit.
   if (record.canEdit && (record.mine || record.plugin !== null)) {
     if (record.kind === 'deep_agent')
@@ -149,8 +148,9 @@ function useMyModels(): Resource<MyModels> {
 }
 
 /**
- * The editor's data, read on open (design-web.md): the author's systems and default model
- * (`choices`) and their models. The editor waits for `choices` — a new record takes its model and "Maximum steps" from there;
+ * The editor's data, read on open: the author's systems and default model
+ * (`choices`) and their models. The editor waits for `choices` — a new record takes its model and "Maximum steps"
+ * from there;
  * the models fill the model field and its banner once read.
  */
 function EditorPage({
@@ -232,7 +232,7 @@ function RecordView({ record }: { record: ShownRecord }) {
       ? null
       : (models.data?.models.find((row) => row.model === ownModel)
           ?.unavailableReason ?? null);
-  // A company record changes only in the panel: an administrator gets the way there (RV-01).
+  // A company record changes only in the panel: an administrator gets the way there.
   const inPanel = useAdminRight() === 'admin' && record.author === null;
 
   useFocusPageTitle(record.id);
@@ -284,7 +284,7 @@ function RecordView({ record }: { record: ShownRecord }) {
       {copy.dialog}
       <div className="flex flex-col gap-1">
         <RecordLabel variant="under" summary={record} />
-        {/* A skill is not launched: how it reaches the chat is its own page's business (plugins MC-5). */}
+        {/* A skill is not launched: how it reaches the chat is its own page's business. */}
         {record.kind === 'skill' ? null : usable ? (
           <Hint>
             <LaunchHint record={record} />

@@ -30,7 +30,7 @@ import { cn } from '../../utils';
 import { ChoiceGroup, focusChecked } from './choice-group';
 import { useDeviceLine, useDeviceLineText } from './device-line';
 
-/** MC-4: "Off" has no hint. */
+/** "Off" has no hint. */
 const LEVEL_HINT = {
   all: 'levelHint.all',
   decisions_and_failures: 'levelHint.decisions_and_failures',
@@ -43,7 +43,7 @@ const APPLE_STEPS = ['addToHome', 'open'] as const;
 /** The app shows the test itself, or the server pushes it to the browser. */
 type TestResult = 'sentToWindows' | 'sendFailed' | PushOutcome;
 
-/** Under 640 px the section's buttons take the column's width (attention-push UXRD, Responsive Behavior). */
+/** Under 640 px the section's buttons take the column's width (Responsive Behavior). */
 const SECTION_BUTTON = 'max-sm:w-full';
 
 /**
@@ -107,7 +107,7 @@ export function NotificationsSection({
     setAnnounce(true);
     await askBrowser();
     // The button is gone after the answer. A grant connects the device and focus waits on the test button
-    // (attention-push UXRD, Accessibility); any other answer moves it to the level group (live-feed UXRD).
+    // (Accessibility); any other answer moves it to the level group.
     const answered = notifications.getState();
     if (answered.permission === 'granted') {
       followConnect.current = answered.pushSupported;
@@ -198,7 +198,7 @@ export function NotificationsSection({
           size="sm"
           className={cn(SECTION_BUTTON, 'aria-disabled:opacity-50')}
           disabled={sending || (line !== null && line !== 'connected')}
-          // Unavailable, it stays in the Tab order: focus is not lost while connecting or sending (UXRD AP-02).
+          // Unavailable, it stays in the Tab order: focus is not lost while connecting or sending.
           focusableWhenDisabled
           onClick={() => void sendTest()}
         >
@@ -257,7 +257,7 @@ export function NotificationsSection({
 }
 
 /**
- * AP-03: in a browser tab on iPhone or iPad push reaches only the installed app, so the section says how to install
+ * in a browser tab on iPhone or iPad push reaches only the installed app, so the section says how to install
  * it. It cannot be hidden; the Share icon is hidden from screen readers, the word next to it names it.
  */
 function AppleHint() {

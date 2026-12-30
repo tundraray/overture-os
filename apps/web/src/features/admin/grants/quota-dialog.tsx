@@ -33,7 +33,7 @@ type QuotaDialogProps = {
   onSaved: () => void;
 };
 
-/** DC-14: "Change quota" of a model allow — the same field as GR-01; empty removes the quota. */
+/** "Change quota" of a model allow — the same field as GR-01; empty removes the quota. */
 export function QuotaDialog({
   open,
   onOpenChange,

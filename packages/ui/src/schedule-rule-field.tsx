@@ -93,7 +93,7 @@ export function ruleDraftOf(rule: ScheduleRule, now: Date): RuleDraft {
 
 /**
  * The rule the draft makes, or why it cannot be saved (schedule-rule.md, error). A `once` in the past is
- * the server's call (KD-7): see `isPastRefusal`.
+ * the server's call: see `isPastRefusal`.
  */
 export function checkRule(
   draft: RuleDraft,
@@ -136,7 +136,7 @@ export function checkRule(
   }
 }
 
-/** The server refused a `once` rule because its moment has passed: 400 `VALIDATION_FAILED` (KD-7). */
+/** The server refused a `once` rule because its moment has passed: 400 `VALIDATION_FAILED`. */
 export const isPastRefusal = (rule: ScheduleRule, error: unknown): boolean =>
   rule.kind === 'once' &&
   isApiRequestError(error) &&
@@ -376,7 +376,7 @@ const zoneLabel = (zone: string): string => `${zone} (UTC${utcOffset(zone)})`;
 
 /**
  * schedule-rule.md, part 5: a searchable list of the IANA zones, each with its offset now. A zone the list does not
- * know (`UTC`, an older name) is added, so the starting value shows and stays until another is chosen (KD-4).
+ * know (`UTC`, an older name) is added, so the starting value shows and stays until another is chosen.
  */
 function TimeZoneField({
   value,

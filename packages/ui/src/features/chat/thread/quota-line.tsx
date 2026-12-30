@@ -18,9 +18,9 @@ import { useFeedSelector } from '../feed/feed-context';
 import { useIsUnstarted } from './use-is-unstarted';
 
 /**
- * EL-05: the quota of the model chosen in the field — `chat.model` of a started conversation, the new one's choice or
- * start model — once a tenth of it or less is left, or it is used up (MC-3). "My models" are read when the line
- * appears, when the field's model changes and when the conversation's turn ends (KD-3, AC-08.5); a failed
+ * the quota of the model chosen in the field — `chat.model` of a started conversation, the new one's choice or
+ * start model — once a tenth of it or less is left, or it is used up. "My models" are read when the line
+ * appears, when the field's model changes and when the conversation's turn ends; a failed
  * read shows no line until the next. The line is announced politely when it appears and when it turns to used up.
  */
 export const QuotaLine: FC<{
@@ -40,7 +40,7 @@ export const QuotaLine: FC<{
   );
   const chatModel = fresh ? null : (chat?.model ?? null);
   const working = chat?.status === 'working';
-  // Counts the turns that ended while the line is shown: each end reads the spend again, a start does not (KD-3).
+  // Counts the turns that ended while the line is shown: each end reads the spend again, a start does not.
   const [turnEnds, setTurnEnds] = useState({ working, count: 0 });
   if (turnEnds.working !== working)
     setTurnEnds({

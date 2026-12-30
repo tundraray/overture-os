@@ -74,7 +74,7 @@ export interface CodeRunner {
 export interface CodeRunnerOptions {
   maxConcurrent: number;
   logger: Logger;
-  /** The executor entry; tests pass a hostile entry run with the same flags (KD-1). */
+  /** The executor entry; tests pass a hostile entry run with the same flags. */
   entryPath?: string;
   /** Directories the executor may read; each must hold no links leading out (spike). */
   readPaths?: string[];
@@ -99,7 +99,7 @@ const EXECUTOR_ENTRY = fileURLToPath(
   ),
 );
 
-/** The first Node major whose permission model also denies network (ADR-0011); below it TCP and DNS stay open. */
+/** The first Node major whose permission model also denies network; below it TCP and DNS stay open. */
 const NETWORK_BARRIER_NODE_MAJOR = 26;
 
 /** Throws unless `nodeVersion` (`process.versions.node`) keeps the executor's network barrier. */
@@ -225,7 +225,7 @@ function runInProcess(
       if (outcome !== null && closed) resolve(outcome);
     };
 
-    // The one end of a run (Flow 4): stop taking requests, cancel the call in flight, kill the process, record one outcome.
+    // The one end of a run: stop taking requests, cancel the call in flight, kill the process, record one outcome.
     const finish = (
       end: RunOutcome,
       fields: Record<string, unknown> = {},

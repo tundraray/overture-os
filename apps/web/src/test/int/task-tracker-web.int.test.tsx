@@ -1,11 +1,3 @@
-// task-tracker / web integration (Vitest + RTL + MSW 2, jsdom): the task caption of a conversation and the task screen's re-reads.
-// UXRD: docs/features/task-tracker/uxrd.md v1.1 (TT-05, TT-10). Design Doc: design-web.md v1.1 (KD-2, KD-5, Flow 5, I002).
-//
-// Harness: `renderWithRuntime({ pathname })` from '@/test/render-with-runtime', MSW server from '@/test/msw-server', fixtures from
-//   '@/test/fixtures'. Mock boundary: network (MSW), next/navigation, the event source of LiveStore.
-// Server-side proofs are not repeated here: which conversation names a task (a fork and a deleted task read `null`) and the
-//   rights on a task are apps/api task-tracker.
-
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -29,9 +21,10 @@ const THREAD_ID = fixtureId(71);
 const TASK_ID = 'tk-1';
 
 describe('task-tracker web', () => {
-  // TT-10, KD-5. Catches: a task conversation with no way back to its task; a caption that keeps the task's old title or
-  //   stays after the task is deleted (the link then leads to «Task not found»); a caption on a conversation with no task.
-  it('TT-10: the chat header leads to the conversation’s task first in the actions row, follows a `summary` change and goes when the view names no task', async () => {
+  // Catches: a task conversation with no way back to its task; a caption that keeps the task's old title or
+  //   stays after the task is deleted (the link then leads to «Task not found»); a caption on a conversation with no
+  //   task.
+  it('the chat header leads to the conversation’s task first in the actions row, follows a `summary` change and goes when the view names no task', async () => {
     const thread = threadSummary({
       id: THREAD_ID,
       title: 'Payments',
@@ -93,8 +86,6 @@ describe('task-tracker web', () => {
     expect(forks).toBeInTheDocument();
   });
 
-  // TT-05, design I002. Catches: a task screen replaced by «Couldn't load the task» (or emptied) because one
-  //   background re-read failed while the user reads or writes on it; a screen that stops re-reading after a failure.
   it('I002: a failed background re-read keeps the task on screen, and the next one shows the new data', async () => {
     const task = (description: string): TrackerTaskView =>
       TrackerTaskViewSchema.parse({

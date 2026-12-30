@@ -1,7 +1,7 @@
 import { pgSchema } from 'drizzle-orm/pg-core';
 
 /**
- * Model of Postgres schema `app` (ADR-0003): every table, constraint and index of `app` is
+ * Model of Postgres schema `app`: every table, constraint and index of `app` is
  * declared in this folder, one table per file; runtime tables carry the prefix `runtime_`.
  * drizzle-kit generates the migrations in `packages/db/src/migrations/` from `index.ts`.
  *

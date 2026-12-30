@@ -16,11 +16,11 @@ import {
 } from './selection-actions';
 
 /**
- * "To main chat" (feed-widgets design-beside.md, Flow 2; UXRD FW-13, MC-14): text of the beside conversation's feed — a
+ * "To main chat": text of the beside conversation's feed — a
  * selection or a whole answer — goes as the next message of the conversation on screen.
  */
 
-/** How long the button shows "Sent" (IM-07). */
+/** How long the button shows "Sent". */
 const SENT_MS = 2000;
 
 type Transfer = 'idle' | 'pending' | 'sent' | 'failed';
@@ -67,7 +67,7 @@ function useSendToMain() {
   };
 }
 
-/** A refusal (FW-13, MC-14): the line under the button; the same button tries again, the text stays out of the field. */
+/** A refusal: the line under the button; the same button tries again, the text stays out of the field. */
 const ToMainFailure: FC<{ transfer: Transfer }> = ({ transfer }) => {
   const t = useTranslations('chat.aside');
   if (transfer !== 'failed') return null;
@@ -84,7 +84,7 @@ export const messageTextOf = (s: AssistantState): string =>
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('\n');
 
-/** "To main chat" in the action bar of a beside conversation's answer, in place of "Ask aside" (FW-13): the whole answer. */
+/** "To main chat" in the action bar of a beside conversation's answer, in place of "Ask aside": the whole answer. */
 export const ToMainChatButton: FC = () => {
   const text = useAuiState(messageTextOf);
   const toMain = useSendToMain();
@@ -107,7 +107,7 @@ export const ToMainChatButton: FC = () => {
 };
 
 /**
- * "To main chat" of the selection actions (selection-actions.md, variant "Beside conversation"; FW-13): the selection
+ * "To main chat" of the selection actions (selection-actions.md, variant "Beside conversation"): the selection
  * and the focus stay.
  */
 export const ToMainSelectionAction: FC = () => {

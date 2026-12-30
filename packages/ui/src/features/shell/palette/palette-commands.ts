@@ -96,11 +96,11 @@ export type PaletteGroup = {
   commands: PaletteCommand[];
 };
 
-/** Where the palette was opened (HO-11): it decides which commands the groups hold. */
+/** Where the palette was opened: it decides which commands the groups hold. */
 export type PaletteContext = {
   /**
    * The conversation on screen with its place; null without one. An archived one keeps its place until restored.
-   * `compactable` — the view offers "Compact context" (context-compaction KD-10); `assistant` — the permanent
+   * `compactable` — the view offers "Compact context"; `assistant` — the permanent
    * conversation with the assistant, which keeps its place and its name.
    */
   thread: {
@@ -177,7 +177,7 @@ function threadCommandKinds({
   return kinds;
 }
 
-/** The palette's groups for where it was opened (HO-11, AC-10.5, AC-10.6); a group without commands is left out. */
+/** The palette's groups for where it was opened; a group without commands is left out. */
 export function paletteGroups({
   thread,
   panel,

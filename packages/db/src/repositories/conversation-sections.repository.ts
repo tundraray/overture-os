@@ -21,7 +21,7 @@ const owned = (sectionId: string, ownerId: string) =>
   );
 
 /**
- * Drizzle queries of `conversation_sections` (history-organisation design-server.md, KD-2):
+ * Drizzle queries of `conversation_sections`:
  * every read and write goes by the owner, so another's section is as absent as a missing one.
  */
 export class ConversationSectionsRepository {

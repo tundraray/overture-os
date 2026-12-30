@@ -41,10 +41,10 @@ function resolveValues(
 }
 
 /**
- * The shell's only polite live region (design-web.md). The region itself stays mounted and shows one live message: the
+ * The shell's only polite live region. The region itself stays mounted and shows one live message: the
  * phrases announced together, each its own node so they are read in turn; a later announce replaces them, and a
  * repeated phrase is a new node, spoken again. The store holds keys with values; each phrase is translated here, in
- * the page's language (KD-5).
+ * the page's language.
  */
 export function Announcer({ announcer }: { announcer: AnnouncerStore }) {
   const t = useTranslations();

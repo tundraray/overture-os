@@ -35,7 +35,7 @@ import { TaskSummaryName } from './task-summary-name';
 import { TrackerStatusIcon } from './tracker-status';
 
 /**
- * TX-08 "Subtasks" of a top-level task (tracker-extras KD-7): the heading with the done count, the rows in the
+ * TX-08 "Subtasks" of a top-level task: the heading with the done count, the rows in the
  * server's order, then "New subtask". The screen re-reads the task after a subtask is created or delegated.
  */
 export function TaskSubtasks({
@@ -84,7 +84,7 @@ export function TaskSubtasks({
 
 /**
  * The "Subtasks" variant of the tracker list row (tracker-list.md): status, title, priority, due date and the
- * conversations' state; the link's name tells them in hidden text (MC-9). "Delegate to agent" stands next to the
+ * conversations' state; the link's name tells them in hidden text. "Delegate to agent" stands next to the
  * link: it reads the subtask's view first, since the dialog starts from its last agent and warns of a working chat.
  */
 function SubtaskRow({
@@ -156,7 +156,7 @@ function SubtaskRow({
         <TaskDueCell task={subtask} facts={facts} />
         <TaskStateCell task={subtask} facts={facts} />
       </ShellLink>
-      {/* UXRD TX-08: an icon with a tooltip, always seen, below 1024 px; from 1024 px the text, on hover and focus. */}
+      {/* an icon with a tooltip, always seen, below 1024 px; from 1024 px the text, on hover and focus. */}
       <Tooltip>
         <TooltipTrigger
           render={

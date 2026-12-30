@@ -48,7 +48,7 @@ export interface StartDeepAgentDeps extends StartDeps {
   readonly history: Pick<History, 'answeredRecords'>;
   /** Writes the deep agent's session in the commit that spawns its task. */
   readonly sessions: Pick<Sessions, 'ensureSession'>;
-  /** The files of the call are checked against the caller's (conversation-files DC-11). */
+  /** The files of the call are checked against the caller's. */
   readonly files: Pick<ConversationFiles, 'givenBy'>;
   /** `AGENT_MAX_DEPTH`. */
   readonly maxDepth: number;
@@ -78,13 +78,13 @@ const DESCRIPTION = [
 ].join('\n');
 
 /**
- * `start_deep_agent` (deep-agents KD-2; data-model design-agents.md, KD-5): a built-in tool of the root.
+ * `start_deep_agent`: a built-in tool of the root.
  * `agents` asks the user for a decision on the brief; after a confirmation `prepare` resolves the deep
  * agent the confirmed name starts on behalf of the user — the record he chose for the message the call
  * answers, when it is that record's name, else the winner of the name among the deep agents he sees, else a
- * temporary deep agent under that name — before the commit (ADR-0017), and `execute` starts it
+ * temporary deep agent under that name — before the commit, and `execute` starts it
  * as a child of the caller on its version, with the whole team. A refusal is the call's result: the name of
- * an agent the user sees (`not_allowed`, DC-27), then a model that is not allowed, has no ready provider
+ * an agent the user sees, then a model that is not allowed, has no ready provider
  * or none chosen; nothing starts. Only a refused model is audited.
  */
 export function createStartDeepAgentTool(

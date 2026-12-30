@@ -14,7 +14,7 @@ const CODE = {
 
 export type CodeDensity = keyof typeof CODE;
 
-/** The JavaScript line terminators: the card's lines are the lines the engine executes (KD-9). */
+/** The JavaScript line terminators: the card's lines are the lines the engine executes. */
 const LINE_TERMINATOR = /\r\n|[\n\r\u2028\u2029]/;
 
 /** The chevron disclosure of a code block, collapsed by default (tool-call.md). */
@@ -106,8 +106,8 @@ export type ScriptToggleProps = {
 };
 
 /**
- * The value of the "Script" row (tool-call.md, argument rows): a disclosure, collapsed by default
- * (KD-1), that opens the whole script as a code block on its own line under the row. Renders the row's
+ * The value of the "Script" row (tool-call.md, argument rows): a disclosure, collapsed by default, that opens the
+ * whole script as a code block on its own line under the row. Renders the row's
  * `dd` parts, so it stands in a `dl` right after the row's `dt`.
  */
 export function ScriptToggle({ script, density }: ScriptToggleProps) {

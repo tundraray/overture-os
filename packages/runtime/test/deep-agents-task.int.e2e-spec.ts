@@ -1,15 +1,3 @@
-// data-model / runtime integration - Design Doc: docs/features/data-model/design-runtime.md (KD-2;
-// Test Strategy UC-1). Test type: Integration (in-process runtime + real Postgres).
-// Harness and isolation as in agent-platform-runtime.int.e2e-spec.ts: a unique owner and unique task types per test, no truncate.
-//
-// UC-1 → DC-34, DC-35, DC-36, DC-37:
-//   run 1 — three awaited children; the first ends `completed` alone, then the second and the third at once: the parent is
-//     queued once, after the last of them, and its step gets the three `child_finished`;
-//   run 2 — the second child fails at once with the end of the first, the user writes to the waiting parent: the parent is
-//     woken once, right after the failure, without a repeated transaction, the note comes in the same step, the rows of the
-//     children are not written by the wake-up; the woken parent creates a new group while the third child of the old one
-//     runs, and the end of that third child does not wake it.
-
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -235,7 +223,7 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
           [first, failing, third].map((id) => gates.of(id).reached),
         );
 
-        // DC-37: the user's message to a parent waiting for its children waits in the queue.
+        // the user's message to a parent waiting for its children waits in the queue.
         await harness.inbox.enqueue({
           recipientId: parentId,
           ownerId,
@@ -288,7 +276,7 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
         expect(rows.find((row) => row.taskId === third)).toEqual(thirdBefore);
         expect(rows.map((row) => row.awaitedStep)).toEqual([1, 1, 1, 2]);
 
-        // DC-36: the end of the old group's third child does not wake the parent waiting for the new one.
+        // the end of the old group's third child does not wake the parent waiting for the new one.
         gates.of(third).open();
         await waitFor(
           async () =>

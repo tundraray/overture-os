@@ -87,7 +87,7 @@ import {
 import { openDecisions, recordCardOf } from './waiting-title';
 
 /**
- * The feed rule (design-web.md, KD-3, KD-4): pure functions from what the
+ * The feed rule: pure functions from what the
  * FeedStore holds to assistant-ui messages, the tray and the controls. Nothing here reads a store.
  */
 
@@ -96,7 +96,7 @@ import { openDecisions, recordCardOf } from './waiting-title';
 
 /**
  * A conversation or a sub-agent's chat with every history entry read so far. `hasOlder` — entries older than the first
- * one read exist (live-feed KD-2): the feed holds a window, not the start of the history.
+ * one read exist: the feed holds a window, not the start of the history.
  */
 export type FeedView = {
   hasOlder: boolean;
@@ -114,21 +114,21 @@ export type FeedView = {
       decisions: readonly Confirmation[];
       /** Direct children of the root. */
       children: readonly AgentNode[];
-      /** The record the conversation last touched (KD-6); null while it has touched none. */
+      /** The record the conversation last touched; null while it has touched none. */
       focus: ConversationView['focus'];
-      /** The training this conversation belongs to (self-learning KD-3); null outside a training tree. */
+      /** The training this conversation belongs to; null outside a training tree. */
       training: ConversationView['training'];
-      /** The root's «seen through» mark at the latest read (improvements KD-4). */
+      /** The root's «seen through» mark at the latest read. */
       seenThroughSeq: number;
       /** The project of the conversation; `null` — outside projects. */
       projectId: ConversationView['projectId'];
-      /** The tracker task the conversation is linked to, its title as of the latest read (task-tracker KD-5). */
+      /** The tracker task the conversation is linked to, its title as of the latest read. */
       trackerTask: ConversationView['trackerTask'];
-      /** The mention references the user cannot open now, as of the latest read (composer-context DC-5). */
+      /** The mention references the user cannot open now, as of the latest read. */
       unavailableMentions: ConversationView['unavailableMentions'];
-      /** The `seq` of the read entries whose text is starred (composer-context KD-6). */
+      /** The `seq` of the read entries whose text is starred. */
       starredSeqs: ConversationView['starredSeqs'];
-      /** The conversation's delayed messages by term, as of the latest read (composer-context KD-5). */
+      /** The conversation's delayed messages by term, as of the latest read. */
       delayed: ConversationView['delayed'];
       /** The tools allowed to the conversation, in the order they were allowed. */
       grantedTools: ConversationView['grantedTools'];
@@ -153,7 +153,7 @@ export function isDeepAgentRun(agent: Pick<AgentView, 'origin'>): boolean {
 }
 
 /**
- * A page reports `starredSeqs` and `unavailableMentions` for its own entries only (composer-context DC-5, KD-6): a view
+ * A page reports `starredSeqs` and `unavailableMentions` for its own entries only: a view
  * read in several pages joins theirs to its own. A sub-agent's chat has neither.
  */
 export function joinWindowMarks(
@@ -205,26 +205,26 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
 }
 
 /**
- * The conversation has no task yet (live-feed KD-3): no `task` entry was read and nothing older than the feed exists.
+ * The conversation has no task yet: no `task` entry was read and nothing older than the feed exists.
  * A window of a long conversation lacks the task entry, yet the conversation has one.
  */
 export function lacksTask(view: FeedView): boolean {
   return !view.hasOlder && !view.entries.some((entry) => entry.kind === 'task');
 }
 
-/** The `seq` the feed starts at while older entries exist (live-feed KD-3); null when it holds the history's start. */
+/** The `seq` the feed starts at while older entries exist; null when it holds the history's start. */
 export function windowStartOf(view: FeedView): number | null {
   return view.hasOlder ? (view.entries[0]?.seq ?? null) : null;
 }
 
 /**
- * A message the server accepted (202) and the next re-read has not shown yet (KD-4), or a message waiting in the tray
- * for its files before it goes (conversation-files KD-3).
+ * A message the server accepted (202) and the next re-read has not shown yet, or a message waiting in the tray
+ * for its files before it goes.
  */
 export type OptimisticEntry = {
   localId: string;
   text: string;
-  /** How many files the message carries (conversation-files MC-6). */
+  /** How many files the message carries. */
   files: number;
   /** The accepted message's files in their order, shown on it until the re-read (conversation-files DD §C3); none while it waits. */
   attached: readonly FileSummary[];
@@ -236,9 +236,9 @@ export type OptimisticEntry = {
   messageId: string | null;
   /** The conversation's first message: leaves when the `task` entry appears. */
   first: boolean;
-  /** What the user chose for the message (KD-5); absent — nothing. */
+  /** What the user chose for the message; absent — nothing. */
   tools?: readonly MessageTool[];
-  /** The field's pills the message was sent with, shown on it until the re-read (composer-context Flow 1); absent — none. */
+  /** The field's pills the message was sent with, shown on it until the re-read; absent — none. */
   pills?: readonly Pill[];
   createdAt: string;
 };
@@ -246,20 +246,20 @@ export type OptimisticEntry = {
 // ---------------------------------------------------------------------------------------------------
 // Data parts: what the feed components (DocumentCompact, EventLine) receive
 
-/** One of the chat's record tools (deep-agents design-agent-types.md). */
+/** One of the chat's record tools. */
 export function isRecordTool(toolName: string): toolName is ChatRecordTool {
   return ChatRecordToolSchema.safeParse(toolName).success;
 }
 
 /**
- * The notepad document a report names (feed-widgets KD-1): its card reads the document of the feed's conversation; an
+ * The notepad document a report names: its card reads the document of the feed's conversation; an
  * inherited one stays with the source conversation and is not read.
  */
 export type DocumentPartData = {
   documentId: number;
   title: string;
   inherited: boolean;
-  /** The step whose launch named the report's agent: the card stands in that step's subagent block (chat-aui-model KD-5). */
+  /** The step whose launch named the report's agent: the card stands in that step's subagent block. */
   stepSeq?: number;
 };
 
@@ -271,7 +271,7 @@ export type NewDocumentData = {
   text: string;
 };
 
-/** A test run card (KD-5): its rounds, numbered from 1; `last` shows the run's status and step. */
+/** A test run card: its rounds, numbered from 1; `last` shows the run's status and step. */
 export type TestRunCardPartData = {
   createdAt: string;
   first: boolean;
@@ -279,7 +279,7 @@ export type TestRunCardPartData = {
   rounds: readonly (TestRunSummary['rounds'][number] & { number: number })[];
 };
 /**
- * A training's card (trainer-continue KD-5): one per training of the conversation in the read window. `number` counts
+ * A training's card: one per training of the conversation in the read window. `number` counts
  * back from the latest card, which is `training.round`; the latest card follows `TrainingView`, an earlier one shows
  * the result its `notice` left.
  */
@@ -292,14 +292,14 @@ export type TrainingCardPartData = {
   result: TrainingRound | null;
 };
 
-/** The trainer's line with a training's result (trainer-continue KD-5), from the `notice` entry's `trainingRound`. */
+/** The trainer's line with a training's result, from the `notice` entry's `trainingRound`. */
 export type TrainingRoundPartData = {
   createdAt: string;
   /** null — the trainer found nothing to improve. */
   result: TrainingRound | null;
 };
 
-/** The schedule card of a successful `manage_schedule` call (chat-scheduling KD-1), read from the call and its result. */
+/** The schedule card of a successful `manage_schedule` call, read from the call and its result. */
 export type ScheduleCardData = {
   /** The schedule of the call: the first line of its result, `Schedule <id>: <name>`. */
   scheduleId: string;
@@ -309,16 +309,16 @@ export type ScheduleCardData = {
   /** The result's second line is `SCHEDULE_ACCESS_DROPPED_LINE`: the change took full access away. */
   accessDropped: boolean;
 };
-/** The plan card carries nothing: it shows the conversation's current list (chat-elements KD-2). */
+/** The plan card carries nothing: it shows the conversation's current list. */
 export type PlanCardData = Record<string, never>;
-/** The task card of a successful `manage_task` call (tracker-chat KD-4), read from the call and its result. */
+/** The task card of a successful `manage_task` call, read from the call and its result. */
 export type TaskCardData = {
   /** The task of the call: the first line of its result, `Task <id>: <title>`. */
   taskId: string;
   title: string;
   /** The call's `args.action`: the card's result word. */
   action: TaskToolAction;
-  /** The result's second line says the comment went to the agent too (tracker-chat design-extras.md KD-5). */
+  /** The result's second line says the comment went to the agent too. */
   forwarded: boolean;
   /** The agent of a delegation by the result's second line: its name, `null` — the chat agent; absent otherwise. */
   agent?: string | null;
@@ -353,14 +353,14 @@ export type AppBuildData = {
 /** The program text an app card previews: a whole program, or a patch over the current program of `appId`. */
 export type AppPreviewSource =
   { program: string } | { appId: string; patch: string };
-/** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name (turn-context KD-8). */
+/** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name. */
 export type EventPartData = Extract<
   HistoryEntry,
   { kind: 'event' }
 >['content'] & { createdAt: string };
 
 /**
- * An agent's refused answer (uxrd.md MC-15), from the `notice` entry: the final subagent whose completed report
+ * An agent's refused answer, from the `notice` entry: the final subagent whose completed report
  * is lacking.
  */
 export type AnswerRefusedPartData = {
@@ -393,12 +393,12 @@ export type FeedPartData = {
 };
 
 /**
- * The tool name every procedure call's part carries (agent-procedures KD-2): the `procedure__*` names come from an
+ * The tool name every procedure call's part carries: the `procedure__*` names come from an
  * agent's version, and the library finds a call's view by its exact name, so one record draws them all.
  */
 export const PROCEDURE_TOOL = 'procedure';
 
-/** A tool call as its part carries it: what a tool record of the feed widget registry reads (feed-widgets KD-1). */
+/** A tool call as its part carries it: what a tool record of the feed widget registry reads. */
 export type ToolCallOf = {
   readonly toolName: string;
   readonly args: unknown;
@@ -416,7 +416,7 @@ const isLaunchReport = (value: unknown): value is LaunchReport =>
   typeof value['createdAt'] === 'string';
 
 /**
- * A launch call's data (KD-3): the call's `agentIds` and its agents' reports; null for a call that started none — a
+ * A launch call's data: the call's `agentIds` and its agents' reports; null for a call that started none — a
  * refusal, an error before the start, the moment before the start is recorded — which the general call row draws.
  */
 export function launchOf({
@@ -436,8 +436,8 @@ export function launchOf({
 }
 
 /**
- * `error` of the reply error block TH-08: the root's failure reason (MC-11) and the model of the failed call from
- * the `failed` event (turn-context KD-8) — the conversation's model is the next turn's, not necessarily the one that
+ * `error` of the reply error block TH-08: the root's failure reason and the model of the failed call from
+ * the `failed` event — the conversation's model is the next turn's, not necessarily the one that
  * failed; `null` reads without the name. A failed turn of a CLI adds the words of the program and the time its limit is
  * lifted.
  */
@@ -461,20 +461,20 @@ export type ToolCallArtifact = {
   action?: AnswerToolCall['action'];
   /** The user's answer to the card of a CLI's permission; absent when no card was answered. */
   decision?: PermissionDecision | undefined;
-  /** The agents a launch call started, in launch order (chat-aui-model KD-4); absent when it started none. */
+  /** The agents a launch call started, in launch order; absent when it started none. */
   agentIds?: AnswerToolCall['agentIds'];
-  /** The last reports of the agents in `agentIds` the feed holds (KD-5); absent when it holds none. */
+  /** The last reports of the agents in `agentIds` the feed holds; absent when it holds none. */
   reports?: readonly LaunchReport[];
-  /** The `seq` of the model answer that made the call: the launches of one step are one subagent block (KD-2). */
+  /** The `seq` of the model answer that made the call: the launches of one step are one subagent block. */
   stepSeq: number;
-  /** Copied into a fork: the item the call made stays with the source conversation (KD-9). */
+  /** Copied into a fork: the item the call made stays with the source conversation. */
   inherited?: true;
   refusalReason: ToolRefusalReason | null;
   /** What the refusal names: the refused model; absent or null otherwise. */
   refusalDetail?: ToolResult['refusalDetail'];
   /** What a code run's script printed; null for other tools and for a failed run. */
   output: string | null;
-  /** The tools a `try_script` run recorded and did not send (MC-10); absent for other tools. */
+  /** The tools a `try_script` run recorded and did not send; absent for other tools. */
   recorded?: ToolResult['recorded'];
   /** The call's script still runs in the background; absent otherwise. */
   background?: true;
@@ -486,15 +486,15 @@ export type ToolCallArtifact = {
   exitCode?: number;
   /** What the sub-agent of a `cli_agent` call did, in order; absent on any other call. */
   steps?: readonly FeedPart[];
-  /** The record a record tool's call names (MC-23); absent or null for other tools and when the feed does not know it. */
+  /** The record a record tool's call names; absent or null for other tools and when the feed does not know it. */
   recordName?: string | null;
   /**
-   * The record an approved record card's call created or changed (feed-widgets KD-5): its expanded row offers "Use in
+   * The record an approved record card's call created or changed: its expanded row offers "Use in
    * chat" and "Open"; absent or null for any other call.
    */
   savedRecord?: ChipRecord | null;
   /**
-   * The file a file tool's call names (conversation-files design-web.md, §C3): `save_file`'s `name`, `read_file`'s file among the
+   * The file a file tool's call names (§C3): `save_file`'s `name`, `read_file`'s file among the
    * summaries the feed holds; absent or null for other tools and when the feed does not know the file.
    */
   fileName?: string | null;
@@ -503,7 +503,7 @@ export type ToolCallArtifact = {
    * `save_file`, whose file is a part of its own right after the call (`resultParts`).
    */
   file?: FileSummary;
-  /** The first task-list call of its turn: the plan card's place (chat-elements KD-2); absent on every other call. */
+  /** The first task-list call of its turn: the plan card's place; absent on every other call. */
   firstTaskListCall?: true;
   /** The app a successful `create_app` or `edit_app` call saved (its result's `app`); absent for every other call. */
   app?: AppRef;
@@ -514,8 +514,8 @@ export type ToolCallArtifact = {
 };
 
 /**
- * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, what
- * the user chose for his message (KD-5) and the schedule that sent it (schedules SH-07).
+ * `metadata.custom` of a feed message: the source label, the draft mark, what
+ * the user chose for his message and the schedule that sent it (schedules SH-07).
  */
 export type FeedMessageMeta =
   | {
@@ -537,24 +537,24 @@ export type FeedMessageMeta =
       senderDescription: string | null;
     }
   | {
-      /** A turn's message (chat-aui-model KD-1): everything the agent did in the turn and its final answer. */
+      /** A turn's message: everything the agent did in the turn and its final answer. */
       kind: 'answer';
-      /** AV-04: in a sub-agent's chat a turn that ends in an answer without tool calls is the agent's report. */
+      /** in a sub-agent's chat a turn that ends in an answer without tool calls is the agent's report. */
       report: boolean;
       /** The `seq` of every entry the message draws, in order. */
       seqs: readonly number[];
       /**
-       * The `seq` of the turn's final answer without tool calls, the only boundary `throughSeq` takes (improvements
-       * KD-3); null — the turn has none.
+       * The `seq` of the turn's final answer without tool calls, the only boundary `throughSeq` takes; null — the
+       * turn has none.
        */
       answerSeq: number | null;
     }
-  /** The draft of a turn whose opening entry the store has not read yet (KD-1). */
+  /** The draft of a turn whose opening entry the store has not read yet. */
   | { kind: 'draft' }
   | { kind: 'part' };
 
 /**
- * A text part of a turn's message (KD-1, KD-2): `id` is `seq-{seq}` of its answer, `draft` for the draft's;
+ * A text part of a turn's message: `id` is `seq-{seq}` of its answer, `draft` for the draft's;
  * `intermediate` — more steps of the turn follow it, so it is no final answer; `goesOn` — a part of a cut-off answer
  * that later text of the turn goes on from, so it belongs to the final answer; `status` — the text is written whole:
  * it shows at once wherever it moves in the message, while the text still written is revealed as it comes.
@@ -568,7 +568,7 @@ export type FeedTextPart = {
   status?: { type: 'complete' };
 };
 
-/** A source of a call's result, right after the call (KD-6): it knows its call and its number. */
+/** A source of a call's result, right after the call: it knows its call and its number. */
 export type FeedSourcePart = {
   type: 'source';
   sourceType: 'url';
@@ -581,7 +581,7 @@ export type FeedSourcePart = {
 };
 
 /**
- * The file a `save_file` call saved, right after the call (KD-5): the library's `file` part with the file's id, type and
+ * The file a `save_file` call saved, right after the call: the library's `file` part with the file's id, type and
  * name, and the file's kind and size besides.
  */
 export type FeedFilePart = {
@@ -648,7 +648,7 @@ export type FeedMessage = {
   };
 };
 
-/** The conversation file a `file` part names (KD-5); null for any other part. */
+/** The conversation file a `file` part names; null for any other part. */
 export function feedFileOf(part: {
   readonly type: string;
 }): FileSummary | null {
@@ -710,7 +710,7 @@ function recordNameOf(
 }
 
 /**
- * The call's run (KD-2): start and end from its result; a call without a result started when its answer was written,
+ * The call's run: start and end from its result; a call without a result started when its answer was written,
  * so a chain of thought tells how long its running steps take.
  */
 function callTimingOf(
@@ -778,7 +778,7 @@ function toolCallPart(
   return {
     type: 'tool-call',
     toolCallId: call.callId,
-    // A procedure's own name stays in its projection (agent-procedures KD-2).
+    // A procedure's own name stays in its projection.
     toolName: call.procedure === undefined ? call.tool : PROCEDURE_TOOL,
     args: isJsonObject(progress.args) ? progress.args : {},
     argsText: progress.argsText,
@@ -794,7 +794,7 @@ function toolCallPart(
 }
 
 /**
- * `mcp.app` of a call's part (chat-forms KD-5, «Часть вызова в ленте»): the `ui://` widget its result names and the
+ * `mcp.app` of a call's part: the `ui://` widget its result names and the
  * server's name, only on a successful MCP call; the library draws such a part with the MCP App slot.
  */
 function mcpAppOf(
@@ -814,7 +814,7 @@ function mcpAppOf(
 
 /**
  * The part of the call `callId` among `entries`, as the feed builds it, when it carries a widget (`mcp.app`): what the
- * `mcp_app` tab draws (chat-forms KD-5). Null while `entries` lack the call or its result, or the call has no widget.
+ * `mcp_app` tab draws. Null while `entries` lack the call or its result, or the call has no widget.
  */
 export function mcpAppCallOf(
   entries: readonly HistoryEntry[],
@@ -854,11 +854,11 @@ function successText({ result, artifact }: ToolCallOf): string | null {
     : null;
 }
 
-/** The first line of a `manage_schedule` result (chat-scheduling design-server.md). */
+/** The first line of a `manage_schedule` result. */
 const SCHEDULE_RESULT_TITLE = /^Schedule (\S+): (.+)$/;
 
 /**
- * The schedule card of a `manage_schedule` call (chat-scheduling KD-1); null before the result, for a call that did not
+ * The schedule card of a `manage_schedule` call; null before the result, for a call that did not
  * succeed and for a result whose first line does not name a schedule or whose action is unknown — those stay the
  * call's row.
  */
@@ -880,7 +880,7 @@ export function scheduleCardOf(call: ToolCallOf): ScheduleCardData | null {
 }
 
 /**
- * The task card of a `manage_task` call (tracker-chat KD-4); null before the result, for a call that did not succeed
+ * The task card of a `manage_task` call; null before the result, for a call that did not succeed
  * and for a result whose first line names no task — those stay the call's row.
  */
 export function taskCardOf(call: ToolCallOf): TaskCardData | null {
@@ -919,7 +919,7 @@ export function documentCardOf(
 }
 
 /**
- * The plan card of a task-list call (chat-elements KD-2, AC-16.1, AC-16.5): only the first call of its turn in a
+ * The plan card of a task-list call: only the first call of its turn in a
  * conversation's feed; every other call, and every call in an agent's feed, stays the call's row.
  */
 export function planCardOf(
@@ -949,7 +949,7 @@ export function cliStepsOf({
     : [];
 }
 
-/** The operations of a procedure call (agent-procedures KD-2); null when its projection is missing or unreadable. */
+/** The operations of a procedure call; null when its projection is missing or unreadable. */
 export function procedureOf({
   artifact,
 }: ToolCallOf): ProcedureCallView | null {
@@ -986,7 +986,7 @@ function partsMessage(
 }
 
 /**
- * The line a notice gives (MC-15, trainer-continue KD-5): a training's result is the trainer's line, a refusal over a
+ * The line a notice gives: a training's result is the trainer's line, a refusal over a
  * lacking final report names the subagent; null for a notice meant for the model only.
  */
 function noticeLineOf(
@@ -1053,7 +1053,7 @@ function testRunCardsOf(
   return cards;
 }
 
-/** The trainer's tool that starts the next training of the conversation (trainer-continue design-server.md, KD-4). */
+/** The trainer's tool that starts the next training of the conversation. */
 const RETRAIN_TOOL = 'retrain' satisfies (typeof TRAINER_TOOLS)[number];
 
 /** The training cards of a feed: the first at the start of the feed, each next one by the `retrain` call it follows. */
@@ -1063,7 +1063,7 @@ type TrainingCards = {
 };
 
 /**
- * The training cards of a training's own conversation by where they stand (KD-5, Invariant 4): the first one at the
+ * The training cards of a training's own conversation by where they stand (Invariant 4): the first one at the
  * start of the feed, which only a window holding the history's start shows; each next one right after the `retrain`
  * call that succeeded. A `notice` with `trainingRound` gives its result to the card before it. None outside a
  * training's root.
@@ -1119,7 +1119,7 @@ function trainingCardsOf(
 }
 
 /**
- * The record an approved record card's call created or changed (feed-widgets KD-5, DA-11): the card's call, once it
+ * The record an approved record card's call created or changed: the card's call, once it
  * ended successfully; null for any other call.
  */
 function savedRecordOf(
@@ -1134,7 +1134,7 @@ function savedRecordOf(
     : { id: card.recordId, kind: card.kind, name: card.next.name };
 }
 
-/** What the window's reports of one subagent give its launch call (chat-aui-model KD-5). */
+/** What the window's reports of one subagent give its launch call. */
 type AgentReports = {
   /** The notepad documents its reports name, in order. */
   documents: DocumentPartData[];
@@ -1143,7 +1143,7 @@ type AgentReports = {
 };
 
 /**
- * The window's `child_report` entries by the reporting agent (KD-5, KD-9): the documents they name, which stand after the
+ * The window's `child_report` entries by the reporting agent: the documents they name, which stand after the
  * last launch call of the step that launched the agent when the call is in the feed, else in the report's place; and
  * the last report, which the launch call carries to the block's report handoff.
  */
@@ -1192,9 +1192,9 @@ function optimisticMessage(entry: OptimisticEntry): FeedMessage {
 }
 
 /**
- * The parts of the step being written (model-catalogue KD-5): its reasoning, which ends when the answer's first part
+ * The parts of the step being written: its reasoning, which ends when the answer's first part
  * came after it, then its text. They end the open turn's message, or make the draft message while the store has not
- * read the turn's opening entry (KD-1).
+ * read the turn's opening entry.
  */
 function draftParts(draft: Draft): FeedPart[] {
   const parts: FeedPart[] = [];
@@ -1261,7 +1261,7 @@ function draftMessage(parts: FeedPart[]): FeedMessage {
 }
 
 /**
- * The root waiting for a place under the running-agents limit (turn-context KD-5): an assistant message with the one
+ * The root waiting for a place under the running-agents limit: an assistant message with the one
  * queued row. Complete for assistant-ui like the draft: the queued row, not the message's status, says the root waits.
  */
 function queuedMessage(): FeedMessage {
@@ -1286,13 +1286,13 @@ type Turn = {
   createdAt: string;
   /** The chain: reasoning, text, calls with their results, lines, in entry order. */
   parts: FeedPart[];
-  /** The calls that wait for the user, in call order: under the chain, before the final answer (KD-2). */
+  /** The calls that wait for the user, in call order: under the chain, before the final answer. */
   awaiting: FeedPart[];
   /** The event that ended the turn: under the chain, after the final answer. */
   end: FeedPart | null;
   seqs: number[];
   answerSeq: number | null;
-  /** The chat's failure that ended the turn (TH-08): the message's error. */
+  /** The chat's failure that ended the turn: the message's error. */
   failure: ReplyErrorData | null;
   timing: TurnTime | undefined;
   calls: number;
@@ -1455,7 +1455,7 @@ function withAppBuilds(parts: FeedPart[], running: boolean): FeedPart[] {
 }
 
 /**
- * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the training's result line after
+ * The turn's message: the chain, the waiting calls, the final answer, the training's result line after
  * it, the event that ended the turn. The reasoning a going turn stands on — after its last call and text, while no call
  * waits for the user — is marked `running`: the chain stands first, so its place in the message no longer tells it.
  * `running` while the feed's agent works on the open turn, so a call without a result reads «running»; a chat's
@@ -1550,14 +1550,15 @@ type CallContext = {
   testRunCards: ReadonlyMap<string, readonly TestRunCard[]>;
   trainingCards: TrainingCards;
   agentReports: ReadonlyMap<string, AgentReports>;
-  /** The reasoning times the feed's store measured live, by the answer's `seq` (KD-6). */
+  /** The reasoning times the feed's store measured live, by the answer's `seq`. */
   reasoningTimes: ReadonlyMap<number, ReasoningTime>;
   /** The answers of each sub-agent of a CLI, by the call that started it. */
   subagentAnswers: ReadonlyMap<string, readonly ModelAnswer[]>;
 };
 
 /**
- * What stands right after a call, in the order of KD-5: its sources, the file `save_file` saved, the test run cards and the training card
+ * What stands right after a call, in the order of KD-5: its sources, the file `save_file` saved, the test run cards
+ * and the training card
  * it started. The documents of the agents a step launched stand after its last launch call (`launchDocumentParts`).
  */
 function resultParts(
@@ -1612,7 +1613,7 @@ function resultParts(
 
 /**
  * The documents of the agents a step's launch calls started: after the step's last launch call, each with the step's
- * `seq`, so it joins the step's subagent block (KD-5).
+ * `seq`, so it joins the step's subagent block.
  */
 const launchDocumentParts = (
   agentIds: readonly string[],
@@ -1705,7 +1706,7 @@ function addCall(
   else turn.parts.push(part, ...resultParts(call, source.createdAt, context));
 }
 
-/** A model answer joins its turn: its reasoning and text, then each call with what it gave (KD-1, KD-5). */
+/** A model answer joins its turn: its reasoning and text, then each call with what it gave. */
 function addAnswer(
   turn: Turn,
   entry: ModelAnswer,
@@ -1715,8 +1716,8 @@ function addAnswer(
   const { reasoning, toolCalls } = entry.content;
   const { id, text } = messageOf(entry);
   turn.seqs.push(entry.seq);
-  // turn-context AC-02.6: the model's reasoning stands before its answer. Only a reasoning the feed saw live has a
-  // duration (chat-elements KD-4, Invariant 5).
+  // the model's reasoning stands before its answer. Only a reasoning the feed saw live has a
+  // duration (Invariant 5).
   if (reasoning !== null) {
     const timing = context.reasoningTimes.get(entry.seq);
     turn.parts.push({
@@ -1761,7 +1762,7 @@ function addAnswer(
       firstTaskListCall: call === taskListCall,
       context,
     });
-    // The documents follow the step's last launch, so they never split its subagent block (KD-5).
+    // The documents follow the step's last launch, so they never split its subagent block.
     if (call === lastLaunch)
       turn.parts.push(...launchDocumentParts(stepLaunches, entry.seq, context));
   }
@@ -1771,7 +1772,7 @@ function addAnswer(
   }
 }
 
-/** A message of the user or of an agent: the entry that opens a turn (KD-1). */
+/** A message of the user or of an agent: the entry that opens a turn. */
 function openingMessage(
   view: FeedView,
   entry: Extract<
@@ -1827,7 +1828,7 @@ function openingMessage(
   };
 }
 
-/** The turn's message once the turn closes (KD-1); null — the next entry finds no turn open. */
+/** The turn's message once the turn closes; null — the next entry finds no turn open. */
 function closeTurn(
   turn: Turn | null,
   { view, messages }: { view: FeedView; messages: FeedMessage[] },
@@ -1855,7 +1856,7 @@ function placeLine(
 }
 
 /**
- * One entry into the feed (KD-1): an opening entry closes the turn before it, draws its own message and opens the
+ * One entry into the feed: an opening entry closes the turn before it, draws its own message and opens the
  * next turn; any other entry joins the open turn, or starts one when the window began inside a turn. Returns the turn
  * open after the entry.
  */
@@ -1916,11 +1917,11 @@ function placeEntry(
       return turn;
     case 'event': {
       const { event, reason, model, detail, resetAt } = entry.content;
-      // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider (KD-9).
+      // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider.
       if (event === 'forked' && entry.seq <= context.inheritedThrough)
         return turn;
-      // TH-08: a model failure of the conversation's root, or its model refused by access (MC-11), is the turn's
-      // error block; a spent quota and a disabled owner stay event lines (QS-01, MC-14).
+      // a model failure of the conversation's root, or its model refused by access, is the turn's
+      // error block; a spent quota and a disabled owner stay event lines.
       // The user's own CLI fails the same way in its conversation and as an agent of another one.
       if (
         event === 'failed' &&
@@ -2149,7 +2150,7 @@ export function lastScheduleCallOf(
   return last;
 }
 
-/** Whether a queued message is the one an optimistic feed entry already draws (KD-4). */
+/** Whether a queued message is the one an optimistic feed entry already draws. */
 export function drawsPending(
   entry: OptimisticEntry,
   pending: PendingMessage,
@@ -2169,7 +2170,7 @@ export const selectAgent = (view: FeedView | null) =>
 export const selectThreadId = (view: FeedView | null): string | null =>
   view?.kind === 'thread' ? view.threadId : null;
 
-/** The conversation a feed stands in: the conversation itself, or the sub-agent's own (feed-widgets KD-6). */
+/** The conversation a feed stands in: the conversation itself, or the sub-agent's own. */
 export const feedThreadIdOf = (view: FeedView | null): string | null =>
   view === null
     ? null
@@ -2214,14 +2215,14 @@ export const hasOwnOpenCard = (view: FeedView | null): boolean =>
   );
 
 /**
- * The branch buttons (improvements KD-3): a conversation that is a chat, whose root and every agent of its tree
+ * The branch buttons: a conversation that is a chat, whose root and every agent of its tree
  * neither works nor waits for a decision, and that runs no background script — the facts the server refuses a fork by.
  * False for a sub-agent's chat.
  */
 export const canFork = (view: FeedView | null): boolean =>
   view?.kind === 'thread' && canForkThread(view, view.children);
 
-/** The unread range a conversation fixes when it opens (improvements KD-4): the entries after `afterSeq` through `throughSeq`. */
+/** The unread range a conversation fixes when it opens: the entries after `afterSeq` through `throughSeq`. */
 export type UnreadRange = { afterSeq: number; throughSeq: number };
 
 const SEQ_ID = /^seq-(\d+)$/;
@@ -2243,7 +2244,7 @@ type FeedMessageRef = {
 };
 
 /**
- * The history entries a feed message draws: a turn's message names them in its data (chat-aui-model KD-1), any other
+ * The history entries a feed message draws: a turn's message names them in its data, any other
  * message is the one entry its id `seq-N` names; none for a message that draws no entry.
  */
 export function messageSeqsOf(message: FeedMessageRef): readonly number[] {
@@ -2255,11 +2256,11 @@ export function messageSeqsOf(message: FeedMessageRef): readonly number[] {
 }
 
 /**
- * The `seq` the new-messages divider stands before (improvements KD-4, UXRD IM-10): the first entry of the range in the
+ * The `seq` the new-messages divider stands before: the first entry of the range in the
  * first message among whose entries the range has one and that the user did not send from the composer — a
  * schedule's message counts; null when there is none. The divider stands before the message that draws that entry.
  * `windowStart` — `windowStartOf` the feed: a window that starts after the seen-through mark has no divider, since
- * the first unread message may lie above it (live-feed KD-3, AC-07.2).
+ * the first unread message may lie above it.
  */
 export function newDividerSeq(
   messages: readonly FeedMessageRef[],
@@ -2294,11 +2295,11 @@ export function waitingDecisions(view: FeedView | null) {
 export type TrayEntry = {
   /** `messageId` of a queued message or `local-*` of an optimistic one. */
   id: string;
-  /** MC-21: "You", "Agent", "Report". */
+  /** "You", "Agent", "Report". */
   source: 'user' | 'parent' | 'report';
   /** The message text; for a report — the description of the agent that reported. */
   text: string;
-  /** The files of the user's message (conversation-files MC-6); 0 for any other entry. */
+  /** The files of the user's message; 0 for any other entry. */
   files: number;
   /** The user's words, passed on by their assistant. */
   fromAssistant?: true;

@@ -85,7 +85,7 @@ import { RecordLabel } from './record-label';
 import { type AgentDefinition, type SkillDefinition } from './record-rules';
 
 /**
- * A failed check before sending (MC-8). `oneLineName` is not in MC-8: the contract's name rule refuses control
+ * A failed check before sending. `oneLineName` is not in MC-8: the contract's name rule refuses control
  * characters, which MC-8 has no text for; `enterDescription` neither: the contract requires a description, and
  * MC-8 names only its length.
  */
@@ -148,7 +148,7 @@ export type AgentField =
   | 'scripts'
   | PartField;
 
-/** A field of one part of a skill (SE-04): its error stands under that field. */
+/** A field of one part of a skill: its error stands under that field. */
 type PartField = `parts.${number}.${keyof SkillPart}`;
 
 const partField = (index: number, key: keyof SkillPart): PartField =>
@@ -193,7 +193,7 @@ const RecordNameSchema = CreateRecordBodySchema.options[0].shape.name;
 /** Fields the advanced part holds: an error at one of them unfolds it. */
 const ADVANCED_FIELDS: readonly AgentField[] = ['model', 'maxTurns', 'agents'];
 
-/** The checks of a record's name and description, the same for both kinds (MC-8). */
+/** The checks of a record's name and description, the same for both kinds. */
 export function validateRecordText(values: {
   name: string;
   description: string;
@@ -209,7 +209,7 @@ export function validateRecordText(values: {
   return errors;
 }
 
-/** The checks before sending (MC-8); limits are the contract's named constants. */
+/** The checks before sending; limits are the contract's named constants. */
 export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   const errors: AgentFieldErrors = validateRecordText(values);
   if (values.content.prompt.trim() === '')
@@ -220,7 +220,7 @@ export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   return errors;
 }
 
-/** The text of a failed part field: empty, a repeated name (MC-4), or too long / not one line. */
+/** The text of a failed part field: empty, a repeated name, or too long / not one line. */
 function partCheck(key: keyof SkillPart, code: string): Check {
   if (key === 'name')
     return code === 'too_small'
@@ -238,7 +238,7 @@ function partCheck(key: keyof SkillPart, code: string): Check {
 const PART_KEYS: readonly (keyof SkillPart)[] = ['name', 'description', 'text'];
 
 /**
- * The checks of a skill before sending (plugins MC-4): the contract's `SkillContentSchema` itself, each issue put
+ * The checks of a skill before sending: the contract's `SkillContentSchema` itself, each issue put
  * on the field it names — the instruction, a field of a part, or the scripts.
  */
 export function validateSkill(values: SkillDefinition): AgentFieldErrors {
@@ -266,7 +266,7 @@ export function validateSkill(values: SkillDefinition): AgentFieldErrors {
   return errors;
 }
 
-/** The form of a new skill: auto-invocation on (plugins AC-07.2), no parts and no scripts. */
+/** The form of a new skill: auto-invocation on, no parts and no scripts. */
 export const BLANK_SKILL: SkillDefinition = {
   name: '',
   description: '',
@@ -275,7 +275,7 @@ export const BLANK_SKILL: SkillDefinition = {
   offerInChat: true,
 };
 
-/** The form of a new agent with the defaults already set (UXRD ED-01). */
+/** The form of a new agent with the defaults already set. */
 export function blankAgent({
   defaultModel,
   defaultMaxTurns,
@@ -297,7 +297,7 @@ export function blankAgent({
 }
 
 /**
- * The author's models as options of «Model» (model-catalogue MK-07): an agent's model, so a model without tools or with
+ * The author's models as options of «Model»: an agent's model, so a model without tools or with
  * the quota used up stays unavailable; one whose provider does not work or which is off only as the record's own.
  */
 function chatOptions(
@@ -396,12 +396,12 @@ export type AgentFieldsProps = {
   onChange: (values: AgentDefinition, field: AgentField) => void;
   errors: AgentFieldErrors;
   choices: EditorChoices;
-  /** What "Skills" and "Can start" offer (KD-7). */
+  /** What "Skills" and "Can start" offer. */
   candidates: FieldCandidates;
 };
 
 /**
- * The agent's fields of the record editor (record-editor.md, parts 4–8; UXRD ED-01, MC-7): name, description
+ * The agent's fields of the record editor (record-editor.md, parts 4–8; UXRD ED-01): name, description
  * and instruction with counters by the contract's limits; the systems of the author's rights, a lost one
  * marked and kept; under "More" the model, the maximum of steps and the agents it may start.
  */
@@ -590,7 +590,7 @@ export function SkillFields({
   );
 }
 
-/** SE-02 "Agents pick it up themselves" (MC-1): the switch is named by its label; the hint for its position describes it. */
+/** SE-02 "Agents pick it up themselves": the switch is named by its label; the hint for its position describes it. */
 function OfferInChatField({
   id,
   checked,
@@ -623,9 +623,9 @@ function OfferInChatField({
 const BLANK_PART: SkillPart = { name: '', description: '', text: '' };
 
 /**
- * SE-04 "Parts · {n}" (MC-2): a bordered block per part with three fields and "Remove the part". "Add a part"
+ * SE-04 "Parts · {n}": a bordered block per part with three fields and "Remove the part". "Add a part"
  * puts an empty block last and moves the focus to its name; "Remove the part" moves it to the previous block's name,
- * or to "Add a part" (UXRD, focus in the skill editor). At the limit "Add a part" says why.
+ * or to "Add a part" (focus in the skill editor). At the limit "Add a part" says why.
  */
 function PartsField({
   id,
@@ -861,14 +861,14 @@ type ServersFieldProps = {
   saved: readonly string[];
   chosen: readonly string[];
   choices: readonly string[];
-  /** The administrator on a company record: "All systems" above the list (MC-9). */
+  /** The administrator on a company record: "All systems" above the list. */
   allowAll?: boolean;
   error: ReactNode;
   onChange: (servers: string[]) => void;
 };
 
 /**
- * "Systems" (KD-8): a checkbox per system of the author's rights, by its registry name. A system the author
+ * "Systems": a checkbox per system of the author's rights, by its registry name. A system the author
  * has lost comes first, ticked and marked; it does not stop a save, and once unticked it cannot come back.
  */
 function ServersField({
@@ -968,8 +968,8 @@ function ServersField({
 }
 
 /**
- * The record's model does not work for the author: no right to it (custom-agents MC-9, a save is refused), or its
- * provider does not work, it is off or it calls no tools (model-providers MC-12, model-catalogue MC-7; a save goes
+ * The record's model does not work for the author: no right to it (a save is refused), or its
+ * provider does not work, it is off or it calls no tools (a save goes
  * through). With an offered model one press puts the replacement; with none, the banner stands without an action.
  * Nothing shows until the models are read.
  */
@@ -1163,7 +1163,7 @@ export type FieldCandidate = Pick<
 >;
 
 /**
- * The records the fields of an editor offer (KD-7): `rows` of every kind, `null` while not read; `plugin` — the name
+ * The records the fields of an editor offer: `rows` of every kind, `null` while not read; `plugin` — the name
  * of the plugin whose record is edited, `null` for one's own record.
  */
 export type FieldCandidates = {
@@ -1172,7 +1172,7 @@ export type FieldCandidates = {
 };
 
 /**
- * KD-7: one's own record chooses from the library list; a plugin's record from the plugin's records in their active
+ * one's own record chooses from the library list; a plugin's record from the plugin's records in their active
  * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
@@ -1223,7 +1223,7 @@ type AgentsFieldProps = {
   onChange: (agents: string[]) => void;
 };
 
-/** The words of the field by the kind it chooses (UXRD MC-7, agent-guidance MC-14). */
+/** The words of the field by the kind it chooses. */
 const PICKER_TEXT = {
   agent: {
     label: 'fields.agents',
@@ -1238,7 +1238,7 @@ const PICKER_TEXT = {
 } as const;
 
 /**
- * "Can start" or "Skills" (skill-picker.md): a search over the editor's candidates of the field's kind (KD-7),
+ * "Can start" or "Skills" (skill-picker.md): a search over the editor's candidates of the field's kind,
  * by name only, and the chosen ones as record label chips. A chosen record missing from the candidates is unavailable
  * to the author; it stays until removed.
  */

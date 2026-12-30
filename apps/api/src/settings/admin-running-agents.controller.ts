@@ -16,7 +16,7 @@ import { settingsResponse, SettingsService } from './settings.service';
 const RUNNING_AGENTS_SETTINGS = 'running_agents_settings';
 
 /**
- * The limit of running agents per user for an administrator (turn-context KD-7), the key
+ * The limit of running agents per user for an administrator, the key
  * `running_agents_settings` of `settings`; the claim of the next step reads it. The body is checked by the contract
  * schema (400 VALIDATION_FAILED, nothing changes); `SettingsService` writes the key with its `admin_change`.
  */

@@ -15,11 +15,11 @@ import { focusShellTarget } from '../../../focus';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
 
-/** «Attach» for the files of one choice, paste or drop; the composer then announces them once (MC-3). */
+/** «Attach» for the files of one choice, paste or drop; the composer then announces them once. */
 export type AttachAction = (files: readonly File[]) => void;
 
 /**
- * «Attach» of the composer of `target` (conversation-files KD-2, Invariant 4): only a composer with a target takes
+ * «Attach» of the composer of `target` (Invariant 4): only a composer with a target takes
  * files; without one it is `null`, and the paste and the drop add nothing.
  */
 export function useAttachFiles(

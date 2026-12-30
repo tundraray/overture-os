@@ -15,7 +15,7 @@ import { isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 import { runtimeTasks } from './runtime-tasks';
 
-/** Token ledger (KD-5): one row per model call; the task's FK sets null, so rows outlive the tree. */
+/** Token ledger: one row per model call; the task's FK sets null, so rows outlive the tree. */
 export const runtimeModelCalls = app.table(
   'runtime_model_calls',
   {

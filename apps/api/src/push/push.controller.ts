@@ -22,7 +22,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 
 import { PushService } from './push.service';
 
-/** The device's push routes (attention-push design-server.md, Contract Definitions); all under `SessionGuard`. */
+/** The device's push routes (Contract Definitions); all under `SessionGuard`. */
 @Controller('push')
 export class PushController {
   constructor(private readonly push: PushService) {}

@@ -41,7 +41,7 @@ function partOutcomeOf(part: TurnPart): CallOutcome {
   });
 }
 
-/** A call that waits for the user: it stands under the chain (TL-03). */
+/** A call that waits for the user: it stands under the chain. */
 export const awaits = (part: TurnPart): boolean =>
   part.type === 'tool-call' && partOutcomeOf(part) === 'awaiting_confirmation';
 
@@ -59,13 +59,13 @@ export function eventOf(part: TurnPart): HistoryEvent | null {
   );
 }
 
-/** The lines of a turn that are steps; every other `data-*` part of a turn is a result (KD-5). */
+/** The lines of a turn that are steps; every other `data-*` part of a turn is a result. */
 export const STEP_LINES: ReadonlySet<unknown> = new Set([
   FEED_PART.event,
   FEED_PART.answerRefused,
 ]);
 
-/** What the chain's summary counts over its parts (TL-02, MC-1). */
+/** What the chain's summary counts over its parts. */
 export type ChainCounts = {
   /** Tool calls; a launch call stands in the subagent block, outside the chain. */
   calls: number;
@@ -73,7 +73,7 @@ export type ChainCounts = {
   failed: number;
   /**
    * Steps as the chain shows them: reasoning, text, calls and lines; reasoning parts next to each other are one row.
-   * A result — a source, a file, a card, a document — is no step (KD-2).
+   * A result — a source, a file, a card, a document — is no step.
    */
   steps: number;
   /** Every step is reasoning: the summary reads «Thought». */
@@ -120,7 +120,7 @@ export function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
   return counts;
 }
 
-/** The time the turn's message carries (`metadata.timing`, KD-6). */
+/** The time the turn's message carries. */
 type TurnTiming = { streamStartTime?: number; totalStreamTime?: number };
 
 /** A part's `timing` as the feed build put it: a call's start and end from its result. */
@@ -138,7 +138,7 @@ function timingOf(
 }
 
 /**
- * The chain's «Worked» time in ms (TL-02): from the turn's start, else its first call's, to its last call's end, else
+ * The chain's «Worked» time in ms: from the turn's start, else its first call's, to its last call's end, else
  * the turn's end. Only what a reload reads again counts — calls and the turn — never a reasoning part's live time, so
  * the label is the same live and after a reload. Null when nothing gives both ends.
  */
@@ -190,12 +190,12 @@ export function turnEndOf({
   return event !== null && STOP_EVENTS.has(event) ? 'stopped' : 'done';
 }
 
-/** What the going turn is on (TL-02): a call by its name. */
+/** What the going turn is on: a call by its name. */
 type GoingStep = { toolName: string; artifact: unknown } | null;
 
 /**
  * The step the going turn is on: the chain's latest running call. Agents are no
- * step of the summary: the subagent block shows them (KD-2).
+ * step of the summary: the subagent block shows them.
  */
 export function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
   const step = chainParts.findLast(runs);
@@ -241,7 +241,7 @@ export function ActivitySummary({
     : end === 'waiting'
       ? t('waiting')
       : running
-        ? // MC-1: «Working» or «Working · {step}», the call the turn is on.
+        ? // «Working» or «Working · {step}», the call the turn is on.
           going === null
           ? t('working')
           : t('workingStep', {

@@ -46,8 +46,6 @@ const refused = (
   reason: Exclude<ModelVerdict, { kind: 'allowed' }>['reason'],
 ) => ({ kind: 'refused', reason }) satisfies ModelVerdict;
 
-// AC-02.4, AC-02.5, NFR-01: a refusal keeps its reason; model-catalogue AC-09.1, AC-18.5: the level is one of the
-// model's levels, or `off` on a model without levels.
 describe('modelChoiceRefusal', () => {
   it.each<
     [

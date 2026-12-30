@@ -1,24 +1,3 @@
-// plugins / web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Docs: docs/features/plugins/design-web.md (tests: the lead's window, a recipient without editing, the main path),
-//   docs/features/plugins/design-skills.md (the skill editor, the preload limit); PRD: docs/features/plugins/prd.md;
-//   UXRD: docs/features/plugins/uxrd.md. Work plans: docs/features/plugins/{web,skills}/20261129-*.md, the tests of the shared run.
-// Budget: 3 integration tests, each a different surface with a different data source: the plugin's rights across the
-//   library, the plugin page and the sharing dialog (INT-1); the lead's path through the plugin page (INT-2); the skill
-//   editor and the agent's skills field (INT-3). E2E: none — the browser rows L1-1 – L1-7 stay the owner's manual check.
-// Harness: `renderWithRuntime` (ChatShell inside a router context, mocked next/navigation), MSW from '@/test/msw-server'
-//   (`onUnhandledRequest: 'error'`: a request a screen must not send fails the test), `trackRequests` for the bodies.
-// Mock boundary: network (MSW), next/navigation, `@/lib/logger`. Real: shell route, `libraryIndex`, `leaveGuard`,
-//   `libraryApi`, `adminApi`, `recordAction`, `useResource`, `PluginPage`, `ShareDialog`, `RecordEditor`, the dialogs.
-//
-// Not repeated here (already caught elsewhere):
-//   - who may release, roll back, share, see a plugin and its records, and what a non-admin lead may send as the audience:
-//     the API tests (apps/api/test/plugins-library.int.e2e-spec.ts and its neighbours). Every answer below is scripted.
-//   - a plugin's record without `canEdit` opens to read, not in the editor, with MC-22, «Copy to yourself» and the menu
-//     «Open», «Copy to yourself»: custom-agents-web.int.test.tsx INT-1.
-//   - «Use in chat» of a skill and «the note for the recipient»: the rows of record-rules.test.ts of packages/ui; the name of
-//     a plugin's record without its prefix: i18n/builtin-name.test.ts.
-//   - the composer «+» «Skills» section and the skill chip: shell.new-chat.int.test.tsx.
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -174,22 +153,7 @@ const writesSince = (
     .map((request) => `${request.method} ${request.path}`);
 
 describe('plugins / web - integration (jsdom + MSW)', () => {
-  // INT-1 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-15.3, AC-23.1 (the lead shares only with users and keeps the administrator's roles); AC-22.4, AC-25.2 (a
-  //   recipient reads a plugin without the lead's controls); MC-14 (the source of a card). Design: KD-4, KD-6, KD-10.
-  // Rows:
-  //   1. The library of Anna: her skill in «Mine»; three plugins in «Plugins»; the turned-on plugin of Bob has its group,
-  //      its record shown without the `db-tools:` prefix; her own plugin without the right reads «led by Anna Smith», the
-  //      one she leads «led by you»; the turned-off plugin gives no group.
-  //   2. The plugin of Bob without `canEdit` / `canShare`: no base form, release, rollback, composition actions,
-  //      versions or «Who can see it»; MC-22 is shown.
-  //   3. Anna leads «sre-tools», which the administrator shared with «All users» and «SRE»: the dialog has no role
-  //      search and no «✕» at the administrator's rows, adds Gail, and sends `everyone` and `roleIds` as read.
-  //   4. The administrator on the same plugin searches roles and removes «SRE».
-  // Catches: a lead's dialog that offers roles or drops the administrator's choice in the body (the save would wipe the
-  //   roles, or be refused 403 for good); a plugin page that shows the lead's controls by anything but `canEdit`;
-  //   «led by you» on a plugin whose owner lost the right; a turned-off plugin's records in the library.
-  it('INT-1: the lead shares only with users and keeps the roles, a recipient gets no lead controls, the library groups follow the flags', async () => {
+  it('the lead shares only with users and keeps the roles, a recipient gets no lead controls, the library groups follow the flags', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
 
@@ -302,7 +266,6 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       await screen.findByRole('heading', { level: 1, name: 'db-tools' }),
     ).toBeInTheDocument();
 
-    // Assert (row 2): only the reading and MC-22
     expect(screen.getByRole('note')).toHaveTextContent(
       'The “db-tools” plugin is led by Bob Peters.',
     );
@@ -469,19 +432,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     adminView.unmount();
   });
 
-  // INT-2 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: UC-4, UC-5, UC-6 (create, copy in, release, roll back); AC-08.1, AC-10.1, AC-12.x, AC-13.x; Flow 1, Flow 3; KD-2, KD-3.
-  // Rows (the plugin's answer changes with every write, as the server would answer):
-  //   1. «New plugin» → one `POST /api/library` of kind `plugin` → the plugin's page, «Version 1 is active», no rollback.
-  //   2. «Add your record» → one copy with `pluginId` → the row «not released».
-  //   3. The description changed and «jira» added by hand; «Release version 2» refused 409 → the refusal stands above the
-  //      block, the typed base stays; the second press sends name, description and servers — never the composition.
-  //   4. «Roll back to version 1» asks first; only «Roll back» sends the version the lead saw.
-  //   5. «Remove from plugin» asks first and marks the row; «Return to plugin» brings it back.
-  // Catches: a release body that carries the composition or loses the hand-added server or the edited description; a
-  //   release refusal that is swallowed or clears the typed base; a rollback without a question or with the wrong version;
-  //   «Remove» / «Return» that send nothing or leave the row's mark stale.
-  it('INT-2: the lead creates a plugin, adds a copy, releases the base, rolls back after a question, removes and restores a record', async () => {
+  it('the lead creates a plugin, adds a copy, releases the base, rolls back after a question, removes and restores a record', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
     const PLUGIN_ID = fixtureId(20);
@@ -803,17 +754,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     view.unmount();
   });
 
-  // INT-3 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-07.1 (parts and scripts, checks before sending), AC-07.2 (the auto-invocation switch saved with the form),
-  //   AC-07.3 (no more than five preloaded skills). Design: design-skills.md KD-3; UXRD MC-4, MC-6.
-  // Rows:
-  //   1. Anna's skill with a part «Style» and a script: a second part named «style» and then an empty name each give the
-  //      error under that name field and send nothing; the name «Tests», the switch off and «Save» send one `PUT`
-  //      with both parts, the script as read and `offerInChat: false`.
-  //   2. Her agent with five skills: the field «Skills» says the limit and takes no sixth.
-  // Catches: a save that drops the parts or the scripts, or sends the switch apart from the form; a repeated or empty part
-  //   name that reaches the server (or stands nowhere near its field); a sixth skill the server would refuse.
-  it('INT-3: the skill editor sends parts, scripts and the switch with the form, stops repeated and empty part names at the field, and the agent takes no sixth skill', async () => {
+  it('the skill editor sends parts, scripts and the switch with the form, stops repeated and empty part names at the field, and the agent takes no sixth skill', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
     const SKILL_ID = fixtureId(71);
@@ -947,7 +888,6 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const agentView = renderWithRuntime({ pathname: `/library/${agent.id}` });
     const field = await screen.findByRole('combobox', { name: 'Skills' });
 
-    // Assert (row 2): MC-6 and no sixth
     expect(field).toHaveAttribute('aria-disabled', 'true');
     expect(field).toHaveAccessibleDescription(
       expect.stringContaining('5 of 5 chosen — remove a skill to add another.'),

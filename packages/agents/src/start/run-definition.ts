@@ -14,7 +14,7 @@ import { listingLine } from './chat-listing';
 import { type RecordHeader } from './record-library';
 
 /**
- * What a run is started on (data-model design-agents.md, KD-6): the
+ * What a run is started on: the
  * immutable version, the run's name, the team member of a deep agent's version a subagent run is, and the
  * model the start chose by the chain of KD-3. The task input keeps the version by id; the agent reads the
  * version once, when its object is made.
@@ -29,8 +29,8 @@ export interface RunStart {
 }
 
 /**
- * What a step hands the model, computed from the run's start by one pure function (ADR-0017,
- * Implementation Guidance; run-snapshot.md). No port and no database: whatever the run reads live —
+ * What a step hands the model, computed from the run's start by one pure function (* Implementation Guidance;
+ * run-snapshot.md). No port and no database: whatever the run reads live —
  * rights, the listings of whom it may start — is read by its caller.
  */
 export interface RunDefinition {
@@ -54,11 +54,11 @@ export interface RunDefinition {
   readonly startable: readonly string[];
   /** The agent records an agent's version lists to start (`content.agents`); empty for any other run. */
   readonly agents: readonly string[];
-  /** `task` takes an instruction with a list of items (deep-agents FR-24): a deep agent's flag, off elsewhere. */
+  /** `task` takes an instruction with a list of items: a deep agent's flag, off elsewhere. */
   readonly listDelegation: boolean;
   /** The saved scripts the run owns (self-learning scripts KD-4): a deep agent's or one member's; empty elsewhere. */
   readonly scripts: DeepAgentContent['scripts'];
-  /** The skills the version pins, each with its version (agent-guidance KD-6); a subagent has its deep agent's. */
+  /** The skills the version pins, each with its version; a subagent has its deep agent's. */
   readonly skills: readonly RecordPin[];
 }
 
@@ -98,10 +98,10 @@ export function runDefinition(
 }
 
 /**
- * The lines of an agent's `start_agent` (data-model design-agents.md): the agents of its
+ * The lines of an agent's `start_agent`: the agents of its
  * `agents` that `visible` (its owner's `listVisible` now) holds as agents — never a deep agent — and that win
  * their name (`nameWinners`), so a line never names one the call would not start; in the order of `agents`.
- * The list only decides whom to show: a call starts any agent its name finds (KD-5, rule 1).
+ * The list only decides whom to show: a call starts any agent its name finds (rule 1).
  */
 export function agentLines(
   agentIds: readonly string[],

@@ -25,7 +25,7 @@ import { RoleNameDialog } from './role-name-dialog';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 
-/** UXRD AD-05: "Super administrator", then "All users", then the rest in the server's order (by name). */
+/** "Super administrator", then "All users", then the rest in the server's order (by name). */
 const BUILTIN_ORDER = ['super_admin', 'everyone'] as const;
 
 const builtinFirst = (roles: Roles): Roles => [
@@ -53,7 +53,7 @@ function toRow(
           <StateBadge variant="source">{t('builtin')}</StateBadge>
         )}
       </span>,
-      // "All users" holds every user: no count, the word "all" (AC-38.2).
+      // "All users" holds every user: no count, the word "all".
       role.memberCount ?? t('everyoneCount'),
       // The "Admins" column: a word for yes, a dash for no (plan Notes 6).
       role.isAdmin ? t('isAdmin') : t('notAdmin'),
@@ -75,7 +75,7 @@ function visibleRows(
   });
 }
 
-/** UXRD AD-05: the roles list with its search and "Create role". */
+/** the roles list with its search and "Create role". */
 export function RoleList() {
   const titles = useAdminTitles();
   const t = useTranslations('admin.roles');

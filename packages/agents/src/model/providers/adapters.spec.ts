@@ -18,7 +18,7 @@ import {
   type ProviderModelView,
 } from './provider-registry';
 
-// design-core.md KD-3, FR-15 / AC-15.1, DC-12: one row per kind — the
+// one row per kind — the
 // default address the requests go to, the embedding options per `inputType` (Gemini also asks for the catalogue's
 // dimensions — its default 3072 would not match), the «tools not accepted» marker on a recorded error body of the
 // kind, and the check: 200 / 401 → `works` / `key_rejected`; silence → `unreachable`. The network is the only stub;
@@ -225,7 +225,7 @@ interface ListRow {
   readonly models: readonly ProviderModelView[];
 }
 
-// model-catalogue KD-2, AC-01.3, AC-01.4, DD «Как адаптер читает список каждого вида»: one sample page per kind —
+// 4, DD «Как адаптер читает список каждого вида»: one sample page per kind —
 // each field from its own place, `null` and the default marks for what is not reported, Gemini's `embedContent`
 // model is an embedding model with no chat fields, an unknown level is dropped, a negative price is `null`, a price
 // per token becomes a price per million, a long name and description are cut; Anthropic and OpenAI-compatible
@@ -446,7 +446,7 @@ describe('provider model list load', () => {
     expect(sent).toEqual([row.url]);
   });
 
-  // AC-01.2, KD-2: the models of every page, by the kind's cursor; Anthropic's newest first across pages.
+  // the models of every page, by the kind's cursor; Anthropic's newest first across pages.
   it.each([
     {
       kind: 'anthropic' as const,
@@ -476,7 +476,7 @@ describe('provider model list load', () => {
     ).toEqual(ids);
   });
 
-  // AC-01.5, KD-2, NFR-02: a refusal is the check's; a 2xx that is no model list and a provider slower than one
+  // a refusal is the check's; a 2xx that is no model list and a provider slower than one
   // timeout over all pages (each page alone is in time) are `unreachable`.
   it.each([
     {

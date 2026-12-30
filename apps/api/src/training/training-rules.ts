@@ -11,7 +11,7 @@ import type {
 import type { AgentRecordRow, TrainingRow } from '@overture-os/db';
 
 /**
- * Who may train an agent and switch on its training's version (design-training.md, KD-8; plugins KD-7):
+ * Who may train an agent and switch on its training's version:
  * its author — for a plugin's agent the one who leads the plugin — with the right to train own
  * agents; a holder of the right to train any agent when the agent is in the panel — a built-in agent or a
  * plugin's agent. The admin right alone is no training right.
@@ -68,7 +68,7 @@ export function pinActivation(facts: {
 }
 
 /**
- * Why a trainer takes no message or retry now, `null` when it takes one (trainer-continue design-server.md, KD-1):
+ * Why a trainer takes no message or retry now, `null` when it takes one:
  * a test run's never does — the user answers its cards, and a finished one stays finished. A
  * training's is closed while it has not finished and for good once its agent is deleted; a finished one, at the cap,
  * stopped or failed included, takes a message: it revives.
@@ -85,11 +85,10 @@ export function trainerClosedReason(facts: {
 }
 
 /**
- * The `training` field of a view of `agentId` (self-learning design-training.md;
- * design-test-run.md): the `trainings` row of the training the agent belongs to
+ * The `training` field of a view of `agentId`: the `trainings` row of the training the agent belongs to
  * (`trainingIdOf`). `agent` — the row's agent as `findAny` reads it, deleted ones too: its name stays, its
  * id only while it is not deleted. `run` — the test run's summary in its trainer's view, otherwise `null`;
- * `closedReason` — why the trainer takes no message now (trainer-continue design-server.md, KD-1); `round` —
+ * `closedReason` — why the trainer takes no message now; `round` —
  * a training's latest round, `null` in a test run.
  */
 export function trainingOf(

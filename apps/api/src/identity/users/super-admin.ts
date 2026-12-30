@@ -36,9 +36,10 @@ export interface SeededSuperAdmin {
 }
 
 /**
- * The operator command's work (KD-6, FR-32): finds the local account by login or creates it, sets the
+ * The operator command's work: finds the local account by login or creates it, sets the
  * password, turns it on, ends the sessions of a found account (as a password reset does), assigns the
- * built-in role, and writes `admin_change` with actor `system` — all in one transaction. Plain function over `Db`: the command runs outside Nest.
+ * built-in role, and writes `admin_change` with actor `system` — all in one transaction. Plain function over `Db`:
+ * the command runs outside Nest.
  */
 export async function seedSuperAdmin(
   db: Db,

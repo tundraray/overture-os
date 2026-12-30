@@ -16,7 +16,7 @@ import { isStarredText } from './starred-text';
 const entry = alias(messages, 'entry');
 const place = alias(conversations, 'place');
 
-/** Queries of `message_stars` (composer-context design-server.md, KD-4). */
+/** Queries of `message_stars`. */
 export class MessageStarsRepository {
   constructor(private readonly db: Db) {}
 

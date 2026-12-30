@@ -49,7 +49,7 @@ function mask(value: unknown): unknown {
 }
 
 /**
- * Writes `app.audit_events` right after a change (design-identity.md KD-7): masks secrets, then
+ * Writes `app.audit_events` right after a change: masks secrets, then
  * inserts; inside a caller's transaction the insert joins it. Code outside Nest builds it with `new`.
  */
 @Injectable()

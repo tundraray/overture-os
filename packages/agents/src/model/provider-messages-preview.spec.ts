@@ -1,4 +1,3 @@
-// design-steps.md KD-5, AC-02.2 (rule). Pure: the message assembly of the compaction step with the overflow mark set. Real `cutText`; no database.
 import { describe, expect, it } from 'vitest';
 
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
@@ -55,7 +54,7 @@ const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
     file: null,
   },
 });
-/** The result with two numbered sources (chat-elements KD-1). */
+/** The result with two numbered sources. */
 const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
   const entry = result(seq, made, text);
   if (entry.kind !== 'tool_result') throw new Error('not a tool result');
@@ -180,7 +179,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       ),
     },
     {
-      // chat-elements AC-01.1: the model reads every source's number, title and address after a cut result.
+      // the model reads every source's number, title and address after a cut result.
       row: 'mark set: a cut result still ends with every source line',
       previewChars: PREVIEW_CHARS,
       entries: [
@@ -259,7 +258,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
   });
 });
 
-// context-compaction KD-5, AC-03.3: after a compaction whose last step was larger than the tail's room, every call
+// after a compaction whose last step was larger than the tail's room, every call
 // shows the tail's long tool results by their start, and what came after the compaction whole.
 describe('the tail of a compaction with tailPreviewChars shows long tool results by their start', () => {
   // Catches: the preview not applied to the tail, or applied to the entries written after the compaction.

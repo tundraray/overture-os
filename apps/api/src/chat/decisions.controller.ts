@@ -18,7 +18,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { AgentControlService } from './agent-control.service';
 
 /**
- * `POST /decisions/:decisionId` (design-chat.md, Flow 4): a decision on a request
+ * `POST /decisions/:decisionId`: a decision on a request
  * of any agent of the owner. A schema-failing edit answers 400 `INVALID_ARGUMENTS` and the request
  * stays open; a malformed, missing or foreign id answers 404 `DECISION_NOT_FOUND`.
  */

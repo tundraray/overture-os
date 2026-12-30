@@ -41,7 +41,7 @@ function emulateExitAnimation(): void {
 const afterExitAnimation = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, EXIT_ANIMATION_MS * 2));
 
-describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
+describe('AppSidebar — mobile shelf', () => {
   it('«Menu» opens the «Chat history» dialog focused on «New chat»; Esc closes it and focus returns to «Menu»', async () => {
     server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();
@@ -62,7 +62,7 @@ describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
         within(drawer).getByRole('button', { name: 'New chat' }),
       ).toHaveFocus(),
     );
-    // SB-13: «Close menu» is the shelf's first Tab stop, before the rail and «New chat».
+    // «Close menu» is the shelf's first Tab stop, before the rail and «New chat».
     expect(drawer.querySelector('a[href], button')).toBe(
       within(drawer).getByRole('button', { name: 'Close menu' }),
     );
@@ -75,7 +75,7 @@ describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
   });
 
-  // AC-10.3: "When a conversation is picked in the drawer, the system shall close the drawer, open the conversation, focus on the header h1."
+  // "When a conversation is picked in the drawer, the system shall close the drawer, open the conversation, focus on the header h1."
   it('a thread picked in the drawer closes it and focuses the page h1, not «Menu»', async () => {
     server.use(
       threadListHandler(() =>
@@ -105,7 +105,6 @@ describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
-  // UXRD 7.4: SB-03 «New chat» with a coarse pointer focuses HD-03; the drawer must not pull focus back to «Menu».
   it('SB-03 «New chat» in the drawer closes it and focuses the page h1, not «Menu»', async () => {
     server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();

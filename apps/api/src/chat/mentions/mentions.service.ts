@@ -50,9 +50,9 @@ export interface MentionSnapshots {
 }
 
 /**
- * The snapshots of a message's mentions (composer-context KD-1, KD-2): each read only after the owner check — a
+ * The snapshots of a message's mentions: each read only after the owner check — a
  * conversation is the owner's live root, a document is in the tree of such a root, a task is the owner's own.
- * Another's, a deleted and a missing one are alike: a mention without a title or a snapshot (AC-01.7, NFR-01). It
+ * Another's, a deleted and a missing one are alike: a mention without a title or a snapshot. It
  * opens no transaction: the send's joins its writes.
  */
 @Injectable()
@@ -78,7 +78,7 @@ export class MentionsService {
 
   /**
    * The mentions of the references in their order: a snapshot of at most `MENTION_INLINE_MAX_CHARS` in the entry, a
-   * longer one written as the owner's conversation file named by UXRD MC-5 (DC-1, DC-2).
+   * longer one written as the owner's conversation file named by UXRD MC-5.
    */
   async snapshots(
     ownerId: string,
@@ -122,7 +122,7 @@ export class MentionsService {
   }
 
   /**
-   * The mention options of the owner (DC-6): his live conversations but `threadId`, the documents of their trees and
+   * The mention options of the owner: his live conversations but `threadId`, the documents of their trees and
    * his tasks of any status, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
    * group, recently changed first. The assistant's conversation is found by the assistant's name.
    */
@@ -182,7 +182,7 @@ export class MentionsService {
     };
   }
 
-  /** The references among these the owner cannot open now, each once (DC-5). */
+  /** The references among these the owner cannot open now, each once. */
   async unavailable(
     ownerId: string,
     refs: readonly MentionRef[],

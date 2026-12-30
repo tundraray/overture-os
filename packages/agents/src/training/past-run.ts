@@ -199,8 +199,8 @@ async function runsIn(
 }
 
 /**
- * One past run as the trainer's `read_past_task` and the nightly review's `read_run` read it (design-training.md
- * KD-2; daily-learning KD-7): the task, how it ended, the short answer or the error, the tool calls of the run and
+ * One past run as the trainer's `read_past_task` and the nightly review's `read_run` read it: the task, how it ended,
+ * the short answer or the error, the tool calls of the run and
  * its subagents with their outcomes, the user's messages after its report and the documents of its notepad.
  * The caller checked that the run is one it may read.
  */

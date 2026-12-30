@@ -12,7 +12,7 @@ type ServersSectionProps = {
 };
 
 /**
- * The "MCP servers" section (AD-08 — AD-10). The page is keyed by the server's name, so another server's
+ * The "MCP servers" section. The page is keyed by the server's name, so another server's
  * address starts from a fresh read, and a tab change keeps it with its unsaved access.
  */
 export function ServersSection({ page }: ServersSectionProps) {

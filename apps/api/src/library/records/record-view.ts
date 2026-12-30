@@ -29,15 +29,14 @@ import {
 } from './plugin-rules';
 
 /**
- * How a stored record is shown (design-library.md, `RecordSummary`, `RecordDetail`,
- * KD-7): the answer of each route and operation, and the sample of an audit event.
+ * How a stored record is shown: the answer of each route and operation, and the sample of an audit event.
  */
 
 /** Who looks and with what rights; read once per operation. */
 export interface ViewContext {
   readonly viewerId: string;
   readonly isAdmin: boolean;
-  /** The right to lead plugins (plugins KD-7). */
+  /** The right to lead plugins. */
   readonly managePlugins: boolean;
   /** Roles the viewer is in now. */
   readonly roleIds: readonly string[];
@@ -65,7 +64,7 @@ export function recordSummary(
 
 /**
  * `connectedSkills` — the skills of an agent's list as its page names them; a skill and a plugin have none. The
- * one who leads a plugin gets its draft on its page (plugins KD-4).
+ * one who leads a plugin gets its draft on its page.
  */
 export function recordDetail(
   record: LibraryRecord,
@@ -100,7 +99,7 @@ export function hasHolders({
   );
 }
 
-/** The name a list gives a plugin's record, `plugin:name` (plugins KD-3); any other record keeps its own. */
+/** The name a list gives a plugin's record, `plugin:name`; any other record keeps its own. */
 export function listedName(record: {
   readonly name: string;
   readonly plugin: { readonly name: string } | null;
@@ -110,7 +109,7 @@ export function listedName(record: {
     : `${record.plugin.name}:${record.name}`;
 }
 
-/** The viewer leads the plugin the record is or belongs to (KD-7). */
+/** The viewer leads the plugin the record is or belongs to. */
 function leads(record: LibraryRecord, context: ViewContext): boolean {
   return (
     inPlugin(record) &&
@@ -148,7 +147,7 @@ export function resolvedRecord(
 }
 
 /**
- * The before or after sample of an audit event (KD-7): kind, name, owner, version, the switch, the holders by
+ * The before or after sample of an audit event: kind, name, owner, version, the switch, the holders by
  * id and what the action adds — for a copy the original's id, for an enablement its new value. Never the
  * description or the content.
  */
@@ -198,7 +197,7 @@ function headerFields(
 }
 
 /**
- * The fields of a row and a page (plugins design-plugins.md): the one who leads a plugin
+ * The fields of a row and a page: the one who leads a plugin
  * sees its records under their own names, anyone else under `plugin:name`. `view` — what the one who leads a plugin
  * gets of its composition; anyone else gets the release.
  */
@@ -294,7 +293,7 @@ function missingRights(body: RecordBody, context: ViewContext): MissingRight[] {
     const servers = part.servers.filter(
       (server) => server !== ALL_SERVERS && !usable.has(server),
     );
-    // A `null` model lacks nothing here: the start checks the default chat model (KD-5).
+    // A `null` model lacks nothing here: the start checks the default chat model.
     const model =
       part.model === null || allowed.has(part.model) ? null : part.model;
     return servers.length > 0 || model !== null

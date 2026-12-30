@@ -10,7 +10,7 @@ import type { MemoryTarget, ToolRunResult } from '../tools/tool';
 import type { ToolExecution } from '../tools/tool-execution';
 
 /**
- * The training a task belongs to (self-learning design-training.md KD-3): the nearest `trainer` task on the way from
+ * The training a task belongs to: the nearest `trainer` task on the way from
  * the task itself up to its root; `null` — none. A training's trainer is a root, a test run's is the sub-agent of a
  * chat, so the chat and its other sub-agents belong to none. A task's parent and type never change, so the answer is
  * the same on creation, after a restart and on a revival.
@@ -25,7 +25,7 @@ export async function trainingIdOf(
 }
 
 /**
- * Place 5 of the training mark (self-learning design-training.md KD-3; trainer-continue design-server.md, KD-1): a
+ * Place 5 of the training mark: a
  * message, a retry or an interrupt reaches only a trainer that is a conversation's root; whether its conversation
  * takes one is `apps/api`'s rule, checked before. Any other task of a training — a replay, the trainer of a test run —
  * answers as a missing agent.
@@ -84,7 +84,7 @@ export function recordedMemoryCall(
 }
 
 /**
- * Place 2 of the training mark (design-training.md KD-3): a changing MCP call of a training is not sent and
+ * Place 2 of the training mark: a changing MCP call of a training is not sent and
  * ends `recorded`; `null` — the call goes out.
  */
 export function recordedMcpCall(

@@ -42,9 +42,10 @@ function uniqueUuids(ids: readonly string[]): string[] {
 }
 
 /**
- * The user for `access` and the owner check (design-identity.md, Contract
+ * The user for `access` and the owner check (Contract
  * Definitions): read at each call, no cache, so a changed role or status counts from the next call.
- * An id that is not a UUID (owners left by the old development stub and `e2e-…` owners in the shared database) names nobody and
+ * An id that is not a UUID (owners left by the old development stub and `e2e-…` owners in the shared database) names
+ * nobody and
  * never reaches Postgres.
  */
 @Injectable()
@@ -77,8 +78,7 @@ export class IdentityDirectory {
   }
 
   /**
-   * The user's admin, training and plugin rights now, by the rule of the session; none for an unknown one
-   * (trainer-continue design-server.md, KD-1).
+   * The user's admin, training and plugin rights now, by the rule of the session; none for an unknown one.
    */
   async rightsOf(userId: string): Promise<UserRights> {
     const rights = isUuid(userId) ? await this.users.rights(userId) : undefined;

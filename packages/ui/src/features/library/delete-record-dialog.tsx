@@ -30,7 +30,7 @@ export type DeleteRecordDialogProps = {
   record: DeleteRecord;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** `system` — the administrator deletes a system record he created, in the panel (deep-agents DA-14). */
+  /** `system` — the administrator deletes a system record he created, in the panel. */
   mode?: EditorMode;
   /**
    * The editor, the record page and the app page: after the deletion their unsaved hold is dropped and the shell goes
@@ -48,8 +48,8 @@ function listPathOf(kind: RecordKind, mode: EditorMode): string {
 }
 
 /**
- * LB-04: confirms deleting the viewer's own record, a plugin its lead deletes (plugins MC-24), or a system record the
- * administrator created (deep-agents DA-14). One `DELETE` through `recordAction`; then `libraryIndex`
+ * confirms deleting the viewer's own record, a plugin its lead deletes, or a system record the
+ * administrator created. One `DELETE` through `recordAction`; then `libraryIndex`
  * is re-read (the row goes), the notice of MC-5 shows, and focus moves to the page title because the control
  * that opened the dialog is gone. A refusal stays in the dialog.
  */

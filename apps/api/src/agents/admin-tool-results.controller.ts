@@ -28,7 +28,7 @@ function settingsValues(settings: ToolResultSettings): Record<string, unknown> {
 
 /**
  * The settings of large tool results for an administrator (tool-result-reading R-5), the key `tool_result_settings`
- * of `settings` (data-model KD-3): the threshold of a stored result, its preview and one reading page. The body is
+ * of `settings`: the threshold of a stored result, its preview and one reading page. The body is
  * checked by the contract schema (400 VALIDATION_FAILED, nothing changes); `SettingsService` writes the key with its
  * `admin_change`. The next MCP call reads the new value: no restart.
  */

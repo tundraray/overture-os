@@ -61,9 +61,9 @@ const isBuiltinRefusal = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === IdentityErrorCode.BUILTIN_ROLE;
 
 /**
- * UXRD AD-06: a role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
- * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes (KD-11).
- * "Super administrator" has no menu; "All users" has only "Create a copy" (AC-38.2).
+ * a role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
+ * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes.
+ * "Super administrator" has no menu; "All users" has only "Create a copy".
  */
 export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const titles = useAdminTitles();
@@ -202,8 +202,9 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
 }
 
 /**
- * AD-06 "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and unavailable;
- * "All users" has none and never can (FR-38).
+ * AD-06 "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them
+ * all, on and unavailable;
+ * "All users" has none and never can.
  */
 function RightsTab({
   role,
@@ -227,7 +228,7 @@ function RightsTab({
         logEvent={ADMIN_RIGHT_LOG_EVENT}
         confirmOn={() => confirmAdmin(true)}
       />
-      {/* RT-01: the training rights save at once. */}
+      {/* the training rights save at once. */}
       <SavingSwitch
         label={t('trainOwn.label')}
         hint={superAdmin ? t('alwaysOn') : t('trainOwn.hint')}
@@ -244,7 +245,7 @@ function RightsTab({
         onSave={(trainAny) => onSave({ trainAny })}
         logEvent="admin: role train any"
       />
-      {/* plugins AD-02: the plugins right after the training rights (MC-29), saved at once. */}
+      {/* the plugins right after the training rights, saved at once. */}
       <SavingSwitch
         label={t('managePlugins.label')}
         hint={superAdmin ? t('alwaysOn') : t('managePlugins.hint')}
@@ -262,7 +263,7 @@ function RightsTab({
   );
 }
 
-/** AD-06 "Members": read only, each name links to the user's page (KD-7). */
+/** AD-06 "Members": read only, each name links to the user's page. */
 function MembersTab({ members }: { members: RoleDetail['members'] }) {
   const t = useTranslations('admin');
   const rows: DataTableRow[] = members.map((member) => ({

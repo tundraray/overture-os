@@ -56,7 +56,7 @@ import { useRecordDialog } from './use-record-dialog';
 
 const CHECK_EVENT = 'admin: model provider check';
 
-/** MC-6: the line under the row once the server answered the check; `checkedAt` is the formatted time. */
+/** the line under the row once the server answered the check; `checkedAt` is the formatted time. */
 function checkResultOf(
   t: ModelsTranslator,
   name: string,
@@ -111,7 +111,7 @@ function checkRefusalOf(
   };
 }
 
-/** MC-3: the consequence of switching off the provider of a default model; empty — no confirmation needed. */
+/** the consequence of switching off the provider of a default model; empty — no confirmation needed. */
 function offConsequences(
   t: ModelsTranslator,
   provider: ModelProviderView,
@@ -170,13 +170,14 @@ type ModelProvidersTableProps = {
   defaults: ModelDefaults | undefined;
   /** Names the default models in the switch-off confirmation; `undefined` — they read by id. */
   catalog: readonly CatalogModel[] | undefined;
-  /** Re-reads the whole "Models" section after any change of this block (KD-1). */
+  /** Re-reads the whole "Models" section after any change of this block. */
   reloadAll: () => void;
 };
 
 /**
- * UXRD MP-02, MP-05, MP-07: the model providers in the server's order with key, models count and "On";
- * "Load models" opens the provider's model list (MK-01); the «⋯» menu edits, checks the connection and removes. A check's outcome is this table's state for as long as
+ * the model providers in the server's order with key, models count and "On";
+ * "Load models" opens the provider's model list; the «⋯» menu edits, checks the connection and removes. A check's
+ * outcome is this table's state for as long as
  * the page is open, and re-reads nothing.
  */
 export function ModelProvidersTable({
@@ -189,12 +190,12 @@ export function ModelProvidersTable({
   const headingId = useId();
   const format = useFormatter();
   const sectionRef = useRef<HTMLElement>(null);
-  // The provider dialog (MP-04) opens from "Add provider" and "Edit" with this state.
+  // The provider dialog opens from "Add provider" and "Edit" with this state.
   const editing = useRecordDialog<ModelProviderView>();
   const turningOff = useRecordDialog<ModelProviderView>();
   const blocked = useRecordDialog<ModelProviderView>();
   const removing = useRecordDialog<ModelProviderView>();
-  // MK-01: the provider whose model list is open; its "Load models" waits until the window closes.
+  // the provider whose model list is open; its "Load models" waits until the window closes.
   const loading = useRecordDialog<ModelProviderView>();
   const [results, setResults] = useState<
     Readonly<Record<string, DataTableResult>>
@@ -273,7 +274,7 @@ export function ModelProvidersTable({
     try {
       await adminApi.modelProviders.remove(name);
     } catch (error) {
-      // Flow 3: a model added after the read — the dialog keeps the refusal, the section shows the new count.
+      // a model added after the read — the dialog keeps the refusal, the section shows the new count.
       if (
         isApiRequestError(error) &&
         error.code === ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS

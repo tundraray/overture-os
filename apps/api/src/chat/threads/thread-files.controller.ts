@@ -11,14 +11,15 @@ import type { AuthedRequest } from '../../identity/auth-user';
 import { ThreadFilesService } from './thread-files.service';
 
 /**
- * The files of a conversation's tree (conversation-files Flow 3): the list. A malformed, missing or foreign `threadId` answers 404 `THREAD_NOT_FOUND`.
+ * The files of a conversation's tree: the list. A malformed, missing or foreign `threadId` answers 404
+ * `THREAD_NOT_FOUND`.
  */
 @PackageErrors('THREAD_NOT_FOUND')
 @Controller('threads')
 export class ThreadFilesController {
   constructor(private readonly files: ThreadFilesService) {}
 
-  /** The files of the conversation's tree (conversation-files Flow 3). */
+  /** The files of the conversation's tree. */
   @RouteOutcome((view: ThreadFilesResponse) => ({ count: view.files.length }))
   @Get(':threadId/files')
   fileList(

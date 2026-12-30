@@ -5,14 +5,14 @@ import type { SpendResponse } from '@overture-os/contracts';
 import { describeApiError } from './api-request';
 import type { ThreadsApiClient } from './threads-api-client';
 
-/** SP-01 as the user block reads it; the block words it (design-web.md, KD-5). */
+/** SP-01 as the user block reads it; the block words it. */
 export type SpendState =
   | { kind: 'loading' }
   | { kind: 'ready'; spend: SpendResponse }
   | { kind: 'error' };
 
 /**
- * The month's spend, read once per shell (design-web.md, FR-29): the drawer and the icon strip remount the user
+ * The month's spend, read once per shell: the drawer and the icon strip remount the user
  * block, so the read lives in the shell's services, not in the component. A failure stays until the shell remounts.
  */
 export type SpendStore = StoreApi<SpendState> & {

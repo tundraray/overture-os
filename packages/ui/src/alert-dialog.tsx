@@ -19,7 +19,7 @@ function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
 }
 
-/** A confirmation: 400 px and the deeper shadow of the modal level (chat-shell UXRD, DLG-01). */
+/** A confirmation: 400 px and the deeper shadow of the modal level. */
 function AlertDialogContent({
   className,
   children,

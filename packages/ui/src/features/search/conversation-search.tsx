@@ -44,8 +44,8 @@ const resultLinksOf = (root: HTMLElement | null): HTMLElement[] =>
     : Array.from(root.querySelectorAll<HTMLElement>(SEARCH_RESULT_SELECTOR));
 
 /**
- * SR-01 and SR-02: the search field above the conversation list and, while it holds a searchable text, the
- * matches in the list's place. State lives in the shell's search store (KD-7), so the field, the matches and the
+ * the search field above the conversation list and, while it holds a searchable text, the
+ * matches in the list's place. State lives in the shell's search store, so the field, the matches and the
  * opened match outlive navigation and the mobile drawer.
  */
 export function ConversationSearch({ children }: { children: ReactNode }) {

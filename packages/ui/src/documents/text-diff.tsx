@@ -440,7 +440,7 @@ function DecisionRow({
         <Button
           type="button"
           size="sm"
-          // «Accept selected: 1 of 2» wraps rather than truncates (uxrd.md, Responsive Behavior).
+          // «Accept selected: 1 of 2» wraps rather than truncates (Responsive Behavior).
           className="h-auto min-h-8 py-1 whitespace-normal aria-disabled:opacity-50 touch:h-auto touch:min-h-10 max-md:min-h-9 max-md:flex-1"
           aria-disabled={busy || noneKept || undefined}
           aria-busy={(deciding === 'accept' && !choosing) || undefined}

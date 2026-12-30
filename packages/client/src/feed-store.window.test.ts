@@ -1,12 +1,3 @@
-// live-feed / web - FeedStore window tests (no React, no network: `createFeedStore` over a stub `api`, as feed-store.test.ts).
-// Design Doc: docs/features/live-feed/design-web.md (KD-2, KD-4, Flow 2, Flow 4). PRD: docs/features/live-feed/prd.md.
-// Generated: 2026-11-28 | Part: web | Test type: Unit (provenAt: unit for the store half of AC-07.1 / AC-07.3 and UXRD LF-02)
-//
-// The store rules live here once; the integration file proves only that the button reaches them.
-// Not tested: window size and `hasOlder` computation (server part), the scroll position of the viewer (needs a real browser, see
-// the generation report), id stability `seq-N` (existing to-feed rule), "a match the feed already holds reads nothing" (the
-// rule of search-target.tsx, shown by the second match of conversation-search-thread.int.test.tsx).
-
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -61,13 +52,8 @@ function storeOver(script: Answer[]): {
 const seqsOf = (store: FeedStore): number[] =>
   (store.getState().view?.entries ?? []).map((entry) => entry.seq);
 
-describe('feed-store - windows (KD-2, KD-4)', () => {
-  // AC: AC-07.1 "Given a conversation of several thousand entries with nothing unread, when the user opens it, then the last entries are visible."
-  // AC: AC-07.3 "…presses «Show earlier messages» and the earlier window loads, then this entry stays at the same place on screen." (store half: window goes before the entries)
-  // Catches: a first read that still starts from the first entry (the whole conversation is read page by page); a window put
-  //   after the entries or beforeSeq taken from the wrong end (duplicated or skipped entries); old conversation info that
-  //   overwrites the newer one from the last catch-up (stale state/title shown).
-  it('AC-07.1 AC-07.3: the first read takes the last window; loadEarlier puts the window before the entries and keeps the newer conversation info', async () => {
+describe('feed-store - windows', () => {
+  it('the first read takes the last window; loadEarlier puts the window before the entries and keeps the newer conversation info', async () => {
     const { store, queries } = storeOver([
       () =>
         conversationView({
@@ -100,9 +86,7 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
     expect(queries).toHaveLength(2);
   });
 
-  // AC: AC-07.3 failure path - design-web FR-07 "A load that failed shows MC-1 and «Retry»… «Retry» loads the same window."
-  // Catches: a failed load that wipes or reorders the read entries; a retry that asks for another window (a hole in the history).
-  it('FR-07: a failed window load keeps the entries and flags the error; the retry asks for the same window', async () => {
+  it('a failed window load keeps the entries and flags the error; the retry asks for the same window', async () => {
     const { store, queries } = storeOver([
       () => conversationView({ entries: answers(50, 51), hasOlder: true }),
       () => Promise.reject(new Error('network down')),
@@ -120,10 +104,7 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
     expect(seqsOf(store)).toEqual([48, 49, 50, 51]);
   });
 
-  // AC: UXRD LF-02 / KD-4 "A match with an entry number the feed does not hold, the feed opens: the window before the entry by beforeSeq, the page after it by afterSeq…"
-  // Catches: two separate store updates (the mark is placed on a half-built feed); a hole kept between the match and the end of
-  //   the conversation; catch-up racing the reveal (reads interleave and entries duplicate).
-  it('KD-4: a match older than the feed opens with the window before it and one page after, then catch-up appends below', async () => {
+  it('a match older than the feed opens with the window before it and one page after, then catch-up appends below', async () => {
     const { store, queries } = storeOver([
       () => conversationView({ entries: answers(90, 91), hasOlder: true }),
       () => conversationView({ entries: answers(38, 39, 40), hasOlder: true }),
@@ -156,10 +137,11 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
     expect(store.getState().view?.hasOlder).toBe(true);
   });
 
-  // composer-context KD-6, DC-5: each page reports `starredSeqs` and `unavailableMentions` for its own entries only.
-  // Catches: a live re-read or an earlier window that drops the stars of the entries read before (stars vanish after the next
+  // each page reports `starredSeqs` and `unavailableMentions` for its own entries only.
+  // Catches: a live re-read or an earlier window that drops the stars of the entries read before (stars vanish after
+  // the next
   //   answer); a star taken off that leaves the star on another message with the same text (the window is not re-read).
-  it("KD-6: re-reads and earlier windows keep the read entries' stars; taking a star off re-reads the stars of the window", async () => {
+  it("re-reads and earlier windows keep the read entries' stars; taking a star off re-reads the stars of the window", async () => {
     const { store, queries } = storeOver([
       () =>
         conversationView({

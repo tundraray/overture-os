@@ -26,7 +26,7 @@ import { cn } from './utils';
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';
 
-/** Holds the section id on its header: a drag of the section starts there (HO-04). */
+/** Holds the section id on its header: a drag of the section starts there. */
 export const SECTION_HEADER_ATTRIBUTE = 'data-section-header';
 
 /** The drop-target section's name turns `--foreground`; the list sets the attribute on the section's group. */

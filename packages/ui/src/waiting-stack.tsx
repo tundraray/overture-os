@@ -112,7 +112,7 @@ export type WaitingStackModel = {
 };
 
 /**
- * The state of the waiting stack above the composer (feed-widgets KD-5, Flow 2). `area` holds the agents' tree, the tray and
+ * The state of the waiting stack above the composer. `area` holds the agents' tree, the tray and
  * the stack: after an answer taken there the focus goes to the next open head, or into the composer beside it when
  * the stack is empty (message-queue.md, «Фокус в стопке»).
  */
@@ -386,9 +386,10 @@ function WaitingItem({
 }
 
 /**
- * The stack "Waiting for your answer" between the queue tray and the composer (feed-widgets UXRD FW-07, message-queue.md):
+ * The stack "Waiting for your answer" between the queue tray and the composer (feed-widgets UXRD FW-07,
+ * message-queue.md):
  * the open decisions of the run tree in the order they were made, one open, the others as heads. Nothing without
- * waiting cards. Its appearing takes no focus and leaves the panel as it is (AC-05.7).
+ * waiting cards. Its appearing takes no focus and leaves the panel as it is.
  */
 export function WaitingStackView({
   stack,

@@ -252,7 +252,7 @@ async function builtinRoleId(session: AdminSession): Promise<string> {
 
 /**
  * Allows the chat model to the role without a quota; an existing grant (409) is skipped. Servers need
- * no grant: the super-administrator gets every tool (access-levels FR-34).
+ * no grant: the super-administrator gets every tool.
  */
 async function seedGrant(
   session: AdminSession,
@@ -277,7 +277,7 @@ async function seedGrant(
 }
 
 /**
- * Entry of `pnpm --filter api seed:access` (model-providers design-core.md, FR-17; development only,
+ * Entry of `pnpm --filter api seed:access` (development only,
  * run from `dist`): a client of the running API that registers the providers `anthropic` and `google`
  * with the keys from standard input, fills the catalogue with Haiku, Sonnet and the Gemini embedding
  * model, chooses the default models and allows the built-in role the chat models without a quota.

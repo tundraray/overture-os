@@ -13,11 +13,11 @@ import {
 type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
 
 /**
- * The texts of a delayed message's refusals and failures (composer-context MC-8, MC-9; DC-14, DC-15). The platform's
+ * The texts of a delayed message's refusals and failures. The platform's
  * own text never shows: each reason has one fixed text.
  */
 
-/** The reason a refused delay names (DC-14): a chosen record is gone, the conversation is gone, or anything else. */
+/** The reason a refused delay names: a chosen record is gone, the conversation is gone, or anything else. */
 function delayRefusalOf(error: unknown): SendRefusal {
   const code = threadRefusal(error)?.code;
   if (code === LibraryErrorCode.RECORD_NOT_FOUND) return 'agent_unavailable';
@@ -26,7 +26,7 @@ function delayRefusalOf(error: unknown): SendRefusal {
   return 'not_accepted';
 }
 
-/** A 400 `SEND_AT_PASSED`: the term passed by the server's clock; the dialog shows it at the field «Time» (DC-13). */
+/** A 400 `SEND_AT_PASSED`: the term passed by the server's clock; the dialog shows it at the field «Time». */
 export const isSendAtPassed = (error: unknown): boolean =>
   threadRefusal(error)?.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
 
@@ -55,7 +55,7 @@ export function delayedReasonText(
   );
 }
 
-/** MC-8: the line of the dialog «Send later» after a refused delay other than `SEND_AT_PASSED`. */
+/** the line of the dialog «Send later» after a refused delay other than `SEND_AT_PASSED`. */
 export const delayRefusedText = (
   t: ChatTranslator,
   error: unknown,
@@ -70,8 +70,8 @@ export const delayRefusedText = (
   });
 
 /**
- * MC-9: the error line under a row whose «Send now» or «Delete» failed; null for 404 `DELAYED_NOT_FOUND` — the row
- * already went, and the re-read takes it away (DC-15).
+ * the error line under a row whose «Send now» or «Delete» failed; null for 404 `DELAYED_NOT_FOUND` — the row
+ * already went, and the re-read takes it away.
  */
 export function delayedActionErrorText(
   t: ChatTranslator,

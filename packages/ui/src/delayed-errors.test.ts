@@ -29,7 +29,7 @@ const refused = (status: number, code: string): ApiRequestError =>
     bodyMessage: 'Raw platform text',
   });
 
-// composer-context DC-14, DC-15, MC-8, MC-9: one fixed text per reason; a row that already went shows no error line.
+// one fixed text per reason; a row that already went shows no error line.
 describe('texts of a delayed message', () => {
   it.each<[string, () => string | null, string | null]>([
     [

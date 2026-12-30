@@ -62,7 +62,7 @@ const tabHref = (id: string, tab: UserTab): string =>
 
 type PageTranslator = ReturnType<typeof useTranslations<'admin.users.page'>>;
 
-/** MC-24: the personal right first, then the roles that give it, then "no". */
+/** the personal right first, then the roles that give it, then "no". */
 function adminRightText(
   { personal, roles }: AdminUserDetail['adminRight'],
   { t, locale }: { t: PageTranslator; locale: Locale },
@@ -86,10 +86,10 @@ type Failure = { place: ActionPlace; text: ReactNode };
 type UserPageProps = { id: string; tab?: UserTab };
 
 /**
- * UXRD AD-04: one user — the header with blocking and, for a local account, "Reset password", and the tabs
- * "Tools", "Models", "Permissions", "Roles" (KD-12). The levels draft lives here, not in its tab, so switching tabs
+ * one user — the header with blocking and, for a local account, "Reset password", and the tabs
+ * "Tools", "Models", "Permissions", "Roles". The levels draft lives here, not in its tab, so switching tabs
  * keeps unsaved changes. Every change ends with a new read of the user (Invariant 4); a missing user is
- * "Record not found" (AD-15).
+ * "Record not found".
  */
 export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   const titles = useAdminTitles();
@@ -177,7 +177,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   const detail = user.data;
   const active = detail.status === 'active';
   const personalAdmin = detail.adminRight.personal;
-  // "All users" is every user's role: shown first, never offered, never removed (AC-38.2).
+  // "All users" is every user's role: shown first, never offered, never removed.
   const everyone = roles.data?.find((role) => role.builtinKind === 'everyone');
   const ownRoles = detail.roles.filter((role) => role.id !== everyone?.id);
   const held = new Set(detail.roles.map((role) => role.id));

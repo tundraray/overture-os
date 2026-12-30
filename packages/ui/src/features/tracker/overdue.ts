@@ -1,7 +1,7 @@
 import type { TrackerTaskSummary } from '@overture-os/contracts';
 
 /**
- * The overdue rule (tracker-extras KD-5, AC-06.2): the due day is before `today`, the browser's day `YYYY-MM-DD`,
+ * The overdue rule: the due day is before `today`, the browser's day `YYYY-MM-DD`,
  * and the task is neither done nor cancelled. Days compare as strings: both are `YYYY-MM-DD`.
  */
 export function isOverdue(

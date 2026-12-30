@@ -7,9 +7,9 @@ export const MASK_SECRETS = Symbol('MASK_SECRETS');
 
 // Ports the composition root implements: the modules it lists in `imports` export them.
 
-/** Rights, quotas and the model catalogue (`AccessGate`; design-access.md KD-1, ADR-0015). */
+/** Rights, quotas and the model catalogue. */
 export const ACCESS_GATE = Symbol('ACCESS_GATE');
-/** Writes the `access_denied` record of every refused tool or model call (`AccessAudit`; KD-6). */
+/** Writes the `access_denied` record of every refused tool or model call. */
 export const ACCESS_AUDIT = Symbol('ACCESS_AUDIT');
 /** The library of agents and deep agents (`RecordLibrary`): every start asks it for the record. */
 export const RECORD_LIBRARY = Symbol('RECORD_LIBRARY');

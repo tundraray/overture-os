@@ -86,9 +86,9 @@ type RetryState =
   'idle' | 'retrying' | 'started' | 'movedOn' | 'failed' | 'refused';
 
 /**
- * TH-08 under a failed reply: a fixed text by the root's failure reason (MC-11) — never the server or model error
- * text. «Try again» (TC-04) only on the feed's last message while the conversation view says `retryable`
- * (turn-context KD-4, Invariant 1): a sub-agent has no conversation view, and a quota or disabled
+ * TH-08 under a failed reply: a fixed text by the root's failure reason — never the server or model error
+ * text. «Try again» only on the feed's last message while the conversation view says `retryable`
+ * (Invariant 1): a sub-agent has no conversation view, and a quota or disabled
  * account failure comes with `retryable` false.
  */
 export function ReplyError({
@@ -136,7 +136,7 @@ export function ReplyError({
     } catch (cause) {
       const failure = threadRefusal(cause);
       const code = failure?.code;
-      // trainer-continue Flow 2: a closed trainer's conversation — the store re-read the view, the button leaves with it.
+      // a closed trainer's conversation — the store re-read the view, the button leaves with it.
       if (code === TrainingErrorCode.TRAINER_NOT_ACCEPTING) {
         setState('idle');
         return;

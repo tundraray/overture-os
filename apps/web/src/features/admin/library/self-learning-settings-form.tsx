@@ -108,7 +108,7 @@ async function save(values: SelfLearningSettingsValues): Promise<void> {
 }
 
 /**
- * daily-learning FR-06, FR-08: when the last review started and «Run now». The button is busy while the request
+ * when the last review started and «Run now». The button is busy while the request
  * runs, so a second press sends nothing; the start the route answers is shown without a new read.
  */
 function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {

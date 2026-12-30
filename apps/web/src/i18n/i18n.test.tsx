@@ -1,6 +1,3 @@
-// UXRD 10.2 / DD «Локализация»: key screens rendered in Russian, the selectable language, carry no English scaffold strings —
-// neither in visible text nor in what a screen reader announces (aria-label, title, placeholder, alt, aria-valuetext).
-// First: registers the next/navigation mock before any other module loads the real one.
 import {
   AssistantRuntimeProvider,
   useLocalRuntime,
@@ -36,7 +33,6 @@ const STOP_LIST = [
   'tool call',
 ] as const;
 
-/** Further scaffold words the translated files used to render (UXRD 14.4, DD «Локализация»). */
 const SCAFFOLD_WORDS = [
   'Stop',
   'Scroll',

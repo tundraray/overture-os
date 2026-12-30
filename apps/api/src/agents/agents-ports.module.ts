@@ -28,11 +28,12 @@ import { LibraryService } from '../library/library.service';
 import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
 
 /**
- * The agents' audit hook (design-access.md KD-6; agent-harness design-core.md KD-6): an `access_denied` or
+ * The agents' audit hook: an `access_denied` or
  * `tool_call_refused` record, as is, by its own insert, outside any transaction. A failed write is logged with
- * the record's ids, never its content, and thrown, so the step that refused is repeated (plan Notes 3) — a refusal is never left out of
- * the audit silently. A `mcp_token_changed` record joins the transaction that changes the token
- * (personal-token KD-5), a `conversation_grant` record the one that changes the conversation's permission, a
+ * the record's ids, never its content, and thrown, so the step that refused is repeated (plan Notes 3) — a refusal is
+ * never left out of
+ * the audit silently. A `mcp_token_changed` record joins the transaction that changes the token, a
+ * `conversation_grant` record the one that changes the conversation's permission, a
  * `plugin_action_call` record the one that closes the call, and a `training_start` record the one that starts the
  * trainer: the change and its record commit or roll back together.
  */
@@ -67,8 +68,8 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
 }
 
 /**
- * The ports of the agents package that `apps/api` implements (design-access.md KD-1, KD-6;
- * design-runtime.md): `AccessService` as the `AccessGate`, `AuditLog` behind the
+ * The ports of the agents package that `apps/api` implements: `AccessService` as the `AccessGate`, `AuditLog` behind
+ * the
  * audit hook, `LibraryService` as the `RecordLibrary` (`LibraryModule` does not import the agents),
  * `DesktopActions` as the `LocalActions`, `DesktopTurns` as the `CliTurns`, `CliAccessService` as the `CliAccess`
  * and the `DeltaPublisher` as the receiver of text parts. The package's module lists this one in its `imports`.

@@ -65,7 +65,6 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer', () => {
         text: "This agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong.",
       },
     ],
-    // 409 RECORD_VERSION_CONFLICT: MC-10, user and administrator wording
     [
       '409 conflict in the user editor → MC-10 with the changed fields',
       () =>
@@ -92,7 +91,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer', () => {
         text: 'You already have an agent “Summary”',
       },
     ],
-    // deep-agents MC-29: in the panel an administrator's own names are the system records'.
+    // in the panel an administrator's own names are the system records'.
     [
       'name taken, own, in the panel',
       () =>
@@ -153,7 +152,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer', () => {
     ],
     // unknown code and network
     [
-      // UC-5 (AC-05.1, AC-05.2, DC-6): never the key, never the server text without its language mark.
+      // never the key, never the server text without its language mark.
       'an unmapped refusal shows the server text inside lang="en" within the Russian phrase',
       () =>
         libraryError(
@@ -228,7 +227,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer', () => {
         }),
       null,
     ],
-    // Memory screen «Not found» (self-learning UXRD ME-04)
+    // Memory screen «Not found»
     [
       'memory hidden: 404',
       () => isHiddenFromViewer(refusal(404, 'RECORD_NOT_FOUND')),

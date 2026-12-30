@@ -71,13 +71,13 @@ async function callUnlessAborted<T>(
   }
 }
 
-/** After the call the step owes no entry: its debt was written before the call (KD-1). */
+/** After the call the step owes no entry: its debt was written before the call. */
 const writtenBeforeCall = async (): Promise<readonly NewHistoryEntry[]> => [];
 
 /**
- * The journal fields of an answered model call (FR-07, AC-07.1, DC-10): the tools the model was shown,
+ * The journal fields of an answered model call: the tools the model was shown,
  * the tools it chose in order, how many calls are direct and how many are `run_code`, and the cut-off
- * flag. Names only — never argument values (NFR-01). Calls made from inside a script are not counted here.
+ * flag. Names only — never argument values. Calls made from inside a script are not counted here.
  */
 function answerFields(
   tools: readonly RequestTool[],
@@ -152,7 +152,7 @@ export async function childrenInFlight(
 }
 
 /**
- * The model step of an agent, called by `BaseAgent.modelStep` (design-agents.md: KD-1, KD-2, KD-6, step choice
+ * The model step of an agent, called by `BaseAgent.modelStep` (step choice
  * d3–d4, end of turn, Flow 1, Flow 2, DC-1, DC-3, DC-4, Invariants 4, 6): the delivered
  * messages, one model call, the answer with its open calls. `request` — what the step read of the state and the tools
  * (`readStepRequest`); `prelude` — what the agent writes first (continuation, interrupt).
@@ -160,21 +160,23 @@ export async function childrenInFlight(
  * - The turn limit spent → `fail` `turn_limit`, the delivered messages written before the `failed` event; the model is
  *   told nothing, so neither a start nor a change is written.
  * - Otherwise the step's entries (`stepEntries`), their session fields and a start just built are written by
- *   `ctx.guardWithDelivery` before the call (runtime-fixes KD-1); fenced → `continue` without a call or a write.
+ *   `ctx.guardWithDelivery` before the call; fenced → `continue` without a call or a write.
  *   Then the model of the session
  *   (Invariant 6) gets the history and the step's tools. A provider that keeps failing → `fail`
  *   `model_error`; a call `AccessGate` refused → `fail` with the verdict's reason, the model not called.
- *   Each failure closes the session and resets the turn counter (DC-1).
+ *   Each failure closes the session and resets the turn counter.
  * - An answer with calls is written with them: they are open (`requested`) until their results;
- *   `continue`, the tool step runs them. An answer without calls ends the turn (`endOfTurn`): `wait`, a notice and `continue`, or
- *   `complete` with `{ report, document }`, the session closed and its counter reset; or, where the turn needed an answer
+ *   `continue`, the tool step runs them. An answer without calls ends the turn (`endOfTurn`): `wait`, a notice and
+ *   `continue`, or
+ *   `complete` with `{ report, document }`, the session closed and its counter reset; or, where the turn needed an
+ *   answer
  *   and the model gave an empty one, `fail` `empty_answer`, the answer not written. How the turn ends is the agent's
  *   (`endOfTurn`), as is the turn counter after the delivered
  *   messages (`turnsAfterDelivery`).
  * - The first provider overflow (`context_overflow` with the session's mark clear) → `continue`: the commit sets
- *   the mark, so the next step compacts with previews (context-compaction KD-1), or fails with `context_overflow`
- *   when a compaction had no answer after it; with the mark set it fails like any `model_error` (runtime-fixes KD-5).
- * - Every commit writes the turn counter and `last_input_tokens` of the call (KD-7), and clears the overflow mark.
+ *   the mark, so the next step compacts with previews, or fails with `context_overflow`
+ *   when a compaction had no answer after it; with the mark set it fails like any `model_error`.
+ * - Every commit writes the turn counter and `last_input_tokens` of the call, and clears the overflow mark.
  */
 export async function runModelStep(
   agent: BaseAgent,
@@ -186,7 +188,7 @@ export async function runModelStep(
   prelude?: StepPrelude,
 ): Promise<StepResult> {
   const startedAt = Date.now();
-  // The run's definition comes from its version only, never from the library now (ADR-0017; KD-6).
+  // The run's definition comes from its version only, never from the library now.
   const { answerFields: askedFields } = agent.input;
   const { definition } = agent;
   const turns = agent.turnsAfterDelivery(
@@ -222,7 +224,7 @@ export async function runModelStep(
     view.lastSeq,
     stepEntries(prelude?.entries ?? [], request),
   );
-  // KD-1 (runtime-fixes design-steps.md): the step's debt and its session fields lie in history before the
+  // the step's debt and its session fields lie in history before the
   // call, with the messages marked delivered; an interrupt or a stop during the call then finds the question
   // written, and a step repeated after a restart gets no message again. The start and the change lie there too, so what
   // the model was told is known whatever the call ends in. The commit writes only the answer.
@@ -289,7 +291,7 @@ export async function runModelStep(
   }
 
   const counted = turns + 1;
-  // A model answer ends an overflow (KD-5): the mark is cleared, and the log shows the recovery.
+  // A model answer ends an overflow: the mark is cleared, and the log shows the recovery.
   const answered = {
     ...answerFields(request.list, result),
     overflowCleared: session.overflowed,
@@ -318,7 +320,7 @@ export async function runModelStep(
           ? { installationId }
           : {}),
       })),
-      // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
+      // The parts go back to the same model on the next calls; an answer without them keeps none.
       ...(result.reasoning.length === 0
         ? {}
         : { reasoning: [...result.reasoning] }),
@@ -338,7 +340,7 @@ export async function runModelStep(
     await agent.history.append(ctx.taskId, [answerEntry, ...after]);
     await agent.conversationRows.update(ctx.taskId, patch);
   };
-  // An answer that ends the root's turn calls the user (live-feed KD-4); a subagent's answer does not.
+  // An answer that ends the root's turn calls the user; a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
     await writeAnswer([], patch);
     if (ctx.parentId !== null) return;

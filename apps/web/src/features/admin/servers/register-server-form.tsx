@@ -35,7 +35,7 @@ import { logger } from '@/lib/logger';
 
 import { serverModeLabel } from './server-list';
 
-/** MC-29: the credentials modes, each with what it means under its radio. */
+/** the credentials modes, each with what it means under its radio. */
 const modes = (
   t: ServersTranslator,
 ): readonly AdminRadioOption<McpServerMode>[] =>
@@ -54,7 +54,7 @@ type RegisterValues = {
   /** A ready OAuth client for a server that does not register clients itself; only the OAuth mode sends it. */
   oauthClientId: string;
   oauthClientSecret: string | undefined;
-  /** The administrator's note on the server (mcp-source-notes KD-5); empty — none. */
+  /** The administrator's note on the server; empty — none. */
   note: string;
 };
 
@@ -107,10 +107,10 @@ function registerBodyOf(
 }
 
 /**
- * UXRD AD-09: registers a server. A shared-account or personal-token server opens its page; a personal-OAuth server
- * is saved waiting for the administrator's account, so the tab goes straight to the connection (Flow 2) — a page
+ * registers a server. A shared-account or personal-token server opens its page; a personal-OAuth server
+ * is saved waiting for the administrator's account, so the tab goes straight to the connection — a page
  * navigation, because the connect route answers with a redirect to the authorization server. The admin's own token
- * lives in this form's state, outside the form's values, and leaves it the moment the form sends (KD-14).
+ * lives in this form's state, outside the form's values, and leaves it the moment the form sends.
  */
 export function RegisterServerForm() {
   const titles = useAdminTitles();
@@ -263,7 +263,7 @@ export function RegisterServerForm() {
 }
 
 /**
- * MC-29: the two optional fields of a ready OAuth app under one hint, which says when both are needed — it
+ * the two optional fields of a ready OAuth app under one hint, which says when both are needed — it
  * describes the group, so a screen reader hears it with either field.
  */
 function OAuthClientFields({
@@ -287,7 +287,7 @@ function OAuthClientFields({
 }
 
 /**
- * "Redirect URI — set it in the app" (AC-27.2, AC-35.1): the address the API answers for the typed name,
+ * "Redirect URI — set it in the app": the address the API answers for the typed name,
  * read once the name is valid and has stayed unchanged for a moment; nothing is shown while it is read.
  */
 function RedirectUri({ name }: { name: string }) {

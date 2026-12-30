@@ -71,7 +71,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 }
 
 /**
- * Execution of steps (Flow 1, Flow 2). A tick — at least every `RUNTIME_POLL_MS`, sooner on any
+ * Execution of steps. A tick — at least every `RUNTIME_POLL_MS`, sooner on any
  * NOTIFY of `runtime_tree` or when a slot frees — claims while slots (`RUNTIME_CONCURRENCY`) are
  * free the oldest `queued` task of a type registered here: a plain read, then the guarded claim
  * re-checks `queued`. Each step runs its handler outside any
@@ -225,7 +225,7 @@ export class Dispatcher {
   /**
    * Claims the oldest ready task in one transaction: `running`, `attempt + 1`,
    * and the pending messages. An agent whose owner already runs as many agents as the limit, read in this
-   * transaction, is skipped (turn-context KD-7); one process claims one step at a time (ADR-0023), so the count
+   * transaction, is skipped; one process claims one step at a time, so the count
    * holds until the commit. The step is entered among the running ones
    * before the claim commits, so the recovery sweeper never takes a step of this process for a
    * lost one.
@@ -255,7 +255,7 @@ export class Dispatcher {
           const perOwner = await readRunningLimit(settingsRows);
           const taskId = await taskRows.findReady(types, perOwner);
           if (!taskId) {
-            // Nothing ready, or every queued task's owner fills the limit (turn-context KD-7).
+            // Nothing ready, or every queued task's owner fills the limit.
             if (perOwner > 0) logger.debug('claim found no task', { perOwner });
             return undefined;
           }

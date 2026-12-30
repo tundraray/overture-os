@@ -40,7 +40,7 @@ export type McpSessionTool = OfferedTool & {
   readonly inputSchema: JsonSchemaObject;
   readonly mcp: McpTool;
   /**
-   * The administrator's note on the tool's server, read from the same row as the tool (mcp-source-notes KD-2): the
+   * The administrator's note on the tool's server, read from the same row as the tool: the
    * section of the server's tools puts it above them; empty when there is none.
    */
   readonly serverNote: string;
@@ -249,7 +249,7 @@ export class ToolRegistry {
   private sealed = false;
 
   constructor(
-    /** The MCP registry and the accounts are read from it for every tool set (KD-2). */
+    /** The MCP registry and the accounts are read from it for every tool set. */
     @Inject(McpServersRepository)
     private readonly mcpServerRows: McpServersRepository,
     @Inject(McpAccountsRepository)
@@ -348,7 +348,7 @@ export class ToolRegistry {
   /**
    * The MCP tools of the enabled servers among the declared ones, before the owner's access filter and
    * without accounts: the set every call of a script is checked against, so a server the owner may not use
-   * is `no_access`, not `tool_not_in_definition` (code-execution DC-6; ADR-0011).
+   * is `no_access`, not `tool_not_in_definition`.
    */
   async declaredMcpTools(
     servers: readonly string[],
@@ -360,7 +360,7 @@ export class ToolRegistry {
     );
   }
 
-  /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing (DC-11). */
+  /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing. */
   private enabledServers(servers: readonly string[]): Promise<McpServerRow[]> {
     return this.mcpServerRows.enabledWithTools(
       servers.includes(ALL_SERVERS) ? ALL_SERVERS : servers,

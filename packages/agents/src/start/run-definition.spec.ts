@@ -18,15 +18,7 @@ import {
   type RunStart,
 } from './run-definition';
 
-// AC-16.4, DC-7, AC-15.3 (rule); deep-agents KD-1, KD-2, AC-08.1; data-model design-agents.md KD-6: the
-// definition a step hands the model comes from the run's version alone — an agent's prompt, tools, servers and
-// limit; a deep agent's prompt with the platform rules after it, its own servers, the team as "name (up to N
-// runs): description", and who writes the answer; a team member taken from the deep agent's version by its name,
-// on its own model or else the deep agent's (KD-3).
-// design-task-list.md KD-2: the task-list flag is the one of the run's own content. An agent's `start_agent`
-// lines are the records of its `agents` its owner sees now.
-
-/** design-notepad.md KD-3: a subagent has every notepad tool but the past documents. */
+/** a subagent has every notepad tool but the past documents. */
 const SUBAGENT_NOTEPAD = NOTEPAD_TOOLS.filter(
   (tool) => tool !== 'notepad_past',
 );
@@ -169,7 +161,7 @@ describe('runDefinition', () => {
       },
     },
     {
-      // DC-6: without the list form the prompt has no rules about lists.
+      // without the list form the prompt has no rules about lists.
       case: 'a deep agent without a final subagent writes the answer itself; its list form is off',
       definition: () =>
         runDefinition(deepAgent(null, { listDelegation: false })),
@@ -188,7 +180,7 @@ describe('runDefinition', () => {
       },
     },
     {
-      // KD-3 (R19): a member without a model runs on the deep agent's conversation model, not the system one.
+      // a member without a model runs on the deep agent's conversation model, not the system one.
       case: 'a team member without a model takes the deep agent’s',
       definition: () => memberDefinition(deepAgent('answer'), 'plan'),
       expected: {
@@ -224,7 +216,7 @@ describe('runDefinition', () => {
       },
     },
     {
-      // FR-20: general-purpose works on the deep agent's model, servers and maxTurns.
+      // general-purpose works on the deep agent's model, servers and maxTurns.
       case: 'general-purpose taken from the deep agent',
       definition: () =>
         memberDefinition(deepAgent('answer'), 'general-purpose'),

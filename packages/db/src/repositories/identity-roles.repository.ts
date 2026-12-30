@@ -47,7 +47,7 @@ export const isHeldBy = (userId: string | AnyPgColumn): SQL =>
 export class IdentityRolesRepository {
   constructor(private readonly db: Db) {}
 
-  /** Id of the built-in role of this kind the migration creates (access-levels KD-5). */
+  /** Id of the built-in role of this kind the migration creates. */
   async builtinId(kind: BuiltinRoleKind): Promise<string> {
     const [row] = await this.db.client
       .select({ id: identityRoles.id })

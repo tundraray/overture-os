@@ -2,7 +2,7 @@ import type { ScheduleRule } from '@overture-os/contracts';
 
 import { nextTermAfter, ruleProblem, termsThrough } from './schedule-rule';
 
-// The due-time rule (design-schedules.md, KD-7, DC-2): the four kinds, the week, a time zone whose clocks move,
+// The due-time rule: the four kinds, the week, a time zone whose clocks move,
 // the terms missed while the server was down, and rules a schedule may not have.
 
 const MOSCOW = 'Europe/Moscow'; // UTC+3, no clock changes

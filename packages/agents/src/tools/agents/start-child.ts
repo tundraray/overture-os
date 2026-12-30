@@ -58,7 +58,7 @@ export interface StartChildRequest {
   readonly run: RunStart;
   readonly prompt: string;
   readonly description: string;
-  /** The files the parent hands the child, checked against its own (conversation-files KD-6); none when absent. */
+  /** The files the parent hands the child, checked against its own; none when absent. */
   readonly files?: readonly FileSummary[];
   /** Set only by `start_agent` with `fork`: the caller's history up to `throughSeq` precedes the child's. */
   readonly forkedFrom?: {
@@ -93,9 +93,11 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
 
 /**
  * The one start of a child agent inside its parent's step commit — by a start tool, by the
- * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
- * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the schedule of the caller's turn as input, then its session
- * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8): the prompt, then the rule of the
+ * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than
+ * `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
+ * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the schedule of the
+ * caller's turn as input, then its session
+ * and `task` entry by `Sessions.ensureSession` in the same transaction: the prompt, then the rule of the
  * answer when it has fields. After the commit the child exists whole; its object is built by `AgentFactory` for each
  * of its steps. Answers the child's id at once.
  */
@@ -144,7 +146,7 @@ export async function startChild(
   return agentId;
 }
 
-/** One start as the log gets it (design-runtime.md, Logging): no prompt and no record content. */
+/** One start as the log gets it (Logging): no prompt and no record content. */
 interface StartLogEntry {
   readonly ownerId: string;
   readonly rootId: string | null;
@@ -168,7 +170,7 @@ interface StartLogEntry {
 
 /**
  * The fields of the `agents start done` or `agents start refused` record: the record, its version and the
- * subagent (design-runtime.md, Logging).
+ * subagent (Logging).
  */
 export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
   const run =

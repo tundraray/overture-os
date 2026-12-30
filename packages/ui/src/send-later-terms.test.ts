@@ -22,7 +22,7 @@ const WEDNESDAY = new Date('2026-12-02T14:40:00+01:00');
 const SUNDAY = new Date('2026-12-06T20:15:00+01:00');
 const BEFORE_DST = new Date('2026-03-29T01:30:00+01:00');
 
-// composer-context LT-01, DC-13: ready terms in the browser's zone; a past or present time never becomes a request.
+// ready terms in the browser's zone; a past or present time never becomes a request.
 describe('terms of «Send later»', () => {
   it.each<[string, () => unknown, unknown]>([
     [

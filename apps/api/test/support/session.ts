@@ -26,9 +26,9 @@ import { hashPassword } from '../../src/identity/sign-in/password';
 import { seedSuperAdmin as seedSuperAdminRow } from '../../src/identity/users/super-admin';
 
 /**
- * Sign-in for the e2e suites (design-identity.md, Contract "Sign-in in the tests"): a user signs in through
+ * Sign-in for the e2e suites (Contract "Sign-in in the tests"): a user signs in through
  * `POST /api/auth/password` and the test carries the session cookie; the user id comes from
- * `GET /api/auth/me`. Every request of the helpers sends the web's `Origin` (DC-3).
+ * `GET /api/auth/me`. Every request of the helpers sends the web's `Origin`.
  */
 
 /** A signed-in user: the server's id and the `Cookie` header value (`aos_session=<token>`). */
@@ -59,8 +59,8 @@ export function portOf(app: INestApplication<App>): number {
 }
 
 /**
- * `http://localhost:<port>` of the app: the address a browser uses, so the API derives its public URL
- * (AC-03.4) and the provider redirect URI from `localhost`, not from `127.0.0.1`.
+ * `http://localhost:<port>` of the app: the address a browser uses, so the API derives its public URL and the
+ * provider redirect URI from `localhost`, not from `127.0.0.1`.
  */
 export function apiOrigin(app: INestApplication<App>): string {
   return `http://localhost:${portOf(app)}`;

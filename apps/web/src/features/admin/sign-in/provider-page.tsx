@@ -36,7 +36,7 @@ import {
   ProviderEnabledSwitch,
 } from './providers-table';
 
-/** UXRD MC-27: the standard OAuth/OIDC field names, the same in every language (i18n uxrd.md KD-7). */
+/** the standard OAuth/OIDC field names, the same in every language (i18n uxrd.md KD-7). */
 const STANDARD_LABEL = {
   issuer: 'Issuer',
   clientId: 'Client ID',
@@ -62,7 +62,7 @@ const valuesOf = ({ name, options }: ProviderView): ProviderValues => ({
 
 /**
  * The `PATCH` body: empty fields and a secret without a replacement stay out of it, so a save never clears a
- * stored value and the stored secret is never sent back (design-admin.md, Contract `SecretField`).
+ * stored value and the stored secret is never sent back.
  */
 function updateBodyOf(
   type: ProviderView['type'],
@@ -83,8 +83,7 @@ const isPublicUrlRequired = (error: unknown): boolean =>
   error.code === IdentityErrorCode.PUBLIC_URL_REQUIRED;
 
 /**
- * UXRD "Provider": the switch, the button's name, the settings of the provider's type (AC-26.4) with the
- * client secret as a `SecretField`, and the values to copy into the app at the provider (AC-26.1).
+ * client secret as a `SecretField`, and the values to copy into the app at the provider.
  */
 export function ProviderPage({ id }: { id: string }) {
   const titles = useAdminTitles();
@@ -107,7 +106,7 @@ export function ProviderPage({ id }: { id: string }) {
       <RecordPlaceholder
         section="sign-in"
         resource={provider}
-        // MC-27: the provider's data are built from the public address, which cannot be derived here.
+        // the provider's data are built from the public address, which cannot be derived here.
         loadFailed={
           isPublicUrlRequired(provider.error)
             ? tErrors('PUBLIC_URL_REQUIRED')

@@ -40,7 +40,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { AgentControlService } from './agent-control.service';
 
 /**
- * The agent routes (design-chat.md, Contract Definitions). A malformed, missing or foreign `agentId`, and
+ * The agent routes (Contract Definitions). A malformed, missing or foreign `agentId`, and
  * the id of a conversation's root, answer the same 404 `AGENT_NOT_FOUND`; every command is logged once
  * with its route, ids, outcome and duration. `awaiting` is declared before the `:agentId` routes.
  */
@@ -121,7 +121,7 @@ export class AgentsController {
     return this.control.send(agentId, ownerId, body, req.user.installationId);
   }
 
-  /** A widget's request of an MCP App in the agent's conversation (chat-forms KD-5, KD-6). */
+  /** A widget's request of an MCP App in the agent's conversation. */
   @RouteRequest((body) =>
     validFields(McpAppRequestSchema, body, (request) => ({
       method: request.method,

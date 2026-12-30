@@ -1,9 +1,3 @@
-// chat-library / phase 1 - the feed runtime's running state and queue (unit: a real FeedStore over a stub api, the
-// library's own composer primitives). PRD: docs/features/chat-library/prd.md (FR-09, AC-07.3, AC-14.2).
-//
-// One table: the feed is running exactly when its own agent works, and a message typed while it works goes to the
-// store at once. Not tested: the tray's rendering of the pending list (queue-tray), the store's send (feed-store tests).
-
 import {
   AssistantRuntimeProvider,
   ComposerPrimitive,
@@ -78,7 +72,7 @@ function Harness({
 
 const base = conversationView().chat;
 
-describe('useFeedRuntime - running state and queue (FR-09, AC-07.3)', () => {
+describe('useFeedRuntime - running state and queue', () => {
   // Catches: the library closing "Send" or Enter while the agent works, holding the message until the run ends, or the
   //   running state taken from a background agent of the conversation instead of its own.
   it.each([

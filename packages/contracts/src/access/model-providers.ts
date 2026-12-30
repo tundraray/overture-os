@@ -136,7 +136,7 @@ export type UpdateModelProviderBody = z.infer<
 /** Why an embeddings call gave no vectors. */
 export const EmbeddingFailureReasonSchema = z.enum([
   'model_not_configured',
-  /** The default embedding model is disabled (model-catalogue KD-4). */
+  /** The default embedding model is disabled. */
   'model_disabled',
   'owner_disabled',
   ...ProviderRefusalReasonSchema.options,

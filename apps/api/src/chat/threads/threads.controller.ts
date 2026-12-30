@@ -69,11 +69,11 @@ import { ConversationsService } from './conversations.service';
 import { TitleService } from './title.service';
 
 /**
- * The conversation routes (design-chat.md, Contract Definitions): the former list, create, read, rename
+ * The conversation routes (Contract Definitions): the former list, create, read, rename
  * and delete, plus the conversation view, its agent tree, send (with a record
  * chip), the model choice, retry, interrupt and the star of a message. Every
  * command is logged once with its route, ids, outcome and duration; a malformed, missing or foreign
- * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The user is always the session's (ADR-0012).
+ * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The user is always the session's.
  */
 @PackageErrors('THREAD_NOT_FOUND')
 @Controller('threads')
@@ -111,7 +111,7 @@ export class ThreadsController {
   }
 
   /**
-   * Marks every conversation of the user with a new answer or a failure seen (attention-push KD-3); 204 also when
+   * Marks every conversation of the user with a new answer or a failure seen; 204 also when
    * there is nothing to mark. The body is not read.
    */
   @Put('seen')
@@ -130,7 +130,7 @@ export class ThreadsController {
   }
 
   /**
-   * The export file of the body into a new conversation (history-organisation Flow 4): a `multipart/form-data` body of
+   * The export file of the body into a new conversation: a `multipart/form-data` body of
    * the part `file` up to `MAX_FILE_MB_MAX` (413 FILE_TOO_LARGE before any parse) and the field `titleSuffix`; anything
    * else is 400 VALIDATION_FAILED. `agents` logs the size and the counts, never the file's text.
    */
@@ -220,8 +220,8 @@ export class ThreadsController {
   }
 
   /**
-   * Raises the «seen through» mark of the conversation (improvements design-server.md, Flow 4); without a number — to
-   * its last entry (read-marks KD-1).
+   * Raises the «seen through» mark of the conversation; without a number — to
+   * its last entry.
    */
   @RouteRequest((body) =>
     validFields(MarkSeenRequestSchema, body, (request) => ({
@@ -239,7 +239,7 @@ export class ThreadsController {
     return this.conversations.markSeen(threadId, ownerId, body.throughSeq);
   }
 
-  /** Lowers the «seen through» mark to just before the main agent's last answer (read-marks KD-2). */
+  /** Lowers the «seen through» mark to just before the main agent's last answer. */
   @Put(':threadId/unread')
   @HttpCode(204)
   markUnread(
@@ -250,7 +250,7 @@ export class ThreadsController {
     return this.conversations.markUnread(threadId, ownerId);
   }
 
-  /** A new title by the user's last messages, written as a rename (read-marks KD-5). */
+  /** A new title by the user's last messages, written as a rename. */
   @Post(':threadId/title')
   @HttpCode(200)
   retitle(
@@ -261,7 +261,7 @@ export class ThreadsController {
     return this.titles.retitle(threadId, ownerId);
   }
 
-  /** The conversation's own notification level, `null` — as the default (live-feed design-server.md, Flow 4). */
+  /** The conversation's own notification level, `null` — as the default. */
   @RouteRequest((body) =>
     validFields(ThreadNotificationLevelRequestSchema, body, (request) => ({
       level: request.level,
@@ -283,7 +283,7 @@ export class ThreadsController {
     );
   }
 
-  /** The conversation's place in the list: pinned, in a section or in the dates groups (history-organisation KD-1). */
+  /** The conversation's place in the list: pinned, in a section or in the dates groups. */
   @RouteRequest((body) =>
     validFields(ThreadPlaceRequestSchema, body, (request) => ({
       place: request.place,
@@ -302,7 +302,7 @@ export class ThreadsController {
     return this.conversations.setPlace(threadId, ownerId, body);
   }
 
-  /** Archives the conversation or takes it out of the archive; its place stays (history-organisation KD-1). */
+  /** Archives the conversation or takes it out of the archive; its place stays. */
   @RouteRequest((body) =>
     validFields(ThreadArchivedRequestSchema, body, (request) => ({
       archived: request.archived,
@@ -364,7 +364,7 @@ export class ThreadsController {
     return this.conversations.forks(threadId, ownerId);
   }
 
-  /** The outline of the conversation (history-organisation Flow 5); the log holds the count, never the texts. */
+  /** The outline of the conversation; the log holds the count, never the texts. */
   @RouteOutcome((outline: ThreadOutlineResponse) => ({
     count: outline.rows.length,
   }))
@@ -378,8 +378,8 @@ export class ThreadsController {
   }
 
   /**
-   * The export file of the conversation as an attachment without a name: the web names it (history-organisation
-   * Flow 3). `agents` logs its size and counts, never its text.
+   * The export file of the conversation as an attachment without a name: the web names it. `agents` logs its size and
+   * counts, never its text.
    */
   @Get(':threadId/export')
   @Header('X-Content-Type-Options', 'nosniff')
@@ -427,7 +427,7 @@ export class ThreadsController {
     );
   }
 
-  /** The model and reasoning level of the conversation's next turn (turn-context KD-2, Flow 1). */
+  /** The model and reasoning level of the conversation's next turn. */
   @RouteRequest((body) =>
     validFields(ModelChoiceSchema, body, (request) => ({
       model: request.model,
@@ -444,7 +444,7 @@ export class ThreadsController {
     return this.conversations.setModel(threadId, ownerId, body);
   }
 
-  /** Retries the root's failed turn (turn-context KD-5, Flow 3); no body either way. */
+  /** Retries the root's failed turn; no body either way. */
   @Post(':threadId/retry')
   @HttpCode(202)
   retry(
@@ -455,7 +455,7 @@ export class ThreadsController {
     return this.conversations.retry(threadId, ownerId);
   }
 
-  /** Compacts the root's history at the user's command (context-compaction KD-8, Flow 4); no body either way. */
+  /** Compacts the root's history at the user's command; no body either way. */
   @Post(':threadId/compact')
   @HttpCode(202)
   compact(
@@ -470,7 +470,7 @@ export class ThreadsController {
     );
   }
 
-  /** Stars the user's message (composer-context KD-4, Flow 4); a repeat changes nothing. */
+  /** Stars the user's message; a repeat changes nothing. */
   @Put(':threadId/messages/:seq/star')
   @HttpCode(204)
   star(
@@ -482,7 +482,7 @@ export class ThreadsController {
     return this.prompts.star(threadId, ownerId, seq);
   }
 
-  /** Takes the star off every message of the user with this message's text (DC-12). */
+  /** Takes the star off every message of the user with this message's text. */
   @Delete(':threadId/messages/:seq/star')
   @HttpCode(204)
   unstar(

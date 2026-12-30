@@ -44,7 +44,7 @@ const LINK =
 
 /**
  * The tab "Test" / "Training" of the run's own conversation (self-learning UXRD TR-02, create-and-test UXRD
- * CT-04; KD-6): one component — the line "when and from what", the summary and the read states are shared, the middle
+ * one component — the line "when and from what", the summary and the read states are shared, the middle
  * block is the run's own. Read on open and again on every live change of the conversation (read-on-open).
  */
 export function RunTab({
@@ -106,7 +106,7 @@ function useFocusAfterReload(
   };
 }
 
-/** "Not found" for anyone but the starter (FR-15), the error MC-13 with "Retry", the skeleton, then the tab; a failed re-read keeps it under a line with "Retry". */
+/** "Not found" for anyone but the starter, the error MC-13 with "Retry", the skeleton, then the tab; a failed re-read keeps it under a line with "Retry". */
 function RunView<T>({
   view,
   children,
@@ -395,7 +395,7 @@ const judgedRounds = (view: TestRunView): TestRunView['rounds'] =>
       view.tests.every((test) => test.rounds[index]?.verdict != null),
   );
 
-/** The test run's summary (CT-04 part 1, CT-05): the passed lines, the library line, each fix's activation, delete. */
+/** The test run's summary (CT-04 part 1): the passed lines, the library line, each fix's activation, delete. */
 function TestRunSummary({
   view,
   reload,
@@ -414,9 +414,9 @@ function TestRunSummary({
   const [activating, setActivating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { agent } = view;
-  // The delete dialog reads the agent's library row (KD-6).
+  // The delete dialog reads the agent's library row.
   const live = useLiveRecord(agent?.id ?? null);
-  // After a delete or an activation the re-read removes the pressed button: focus goes to the tab "Test" (CT-05).
+  // After a delete or an activation the re-read removes the pressed button: focus goes to the tab "Test".
   const focusAfterReload = useFocusAfterReload(view);
   const agentDeleted = agent?.deleted === true;
 

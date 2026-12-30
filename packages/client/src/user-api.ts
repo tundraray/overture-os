@@ -19,7 +19,7 @@ async function me(): Promise<CurrentUser> {
   return apiRequest({ path: '/api/auth/me', schema: CurrentUserSchema });
 }
 
-/** 204; 400 `VALIDATION_FAILED` for a zone outside the IANA database (turn-context KD-7). */
+/** 204; 400 `VALIDATION_FAILED` for a zone outside the IANA database. */
 async function saveTimeZone(timeZone: string): Promise<void> {
   const body: TimeZoneBody = { timeZone };
   await apiRequest({ path: '/api/auth/me/time-zone', method: 'PUT', body });

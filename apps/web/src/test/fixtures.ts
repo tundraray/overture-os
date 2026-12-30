@@ -326,12 +326,12 @@ export function selfLearningSettings(): SelfLearningSettings {
   });
 }
 
-/** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
+/** GET /api/admin/settings/running-agents: the fresh install's four, never set. */
 export function runningAgentsSettings(): RunningAgentsSettings {
   return RunningAgentsSettingsSchema.parse({ perUser: 4, updatedAt: null });
 }
 
-/** GET /api/admin/files: the fresh install's 20 MB, never set (conversation-files AC-07.3). */
+/** GET /api/admin/files: the fresh install's 20 MB, never set. */
 export function fileSettings(): FileSettings {
   return FileSettingsSchema.parse({ maxFileMb: 20, updatedAt: null });
 }

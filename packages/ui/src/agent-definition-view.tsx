@@ -95,7 +95,7 @@ export function AgentDefinitionView({
   );
 }
 /**
- * The marks of the edit variant (MC-24): "changed" on a changed row or subagent, "new" on an added subagent, and
+ * The marks of the edit variant: "changed" on a changed row or subagent, "new" on an added subagent, and
  * "Removed: …" under the part that lost entries. Other variants get no changes, so nothing is marked.
  */
 export type DefinitionMarks = {

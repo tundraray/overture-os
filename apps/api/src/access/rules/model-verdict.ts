@@ -19,17 +19,18 @@ export interface ModelVerdictInput {
 }
 
 /**
- * Whether the user may call the model (design-access.md): enabled, a chat model in the catalogue, the model
- * enabled and calling tools (model-catalogue KD-4, KD-5), allowed and not denied, spend below the quota unless the
+ * Whether the user may call the model: enabled, a chat model in the catalogue, the model
+ * enabled and calling tools, allowed and not denied, spend below the quota unless the
  * platform pays — in this order. An
- * allowed call carries the catalogue price (KD-3), the reasoning levels, the vision and PDF marks, the answer limit and the context window (model-catalogue KD-1, KD-7). An embedding model is not connected for a call: it
- * goes through `AccessGate.embedding` (model-providers design-core.md).
+ * allowed call carries the catalogue price, the reasoning levels, the vision and PDF marks, the answer limit and the
+ * context window. An embedding model is not connected for a call: it
+ * goes through `AccessGate.embedding`.
  */
 export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
   if (!input.active) return { kind: 'refused', reason: 'owner_disabled' };
   if (input.catalogued?.purpose !== 'chat')
     return { kind: 'refused', reason: 'model_not_connected' };
-  // A property of the model goes before the rights: the user sees why the model is off, not "no right" (model-catalogue KD-4, KD-5).
+  // A property of the model goes before the rights: the user sees why the model is off, not "no right".
   if (!input.catalogued.enabled)
     return { kind: 'refused', reason: 'model_disabled' };
   if (!input.catalogued.toolCalling)
@@ -77,8 +78,8 @@ export interface EmbeddingVerdictInput {
 }
 
 /**
- * Whether a call of the default embedding model may run (model-providers design-core.md KD-6): the user is
- * enabled, a default is chosen and it is enabled (model-catalogue KD-4). No right and no quota is read.
+ * Whether a call of the default embedding model may run: the user is
+ * enabled, a default is chosen and it is enabled. No right and no quota is read.
  */
 export function embeddingVerdict(
   input: EmbeddingVerdictInput,
@@ -96,7 +97,7 @@ export function embeddingVerdict(
   };
 }
 
-/** DC-8: the quota is used up when the month's spend is not below it; the check and "My access" share it (DC-9). */
+/** the quota is used up when the month's spend is not below it; the check and "My access" share it. */
 export function quotaExhausted(spentUsd: number, quotaUsd: number): boolean {
   return spentUsd >= quotaUsd;
 }

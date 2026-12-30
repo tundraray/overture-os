@@ -24,13 +24,13 @@ import { pastTaskIds } from '../training/training-reads';
 
 import { AgentStarts } from './agent-starts';
 
-/** At most this many runs, the newest, go into one review (daily-learning KD-6). */
+/** At most this many runs, the newest, go into one review. */
 const REVIEW_RUNS_MAX = 20;
 
 /** The most characters of a run's answer or error in the review's task. */
 const ANSWER_MAX = 300;
 
-/** What the start of one pair's review takes (daily-learning KD-4): the pair, the window and who started it. */
+/** What the start of one pair's review takes: the pair, the window and who started it. */
 export interface ReviewStartRequest {
   readonly agentId: string;
   readonly ownerId: string;
@@ -60,7 +60,7 @@ export type ReviewStart =
       readonly model: string | null;
     };
 
-/** The start of a nightly review of one pair: the only way a `memory_review` task is created (daily-learning KD-4). */
+/** The start of a nightly review of one pair: the only way a `memory_review` task is created. */
 @Injectable()
 export class ReviewOperations {
   private readonly logger: Logger;
@@ -83,10 +83,11 @@ export class ReviewOperations {
   }
 
   /**
-   * In the caller's transaction (daily-learning KD-3): the user's runs of the agent in the window by the
+   * In the caller's transaction: the user's runs of the agent in the window by the
    * trainer's rule of past tasks, the newest `REVIEW_RUNS_MAX` — none, no review; the start on the user's behalf
    * on the agent's active version — its model, else the newest run's — with his rights to the version and the model
-   * — a refusal of the access gate writes its `access_denied` record; then the `memory_review` root, owned by the user, and its
+   * — a refusal of the access gate writes its `access_denied` record; then the `memory_review` root, owned by the
+   * user, and its
    * session with an empty title and the list of runs as its `task` entry.
    */
   async start(request: ReviewStartRequest): Promise<ReviewStart> {

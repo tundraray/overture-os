@@ -35,7 +35,7 @@ export interface ClaimedStep {
 }
 
 /**
- * The context of one claimed step (design-runtime.md, StepContext). Besides the handler's view it
+ * The context of one claimed step (StepContext). Besides the handler's view it
  * carries what the step's commit needs: the attempt (the fencing token) and the messages it took.
  */
 export class TaskStepContext implements StepContext {

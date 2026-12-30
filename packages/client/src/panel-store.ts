@@ -8,7 +8,7 @@ import type { CurrentUserStore } from './current-user';
 import { sourceKeyOf, type FeedSource } from './feed-source';
 import { isNewChatTarget } from './new-chat-target';
 
-/** The panel's element id (WS-01): the target of HD-04 `aria-controls`. */
+/** The panel's element id: the target of HD-04 `aria-controls`. */
 export const WORKSPACE_ID = 'workspace-panel';
 
 const SourceSchema = z.discriminatedUnion('kind', [
@@ -17,26 +17,26 @@ const SourceSchema = z.discriminatedUnion('kind', [
 ]) satisfies z.ZodType<FeedSource>;
 
 /**
- * A tab of the conversation's panel (feed-widgets design-web.md, KD-2, «Вид вкладки»): a view of the conversation —
+ * A tab of the conversation's panel: a view of the conversation —
  * one tab per conversation — or an item, one tab per set of params. The params are the item's key and the name its
- * card or list showed, never its content (KD-4): the pill shows that name and reads nothing, and keeps it once the
- * item is gone (FW-03).
+ * card or list showed, never its content: the pill shows that name and reads nothing, and keeps it once the
+ * item is gone.
  */
 const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schema') }),
-  /** The conversation's outline (history-organisation FR-13): the panel's conversation is its only param. */
+  /** The conversation's outline: the panel's conversation is its only param. */
   z.object({ kind: z.literal('outline') }),
   z.object({ kind: z.literal('tasks') }),
   z.object({ kind: z.literal('documents') }),
-  /** The conversation's files (conversation-files KD-6): the panel's conversation is its only param. */
+  /** The conversation's files: the panel's conversation is its only param. */
   z.object({ kind: z.literal('files') }),
-  /** The user's own memory (chat-elements EL-12): shared by all conversations, so it has no param. */
+  /** The user's own memory: shared by all conversations, so it has no param. */
   z.object({ kind: z.literal('memory') }),
   z.object({ kind: z.literal('run') }),
   /** What the assistant works on, in its own conversation only: the list, or one activity by its id. */
   z.object({ kind: z.literal('activity'), activityId: z.string().nullable() }),
   /**
-   * Another conversation of the user beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
+   * Another conversation of the user beside the one on screen: one per panel,
    * its key is its kind. No name: the pill reads the conversation's current title.
    */
   z.object({ kind: z.literal('beside'), threadId: z.string() }),
@@ -56,7 +56,7 @@ const TabSchema = z.discriminatedUnion('kind', [
     name: z.string(),
   }),
   /**
-   * The MCP App widget of a call (chat-forms KD-5): its feed's source and the call's `callId`; the widget's name for the
+   * The MCP App widget of a call: its feed's source and the call's `callId`; the widget's name for the
    * pill and its server for the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
    */
   z.object({
@@ -72,7 +72,7 @@ const TabSchema = z.discriminatedUnion('kind', [
     name: z.string(),
   }),
   /**
-   * A conversation file (file-preview KD-4): the conversation it is read through and the name for the pill. One tab
+   * A conversation file: the conversation it is read through and the name for the pill. One tab
    * per file, whichever feed or list opened it.
    */
   z.object({
@@ -93,7 +93,7 @@ const TabSchema = z.discriminatedUnion('kind', [
     agentId: z.string(),
     name: z.string(),
   }),
-  /** A tracker task from its card in the feed (tracker-chat KD-5). */
+  /** A tracker task from its card in the feed. */
   z.object({
     kind: z.literal('task'),
     taskId: z.string(),
@@ -207,7 +207,7 @@ function parseSavedPanel(raw: string | null): SavedPanel {
   try {
     json = JSON.parse(raw);
   } catch {
-    // Not JSON: the same as a value the schema refuses (KD-3).
+    // Not JSON: the same as a value the schema refuses.
     return EMPTY;
   }
   const parsed = SavedPanelSchema.safeParse(json);
@@ -218,7 +218,7 @@ function parseSavedPanel(raw: string | null): SavedPanel {
 }
 
 /**
- * Where an open from the screen asks focus to go (design-beside.md, KD-4): the selected pill (UXRD KD-7), or the beside
+ * Where an open from the screen asks focus to go: the selected pill, or the beside
  * conversation's field after "Ask aside". The tab row and the shelf's first focus take the request once.
  */
 export type PanelFocus = 'pill' | 'beside-composer';
@@ -251,7 +251,8 @@ export type PanelStore = StoreApi<PanelState> & {
   move: (from: SeedTarget, to: SeedTarget) => void;
   /**
    * Opens `tab` in `threadId`'s panel, remembers `opener` for Esc on the tab row and asks for `focus`, the selected
-   * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved value only (KD-2).
+   * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved
+   * value only.
    */
   open: (
     threadId: string | null,
@@ -298,7 +299,7 @@ type PanelLogger = {
 };
 
 /**
- * The panel of the conversation on screen (feed-widgets KD-2, KD-3; shell-store pattern, «Исключение»): its tabs, the
+ * The panel of the conversation on screen (shell-store pattern, «Исключение»): its tabs, the
  * selected one and whether it is open, written whole to the conversation's key of `storage` after every change and
  * read when the conversation on screen changes. The Next server never reads it: the state starts empty.
  */

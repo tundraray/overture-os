@@ -18,7 +18,7 @@ import { changedAfterRun, recordNamed } from '../../library/record-rules';
 import { useFeedSelector } from '../feed/feed-context';
 
 /**
- * The library record a run goes by (RN-01–RN-03): its origin when the run is the record itself — an
+ * The library record a run goes by: its origin when the run is the record itself — an
  * agent or a deep agent. A subagent's run and a conversation's root have none of their own.
  */
 export function runRecord(agent: Pick<AgentView, 'origin'>): RunOrigin | null {
@@ -26,7 +26,7 @@ export function runRecord(agent: Pick<AgentView, 'origin'>): RunOrigin | null {
 }
 
 /**
- * The live row of the record a start call names (data-model design-agents.md, KD-5; `recordNamed`): `undefined`
+ * The live row of the record a start call names: `undefined`
  * — the list is not read, `null` — no such record, the call starts a temporary agent.
  */
 export function useRecordNamed(

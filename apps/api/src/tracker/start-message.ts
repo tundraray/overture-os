@@ -7,8 +7,9 @@ export interface StartMessageInput extends TaskTextInput {
 }
 
 /**
- * The first message of a task's conversation (task-tracker design-server.md): the task's text of the chat, then what
- * to do with the chosen agent and the rules of the report. The chip itself goes with the send as a typed message's does.
+ * The first message of a task's conversation: the task's text of the chat, then what
+ * to do with the chosen agent and the rules of the report. The chip itself goes with the send as a typed message's
+ * does.
  */
 export function startMessage(input: StartMessageInput): string {
   const text = TEXTS[input.language].taskStart;

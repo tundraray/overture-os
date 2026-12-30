@@ -36,7 +36,7 @@ export type SelfLearningFieldProps = {
 };
 
 export type AdminSidebarNavProps = {
-  /** The right is not known yet: skeleton rows stand in place of the sections (AD-01). */
+  /** The right is not known yet: skeleton rows stand in place of the sections. */
   loading: boolean;
   /** "Back to chat", the drawer's first stop. */
   backRef?: Ref<HTMLAnchorElement>;

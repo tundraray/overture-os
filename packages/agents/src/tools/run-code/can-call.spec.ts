@@ -4,7 +4,7 @@ import type { SessionTool } from '../tool-registry';
 
 import { canCallOf } from './can-call';
 
-// UC-6 (AC-05.7, DC-17): the "Can call" list holds the session's MCP tools named in the script
+// the "Can call" list holds the session's MCP tools named in the script
 // as a whole word, changing first, then reading, each group by first mention.
 
 function mcpTool(server: string, tool: string, readOnly: boolean): SessionTool {

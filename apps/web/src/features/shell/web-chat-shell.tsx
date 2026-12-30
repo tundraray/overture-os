@@ -103,7 +103,7 @@ function OtherUserWatch() {
   return null;
 }
 
-/** A theme changed on another device or in the organisation takes over the page after the user is read (theming KD-4). */
+/** A theme changed on another device or in the organisation takes over the page after the user is read. */
 function ShellThemeSync() {
   const { currentUser } = useShellServices();
   return <ThemeSync currentUser={currentUser} />;
@@ -146,7 +146,7 @@ function ProjectSidebarCookie({
   return null;
 }
 
-/** KD-4: closing the tab and "Back" while unsaved changes are held. */
+/** closing the tab and "Back" while unsaved changes are held. */
 function LeaveGuardHistory() {
   useLeaveGuardHistory();
   return null;

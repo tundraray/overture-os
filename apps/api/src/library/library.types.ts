@@ -16,7 +16,7 @@ import type { RefusedField } from './records/save-rules';
 import type { StoredRecord } from './records/stored-records';
 
 /**
- * The types the library's services share (design-library.md; deep-agents design-agent-types.md): the
+ * The types the library's services share: the
  * record as the services read it, who acts, the facts the callers give, and the refusals of a save and
  * of a chat change.
  */
@@ -52,7 +52,7 @@ export type ShippedPlugin = Omit<PluginActions, 'actions'> & {
   readonly actions: readonly PluginAction[];
 };
 
-/** Facts only the agents package has, given by the caller (KD-4): servers usable to the actor. */
+/** Facts only the agents package has, given by the caller: servers usable to the actor. */
 export interface ServerFacts {
   readonly usableServers: readonly string[];
 }
@@ -69,7 +69,7 @@ export interface MemoryTarget {
   readonly selfLearning: boolean;
 }
 
-/** A deep agent the actor sees, with what the training rule and routes need (self-learning design-training.md, KD-8). */
+/** A deep agent the actor sees, with what the training rule and routes need. */
 export interface TrainingTarget {
   readonly agentId: string;
   readonly name: string;
@@ -101,7 +101,7 @@ export type SaveRefusal =
 export type SaveBody =
   CreateRecordBody | Extract<CreateLibraryBody, { readonly kind: 'app' }>;
 
-/** `plugin` — a record of a plugin, changed by its lead (plugins design-plugins.md, KD-9). */
+/** `plugin` — a record of a plugin, changed by its lead. */
 export type SaveScope = 'user' | 'system' | 'plugin';
 
 interface SaveTarget {
@@ -114,7 +114,7 @@ interface SaveRequestFields {
   readonly body: SaveBody;
   /** Servers usable to the author (user, plugin) or the MCP registry (system). */
   readonly servers: readonly string[];
-  /** The id of a new record chosen before the save (a chat card, deep-agents KD-3); absent — the database's. */
+  /** The id of a new record chosen before the save (a chat card); absent — the database's. */
   readonly newId?: string;
   /**
    * The models the author may choose, read before a transaction opened (the chat's save runs in the step's
@@ -124,8 +124,8 @@ interface SaveRequestFields {
 }
 
 /**
- * A save: a personal record made or edited, a system record made or edited by an administrator (design-library
- * KD-11), or an edit of a plugin's record with the rights of the one who leads it.
+ * A save: a personal record made or edited, a system record made or edited by an administrator, or an edit of a
+ * plugin's record with the rights of the one who leads it.
  */
 export type SaveRequest = SaveRequestFields &
   (
@@ -187,14 +187,14 @@ export interface ChatRecordInput {
 }
 
 /**
- * A change the main chat asks for (deep-agents KD-3). The self-learning flag in `body` is not the
+ * A change the main chat asks for. The self-learning flag in `body` is not the
  * chat's: the service sets it — off on create, the stored one on edit.
  */
 export type ChatChange =
   | {
       readonly action: 'create';
       readonly record: ChatRecordInput;
-      /** A system record without an owner; only an administrator's (design-library KD-11). */
+      /** A system record without an owner; only an administrator's. */
       readonly system: boolean;
     }
   | {
@@ -209,7 +209,7 @@ export interface ChatContext {
   readonly viewer: LibraryViewer;
   readonly servers: PanelServerFacts;
   readonly allowedModels: readonly string[];
-  /** An administrator edits a built-in record by the panel's rules (deep-agents KD-3). */
+  /** An administrator edits a built-in record by the panel's rules. */
   readonly isAdmin: boolean;
   /** The chat models of the catalogue a built-in record chooses from; none for a user who is not an administrator. */
   readonly catalogueModels: readonly string[];

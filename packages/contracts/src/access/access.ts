@@ -53,7 +53,7 @@ export type ModelProviderInvalidReason = z.infer<
   typeof ModelProviderInvalidReasonSchema
 >;
 
-/** `reason` of a 422 MODEL_DEFAULT_INVALID; `tools_not_supported` — a chat model that cannot call tools (model-catalogue KD-5). */
+/** `reason` of a 422 MODEL_DEFAULT_INVALID; `tools_not_supported` — a chat model that cannot call tools. */
 export const ModelDefaultInvalidReasonSchema = z.enum([
   'model_unknown',
   'not_chat',
@@ -76,7 +76,7 @@ export type GrantTargetUnknownReason = z.infer<
 const MODEL_ID_MAX_LENGTH = 200;
 
 /**
- * Model ID `<provider>/<name at the provider>`, split at the first slash (ADR-0018). The name is
+ * Model ID `<provider>/<name at the provider>`, split at the first slash. The name is
  * non-empty, has no whitespace or other control character and may hold slashes, as `local/Qwen/Qwen3-32B`.
  */
 export const ModelIdSchema = z
@@ -162,7 +162,7 @@ const chatModelFields = {
 };
 
 /**
- * The reasoning level of a conversation's calls, ascending (model-catalogue KD-1); `off` sends no reasoning setting.
+ * The reasoning level of a conversation's calls, ascending; `off` sends no reasoning setting.
  * The one platform set: the levels a model supports are the same values without `off`.
  */
 export const ReasoningLevelSchema = z.enum([
@@ -176,7 +176,7 @@ export const ReasoningLevelSchema = z.enum([
 ]);
 export type ReasoningLevel = z.infer<typeof ReasoningLevelSchema>;
 
-/** A reasoning level a model supports: a platform level other than `off` (model-catalogue KD-1). */
+/** A reasoning level a model supports: a platform level other than `off`. */
 export const ModelReasoningLevelSchema = ReasoningLevelSchema.exclude(['off']);
 export type ModelReasoningLevel = z.infer<typeof ModelReasoningLevelSchema>;
 
@@ -221,7 +221,7 @@ export function recommendedReasoningLevel(
   return ascendingLevels(levels)[0] ?? 'off';
 }
 
-/** The levels a chat model supports, all different; empty — the model does not reason (model-catalogue KD-1). */
+/** The levels a chat model supports, all different; empty — the model does not reason. */
 const ReasoningLevelsSchema = z
   .array(ModelReasoningLevelSchema)
   .refine((levels) => new Set(levels).size === levels.length, {
@@ -239,7 +239,7 @@ export const TokenCountSchema = z
   .max(INT4_MAX)
   .nullable();
 
-/** The chat model can call tools (model-catalogue KD-5); `true` by default. */
+/** The chat model can call tools; `true` by default. */
 const ToolCallingMarkSchema = z.boolean();
 
 /** The chat model reads PDF files; `false` by default. */
@@ -252,14 +252,14 @@ const ModelDescriptionSchema = z
   .max(MODEL_DESCRIPTION_MAX_LENGTH)
   .nullable();
 
-/** A main chat model: the user's menu shows it first (model-catalogue KD-6). */
+/** A main chat model: the user's menu shows it first. */
 const MainMarkSchema = z.boolean();
 
-/** The model may be called; a disabled model is refused by the access verdict (model-catalogue KD-4). */
+/** The model may be called; a disabled model is refused by the access verdict. */
 const EnabledMarkSchema = z.boolean();
 
 /**
- * The model sees images: image bytes go into its calls (conversation-files design-server.md, KD-4); `false` by
+ * The model sees images: image bytes go into its calls; `false` by
  * default. An embedding model has no such field.
  */
 const VisionMarkSchema = z.boolean();
@@ -290,8 +290,7 @@ export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
   z.object({
     ...embeddingModelFields,
     /**
-     * Present only to refuse them: the embedding branch otherwise drops unknown keys silently (model-catalogue
-     * AC-03.5, context-window AC-01.4).
+     * Present only to refuse them: the embedding branch otherwise drops unknown keys silently.
      */
     reasoningLevels: z.never().optional(),
     vision: z.never().optional(),
@@ -308,7 +307,7 @@ export type CreateCatalogModelBody = z.infer<
 >;
 
 /**
- * Body of POST /api/admin/models: the models added in one transaction, all or none (model-catalogue KD-3). An
+ * Body of POST /api/admin/models: the models added in one transaction, all or none. An
  * error names its model by the path `models.<index>.<field>`.
  */
 export const CreateCatalogModelsBodySchema = z.object({
@@ -403,7 +402,7 @@ export type UpdateCatalogModelBody = z.infer<
 const ReportedPriceSchema = UsdPerMTokSchema.nullable();
 
 /**
- * One model of a provider's list (model-catalogue KD-2): what the provider reported, in the catalogue's fields. A
+ * One model of a provider's list: what the provider reported, in the catalogue's fields. A
  * value it did not report is `null`; the marks and levels of a chat model are then those of a model added by hand
  * (`NEW_CHAT_MODEL_FIELDS`). An embedding model carries only its id and name.
  */
@@ -477,7 +476,7 @@ export type UpdateModelDefaultsBody = z.infer<
 export const GrantEffectSchema = z.enum(['allow', 'deny']);
 export type GrantEffect = z.infer<typeof GrantEffectSchema>;
 
-/** `server_read`: the read tools of a server (access-levels KD-1). */
+/** `server_read`: the read tools of a server. */
 export const GrantTargetKindSchema = z.enum([
   'server',
   'server_read',
@@ -544,7 +543,7 @@ export type UpdateGrantBody = z.infer<typeof UpdateGrantBodySchema>;
 
 /**
  * Why a chat model may not be called now (`unavailableReason` of "My access"): its provider is not ready, or the
- * model is disabled (model-catalogue KD-4).
+ * model is disabled.
  */
 export const ModelUnavailableReasonSchema = z.enum([
   ...ProviderRefusalReasonSchema.options,
@@ -584,7 +583,7 @@ export const MyModelsSchema = z.object({
   models: z.array(MyModelSchema),
   /**
    * The model a new conversation with the main agent starts on when its first message names none: the model of the
-   * active version of the `chat` agent, else the default chat model; `null` — neither is set (turn-context KD-2).
+   * active version of the `chat` agent, else the default chat model; `null` — neither is set.
    * Rights and the provider are not checked: the model may be missing from `models`.
    */
   startModel: z.string().min(1).nullable(),

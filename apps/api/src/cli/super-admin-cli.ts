@@ -44,7 +44,7 @@ async function readPassword(): Promise<string> {
 }
 
 /**
- * Entry of `pnpm --filter api identity:super-admin` (KD-6, FR-32; run from `dist`, `apps/api/.env`
+ * Entry of `pnpm --filter api identity:super-admin` (run from `dist`, `apps/api/.env`
  * loaded by `--env-file-if-exists`): creates the super-administrator or repairs it by login.
  */
 async function main(): Promise<void> {

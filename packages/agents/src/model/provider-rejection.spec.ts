@@ -1,9 +1,3 @@
-// design-core.md, Flow 1 Failure handling, KD-2: AC-04.2 (tools not accepted —
-// the provider's body in the log), AC-09.2 and AC-09.4 (a provider that is not ready — no request, no ledger
-// row), AC-09.3 (401/403 — no ledger row), improvements AC-02.1 (408/429/5xx/network — one request, no retry), the
-// «tools not accepted» marker of each kind, DC-10 (no `access_denied` for a provider's refusal: the result is
-// `model_error`, never `not_started`), DC-11 (an answer without input tokens is an estimate, `estimated` in the log).
-// `classifyRejection` and `ModelClient` are real; the seam, the gate, the registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
 import type { ModelPrice, ModelProviderState } from '@overture-os/contracts';
 import {
@@ -376,7 +370,7 @@ describe('a provider rejection is a named reason after one request, with its led
     }
   });
 
-  it('completeText without a default chat model rejects with model_not_configured before any call (DC-3)', async () => {
+  it('completeText without a default chat model rejects with model_not_configured before any call', async () => {
     const calls = { count: 0 };
     const client = createModelClient({
       turnClient: seamDouble([{ usage: USAGE }], calls),

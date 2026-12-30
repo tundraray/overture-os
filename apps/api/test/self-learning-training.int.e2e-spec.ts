@@ -1,18 +1,3 @@
-// self-learning / training - API integration (real AppModule + real Postgres + MCP fixture process, workers on, scripted model)
-// Design Doc: docs/features/self-learning/design-training.md, Test Strategy UC-1 (the write barrier), UC-2 (the cap), UC-3 (rights and
-//   isolation), UC-4 (one trainer per agent), UC-5 (the main path); design-scripts.md DC-2 (activation guarded by the base version).
-//
-// Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`; the fixture's call log is the proof that a changing call
-//   never left. Every past task is a real run of the deep agent from its author's chat (`startDeepAgentInChat`). The deep agent of a case
-//   answers by a reply function that tells the past run, the base replay and the proposed replay apart by their version's prompt; the
-//   judge — the built-in agent `Judge`, a child of the trainer — scores the proposed report above the base's by their order in its task. The
-//   trainer's script is keyed by its first task. Code replays the base before the trainer's first model call; the trainer proposes
-//   attempt 1 and, once it is assessed, closes attempt 2's proposal without a version, which ends the round. TR-4 and TR-5 train
-//   a plugin's agent (plugins KD-7): its lead copies it into his plugin, gives it to the recipients, and runs the copy for the past task.
-//
-// Not repeated here: the rows of `canTrain` (unit `training-rules.spec.ts`); the judge's answer read back to base and attempt by
-//   the random order (unit `assessment.spec.ts` in packages/agents); the memory rule outside a training tree is self-learning-memory.
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -239,7 +224,7 @@ let ownTrainers: RunRole;
 let anyTrainers: RunRole;
 /** Users with no training right. */
 let plain: RunRole;
-/** Holders of the right to lead plugins (plugins KD-7), with no training right of their own. */
+/** Holders of the right to lead plugins, with no training right of their own. */
 let pluginLeads: RunRole;
 let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
@@ -311,10 +296,13 @@ function saveVersion(
 }
 
 /**
- * A deep agent of `author` with `PAST_TASKS` completed past tasks run on its past prompt, then saved as the base version (version 2,
- * its prompt `prompts.base`, `scripts`). Returns the record at version 2 and the last past task's conversation. With `plugin` the agent is
- * a plugin's record (plugins KD-1): `author`, who must lead plugins, copies his agent into a plugin of his, releases it, gives it to
- * `plugin.recipients`, and he and they turn it on; the past tasks are the author's runs of the plugin's copy, which is returned.
+ * A deep agent of `author` with `PAST_TASKS` completed past tasks run on its past prompt, then saved as the base
+ * version (version 2,
+ * its prompt `prompts.base`, `scripts`). Returns the record at version 2 and the last past task's conversation. With
+ * `plugin` the agent is
+ * a plugin's record: `author`, who must lead plugins, copies his agent into a plugin of his, releases it, gives it to
+ * `plugin.recipients`, and he and they turn it on; the past tasks are the author's runs of the plugin's copy, which
+ * is returned.
  */
 async function agentWithPastTasks(
   author: Session,
@@ -513,16 +501,19 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     }
   }, TEST_TIMEOUT_MS);
 
-  // Main path (UC-5) with the write barrier (UC-1) and the trainer's reads (UC-3, reads half).
-  // Catches: a changing call sent from a training tree — directly, from `run_code` of class write, from a `write` script or from
-  //   `try_script` — or a question asked in it; a memory record written from it; a replay or judge that never runs or wakes the
+  // Main path with the write barrier and the trainer's reads (reads half).
+  // Catches: a changing call sent from a training tree — directly, from `run_code` of class write, from a `write`
+  // script or from
+  //   `try_script` — or a question asked in it; a memory record written from it; a replay or judge that never runs or
+  //   wakes the
   //   trainer; the user's own memory reaching the trainer; a read of a conversation that is not the agent's past task;
-  //   an activation that does not move the active version or writes no audit; a message to a replay that is not refused as missing;
-  //   (trainer-continue AC-01.1, AC-03.2, AC-05.1, KD-4, KD-7) a message to the finished training refused or answered without a new
-  //   spend window; `retrain` that starts no new round, builds on another version than the active one or makes a version of
+  //   an activation that does not move the active version or writes no audit; a message to a replay that is not refused
+  //   as missing; a message to the finished training refused or answered without a new
+  //   spend window; `retrain` that starts no new round, builds on another version than the active one or makes a
+  //   version of
   //   another agent; a round's outcome not summed up in its notice.
   it(
-    'TR-1: start -> the base replay -> the trainer reads and proposes attempt 1 -> its replay writes nothing outside, the judge decides -> attempt 2 closed without a version -> done -> the starter switches the version on -> a message to the finished training -> retrain -> round 2 makes version 4 of the same agent',
+    'start -> the base replay -> the trainer reads and proposes attempt 1 -> its replay writes nothing outside, the judge decides -> attempt 2 closed without a version -> done -> the starter switches the version on -> a message to the finished training -> retrain -> round 2 makes version 4 of the same agent',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -793,10 +784,10 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   );
 
   // Ordering case of the pool: the trainer closes its proposal task without a version; its first model call fails and is retried.
-  // Catches: a training that waits forever or starts attempt replays without a version; no feed line for it;
-  //   (trainer-continue AC-02.1, KD-1) a failed trainer whose retry is refused or not offered.
+  // Catches: a training that waits forever or starts attempt replays without a version; no feed line for it; a failed
+  // trainer whose retry is refused or not offered.
   it(
-    'TR-2: the base replay -> the trainer fails -> its retry is taken -> attempt 1 closed without a version -> done at once, no attempt replay, no judge',
+    'the base replay -> the trainer fails -> its retry is taken -> attempt 1 closed without a version -> done at once, no attempt replay, no judge',
     async () => {
       const anya = await user(ownTrainers);
       const { record } = await agentWithPastTasks(anya, 'no-version');
@@ -852,11 +843,11 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     TEST_TIMEOUT_MS,
   );
 
-  // UC-2: the spend cap.
-  // Catches: a model call made after the ledger passed the cap; a cap mark missing or written twice; a tree left running at the cap;
-  //   (trainer-continue AC-05.1, AC-05.2) a message after the cap refused, or taken without a new window over the spend so far.
+  // the spend cap.
+  // Catches: a model call made after the ledger passed the cap; a cap mark missing or written twice; a tree left
+  // running at the cap; a message after the cap refused, or taken without a new window over the spend so far.
   it(
-    "TR-3: the base replay's first answer passes the cap -> no further model call in the tree, the trainer's model not called, capped_at set, the training stopped; a message then opens a new window and calls the trainer",
+    "the base replay's first answer passes the cap -> no further model call in the tree, the trainer's model not called, capped_at set, the training stopped; a message then opens a new window and calls the trainer",
     async () => {
       const anya = await user(ownTrainers);
       // Each base replay reads an order: 1 000 000 input tokens above the long-context threshold, 0,5 USD, past the lowest
@@ -937,16 +928,17 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     TEST_TIMEOUT_MS,
   );
 
-  // UC-4: one trainer per agent, and the trainer's root as a conversation.
-  // Catches: two trainers of one agent from concurrent starts; a trainer that takes a message or a restart; a stop by another
+  // one trainer per agent, and the trainer's root as a conversation.
+  // Catches: two trainers of one agent from concurrent starts; a trainer that takes a message or a restart; a stop by
+  // another
   //   user; a key that stays taken after a stop.
   it(
-    'TR-4: two concurrent starts -> one trainer, the other TRAINING_RUNNING; the trainer takes no message or restart; only its starter stops it; a new start then succeeds',
+    'two concurrent starts -> one trainer, the other TRAINING_RUNNING; the trainer takes no message or restart; only its starter stops it; a new start then succeeds',
     async () => {
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
       const boris = await user(anyTrainers);
-      // A plugin's agent is in the panel, so Boris, who may train any agent there, may train this one too (plugins KD-7, KD-8).
+      // A plugin's agent is in the panel, so Boris, who may train any agent there, may train this one too.
       const { record } = await agentWithPastTasks(anya, 'one', {
         plugin: { recipients: [] },
       });
@@ -973,7 +965,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         TrainingStateSchema,
       );
       expect(state.running?.id).toBe(trainingId);
-      // FR-15: the running training stays on the card of everyone who may train the agent
+      // the running training stays on the card of everyone who may train the agent
       const borisState = await expectBody(
         apiRequest(harness.app, boris, 'get', `/library/${record.id}/training`),
         200,
@@ -1011,15 +1003,8 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     TEST_TIMEOUT_MS,
   );
 
-  // UC-3: rights and isolation at the routes, and the activation guard (scripts DC-2); plugins KD-7: a plugin's agent is trained by
-  //   its lead, never by one it was given to.
-  // Catches: a training open to a user without the right, or to a recipient of a plugin who may train his own agents (the
-  //   plugin's agent taken for his); a non-starter who reads the result (UC-8, FR-15) or switches the version on; a training read
-  //   through another agent's address; an activation over a base the lead has replaced, or one that moves the pointer anyway; a
-  //   start with nothing to compare, or one that compares a past task whose run called a tool the starter has no right to
-  //   (isolation between users).
   it(
-    "TR-5: the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no activation; another agent's training is 404; a stale base is refused and moves nothing; no past tasks, or only ones calling a tool the starter is denied, is 409",
+    "the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no activation; another agent's training is 404; a stale base is refused and moves nothing; no past tasks, or only ones calling a tool the starter is denied, is 409",
     async () => {
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
@@ -1084,7 +1069,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         ).toBe('TRAINING_FORBIDDEN');
       }
 
-      // Boris may train any agent in the panel: the result is the starter's alone (FR-15) — not found, not on his card, not his to switch on
+      // Boris may train any agent in the panel: the result is the starter's alone — not found, not on his card, not his to switch on
       expect(
         (
           await expectError(
@@ -1178,7 +1163,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   //   a project's past task named in the trainer's list, read by its id or replayed in the round; a rule that also takes away
   //   the same author's past tasks outside projects.
   it(
-    "TR-6: the trainer of a starter who does not see the project never meets the past task of that project, and reads the same author's one outside projects",
+    "the trainer of a starter who does not see the project never meets the past task of that project, and reads the same author's one outside projects",
     async () => {
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);

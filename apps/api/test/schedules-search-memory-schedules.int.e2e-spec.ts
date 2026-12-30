@@ -1,22 +1,3 @@
-// schedules-search-memory / schedules - API integration (real AppModule + real Postgres, two users, scripted model)
-// Design Doc: docs/features/schedules-search-memory/design-schedules.md, Test Strategy UC-1 .. UC-6; and
-//   docs/features/improvements/design-server.md, Test Strategy UC-3 .. UC-8 (what a schedule's run writes without a person; UC-7
-//   rewrites UC-2 here, where a run's changing call used to wait for a card).
-// PRD: docs/features/schedules-search-memory/prd.md. UXRD: docs/features/schedules-search-memory/uxrd.md.
-//
-// Harness: `createTestApp({ workers: true, mcpServers: ['backoffice'], clock })`: the scripted model double of `@overture-os/agents/testing`
-//   behind the model, the MCP fixture for the changing calls (`create_incident_note`). Time is the replaced runtime `CLOCK`, a clock the test sets; it only
-//   moves forward, each case in its own month. The test calls the pass directly (`ScheduleTriggersService.pass`); with workers on the
-//   background pass also runs on its own timer, so the cases wait for rows and check the result, not which pass claimed a term. A restart
-//   is `close()` and a new `createTestApp()` over the same clock and model. Blocking a user ends their sessions, so their rows are read
-//   from the database. The scripted model finds a script by the latest user message, so every message text is unique in this file.
-//   Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Not repeated here (one proof per rule, lower level):
-//   - the due-time rule (four kinds, week, DST zone, skipped terms): ONE table-driven unit test of the pure function (schedule-rule.spec.ts).
-//   - the confirmation card itself and the quota failure of a chat: the enterprise-access and deep-agents suites.
-//   - NFR-03 (pass period under a minute) is a constant, not tested; NFR-05 (360 px) is checked in a browser during the screens.
-
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -92,7 +73,6 @@ const GENERATED_TITLE = 'Conversation title';
 const HOUR_MS = 3_600_000;
 const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
 const START_DEEP_AGENT = 'start_deep_agent';
-/** The built-in research deep agent the briefs of improvements UC-5 name. */
 const DEEP_RESEARCH = BUILTIN.deepResearch;
 /** Its final subagent, which it gives the answer to by name with `task`; its report is the result of the run. */
 const DEEP_RESEARCH_ANSWER = 'deep-research-answer';
@@ -144,10 +124,6 @@ const madeUsers: string[] = [];
 /** Roles of the cases beside `role`; removed in `afterAll`. */
 const madeRoles: string[] = [];
 
-/**
- * The app of the current boot: UC-5 restarts the app, and the closures the setup helpers keep (`role.add`, the restores of
- * `useRunModels` and `pointBuiltinsAt`) reach whichever app is up through this, never the closed one.
- */
 const currentApp = appOfBoot(() => harness);
 
 function appOptions(): TestAppOptions {
@@ -424,12 +400,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     }
   }, TEST_TIMEOUT_MS);
 
-  // AC: AC-01.1, AC-03.1, AC-03.3, AC-04.1, AC-08.1.
-  // Catches: a term that triggers twice under two concurrent passes, or a trigger without its new conversation, mark, title or history
-  //   row — the main path broken at any link of claim -> send -> row; and a new conversation whose agent never runs (an object handed to
-  //   the runtime before the claim commits, KD-2).
   it(
-    'UC-1: a due term starts one new conversation with the schedule mark, even when two passes claim it at once',
+    'a due term starts one new conversation with the schedule mark, even when two passes claim it at once',
     async () => {
       clock.set(at('2030-03-04T08:00:00Z'));
       const anna = chatApi(harness.app, await user());
@@ -500,11 +472,6 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: AC-04.2, AC-04.3, AC-07.3; improvements AC-03.5 (improvements design-server.md Test Strategy UC-7, rewriting UC-2 here).
-  // Catches: a this-conversation term that is dropped while the agent waits for a confirmation or answers the user, a queued
-  //   schedule message taken as the answer to the confirmation (a changing MCP call sent without the user's decision), a schedule
-  //   permission that still holds once the owner wrote into the conversation (the allowed pair sent without a card), or a schedule
-  //   message that looks like the user's own.
   it(
     'UC-2 / improvements UC-7: after the owner writes, the allowed pair asks a card; terms queue marked messages while it waits or the agent answers',
     async () => {
@@ -619,12 +586,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: AC-07.1, AC-07.2, DC-3.
-  // Catches: a trigger that runs although the chip agent's right or the account was taken away since the schedule was made, or a refusal
-  //   that leaves the term due (the schedule heads the due list and repeats the refusal on every pass); and an exhausted quota that
-  //   silently drops the trigger instead of failing the agent in its conversation.
   it(
-    'UC-3: a refused chip or a disabled owner consume the term without a conversation; an exhausted quota fails the agent in one',
+    'a refused chip or a disabled owner consume the term without a conversation; an exhausted quota fails the agent in one',
     async () => {
       const start = at('2030-05-06T08:00:00Z');
       clock.set(start);
@@ -732,11 +695,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: AC-01.2, AC-01.3, DC-1.
-  // Catches: another user reading or acting on a schedule (and through it, running an agent under the owner's rights) or binding a
-  //   schedule to a conversation or agent they cannot see; a schedule bound to the owner's own non-chat root (a test run).
   it(
-    'UC-4: another user cannot see or act on a schedule, and cannot bind one to a foreign conversation or unavailable agent',
+    'another user cannot see or act on a schedule, and cannot bind one to a foreign conversation or unavailable agent',
     async () => {
       const anna = chatApi(harness.app, await user());
       const borisSession = await user();
@@ -813,11 +773,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: AC-03.2, AC-06.1, AC-06.2, NFR-04.
-  // Catches: a server that was down for several terms triggering once per missed term (or not at all), a `once` schedule triggering
-  //   again after its term, and a pass after the catch-up that triggers a second time.
   it(
-    'UC-5: after downtime one catch-up trigger for the last missed term, and a `once` schedule triggers once and completes',
+    'after downtime one catch-up trigger for the last missed term, and a `once` schedule triggers once and completes',
     async () => {
       const start = at('2030-06-03T08:00:00Z');
       clock.set(start);
@@ -875,12 +832,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: AC-02.1, AC-02.2, AC-02.3, AC-08.2, AC-09.1, AC-09.2, AC-10.1, AC-11.1, DC-2, DC-4.
-  // Catches: a paused schedule that catches up on resume, an edit that keeps the old term, «Run now» that moves the term, a schedule
-  //   that keeps writing into a deleted conversation (or a run now that writes a row there), a history row that still links a deleted
-  //   conversation, or a delete that takes the trigger conversations with it.
   it(
-    'UC-6: schedule life: pause and resume, edit, run now, deleted conversation, past time, delete',
+    'schedule life: pause and resume, edit, run now, deleted conversation, past time, delete',
     async () => {
       clock.set(at('2030-07-01T08:00:00Z'));
       const anna = chatApi(harness.app, await user());
@@ -965,7 +918,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         'both triggers answered in the conversation',
       );
 
-      // «Run now» on a paused «new conversation» schedule (AC-11.1): a manual row with its new conversation, still paused, no term
+      // «Run now» on a paused «new conversation» schedule: a manual row with its new conversation, still paused, no term
       await schedules.pause(elsewhere.id);
       const pausedManual = await schedules.runNow(elsewhere.id);
       expect(pausedManual).toMatchObject({ manual: true });
@@ -1063,16 +1016,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // improvements: what a schedule's run may write without a person (docs/features/improvements/design-server.md, Test Strategy
-  // UC-3 .. UC-8; UC-7 is UC-2 above). Each case in a month of its own, after the months above.
-  // ---------------------------------------------------------------------------------------------------------------
-
-  // AC: improvements AC-03.1, AC-03.3.
-  // Catches: a schedule's run that waits for a card on an allowed pair (at its term or on «Run now»), an allowed call sent without
-  //   the schedule's grant on its decision, a brief that asks the owner in a run nobody watches, or an allowed call sent twice.
   it(
-    'improvements UC-3 + UC-5: at the term and on «Run now» the allowed pair goes without a card with the schedule grant, and the brief starts without a question',
+    'at the term and on «Run now» the allowed pair goes without a card with the schedule grant, and the brief starts without a question',
     async () => {
       const start = at('2030-08-05T08:00:00Z');
       clock.set(start);
@@ -1165,13 +1110,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: improvements AC-03.2, FR-03 (a deleted schedule's mark).
-  // Catches: a changing call outside the schedule's permission that is sent, or that opens a card the run then waits on forever; a
-  //   `run_code` write that slips through because it has no pair; a run that ends without an answer; a deleted schedule's mark that
-  //   still allows its old pairs (the schedule read by id alone, or kept from before the delete).
-  // Also: a list of tools that depends on the access level of the schedule, or a run whose model is not told its level.
   it(
-    'improvements UC-4: in a schedule run a write outside the permission is refused unattended without a question, and a deleted schedule allows nothing',
+    'in a schedule run a write outside the permission is refused unattended without a question, and a deleted schedule allows nothing',
     async () => {
       const start = at('2030-09-02T08:00:00Z');
       clock.set(start);
@@ -1186,7 +1126,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         orderId: 'ORD-4102',
         text: 'UC-4: not allowed by code',
       };
-      // Each run first loads the changing tool (deferred-tools KD-2), so its next model call has it in the list
+      // Each run first loads the changing tool, so its next model call has it in the list
       const loadNote = {
         tool: LOAD_TOOLS_TOOL,
         args: { names: [CREATE_NOTE] },
@@ -1302,11 +1242,8 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // AC: improvements AC-03.4.
-  // Catches: a schedule's permission that sends a call the owner lost the right to (a tool kept in the run's set by the schedule's
-  //   grant instead of the owner's rights), or an `access_denied` record for a direct call that only names a tool outside the set.
   it(
-    'improvements UC-6: a changing call the owner lost the right to is not in the run tools and is refused tool_not_in_definition, though the schedule is full',
+    'a changing call the owner lost the right to is not in the run tools and is refused tool_not_in_definition, though the schedule is full',
     async () => {
       const start = at('2030-10-07T08:00:00Z');
       clock.set(start);

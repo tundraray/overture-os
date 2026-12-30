@@ -48,7 +48,7 @@ const ASSIGNMENT_MAX_LENGTH = 8_000;
 const ITEM_MAX_LENGTH = 2_000;
 const ANSWER_FIELDS_MAX = 10;
 
-/** An item: its text, or its text with the files only its subagent gets (conversation-files KD-6). */
+/** An item: its text, or its text with the files only its subagent gets. */
 const TaskItemSchema = z.union([
   z.string().trim().min(1).max(ITEM_MAX_LENGTH),
   z.strictObject({
@@ -99,7 +99,7 @@ const TaskArgsSchema = z.strictObject({
 }) satisfies z.ZodType<TaskArgs>;
 
 /**
- * The schema of `task` a session is offered (DC-6): without the list fields when the list form is off. A key
+ * The schema of `task` a session is offered: without the list fields when the list form is off. A key
  * outside it is refused, as any extra key is.
  */
 function taskArgsSchema(

@@ -11,9 +11,6 @@ import {
 
 import { mcpFailureReason, type McpFailure } from './mcp-failure';
 
-// DC-10, KD-5 (map), UC-E4 (class): every MCP client error maps to its own outcome and reason;
-// an error outside the known classes is a defect and propagates.
-
 function abortedSignalReason(): unknown {
   const controller = new AbortController();
   controller.abort();

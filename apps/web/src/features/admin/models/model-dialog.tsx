@@ -47,13 +47,13 @@ import {
   setPurpose,
 } from './model-fields';
 
-/** A new model: chat, and the only provider chosen at once (MP-06). */
+/** A new model: chat, and the only provider chosen at once. */
 const newModel = (providers: readonly ModelProviderView[]): ModelValues =>
   newModelValues(providers.length === 1 ? providers[0].name : null);
 
 /**
  * An edit sends the name and the fields of the model's own purpose that changed; `null` erases a description, a
- * window or an output limit (MK-04). Prices and levels are built in the contract's key order, so their JSON compares them.
+ * window or an output limit. Prices and levels are built in the contract's key order, so their JSON compares them.
  */
 function updateBodyOf(
   model: CatalogModel,
@@ -106,7 +106,7 @@ function NewModelHead({
   const chosen = providers.find(
     (provider) => provider.name === values.provider,
   );
-  // AC-13.2: a provider whose kind serves no embedding model is not offered one.
+  // a provider whose kind serves no embedding model is not offered one.
   const embeddings = chosen?.servesEmbeddings ?? true;
 
   const choosePurpose = (purpose: ModelPurpose): void => {
@@ -248,7 +248,7 @@ type ModelDialogProps = {
   providers: readonly ModelProviderView[];
   /** The saved defaults: a new model of a purpose without one offers "Make default"; unknown — not offered. */
   defaults: ModelDefaults | undefined;
-  /** Re-reads the "Models" section: after a save, and when the model being changed is already gone (KD-1). */
+  /** Re-reads the "Models" section: after a save, and when the model being changed is already gone. */
   reloadAll: () => void;
 };
 
@@ -258,7 +258,7 @@ const DEFAULT_OF: Readonly<Record<ModelPurpose, keyof ModelDefaults>> = {
 };
 
 /**
- * The notice after models were added (MP-06, MK-03): "Make default" when a purpose of them has no default model yet,
+ * The notice after models were added: "Make default" when a purpose of them has no default model yet,
  * the chat first; the MP-01 form holds the value, so the action only takes the admin to its field.
  */
 export function notifyAdded(
@@ -288,7 +288,7 @@ export function notifyAdded(
 }
 
 /**
- * UXRD MP-06: "Add model" and "Edit" — one dialog form. A taken id is the error of the field
+ * "Add model" and "Edit" — one dialog form. A taken id is the error of the field
  * "Model name at the provider"; a provider gone meanwhile or one that serves no embeddings is the form's error
  * (`describeAdminError`); a model removed meanwhile (`MODEL_NOT_FOUND`) re-reads the section.
  */

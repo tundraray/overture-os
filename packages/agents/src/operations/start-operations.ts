@@ -36,7 +36,7 @@ import { AgentStarts, type StartedRun } from './agent-starts';
 import { agentNotFound, agentTask, asAgent } from './operation-support';
 
 /**
- * Where a restart takes its version (data-model design-agents.md): an
+ * Where a restart takes its version: an
  * agent or a root starts anew on the active version of the same agent, as the owner sees it now, under the
  * restarted conversation's name; a subagent and a forked child restart on the version, name and model of the
  * restarted conversation. A forked root starts anew like any root.
@@ -67,7 +67,7 @@ export class StartOperations {
   constructor(
     @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(Sessions) private readonly sessions: Sessions,
-    /** A restart repeats the assignment of the restarted session's `task` entry (KD-6). */
+    /** A restart repeats the assignment of the restarted session's `task` entry. */
     @Inject(History) private readonly history: History,
     @Inject(TaskControl)
     private readonly tasks: Pick<TaskControl, 'get'>,
@@ -83,10 +83,11 @@ export class StartOperations {
   }
 
   /**
-   * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the first message
-   * carries one (turn-context KD-2). A schedule's start carries its mark, which goes to the root's `task`
-   * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
-   * delegation's start puts its mark into the root's task input (task-tracker KD-4).
+   * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the
+   * first message
+   * carries one. A schedule's start carries its mark, which goes to the root's `task`
+   * entry, and the title, written in the transaction that creates the root. A tracker
+   * delegation's start puts its mark into the root's task input.
    */
   async start({
     agentId,
@@ -226,8 +227,8 @@ export class StartOperations {
       subagent: session.origin.subagent,
       model: session.model,
     };
-    // AC-09.2: the same assignment and parent; the version by the start table, the model by the chain
-    // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
+    // the same assignment and parent; the version by the start table, the model by the chain
+    // with the same parent. The history starts anew, and a restarted fork does not inherit its parent's.
     const started =
       session.cli === null
         ? await this.starts.startRun(
@@ -307,7 +308,7 @@ export class StartOperations {
     };
   }
 
-  /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */
+  /** The model of the parent's conversation, the second link of the chain; `null` for a root. */
   private async parentModel(parentId: string | null): Promise<string | null> {
     if (parentId === null) return null;
     const parent = await this.sessions.get(parentId);

@@ -143,7 +143,7 @@ export function poolWrite(
   };
 }
 
-/** The pool of a test run (design-trainer-dialog.md, KD-7; UXRD MC-5): four tasks ordered by their numbers, the first in progress. */
+/** The pool of a test run: four tasks ordered by their numbers, the first in progress. */
 export const TEST_RUN_POOL_TASKS: readonly SessionTask[] = (
   [
     [
@@ -185,7 +185,7 @@ export function testRunPoolWrite(
     status: SessionTaskStatus,
     description?: string,
   ])[],
-  /** The task requested round `round` adds to the pool, under the number it gets (KD-7). */
+  /** The task requested round `round` adds to the pool, under the number it gets. */
   requested?: {
     readonly number: number;
     readonly round: number;

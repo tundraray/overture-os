@@ -16,7 +16,7 @@ import {
 import { apiRequest } from './api-request';
 
 /**
- * The user's schedules client (design-schedules.md, Contract Definitions): one function per
+ * The user's schedules client (Contract Definitions): one function per
  * route, each one `apiRequest` parsed by the contract schema. The owner is never sent: the server takes them
  * from the session.
  */

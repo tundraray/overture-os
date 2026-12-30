@@ -45,7 +45,7 @@ const TRAINER_RUN_NAMES = {
 };
 
 /**
- * A built-in name in the page's language (design-web.md, KD-6; UXRD MC-7): a built-in record or role still
+ * A built-in name in the page's language: a built-in record or role still
  * under its seeded name shows the catalogue's name in `locale`; a name an administrator gave shows as it is. Nobody
  * renames a plugin shipped with the product, so it always shows the catalogue's name.
  */
@@ -61,7 +61,7 @@ function seededNameIn(
 
 /**
  * The name of a library record, or of a role, in the page's language. A plugin's record comes to its
- * recipient as `plugin:name` and shows without the prefix: the label names the plugin (plugins KD-4).
+ * recipient as `plugin:name` and shows without the prefix: the label names the plugin.
  */
 export function builtinName(
   named: {

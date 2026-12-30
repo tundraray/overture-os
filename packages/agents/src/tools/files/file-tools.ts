@@ -55,9 +55,9 @@ export interface FileToolsDeps {
 }
 
 /**
- * `read_file` and `save_file` (conversation-files KD-5): every agent's own tools. The caller's agent and owner come
- * from `ToolCaller`; a file the agent's history does not refer to reads as a missing one (KD-2). The log names the
- * file by id, name and size, never its text, a page or `content` (NFR-01).
+ * `read_file` and `save_file`: every agent's own tools. The caller's agent and owner come
+ * from `ToolCaller`; a file the agent's history does not refer to reads as a missing one. The log names the
+ * file by id, name and size, never its text, a page or `content`.
  */
 export function createFileTools(
   deps: FileToolsDeps,

@@ -34,12 +34,12 @@ type BoardDragInput = {
   boardRef: RefObject<HTMLElement | null>;
   /** The column a card stands in now: its pending status after a move. */
   statusOf: (taskId: string) => TrackerTaskStatus | undefined;
-  /** The move a status button makes (KD-3). */
+  /** The move a status button makes. */
   onDrop: (taskId: string, status: TrackerTaskStatus) => void;
 };
 
 /**
- * KD-3: a card dragged with a mouse onto another column takes its status by the same move as its status button. The
+ * a card dragged with a mouse onto another column takes its status by the same move as its status button. The
  * board scrolls sideways while the pointer stands at its edge. Returns the drag in progress, to draw, the board's
  * pointer-down handler and the ref of the copy that follows the pointer.
  */

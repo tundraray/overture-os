@@ -92,7 +92,7 @@ const cases: Case[] = [
       },
     },
   },
-  // KD-2, DC-2: a 403 ADMIN_REQUIRED calls the admin-required handler once before the caller gets the error, and another 403 does not
+  // a 403 ADMIN_REQUIRED calls the admin-required handler once before the caller gets the error, and another 403 does not
   {
     name: 'a 403 ADMIN_REQUIRED calls the admin-required handler once before the caller gets the error',
     registerHandler: true,
@@ -127,7 +127,7 @@ const cases: Case[] = [
       },
     },
   },
-  // history-organisation MC-11: the refusal names the file inside the export and the limit
+  // the refusal names the file inside the export and the limit
   {
     name: 'a 413 IMPORT_FILE_TOO_LARGE carries the file name and the limit from the body',
     registerHandler: true,
@@ -159,7 +159,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// DC-13 (core share): 401 goes to the registered handler with its code before the caller gets the error
+// 401 goes to the registered handler with its code before the caller gets the error
 describe('apiRequest: error answers', () => {
   it.each(cases)(
     '$name',
@@ -280,7 +280,7 @@ const uploadCases: UploadCase[] = [
   },
 ];
 
-// conversation-files KD-4, DC-4: the refusal line needs the limit, and an upload never bypasses the 401 handler
+// the refusal line needs the limit, and an upload never bypasses the 401 handler
 describe('uploadFile: error answers', () => {
   it.each(uploadCases)('$name', async ({ answer, expected }) => {
     vi.stubGlobal('XMLHttpRequest', TestXmlHttpRequest);
@@ -314,7 +314,7 @@ describe('uploadFile: error answers', () => {
   });
 });
 
-// history-organisation KD-7: the import sends its file and mark as parts. Red when `apiRequest` sets the JSON header
+// the import sends its file and mark as parts. Red when `apiRequest` sets the JSON header
 // or turns the body into a string — the server then sees no parts.
 describe('apiRequest: a FormData body', () => {
   it('goes as multipart with its parts, not as JSON', async () => {

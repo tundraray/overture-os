@@ -30,7 +30,7 @@ function onScreen(steps: readonly Step[]) {
   return currentEdit(pending, task)?.fields ?? null;
 }
 
-// tracker-extras KD-5, AC-07.4: a choice stays on screen until the server has it, and the next choice builds on it.
+// a choice stays on screen until the server has it, and the next choice builds on it.
 // Red if a read landing during a save drops the edit (a second label is sent without the first: a lost update), or
 // if one refusal drops the other fields still being saved.
 describe('the pending edit of the task screen', () => {

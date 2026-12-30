@@ -98,7 +98,7 @@ export function PaletteDialog({
           aria-label={t('title')}
           className={POPUP}
           onKeyDown={(event) => {
-            // Ctrl/⌘+K is the window's own key to close it (KD-4); the shell's handler leaves it while it is open.
+            // Ctrl/⌘+K is the window's own key to close it; the shell's handler leaves it while it is open.
             if (matchShortcut(event.nativeEvent) !== 'palette') return;
             event.preventDefault();
             close();

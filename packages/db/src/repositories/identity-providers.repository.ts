@@ -77,7 +77,7 @@ export class IdentityProvidersRepository {
     return row;
   }
 
-  /** A new provider, always disabled (DC-6). */
+  /** A new provider, always disabled. */
   async insert(values: NewIdentityProviderRow): Promise<IdentityProviderRow> {
     const [row] = await this.db.client
       .insert(identityProviders)
@@ -108,7 +108,7 @@ export class IdentityProvidersRepository {
     return row.id;
   }
 
-  /** Deletes the request of this `state` and returns it: a second return finds nothing (DC-4). */
+  /** Deletes the request of this `state` and returns it: a second return finds nothing. */
   async consumeProviderLogin(state: string) {
     const [row] = await this.db.client
       .delete(identityLoginRequests)

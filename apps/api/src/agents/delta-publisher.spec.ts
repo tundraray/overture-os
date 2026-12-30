@@ -77,7 +77,7 @@ describe('DeltaPublisher', () => {
   });
 
   /**
-   * KD-3 (design-chat.md): the coalescing rule and the NOTIFY limit.
+   * the coalescing rule and the NOTIFY limit.
    * PROPERTY: the published pieces join into the input; each piece's offset is the length of everything
    * published before it; the first part goes out without waiting; each JSON payload is at most 7900
    * UTF-8 bytes and no piece cuts a surrogate pair.

@@ -3,7 +3,7 @@ import { procedureToolName } from '@overture-os/contracts';
 import { foldCalls, launchedAgentIds } from './call-state';
 import type { HistoryContent, HistoryEntry } from './history-entries';
 
-// Invariants 1, 2 (design-agents.md): the state of a call is which of its records exist — the rule the
+// Invariants 1, 2: the state of a call is which of its records exist — the rule the
 // tool step, an interrupt, a stop and `history` all read a call by.
 
 const AT = new Date('2026-11-20T10:00:00.000Z');
@@ -133,7 +133,7 @@ describe('the state of a tool call is derived from the records its history holds
   });
 });
 
-// AC-02.3: an operation is reconstructed from the same journal as its parent.
+// an operation is reconstructed from the same journal as its parent.
 describe('procedure operation records', () => {
   const parent = entry(1, 'model_answer', {
     text: 'working',
@@ -189,7 +189,7 @@ describe('procedure operation records', () => {
   });
 });
 
-// chat-aui-model design-timeline.md KD-4, AC-04.5, AC-05.4: a launching call names the agents it started, in
+// a launching call names the agents it started, in
 // launch order, from its own records; a call that started nothing names none.
 describe('the agents a call launched', () => {
   const sentTask = (seq: number, callId: string, taskIds: string[]) =>

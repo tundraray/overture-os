@@ -38,7 +38,7 @@ import { McpAdminService } from './mcp-admin.service';
 import { mcpAnswer } from './mcp.errors';
 
 /**
- * The MCP server registry for an administrator (design-mcp-connect.md, Contract Definitions): a read calls
+ * The MCP server registry for an administrator (Contract Definitions): a read calls
  * `McpRegistry`, a write `McpAdminService`, which writes through `McpRegistry` and audits.
  */
 @Controller('admin/mcp-servers')
@@ -71,7 +71,7 @@ export class AdminMcpServersController {
     return mcpAnswer(this.registry.get(name));
   }
 
-  /** The OAuth return address of a server of that name (AC-35.1). 400 for a name the registration would refuse. */
+  /** The OAuth return address of a server of that name. 400 for a name the registration would refuse. */
   @Get(':name/callback-url')
   async callbackUrl(
     @Param('name', new ZodValidationPipe(McpServerNameSchema)) name: string,

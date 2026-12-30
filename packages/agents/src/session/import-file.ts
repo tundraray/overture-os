@@ -80,8 +80,9 @@ function exportFileOf(json: unknown) {
 }
 
 /**
- * The entries as an import writes them (history-organisation KD-6): what ties them to the source's other rows or to
- * the source's model stays behind — the computers of the source's owner, the schedule mark, the plan mode and the context of a message, the subagent tasks of a
+ * The entries as an import writes them: what ties them to the source's other rows or to
+ * the source's model stays behind — the computers of the source's owner, the schedule mark, the plan mode and the
+ * context of a message, the subagent tasks of a
  * delegated call (its children are not in the file, so an open one closes as interrupted like any other call) and
  * the reasoning parts of a model answer: without the source's signature a provider may refuse them on the next turn.
  * The order of the answer's parts names the reasoning, so it goes too.
@@ -141,7 +142,7 @@ export function mentionedRootsByFile(
 }
 
 /**
- * The title of an imported conversation (history-organisation DC-16): the source's title, a space and the mark the
+ * The title of an imported conversation: the source's title, a space and the mark the
  * web sends in the user's language, cut at the title limit; an untitled source stays untitled.
  */
 export function importedTitle(
@@ -156,7 +157,7 @@ export function importedTitle(
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /**
- * The value with every old file id replaced by its new one (KD-6, DC-12): a file id is a uuid, unique, so its every
+ * The value with every old file id replaced by its new one: a file id is a uuid, unique, so its every
  * occurrence — an attachment, a call's arguments, a saved file, a compaction's file list, a full result — is a
  * reference to that file. One pass over the text, each uuid looked up in the map: the time grows with the text, not
  * with the number of files.
@@ -172,7 +173,7 @@ export function withNewFileIds<T>(
 }
 
 /**
- * The entries with the document of each subagent's report pointing at its new row (KD-6, DC-12): a document id is a
+ * The entries with the document of each subagent's report pointing at its new row: a document id is a
  * number, which a text may hold for another reason, so only the report's document field is rewritten. A document the
  * file does not hold keeps its id.
  */

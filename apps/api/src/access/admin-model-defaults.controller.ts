@@ -27,7 +27,7 @@ export class AdminModelDefaultsController {
     return this.access.modelDefaults();
   }
 
-  /** `ModelDefaults`; 422 MODEL_DEFAULT_INVALID with `reason` and the rejected id in `model` (AC-06.2). */
+  /** `ModelDefaults`; 422 MODEL_DEFAULT_INVALID with `reason` and the rejected id in `model`. */
   @Put()
   update(
     @Body(new ZodValidationPipe(UpdateModelDefaultsBodySchema))

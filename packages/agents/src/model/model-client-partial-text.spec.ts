@@ -1,5 +1,3 @@
-// design-steps.md KD-2, AC-01.6 (rule), AC-01.7 (the release half); chat-elements KD-4 (the time of the first part).
-// `ModelClient` over the scripted seam with the ledger and gate doubles, as model-client.spec.ts.
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Logger } from '@overture-os/common';
@@ -296,9 +294,9 @@ function movedClock(): Clock & { set(iso: string): void } {
 
 const END = '2026-12-12T10:00:09.000Z';
 
-describe('ModelClient takes the time of the first part of any kind (chat-elements KD-4)', () => {
+describe('ModelClient takes the time of the first part of any kind', () => {
   // Rows (the parts in order -> `firstTokenAt` of the answer and of the held partial text).
-  // Catches: the time taken from the first text part only, or from the end of the call (AC-12.1, the partial answer).
+  // Catches: the time taken from the first text part only, or from the end of the call (the partial answer).
   // @category: core-functionality  @dependency: ModelClient  @complexity: low
   it.each<[string, readonly TimedPart[], string]>([
     [

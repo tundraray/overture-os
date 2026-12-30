@@ -10,7 +10,7 @@ export type NewPushSubscriptionRow = Omit<
   'id' | 'writtenAt'
 >;
 
-/** Drizzle queries of `push_subscriptions` (attention-push design-server.md, Data Model, KD-2, KD-3). */
+/** Drizzle queries of `push_subscriptions`. */
 export class PushSubscriptionsRepository {
   constructor(private readonly db: Db) {}
 

@@ -7,14 +7,14 @@ import type {
 } from '@overture-os/contracts';
 
 /**
- * What the browser allows (live-feed UXRD LF-04): not asked yet, granted, denied, unavailable on a page
+ * What the browser allows: not asked yet, granted, denied, unavailable on a page
  * without https, or no notifications in this browser at all.
  */
 export type NotificationPermissionState =
   'default' | 'granted' | 'denied' | 'insecure' | 'unsupported';
 
 /**
- * The device's connection to push (attention-push design-web.md, State Transitions): `connected` — the server
+ * The device's connection to push: `connected` — the server
  * accepted this tab's write of the browser's subscription; `failed` — a step did not work or the browser lost the
  * subscription.
  */
@@ -38,12 +38,12 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
    */
   refresh: () => Promise<void>;
   /**
-   * Connects the device (Flow 1): registers `/sw.js`, subscribes the browser under the server's key and writes the
+   * Connects the device: registers `/sw.js`, subscribes the browser under the server's key and writes the
    * subscription with `language`. Does nothing without push support or permission.
    */
   connect: (language: Language) => Promise<void>;
   /**
-   * Sends the test notification to this browser's subscription (Flow 2). `gone` unsubscribes the browser and leaves
+   * Sends the test notification to this browser's subscription. `gone` unsubscribes the browser and leaves
    * the device not connected; a request that failed is logged and answers `unreachable` (DD DC-7). Absent where the
    * app shows its notifications without push: there the test is one of them.
    */
@@ -53,7 +53,7 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
    * or a subscription. A browser error is thrown to the caller.
    */
   endpoint: () => Promise<string | null>;
-  /** Asks the browser; call it only from the user's click (UXRD KD-3). Resolves with the new state. */
+  /** Asks the browser; call it only from the user's click. Resolves with the new state. */
   ask: () => Promise<NotificationPermissionState>;
   dismissOffer: () => void;
   noteMessageAccepted: () => void;
@@ -61,7 +61,7 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
 
 /**
  * The offer LF-03 shows while the browser has not been asked, the user's default level is not `off`, the
- * offer was not dismissed in this browser and an agent has started work from this tab (design-web.md, C3).
+ * offer was not dismissed in this browser and an agent has started work from this tab (C3).
  */
 export function offerShown(
   state: NotificationsState,

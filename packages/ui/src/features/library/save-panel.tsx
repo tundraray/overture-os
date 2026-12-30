@@ -41,7 +41,7 @@ export type SavePanelProps = {
    */
   nextStep: { label: string; run: () => void } | null;
   onDiscard: () => void;
-  /** A new system record (deep-agents DA-14): "Cancel" in place of "Discard changes" leaves the page. */
+  /** A new system record: "Cancel" in place of "Discard changes" leaves the page. */
   onCancel?: () => void;
   /** The button that takes the focus after a save. */
   nextStepRef: Ref<HTMLButtonElement>;

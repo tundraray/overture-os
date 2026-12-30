@@ -19,7 +19,7 @@ type PageContainerProps = {
 };
 
 /**
- * The column of every screen but the feed (KD-5): it owns the scroller, the gutters, the gap
+ * The column of every screen but the feed: it owns the scroller, the gutters, the gap
  * under the header, the fade on scroll and the bottom panel a descendant fills through `PageFooter`.
  */
 export function PageContainer({ variant, children }: PageContainerProps) {
@@ -33,7 +33,7 @@ export function PageContainer({ variant, children }: PageContainerProps) {
           data-slot="page-scroller"
           onScroll={onScroll}
           // The gutter is kept like the feed's always-shown scrollbar, so the column does not shift between screens.
-          // Below 768 px the header lies over the page: the column starts under it (`--page-top`, HD-01).
+          // Below 768 px the header lies over the page: the column starts under it.
           className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] max-md:pt-(--page-top,0px)"
         >
           <div

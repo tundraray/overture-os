@@ -10,7 +10,7 @@ import { app } from './app';
 import { createdAt, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 
-/** Session of a user; its limits are computed from the settings, not stored (KD-2). */
+/** Session of a user; its limits are computed from the settings, not stored. */
 export const identitySessions = app.table(
   'identity_sessions',
   {
@@ -29,7 +29,7 @@ export const identitySessions = app.table(
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
-    /** Why the session was ended (`account_disabled`, DC-9); null while it is live. */
+    /** Why the session was ended; null while it is live. */
     endedReason: text('ended_reason'),
   },
   (t) => [

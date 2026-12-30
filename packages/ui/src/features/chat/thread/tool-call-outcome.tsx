@@ -50,14 +50,14 @@ export function useKnownConnections(): readonly McpConnection[] {
   return useStore(mcpConnections, (state) => state.rows);
 }
 
-/** The library's start tools: their refusals name the record (MC-16, MC-17; DC-02, RN-06). */
+/** The library's start tools: their refusals name the record. */
 export const LIBRARY_TOOLS = new Set<string>([
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
 ]);
 
 /**
- * The name a start call gives and the kind it starts (data-model design-agents.md, KD-5): `agent` of
+ * The name a start call gives and the kind it starts: `agent` of
  * `start_agent`, `deepAgent` of `start_deep_agent`; an empty name when the argument is not a string.
  */
 export function libraryCallOf(

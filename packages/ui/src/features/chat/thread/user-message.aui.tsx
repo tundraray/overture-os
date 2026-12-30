@@ -53,7 +53,7 @@ function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
 }
 
-/** conversation-files CF-06: the message's files over its bubble, addressed by the conversation the feed stands in. */
+/** the message's files over its bubble, addressed by the conversation the feed stands in. */
 const UserMessageFiles: FC<{ files: readonly FileSummary[] }> = ({ files }) => {
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (files.length === 0 || threadId === null) return null;
@@ -66,9 +66,9 @@ export const UserMessage: FC = () => {
   );
   const isTask = useAuiState((s) => feedKindOf(s) === 'task');
   const tools = useMessageTools();
-  // custom-agents KD-5: the chips of the records the message was sent with.
+  // the chips of the records the message was sent with.
   const records = chosenRecords(tools);
-  // schedules SH-07: the schedule that sent the message (`FeedMessageMeta.schedule`).
+  // the schedule that sent the message (`FeedMessageMeta.schedule`).
   const sentBy = useAuiState(
     (s): unknown => s.message.metadata.custom['schedule'],
   );
@@ -76,9 +76,9 @@ export const UserMessage: FC = () => {
   const fromAssistant = useAuiState(
     (s) => s.message.metadata.custom['fromAssistant'] === true,
   );
-  // create-and-test CT-03: a message for the trainer carries the action chip, without «✕».
+  // a message for the trainer carries the action chip, without «✕».
   const testRun = choosesTrainer(tools);
-  // AV-03: a deep agent's task reads as its brief.
+  // a deep agent's task reads as its brief.
   const Brief = isTask ? TaskBrief : undefined;
   const t = useTranslations('chat');
   const sourceCaptionText = useSourceCaption();
@@ -92,7 +92,7 @@ export const UserMessage: FC = () => {
   const markProps = useMessageMarkProps();
   const files = useMessageFiles();
   const mentions = useMessageMentions();
-  // CF-06: a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
+  // a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
   const textShown = useAuiState(hasVisibleText);
   const bubbleShown = textShown || Brief !== undefined || files.length === 0;
   return (
@@ -121,7 +121,7 @@ export const UserMessage: FC = () => {
         {testRun && (
           <Chip icon={TEST_RUN_ICON} name={t('composer.testRun.name')} />
         )}
-        {/* MN-03: the message's pills over the bubble, before its tiles. */}
+        {/* the message's pills over the bubble, before its tiles. */}
         <MessagePills mentions={mentions} />
         <UserMessageFiles files={files} />
 
@@ -132,7 +132,7 @@ export const UserMessage: FC = () => {
             {bubbleShown && (
               <ChatMessageRow
                 role="user"
-                // A task's brief is not the message's text: no selection actions over it (DC-1).
+                // A task's brief is not the message's text: no selection actions over it.
                 {...(Brief && { 'data-aui-quote-selectable': 'false' })}
                 className={SEARCH_MARK_USER_BUBBLE_CLASS}
               >
@@ -161,7 +161,7 @@ const UserActionBar: FC = () => {
   );
   const visibility = useActionBarVisibility();
   return (
-    // AC-07.2: hidden while the feed's own agent works, as the reply's.
+    // hidden while the feed's own agent works, as the reply's.
     <ActionBarPrimitive.Root hideWhenRunning asChild>
       <MessageActions className={visibility}>
         {UserActions !== undefined && <UserActions />}
