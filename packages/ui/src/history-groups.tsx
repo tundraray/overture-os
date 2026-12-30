@@ -10,8 +10,9 @@ import {
 import { useTranslations } from 'use-intl';
 import {
   historyGroupKey,
-  type HistoryGroup,
   type ListPlaceActions,
+  type ThreadGroup,
+  type ThreadListEntry,
 } from '@overture-os/client';
 import type { ThreadPlaceRequest } from '@overture-os/contracts';
 import { cn } from './utils';
@@ -31,8 +32,6 @@ import {
 } from './section-header';
 import type { RowPlace } from './move-to-section-menu';
 
-export type HistoryEntry = { id: string; remoteId: string | undefined };
-
 type PlacementControls = {
   dragged: boolean;
   place: RowPlace;
@@ -41,7 +40,7 @@ type PlacementControls = {
 /** Whether a group is where a place request puts the conversation. */
 const isPlaceOf =
   (request: ThreadPlaceRequest) =>
-  (group: HistoryGroup<HistoryEntry>): boolean => {
+  (group: ThreadGroup): boolean => {
     if (request.place === 'pinned') return group.kind === 'pinned';
     if (request.place === 'dates') return group.kind === 'date';
     return group.kind === 'section' && group.section.id === request.sectionId;
@@ -50,7 +49,7 @@ const isPlaceOf =
 /** A conversation whose link takes focus once it is drawn in a group `into` accepts (UXRD, «Фокус после действий»). */
 type FocusWhenPlaced = {
   entryId: string;
-  into: (group: HistoryGroup<HistoryEntry>) => boolean;
+  into: (group: ThreadGroup) => boolean;
 };
 
 /** ↑/↓ — previous/next thread link across group boundaries, Home/End — first/last; other keys are left alone. */
@@ -74,19 +73,24 @@ function moveFocusBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
   links[nextIndex]?.focus();
 }
 
-export function HistoryGroups<Entry extends HistoryEntry>({
+export function HistoryGroups({
   groups,
   places,
   renderItem,
 }: {
-  groups: readonly HistoryGroup<Entry>[];
+  groups: readonly ThreadGroup[];
   places: ListPlaceActions;
-  renderItem: (entry: Entry, controls: PlacementControls) => ReactNode;
+  renderItem: (
+    entry: ThreadListEntry,
+    controls: PlacementControls,
+  ) => ReactNode;
 }) {
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
   // HO-02 "New section": the conversation the field's section is made for.
-  const [newSectionFor, setNewSectionFor] = useState<Entry | null>(null);
+  const [newSectionFor, setNewSectionFor] = useState<ThreadListEntry | null>(
+    null,
+  );
   const focusWhenPlaced = useRef<FocusWhenPlaced | null>(null);
   const { requestSectionDelete, sectionDeleteDialog } = useSectionDeletion({
     rootRef,
@@ -111,7 +115,7 @@ export function HistoryGroups<Entry extends HistoryEntry>({
   );
 
   const placeWithFocus = async (
-    entry: Entry,
+    entry: ThreadListEntry,
     request: ThreadPlaceRequest,
   ): Promise<void> => {
     if (entry.remoteId === undefined) return;
@@ -121,7 +125,7 @@ export function HistoryGroups<Entry extends HistoryEntry>({
   };
 
   const createSectionWith = async (
-    entry: Entry,
+    entry: ThreadListEntry,
     name: string,
   ): Promise<void> => {
     setNewSectionFor(null);
@@ -136,7 +140,7 @@ export function HistoryGroups<Entry extends HistoryEntry>({
       focusWhenPlaced.current = null;
   };
 
-  const cancelNewSection = (entry: Entry): void => {
+  const cancelNewSection = (entry: ThreadListEntry): void => {
     setNewSectionFor(null);
     const root = rootRef.current;
     if (root !== null) actionsButtonOf(root, entry.id)?.focus();
@@ -172,7 +176,7 @@ export function HistoryGroups<Entry extends HistoryEntry>({
     };
   };
 
-  const renderRow = (entry: Entry, group: HistoryGroup<Entry>): ReactNode =>
+  const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
     renderItem(entry, {
       dragged: drag?.kind === 'thread' && drag.entryId === entry.id,
       place: {
@@ -235,16 +239,16 @@ type SectionControls = Pick<
 };
 
 /** One group of the list: a date group or the pinned ones under their label, a section under its header (HO-01, HO-02). */
-function ListGroup<Entry extends HistoryEntry>({
+function ListGroup({
   group,
   before,
   renderItem,
   section,
 }: {
-  group: HistoryGroup<Entry>;
+  group: ThreadGroup;
   /** The new section's field, standing just before this group. */
   before: ReactNode;
-  renderItem: (entry: Entry) => ReactNode;
+  renderItem: (entry: ThreadListEntry) => ReactNode;
   section: SectionControls | null;
 }) {
   const t = useTranslations('shell');

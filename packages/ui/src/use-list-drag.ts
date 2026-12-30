@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { usePointerDrag, type PointerDragMove } from './use-pointer-drag';
-import type { HistoryGroup, ListPlaceActions } from '@overture-os/client';
-import type { HistoryEntry } from './history-groups';
+import type { ListPlaceActions, ThreadGroup } from '@overture-os/client';
 import { SECTION_HEADER_ATTRIBUTE } from './section-header';
 import { THREAD_LINK_SELECTOR, THREAD_ROW_ATTRIBUTE } from './history-focus';
 
@@ -23,7 +22,7 @@ const sameDrag = (a: ListDrag | null, b: ListDrag | null): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 type ListDragInput = {
-  groups: readonly HistoryGroup<HistoryEntry>[];
+  groups: readonly ThreadGroup[];
   sections: readonly { id: string; name: string }[];
   places: Pick<ListPlaceActions, 'place' | 'moveSection'>;
 };

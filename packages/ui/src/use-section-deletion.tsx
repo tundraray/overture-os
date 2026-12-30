@@ -9,15 +9,11 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from './confirm-dialog';
-import type { HistoryGroup, ListPlaceActions } from '@overture-os/client';
+import type { ListPlaceActions, ThreadGroup } from '@overture-os/client';
 import { linkOfRow, THREAD_LINK_SELECTOR } from './history-focus';
 import { SECTION_ACTIONS_ATTRIBUTE } from './section-header';
-import type { HistoryEntry } from './history-groups';
 
-export type SectionGroup = Extract<
-  HistoryGroup<HistoryEntry>,
-  { kind: 'section' }
->;
+export type SectionGroup = Extract<ThreadGroup, { kind: 'section' }>;
 
 function sectionActionsOf(
   root: HTMLElement,

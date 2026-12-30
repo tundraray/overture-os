@@ -13,19 +13,20 @@ import {
   type SetStateAction,
 } from 'react';
 import type {
-  HistoryGroup,
+  ThreadGroup,
   ThreadListEntry,
   MessageRecipients,
 } from '@overture-os/client';
-import { focusTargetAmong, focusTargetAfterRemoval } from './history-focus';
+import { focusTargetAmong } from './history-focus';
 import { SelectionBar, type SelectionActions } from './selection-bar';
 import type { SelectedDialogProps } from './features/shell/history/send-to-selected-dialog';
+
 export type RowSelection = {
   selected: boolean;
   onSelect: (mode: 'toggle' | 'range') => void;
 };
 
-/** The selection of rows (read-marks KD-6): entry ids, and the last selected row where a Shift range starts. */
+/** The selection of rows: entry ids, and the last selected row where a Shift range starts. */
 type Selection = { ids: ReadonlySet<string>; anchor: string | null };
 
 const NO_SELECTION: Selection = { ids: new Set(), anchor: null };
@@ -104,20 +105,23 @@ export function HistorySelectionProvider({
   );
 }
 
-export function HistorySelection<Entry extends ThreadListEntry>({
+export function HistorySelection({
   groups,
   actions,
-  openThreadId,
-  focusComposer,
+  onRemoving,
   onOpenMessage,
   children,
 }: {
-  groups: readonly HistoryGroup<Entry>[] | undefined;
-  actions: SelectionActions<Entry>;
-  openThreadId: string | undefined;
-  focusComposer: () => void;
+  groups: readonly ThreadGroup[] | undefined;
+  actions: SelectionActions;
+  /** Rows are about to leave the list: the list moves focus once they are gone. */
+  onRemoving: (
+    entries: readonly ThreadListEntry[],
+  ) => (removedCount: number) => void;
   onOpenMessage: () => void;
-  children: (selectionFor: (entry: Entry) => RowSelection) => ReactNode;
+  children: (
+    selectionFor: (entry: ThreadListEntry) => RowSelection,
+  ) => ReactNode;
 }) {
   const session = useContext(SelectionContext);
   if (!session)
@@ -153,39 +157,6 @@ export function HistorySelection<Entry extends ThreadListEntry>({
       ),
     );
 
-  // The result and the list can arrive in either order. Focus follows only the successfully removed rows.
-  const [removal, setRemoval] = useState<{
-    ids: readonly string[];
-    count: number;
-    openId: string | undefined;
-    neighbour: HTMLElement | null;
-  } | null>(null);
-  const focusAfterRemoval = (entries: readonly Entry[]) => {
-    const ids = entries.map((entry) => entry.id);
-    const root = rootRef.current;
-    const neighbour = root && focusTargetAfterRemoval(root, ids);
-    return (count: number) =>
-      setRemoval({ ids, count, openId: openThreadId, neighbour });
-  };
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root || !removal || !groups) return;
-    const listedIds = new Set(
-      groups.flatMap((group) => group.entries.map((entry) => entry.id)),
-    );
-    const remaining = removal.ids.filter((id) => listedIds.has(id));
-    if (removal.ids.length - remaining.length < removal.count) return;
-    setRemoval(null);
-    if (
-      removal.openId &&
-      removal.ids.includes(removal.openId) &&
-      !listedIds.has(removal.openId)
-    )
-      focusComposer();
-    else if (remaining.length) focusTargetAmong(root, remaining)?.focus();
-    else if (removal.neighbour?.isConnected) removal.neighbour.focus();
-    else focusTargetAmong(root, [])?.focus();
-  }, [removal, groups, focusComposer]);
   return (
     <div ref={rootRef} className="flex flex-col">
       {selectedEntries.length > 0 && (
@@ -198,7 +169,7 @@ export function HistorySelection<Entry extends ThreadListEntry>({
           }}
           sendButtonRef={sendButtonRef}
           onClear={() => setSelection(NO_SELECTION)}
-          onRemoving={focusAfterRemoval}
+          onRemoving={onRemoving}
           onRestored={(entry) =>
             requestAnimationFrame(
               () =>
