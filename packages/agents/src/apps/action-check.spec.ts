@@ -1,6 +1,5 @@
 import type { PluginAction } from '@overture-os/contracts';
 
-import type { AuditRecord } from '../access-gate';
 import type { RecordHeader } from '../start/record-library';
 import type { OutsideToolInput } from '../tools/tool';
 import {
@@ -27,6 +26,13 @@ const CHANGE: PluginAction = {
   changes: true,
   executor: 'server',
 };
+/** An action the conversation allows by one command only. */
+const COMMAND: PluginAction = {
+  ...CHANGE,
+  name: 'run_command',
+  inputs: [{ name: 'command', description: 'The command', type: 'string' }],
+  grantBy: 'command',
+};
 const LOCAL: PluginAction = {
   ...READ,
   name: 'open_folder',
@@ -37,14 +43,13 @@ const LOCAL: PluginAction = {
 const PLUGIN: NonNullable<RecordHeader['pluginActions']> = {
   key: 'project_folder',
   pluginName: 'Project folder',
-  actions: [READ, CHANGE, LOCAL],
+  actions: [READ, CHANGE, COMMAND, LOCAL],
 };
 const PAIR = { server: 'plugin:project_folder', tool: 'add_note' };
 const NOTE = { text: 'Buy paper' };
 
 /** The tools of the plugin's actions; the app is gone for the user when one of them is launched. */
 function actionTools() {
-  const audits: AuditRecord[] = [];
   let runs = 0;
   const run = () => {
     runs += 1;
@@ -52,17 +57,13 @@ function actionTools() {
   };
   const tools = new PluginActionTools(
     { resolve: () => Promise.resolve(null) },
-    { run, read: run },
+    { change: run, read: run },
     { lastMessage: () => Promise.resolve(undefined) },
     { find: () => Promise.reject(new Error('not read by these tests')) },
     { read: () => Promise.reject(new Error('not read by these tests')) },
-    (entry) => {
-      audits.push(entry);
-      return Promise.resolve();
-    },
     (text) => text,
   ).toolsOf('app-1', PLUGIN);
-  return { tools, audits, runs: () => runs };
+  return { tools, runs: () => runs };
 }
 
 interface Call {
@@ -244,8 +245,27 @@ describe('the check of an action the agent calls', () => {
     );
   });
 
-  it('an action whose plugin was turned off right before the launch runs nothing and leaves one refusal record', async () => {
-    const { tools, audits, runs } = actionTools();
+  // Red if a command the user has not allowed runs without a card.
+  it.each<[string, string, PluginAction, 'run' | 'ask']>([
+    ['the allowed command runs', 'pnpm test', COMMAND, 'run'],
+    ['one more space asks again', 'pnpm  test', COMMAND, 'ask'],
+    ['another command asks', 'pnpm build', COMMAND, 'ask'],
+    ['another action asks', 'pnpm test', CHANGE, 'ask'],
+  ])('a permission for one command: %s', (_, command, action, expected) => {
+    const verdict = verdictOf({
+      action,
+      args: action === COMMAND ? { command } : { text: command },
+      consent: {
+        conversationPairs: [
+          { ...PAIR, tool: 'run_command', command: 'pnpm test' },
+        ],
+      },
+    });
+    expect(verdict.kind).toBe(expected);
+  });
+
+  it('an action whose plugin was turned off right before the launch runs nothing and is refused', async () => {
+    const { tools, runs } = actionTools();
     const tool = tools.find(({ action }) => action.declared === CHANGE)?.tool;
     if (tool?.mode !== 'outside') throw new Error('the action has no tool');
 
@@ -258,15 +278,5 @@ describe('the check of an action the agent calls', () => {
 
     expect(result).toMatchObject({ kind: 'refused', reason: 'plugin_off' });
     expect(runs()).toBe(0);
-    expect(audits).toEqual([
-      {
-        kind: 'tool_call_refused',
-        actor: 'user-1',
-        objectType: 'tool',
-        objectId: 'plugin:project_folder/add_note',
-        outcome: 'rejected',
-        reason: 'plugin_off',
-      },
-    ]);
   });
 });

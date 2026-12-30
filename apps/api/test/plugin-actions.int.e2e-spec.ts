@@ -320,13 +320,13 @@ describe('the actions of a shipped plugin', () => {
       ).toHaveLength(2);
       expect(await storedNotes()).toEqual(['Milk']);
       const runs = await auditOf(harness.pool, {
-        kind: 'app_function_call',
-        objectType: 'app',
+        kind: 'plugin_action_call',
+        objectType: 'tool',
         actors: [owner.session.id, stranger.session.id],
       });
       expect(runs.map(({ objectId }) => objectId)).toEqual([
-        `${plugin.appId}/add_note`,
-        `${plugin.appId}/list_notes`,
+        'plugin:project_folder/add_note',
+        'plugin:project_folder/list_notes',
       ]);
     },
     TEST_TIMEOUT_MS,

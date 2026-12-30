@@ -95,6 +95,12 @@ interface CallAnswer {
   readonly failure: AppToolFailure | null;
 }
 
+/** Answers a request of the script. */
+type AnswerRequest = (
+  request: BridgeRequest,
+  signal: AbortSignal,
+) => Promise<CallAnswer>;
+
 function value(result: unknown): CallAnswer {
   return { answer: { kind: 'value', value: result }, failure: null };
 }
@@ -147,8 +153,9 @@ function isArgsObject(args: unknown): args is Record<string, unknown> {
  * the sandbox through its own executor, with no limit of runs at once and no count of its calls, stopped only by the
  * time and memory of the sandbox settings. It sees only `input` and `callTool`: `store_*` goes to the store of the
  * run's app, `mcp__…` to `McpApps` with the viewer's rights; any other name, a function's among them, is rejected to
- * the script. The caller has checked that the viewer sees the app. Every run writes one `app_function_call` audit
- * record; the store and `McpApps` write their own for each call from inside.
+ * the script. The caller has checked that the viewer sees the app. A run of an open app and a trial write one
+ * `app_function_call` audit record; a plugin's action is audited by its call. The store and `McpApps` write their own
+ * for each call from inside.
  */
 @Injectable()
 export class AppFunctions {
@@ -165,15 +172,24 @@ export class AppFunctions {
     this.logger = logger.child({ service: 'agents.app-functions' });
   }
 
+  /** A function of an open app. */
   run(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
-    return this.execute(run, (request) =>
+    return this.audited(run, (request) =>
       this.answerRequest(run.scope, request),
     );
   }
 
-  /** The run of a function that only reads: a write to the store is rejected to the script. */
-  read(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
-    return this.execute(run, async (request) =>
+  /** The function of a plugin's changing action. */
+  async change(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
+    const { answer } = await this.execute(run, (request) =>
+      this.answerRequest(run.scope, request),
+    );
+    return answer;
+  }
+
+  /** The function of a plugin's reading action: a write to the store is rejected to the script. */
+  async read(run: AppFunctionRun): Promise<AppFunctionRunAnswer> {
+    const { answer } = await this.execute(run, async (request) =>
       request.op === 'call' && isStoreWrite(request.name)
         ? scriptError(
             'not_allowed',
@@ -182,6 +198,7 @@ export class AppFunctions {
           )
         : this.answerRequest(run.scope, request),
     );
+    return answer;
   }
 
   /**
@@ -194,7 +211,7 @@ export class AppFunctions {
     const toolFailures: AppToolFailure[] = [];
     let unansweredTool: string | null = null;
     let writeRejected = false;
-    const answer = await this.execute(run, async (request, signal) => {
+    const answer = await this.audited(run, async (request, signal) => {
       if (request.op !== 'call') return this.answerRequest(run.scope, request);
       if (isStoreWrite(request.name)) {
         writeRejected = true;
@@ -215,13 +232,30 @@ export class AppFunctions {
     return { answer, toolFailures, unansweredTool, writeRejected };
   }
 
+  /** Runs the function and writes its `app_function_call` record. */
+  private async audited(
+    run: AppFunctionRun,
+    answerRequest: AnswerRequest,
+  ): Promise<AppFunctionRunAnswer> {
+    const { answer, stopReason } = await this.execute(run, answerRequest);
+    await this.audit({
+      kind: 'app_function_call',
+      actor: run.scope.viewerId,
+      objectType: 'app',
+      objectId: `${run.scope.appId}/${run.fn.name}`,
+      outcome: answer.kind === 'value' ? 'success' : 'failed',
+      ...(stopReason === undefined ? {} : { reason: stopReason }),
+    });
+    return answer;
+  }
+
   private async execute(
     run: AppFunctionRun,
-    answerRequest: (
-      request: BridgeRequest,
-      signal: AbortSignal,
-    ) => Promise<CallAnswer>,
-  ): Promise<AppFunctionRunAnswer> {
+    answerRequest: AnswerRequest,
+  ): Promise<{
+    readonly answer: AppFunctionRunAnswer;
+    readonly stopReason: FailReason | undefined;
+  }> {
     const { scope, fn } = run;
     const logger = this.logger.child({ ...scope, function: fn.name });
     const startedAt = Date.now();
@@ -246,14 +280,6 @@ export class AppFunctions {
       logger,
     });
     const answer = appFunctionAnswer(outcome, refusal);
-    await this.audit({
-      kind: 'app_function_call',
-      actor: scope.viewerId,
-      objectType: 'app',
-      objectId: `${scope.appId}/${fn.name}`,
-      outcome: answer.kind === 'value' ? 'success' : 'failed',
-      ...stopReasonOf(outcome, answer),
-    });
     logger.info('app function finished', {
       outcome: answer.kind,
       reason: answer.kind === 'failed' ? answer.reason : null,
@@ -261,9 +287,13 @@ export class AppFunctions {
       refusedTool: answer.kind === 'refused' ? answer.tool : null,
       durationMs: Date.now() - startedAt,
     });
-    return answer.kind === 'failed'
-      ? { ...answer, timeoutSeconds: APP_FUNCTION_TIMEOUT_MS / 1000 }
-      : answer;
+    return {
+      answer:
+        answer.kind === 'failed'
+          ? { ...answer, timeoutSeconds: APP_FUNCTION_TIMEOUT_MS / 1000 }
+          : answer,
+      stopReason: stopReasonOf(outcome, answer),
+    };
   }
 
   /** A request of the script: a `callTool` by name; a function has no results to read and no search. */
@@ -355,7 +385,7 @@ export class AppFunctions {
 function stopReasonOf(
   outcome: RunOutcome,
   answer: AppFunctionAnswer,
-): { reason?: FailReason } {
-  if (outcome.status === 'failed') return { reason: outcome.reason };
-  return answer.kind === 'value' ? {} : { reason: 'protocol' };
+): FailReason | undefined {
+  if (outcome.status === 'failed') return outcome.reason;
+  return answer.kind === 'value' ? undefined : 'protocol';
 }

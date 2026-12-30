@@ -511,10 +511,7 @@ type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
 
 /** The agent operations the tests call, over the four operation services. */
 export type HarnessSessions = Pick<StartOperations, 'restart'> &
-  Pick<
-    ControlOperations,
-    'interrupt' | 'stop' | 'compact' | 'resolveConfirmation'
-  > &
+  Pick<ControlOperations, 'interrupt' | 'stop' | 'compact'> &
   Pick<
     ViewOperations,
     'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
@@ -526,6 +523,9 @@ export type HarnessSessions = Pick<StartOperations, 'restart'> &
     readonly send: (
       request: FromWeb<Parameters<ControlOperations['send']>[0]>,
     ) => ReturnType<ControlOperations['send']>;
+    readonly resolveConfirmation: (
+      request: FromWeb<Parameters<ControlOperations['resolveConfirmation']>[0]>,
+    ) => ReturnType<ControlOperations['resolveConfirmation']>;
     readonly confirmations: (
       rootId: string,
       ownerId: string,
@@ -742,13 +742,21 @@ export async function createAgentsHarness(
     interrupt: (request) => control.interrupt(request),
     stop: (request) => control.stop(request),
     compact: (request) => control.compact(request),
-    resolveConfirmation: (request) => control.resolveConfirmation(request),
+    resolveConfirmation: (request) =>
+      control.resolveConfirmation({ installationId: null, ...request }),
     version: (agentId, ownerId) => views.version(agentId, ownerId),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
     history: (request) => views.history(request),
     confirmations: async (rootId, ownerId) =>
-      (await views.historyTree(rootId, rootId, ownerId)).confirmations,
+      (
+        await views.historyTree({
+          agentId: rootId,
+          rootId,
+          ownerId,
+          installationId: null,
+        })
+      ).confirmations,
     taskList: (agentId, ownerId) => views.taskList(agentId, ownerId),
     run: (agentId, ownerId) => views.run(agentId, ownerId),
     roots: ({ ownerId }) => conversations.roots(ownerId),

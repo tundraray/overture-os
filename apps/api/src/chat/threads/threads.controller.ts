@@ -177,7 +177,12 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<ConversationView> {
     const ownerId = req.user.id;
-    return this.conversations.view(threadId, ownerId, query);
+    return this.conversations.view(
+      threadId,
+      ownerId,
+      query,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((nodes: AgentNode[]) => ({ count: nodes.length }))

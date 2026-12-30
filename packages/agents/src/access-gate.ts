@@ -124,14 +124,14 @@ export interface AccessDeniedEntry {
 }
 
 /**
- * An MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the same call — or a
- * plugin's action refused before it ran, whatever the reason: kept apart from `access_denied`.
+ * An MCP call whose arguments the model got wrong — invalid for the tool's schema or a repeat of the same call: kept
+ * apart from `access_denied`.
  */
 export interface ToolCallRefusedEntry {
   readonly kind: 'tool_call_refused';
   readonly actor: string;
   readonly objectType: 'tool';
-  /** `<server>/<tool>`, an action's server is `plugin:<key>`. */
+  /** `<server>/<tool>`. */
   readonly objectId: string;
   readonly outcome: 'rejected';
   readonly reason: ToolRefusalReason;
@@ -159,8 +159,34 @@ export interface PluginActionCallEntry {
       | { readonly appId: string };
     /** The arguments, their secrets masked. */
     readonly args: unknown;
-    /** What let a changing action through: the user's decision on its card or a permission; `null` — neither. */
-    readonly basis: { readonly kind: 'decision' } | ToolGrant | null;
+    /** What decided a changing action: the user's answer to its card or a permission; `null` — neither. */
+    readonly basis: ActionCallBasis | null;
+  };
+}
+
+export type ActionCallBasis = { readonly kind: 'decision' } | ToolGrant;
+
+/** The record of an ended call of a plugin's action; the caller has masked its arguments. */
+export function pluginActionCallEntry({
+  ownerId,
+  pair,
+  outcome,
+  reason,
+  ...after
+}: {
+  readonly ownerId: string;
+  readonly pair: ToolPair;
+  readonly outcome: ToolOutcome;
+  readonly reason: ToolRefusalReason | undefined;
+} & PluginActionCallEntry['after']): PluginActionCallEntry {
+  return {
+    kind: 'plugin_action_call',
+    actor: ownerId,
+    objectType: 'tool',
+    objectId: `${pair.server}/${pair.tool}`,
+    outcome,
+    ...(reason === undefined ? {} : { reason }),
+    after,
   };
 }
 

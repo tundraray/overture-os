@@ -57,6 +57,7 @@ function readThenWrite(): CodeRunner {
 describe('AppFunctions', () => {
   it.each([
     { mode: 'run' as const, written: 1, answers: ['value', 'value'] },
+    { mode: 'change' as const, written: 1, answers: ['value', 'value'] },
     { mode: 'read' as const, written: 0, answers: ['value', 'error'] },
     { mode: 'trial' as const, written: 0, answers: ['value', 'error'] },
   ])(

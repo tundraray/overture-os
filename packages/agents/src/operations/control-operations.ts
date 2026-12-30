@@ -13,6 +13,7 @@ import {
   McpConnectCardSchema,
   TaskStatusSchema,
   type ToolPair,
+  ToolPairSchema,
 } from '@overture-os/contracts';
 import { interruptActionOf, isRetryable } from './control-rules';
 import {
@@ -52,6 +53,7 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  answeredElsewhere,
   asAgent,
   type ConfirmationPayloadSchema,
   parentOf,
@@ -70,15 +72,17 @@ const {
 } = AgentMessageKindSchema.enum;
 
 /**
- * The pair the card of a changing MCP tool or of a plugin's changing action asks about; `null` for any other card, which
+ * The pair the card of a changing MCP tool or of a plugin's changing action asks about, with the command the permission
+ * is for; `null` for any other card, which
  * no permission of the conversation can name.
  */
 function cardPairOf(
   card: z.infer<typeof QuestionInputSchema>,
 ): ToolPair | null {
-  const { server, tool } = card.payload;
-  if (card.kind !== AGENTS_TOOL_CONFIRMATION || server === '') return null;
-  return server === null ? pluginActionPair(tool) : { server, tool };
+  const { server, tool, command } = card.payload;
+  if (card.kind !== AGENTS_TOOL_CONFIRMATION) return null;
+  const pair = server === null ? pluginActionPair(tool) : { server, tool };
+  return ToolPairSchema.safeParse(pair && { ...pair, command }).data ?? null;
 }
 
 /** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
@@ -99,7 +103,8 @@ interface AllowedPair {
 /**
  * The answer to a user's decision on a card; `allowed` — what «allow in this conversation» asked to allow and whether
  * the conversation's permission changed; `answers_invalid` — the answers fail the check of the card's form;
- * `comment_refused` — a comment on a server's request, which takes none.
+ * `comment_refused` — a comment on a server's request, which takes none; `other_desktop` — the card is answered on another
+ * computer.
  */
 type ConfirmationOutcome =
   | {
@@ -108,7 +113,8 @@ type ConfirmationOutcome =
         | 'not_mcp_card'
         | 'not_question_card'
         | 'connect_mismatch'
-        | 'comment_refused';
+        | 'comment_refused'
+        | 'other_desktop';
       readonly allowed?: AllowedPair & { readonly changed: boolean };
     }
   | {
@@ -364,7 +370,16 @@ export class ControlOperations {
       approve,
       withArgs: args !== undefined,
       allowInConversation: allowInConversation === true,
-      allowed: 'allowed' in outcome ? outcome.allowed : undefined,
+      // Without the command, whose text stays out of the log.
+      allowed:
+        'allowed' in outcome && outcome.allowed !== undefined
+          ? {
+              rootId: outcome.allowed.rootId,
+              server: outcome.allowed.pair.server,
+              tool: outcome.allowed.pair.tool,
+              changed: outcome.allowed.changed,
+            }
+          : undefined,
       answers:
         answers === undefined ? null : Object.keys(answers.values).length,
       withToken: request.token !== undefined,
@@ -388,6 +403,7 @@ export class ControlOperations {
     answers,
     token,
     comment,
+    installationId,
   }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
     // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
     // checked only against an open question of this owner. For any other task `tasks.answer` answers
@@ -399,6 +415,8 @@ export class ControlOperations {
       question !== undefined && isQuestion(question)
         ? QuestionInputSchema.parse(question.input)
         : undefined;
+    if (card !== undefined && answeredElsewhere(card.payload, installationId))
+      return { outcome: 'other_desktop' };
     // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
     const connect =
       card !== undefined

@@ -19,7 +19,7 @@ import type { ToolGrant } from '../../session/history-entries';
 
 /** What the rule decides on, read by the step before it (improvements design-server.md KD-1, KD-2). */
 export interface CallRuleFacts {
-  /** The pair of an MCP tool; `null` for `run_code`, a script, a library write and every other built-in tool. */
+  /** The pair of an MCP tool or a plugin's action, with the command its permission is for; `null` for `run_code`, a script, a library write and every other built-in tool. */
   readonly pair: ToolPair | null;
   /** The kind of the card the tool built. */
   readonly cardKind: string;
@@ -54,9 +54,13 @@ const PERSON_ONLY_TEXT =
   'This run was started by a schedule, and only the user can decide this in the conversation, so the call was not made. ' +
   'Finish without it and say in your answer that this needs the user.';
 
+/** A permission given for one command allows only the very same text. */
 function hasPair(pairs: readonly ToolPair[], pair: ToolPair): boolean {
   return pairs.some(
-    (allowed) => allowed.server === pair.server && allowed.tool === pair.tool,
+    (allowed) =>
+      allowed.server === pair.server &&
+      allowed.tool === pair.tool &&
+      allowed.command === pair.command,
   );
 }
 

@@ -3,17 +3,13 @@ import {
   type MessageContext,
   type PluginAction,
   pluginActionToolName,
-  type PluginKey,
-  pluginServer,
 } from '@overture-os/contracts';
 import { ConversationsRepository, SettingsRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessAudit } from '../access-gate';
-import { ACCESS_AUDIT, MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
+import { MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
 import { History } from '../session/history';
 import type { RecordHeader, RecordLibrary } from '../start/record-library';
-import { toolRefusedEntry } from '../tools/call-check';
 import {
   cutText,
   maskValue,
@@ -32,7 +28,6 @@ type ActionArgs = Record<string, unknown>;
 /** A server action to run: the app that holds its function, and whose call it is. */
 export interface ActionRun {
   readonly appId: string;
-  readonly pluginKey: PluginKey;
   readonly action: PluginAction;
   readonly ownerId: string;
   readonly args: ActionArgs;
@@ -70,7 +65,7 @@ export class PluginActionTools {
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'resolve'>,
     @Inject(AppFunctions)
-    private readonly functions: Pick<AppFunctions, 'run' | 'read'>,
+    private readonly functions: Pick<AppFunctions, 'change' | 'read'>,
     /** The user's last message: its context goes to the function. */
     @Inject(History) private readonly history: Pick<History, 'lastMessage'>,
     /** The project of the conversation a button was pressed in. */
@@ -78,8 +73,6 @@ export class PluginActionTools {
     private readonly conversationRows: Pick<ConversationsRepository, 'find'>,
     @Inject(SettingsRepository)
     private readonly settingsRows: Pick<SettingsRepository, 'read'>,
-    /** Gets the refusal of a call whose plugin was turned off before the launch. */
-    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
   ) {}
 
@@ -97,6 +90,10 @@ export class PluginActionTools {
         mode: 'outside',
         deferred: true,
         readOnly: !declared.changes,
+        // The paths, the texts of files and the commands of the user's computer stay out of the log.
+        ...(declared.executor === 'local'
+          ? { loggedArgs: (args) => ({ keys: Object.keys(args) }) }
+          : {}),
         ...(declared.changes
           ? {
               confirmation: {
@@ -109,7 +106,6 @@ export class PluginActionTools {
         execute: ({ args, caller, callId, signal, pressed }) =>
           this.launch({
             appId,
-            pluginKey: plugin.key,
             action: declared,
             ownerId: caller.ownerId,
             rootId: caller.rootId,
@@ -160,21 +156,11 @@ export class PluginActionTools {
    * a plugin he turned off meanwhile runs nothing. The function of a reading action writes nothing.
    */
   async run(
-    { appId, pluginKey, action, ownerId, args, signal }: ActionRun,
+    { appId, action, ownerId, args, signal }: ActionRun,
     context: MessageContext | null,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
     const app = await this.library.resolve(ownerId, appId);
-    if (app === null) {
-      await this.audit(
-        toolRefusedEntry(
-          ownerId,
-          pluginServer(pluginKey),
-          action.name,
-          PLUGIN_OFF_REFUSAL.reason,
-        ),
-      );
-      return PLUGIN_OFF_REFUSAL;
-    }
+    if (app === null) return PLUGIN_OFF_REFUSAL;
     const fn =
       app.kind === 'app'
         ? app.content.functions.find(({ name }) => name === action.name)
@@ -187,7 +173,9 @@ export class PluginActionTools {
       input: { ...args, context },
       signal,
     };
-    return action.changes ? this.functions.run(run) : this.functions.read(run);
+    return action.changes
+      ? this.functions.change(run)
+      : this.functions.read(run);
   }
 
   /** The context of a call from the plugin's tab in the conversation. */

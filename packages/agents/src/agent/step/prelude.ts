@@ -2,6 +2,7 @@ import {
   HistoryEventSchema,
   type ModelChoice,
   RETRY_CONTINUED_REASON,
+  ToolOutcomeSchema,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -17,7 +18,12 @@ import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
 import { stepLogFields, type StepPrelude } from './step-common';
-import { entriesOf, resumeMarkOf, startsTurn } from './deliver';
+import {
+  entriesOf,
+  interruptedPresses,
+  resumeMarkOf,
+  startsTurn,
+} from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
@@ -100,20 +106,34 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
 
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
- * finished agent, then on an `interrupt` the open calls closed and the `interrupted` event; the
- * `interrupted` mark cleared by a message of another kind; the turn's choice adopted (turn-context KD-2). The model sees the open calls as the commit
- * will close them. `undefined` when there is nothing to write.
+ * finished agent, then on an `interrupt` the open calls and the presses it came after closed and the `interrupted`
+ * event; the `interrupted` mark cleared by a message of another kind; the turn's choice adopted. The model sees the
+ * open calls as the commit will close them. `undefined` when there is nothing to write.
  */
 export function preludeOf(
-  agent: Pick<BaseAgent, 'callRecords'>,
+  agent: Pick<BaseAgent, 'callRecords' | 'history' | 'caller'>,
   ctx: StepContext,
   session: Session,
   plan: StepPlan,
 ): StepPrelude | undefined {
   const closes = closesOpen(plan);
   const events = preludeEvents(plan);
+  const presses = interruptedPresses(ctx.messages).map((call) => ({
+    call,
+    opened: {
+      kind: 'action_call',
+      content: { source: 'button', call },
+    } satisfies NewHistoryEntry,
+  }));
   const entries = [
     ...(closes ? interruptedResults(plan.open, new Date()) : []),
+    ...presses.flatMap(({ call, opened }) => [
+      opened,
+      ...interruptedResults(
+        [{ ...call, sentAt: null, delegation: null }],
+        new Date(),
+      ),
+    ]),
     ...events,
   ];
 
@@ -130,7 +150,13 @@ export function preludeOf(
     patch,
     write: async () => {
       // The results are appended here, ahead of the events the caller appends.
-      if (closes) await agent.callRecords.closeOpen(ctx.taskId);
+      if (closes) await agent.callRecords.closeOpen(agent.caller);
+      for (const { call, opened } of presses) {
+        await agent.history.append(ctx.taskId, [opened]);
+        await agent.callRecords.close(agent.caller, call, {
+          outcome: ToolOutcomeSchema.enum.interrupted,
+        });
+      }
       return events;
     },
   };
@@ -159,8 +185,8 @@ export function withPrelude(
 }
 
 /**
- * An `interrupt` and no other message (KD-3): the open calls closed, the `interrupted`
- * event, the presses it interrupted, the session marked "interrupted" with its turn counter reset; the agent waits for
+ * An `interrupt` and no other message (KD-3): the open calls and the presses it interrupted closed, the `interrupted`
+ * event, the session marked "interrupted" with its turn counter reset; the agent waits for
  * a message.
  */
 export function interruptWait(

@@ -42,6 +42,11 @@ export class DecisionsController {
     @Req() req: AuthedRequest,
   ): Promise<DecisionResponse> {
     const ownerId = req.user.id;
-    return this.control.decide(decisionId, ownerId, body);
+    return this.control.decide(
+      decisionId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 }

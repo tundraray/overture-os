@@ -30,7 +30,6 @@ import {
   type ActionCall,
   ActionCallSchema,
 } from '../../session/history-entries';
-import { interruptedResults } from '../../session/call-records';
 import { scriptEndingOf } from '../../session/script-ending';
 import {
   isQuestion,
@@ -168,6 +167,15 @@ export function pressedCallOf(
 const interruptedCount = (messages: readonly StepMessage[]): number =>
   messages.findLastIndex(({ kind }) => kind === interrupt) + 1;
 
+/** The calls of the presses the step's `interrupt` came after: they end with the turn and never run. */
+export function interruptedPresses(
+  messages: readonly StepMessage[],
+): ActionCall[] {
+  return messages
+    .slice(0, interruptedCount(messages))
+    .flatMap((message) => pressedCallOf(message) ?? []);
+}
+
 /** Whether the step takes a press it is to run. */
 export function takesPress(messages: readonly StepMessage[]): boolean {
   return messages
@@ -243,8 +251,8 @@ function scriptNotice(
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
  * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
- * it waits for. A press of a button is an `action_call`, with its interrupted result right after it
- * when an `interrupt` came later. A question and a script have no session, so only a
+ * it waits for. A press of a button is an `action_call`; one an `interrupt` came after is not among the entries: the
+ * step's prelude opens and closes it. A question and a script have no session, so only a
  * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
 export async function entriesOf(
@@ -340,18 +348,12 @@ export async function entriesOf(
         content: { text: childWaitingText(notice, description) },
       });
     } else if (message.kind === actionCall) {
+      if (index < interruptedThrough) continue;
       const { call } = MessagePayloadSchemas.action_call.parse(message.payload);
       entries.push({
         kind: 'action_call',
         content: { source: 'button', call },
       });
-      if (index < interruptedThrough)
-        entries.push(
-          ...interruptedResults(
-            [{ ...call, sentAt: null, delegation: null }],
-            new Date(),
-          ),
-        );
     } else if (
       message.kind !== interrupt &&
       message.kind !== retry &&
@@ -370,13 +372,13 @@ export async function entriesOf(
  * the end appends their entries in its own transaction. No call is closed here, so a finished subagent of an
  * open `task` call is reported by its own `child_report`. A failure the runtime wrote ends the turn with its `failed`
  * event after them; an agent's own failure has written its event in its step.
- * A conversation that is stopped or fails also ends its presses of buttons: the ones still in the queue leave it, and
- * every open one is closed as interrupted, so no later step runs them.
+ * A conversation that is stopped or fails takes the presses of buttons still in its queue off it, and any agent so ended
+ * has its open calls of plugins' actions closed, so no later step runs them and each has its audit record at once.
  */
 export async function writeDelivered(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'> & {
     readonly history: Pick<BaseAgent['history'], 'append'>;
-    readonly callRecords: Pick<BaseAgent['callRecords'], 'closePresses'>;
+    readonly callRecords: Pick<BaseAgent['callRecords'], 'closeActions'>;
     readonly inboxRows: Pick<
       RuntimeInboxRepository,
       'listPending' | 'markDelivered'
@@ -385,19 +387,28 @@ export async function writeDelivered(
   },
   end: Pick<
     TaskEndHookInput,
-    'taskId' | 'parentId' | 'ownerId' | 'status' | 'failure' | 'delivered'
+    | 'taskId'
+    | 'rootId'
+    | 'parentId'
+    | 'ownerId'
+    | 'status'
+    | 'failure'
+    | 'delivered'
   >,
 ): Promise<void> {
   const { taskId, ownerId, delivered, status } = end;
   const failure = RuntimeFailureReasonSchema.safeParse(end.failure?.reason);
   // Only a conversation's root has buttons.
-  const endsPresses = end.parentId === null && status !== 'completed';
-  const queued = endsPresses
-    ? (await agent.inboxRows.listPending(taskId)).filter(
-        ({ kind }) => kind === actionCall,
-      )
-    : [];
-  const messages = [...delivered, ...queued];
+  const queued =
+    end.parentId === null && status !== 'completed'
+      ? (await agent.inboxRows.listPending(taskId)).filter(
+          ({ kind }) => kind === actionCall,
+        )
+      : [];
+  // Without the interrupts every press is written open, and the end closes it below.
+  const messages = [...delivered, ...queued].filter(
+    ({ kind }) => kind !== interrupt,
+  );
   if (messages.length > 0) {
     const { type, input } = await agent.tasks.get(taskId, agentOwner(end));
     await agent.history.append(
@@ -410,10 +421,13 @@ export async function writeDelivered(
       taskId,
       queued.map(({ messageId }) => messageId),
     );
-  if (endsPresses) {
-    const closed = await agent.callRecords.closePresses(taskId);
+  if (status !== 'completed') {
+    const closed = await agent.callRecords.closeActions(
+      { agentId: taskId, rootId: end.rootId, ownerId: agentOwner(end) },
+      status,
+    );
     if (closed.length > 0)
-      agent.logger.info('presses of buttons closed by the end', {
+      agent.logger.info('calls of actions closed by the end', {
         taskId,
         ownerId,
         status,

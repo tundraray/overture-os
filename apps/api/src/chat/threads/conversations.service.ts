@@ -1033,6 +1033,7 @@ export class ConversationsService {
     requestedThreadId: string,
     ownerId: string,
     query: HistoryQuery,
+    installationId: string | null,
   ): Promise<ConversationView> {
     const owned = await this.owned(requestedThreadId, ownerId);
     const threadId = owned.rootId;
@@ -1049,7 +1050,12 @@ export class ConversationsService {
       costUsd,
     ] = await Promise.all([
       this.tasks.get(threadId, ownerId),
-      this.views.historyTree(threadId, threadId, ownerId),
+      this.views.historyTree({
+        agentId: threadId,
+        rootId: threadId,
+        ownerId,
+        installationId,
+      }),
       this.views.window({
         agentId: threadId,
         ownerId,

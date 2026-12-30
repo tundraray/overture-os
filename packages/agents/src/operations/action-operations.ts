@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
@@ -5,7 +7,6 @@ import {
   type PluginKey,
   pluginServer,
   TaskStatusSchema,
-  type ToolRefusalReason,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import {
@@ -18,10 +19,14 @@ import {
 import { Inbox, type Task, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessAudit } from '../access-gate';
+import {
+  type AccessAudit,
+  type PluginActionCallEntry,
+  pluginActionCallEntry,
+} from '../access-gate';
 import { pressedCallOf } from '../agent/step/deliver';
 import { endingOf } from '../agent/step/tool-step';
-import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
+import { ACCESS_AUDIT, AGENTS_LOGGER, MASK_SECRETS } from '../agents.tokens';
 import {
   type ActionRefusal,
   checkAction,
@@ -36,7 +41,8 @@ import { signalConversation } from '../session/conversation-signal';
 import { History } from '../session/history';
 import type { ActionCall } from '../session/history-entries';
 import { messagePayload } from '../session/resume';
-import { toolRefusedEntry } from '../tools/call-check';
+import { maskValue } from '../tools/results/large-result';
+import { valueResult } from '../tools/results/value-result';
 import type { ToolRunResult } from '../tools/tool';
 import { type ActionTool, isLocalAction } from '../tools/tool-registry';
 import type {
@@ -92,6 +98,20 @@ function toolOf(
   return tool;
 }
 
+/** How a read of a plugin's screen ended, as the feed would say it of a call. */
+function readEnding(
+  answer: ActionRefusal | AppFunctionRunAnswer,
+): Pick<PluginActionCallEntry, 'outcome' | 'reason'> {
+  switch (answer.kind) {
+    case 'refuse':
+      return { outcome: 'refused', reason: answer.reason };
+    case 'value':
+      return { outcome: valueResult(answer.value).outcome };
+    default:
+      return { outcome: 'tool_error' };
+  }
+}
+
 const runKey = ({ agentId, callId }: PressRequest) => `${agentId}/${callId}`;
 
 /**
@@ -125,7 +145,9 @@ export class ActionOperations {
     @Inject(CallRecords) private readonly callRecords: CallRecords,
     @Inject(PluginActionTools) private readonly actionTools: PluginActionTools,
     @Inject(ViewOperations) private readonly views: ViewOperations,
+    /** Gets the records of what closes no call: a press refused before it began and the reads of a screen. */
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.actions' });
@@ -175,7 +197,14 @@ export class ActionOperations {
     const task = await agentTask(this.tasks, request.agentId, request.ownerId);
     if (task.type === TRAINER_TASK_TYPE) throw agentNotFound(request.agentId);
     if (!target.enabled) {
-      await this.refused(request.ownerId, target, PLUGIN_OFF_REFUSAL.reason);
+      const { agentId, ownerId, callId } = request;
+      await this.record(ownerId, target, {
+        outcome: 'refused',
+        reason: PLUGIN_OFF_REFUSAL.reason,
+        callId,
+        place: { threadId: agentId, agentId },
+        args,
+      });
       return false;
     }
     const tool = toolOf(this.actionTools, target);
@@ -207,14 +236,27 @@ export class ActionOperations {
   /** The value a reading action gives to the plugin's screen, with no conversation needed and no row in the feed. */
   async read(
     target: ActionTarget,
+    request: ActionRead,
+  ): Promise<ActionRefusal | AppFunctionRunAnswer> {
+    const { ownerId, args } = request;
+    const answer =
+      this.refusalOf(target, args) ?? (await this.runRead(target, request));
+    await this.record(ownerId, target, {
+      ...readEnding(answer),
+      callId: randomUUID(),
+      place: { appId: target.appId },
+      args,
+    });
+    return answer;
+  }
+
+  private async runRead(
+    target: ActionTarget,
     { ownerId, rootId, args, signal }: ActionRead,
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
-    const refusal = await this.refusalOf(ownerId, target, args);
-    if (refusal !== null) return refusal;
     return this.actionTools.run(
       {
         appId: target.appId,
-        pluginKey: target.plugin.key,
         action: target.action,
         ownerId,
         args,
@@ -277,18 +319,12 @@ export class ActionOperations {
   ): Promise<void> {
     const { agentId, ownerId, callId } = request;
     const startedAt = new Date();
-    const refusal = await this.refusalOf(
-      ownerId,
-      target,
-      call.args,
-      addressRefusal,
-    );
+    const refusal = addressRefusal ?? this.refusalOf(target, call.args);
     const execution: ToolRunResult =
       refusal !== null
         ? { kind: 'refused', reason: refusal.reason, text: refusal.text }
         : await this.actionTools.launch({
             appId: target.appId,
-            pluginKey: target.plugin.key,
             action: target.action,
             ownerId,
             rootId: agentId,
@@ -311,7 +347,7 @@ export class ActionOperations {
         { kind: 'action_call', content: { source: 'button', call } },
       ]);
       await this.callRecords.close(
-        agentId,
+        { agentId, rootId: agentId, ownerId },
         call,
         endingOf(execution, startedAt, finishedAt),
       );
@@ -338,34 +374,37 @@ export class ActionOperations {
     });
   }
 
-  /** Why a reading action the user calls does not run, audited; `null` — it runs. */
-  private async refusalOf(
-    ownerId: string,
+  /** Why a reading action the user calls does not run; `null` — it runs. */
+  private refusalOf(
     target: ActionTarget,
     args: Record<string, unknown>,
-    addressRefusal: ActionRefusal | null = null,
-  ): Promise<ActionRefusal | null> {
-    const verdict =
-      addressRefusal ??
-      checkAction({
-        tool: target.enabled ? toolOf(this.actionTools, target) : null,
-        projectOpen: true,
-        args,
-        source: { kind: 'button' },
-        consent: 'approved',
-      });
-    if (verdict.kind !== 'refuse') return null;
-    await this.refused(ownerId, target, verdict.reason);
-    return verdict;
+  ): ActionRefusal | null {
+    const verdict = checkAction({
+      tool: target.enabled ? toolOf(this.actionTools, target) : null,
+      projectOpen: true,
+      args,
+      source: { kind: 'button' },
+      consent: 'approved',
+    });
+    return verdict.kind === 'refuse' ? verdict : null;
   }
 
-  private refused(
+  /** The audit record of an action that closed no call of the history. */
+  private record(
     ownerId: string,
     { plugin, action }: ActionTarget,
-    reason: ToolRefusalReason,
+    ended: Pick<PluginActionCallEntry, 'outcome' | 'reason'> &
+      Omit<PluginActionCallEntry['after'], 'basis'>,
   ): Promise<void> {
     return this.audit(
-      toolRefusedEntry(ownerId, pluginServer(plugin.key), action.name, reason),
+      pluginActionCallEntry({
+        ...ended,
+        ownerId,
+        pair: { server: pluginServer(plugin.key), tool: action.name },
+        reason: ended.reason,
+        args: maskValue(ended.args, this.mask),
+        basis: null,
+      }),
     );
   }
 }

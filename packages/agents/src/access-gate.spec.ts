@@ -223,6 +223,8 @@ async function agentOver(access: AccessGate, session: Session) {
       new CodeCallsRepository(db),
       toolResultRows,
       new BackgroundRuns(),
+      audit,
+      (text) => text,
     ),
     promptBlocks: new PromptBlocks(
       // The step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.

@@ -61,7 +61,7 @@ export type CallCheck =
       readonly scopeDenied?: true;
     };
 
-/** The `tool_call_refused` record of an MCP call or a plugin's action refused before it ran: one per refusal. */
+/** The `tool_call_refused` record of an MCP call refused before it ran: one per refusal. */
 export function toolRefusedEntry(
   ownerId: string,
   server: string,

@@ -425,8 +425,8 @@ function commitOf(
  * - A call in `sending` — its `tool_sent` intent is written and it has no result — is never sent again:
  *   `unknown`, a code run `interrupted` by a restart, also when the owner is disabled. A step finds it so only
  *   when a step was lost after the intent; an interrupt or a stop closes it elsewhere.
- * - A call of a plugin's action, the model's or a press of a button, is decided whole by `checkAction`, then goes the same ways as any other: refused with
- *   one audit record, asked about, sent by a decision or a permission, or run.
+ * - A call of a plugin's action, the model's or a press of a button, is decided whole by `checkAction`,
+ *   then goes the same ways as any other: refused, asked about, sent by a decision or a permission, or run.
  * - Every other open call, in order: a name outside the turn's tools is `tool_not_in_definition` — not available —
  *   and arguments that do not fit the tool's schema `invalid_arguments`; a refused call never reaches its tool;
  *   a call the check allows goes through the repeat rule (agent-harness KD-5) — a third same call is
@@ -565,7 +565,7 @@ export async function runToolStep(
   const close =
     (call: CallState, ending: CallEnding): CallClosing =>
     () =>
-      agent.callRecords.close(ctx.taskId, call, marked(call, ending));
+      agent.callRecords.close(caller, call, marked(call, ending));
   /**
    * Closes a call the runner ran and stores its full result (`stored`) in the same transaction. A refusal, an error, a
    * transport failure and a code run whose result reached the model whole carry none and get no row.
@@ -605,7 +605,7 @@ export async function runToolStep(
         : undefined,
     );
     const closed = await agent.callRecords.close(
-      ctx.taskId,
+      caller,
       call,
       marked(call, {
         ...ending,
@@ -848,7 +848,15 @@ export async function runToolStep(
       outcome: 'wait',
       commit: commitOf(agent, ctx, closings, closedChildren, {
         call,
-        question: { kind, payload },
+        question: {
+          kind,
+          payload: {
+            ...payload,
+            ...(call.installationId === undefined
+              ? {}
+              : { installationId: call.installationId }),
+          },
+        },
       }),
     };
   };
@@ -865,7 +873,7 @@ export async function runToolStep(
     });
     closings.push(() =>
       agent.callRecords.close(
-        ctx.taskId,
+        caller,
         call,
         marked(call, {
           outcome: rejected,
@@ -1003,14 +1011,6 @@ export async function runToolStep(
       consent: callDecision === undefined ? granted : 'approved',
     });
     if (verdict.kind === 'refuse') {
-      await audit(
-        toolRefusedEntry(
-          session.ownerId,
-          pair.server,
-          pair.tool,
-          verdict.reason,
-        ),
-      );
       refuse(call, verdict.reason, verdict.text);
       return undefined;
     }

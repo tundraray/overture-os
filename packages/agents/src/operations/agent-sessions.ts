@@ -176,6 +176,8 @@ export interface HistoryWindow {
 export interface ResolveConfirmationRequest {
   readonly decisionId: string;
   readonly ownerId: string;
+  /** The computer the user answers on; `null` — the web. */
+  readonly installationId: string | null;
   readonly approve: boolean;
   /** The user's edit of the arguments; only a tool that allows it accepts one. */
   readonly args?: unknown;
@@ -187,6 +189,13 @@ export interface ResolveConfirmationRequest {
   readonly token?: string;
   /** What the user says with a refusal: only without `approve`; the agent reads it. */
   readonly comment?: string;
+}
+
+/** The agent of a history page, the root of its tree and the client that reads it. */
+export interface HistoryTreeRequest extends AgentRef {
+  readonly rootId: string;
+  /** The computer the client runs on; `null` — the web. */
+  readonly installationId: string | null;
 }
 
 /** One tool call of a model answer as `history` shows it; an open call carries its state. */

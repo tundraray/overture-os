@@ -16,6 +16,7 @@ import {
 } from '@overture-os/agents';
 import {
   HISTORY_PAGE_SIZE,
+  type ActionUnavailableError,
   type AgentPageView,
   type AnswersInvalidError,
   type AwaitingCount,
@@ -122,6 +123,7 @@ export class AgentControlService {
     requestedAgentId: string,
     ownerId: string,
     query: HistoryQuery,
+    installationId: string | null,
   ): Promise<AgentPageView> {
     const task = await this.seenAgentTask(requestedAgentId, ownerId);
     if (task.parentId === null) throw agentNotFound();
@@ -132,7 +134,12 @@ export class AgentControlService {
       messages,
       training,
     ] = await Promise.all([
-      this.views.historyTree(agentId, task.rootId, ownerId),
+      this.views.historyTree({
+        agentId,
+        rootId: task.rootId,
+        ownerId,
+        installationId,
+      }),
       this.views.window({
         agentId,
         ownerId,
@@ -295,12 +302,14 @@ export class AgentControlService {
    * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
    * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
    * card's form are 400 `answers_invalid` with the violations by id, and the card stays open (chat-forms KD-2); a
-   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400.
+   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400. A card of an action
+   * on the user's computer is answered only there: 409 `ACTION_UNAVAILABLE` from any other client, the card stays open.
    */
   async decide(
     decisionId: string,
     ownerId: string,
     decision: DecisionRequest,
+    installationId: string | null,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
     await this.seenTask(decisionId, ownerId);
@@ -308,6 +317,7 @@ export class AgentControlService {
       this.control.resolveConfirmation({
         decisionId,
         ownerId,
+        installationId,
         approve: decision.approve,
         ...(decision.args === undefined ? {} : { args: decision.args }),
         ...(decision.allowInConversation === true
@@ -332,6 +342,10 @@ export class AgentControlService {
           reason: 'answers_invalid',
           violations: outcome.violations,
         } satisfies Pick<AnswersInvalidError, 'reason' | 'violations'>);
+      case 'other_desktop':
+        throw httpErrorWith('ACTION_UNAVAILABLE', {
+          reason: outcome.outcome,
+        } satisfies Pick<ActionUnavailableError, 'reason'>);
       case 'connect_mismatch':
         throw apiError(
           400,

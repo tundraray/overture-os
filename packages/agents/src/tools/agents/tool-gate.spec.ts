@@ -211,6 +211,8 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
       new CodeCallsRepository(DB),
       new ToolResultsRepository(DB),
       new BackgroundRuns(),
+      () => Promise.resolve(),
+      (text) => text,
     ),
     { callTool: NO_SERVER_CALLS },
     { credentialsFor: doubles.credentialsFor ?? NO_SERVER_CALLS },

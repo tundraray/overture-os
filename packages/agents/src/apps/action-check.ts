@@ -17,7 +17,7 @@ import {
 import type { ToolGrant } from '../session/history-entries';
 import type { RecordHeader } from '../start/record-library';
 import { parseArgs } from '../tools/call-check';
-import { pluginActionPair } from '../tools/plugin-action';
+import { grantedCommand, pluginActionPair } from '../tools/plugin-action';
 import {
   type ActionTool,
   isAction,
@@ -171,6 +171,10 @@ export function checkAction(facts: ActionCheckFacts): ActionVerdict {
   if (!changes || consent === 'approved') return run;
   const ruling = callRule({
     ...consent,
+    pair: consent.pair && {
+      ...consent.pair,
+      command: grantedCommand(declared, parsed.args),
+    },
     scheduleId: source.kind === 'button' ? null : consent.scheduleId,
     cardKind: AGENTS_TOOL_CONFIRMATION,
   });

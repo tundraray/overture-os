@@ -10,6 +10,7 @@ import {
   isCodeRunCall,
   type RefusalDetail,
   type RunInterruption,
+  type TaskStatus,
   TRY_SCRIPT_TOOL,
   type ToolInterruption,
   type ToolOutcome,
@@ -19,6 +20,14 @@ import {
 } from '@overture-os/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 
+import {
+  type AccessAudit,
+  type ActionCallBasis,
+  pluginActionCallEntry,
+} from '../access-gate';
+import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
+import { pluginActionPair } from '../tools/plugin-action';
+import { maskValue } from '../tools/results/large-result';
 import { BackgroundRuns } from '../tools/run-code/background-runs';
 import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
 import { type CallState, isDelegated, openCalls } from './call-state';
@@ -85,6 +94,18 @@ export interface CallDecision {
   readonly grant?: ToolGrant;
 }
 
+/** The agent whose call is closed. */
+export interface CallingAgent {
+  readonly agentId: string;
+  readonly rootId: string;
+  readonly ownerId: string;
+}
+
+/** The pair of the plugin's action a call names; `null` — a call of another tool. */
+function actionPairOf(call: Pick<AnswerCall, 'tool' | 'server'>) {
+  return call.server === null ? pluginActionPair(call.tool) : null;
+}
+
 type ResultEntry = Extract<NewHistoryEntry, { kind: 'tool_result' }>;
 /** A `tool_result` as it was written. */
 type ClosedResult = Extract<HistoryEntry, { kind: 'tool_result' }>;
@@ -102,6 +123,15 @@ function decisionEntry(
       ...(decision.grant === undefined ? {} : { grant: decision.grant }),
     },
   };
+}
+
+/** What decided a call: the user on its card, `asked`, whatever he allowed with the answer, or a permission. */
+function basisOf(
+  decision: Pick<CallDecision, 'grant'> | undefined,
+  asked: boolean,
+): ActionCallBasis | null {
+  if (decision === undefined) return null;
+  return asked ? { kind: 'decision' } : (decision.grant ?? null);
 }
 
 /**
@@ -182,10 +212,34 @@ export function lostEnding(
     : { outcome: unknown, resultText: ANSWER_LOST_TEXT };
 }
 
-/** Closing on an interrupt or a stop: a call that never went out is «interrupted», a sent one is lost. */
-function interruptedEnding(
-  call: Pick<CallState, 'tool' | 'server' | 'sentAt'>,
-): CallEnding {
+/** What the model reads for an action of a plugin the user stopped after it was sent. */
+const STOPPED_ACTION_TEXT =
+  'The user stopped this action while it ran. Part of its changes may have been made. ' +
+  'Check what was done before repeating it.';
+
+/** What the closing of a call left open reads of it. */
+type CutOffCall = Pick<
+  CallState,
+  'tool' | 'server' | 'sentAt' | 'installationId'
+>;
+
+/**
+ * Closing on an interrupt or a stop: a call that never went out and a plugin's action are «interrupted», any other sent
+ * call is lost.
+ */
+function interruptedEnding(call: CutOffCall): CallEnding {
+  const { interrupted } = ToolOutcomeSchema.enum;
+  if (call.sentAt === null) return { outcome: interrupted };
+  if (actionPairOf(call) === null) return lostEnding(call, 'stopped');
+  return {
+    outcome: interrupted,
+    ...(call.installationId === undefined ? {} : { interruption: 'stopped' }),
+    resultText: STOPPED_ACTION_TEXT,
+  };
+}
+
+/** Closing on the agent's failure: nobody stopped the call, so a sent one is lost. */
+function failedEnding(call: CutOffCall): CallEnding {
   return call.sentAt === null
     ? { outcome: ToolOutcomeSchema.enum.interrupted }
     : lostEnding(call, 'stopped');
@@ -200,7 +254,13 @@ function interruptedEnding(
 export function interruptedResults(
   open: readonly Pick<
     CallState,
-    'callId' | 'tool' | 'server' | 'args' | 'sentAt' | 'delegation'
+    | 'callId'
+    | 'tool'
+    | 'server'
+    | 'args'
+    | 'sentAt'
+    | 'delegation'
+    | 'installationId'
   >[],
   finishedAt: Date,
 ): ResultEntry[] {
@@ -226,6 +286,9 @@ export class CallRecords {
     private readonly toolResultRows: ToolResultsRepository,
     @Inject(BackgroundRuns)
     private readonly backgroundRuns: Pick<BackgroundRuns, 'drop'>,
+    /** Gets the record of every closed call of a plugin's action. */
+    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    @Inject(MASK_SECRETS) private readonly mask: (text: string) => string,
   ) {}
 
   /** Writes the full result of a closed call, which the reading tools page through (tool-result-reading R-1). */
@@ -241,14 +304,16 @@ export class CallRecords {
    * Closes the call with its result and returns the appended `tool_result`; `undefined` when the call
    * is closed already. `decision` is written first unless the call has one. Closing a code run also kills a process
    * that a lost step left behind and closes the open calls from code of a dead one as `unknown`, however the run itself
-   * ended; a run that goes on in the background is left alone.
+   * ended; a run that goes on in the background is left alone. A call of a plugin's action leaves its audit record in the
+   * same transaction.
    */
   async close(
-    taskId: string,
+    agent: CallingAgent,
     call: AnswerCall,
     ending: CallEnding,
     decision?: CallDecision,
   ): Promise<ClosedResult | undefined> {
+    const { agentId: taskId } = agent;
     const records = await this.history.callRecords(taskId, [call.callId]);
     if (records.some((record) => record.kind === 'tool_result'))
       return undefined;
@@ -263,9 +328,9 @@ export class CallRecords {
       if (!this.backgroundRuns.drop(run))
         await this.codeCallRows.closeOpenOfRun(run);
     }
-    const decided = records.some((record) => record.kind === 'tool_decision');
+    const written = records.find((record) => record.kind === 'tool_decision');
     const appended = await this.history.append(taskId, [
-      ...(decision === undefined || decided
+      ...(decision === undefined || written !== undefined
         ? []
         : [decisionEntry(call.callId, decision)]),
       resultEntry(closing, ending, ending.finishedAt ?? new Date()),
@@ -273,6 +338,23 @@ export class CallRecords {
     const result = appended.at(-1);
     if (result?.kind !== 'tool_result')
       throw new Error(`The result of call ${call.callId} was not appended`);
+    const pair = actionPairOf(call);
+    if (pair !== null)
+      await this.audit(
+        pluginActionCallEntry({
+          ownerId: agent.ownerId,
+          pair,
+          outcome: ending.outcome,
+          reason: ending.refusalReason,
+          callId: call.callId,
+          place: { threadId: agent.rootId, agentId: taskId },
+          args: maskValue(closing.args, this.mask),
+          basis: basisOf(
+            written?.content ?? decision,
+            records.some((record) => record.kind === 'tool_confirmation'),
+          ),
+        }),
+      );
     return result;
   }
 
@@ -281,30 +363,39 @@ export class CallRecords {
    * returns their results; a sent `task` call stays open for its subagents' `child_finished`. The only closing of
    * open calls (overview, Common Processing Points).
    */
-  async closeOpen(taskId: string): Promise<ClosedResult[]> {
-    const open = openCalls(await this.history.visible(taskId));
-    return this.interrupt(
-      taskId,
+  async closeOpen(agent: CallingAgent): Promise<ClosedResult[]> {
+    const open = openCalls(await this.history.visible(agent.agentId));
+    return this.closeEach(
+      agent,
       open.filter((call) => !isDelegated(call)),
+      interruptedEnding,
     );
   }
 
-  /** Closes the open presses of buttons as an interrupt does; the model's own calls stay as they are. */
-  async closePresses(taskId: string): Promise<ClosedResult[]> {
-    const open = openCalls(await this.history.visible(taskId));
-    return this.interrupt(
-      taskId,
-      open.filter(({ origin }) => origin.kind === 'button'),
+  /**
+   * Closes the open calls of plugins' actions, the model's and the presses of buttons, of an agent that was stopped or
+   * failed; its other calls stay as they are.
+   */
+  async closeActions(
+    agent: CallingAgent,
+    end: Extract<TaskStatus, 'stopped' | 'failed'>,
+  ): Promise<ClosedResult[]> {
+    const open = openCalls(await this.history.visible(agent.agentId));
+    return this.closeEach(
+      agent,
+      open.filter((call) => actionPairOf(call) !== null),
+      end === 'stopped' ? interruptedEnding : failedEnding,
     );
   }
 
-  private async interrupt(
-    taskId: string,
+  private async closeEach(
+    agent: CallingAgent,
     calls: readonly CallState[],
+    endingOf: (call: CutOffCall) => CallEnding,
   ): Promise<ClosedResult[]> {
     const closed: ClosedResult[] = [];
     for (const call of calls) {
-      const result = await this.close(taskId, call, interruptedEnding(call));
+      const result = await this.close(agent, call, endingOf(call));
       if (result !== undefined) closed.push(result);
     }
     return closed;

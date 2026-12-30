@@ -48,6 +48,7 @@ import type {
   AgentHistoryEntry,
   AnswerToolCall,
   HistoryRequest,
+  HistoryTreeRequest,
   HistoryWindow,
   HistoryWindowRequest,
   PressRequest,
@@ -57,6 +58,7 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  answeredElsewhere,
   ElicitationQuestionSchema,
   parentOf,
   QuestionInputSchema,
@@ -207,11 +209,12 @@ export class ViewOperations {
   }
 
   /** One owner's tree supplies the agents, all decisions and the selected agent's scripts for a history page. */
-  async historyTree(
-    agentId: string,
-    rootId: string,
-    ownerId: string,
-  ): Promise<{
+  async historyTree({
+    agentId,
+    rootId,
+    ownerId,
+    installationId,
+  }: HistoryTreeRequest): Promise<{
     agents: AgentView[];
     confirmations: AgentConfirmation[];
     scripts: BackgroundScript[];
@@ -219,7 +222,7 @@ export class ViewOperations {
     const tree = await this.tree(rootId, ownerId);
     const [agents, confirmations] = await Promise.all([
       this.agentsOf(tree, ownerId),
-      this.confirmationsOf(tree),
+      this.confirmationsOf(tree, installationId),
     ]);
     return {
       agents,
@@ -398,6 +401,7 @@ export class ViewOperations {
 
   private async confirmationsOf(
     tree: readonly Task[],
+    installationId: string | null,
   ): Promise<AgentConfirmation[]> {
     // A question's input is the confirmation request and its result is the decision.
     const questions = tree.filter(isQuestion);
@@ -419,6 +423,9 @@ export class ViewOperations {
           decisionId: question.taskId,
           agentId: payload.agentId,
           callId: payload.callId,
+          ...(answeredElsewhere(payload, installationId)
+            ? { otherDesktop: true as const }
+            : {}),
           description: payload.description,
           tool: payload.tool,
           server: payload.server,

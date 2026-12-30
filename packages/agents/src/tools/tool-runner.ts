@@ -44,9 +44,11 @@ import {
   type NotSent,
   type ToolExecution,
 } from './tool-execution';
+import { grantedCommand } from './plugin-action';
 import { readToolResultSettings } from './results/large-result';
 import {
   callTarget,
+  isAction,
   isMcp,
   type SessionTool,
   ToolRegistry,
@@ -87,6 +89,8 @@ export interface ConfirmationRequest {
     readonly server: string | null;
     /** The called action of a plugin; absent on every other call. */
     readonly action?: CalledAction;
+    /** The one value the conversation's permission of the call is for; absent when it is for any call of the tool. */
+    readonly command?: string;
     readonly args: unknown;
     readonly content: unknown;
   };
@@ -226,6 +230,9 @@ export class ToolRunner {
           description: session.description,
           callId: call.callId,
           ...callTarget(call.tool),
+          ...(isAction(call.tool)
+            ? { command: grantedCommand(call.tool.action.declared, call.args) }
+            : {}),
           args: call.args,
           content: review.content,
         },

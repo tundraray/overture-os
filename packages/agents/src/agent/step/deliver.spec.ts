@@ -3,6 +3,7 @@ import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
 
 import type { BaseAgent } from '../base-agent';
 import type { NewHistoryEntry } from '../../session/history';
+import type { Session } from '../../session/sessions';
 import {
   chatTurns,
   entriesOf,
@@ -11,6 +12,7 @@ import {
   writeDelivered,
 } from './deliver';
 import { childrenInFlight } from './model-step';
+import { preludeOf } from './prelude';
 
 // DC-1, turn-context KD-2: in a chat every `user_message` of the user and every `retry` of a failed turn starts a
 // new turn; nothing else resets the counter here. Only `ChatAgent` counts so: every other agent keeps its counter.
@@ -370,10 +372,12 @@ describe('what the end of an agent writes into its history', () => {
           return [];
         },
       },
+      callRecords: { closeActions: async () => [] },
     } as unknown as Parameters<typeof writeDelivered>[0];
 
     await writeDelivered(agent, {
       taskId: 'a1',
+      rootId: 'parent',
       parentId: 'parent',
       ownerId: 'owner',
       status: reason === undefined ? 'stopped' : 'failed',
@@ -400,9 +404,10 @@ const opened = {
 
 // Red if a press made before an interrupt runs after it, or one made after it is lost.
 describe('a press of a button among the messages of a step', () => {
-  const agent = {
-    sessions: { getMany: async () => new Map() },
-  } as unknown as Parameters<typeof entriesOf>[0];
+  const interrupted = {
+    kind: 'event',
+    content: { event: 'interrupted', reason: null, model: null },
+  };
   const interrupt = message('interrupt', {});
   const closed = {
     kind: 'tool_result',
@@ -419,14 +424,14 @@ describe('a press of a button among the messages of a step', () => {
       [pressed, interrupt],
       false,
       false,
-      [opened, closed],
+      [opened, closed, interrupted],
     ],
     [
       'after an interrupt, it is an open call',
       [interrupt, pressed],
       true,
       true,
-      [opened],
+      [interrupted, opened],
     ],
   ])('%s', async (_name, messages, runs, others, expected) => {
     const ctx = {
@@ -440,7 +445,46 @@ describe('a press of a button among the messages of a step', () => {
     expect(
       await hasOtherMessages({ tasks: {} } as Pick<BaseAgent, 'tasks'>, ctx),
     ).toBe(others);
-    expect(await entriesOf(agent, ctx)).toEqual(expected);
+    const written: unknown[] = [];
+    const agent = {
+      sessions: { getMany: async () => new Map() },
+      caller: { agentId: 'a1', rootId: 'a1', ownerId: 'owner' },
+      history: {
+        append: async (_taskId: string, entries: NewHistoryEntry[]) => {
+          written.push(...entries);
+          return [];
+        },
+      },
+      callRecords: {
+        closeOpen: async () => [],
+        close: async (
+          _agent: unknown,
+          { callId }: { callId: string },
+          { outcome }: { outcome: string },
+        ) => {
+          written.push({ kind: 'tool_result', content: { callId, outcome } });
+        },
+      },
+    } as unknown as BaseAgent;
+    const prelude = preludeOf(
+      agent,
+      ctx as unknown as StepContext,
+      { interrupted: false } as Session,
+      {
+        continuation: undefined,
+        interrupted: messages.includes(interrupt),
+        compact: false,
+        otherMessages: others,
+        retried: false,
+        open: [],
+        choice: null,
+      },
+    );
+    const delivered = await entriesOf(agent, ctx);
+
+    written.push(...((await prelude?.write()) ?? []), ...delivered);
+    expect(written).toEqual(expected);
+    expect([...(prelude?.entries ?? []), ...delivered]).toEqual(expected);
   });
 });
 
@@ -464,7 +508,7 @@ it('the end of a conversation takes its presses off the queue, closes them and t
       },
     },
     callRecords: {
-      closePresses: async () => {
+      closeActions: async () => {
         written.push('closed');
         return [];
       },
@@ -473,6 +517,7 @@ it('the end of a conversation takes its presses off the queue, closes them and t
 
   await writeDelivered(agent, {
     taskId: 'root',
+    rootId: 'root',
     parentId: null,
     ownerId: 'owner',
     status: 'failed',

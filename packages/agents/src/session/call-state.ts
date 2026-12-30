@@ -36,6 +36,8 @@ export interface CallState {
   readonly server: string | null;
   /** The plugin and the title of the called action; absent for every other call. */
   readonly action?: AnswerCall['action'];
+  /** The user's computer the call goes to; absent for a call that goes to none. */
+  readonly installationId?: AnswerCall['installationId'];
   /** The arguments the call has for the model and the tool: the ones sent when the user edited them. */
   readonly args: unknown;
   readonly state: ToolCallState;

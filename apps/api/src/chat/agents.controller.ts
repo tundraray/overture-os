@@ -65,7 +65,12 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<AgentPageView> {
     const ownerId = req.user.id;
-    return this.control.history(agentId, ownerId, query);
+    return this.control.history(
+      agentId,
+      ownerId,
+      query,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((page: InheritedHistory) => ({ entries: page.entries.length }))
