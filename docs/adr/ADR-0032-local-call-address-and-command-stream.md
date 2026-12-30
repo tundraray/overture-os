@@ -56,6 +56,7 @@ Accepted (2026-12-30).
 
 - Номер установки только указывает адрес. Право на вызов всегда проверяется по сотруднику из сессии
 - Адрес определяется один раз, при создании вызова; запуск и решение по карточке берут его из вызова
+- Беседа с личным CLI на любой глубине — исключение: её адрес закреплён за компьютером, где её начали ([design-cli.md, KD-5](../features/local-agents/design-cli.md#kd-5-беседа-с-cli-привязана-к-одному-компьютеру))
 - Канал не разбирает содержимое команды. Срок и поведение при обрыве задаёт вид команды
 - Новый вид локальной работы добавляет вид команды, а не второй канал
 - Потерю связи определяет только состояние потока, а не неудача отдельного запроса
@@ -65,6 +66,7 @@ Accepted (2026-12-30).
 - [design-local-runs.md](../features/hybrid-workspace/design-local-runs.md) — KD-1, KD-4, KD-6, KD-8
 - [prd.md](../features/hybrid-workspace/prd.md) — FR-10, FR-12
 - [prd.md локальных агентов](../features/local-agents/prd.md)
+- [design-cli.md](../features/local-agents/design-cli.md) — KD-1, KD-5, команды `cli_turn` и `cli_answer`
 - [ADR-0023](ADR-0023-live-task-objects-one-stepping-process.md)
 - [ADR-0029](ADR-0029-desktop-window-server-origin.md)
 - [ADR-0031](ADR-0031-employee-action-in-history.md)
