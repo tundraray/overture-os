@@ -4,6 +4,7 @@ import {
   ASSESSED_TASKS_MIN,
   type AccessErrorCode,
   type AppsErrorCode,
+  type DesktopErrorCode,
   type ForkRefusalReason,
   type GrantInvalidReason,
   type GrantTargetUnknownReason,
@@ -29,6 +30,7 @@ import {
 type ApiErrorCode =
   | AccessErrorCode
   | AppsErrorCode
+  | DesktopErrorCode
   | IdentityErrorCode
   | LibraryErrorCode
   | SchedulesErrorCode
@@ -115,6 +117,13 @@ const API_ERRORS: Record<
   ACTION_NOT_FOUND: { status: 404, message: 'Action not found' },
   PLUGIN_OFF: { status: 409, message: 'The plugin is off' },
   ACTION_UNAVAILABLE: { status: 409, message: 'The action is unavailable' },
+
+  // Commands to the desktop app.
+  DESKTOP_SESSION_REQUIRED: {
+    status: 403,
+    message: 'Only the desktop app may do this',
+  },
+  COMMAND_NOT_FOUND: { status: 404, message: 'Command not found' },
 
   // Schedules (design-schedules.md, «Error handling»).
   SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },

@@ -13,6 +13,8 @@ export const ACCESS_GATE = Symbol('ACCESS_GATE');
 export const ACCESS_AUDIT = Symbol('ACCESS_AUDIT');
 /** The library of agents and deep agents (`RecordLibrary`): every start asks it for the record. */
 export const RECORD_LIBRARY = Symbol('RECORD_LIBRARY');
+/** The actions of the plugins on the users' computers (`LocalActions`). */
+export const LOCAL_ACTIONS = Symbol('LOCAL_ACTIONS');
 /** Gets every text part of an agent's answer (`OnTextDelta`; KD-3). Optional: none when not provided. */
 export const ON_TEXT_DELTA = Symbol('ON_TEXT_DELTA');
 

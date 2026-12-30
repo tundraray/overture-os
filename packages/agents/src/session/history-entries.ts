@@ -13,8 +13,9 @@ import {
   type MessageContext,
   MessageContextSchema,
   MessageToolSchema,
-  RunInterruptionSchema,
+  RefusalDetailSchema,
   ScheduleMarkSchema,
+  ToolInterruptionSchema,
   ToolRefusalReasonSchema,
   ToolSourceSchema,
   TrainingRoundSchema,
@@ -287,14 +288,14 @@ export const HistoryContentSchemas = {
     args: z.unknown(),
     outcome: ToolOutcomeSchema,
     refusalReason: ToolRefusalReasonSchema.nullable(),
-    /** The refused model of a refusal by model, otherwise `null`. */
-    refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
+    /** What the refusal's text names; `null` when it names nothing. */
+    refusalDetail: RefusalDetailSchema.nullable(),
     text: z.string().nullable(),
     procedureValue: ProcedureValueSchema.optional(),
     /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
     output: z.string().nullable().optional(),
-    /** Why a started code run ended `interrupted`; absent for every other call. */
-    interruption: RunInterruptionSchema.optional(),
+    /** Why a started code run or a program on the user's computer was cut off; absent for every other call. */
+    interruption: ToolInterruptionSchema.optional(),
     /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
     recorded: z.array(z.string()).optional(),
     startedAt: z.iso.datetime().nullable(),

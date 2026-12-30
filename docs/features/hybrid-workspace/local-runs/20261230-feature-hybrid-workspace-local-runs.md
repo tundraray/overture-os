@@ -34,17 +34,31 @@ temporary: true
 - docs/code-system/patterns/port-module-split.md — порт канала, который объявляет пакет агентов
 
 #### Work Items
-- [ ] 1. В контрактах есть причины отказа, программа в `refusalDetail`, `timed_out`, команда в паре разрешения, `grantBy`, `otherDesktop`, `projectId` у списка действий и чтения экрана, `PROJECT_NOT_FOUND` — covers DD §Contract Definitions
-- [ ] 2. В контрактах есть протокол канала: события, оба вида команд с ответами, исходы, а также аргументы и значения шести действий. Один источник для сервера, Desktop и интерфейса — covers DD §Contract Definitions («Канал», «Доступность и чтение экрана»), §Действия плагина
-- [ ] 3. Пакет агентов объявляет порт с операциями «что доступно» и «выполнить» и вид записи аудита `plugin_action_call`, который пишется в транзакции вызывающего — covers DD §Contract Definitions («Порт для агентов»), §Data Model («Аудит действия плагина»)
-- [ ] 4. Миграция добавляет номер установки сессии с ограничением по источнику, удаляет сессии Desktop без номера и принимает новые причины у `code_calls` — covers DD §Data Model
-- [ ] 5. Desktop создаёт номер один раз, хранит его вне личных профилей и передаёт при обмене кода. Сервер кладёт его в сессию и знает у каждого запроса; клиенту он не отдаётся — covers DD KD-1, §Contract Definitions («Вход Desktop»), §Invariants 4
-- [ ] 6. Custom-миграция поставляет плагин `project_folder` с приложением, шестью локальными действиями, нужными им программами, версиями и выпуском. Экрана у приложения пока нет, его добавляет фаза 7 — covers DD §Data Model («Библиотека»), §Действия плагина, [design-extensions.md](../design-extensions.md) KD-7
-- [ ] 7. Тестовый плагин в тестовой базе заменяет строки настоящего, а после теста настоящие возвращаются — covers DD §Data Model
-- [ ] 8. Существующие тесты и тестовые данные, которые ломают обязательный номер при обмене, новая встроенная строка и новые формы, найдены поиском по всем папкам тестов и исправлены — covers DD §Testing
+- [x] 1. В контрактах есть причины отказа, программа в `refusalDetail`, `timed_out`, команда в паре разрешения, `grantBy`, `otherDesktop`, `projectId` у списка действий и чтения экрана, `PROJECT_NOT_FOUND` — covers DD §Contract Definitions
+- [x] 2. В контрактах есть протокол канала: события, оба вида команд с ответами, исходы, а также аргументы и значения шести действий. Один источник для сервера, Desktop и интерфейса — covers DD §Contract Definitions («Канал», «Доступность и чтение экрана»), §Действия плагина
+- [x] 3. Пакет агентов объявляет порт с операциями «что доступно» и «выполнить» и вид записи аудита `plugin_action_call`, который пишется в транзакции вызывающего — covers DD §Contract Definitions («Порт для агентов»), §Data Model («Аудит действия плагина»)
+- [x] 4. Миграция добавляет номер установки сессии с ограничением по источнику, удаляет сессии Desktop без номера и принимает новые причины у `code_calls` — covers DD §Data Model
+- [x] 5. Desktop создаёт номер один раз, хранит его вне личных профилей и передаёт при обмене кода. Сервер кладёт его в сессию и знает у каждого запроса; клиенту он не отдаётся — covers DD KD-1, §Contract Definitions («Вход Desktop»), §Invariants 4
+- [x] 6. Custom-миграция поставляет плагин `project_folder` с приложением, шестью локальными действиями, нужными им программами, версиями и выпуском. Экрана у приложения пока нет, его добавляет фаза 7 — covers DD §Data Model («Библиотека»), §Действия плагина, [design-extensions.md](../design-extensions.md) KD-7
+- [x] 7. Тестовый плагин в тестовой базе заменяет строки настоящего, а после теста настоящие возвращаются — covers DD §Data Model
+- [x] 8. Существующие тесты и тестовые данные, которые ломают обязательный номер при обмене, новая встроенная строка и новые формы, найдены поиском по всем папкам тестов и исправлены — covers DD §Testing
 
 #### Proof Obligations
 - Своего теста у фазы нет: строки поставки, номер в ответах и выгрузке проверяет фаза 9.
+
+#### Investigation Notes
+- Срок действия лежит в его объявлении: `timeoutSeconds` у локального действия, 600 у `run_program`, 30 у остальных. DD это поле не называет, а сервер не должен узнавать плагин по имени. `desktop-commands.ts` получает уже миллисекунды.
+- Ошибка `run_program` (ненулевой код, вышедший срок) несёт в `tool_error.text` то же значение `{exitCode, output}` строкой JSON: лента разбирает оба исхода одной схемой из `project-folder.ts`.
+- Команда приходит с любым `kind`: Desktop сначала читает событие, затем тело по `DesktopCommandSchema`; не разобралось — `refused`, `desktop_outdated`. Ответ на `availability` — `success`, в `value` лежит `DesktopAvailabilitySchema`. Web получает 403 `DESKTOP_SESSION_REQUIRED`.
+- `detail` везде — имя недостающей программы, а не путь. В `tool_result` она становится `refusalDetail: {program}`.
+- Миграции 0006 и 0007 на базе не запускались. `insertTestPlugin` помечает настоящий плагин удалённым и снимает с него ключ, `removeTestPlugin` возвращает: прерванный тест оставит базу с тестовым плагином.
+
+Files changed:
+- `packages/contracts/src`: `agents/agents.ts`, `access/identity.ts`, `conversations/{apps,chat,plugin-actions,desktop-commands,project-folder}.ts`, `index.ts`
+- `packages/agents/src`: `apps/{local-actions.ts,action-check.spec.ts}`, `access-gate.ts`, `agents.tokens.ts`, `index.ts`, `testing.ts`, `session/{call-records,history-entries}.ts`, `tools/{tool,tool-execution}.ts`, `deep/procedures/procedure.ts`
+- `packages/db`: `src/schema/identity-sessions.ts`, `src/repositories/identity-sessions.repository.ts`, `src/testing-plugin.ts`, `src/migrations/{0006_local_actions,0007_project_folder_plugin}.sql` и `meta/`, `test/data-model-agents.int.e2e-spec.ts`
+- `apps/api`: `src/agents/agents-ports.module.ts`, `src/common/api-error.ts`, `src/identity/auth-user.ts`, `src/identity/session/{session.guard,session.store}.ts`, `src/identity/sign-in/sign-in.service.ts`, `test/enterprise-access-identity.int.e2e-spec.ts`
+- `apps/desktop/src/main`: `installation.ts`, `json-file.ts`, `employee-projects.ts`, `browser-login.ts`, `desktop.ts`, `desktop.test.ts`
 
 ### Phase 2: Адрес сообщения и вызова
 **Purpose**: сервер знает, с какого компьютера пришло последнее сообщение, и закрепляет этот адрес за вызовом. Номер установки не выходит за пределы сервера. Backend.

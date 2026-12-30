@@ -966,6 +966,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           code: callback.searchParams.get('code'),
           redirectUri: callback.origin + callback.pathname,
           verifier,
+          installationId: randomUUID(),
         });
       };
       const path = '/auth/desktop/exchange';

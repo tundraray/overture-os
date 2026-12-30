@@ -8,8 +8,10 @@ import {
   type AppRef,
   type FileSummary,
   isCodeRunCall,
+  type RefusalDetail,
   type RunInterruption,
   TRY_SCRIPT_TOOL,
+  type ToolInterruption,
   type ToolOutcome,
   ToolOutcomeSchema,
   type ToolRefusalReason,
@@ -23,7 +25,6 @@ import { type CallState, isDelegated, openCalls } from './call-state';
 import type {
   AgentToolDefinition,
   AnswerCall,
-  HistoryContent,
   HistoryEntry,
   ProcedureValue,
   SkillRead,
@@ -31,20 +32,17 @@ import type {
 } from './history-entries';
 import { History, type NewHistoryEntry } from './history';
 
-/** The refused model of a refusal by model (design-runtime.md). */
-export type RefusalDetail = HistoryContent<'tool_result'>['refusalDetail'];
-
 /** How a call ends; the times default to the moment of the write. */
 export interface CallEnding {
   readonly outcome: ToolOutcome;
   readonly refusalReason?: ToolRefusalReason;
-  readonly refusalDetail?: RefusalDetail;
+  readonly refusalDetail?: RefusalDetail | null;
   readonly resultText?: string;
   readonly procedureValue?: ProcedureValue;
   /** Script output of a successful `run_code` run (DC-14). */
   readonly output?: string;
-  /** Why a started code run was cut off; only with `interrupted`. */
-  readonly interruption?: RunInterruption;
+  /** Why a started code run or a program on the user's computer was cut off. */
+  readonly interruption?: ToolInterruption;
   /** The call's script goes on in its own task, which closes the run and its audit rows. */
   readonly background?: true;
   /** The tools a `try_script` run recorded and did not send, in call order (design-training.md). */

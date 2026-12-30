@@ -41,6 +41,7 @@ export {
   AGENT_TURN_CLIENT,
   CODE_RUNNER,
   EMBEDDING_CLIENT,
+  LOCAL_ACTIONS,
   ON_TEXT_DELTA,
   RECORD_LIBRARY,
 } from './agents.tokens';
@@ -100,6 +101,12 @@ export {
   type PressView,
 } from './operations/action-operations';
 export { actionAvailability } from './apps/action-check';
+export type {
+  DesktopAddress,
+  LocalActionAnswer,
+  LocalActionRun,
+  LocalActions,
+} from './apps/local-actions';
 export { ControlOperations } from './operations/control-operations';
 export { agentTask, asAgent } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';

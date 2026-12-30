@@ -22,8 +22,9 @@ import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
  * `tool_call_refused` record, as is, by its own insert, outside any transaction. A failed write is logged with
  * the record and thrown, so the step that refused is repeated (plan Notes 3) — a refusal is never left out of
  * the audit silently. A `mcp_token_changed` record joins the transaction that changes the token
- * (personal-token KD-5), a `conversation_grant` record the one that changes the conversation's permission, and
- * a `training_start` record the one that starts the trainer: the change and its record commit or roll back together.
+ * (personal-token KD-5), a `conversation_grant` record the one that changes the conversation's permission, a
+ * `plugin_action_call` record the one that closes the call, and a `training_start` record the one that starts the
+ * trainer: the change and its record commit or roll back together.
  */
 function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
   return async (entry) => {
@@ -31,6 +32,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
       if (
         entry.kind === 'mcp_token_changed' ||
         entry.kind === 'conversation_grant' ||
+        entry.kind === 'plugin_action_call' ||
         entry.kind === 'training_start'
       )
         await auditLog.record(entry);

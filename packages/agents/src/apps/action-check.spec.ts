@@ -32,6 +32,7 @@ const LOCAL: PluginAction = {
   name: 'open_folder',
   executor: 'local',
   requires: [],
+  timeoutSeconds: 30,
 };
 const PLUGIN: NonNullable<RecordHeader['pluginActions']> = {
   key: 'project_folder',

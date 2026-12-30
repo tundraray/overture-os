@@ -11,6 +11,7 @@ import {
   type ModelProviderState,
   RecordKindSchema,
   type StartableBody,
+  type RefusalDetail,
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
@@ -1411,7 +1412,7 @@ export interface ToolCallRow {
   readonly state: ToolCallState;
   readonly outcome: ToolOutcome | null;
   readonly refusalReason: ToolRefusalReason | null;
-  readonly refusalDetail: { readonly model: string } | null;
+  readonly refusalDetail: RefusalDetail | null;
   readonly resultText: string | null;
   readonly childTaskId: string | null;
   readonly startedAt: Date | null;

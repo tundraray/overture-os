@@ -7,9 +7,11 @@ import {
   type HistoryEntryKind,
   type HistoryEvent,
   HistoryEventSchema,
+  RefusalDetailSchema,
   RunInterruptionSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
+  ToolInterruptionSchema,
   ToolRefusalReasonSchema,
 } from '../agents/agents';
 import {
@@ -778,13 +780,16 @@ export const ToolResultEntrySchema = entry(
     args: z.unknown(),
     outcome: ToolOutcomeSchema,
     refusalReason: ToolRefusalReasonSchema.nullable(),
-    /** The refused model of a refusal by model, otherwise `null`. */
-    refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
+    /** What the refusal's text names; `null` when it names nothing. */
+    refusalDetail: RefusalDetailSchema.nullable(),
     text: z.string().nullable(),
     /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
     output: z.string().nullable().optional(),
-    /** Why a started code run ended `interrupted`; absent for every other call. */
-    interruption: RunInterruptionSchema.optional(),
+    /**
+     * Why a started code run or a program on the user's computer was cut off: `timed_out` stands with `tool_error`, the
+     * others with `interrupted`; absent for every other call.
+     */
+    interruption: ToolInterruptionSchema.optional(),
     /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
     recorded: z.array(z.string()).optional(),
     startedAt: z.iso.datetime().nullable(),
@@ -1036,6 +1041,8 @@ const ConfirmationShape = {
   agentId: z.string().min(1),
   /** The tool call that asked: an `ask_user` row finds its decision by it (chat-forms, «Операции»). */
   callId: z.string().min(1),
+  /** The card is answered on another computer of the user, not by the client that reads it; absent otherwise. */
+  otherDesktop: z.literal(true).optional(),
   /** The agent's description. */
   description: z.string(),
   /** The record the asking agent started from; `null` for a conversation's root. */

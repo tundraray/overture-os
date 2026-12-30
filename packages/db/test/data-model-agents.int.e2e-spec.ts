@@ -61,7 +61,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
   it(
     'DC-21: a migrated database holds one agent per key chat / agent / deep_agent / judge / trainer and deep-research without a key, each with its active version 1 valid for its kind',
     async () => {
-      // Given: an empty database migrated by the initial set; When: every agent is read with its active version and its "everyone" holder
+      // Given: an empty database migrated by the initial set; When: every agent and deep agent is read with its active version and its "everyone" holder
       const agents = await withDatabase(url, async (client) => {
         const { rows } = await client.query<MigratedAgent>(
           `SELECT a.id, a.kind, a.name, a.description, a.builtin_key, a.owner_id, a.deleted_at,
@@ -69,6 +69,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
                   EXISTS (SELECT 1 FROM app.agent_shares s WHERE s.agent_id = a.id AND s.everyone) AS everyone
              FROM app.agents a
              LEFT JOIN app.agent_versions v ON v.id = a.active_version_id
+            WHERE a.kind IN ('agent', 'deep_agent')
             ORDER BY a.builtin_key NULLS LAST`,
         );
         return rows;

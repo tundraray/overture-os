@@ -46,6 +46,12 @@ vi.mock('node:fs/promises', () => {
   const files = {
     mkdir: async () => undefined,
     readdir: async () => ['index.js'],
+    // Nothing is saved on this computer yet.
+    readFile: async () => {
+      throw Object.assign(new Error('no file'), { code: 'ENOENT' });
+    },
+    writeFile: async () => undefined,
+    rename: async () => undefined,
   };
   return { ...files, default: files };
 });

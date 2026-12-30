@@ -391,12 +391,28 @@ export const AppCallBodySchema = z.strictObject({
 export type AppCallBody = z.infer<typeof AppCallBodySchema>;
 
 /**
- * The body of `POST /api/apps/:appId/code/:functionName`: the arguments of the call and the conversation the app's tab
- * is open in; absent in a new chat, which has no conversation yet.
+ * Where a plugin's tab or the list of its actions is open: a conversation, or a new chat of a project, which has no
+ * conversation yet; neither — a new chat outside projects or a page outside chats.
  */
-export const AppFunctionCallBodySchema = AppCallBodySchema.extend({
+const pluginPlaceFields = {
   threadId: ThreadIdSchema.optional(),
-});
+  projectId: z.uuid().optional(),
+};
+
+const isOnePlace = (place: { threadId?: string; projectId?: string }) =>
+  place.threadId === undefined || place.projectId === undefined;
+const ONE_PLACE = { message: 'threadId and projectId exclude each other' };
+
+/** The query of `GET /api/plugin-actions`. */
+export const PluginActionsQuerySchema = z
+  .strictObject(pluginPlaceFields)
+  .refine(isOnePlace, ONE_PLACE);
+export type PluginActionsQuery = z.infer<typeof PluginActionsQuerySchema>;
+
+/** The body of `POST /api/apps/:appId/code/:functionName`: the arguments of the call and the place of the app's tab. */
+export const AppFunctionCallBodySchema = AppCallBodySchema.extend(
+  pluginPlaceFields,
+).refine(isOnePlace, ONE_PLACE);
 export type AppFunctionCallBody = z.infer<typeof AppFunctionCallBodySchema>;
 
 /**
@@ -414,6 +430,8 @@ export type AppToolRefusedError = z.infer<typeof AppToolRefusedErrorSchema>;
 export const ActionUnavailableErrorSchema = ApiErrorSchema.extend({
   errorCode: z.literal('ACTION_UNAVAILABLE'),
   reason: ToolRefusalReasonSchema,
+  /** The missing program of `program_missing`. */
+  detail: z.string().min(1).optional(),
 });
 export type ActionUnavailableError = z.infer<
   typeof ActionUnavailableErrorSchema
@@ -428,6 +446,7 @@ export const AppsErrorCodeSchema = z.enum([
   'ACTION_NOT_FOUND',
   'PLUGIN_OFF',
   'ACTION_UNAVAILABLE',
+  'PROJECT_NOT_FOUND',
 ]);
 export type AppsErrorCode = z.infer<typeof AppsErrorCodeSchema>;
 
@@ -498,18 +517,33 @@ const pluginActionFields = {
   ),
   /** The action changes the user's data or starts a program: it needs the user's consent. */
   changes: z.boolean(),
+  /** The text input whose exact value a conversation's permission is for; without it the permission is for any call. */
+  grantBy: ScriptNameSchema.optional(),
 };
 
 /** Where an action runs: on the server as the app's function of the same name, or on the user's computer. */
-export const PluginActionSchema = z.discriminatedUnion('executor', [
-  z.object({ ...pluginActionFields, executor: z.literal('server') }),
-  z.object({
-    ...pluginActionFields,
-    executor: z.literal('local'),
-    /** The programs the action does not work without. */
-    requires: z.array(nameSchema(80)),
-  }),
-]);
+export const PluginActionSchema = z
+  .discriminatedUnion('executor', [
+    z.object({ ...pluginActionFields, executor: z.literal('server') }),
+    z.object({
+      ...pluginActionFields,
+      executor: z.literal('local'),
+      /** The programs the action does not work without. */
+      requires: z.array(nameSchema(80)),
+      /** The longest one call may work on the computer. */
+      timeoutSeconds: z.number().int().positive(),
+    }),
+  ])
+  .refine(
+    ({ grantBy, changes, inputs }) =>
+      grantBy === undefined ||
+      (changes &&
+        inputs.some(({ name, type }) => name === grantBy && type === 'string')),
+    {
+      path: ['grantBy'],
+      message: 'grantBy names a text input of a changing action',
+    },
+  );
 export type PluginAction = z.infer<typeof PluginActionSchema>;
 
 const AppProgramSchema = z.string().trim().min(1);

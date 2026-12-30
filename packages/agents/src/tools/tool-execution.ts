@@ -2,6 +2,7 @@ import type { Logger } from '@overture-os/common';
 import type {
   AppRef,
   FileSummary,
+  RefusalDetail,
   SettingsValue,
   ToolRefusalReason,
 } from '@overture-os/contracts';
@@ -77,8 +78,8 @@ export type ToolExecution =
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
-      /** The refused model of a refusal by model; absent otherwise. */
-      readonly refusalDetail?: { readonly model: string } | null;
+      /** What the refusal's text names; absent when it names nothing. */
+      readonly refusalDetail?: RefusalDetail | null;
       /** What the model reads after `[refused: <reason>]` (deep-agents KD-4); absent — the reason alone. */
       readonly text?: string;
     };

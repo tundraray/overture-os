@@ -165,7 +165,8 @@ export function nextProcedureAction(
       if (result.outcome !== 'success' && result.outcome !== 'empty')
         return fail(
           operation.id,
-          result.interruption === undefined
+          result.interruption === undefined ||
+            result.interruption === 'timed_out'
             ? `operation ended as ${result.outcome}`
             : INTERRUPTED_RUN_TEXTS[result.interruption],
         );

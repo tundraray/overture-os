@@ -33,6 +33,7 @@ import {
   employeeFolder,
   readProject,
 } from './employee-projects';
+import { readInstallationId } from './installation';
 import { sendUpload } from './upload';
 
 declare global {
@@ -365,7 +366,12 @@ export function createDesktop(
     login = new AbortController();
     const { signal } = login;
     try {
-      const body = await browserLogin(__SERVER_ORIGIN__, signal, logger);
+      const body = await browserLogin(
+        __SERVER_ORIGIN__,
+        await readInstallationId(),
+        signal,
+        logger,
+      );
       signal.throwIfAborted();
       await request('/api/auth/desktop/exchange', 'POST', signal, body);
       await keepSession();

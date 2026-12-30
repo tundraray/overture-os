@@ -143,6 +143,13 @@ export type ToolOutcome = z.infer<typeof ToolOutcomeSchema>;
 export const RunInterruptionSchema = z.enum(['stopped', 'restarted']);
 export type RunInterruption = z.infer<typeof RunInterruptionSchema>;
 
+/** Why a call was cut off: the causes of a code run, and the time limit of a program on the user's computer. */
+export const ToolInterruptionSchema = z.enum([
+  ...RunInterruptionSchema.options,
+  'timed_out',
+]);
+export type ToolInterruption = z.infer<typeof ToolInterruptionSchema>;
+
 /** Why a tool call was refused (outcome `refused`). */
 export const ToolRefusalReasonSchema = z.enum([
   'tool_not_in_definition',
@@ -193,8 +200,27 @@ export const ToolRefusalReasonSchema = z.enum([
   'plugin_off',
   /** The action runs on the user's computer, which only the desktop app reaches. */
   'desktop_required',
+  /** The conversation, or the call on its card, belongs to another computer of the user. */
+  'other_desktop',
+  /** The desktop app of the call's computer is not connected or does not answer. */
+  'desktop_offline',
+  /** The desktop app is too old to know the action. */
+  'desktop_outdated',
+  /** The conversation has no project, or its folder is not chosen on this computer. */
+  'folder_not_chosen',
+  /** The chosen folder does not open. */
+  'folder_unavailable',
+  /** The action needs a program this computer lacks. */
+  'program_missing',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
+
+/** What the text of a refusal names: the refused model of a refusal by model, the program of `program_missing`. */
+export const RefusalDetailSchema = z.union([
+  z.object({ model: z.string().min(1) }),
+  z.object({ program: z.string().min(1) }),
+]);
+export type RefusalDetail = z.infer<typeof RefusalDetailSchema>;
 
 /** The server of a plugin action's pair; a colon never stands in an MCP server's name. */
 export function pluginServer(pluginKey: string): string {
@@ -211,6 +237,8 @@ export function pluginKeyOf(server: string): string | null {
 export const ToolPairSchema = z.object({
   server: z.string().min(1),
   tool: z.string().min(1),
+  /** Only in the permission of an action with `grantBy`: the one value of that argument the permission is for. */
+  command: z.string().min(1).optional(),
 });
 export type ToolPair = z.infer<typeof ToolPairSchema>;
 

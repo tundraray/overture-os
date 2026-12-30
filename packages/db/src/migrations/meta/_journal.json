@@ -43,6 +43,20 @@
       "when": 1798597488203,
       "tag": "0005_plugin_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798607930645,
+      "tag": "0006_local_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798608005713,
+      "tag": "0007_project_folder_plugin",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import type {
   DeepAgentContent,
   FileSummary,
   FormAnswers,
+  RefusalDetail,
   ScheduleAccess,
   SkillVersion,
   ToolOutcome,
@@ -178,8 +179,8 @@ export type ToolRunResult =
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
-      /** The refused model of a refusal by model; absent or `null` otherwise. */
-      readonly refusalDetail?: { readonly model: string } | null;
+      /** What the refusal's text names; absent or `null` when it names nothing. */
+      readonly refusalDetail?: RefusalDetail | null;
       /** What the model reads after `[refused: <reason>]` in the call's `tool_result` (deep-agents KD-4). */
       readonly text?: string;
     };

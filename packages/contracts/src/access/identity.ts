@@ -111,6 +111,8 @@ export const DesktopExchangeBodySchema = z.strictObject({
   code: DesktopTokenSchema,
   redirectUri: DesktopLoopbackUrlSchema,
   verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+  /** The random number the app gave itself at its first sign-in; it grants nothing without the session's user. */
+  installationId: z.uuid(),
 });
 export type DesktopExchangeBody = z.infer<typeof DesktopExchangeBodySchema>;
 

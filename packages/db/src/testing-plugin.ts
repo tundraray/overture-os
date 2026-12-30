@@ -5,10 +5,13 @@ import {
   PluginKeySchema,
   SkillContentSchema,
 } from '@overture-os/contracts';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import type { Database } from './database';
 import { agents, agentVersions } from './schema';
+
+/** The plugin the migrations ship under the key `project_folder`. */
+const SHIPPED_PLUGIN_ID = 'ba36af45-0c0f-4d6d-86bb-e4b472ad8db6';
 
 /** The ids of the inserted test plugin and of its records. */
 export interface TestPlugin {
@@ -16,6 +19,8 @@ export interface TestPlugin {
   readonly appId: string;
   readonly skillId: string;
 }
+
+const PLUGIN_KEY = PluginKeySchema.enum.project_folder;
 
 /** One app with a reading and a changing server action, a local action and a tab that reads and writes. */
 const APP_CONTENT: AppContent = {
@@ -66,13 +71,15 @@ const APP_CONTENT: AppContent = {
       changes: false,
       executor: 'local',
       requires: [],
+      timeoutSeconds: 30,
     },
   ],
 };
 
 /**
- * Inserts a shipped plugin under the key `project_folder`, as a migration would: without an owner, its app and its
- * skill in version 1, both in the active release. A database holds one plugin of the key, so a second insert fails.
+ * Puts a test plugin in the place of the one the migrations ship under the key `project_folder`: without an owner, its
+ * app and its skill in version 1, both in the active release. The shipped one is marked deleted without its key until
+ * `removeTestPlugin`. A database holds one plugin of the key, so a second insert fails.
  */
 export function insertTestPlugin(db: Database): Promise<TestPlugin> {
   return db.transaction(async (tx) => {
@@ -103,11 +110,15 @@ export function insertTestPlugin(db: Database): Promise<TestPlugin> {
       return version.id;
     };
 
+    await tx
+      .update(agents)
+      .set({ builtinKey: null, deletedAt: sql`now()` })
+      .where(eq(agents.id, SHIPPED_PLUGIN_ID));
     const pluginId = await insert({
       kind: 'plugin',
       name: 'Project folder',
       description: 'Notes and files of the project folder',
-      builtinKey: PluginKeySchema.enum.project_folder,
+      builtinKey: PLUGIN_KEY,
     });
     const appId = await insert({
       kind: 'app',
@@ -145,10 +156,19 @@ export function insertTestPlugin(db: Database): Promise<TestPlugin> {
   });
 }
 
-/** Deletes the test plugin with its records, their versions, its enablements and the app's store. */
-export async function removeTestPlugin(
+/**
+ * Deletes the test plugin with its records, their versions, its enablements and the app's store, and puts the shipped
+ * plugin back.
+ */
+export function removeTestPlugin(
   db: Database,
   { pluginId }: Pick<TestPlugin, 'pluginId'>,
 ): Promise<void> {
-  await db.delete(agents).where(eq(agents.id, pluginId));
+  return db.transaction(async (tx) => {
+    await tx.delete(agents).where(eq(agents.id, pluginId));
+    await tx
+      .update(agents)
+      .set({ builtinKey: PLUGIN_KEY, deletedAt: null })
+      .where(eq(agents.id, SHIPPED_PLUGIN_ID));
+  });
 }

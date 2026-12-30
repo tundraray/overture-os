@@ -1,0 +1,58 @@
+import type {
+  ActionAvailability,
+  DesktopCommandResult,
+  ToolRefusalReason,
+} from '@overture-os/contracts';
+
+/** The computer a call goes to: an installation of the desktop app under the session of this user. */
+export interface DesktopAddress {
+  readonly ownerId: string;
+  readonly installationId: string;
+}
+
+/** One action of a shipped plugin to run on the user's computer, in the folder of the project. */
+export interface LocalActionRun {
+  readonly address: DesktopAddress;
+  readonly callId: string;
+  readonly action: string;
+  readonly args: Record<string, unknown>;
+  readonly projectId: string;
+  /** The conversation of the call; `null` — the screen of a new chat. */
+  readonly threadId: string | null;
+  /** How long the action may work on the computer. */
+  readonly timeoutMs: number;
+  /** The call is closed: the computer is told to stop. */
+  readonly signal: AbortSignal;
+}
+
+/**
+ * How a run ended. `refused` — the action did not start, `desktop_offline` when there was nobody to send it to.
+ * `connection_lost` — it was sent and its answer will not come, so it may have been carried out.
+ */
+export type LocalActionAnswer =
+  | Exclude<DesktopCommandResult, { outcome: 'refused' }>
+  | {
+      readonly outcome: 'refused';
+      readonly reason: ToolRefusalReason;
+      /** The missing program of `program_missing`. */
+      readonly detail?: string;
+    }
+  | { readonly outcome: 'connection_lost' };
+
+/** The user's computers as the agents see them; the upper part provides it as `LOCAL_ACTIONS`. */
+export interface LocalActions {
+  /**
+   * Which of the actions run on the computer now, an answer for each by its name; without a connection every one is
+   * `desktop_offline`. Never rejects. `projectId` `null` — the answer says nothing of a folder.
+   */
+  available(request: {
+    readonly address: DesktopAddress;
+    readonly projectId: string | null;
+    readonly actions: readonly string[];
+  }): Promise<ReadonlyMap<string, ActionAvailability>>;
+  /**
+   * Sends the action once and waits for its end. An aborted `signal` ends the wait at once with `connection_lost`,
+   * which its caller, already closed, does not read.
+   */
+  run(run: LocalActionRun): Promise<LocalActionAnswer>;
+}

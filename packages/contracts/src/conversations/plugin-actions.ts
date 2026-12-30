@@ -14,19 +14,20 @@ export function pluginActionToolName(key: string, action: string): string {
   return `${PLUGIN_ACTION_TOOL_PREFIX}${key}__${action}`;
 }
 
-/** Whether an action runs now; `detail` — the path or the program the text of the reason names. */
+/** Whether an action runs now; `detail` — the missing program of `program_missing`. */
 export const ActionAvailabilitySchema = z.discriminatedUnion('available', [
   z.object({ available: z.literal(true) }),
   z.object({
     available: z.literal(false),
     reason: ToolRefusalReasonSchema,
-    detail: z.string().optional(),
+    detail: z.string().min(1).optional(),
   }),
 ]);
 export type ActionAvailability = z.infer<typeof ActionAvailabilitySchema>;
 
 const actionViewFields = PluginActionSchema.options[0].omit({
   executor: true,
+  grantBy: true,
 }).shape;
 
 /** One shipped plugin with its actions, a row of `GET /api/plugin-actions`. */
