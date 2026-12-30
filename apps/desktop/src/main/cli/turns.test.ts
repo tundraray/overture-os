@@ -8,7 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createLogger } from '@overture-os/common';
 import {
   CliTurnEventsSchema,
@@ -20,7 +20,7 @@ import type { AskServer } from '../command-channel';
 import type { CliAdapter, CliEnd } from './adapter';
 
 // Real programs are slow to start on a busy computer.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 90_000 });
 
 const system = vi.hoisted(() => ({ base: '', script: '' }));
 vi.mock('electron', () => ({ app: { getPath: () => system.base } }));
@@ -163,14 +163,21 @@ const isRunning = (pid: number) => {
   }
 };
 
-beforeEach(async () => {
+beforeAll(() => {
   system.base = realpathSync.native(mkdtempSync(join(tmpdir(), 'cli-turn-')));
   system.script = join(system.base, 'program.cjs');
   writeFileSync(system.script, PROGRAM);
-  const folder = join(system.base, 'project');
+});
+afterAll(() => {
+  rmSync(system.base, { recursive: true, force: true, maxRetries: 10 });
+});
+
+/** A folder of its own for a conversation. */
+async function openPlace(placeId: string): Promise<void> {
+  const folder = join(system.base, `project-${placeId}`);
   mkdirSync(folder);
   await preparePlace(
-    { placeId: PLACE, source: { folder }, files: [] },
+    { placeId, source: { folder }, files: [] },
     {
       userId: 'anna',
       send: () => Promise.reject(new Error('no files')),
@@ -178,15 +185,12 @@ beforeEach(async () => {
       logger,
     },
   );
-});
-afterEach(() => {
-  vi.unstubAllEnvs();
-  rmSync(system.base, { recursive: true, force: true, maxRetries: 10 });
-});
+}
 
 // Catches: an event is lost, repeated or renumbered, a lost channel ends the program, or a message or a decision
 // reaches the program twice.
 it('goes on without the channel and tells the server everything once', async () => {
+  await openPlace(PLACE);
   vi.stubEnv('CLAUDECODE', '1');
   vi.stubEnv('ANTHROPIC_BASE_URL', 'https://provider.test');
   const turns = createTurns(logger);
@@ -253,20 +257,23 @@ it('goes on without the channel and tells the server everything once', async () 
 });
 
 // Catches: a program or a process it has started works on after its turn, or the turn ends without its last events.
-it.each([
-  { by: 'the server that has closed it', end: undefined },
-  { by: 'a stop', end: { outcome: 'interrupted' } },
+// The rows run together: each mostly waits for the system to list its processes.
+it.concurrent.each([
+  { by: 'the server that has closed it', placeId: 'closed', end: undefined },
+  { by: 'a stop', placeId: 'stopped', end: { outcome: 'interrupted' } },
   {
     by: 'the closing app',
+    placeId: 'app-closed',
     end: { outcome: 'interrupted', reason: 'desktop_closed' },
   },
-])('leaves no process after $by', async ({ by, end }) => {
+])('leaves no process after $by', async ({ by, placeId, end }) => {
+  await openPlace(placeId);
   const turns = createTurns(logger);
   const server = openServer();
   const employee = { userId: 'anna', send: server.send };
   const channel = new AbortController();
   const started = turns.run(
-    command(['work'], { start: START }),
+    command(['work'], { start: START, placeId, conversationId: placeId }),
     channel.signal,
     employee,
   );
@@ -285,8 +292,12 @@ it.each([
     await expect(started).rejects.toThrow('channel lost');
   }
 
-  await vi.waitFor(() => expect(isRunning(pid)).toBe(false), 20_000);
-  if (end) {
+  if (!end)
+    // The turn ends by itself; the time is for a computer slow to list its processes.
+    await vi.waitFor(() => expect(isRunning(pid)).toBe(false), 50_000);
+  else {
+    // Its end is told only after the last process has gone.
+    expect(isRunning(pid)).toBe(false);
     expect(server.history.slice(2)).toEqual([
       { kind: 'end', number: 3, ...end },
     ]);
