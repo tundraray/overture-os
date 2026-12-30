@@ -1,5 +1,5 @@
 import type { AppFunctionTrialAnswer } from '@overture-os/agents';
-import type { AppContent } from '@overture-os/contracts';
+import type { AppBodyContent } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   changedTrialCalls,
@@ -65,9 +65,10 @@ describe('trialCalls', () => {
       expected: [],
     },
   ])('$name', ({ program, expected }) => {
-    const content: AppContent = {
+    const content: AppBodyContent = {
       program: program.join('\n'),
       functions: [fn('teamData'), fn('addTask')],
+      actions: [],
     };
 
     expect(
@@ -88,7 +89,7 @@ describe('changedTrialCalls', () => {
     sprint = 's1',
     jql = 'x',
     title = 'Board',
-  }): AppContent => ({
+  }): AppBodyContent => ({
     program: [
       `$sprint = "${sprint}"`,
       'd = Query("teamData", {sprintName: $sprint}, {})',
@@ -96,6 +97,7 @@ describe('changedTrialCalls', () => {
       `root = App("${title}", [Text(d.title), Text(j.title)])`,
     ].join('\n'),
     functions: [{ ...fn('teamData'), code }],
+    actions: [],
   });
 
   it.each([
@@ -307,6 +309,7 @@ describe('trialReport', () => {
         'root = App("Board", [Text(d.title)])',
       ].join('\n'),
       functions: [],
+      actions: [],
     });
 
     const report = trialReport(

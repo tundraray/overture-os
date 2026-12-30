@@ -33,18 +33,27 @@ temporary: true
 - docs/code-system/patterns/library-record.md — состав плагина без владельца
 
 #### Work Items
-- [ ] 1. Приложение объявляет действия и может не иметь экрана. Уже сохранённые версии читаются, сохранение личного приложения с действиями или без программы отклоняется — covers DD KD-1, §Contract Definitions («Содержимое приложения», «PluginAction»)
-- [ ] 2. В контрактах есть всё, что пересекает границу: `action_call`, `action` у вызова и карточки, `PluginActions`, `ActionCallView`, тела и ошибки маршрутов, причины `plugin_off` и `desktop_required`, причина `retry` у `continued`. Где код разбирает каждый вид записи истории, `action_call` принят, и дерево проходит typecheck; поведение читателей завершают фазы 3 и 4 — covers DD §Contract Definitions
-- [ ] 3. Одна добавленная миграция меняет ограничения `agents`, `messages` и `code_calls`; новых таблиц и колонок нет — covers DD §Data Model, §Building-block Inventory («Плагин в базе»)
-- [ ] 4. Сотрудник видит поставляемый плагин и включает его для себя. Скиллы и агенты из состава появляются только у включившего, по обычным правилам — covers AC-04.7, DD KD-7, §Data Model («Состав плагина виден»)
-- [ ] 5. Правка, выпуск, откат, копия, доступ, восстановление и удаление плагина и его состава отклоняются для всех, в чате и в панели администратора тоже; обучить агента из состава нельзя — covers DD KD-7, §Invariants 6
-- [ ] 6. Ни одно чтение записи не отдаёт код функций приложения из поставляемого плагина — covers AC-06.1, DC-7, DD §Contract Definitions («Код функций»)
-- [ ] 7. Список записей сотрудника несёт ключ, имя плагина и действия приложений включённых поставляемых плагинов, без кода функций и без ещё одного чтения базы — covers DD KD-2, §Как действия становятся инструментами
-- [ ] 8. Вспомогательный модуль тестов ставит в базу и убирает из неё тестовый плагин, описанный в DD; в миграции и поставку он не входит — covers DD §Testing («Чем проверяют до «Папки проекта»»)
-- [ ] 9. Тесты и тестовые данные, которые ломает новая форма содержимого, записи истории и ограничений, найдены поиском по всем папкам тестов и исправлены — covers DD §Testing
+- [x] 1. Приложение объявляет действия и может не иметь экрана. Уже сохранённые версии читаются, сохранение личного приложения с действиями или без программы отклоняется — covers DD KD-1, §Contract Definitions («Содержимое приложения», «PluginAction»)
+- [x] 2. В контрактах есть всё, что пересекает границу: `action_call`, `action` у вызова и карточки, `PluginActions`, `ActionCallView`, тела и ошибки маршрутов, причины `plugin_off` и `desktop_required`, причина `retry` у `continued`. Где код разбирает каждый вид записи истории, `action_call` принят, и дерево проходит typecheck; поведение читателей завершают фазы 3 и 4 — covers DD §Contract Definitions
+- [x] 3. Одна добавленная миграция меняет ограничения `agents`, `messages` и `code_calls`; новых таблиц и колонок нет — covers DD §Data Model, §Building-block Inventory («Плагин в базе»)
+- [x] 4. Сотрудник видит поставляемый плагин и включает его для себя. Скиллы и агенты из состава появляются только у включившего, по обычным правилам — covers AC-04.7, DD KD-7, §Data Model («Состав плагина виден»)
+- [x] 5. Правка, выпуск, откат, копия, доступ, восстановление и удаление плагина и его состава отклоняются для всех, в чате и в панели администратора тоже; обучить агента из состава нельзя — covers DD KD-7, §Invariants 6
+- [x] 6. Ни одно чтение записи не отдаёт код функций приложения из поставляемого плагина — covers AC-06.1, DC-7, DD §Contract Definitions («Код функций»)
+- [x] 7. Список записей сотрудника несёт ключ, имя плагина и действия приложений включённых поставляемых плагинов, без кода функций и без ещё одного чтения базы — covers DD KD-2, §Как действия становятся инструментами
+- [x] 8. Вспомогательный модуль тестов ставит в базу и убирает из неё тестовый плагин, описанный в DD; в миграции и поставку он не входит — covers DD §Testing («Чем проверяют до «Папки проекта»»)
+- [x] 9. Тесты и тестовые данные, которые ломает новая форма содержимого, записи истории и ограничений, найдены поиском по всем папкам тестов и исправлены — covers DD §Testing
 
 #### Proof Obligations
 - Видимость состава, запрет правки и скрытый код доказывают интеграционные тесты фазы 7. Своего теста у фазы нет.
+
+#### Investigation Notes
+- Поставляемую запись узнают по отсутствию владельца вместе с тем, что она плагин или состоит в нём (`isShipped`), а не по ключу: правило держится и для плагина, снятого с поставки.
+- `action_call` остаётся в `HIDDEN_KINDS` страниц истории, `foldCalls` его не сворачивает, а `entriesOf` в `deliver.ts` бросает ошибку на такое сообщение из очереди: это завершает фаза 3. Лента клиента вид принимает, но ничего не рисует до фазы 4.
+- `POST /api/apps/:appId/code/:functionName` пока берёт прежнее тело и не знает правил действий; `AppFunctionCallBodySchema` с `threadId` подключает фаза 5.
+- Своих текстов у причин `plugin_off` и `desktop_required` в `packages/ui` нет: до их добавления показывается общий текст отказа.
+- Миграция `0005_plugin_actions` и `insertTestPlugin` / `removeTestPlugin` (`@overture-os/db/testing`) на базе не запускались. Ключ `project_folder` уникален: в одной базе живёт один тестовый плагин, параллельные наборы его не поделят.
+
+Files changed: `packages/contracts/src/agents/{agents,library,typed-fields}.ts`, `packages/contracts/src/conversations/{apps,chat,plugin-actions,tracker}.ts`, `packages/contracts/src/index.ts`, `packages/db/src/schema/agents.ts`, `packages/db/src/migrations/0005_plugin_actions.sql`, `packages/db/src/migrations/meta/{0005_snapshot,_journal}.json`, `packages/db/src/repositories/agents.repository.ts`, `packages/db/src/{testing,testing-plugin}.ts`, `packages/agents/src/model/provider-messages.ts`, `packages/agents/src/session/{history-entries,import-file}.ts`, `packages/agents/src/start/record-library.ts`, `packages/agents/src/tools/agents/read-agent-history.ts`, `apps/api/src/apps/{app-build-rules,app-build-rules.spec,app-trial,app-trial.spec,apps.service.spec,build-tools}.ts`, `apps/api/src/chat/threads/conversation-view.ts`, `apps/api/src/common/api-error.ts`, `apps/api/src/library/{library-panel.service,library.service,library.types}.ts`, `apps/api/src/library/records/{library-records,library-save,plugin-rules,record-listing,record-view,stored-records}.ts`, `apps/api/src/library/tools/library-chat.service.ts`, `apps/api/test/agent-platform-chat.int.e2e-spec.ts`, `packages/client/src/to-feed.ts`, `packages/ui/src/features/apps/app-view.test.tsx`
 
 ### Phase 2: Действие вызывает агент
 **Purpose**: агент находит действие включённого плагина, вызывает его под общей проверкой и получает результат, отказ или решение сотрудника. Backend.

@@ -25,7 +25,7 @@ import type {
   SaveScope,
   ServerFacts,
 } from '../library.types';
-import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
+import { inPlugin, isPersonalOf, isShipped, leadsPlugin } from './plugin-rules';
 import { bodySkills, pinnedContent } from './record-content';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
@@ -172,6 +172,7 @@ export class LibrarySave {
     if (request.scope === 'user')
       return isPersonalOf(record, request.author.id) ? null : 'read_only';
     // The panel changes only a built-in record; a plugin's is led on the library's routes (plugins KD-8).
+    if (isShipped(record)) return 'read_only';
     return record.ownerId === null ? null : 'not_found';
   }
 

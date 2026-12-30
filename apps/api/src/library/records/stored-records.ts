@@ -3,6 +3,8 @@ import {
   AppContentSchema,
   DeepAgentContentSchema,
   PluginContentSchema,
+  type PluginKey,
+  PluginKeySchema,
   RecordKindSchema,
   type RecordBody,
   SkillContentSchema,
@@ -25,7 +27,7 @@ interface StoredHolders {
 /** A stored record with its audience. */
 export interface StoredRecord {
   readonly id: string;
-  /** `null` — a system record. */
+  /** `null` — a system record, a shipped plugin or a record of one. */
   readonly ownerId: string | null;
   readonly name: string;
   readonly description: string;
@@ -37,8 +39,12 @@ export interface StoredRecord {
   readonly updatedAt: Date;
   readonly body: RecordBody;
   readonly holders: StoredHolders;
-  /** The plugin the record belongs to; `null` — none (plugins KD-2). */
-  readonly plugin: { readonly id: string; readonly name: string } | null;
+  /** The plugin the record belongs to, with its key when it is a shipped one; `null` — none (plugins KD-2). */
+  readonly plugin: {
+    readonly id: string;
+    readonly name: string;
+    readonly key: PluginKey | null;
+  } | null;
   /** On a plugin read from the viewer's list, whether he turned it on; `null` otherwise (KD-5). */
   readonly enabled: boolean | null;
 }
@@ -107,7 +113,11 @@ export function toStoredRecords(
     plugin:
       record.pluginId === null || record.pluginName === null
         ? null
-        : { id: record.pluginId, name: record.pluginName },
+        : {
+            id: record.pluginId,
+            name: record.pluginName,
+            key: PluginKeySchema.nullable().parse(record.pluginKey),
+          },
     enabled: record.enabled ?? null,
   }));
 }

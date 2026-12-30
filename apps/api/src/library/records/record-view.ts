@@ -17,7 +17,14 @@ import {
   pluginComposition,
   pluginMissingRights,
 } from './plugin-composition';
-import { inPlugin, isMine, isPersonalOf, leadsPlugin } from './plugin-rules';
+import {
+  inPlugin,
+  isMine,
+  isPersonalOf,
+  isShipped,
+  isSystem,
+  leadsPlugin,
+} from './plugin-rules';
 
 /**
  * How a stored record is shown (design-library.md, `RecordSummary`, `RecordDetail`,
@@ -65,10 +72,21 @@ export function recordDetail(
   plugin: PluginParts | null,
 ): RecordDetail {
   const fields = viewFields(record, context, plugin, 'draft');
-  const { body } = record;
+  const body = shownBody(record);
   return isStartable(body)
     ? { ...fields, ...body, connectedSkills }
     : { ...fields, ...body };
+}
+
+/**
+ * The content of a record as any reader gets it: an app of a shipped plugin without its functions, whose code only the
+ * server's runner reads.
+ */
+export function shownBody(record: LibraryRecord): RecordBody {
+  const { body } = record;
+  return body.kind === 'app' && isShipped(record)
+    ? { kind: 'app', content: { ...body.content, functions: [] } }
+    : body;
 }
 
 /** The record has at least one holder: `shared` of a header. */
@@ -102,7 +120,10 @@ function leads(record: LibraryRecord, context: ViewContext): boolean {
   );
 }
 
-/** A row of `listVisible`: no content; `shared` — the record has at least one holder. */
+/**
+ * A row of `listVisible`: no content but the actions of a shipped plugin's app; `shared` — the record has at least one
+ * holder.
+ */
 export function recordHeader(
   record: LibraryRecord,
   viewerId: string,
@@ -147,6 +168,7 @@ function headerFields(
   record: LibraryRecord,
   viewerId: string | null,
 ): Omit<RecordHeader, 'kind'> {
+  const { body, plugin } = record;
   return {
     id: record.id,
     name: listedName(record),
@@ -158,6 +180,15 @@ function headerFields(
     mine: viewerId !== null && isMine(record, viewerId),
     shared: hasHolders(record),
     offerInChat: record.offerInChat,
+    ...(body.kind === 'app' && plugin !== null && plugin.key !== null
+      ? {
+          pluginActions: {
+            key: plugin.key,
+            pluginName: plugin.name,
+            actions: body.content.actions,
+          },
+        }
+      : {}),
   };
 }
 
@@ -174,7 +205,7 @@ function viewFields(
 ): ViewFields {
   const leader = leads(record, context);
   const personal = isPersonalOf(record, context.viewerId);
-  const system = context.isAdmin && record.ownerId === null;
+  const system = context.isAdmin && isSystem(record);
   const canEdit = personal || leader || system;
   return {
     id: record.id,
@@ -187,7 +218,10 @@ function viewFields(
     mine: isMine(record, context.viewerId),
     author: record.author,
     audience: audienceOf(record, context, canEdit),
-    plugin: record.plugin,
+    plugin: record.plugin && {
+      id: record.plugin.id,
+      name: record.plugin.name,
+    },
     ...pluginFields(record, context, plugin, leader ? view : 'release'),
     canEdit,
     canShare: personal || (leader && record.body.kind === 'plugin'),

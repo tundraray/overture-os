@@ -19,6 +19,7 @@ import {
   type SchedulesErrorCode,
   type StartRefusedError,
   type ThreadsErrorCode,
+  type ToolRefusalReason,
   type TrackerErrorCode,
   type TrainerClosedReason,
   type TrainingErrorCode,
@@ -111,6 +112,9 @@ const API_ERRORS: Record<
     status: 403,
     message: 'Consent to this version of the app is required',
   },
+  ACTION_NOT_FOUND: { status: 404, message: 'Action not found' },
+  PLUGIN_OFF: { status: 409, message: 'The plugin is off' },
+  ACTION_UNAVAILABLE: { status: 409, message: 'The action is unavailable' },
 
   // Schedules (design-schedules.md, «Error handling»).
   SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },
@@ -241,6 +245,7 @@ interface ApiErrorReasons {
   FORK_REFUSED: ForkRefusalReason;
   MODEL_REFUSED: ModelRefusedReason;
   MCP_APP_REFUSED: McpAppRefusalReason;
+  ACTION_UNAVAILABLE: ToolRefusalReason;
   MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;

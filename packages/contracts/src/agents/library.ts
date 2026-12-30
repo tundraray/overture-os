@@ -8,7 +8,18 @@ import {
 } from './agents';
 import { BuiltinRoleKindSchema, LanguageSchema } from '../access/identity';
 import { McpServerNameSchema } from '../access/mcp';
-import { AppContentSchema, type AppContent } from '../conversations/apps';
+import {
+  AppBodyContentSchema,
+  AppContentSchema,
+  type AppContent,
+} from '../conversations/apps';
+import {
+  firstRepeat,
+  nameSchema,
+  TypedFieldSchema,
+  typedFieldsSchema,
+  type TypedField,
+} from './typed-fields';
 
 /**
  * Library of agents and deep agents (design-library.md, deep-agents design-agent-types.md, Contract Definitions). Lengths and shapes
@@ -59,6 +70,13 @@ export const BuiltinKeySchema = z.enum([
   'judge',
 ]);
 export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
+
+/**
+ * Keys of the plugins shipped with the product. The set is apart from the default agents' keys, so a start never
+ * takes a plugin for an agent.
+ */
+export const PluginKeySchema = z.enum(['project_folder']);
+export type PluginKey = z.infer<typeof PluginKeySchema>;
 
 /** Built-in key of the main-chat agent, the root of every conversation. */
 export const CHAT_BUILTIN_KEY = BuiltinKeySchema.enum.chat;
@@ -223,29 +241,6 @@ export const ChipRecordSchema = z.object({
 });
 export type ChipRecord = z.infer<typeof ChipRecordSchema>;
 
-/**
- * A name stays on one line: no line break or other control character, so a name can never add a line
- * of its own to a tool description (custom-agents design-runtime.md, Security Considerations).
- */
-// oxlint-disable-next-line no-control-regex -- the C0 and C1 controls (Unicode Cc) as a range: model providers reject \P{Cc} in a tool schema's pattern
-export const ONE_LINE = /^[^\u0000-\u001F\u007F-\u009F]*$/;
-
-/**
- * `pattern` replaces the one-line rule with a stricter one rather than adding a second `.regex()`: zod emits two
- * patterns as an `allOf`, which the tool schema sent to the model turns into an empty object.
- */
-function lineSchema(maxLength: number, pattern = ONE_LINE) {
-  return z
-    .string()
-    .trim()
-    .max(maxLength)
-    .regex(pattern, { message: 'forbidden characters' });
-}
-
-function nameSchema(maxLength: number, pattern = ONE_LINE) {
-  return lineSchema(maxLength, pattern).min(1);
-}
-
 function hasNoRepeats(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
 }
@@ -336,40 +331,15 @@ const SubagentSchema = z.object({
 });
 export type Subagent = z.infer<typeof SubagentSchema>;
 
-/** A typed field: a script's input or result field, a procedure's input or an operation's result field. */
-const TypedFieldSchema = z.object({
-  name: ScriptNameSchema,
-  description: nameSchema(1000),
-  type: z.enum(['string', 'number', 'boolean', 'json']),
-});
-export type TypedField = z.infer<typeof TypedFieldSchema>;
-
-/** A script's list of fields, at most 10, names not repeated. */
-function scriptFieldsSchema(min: number) {
-  return z
-    .array(TypedFieldSchema)
-    .min(min)
-    .max(10)
-    .superRefine((fields, ctx) => {
-      const repeated = firstRepeat(fields.map(({ name }) => name));
-      if (repeated !== -1)
-        ctx.addIssue({
-          code: 'custom',
-          path: [repeated, 'name'],
-          message: 'field names repeat',
-        });
-    });
-}
-
 /** A saved script of a deep agent's version (self-learning design-scripts.md, Contract Definitions). */
 export const ScriptSchema = z.object({
   name: ScriptNameSchema,
   /** When to call the script and what it returns. */
   description: nameSchema(1000),
   /** The fields of the call's `input`; none — the input is not checked. */
-  inputFields: scriptFieldsSchema(0).default([]),
+  inputFields: typedFieldsSchema(0).default([]),
   /** The fields of the result; `null` — the result passes as it is. */
-  outputFields: scriptFieldsSchema(1).nullable().default(null),
+  outputFields: typedFieldsSchema(1).nullable().default(null),
   code: ScriptCodeSchema,
   class: RunCodeArgsSchema.shape.class,
   /** `null` — the deep agent itself, otherwise the name of one of its subagents. */
@@ -687,17 +657,6 @@ export type SkillPart = z.infer<typeof SkillPartSchema>;
 export const SkillScriptSchema = ScriptSchema.omit({ owner: true });
 export type SkillScript = z.infer<typeof SkillScriptSchema>;
 
-/** The names repeat without case: the issue goes on the first repeat. */
-function firstRepeat(names: readonly string[]): number {
-  const seen = new Set<string>();
-  return names.findIndex((name) => {
-    const key = name.toLowerCase();
-    if (seen.has(key)) return true;
-    seen.add(key);
-    return false;
-  });
-}
-
 /** A skill's version (plugins design-skills.md). */
 export const SkillContentSchema = z
   .object({
@@ -861,7 +820,7 @@ export type CreateRecordBody = z.infer<typeof CreateRecordBodySchema>;
 const appBodyFields = {
   ...recordTextFields,
   kind: z.literal(RecordKindSchema.enum.app),
-  content: AppContentSchema,
+  content: AppBodyContentSchema,
 };
 
 /**
@@ -916,7 +875,7 @@ export const CREATE_APP_TOOL = 'create_app';
 /** The main chat's tool that saves a new version of an app the user owns. */
 export const EDIT_APP_TOOL = 'edit_app';
 
-const AppFunctionsArgSchema = AppContentSchema.shape.functions
+const AppFunctionsArgSchema = AppBodyContentSchema.shape.functions
   .default([])
   .describe('The functions of the app; none by default');
 
@@ -926,7 +885,7 @@ export const CreateAppArgsSchema = z.object({
   description: recordTextFields.description.describe(
     'What the app is for, one or two sentences: the library list shows it',
   ),
-  program: AppContentSchema.shape.program.describe(
+  program: AppBodyContentSchema.shape.program.describe(
     'The whole program in OpenUI Lang, starting with root = App(...)',
   ),
   functions: AppFunctionsArgSchema,
@@ -1099,7 +1058,8 @@ export type ConnectedSkill = z.infer<typeof ConnectedSkillSchema>;
 
 /**
  * Response of GET /api/library/:id and of every write that returns the record. `connectedSkills` — every
- * undeleted skill of an agent's list, in its order, whoever views the record.
+ * undeleted skill of an agent's list, in its order, whoever views the record. An app of a shipped plugin comes with
+ * empty `functions`: only the server's runner reads their code.
  */
 export const RecordDetailSchema = z.discriminatedUnion('kind', [
   ...withContentByKind(STORED_CONTENTS, recordViewFields, {

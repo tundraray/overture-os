@@ -5,7 +5,7 @@ import {
   type AppToolFailure,
   mcpToolNameParts,
 } from '@overture-os/agents';
-import type { AppContent, AppFunction } from '@overture-os/contracts';
+import type { AppBodyContent, AppFunction } from '@overture-os/contracts';
 import { appProgramParser } from '../library/records/app-library';
 import { literalName } from '../library/records/app-program';
 
@@ -41,7 +41,7 @@ interface EmptyArgument {
  * over the initial values of the `$variables`. A Mutation is not tried: it writes. A Query of the store is not tried:
  * it runs no code of the app and no tool.
  */
-export function trialCalls(content: AppContent): TrialCall[] {
+export function trialCalls(content: AppBodyContent): TrialCall[] {
   const { queryStatements, stateDeclarations } = appProgramParser.parse(
     content.program,
   );

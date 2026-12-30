@@ -1,6 +1,8 @@
 import type {
   AgentVersion,
   BuiltinKey,
+  PluginAction,
+  PluginKey,
   RecordAuthor,
   RecordBody,
   RecordKind,
@@ -26,6 +28,12 @@ export type RecordHeader = {
   mine: boolean;
   shared: boolean;
   offerInChat: boolean;
+  /** The shipped plugin an app belongs to and the actions the app declares; absent on every other record. */
+  pluginActions?: {
+    key: PluginKey;
+    pluginName: string;
+    actions: readonly PluginAction[];
+  };
 };
 
 /**

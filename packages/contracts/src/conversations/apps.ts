@@ -1,9 +1,18 @@
 import { z } from 'zod';
-import { ScriptCodeSchema, ScriptNameSchema } from '../agents/agents';
+import {
+  ScriptCodeSchema,
+  ScriptNameSchema,
+  ToolRefusalReasonSchema,
+} from '../agents/agents';
+import {
+  firstRepeat,
+  nameSchema,
+  typedFieldsSchema,
+} from '../agents/typed-fields';
 import { fieldSettings, FormTextFormatSchema } from './form';
 import { blockProps } from './presentation';
 import { McpAppRefusalReasonSchema } from './mcp-apps';
-import { ApiErrorSchema } from './threads';
+import { ApiErrorSchema, ThreadIdSchema } from './threads';
 
 /**
  * Apps: the component set an app's program is written in,
@@ -375,11 +384,20 @@ export type AppCollectionQuery = z.infer<typeof AppCollectionQuerySchema>;
 export const AppStoreBodySchema = z.strictObject({ data: AppStoreDataSchema });
 export type AppStoreBody = z.infer<typeof AppStoreBodySchema>;
 
-/** The body of `POST /api/apps/:appId/tools/:tool` and `.../code/:functionName`: the arguments of the call. */
+/** The body of `POST /api/apps/:appId/tools/:tool`: the arguments of the call. */
 export const AppCallBodySchema = z.strictObject({
   args: z.record(z.string(), z.unknown()),
 });
 export type AppCallBody = z.infer<typeof AppCallBodySchema>;
+
+/**
+ * The body of `POST /api/apps/:appId/code/:functionName`: the arguments of the call and the conversation the app's tab
+ * is open in; absent in a new chat, which has no conversation yet.
+ */
+export const AppFunctionCallBodySchema = AppCallBodySchema.extend({
+  threadId: ThreadIdSchema.optional(),
+});
+export type AppFunctionCallBody = z.infer<typeof AppFunctionCallBodySchema>;
 
 /**
  * Body of the 409 MCP_APP_REFUSED of an app's route: why the rights refused the MCP call and which call it was,
@@ -392,12 +410,24 @@ export const AppToolRefusedErrorSchema = ApiErrorSchema.extend({
 });
 export type AppToolRefusedError = z.infer<typeof AppToolRefusedErrorSchema>;
 
-/** Error codes of an open app's routes (`errorCode` of ApiErrorSchema). */
+/** Body of the 409 ACTION_UNAVAILABLE: why the shipped plugin's action does not run now. */
+export const ActionUnavailableErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal('ACTION_UNAVAILABLE'),
+  reason: ToolRefusalReasonSchema,
+});
+export type ActionUnavailableError = z.infer<
+  typeof ActionUnavailableErrorSchema
+>;
+
+/** Error codes of an open app's routes and of a plugin's actions (`errorCode` of ApiErrorSchema). */
 export const AppsErrorCodeSchema = z.enum([
   'APP_RECORD_NOT_FOUND',
   'APP_FUNCTION_NOT_FOUND',
   'APP_FUNCTION_FAILED',
   'APP_CONSENT_REQUIRED',
+  'ACTION_NOT_FOUND',
+  'PLUGIN_OFF',
+  'ACTION_UNAVAILABLE',
 ]);
 export type AppsErrorCode = z.infer<typeof AppsErrorCodeSchema>;
 
@@ -455,9 +485,41 @@ export const AppFunctionSchema = z.object({
 });
 export type AppFunction = z.infer<typeof AppFunctionSchema>;
 
-/** The content of an app's version: the program in OpenUI Lang, its root `App`, and the app's functions. */
+const pluginActionFields = {
+  /** The action's name inside its plugin. */
+  name: ScriptNameSchema,
+  title: nameSchema(80),
+  /** What the action does and returns: the model reads it. */
+  description: z.string().trim().min(1).max(1000),
+  /** The fields of the call's arguments, all required; `context` is the name the server puts the call's context under. */
+  inputs: typedFieldsSchema(0).refine(
+    (fields) => fields.every((field) => field.name !== 'context'),
+    { message: 'the field name context is taken' },
+  ),
+  /** The action changes the user's data or starts a program: it needs the user's consent. */
+  changes: z.boolean(),
+};
+
+/** Where an action runs: on the server as the app's function of the same name, or on the user's computer. */
+export const PluginActionSchema = z.discriminatedUnion('executor', [
+  z.object({ ...pluginActionFields, executor: z.literal('server') }),
+  z.object({
+    ...pluginActionFields,
+    executor: z.literal('local'),
+    /** The programs the action does not work without. */
+    requires: z.array(nameSchema(80)),
+  }),
+]);
+export type PluginAction = z.infer<typeof PluginActionSchema>;
+
+const AppProgramSchema = z.string().trim().min(1);
+
+/**
+ * The content of an app's version: the program in OpenUI Lang, its root `App`, the app's functions and the actions it
+ * declares. `program` is `null` for an app without a screen; only an app of a shipped plugin lacks it or has actions.
+ */
 export const AppContentSchema = z.object({
-  program: z.string().trim().min(1),
+  program: AppProgramSchema.nullable(),
   functions: z.array(AppFunctionSchema).superRefine((functions, ctx) => {
     const seen = new Set<string>();
     functions.forEach((fn, index) => {
@@ -470,8 +532,27 @@ export const AppContentSchema = z.object({
       seen.add(fn.name);
     });
   }),
+  actions: z
+    .array(PluginActionSchema)
+    .superRefine((actions, ctx) => {
+      const repeated = firstRepeat(actions.map(({ name }) => name));
+      if (repeated !== -1)
+        ctx.addIssue({
+          code: 'custom',
+          path: [repeated, 'name'],
+          message: 'action names repeat',
+        });
+    })
+    .default([]),
 });
 export type AppContent = z.infer<typeof AppContentSchema>;
+
+/** The content of a user's own app as its save carries it: always with a screen, never with actions. */
+export const AppBodyContentSchema = AppContentSchema.extend({
+  program: AppProgramSchema,
+  actions: z.tuple([]).default([]),
+});
+export type AppBodyContent = z.infer<typeof AppBodyContentSchema>;
 
 /** The app a successful `create_app` or `edit_app` call saved, kept in its `tool_result`: the web opens this version. */
 export const AppRefSchema = z.object({

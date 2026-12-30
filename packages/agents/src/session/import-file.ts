@@ -54,7 +54,9 @@ function callIdsOf(entries: readonly ExportEntry[]): string[] {
   return entries.flatMap(({ kind, content }) => {
     if (kind === 'model_answer')
       return content.toolCalls.map(({ callId }) => callId);
-    return kind === 'procedure_operation' ? [content.call.callId] : [];
+    return kind === 'procedure_operation' || kind === 'action_call'
+      ? [content.call.callId]
+      : [];
   });
 }
 

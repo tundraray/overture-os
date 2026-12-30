@@ -54,6 +54,8 @@ export const HistoryEntryKindSchema = z.enum([
   'child_report',
   'model_answer',
   'procedure_operation',
+  /** A call the model did not make: the user pressed a button of a plugin's tab. */
+  'action_call',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -81,6 +83,9 @@ export const HistoryEventSchema = z.enum([
 ]);
 export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
+/** The reason of the `continued` event a step writes when it takes the user's `retry`: the turn waits for an answer. */
+export const RETRY_CONTINUED_REASON = 'retry';
+
 /**
  * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
  * place, or the summary call gave no whole text: the model declined it, its answer was cut off before its end or, for a
@@ -97,11 +102,12 @@ export type CompactionFailureReason = z.infer<
 
 /**
  * Kinds that record the state of one tool call and are keyed by its `callId`. A call is the item of a
- * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package). A call has at most
+ * `model_answer`, or the `call` of an `action_call`; its state is which of these records exist (`foldCalls` of the agents package). A call has at most
  * one record of each kind.
  */
 export const CALL_RECORD_KINDS = [
   'procedure_operation',
+  'action_call',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -183,10 +189,19 @@ export const ToolRefusalReasonSchema = z.enum([
   'unattended',
   /** A changing call of the root before the user approved its order of steps (turn-context KD-4, FR-03). */
   'plan_not_approved',
+  /** The plugin of the action is off for the user, or deleted. */
+  'plugin_off',
+  /** The action runs on the user's computer, which only the desktop app reaches. */
+  'desktop_required',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
 
-/** An MCP tool by its server and name: the pair rights and audit already know a tool by. */
+/** The server of a plugin action's pair; a colon never stands in an MCP server's name. */
+export function pluginServer(pluginKey: string): string {
+  return `plugin:${pluginKey}`;
+}
+
+/** An MCP tool or a plugin's action by its server and name: the pair rights and audit know a tool by. */
 export const ToolPairSchema = z.object({
   server: z.string().min(1),
   tool: z.string().min(1),
@@ -194,8 +209,8 @@ export const ToolPairSchema = z.object({
 export type ToolPair = z.infer<typeof ToolPairSchema>;
 
 /**
- * A pair allowed to a conversation as its owner sees it: `title` — the tool's title from the server, `null` when it
- * has none or the tool or its server is no longer in the registry.
+ * A pair allowed to a conversation as its owner sees it: `title` — the tool's title from the server or the action's from
+ * its plugin's record, `null` when it has none or the tool or its server is no longer in the registry.
  */
 export const GrantedToolSchema = ToolPairSchema.extend({
   title: z.string().nullable(),
@@ -391,4 +406,6 @@ export const AgentMessageKindSchema = z.enum([
    * `notice` (turn-context KD-6).
    */
   'child_waiting',
+  /** A press of a plugin's button that changes data: the step opens it as a call and runs it. */
+  'action_call',
 ]);

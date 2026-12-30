@@ -1825,6 +1825,7 @@ function placeEntry(
       addAnswer(current, entry, next, context);
       return current;
     }
+    case 'action_call':
     case 'tool_result':
       // A result is a part right after its call; the entry still belongs to the turn.
       turn?.seqs.push(entry.seq);

@@ -30,7 +30,7 @@ import type {
   ServerFacts,
 } from '../library.types';
 import type { PluginParts } from './plugin-composition';
-import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
+import { inPlugin, isPersonalOf, isSystem, leadsPlugin } from './plugin-rules';
 import { contentSkills } from './record-content';
 import {
   auditSample,
@@ -174,7 +174,9 @@ export class LibraryRecords {
     this.logger.info('library list read', {
       viewerId: viewer.id,
       recordId: id,
-      builtinRows: rows.filter((row) => row.ownerId === null).length,
+      builtinRows: rows.filter(
+        (row) => row.ownerId === null && row.pluginId === null,
+      ).length,
       ownRows: rows.filter(
         (row) => row.ownerId !== null && row.pluginId === null,
       ).length,
@@ -345,10 +347,7 @@ export class LibraryRecords {
     const members = (await this.repository.findPluginRecords(pluginId)).filter(
       (row) => row.deletedAt === null && row.kind === 'agent',
     );
-    return [
-      ...agents.filter((record) => record.ownerId === null),
-      ...members,
-    ].map((record) => record.id);
+    return [...agents.filter(isSystem), ...members].map((record) => record.id);
   }
 
   /**
@@ -364,7 +363,7 @@ export class LibraryRecords {
       (record) => record.body.kind === 'skill',
     );
     if (place.scope === 'user') return listed.map(attachable);
-    const builtins = listed.filter((record) => record.ownerId === null);
+    const builtins = listed.filter(isSystem);
     if (place.scope === 'system') return builtins.map(attachable);
     const members = (
       await this.repository.findPluginRecords(place.pluginId)

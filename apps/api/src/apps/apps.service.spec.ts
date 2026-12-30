@@ -22,6 +22,7 @@ const CONTENT: AppContent = {
   functions: [
     { name: 'countErrors', description: 'Counts errors', code: 'return 1;' },
   ],
+  actions: [],
 };
 
 interface Seen {

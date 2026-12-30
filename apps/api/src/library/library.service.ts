@@ -56,6 +56,7 @@ import {
   decideRelease,
   inPlugin,
   isPersonalOf,
+  isShipped,
   leadsPlugin,
   rollbackTarget,
 } from './records/plugin-rules';
@@ -524,7 +525,7 @@ export class LibraryService {
    * made from the source's active version; the original stays. With `pluginId` (plugins KD-9) the viewer's own
    * personal record (else 404) goes into a plugin he leads (else 403 RECORD_READ_ONLY, unseen — 404): owned by the
    * plugin's owner, named as the source (taken in the plugin — 409 `own`), naming only the plugin's and the
-   * built-in records.
+   * built-in records. A shipped plugin and its records are not copied — 403 RECORD_READ_ONLY.
    */
   async copy(
     actor: LibraryActor,
@@ -534,6 +535,7 @@ export class LibraryService {
   ): Promise<CopyResult> {
     const viewer = await this.identity.viewerOf(actor.id);
     const source = await this.records.visibleOr404(viewer, id);
+    if (isShipped(source)) throw readOnly();
     // A plugin is no record to copy: a copy would be a plugin made without the right to lead plugins. Neither is an app.
     if (source.body.kind === 'plugin' || source.body.kind === 'app')
       throw notFound();
@@ -737,7 +739,7 @@ export class LibraryService {
       isAuthor: inPlugin(record)
         ? leadsPlugin(actor, record)
         : record.ownerId === viewer.id,
-      inPanel: openedByPanel && actor.trainAny,
+      inPanel: openedByPanel && actor.trainAny && !isShipped(record),
       activeVersion: { id: record.versionId, number: record.version },
       selfLearning: record.body.content.selfLearning,
     };

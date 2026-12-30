@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { LanguageSchema } from '../access/identity';
-import { ONE_LINE } from '../agents/library';
+import { ONE_LINE } from '../agents/typed-fields';
 import {
   ConversationStateSchema,
   THREAD_TITLE_MAX_LENGTH,

@@ -39,7 +39,7 @@ const COLLEAGUES_APP: AppRecord = {
   canEdit: false,
   canShare: false,
   canDelete: false,
-  content: { program: PROGRAM, functions: [] },
+  content: { program: PROGRAM, functions: [], actions: [] },
   consented: false,
 };
 
@@ -131,7 +131,7 @@ describe("AppView: a button's function fails while a block's query to it succeed
             ...COLLEAGUES_APP,
             mine,
             consented: true,
-            content: { program: RECOUNT_PROGRAM, functions: [] },
+            content: { program: RECOUNT_PROGRAM, functions: [], actions: [] },
           }}
           onUnavailable={() => {}}
           toChat={toChat}
@@ -190,7 +190,11 @@ describe('AppView: a form saves a record and the function after it fails', () =>
             ...COLLEAGUES_APP,
             mine: true,
             consented: true,
-            content: { program: SAVE_THEN_RECOUNT_PROGRAM, functions: [] },
+            content: {
+              program: SAVE_THEN_RECOUNT_PROGRAM,
+              functions: [],
+              actions: [],
+            },
           }}
           onUnavailable={() => {}}
           toChat={null}

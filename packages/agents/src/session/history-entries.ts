@@ -1,6 +1,8 @@
 import {
+  ActionCallSourceSchema,
   AgentStatusSchema,
   AppRefSchema,
+  CalledActionSchema,
   HistoryEventSchema,
   ToolOutcomeSchema,
   DocumentRefSchema,
@@ -71,13 +73,15 @@ export const SkillReadSchema = z.object({
 });
 export type SkillRead = z.infer<typeof SkillReadSchema>;
 
-/** One tool call of a model answer: its place in `toolCalls` is its position in the answer. */
+/** One tool call: of a model answer, where its place in `toolCalls` is its position, of a procedure or of a plugin's button. */
 const AnswerCallSchema = z.object({
   callId: z.string(),
   tool: z.string(),
   /** MCP server id; null for built-in and registered tools. */
   server: z.string().nullable(),
   args: z.unknown(),
+  /** The plugin and the title of the called action; absent for every other call. */
+  action: CalledActionSchema.optional(),
 });
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
@@ -238,6 +242,11 @@ export const HistoryContentSchemas = {
     operationId: z.string().min(1),
     call: AnswerCallSchema,
   }),
+  /** A call of a plugin's action that the model did not make: `source` — who opened it. */
+  action_call: z.object({
+    source: ActionCallSourceSchema,
+    call: AnswerCallSchema,
+  }),
   /**
    * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
    * and ends the step with `wait`; `questionId` — the question's task.
@@ -373,6 +382,6 @@ export type HistoryEntry = {
 export function callIdOf(
   content: HistoryContent<HistoryEntryKind>,
 ): string | null {
-  if ('procedureCallId' in content) return content.call.callId;
+  if ('call' in content) return content.call.callId;
   return 'callId' in content ? content.callId : null;
 }

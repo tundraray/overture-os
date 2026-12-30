@@ -661,12 +661,28 @@ function entry<K extends string, C extends z.ZodType>(kind: K, content: C) {
 }
 
 /**
+ * The plugin and the title of the action a call names, written into the call when it is opened: the call reads the same
+ * after the plugin is gone.
+ */
+export const CalledActionSchema = z.object({
+  plugin: z.object({ key: z.string().min(1), name: z.string().min(1) }),
+  title: z.string().min(1),
+});
+export type CalledAction = z.infer<typeof CalledActionSchema>;
+
+/** Who opened a call the model did not make. */
+export const ActionCallSourceSchema = z.enum(['button']);
+export type ActionCallSource = z.infer<typeof ActionCallSourceSchema>;
+
+/**
  * How a tool call reads for the user: the tool's human title and the labels of its arguments by
- * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown.
+ * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown. `action` — on a
+ * call of a plugin's action only.
  */
 const ToolDisplayShape = {
   toolTitle: z.string().min(1).optional(),
   argLabels: z.record(z.string(), z.string()).optional(),
+  action: CalledActionSchema.optional(),
 };
 
 /** The public progress of a procedure, derived from its version and committed calls. */
@@ -710,7 +726,7 @@ export const ProcedureCallViewSchema = z
   );
 export type ProcedureCallView = z.infer<typeof ProcedureCallViewSchema>;
 
-/** A tool call of a model answer; an open call carries its state. */
+/** A tool call of a model answer or of an `action_call`; an open call carries its state. */
 export const AnswerToolCallSchema = z.object({
   callId: z.string().min(1),
   tool: z.string().min(1),
@@ -751,6 +767,39 @@ export const ToolSourceSchema = z.object({
   url: z.string(),
 });
 export type ToolSource = z.infer<typeof ToolSourceSchema>;
+
+/** The end of a tool call: its outcome and what it returned. */
+export const ToolResultEntrySchema = entry(
+  'tool_result',
+  z.object({
+    callId: z.string(),
+    tool: z.string(),
+    server: z.string().nullable(),
+    args: z.unknown(),
+    outcome: ToolOutcomeSchema,
+    refusalReason: ToolRefusalReasonSchema.nullable(),
+    /** The refused model of a refusal by model, otherwise `null`. */
+    refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
+    text: z.string().nullable(),
+    /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
+    output: z.string().nullable().optional(),
+    /** Why a started code run ended `interrupted`; absent for every other call. */
+    interruption: RunInterruptionSchema.optional(),
+    /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
+    recorded: z.array(z.string()).optional(),
+    startedAt: z.iso.datetime().nullable(),
+    finishedAt: z.iso.datetime().nullable(),
+    /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
+    file: FileSummarySchema.nullable(),
+    /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
+    resourceUri: z.string().optional(),
+    /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
+    app: AppRefSchema.optional(),
+    /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
+    sources: z.array(ToolSourceSchema),
+  }),
+);
+export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
 
 /**
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
@@ -812,35 +861,10 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     }),
   ),
   entry(
-    'tool_result',
-    z.object({
-      callId: z.string(),
-      tool: z.string(),
-      server: z.string().nullable(),
-      args: z.unknown(),
-      outcome: ToolOutcomeSchema,
-      refusalReason: ToolRefusalReasonSchema.nullable(),
-      /** The refused model of a refusal by model, otherwise `null`. */
-      refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
-      text: z.string().nullable(),
-      /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
-      output: z.string().nullable().optional(),
-      /** Why a started code run ended `interrupted`; absent for every other call. */
-      interruption: RunInterruptionSchema.optional(),
-      /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
-      recorded: z.array(z.string()).optional(),
-      startedAt: z.iso.datetime().nullable(),
-      finishedAt: z.iso.datetime().nullable(),
-      /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
-      file: FileSummarySchema.nullable(),
-      /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
-      resourceUri: z.string().optional(),
-      /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
-      app: AppRefSchema.optional(),
-      /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
-      sources: z.array(ToolSourceSchema),
-    }),
+    'action_call',
+    z.object({ source: ActionCallSourceSchema, call: AnswerToolCallSchema }),
   ),
+  ToolResultEntrySchema,
   entry(
     'notice',
     z.object({

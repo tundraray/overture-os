@@ -511,6 +511,7 @@ export function buildProviderMessages(
           if (openCalls.size === 0) closeAnswer();
           break;
         case 'procedure_operation':
+        case 'action_call':
         case 'tool_confirmation':
         case 'tool_decision':
         case 'tool_sent':
