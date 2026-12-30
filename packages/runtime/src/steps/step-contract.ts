@@ -107,7 +107,7 @@ export interface EnqueuedMessage {
   readonly seq: number;
 }
 
-/** Most awaited children one commit creates (data-model/design-runtime.md). */
+/** Most awaited children one step may start; the layer that starts them holds it. */
 export const AWAITED_CHILDREN_MAX = 100;
 
 /**
@@ -130,9 +130,8 @@ export interface ChildTask {
   readonly type: string;
   readonly input: unknown;
   /**
-   * The parent waits for this child (KD-2): only with the outcome `wait`, at most
-   * {@link AWAITED_CHILDREN_MAX} per commit. The child gets `awaited_step`, the `step_no` this
-   * commit writes to the parent.
+   * The parent waits for this child: only with the outcome `wait`. The child gets
+   * `awaited_step`, the `step_no` this commit writes to the parent.
    */
   readonly awaited?: boolean;
 }

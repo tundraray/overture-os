@@ -80,7 +80,6 @@ export function serveHarness(
 const KILL_MATRIX_SETTINGS: Readonly<Record<string, string>> = {
   RUNTIME_CONCURRENCY: '4',
   RUNTIME_POLL_MS: '50',
-  RUNTIME_NOTIFY: 'on',
   RUNTIME_REAPER_MS: '200',
   RUNTIME_MAX_RECOVERIES: '3',
   DB_POOL_MAX: '4',

@@ -21,7 +21,6 @@ const CRASH_EXIT_CODE = 137;
 export const DEFAULT_SETTINGS: Readonly<Record<string, string>> = {
   RUNTIME_CONCURRENCY: '16',
   RUNTIME_POLL_MS: '500',
-  RUNTIME_NOTIFY: 'on',
   RUNTIME_REAPER_MS: '5000',
   RUNTIME_MAX_RECOVERIES: '3',
   DB_POOL_MAX: '10',

@@ -1,7 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import {
   RuntimeFailureReasonSchema,
-  type RuntimeFailureReason,
   TaskStatusSchema,
 } from '@overture-os/contracts';
 import {
@@ -16,7 +15,6 @@ import {
   SettingsRepository,
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
-import type pg from 'pg';
 import type { CancelTimer, Clock } from '../clock';
 import { CrashPoints } from '../crash-points';
 import { HandlerRegistry } from './handler.registry';
@@ -24,26 +22,18 @@ import type { StepResult } from './step-contract';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
-import { failureMessage } from '../tasks/guarded-transition';
 import {
   type RunningStepHandle,
   RunningTaskRegistry,
 } from '../tasks/running-task.registry';
 import { StepCommitter } from './step-commit';
 import { TaskStepContext } from './step-context';
-import {
-  cutOff,
-  endTask,
-  taskEndLog,
-  type TaskEndDeps,
-} from '../tasks/task-end';
 import { readRunningLimit } from '../tasks/running-limit';
-import { TaskEndHooks } from '../tasks/task-end-hooks';
 import { RUNTIME_TREE_CHANNEL, Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
 import { backoffDelay } from '../workers/worker-loop';
 
-const { queued, running, failed } = TaskStatusSchema.enum;
+const { queued, running } = TaskStatusSchema.enum;
 const FAILURE = RuntimeFailureReasonSchema.enum;
 
 /** How the handler's step ended, as the dispatcher saw it. */
@@ -77,25 +67,13 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve };
 }
 
-interface DispatcherDeps extends TaskEndDeps {
-  /** The pool of the database: one of its connections LISTENs. */
-  pool: pg.Pool;
-  config: RuntimeConfig;
-  clock: Clock;
-  handlers: HandlerRegistry;
-  running: RunningTaskRegistry;
-  committer: StepCommitter;
-  crashPoints: CrashPoints;
-  settingsRows: SettingsRepository;
-}
-
 /**
  * Execution of steps (Flow 1, Flow 2). A tick — at least every `RUNTIME_POLL_MS`, sooner on any
  * NOTIFY of `runtime_tree` or when a slot frees — claims while slots (`RUNTIME_CONCURRENCY`) are
  * free the oldest `queued` task of a type registered here: a plain read, then the guarded claim
  * re-checks `queued`. Each step runs its handler outside any
  * transaction with a signal (a stop or an interrupt, step limit, shutdown) and ends in the commit
- * transaction, or — exception, step limit, shutdown — in a guarded write of the dispatcher that
+ * transaction, or — exception, step limit, shutdown — in a guarded write that
  * raises the attempt, so that a late result and `guard` of the step are fenced (Invariant 1).
  */
 @Injectable()
@@ -112,40 +90,28 @@ export class Dispatcher {
   /** Who hears the `runtime_tree` notifications of the process's one listener besides the dispatcher. */
   private readonly treeSubscribers = new Set<(payload: string) => void>();
   private shutdownSignal = deferred();
-  private readonly deps: DispatcherDeps;
+  private readonly logger: Logger;
 
   constructor(
-    @Inject(Db) db: Db,
-    @Inject(DATABASE_CONNECTION) connection: DatabaseConnection,
-    @Inject(RUNTIME_CONFIG) config: RuntimeConfig,
-    @Inject(CLOCK) clock: Clock,
+    @Inject(Db) private readonly db: Db,
+    /** One of the connections of its pool LISTENs. */
+    @Inject(DATABASE_CONNECTION)
+    private readonly connection: DatabaseConnection,
+    @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
+    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(RUNTIME_LOGGER) logger: Logger,
-    @Inject(HandlerRegistry) handlers: HandlerRegistry,
-    @Inject(Tasks) tasks: Tasks,
-    @Inject(RuntimeTasksRepository) taskRows: RuntimeTasksRepository,
-    @Inject(Inbox) inbox: Inbox,
-    @Inject(TaskEndHooks) endHooks: TaskEndHooks,
-    @Inject(RunningTaskRegistry) running: RunningTaskRegistry,
-    @Inject(StepCommitter) committer: StepCommitter,
-    @Inject(CrashPoints) crashPoints: CrashPoints,
-    @Inject(SettingsRepository) settingsRows: SettingsRepository,
+    @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
+    @Inject(Tasks) private readonly tasks: Tasks,
+    @Inject(RuntimeTasksRepository)
+    private readonly taskRows: RuntimeTasksRepository,
+    @Inject(Inbox) private readonly inbox: Inbox,
+    @Inject(RunningTaskRegistry) private readonly running: RunningTaskRegistry,
+    @Inject(StepCommitter) private readonly committer: StepCommitter,
+    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
+    @Inject(SettingsRepository)
+    private readonly settingsRows: SettingsRepository,
   ) {
-    this.deps = {
-      db,
-      pool: connection.pool,
-      config,
-      clock,
-      logger: logger.child({ worker: 'dispatcher' }),
-      handlers,
-      tasks,
-      taskRows,
-      inbox,
-      endHooks,
-      running,
-      committer,
-      crashPoints,
-      settingsRows,
-    };
+    this.logger = logger.child({ worker: 'dispatcher' });
   }
 
   start(): void {
@@ -166,15 +132,14 @@ export class Dispatcher {
     this.cancelTick = undefined;
     await this.tickInFlight;
     this.shutdownSignal.resolve();
-    await this.deps.running.abortAll('shutdown');
+    await this.running.abortAll('shutdown');
     await Promise.all(this.steps);
     this.releaseListener?.();
     this.releaseListener = undefined;
   }
 
   /**
-   * Hears each `runtime_tree` notification the process's one listener gets, while `RUNTIME_NOTIFY` is on and the
-   * listener holds; returns the unsubscribe. A missed notification is not repeated.
+   * Hears each `runtime_tree` notification the process's one listener gets while it holds; returns the unsubscribe. A missed notification is not repeated.
    */
   subscribeTree(subscriber: (payload: string) => void): () => void {
     this.treeSubscribers.add(subscriber);
@@ -190,7 +155,7 @@ export class Dispatcher {
 
   private schedule(delayMs: number): void {
     this.cancelTick?.();
-    this.cancelTick = this.deps.clock.setTimer(delayMs, () => {
+    this.cancelTick = this.clock.setTimer(delayMs, () => {
       this.cancelTick = undefined;
       this.tickInFlight = this.tick().finally(() => {
         this.tickInFlight = undefined;
@@ -199,7 +164,7 @@ export class Dispatcher {
   }
 
   private async tick(): Promise<void> {
-    const { config, logger } = this.deps;
+    const { config, logger } = this;
     let delay = config.pollMs;
     try {
       await this.listen();
@@ -217,7 +182,7 @@ export class Dispatcher {
   }
 
   private async claimFreeSlots(): Promise<void> {
-    while (this.started && this.busySlots < this.deps.config.concurrency) {
+    while (this.started && this.busySlots < this.config.concurrency) {
       this.busySlots += 1;
       let claimed: ClaimedTask | undefined;
       try {
@@ -273,7 +238,7 @@ export class Dispatcher {
       crashPoints,
       settingsRows,
       logger,
-    } = this.deps;
+    } = this;
     const types = handlers.types();
     if (types.length === 0) return undefined;
     const entered: { handle?: RunningStepHandle } = {};
@@ -324,17 +289,17 @@ export class Dispatcher {
     const { task, messages, handle } = claimed;
     const step = new TaskStepContext(
       {
-        db: this.deps.db,
-        tasks: this.deps.tasks,
-        inbox: this.deps.inbox,
-        crashPoints: this.deps.crashPoints,
-        logger: this.deps.logger,
+        db: this.db,
+        tasks: this.tasks,
+        inbox: this.inbox,
+        crashPoints: this.crashPoints,
+        logger: this.logger,
       },
       {
         task,
         messages,
         signal: handle.signal,
-        deadline: this.deps.clock.now().getTime() + this.deps.config.stepMs,
+        deadline: this.clock.now().getTime() + this.config.stepMs,
         freeSlot,
       },
     );
@@ -366,7 +331,7 @@ export class Dispatcher {
     step: TaskStepContext,
     handle: RunningStepHandle,
   ): Promise<Execution> {
-    const { handlers, clock, config } = this.deps;
+    const { handlers, clock, config } = this;
     const run: Promise<HandlerEnd> = Promise.resolve()
       .then(() => {
         const handler = handlers.get(step.type);
@@ -405,7 +370,7 @@ export class Dispatcher {
   private async withinGrace(run: Promise<HandlerEnd>): Promise<Execution> {
     let cancel: CancelTimer | undefined;
     const grace = new Promise<Execution>((resolve) => {
-      cancel = this.deps.clock.setTimer(this.deps.config.shutdownGraceMs, () =>
+      cancel = this.clock.setTimer(this.config.shutdownGraceMs, () =>
         resolve({ kind: 'shut_down' }),
       );
     });
@@ -425,11 +390,9 @@ export class Dispatcher {
     startedAt: number,
   ): Promise<void> {
     switch (execution.kind) {
-      case 'returned': {
-        const commit = await this.deps.committer.commit(step, execution.result);
-        cutOff(this.deps, commit.stopped, 'stopped');
+      case 'returned':
+        await this.committer.commit(step, execution.result);
         return;
-      }
       case 'threw':
         if (step.signal.aborted) {
           // The step was cut off (interrupt, stop): its attempt is no longer current.
@@ -440,7 +403,7 @@ export class Dispatcher {
           });
           return;
         }
-        await this.failStep(
+        await this.committer.fail(
           step,
           FAILURE.handler_error,
           execution.error,
@@ -448,10 +411,10 @@ export class Dispatcher {
         );
         return;
       case 'timed_out':
-        await this.failStep(
+        await this.committer.fail(
           step,
           FAILURE.step_timeout,
-          new Error(`The step ran past ${this.deps.config.stepMs} ms`),
+          new Error(`The step ran past ${this.config.stepMs} ms`),
           startedAt,
         );
         return;
@@ -461,73 +424,12 @@ export class Dispatcher {
     }
   }
 
-  /**
-   * Fails the task with a runtime reason through the one end-of-task procedure (its parent is
-   * told), if the attempt is still current; `attempt + 1` fences a late result of the step. The
-   * messages the step was handed go with the end.
-   */
-  private async failStep(
-    step: TaskStepContext,
-    reason: Extract<RuntimeFailureReason, 'handler_error' | 'step_timeout'>,
-    error: unknown,
-    startedAt: number,
-  ): Promise<void> {
-    const { db, tasks } = this.deps;
-    const ended = await withTxRetry(
-      {
-        db,
-        logger: step.logger,
-        operation: 'step.fail',
-        taskId: step.taskId,
-      },
-      async () => {
-        const task = await tasks.hold({
-          taskId: step.taskId,
-          from: [running],
-          attempt: step.attempt,
-        });
-        if (!task) return undefined;
-        return endTask(this.deps, task, {
-          status: failed,
-          failure: { reason, message: failureMessage(error) },
-          fields: { recoveries: 0 },
-          fence: true,
-          delivers: step.messages,
-          cause: reason === FAILURE.step_timeout ? 'step_timeout' : 'step',
-        });
-      },
-    );
-    if (ended) {
-      cutOff(this.deps, ended.stopped, 'stopped');
-      for (const record of ended.ends.map(taskEndLog))
-        step.logger[record.level]('task ended', record.fields);
-    }
-    const fields = { reason, durationMs: Date.now() - startedAt, error };
-    if (!ended) {
-      step.logger.warn(
-        'step failure rejected: the attempt is no longer current',
-        {
-          ...fields,
-          outcome: 'rejected',
-        },
-      );
-      return;
-    }
-    step.logger.error('step failed: task failed', {
-      ...fields,
-      outcome: ended.row.status,
-      ...(ended.stopped.length > 0 && {
-        stoppedIds: ended.stopped.map((task) => task.taskId),
-      }),
-    });
-  }
-
   /** Shutdown: the task goes back to `queued` without counting a loss (`recoveries = 0`); `attempt + 1`. */
   private async requeue(
     step: TaskStepContext,
     startedAt: number,
   ): Promise<void> {
-    const { db, tasks } = this.deps;
+    const { db, tasks } = this;
     const row = await withTxRetry(
       {
         db,
@@ -571,25 +473,29 @@ export class Dispatcher {
   // ---------------------------------------------------------------------------------------------
 
   /**
-   * Holds one pooled connection on `LISTEN runtime_tree` while `RUNTIME_NOTIFY` is on; any
-   * notification ticks. A failure only logs: the poll goes on.
+   * Holds one pooled connection on `LISTEN runtime_tree`; any notification ticks. A failure only
+   * logs: the poll goes on.
    */
   private async listen(): Promise<void> {
-    const { config, pool, logger } = this.deps;
-    if (!config.notify || this.releaseListener || !this.started) return;
+    const { connection, logger } = this;
+    if (this.releaseListener || !this.started) return;
     try {
-      this.releaseListener = await listenChannel(pool, [RUNTIME_TREE_CHANNEL], {
-        onPayload: (payload) => {
-          this.wake();
-          for (const subscriber of this.treeSubscribers) subscriber(payload);
+      this.releaseListener = await listenChannel(
+        connection.pool,
+        [RUNTIME_TREE_CHANNEL],
+        {
+          onPayload: (payload) => {
+            this.wake();
+            for (const subscriber of this.treeSubscribers) subscriber(payload);
+          },
+          onLost: (error) => {
+            this.releaseListener = undefined;
+            logger.warn('listen connection lost, polling until it is back', {
+              error,
+            });
+          },
         },
-        onLost: (error) => {
-          this.releaseListener = undefined;
-          logger.warn('listen connection lost, polling until it is back', {
-            error,
-          });
-        },
-      });
+      );
     } catch (error) {
       logger.warn('listen failed, polling only', { error });
     }

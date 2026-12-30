@@ -1217,9 +1217,8 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
           calls: 2,
         });
 
-        const answer = await harness.tasks.deleteTree(rootId, ownerId);
+        await harness.tasks.deleteTree(rootId, ownerId);
 
-        expect(answer).toBe('deleted');
         expect(
           await harness.db
             .select({

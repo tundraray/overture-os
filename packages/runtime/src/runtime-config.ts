@@ -17,7 +17,6 @@ const RuntimeEnvSchema = z.object({
   RUNTIME_WORKERS: onOff('on'),
   RUNTIME_CONCURRENCY: integer(16, 1),
   RUNTIME_POLL_MS: integer(500, 1),
-  RUNTIME_NOTIFY: onOff('on'),
   RUNTIME_REAPER_MS: integer(5_000, 1),
   RUNTIME_MAX_RECOVERIES: integer(3, 0),
   RUNTIME_STEP_MS: integer(900_000, 1_000),
@@ -36,8 +35,6 @@ export interface RuntimeConfig {
   /** `RUNTIME_CONCURRENCY`: steps one instance runs at once. */
   concurrency: number;
   pollMs: number;
-  /** `RUNTIME_NOTIFY`: `off` — polling only, no NOTIFY wake-ups of the dispatcher. */
-  notify: boolean;
   /** `RUNTIME_REAPER_MS`: period of the recovery sweeper. */
   reaperMs: number;
   /** `RUNTIME_MAX_RECOVERIES`: losses of one step in a row before the task fails. */
@@ -74,7 +71,6 @@ export function parseRuntimeConfig(
     workers: s.RUNTIME_WORKERS === 'on',
     concurrency: s.RUNTIME_CONCURRENCY,
     pollMs: s.RUNTIME_POLL_MS,
-    notify: s.RUNTIME_NOTIFY === 'on',
     reaperMs: s.RUNTIME_REAPER_MS,
     maxRecoveries: s.RUNTIME_MAX_RECOVERIES,
     stepMs: s.RUNTIME_STEP_MS,
