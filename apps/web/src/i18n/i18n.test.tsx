@@ -140,16 +140,16 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
-          threadList([threadSummary({ id: 'a', title: 'Беседа A' })]),
+          threadList([threadSummary({ id: 'a', title: 'Чат A' })]),
         ),
       ),
     );
 
     renderWithRuntime({ pathname: '/', locale: 'ru' });
     const history = await screen.findByRole('navigation', {
-      name: 'История бесед',
+      name: 'История чатов',
     });
-    await within(history).findByRole('link', { name: /Беседа A/ });
+    await within(history).findByRole('link', { name: /Чат A/ });
     expect(
       screen.getByRole('textbox', { name: 'Сообщение' }),
     ).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
 
     await user.click(
       within(history).getByRole('button', {
-        name: 'Действия с беседой «Беседа A»',
+        name: 'Действия с чатом «Чат A»',
       }),
     );
     expect(

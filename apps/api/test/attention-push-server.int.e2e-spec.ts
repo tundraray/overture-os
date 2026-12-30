@@ -441,7 +441,7 @@ describe('attention-push server', () => {
             },
             {
               endpoint: annaRu.endpoint,
-              title: 'Новая беседа',
+              title: 'Новый чат',
               body: 'Сбой: агент остановился с ошибкой',
             },
           ],
@@ -455,7 +455,7 @@ describe('attention-push server', () => {
           pushed: [
             {
               endpoint: moved.endpoint,
-              title: 'Новая беседа',
+              title: 'Новый чат',
               body: 'Ответ готов',
             },
           ],

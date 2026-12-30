@@ -193,16 +193,16 @@
     "args": { "link": "Дело" }
   },
   "message_conversation": {
-    "title": "Сообщение в беседу",
-    "args": { "link": "Беседа", "message": "Сообщение" }
+    "title": "Сообщение в чат",
+    "args": { "link": "Чат", "message": "Сообщение" }
   },
   "stop_conversation": {
-    "title": "Остановка беседы",
-    "args": { "link": "Беседа" }
+    "title": "Остановка чата",
+    "args": { "link": "Чат" }
   },
   "follow_conversation": {
-    "title": "Слежение за беседой",
-    "args": { "link": "Беседа", "follow": "Следить" }
+    "title": "Слежение за чатом",
+    "args": { "link": "Чат", "follow": "Следить" }
   },
   "list_tasks": {
     "title": "Список задач",
@@ -273,7 +273,7 @@
     "args": { "command": "Команда" }
   },
   "plugin__project_folder__add_file": {
-    "title": "Добавить файл в беседу",
+    "title": "Добавить файл в чат",
     "args": { "path": "Файл" }
   },
   "plugin__project_folder__list_changes": {

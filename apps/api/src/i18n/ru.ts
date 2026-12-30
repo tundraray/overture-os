@@ -39,7 +39,7 @@ export const ru: ApiTexts = {
       title: 'Overture OS',
       body: 'Тестовое уведомление: на этом устройстве всё работает.',
     },
-    untitled: 'Новая беседа',
+    untitled: 'Новый чат',
     event: {
       decision: 'Ждёт вашего решения',
       answer: 'Ответ готов',
@@ -49,7 +49,7 @@ export const ru: ApiTexts = {
       lead: 'Расписание не сработало:',
       reasons: {
         agent_unavailable: 'выбранный агент вам недоступен',
-        conversation_closed: 'беседа удалена или не принимает сообщения',
+        conversation_closed: 'чат удалён или не принимает сообщения',
         model_unavailable: 'модель или её провайдер недоступны',
         not_accepted: 'платформа не приняла сообщение',
         interrupted: 'вы прервали работу',
