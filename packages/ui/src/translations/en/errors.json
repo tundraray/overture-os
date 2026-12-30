@@ -361,5 +361,26 @@
     "refused": "Couldn't choose: {reason}",
     "failed": "Couldn't save your choice. Try again.",
     "firstMessage": "Message not sent: {reason}. Choose another model or level."
+  },
+  "cliFailure": {
+    "cli_sign_in": "Your {cli} sign-in has expired. Run <command></command> in the terminal and send the message again.",
+    "cli_limit": "Your {cli} subscription limit is reached.",
+    "limitReset": "It resets {time}.",
+    "cli_overloaded": "The {cli} provider is overloaded. Send the message later.",
+    "cli_billing": "The provider rejected the payment. Check billing in your {cli} account.",
+    "cli_outdated": "The plugin doesn't work with the installed version of {cli}. The version it needs is on the {cli} plugin's page.",
+    "cli_session_missing": "The {cli} session is unavailable and can't be continued.",
+    "archived": "It may be archived in {cli}.",
+    "cli_failed": "{cli} stopped with an error.",
+    "program_missing": "{cli} was not found on this computer. Install it by the guide and check again.",
+    "folder_unavailable": "The folder is unavailable.",
+    "folderAt": "The folder is unavailable: {path}",
+    "folderStep": "Put it back or start a new chat in another folder.",
+    "folder_not_chosen": "Choose the folder {cli} will work in",
+    "desktop_offline": "The computer lost its connection. Send the message again when Desktop is online.",
+    "desktop_outdated": "Update Desktop and send the message again.",
+    "guide": "{cli} guide",
+    "details": "Details",
+    "newChat": "New chat"
   }
 }

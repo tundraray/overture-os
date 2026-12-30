@@ -250,5 +250,23 @@
   "plugin__project_folder__list_changes": {
     "title": "Список изменений",
     "args": {}
-  }
+  },
+  "cli_command": {
+    "title": "Команда",
+    "args": { "command": "Команда", "reason": "Зачем" }
+  },
+  "cli_read": { "title": "Чтение файла", "args": { "path": "Файл" } },
+  "cli_search": {
+    "title": "Поиск",
+    "args": { "query": "Запрос", "path": "Путь" }
+  },
+  "cli_web": { "title": "Веб", "args": { "query": "Запрос", "url": "Адрес" } },
+  "cli_edit": { "title": "Правка файла", "args": { "path": "Файл" } },
+  "cli_tasks": { "title": "Список дел", "args": {} },
+  "cli_mcp": { "title": "MCP", "args": {} },
+  "cli_plan": { "title": "План", "args": {} },
+  "cli_question": { "title": "Вопрос", "args": {} },
+  "cli_agent": { "title": "Сабагент", "args": { "task": "Задача" } },
+  "cli_notice": { "title": "Событие", "args": {} },
+  "cli_other": { "title": "Событие", "args": {} }
 }

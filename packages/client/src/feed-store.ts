@@ -1,8 +1,10 @@
 import {
+  CliInterruptionSchema,
   ThreadsErrorCodeSchema,
   TrainingErrorCode,
   choosesTrainer,
   chosenRecords,
+  type CliInterruption,
   type ConversationView,
   type LiveDelta,
   type AgentPageView,
@@ -26,6 +28,8 @@ import {
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { waitingTitleOf, type WaitingTitle } from './waiting-title';
+import { cliNameOf, cliOf } from './cli-view';
+import { STOP_EVENTS } from './feed';
 import type {
   HistoryStatus,
   SendFailure,
@@ -185,6 +189,8 @@ export type FeedAnnouncer = {
         | 'announce.agentQueued'
         | 'announce.waitingForAnswer'
         | 'announce.reportArrived'
+        | 'announce.cliOffline'
+        | `announce.cliInterrupted.${CliInterruption | 'user'}`
         | 'announce.delegationEnded'
         | 'announce.agentEnded'
         | 'announce.thought',
@@ -404,10 +410,25 @@ export function createFeedStore({
     for (const decision of waitingDecisions(next)) {
       if (!known.has(decision.decisionId))
         announcer.getState().announce('announce.waitingForAnswer', {
-          title: waitingTitleOf(decision),
+          title: waitingTitleOf(decision, next),
         });
     }
+    const cli = cliOf(next);
+    if (cli?.offline === true && cliOf(previous)?.offline !== true)
+      announcer.getState().announce('announce.cliOffline');
     for (const entry of added) {
+      if (
+        cli !== null &&
+        entry.kind === 'event' &&
+        STOP_EVENTS.has(entry.content.event)
+      ) {
+        const cause = CliInterruptionSchema.safeParse(entry.content.reason);
+        announcer
+          .getState()
+          .announce(`announce.cliInterrupted.${cause.data ?? 'user'}`, {
+            cli: cliNameOf(cli.executor),
+          });
+      }
       if (entry.kind === 'child_report') {
         announcer.getState().announce('announce.reportArrived', {
           description: runNameValue(entry.content.description),

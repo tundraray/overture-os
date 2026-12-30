@@ -488,7 +488,11 @@ export function useThreadFeedRuntime(
     () =>
       feed
         ?.getState()
-        .view?.entries.some((entry) => entry.kind === 'model_answer') ?? false,
+        .view?.entries.some(
+          (entry) =>
+            entry.kind === 'model_answer' &&
+            entry.content.parentCallId === undefined,
+        ) ?? false,
     () => false,
   );
   const titleRequestedRef = useRef(false);

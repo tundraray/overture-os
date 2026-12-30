@@ -45,5 +45,12 @@
   "commentResolved": "Resolved",
   "commentReopened": "Reopened",
   "commentHanded": "Handed to the agent",
-  "commentDeleted": "Deleted"
+  "commentDeleted": "Deleted",
+  "cliOffline": "The computer isn't connected. The rest will appear when the connection returns.",
+  "cliInterrupted": {
+    "user": "Interrupted by you",
+    "desktop_closed": "The turn was interrupted: Desktop was closed.",
+    "turn_lost": "The turn was interrupted: Desktop restarted and the turn was lost.",
+    "computer_offline": "Interrupted by you. {cli} on the computer will be stopped when the computer is connected again."
+  }
 }

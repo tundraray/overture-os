@@ -19,6 +19,8 @@ import {
   type Confirmation,
   type LibraryRecordCard,
 } from '@overture-os/contracts';
+import { cliExecutorOf, cliNameOf } from './cli-view';
+import type { FeedView } from './to-feed';
 import { stringField } from './tool-progress';
 
 /**
@@ -36,7 +38,9 @@ export type WaitingTitle =
         | 'agents.instructions.title'
         | 'agents.connect.title'
         | 'chat.testRun.plan.title'
-        | 'chat.testRun.offer.title';
+        | 'chat.testRun.offer.title'
+        | 'agents.cli.planTitle'
+        | (typeof PERMISSION_TITLE)[keyof typeof PERMISSION_TITLE];
       values?: Record<string, string>;
     };
 
@@ -54,21 +58,38 @@ const RECORD_HEADING = {
   delete: 'agents.recordCard.delete',
 } as const;
 
+/** What a CLI asks to be allowed. */
+const PERMISSION_TITLE = {
+  edit: 'agents.cli.subject.edit',
+  command: 'agents.cli.subject.command',
+  outside: 'agents.cli.subject.outside',
+  network: 'agents.cli.subject.network',
+} as const;
+
 /**
  * The title of a waiting card (message-queue.md, part 4): an action's tool, a brief's "Brief · {name}", a record
  * card's action, the first question asked, the personal instruction card's title. The stack's head and MC-7 read it.
+ * `view` — the feed the decision waits in: a CLI's plan is titled by the CLI.
  */
-export function waitingTitleOf(decision: Confirmation): WaitingTitle {
+export function waitingTitleOf(
+  decision: Confirmation,
+  view: FeedView | null,
+): WaitingTitle {
   const tool =
     decision.server === null
       ? { builtinTool: decision.tool, title: decision.action?.title }
       : (decision.toolTitle ?? decision.tool);
   switch (decision.kind) {
-    case AGENTS_TOOL_CONFIRMATION:
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
-    case AGENTS_CLI_PLAN_CONFIRMATION:
+      return { message: PERMISSION_TITLE[decision.content.subject] };
+    case AGENTS_TOOL_CONFIRMATION:
     case AGENTS_CLI_START_CONFIRMATION:
       return tool;
+    case AGENTS_CLI_PLAN_CONFIRMATION:
+      return {
+        message: 'agents.cli.planTitle',
+        values: { cli: cliNameOf(cliExecutorOf(view, decision.agentId)) },
+      };
     // KD-3: the head, the call row and the group name read the one label of `propose_steps` in `tools.json`.
     case AGENTS_ACTION_PLAN_CONFIRMATION:
       return { builtinTool: PROPOSE_STEPS_TOOL };

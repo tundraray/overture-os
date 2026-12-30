@@ -48,7 +48,8 @@ export type FolderResult =
   | { kind: 'text'; text: string }
   /** One line per found file or per line of a file that holds the text. */
   | { kind: 'found'; lines: string[]; incomplete: boolean }
-  | { kind: 'program'; exitCode: number | null; output: string };
+  /** `cut` — `output` is only the last part of what the program printed. */
+  | { kind: 'program'; exitCode: number | null; output: string; cut?: boolean };
 
 /**
  * What a call of the project folder's plugin returned, for the call's details; `null` — its result reads as any other

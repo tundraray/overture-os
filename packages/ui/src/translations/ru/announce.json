@@ -45,5 +45,12 @@
   "commentResolved": "Решено",
   "commentReopened": "Открыт снова",
   "commentHanded": "Отдано агенту",
-  "commentDeleted": "Удалено"
+  "commentDeleted": "Удалено",
+  "cliOffline": "Компьютер не на связи. Остальное появится, когда связь вернётся.",
+  "cliInterrupted": {
+    "user": "Прервано вами",
+    "desktop_closed": "Ход прерван: Desktop был закрыт.",
+    "turn_lost": "Ход прерван: Desktop перезапустился, и ход потерян.",
+    "computer_offline": "Прервано вами. {cli} на компьютере будет остановлен, когда компьютер снова будет на связи."
+  }
 }

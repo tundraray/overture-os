@@ -17,9 +17,22 @@ const MARK_ICON: Record<MarkEvent, LucideIcon> = {
   compaction_failed: ArchiveXIcon,
 };
 
-export function HistoryMark({ event, at }: { event: MarkEvent; at: string }) {
-  const t = useTranslations('agents.event');
-  return <MarkLine Icon={MARK_ICON[event]} text={t(event)} at={at} />;
+/** `cli` — the name of the CLI that keeps its context itself; null — a model's conversation. */
+export function HistoryMark({
+  event,
+  at,
+  cli,
+}: {
+  event: MarkEvent;
+  at: string;
+  cli: string | null;
+}) {
+  const t = useTranslations('agents');
+  const text =
+    cli === null || event === 'continued'
+      ? t(`event.${event}`)
+      : t(`cli.${event}`, { cli });
+  return <MarkLine Icon={MARK_ICON[event]} text={text} at={at} />;
 }
 
 /** A line that marks a moment, not a status: a static muted icon, the text and the time. */

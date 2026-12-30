@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   diffFileEdit,
+  diffFromPatch,
   diffTextLines,
   keptText,
   type DiffRow,
@@ -270,5 +271,40 @@ describe('keptText', () => {
     const all = new Set(Array.from({ length: diff.places }, (_, at) => at));
     expect(keptText(diff, all)).toBe(after);
     expect(keptText(diff, new Set())).toBe(before);
+  });
+});
+
+describe('diffFromPatch', () => {
+  // Catches: the file names of a comparison counted as changes, a removed line that begins with dashes lost, or the
+  // text of a new file read as unchanged lines.
+  it.each<{
+    name: string;
+    patch: string;
+    change: 'add' | 'update';
+    changed: string[];
+  }>([
+    {
+      name: 'a unified comparison with the names of the files',
+      patch:
+        '--- a/q.sql\n+++ b/q.sql\n@@ -1,3 +1,3 @@\n select 1\n--- old note\n+-- new note\n from t\n\\ No newline at end of file\n',
+      change: 'update',
+      changed: ['removed -- old note', 'added -- new note'],
+    },
+    {
+      name: 'the text of a new file alone',
+      patch: 'first\n-second\n',
+      change: 'add',
+      changed: ['added first', 'added -second'],
+    },
+  ])('$name', ({ patch, change, changed }) => {
+    const diff = diffFromPatch(patch, change);
+    expect(
+      diff.rows.flatMap((row) =>
+        row.kind === 'added' || row.kind === 'removed'
+          ? [`${row.kind} ${row.text}`]
+          : [],
+      ),
+    ).toEqual(changed);
+    expect(diff.added + diff.removed).toBe(changed.length);
   });
 });

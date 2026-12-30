@@ -5,6 +5,12 @@ import type { FolderResult } from './project-folder-call';
 import { NO_RUN_VALUE } from './run-code';
 import { ValueRows } from './value-rows';
 
+/** The line over an output or a comparison of which only the last part is kept. */
+export function CutLine() {
+  const t = useTranslations('chat.tool.cli');
+  return <p className="text-muted-foreground text-caption">{t('cut')}</p>;
+}
+
 /** What an action of the project folder returned: found files, the text of a file, or a program's end and output. */
 export function FolderResultView({ result }: { result: FolderResult }) {
   const t = useTranslations('chat.tool');
@@ -51,6 +57,7 @@ export function FolderResultView({ result }: { result: FolderResult }) {
               density="data"
             />
           )}
+          {result.cut === true && <CutLine />}
           {result.output !== '' && text(t('programOutput'), result.output)}
         </>
       );

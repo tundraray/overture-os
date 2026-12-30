@@ -111,7 +111,6 @@ export function DecisionCard({
   const fieldId = useId();
   /** The call runs on another computer of the user, so only its app answers. */
   const elsewhere = confirmation.otherDesktop === true;
-  const elsewhereId = useId();
 
   const launchDecision = (text: BriefText): DecisionRequest =>
     brief === null
@@ -317,7 +316,7 @@ export function DecisionCard({
       <>
         <ApprovalActions
           busy={busy}
-          unavailableBy={elsewhere ? elsewhereId : undefined}
+          elsewhere={elsewhere}
           allowOnce={{
             label: tAgents('decision.approve'),
             pressed: pressed === 'approve',
@@ -338,14 +337,6 @@ export function DecisionCard({
             onClick: () => void decide('reject', REJECT),
           }}
         />
-        {elsewhere && (
-          <p
-            id={elsewhereId}
-            className="text-muted-foreground w-full text-caption"
-          >
-            {tAgents('decision.otherDesktop')}
-          </p>
-        )}
       </>
     );
   } else if (editing) {

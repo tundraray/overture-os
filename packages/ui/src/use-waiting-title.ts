@@ -3,10 +3,11 @@ import { useMessages, useTranslations, useLocale } from 'use-intl';
 import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
 import { toolCallLabels } from './tool-labels';
 import { agentDescription } from './builtin-name';
-import { waitingTitleOf } from '@overture-os/client';
+import { waitingTitleOf, type FeedView } from '@overture-os/client';
 
-export function useWaitingTitle(decision: Confirmation) {
-  const title = waitingTitleOf(decision);
+/** `view` — the feed the decision waits in. */
+export function useWaitingTitle(decision: Confirmation, view: FeedView | null) {
+  const title = waitingTitleOf(decision, view);
   const t = useTranslations();
   const { tools } = useMessages();
   if (typeof title === 'string') return title;

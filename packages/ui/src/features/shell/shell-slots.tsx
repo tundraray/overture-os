@@ -11,6 +11,7 @@ import {
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   ASK_USER_TOOL,
+  CliToolSchema,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
   FormSchema,
@@ -30,6 +31,7 @@ import {
   TASK_UPDATE_TOOL,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
+  type CliTool,
 } from '@overture-os/contracts';
 import {
   type PanelTab,
@@ -55,6 +57,10 @@ import { presentationSpec } from '../chat/presentation/presentation-spec';
 import { PresentationView } from '../chat/presentation/presentation-view';
 import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
 import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
+import { cliCallOf } from '../chat/cli/cli-call';
+import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
+import { CliLine } from '../chat/cli/cli-lines';
+import { CliRow } from '../chat/cli/cli-row';
 import { ConnectCard } from '../chat/cards/connect-card';
 import { DecisionCard } from '../chat/cards/decision/decision-card';
 import {
@@ -120,6 +126,13 @@ const APP_CARD = {
     appId === null ? null : { kind: 'app', appId, name },
 } satisfies FeedWidgets['tools'][typeof CREATE_APP_TOOL];
 
+/** One row for every call a CLI reports: the kind of the call picks its words and details. */
+const CLI_ROW = {
+  class: 'row',
+  dataOf: cliCallOf,
+  Row: CliRow,
+} satisfies FeedWidgets['tools'][CliTool];
+
 /**
  * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md): each part and
  * decision kind to the views of the area that owns it. Its shape is chat's `FeedWidgets`.
@@ -128,6 +141,7 @@ const FEED_WIDGETS = {
   [FEED_PART.event]: { class: 'row', Row: EventLine },
   [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
   [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
+  [FEED_PART.cliLine]: { class: 'row', Row: CliLine },
   [FEED_PART.document]: {
     class: 'card',
     Compact: DocumentCompact,
@@ -148,8 +162,8 @@ const FEED_WIDGETS = {
   },
   [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
-  [AGENTS_CLI_PERMISSION_CONFIRMATION]: { waiting: DecisionCard },
-  [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_CLI_PERMISSION_CONFIRMATION]: { waiting: CliPermissionCard },
+  [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: CliPlanCard },
   [AGENTS_CLI_START_CONFIRMATION]: { waiting: DecisionCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
@@ -165,6 +179,18 @@ const FEED_WIDGETS = {
   [TRAINER_OFFER_CONFIRMATION]: { waiting: OfferCard },
   // The tools whose calls have their own view, by the exact name the call carries.
   tools: {
+    [CliToolSchema.enum.cli_command]: CLI_ROW,
+    [CliToolSchema.enum.cli_read]: CLI_ROW,
+    [CliToolSchema.enum.cli_search]: CLI_ROW,
+    [CliToolSchema.enum.cli_web]: CLI_ROW,
+    [CliToolSchema.enum.cli_edit]: CLI_ROW,
+    [CliToolSchema.enum.cli_tasks]: CLI_ROW,
+    [CliToolSchema.enum.cli_mcp]: CLI_ROW,
+    [CliToolSchema.enum.cli_plan]: CLI_ROW,
+    [CliToolSchema.enum.cli_question]: CLI_ROW,
+    [CliToolSchema.enum.cli_agent]: CLI_ROW,
+    [CliToolSchema.enum.cli_notice]: CLI_ROW,
+    [CliToolSchema.enum.cli_other]: CLI_ROW,
     // Only the chat agent's document is a card: a subagent's comes in its launch's subagent block (document-coediting KD-7; chat-aui-model KD-5).
     [NOTEPAD_CREATE_TOOL]: {
       class: 'card',

@@ -154,7 +154,11 @@ export function diffTextLines(
   after: string,
 ): LineDiff | undefined {
   const signed = signedLines(before, after);
-  if (signed === undefined) return undefined;
+  return signed === undefined ? undefined : foldedDiff(signed);
+}
+
+/** The lines with their counts, the long unchanged runs folded. */
+function foldedDiff(signed: readonly DiffLine[]): LineDiff {
   const added = signed.filter((line) => line.kind === 'added').length;
   const removed = signed.filter((line) => line.kind === 'removed').length;
   const last = signed.findLast((line) => line.kind !== 'same');
@@ -204,6 +208,52 @@ export function diffFileEdit(before: string, after: string): LineDiff {
     removed: removed.length,
     places: 1,
   };
+}
+
+/** The first line of a hunk of a unified comparison. */
+const HUNK = /^@@ .*@@/m;
+/** The names of the compared files, over the first hunk. */
+const FILE_HEAD = /^(diff |index |--- |\+\+\+ )/;
+
+/**
+ * The comparison of a file as a program sent it, in the unified format; a new or a deleted file may come as its text
+ * alone. The heads of the hunks stay as lines, so a gap between two places of the file shows.
+ */
+export function diffFromPatch(
+  patch: string,
+  change: 'add' | 'update' | 'delete',
+): LineDiff {
+  const text = patch.replace(/\n$/, '');
+  if (change !== 'update' && !HUNK.test(text))
+    return change === 'add' ? diffFileEdit('', text) : diffFileEdit(text, '');
+  const all = text.split('\n');
+  const firstHunk = all.findIndex((line) => HUNK.test(line));
+  const lines = all.filter(
+    (line, at) =>
+      // The names of the files over the first hunk; a cut comparison may start inside a hunk.
+      !(at < firstHunk && FILE_HEAD.test(line)) && !line.startsWith('\\ '),
+  );
+  const deadline = Date.now() + DIFF_LIMITS.timeout;
+  const signed: DiffLine[] = [];
+  let place = -1;
+  let at = 0;
+  const takeRun = (sign: '+' | '-'): string[] => {
+    const from = at;
+    while (lines[at]?.startsWith(sign)) at += 1;
+    return lines.slice(from, at).map((line) => line.slice(1));
+  };
+  while (at < lines.length) {
+    const removed = takeRun('-');
+    const added = takeRun('+');
+    if (removed.length + added.length > 0) {
+      place += 1;
+      signed.push(...changedLines(removed, added, place, deadline));
+      continue;
+    }
+    signed.push({ kind: 'same', text: lines[at].replace(/^ /, '') });
+    at += 1;
+  }
+  return foldedDiff(signed);
 }
 
 const wholeLines = (kind: 'removed' | 'added', texts: string[]): DiffLine[] =>

@@ -58,6 +58,22 @@ export function trainerRefusal(
   }
 }
 
+/** The block under a failed reply: the sign of an error, and its text with what the user can do in a column. */
+export function ReplyErrorFrame({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-slot="message-error"
+      className="border-destructive-border bg-destructive-subtle mt-2 flex items-start gap-2 rounded-md border p-3 text-ui"
+    >
+      <TriangleAlertIcon
+        aria-hidden
+        className="text-destructive mt-0.5 size-4 shrink-0"
+      />
+      <div className="flex min-w-0 flex-col items-start gap-2">{children}</div>
+    </div>
+  );
+}
+
 type RetryState =
   'idle' | 'retrying' | 'started' | 'movedOn' | 'failed' | 'refused';
 
@@ -138,61 +154,52 @@ export function ReplyError({
   };
 
   return (
-    <div
-      data-slot="message-error"
-      className="border-destructive-border bg-destructive-subtle mt-2 flex items-start gap-2 rounded-md border p-3 text-ui"
-    >
-      <TriangleAlertIcon
-        aria-hidden
-        className="text-destructive mt-0.5 size-4 shrink-0"
-      />
-      <div className="flex min-w-0 flex-col items-start gap-2">
-        <p
-          ref={textRef}
-          id={textId}
-          role="alert"
-          tabIndex={-1}
-          className="text-foreground min-w-0 outline-none"
+    <ReplyErrorFrame>
+      <p
+        ref={textRef}
+        id={textId}
+        role="alert"
+        tabIndex={-1}
+        className="text-foreground min-w-0 outline-none"
+      >
+        {replyFailureText(t, reason, model)}
+      </p>
+      {showButton && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={tChat(
+            continues ? 'replyRetry.continueName' : 'replyRetry.name',
+          )}
+          aria-describedby={textId}
+          aria-disabled={state === 'retrying' || undefined}
+          className="aria-disabled:opacity-50"
+          onClick={() => void retry()}
         >
-          {replyFailureText(t, reason, model)}
+          {state === 'retrying' ? (
+            <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
+          ) : (
+            <RetryIcon aria-hidden className="size-3.5" />
+          )}
+          {tChat(continues ? 'replyRetry.continue' : 'replyRetry.action')}
+        </Button>
+      )}
+      {state === 'movedOn' && (
+        <p role="status" className="text-muted-foreground text-caption">
+          {tChat('replyRetry.movedOn')}
         </p>
-        {showButton && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={tChat(
-              continues ? 'replyRetry.continueName' : 'replyRetry.name',
-            )}
-            aria-describedby={textId}
-            aria-disabled={state === 'retrying' || undefined}
-            className="aria-disabled:opacity-50"
-            onClick={() => void retry()}
-          >
-            {state === 'retrying' ? (
-              <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
-            ) : (
-              <RetryIcon aria-hidden className="size-3.5" />
-            )}
-            {tChat(continues ? 'replyRetry.continue' : 'replyRetry.action')}
-          </Button>
-        )}
-        {state === 'movedOn' && (
-          <p role="status" className="text-muted-foreground text-caption">
-            {tChat('replyRetry.movedOn')}
-          </p>
-        )}
-        {state === 'failed' && showButton && (
-          <p role="alert" className="text-destructive text-caption">
-            {tChat('replyRetry.failed')}
-          </p>
-        )}
-        {state === 'refused' && showButton && (
-          <p role="alert" className="text-destructive text-caption">
-            {refusal}
-          </p>
-        )}
-      </div>
-    </div>
+      )}
+      {state === 'failed' && showButton && (
+        <p role="alert" className="text-destructive text-caption">
+          {tChat('replyRetry.failed')}
+        </p>
+      )}
+      {state === 'refused' && showButton && (
+        <p role="alert" className="text-destructive text-caption">
+          {refusal}
+        </p>
+      )}
+    </ReplyErrorFrame>
   );
 }
