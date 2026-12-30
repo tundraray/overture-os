@@ -23,9 +23,9 @@ import {
 const LOG_EVENT = 'admin: appearance settings';
 
 /**
- * TP-03 of the theming UXRD, "Appearance": the organisation's theme with the theme-picker's organization variant,
- * saved on choice (Flow 4). After the answer — "Saved", the organisation's theme in the store and, while the
- * administrator has no own theme, on his page too; a refusal returns the check and shows MC-8 with the server's words.
+ * "Appearance": the organisation's theme with the theme-picker's organization variant,
+ * saved on choice. After the answer — "Saved", the organisation's theme in the store and, while the
+ * administrator has no own theme, on his page too; a refusal returns the check and shows the refusal with the server's words.
  */
 export function AppearanceSection() {
   const titles = useAdminTitles();
@@ -34,10 +34,7 @@ export function AppearanceSection() {
   const tErrors = useTranslations('errors');
   const { currentUser } = useShellServices();
   const headingId = useId();
-  const settings = useResource(
-    adminApi.appearance.settings,
-    'admin:appearance',
-  );
+  const settings = useResource(adminApi.appearance.get, 'admin:appearance');
   /** The theme the last answered save left on the server, over the first read. */
   const [saved, setSaved] = useState<ThemeId | null>(null);
   /** The last choice while its save is in flight. */
@@ -51,7 +48,7 @@ export function AppearanceSection() {
     setPending(theme);
     setError(null);
     try {
-      const after = await adminApi.appearance.saveSettings(theme);
+      const after = await adminApi.appearance.save({ theme });
       logger.info(`${LOG_EVENT}: saved`, { theme: after.theme });
       toast.success(tCommon('saved'));
       currentUser.setOrganizationTheme(after.theme);

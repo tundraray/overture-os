@@ -3,7 +3,6 @@
 import {
   Button,
   cn,
-  settingsHeading,
   parseDecimal,
   selfLearningSettingsRules,
   type SelfLearningSettingsValues,
@@ -14,8 +13,6 @@ import {
   FormError,
   describeRefusal,
   type AdminFormApi,
-  DataTable,
-  resourceTableState,
   Label,
   Switch,
 } from '@overture-os/ui';
@@ -23,6 +20,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
+import { SettingsSection } from '@/features/admin/settings-section';
 import {
   VectorStoreKindSchema,
   type SelfLearningSettings,
@@ -95,7 +93,7 @@ async function save(values: SelfLearningSettingsValues): Promise<void> {
       throw new Error(`Self-learning settings: ${field} was sent unchecked`);
     return value;
   };
-  await adminApi.selfLearning.saveSettings({
+  await adminApi.selfLearning.save({
     memoryIndexTokens: numberOf('memoryIndexTokens'),
     trainingCapUsd: numberOf('trainingCapUsd'),
     nightlyReview: values.nightlyReview,
@@ -226,33 +224,21 @@ function VectorStoreFields({
  */
 export function SelfLearningSettingsForm() {
   const t = useTranslations('admin.library.selfLearning');
-  const headingId = useId();
   const reviewHintId = useId();
   const settings = useResource(
-    adminApi.selfLearning.settings,
+    adminApi.selfLearning.get,
     'self-learning:settings',
   );
-  const data = settings.data;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2
-        id={headingId}
-        {...settingsHeading('self-learning')}
-        className="text-heading font-semibold outline-none"
-      >
-        {t('title')}
-      </h2>
-      {data === undefined ? (
-        <DataTable
-          caption={t('title')}
-          columns={[]}
-          state={resourceTableState(settings, t('loadFailed'))}
-        />
-      ) : (
-        // Every save moves `updatedAt`: the new read starts the form from the values the server now holds.
+    <SettingsSection
+      anchor="self-learning"
+      title={t('title')}
+      loadFailed={t('loadFailed')}
+      settings={settings}
+    >
+      {(data) => (
         <AdminForm<SelfLearningSettingsValues>
-          key={data.updatedAt ?? 'defaults'}
           variant="page"
           initialValues={valuesOf(data)}
           validate={selfLearningSettingsRules}
@@ -312,6 +298,6 @@ export function SelfLearningSettingsForm() {
           )}
         </AdminForm>
       )}
-    </section>
+    </SettingsSection>
   );
 }

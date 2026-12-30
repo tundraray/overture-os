@@ -50,18 +50,13 @@ export function SecretField({
   value,
   onChange,
   error,
-  lastFour,
+  lastFour = null,
   hint,
 }: SecretFieldProps) {
   const t = useTranslations('admin.secret');
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
-  // Never more than four characters, whatever the caller passes.
-  const tail =
-    lastFour === undefined || lastFour === null || lastFour === ''
-      ? null
-      : lastFour.slice(-4);
   const describedBy = [
     hint !== undefined ? hintId : null,
     error !== undefined ? errorId : null,
@@ -102,7 +97,7 @@ export function SecretField({
           {label}
         </div>
         <div className="flex items-center justify-between gap-2">
-          {tail === null ? (
+          {lastFour === null ? (
             badge
           ) : (
             <span className="flex items-center gap-2">
@@ -111,9 +106,11 @@ export function SecretField({
                 aria-hidden
                 className="font-mono text-mono text-muted-foreground"
               >
-                …{tail}
+                …{lastFour}
               </span>
-              <span className="sr-only">{t('endsWith', { tail })}</span>
+              <span className="sr-only">
+                {t('endsWith', { tail: lastFour })}
+              </span>
             </span>
           )}
           <Button
@@ -181,5 +178,3 @@ export function SecretField({
     </Field>
   );
 }
-
-export { TokenField } from '@overture-os/ui';
