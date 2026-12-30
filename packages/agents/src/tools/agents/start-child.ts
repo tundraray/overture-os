@@ -3,11 +3,14 @@ import {
   CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   type FileSummary,
+  type ToolRefusalReason,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
+import type { Logger } from '@overture-os/common';
 import type { StepEffects } from '@overture-os/runtime';
 
 import { AgentsError } from '../../errors';
+import { FILE_NOT_FOUND } from '../../files/agent-files';
 import { descriptionLine } from '../../start/chat-listing';
 import { cliExecutorOf, type CliPlace, newCli } from '../../start/cli-start';
 import type {
@@ -16,7 +19,11 @@ import type {
 } from '../../start/resolve-start';
 import type { RunStart } from '../../start/run-definition';
 import type { AgentTaskInput, Sessions } from '../../session/sessions';
-import { inheritedSchedule, type ToolCaller } from '../tool';
+import {
+  inheritedSchedule,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
 
 /**
  * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, the version of
@@ -138,7 +145,7 @@ export async function startChild(
 }
 
 /** One start as the log gets it (design-runtime.md, Logging): no prompt and no record content. */
-export interface StartLogEntry {
+interface StartLogEntry {
   readonly ownerId: string;
   readonly rootId: string | null;
   readonly parentId: string | null;
@@ -186,4 +193,42 @@ export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
       entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
     durationMs: Date.now() - entry.startedAt,
   };
+}
+
+/** A start that did not happen, as its log record describes it. */
+type RefusedEntry = Omit<StartLogEntry, 'agentId' | 'refusal'>;
+
+/** Logs a refused start and answers the call: `model` — the refused model, `text` — what the model reads. */
+export function refuseStart(
+  logger: Logger,
+  entry: RefusedEntry,
+  refusal: {
+    readonly reason: ToolRefusalReason;
+    readonly model?: string | null;
+    readonly text?: string;
+  },
+): ToolRunResult {
+  const { reason, model = null, text } = refusal;
+  logger.info(
+    'agents start refused',
+    startLogFields({ ...entry, agentId: null, refusal: reason }),
+  );
+  return {
+    kind: 'refused',
+    reason,
+    refusalDetail: model === null ? null : { model },
+    ...(text === undefined ? {} : { text }),
+  };
+}
+
+/** Logs a start whose call names a file the caller does not see and answers it as a tool error: nothing starts. */
+export function refuseMissingFile(
+  logger: Logger,
+  entry: RefusedEntry,
+): ToolRunResult {
+  logger.info(
+    'agents start refused',
+    startLogFields({ ...entry, agentId: null, refusal: 'file_not_found' }),
+  );
+  return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
 }

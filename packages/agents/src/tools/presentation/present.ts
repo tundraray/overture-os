@@ -4,7 +4,7 @@ import {
   type PresentArgs,
 } from '@overture-os/contracts';
 
-import type { InCommitAgentTool } from '../tool';
+import { done, type InCommitAgentTool } from '../tool';
 
 /** Display a report through the ordinary committed tool call, without browser execution. */
 export const presentTool: InCommitAgentTool<PresentArgs> = {
@@ -23,9 +23,5 @@ export const presentTool: InCommitAgentTool<PresentArgs> = {
   readOnly: true,
   attendedOnly: true,
   loggedArgs: () => ({}),
-  execute: async () => ({
-    kind: 'done',
-    outcome: 'success',
-    text: 'Visual report added to the conversation.',
-  }),
+  execute: async () => done('Visual report added to the conversation.'),
 };

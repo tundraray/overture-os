@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { runtimeModelCalls, runtimeTasks } from '../schema';
+import { runTree } from './run-tree';
 
 export type NewRuntimeModelCallRow = Required<
   Pick<
@@ -125,20 +126,11 @@ export class RuntimeModelCallsRepository {
     runIds: readonly string[],
   ): Promise<{ runId: string; costUsd: string }[]> {
     if (runIds.length === 0) return [];
-    const ids = sql.join(
-      runIds.map((id) => sql`${id}::uuid`),
-      sql`, `,
-    );
     const result = await this.db.client.execute<{
       runId: string;
       costUsd: string;
     }>(sql`
-      with recursive tree (task_id, run_id) as (
-        select task_id, task_id from ${runtimeTasks} where task_id in (${ids})
-        union all
-        select child.task_id, tree.run_id
-        from ${runtimeTasks} child join tree on child.parent_id = tree.task_id
-      )
+      ${runTree(runIds)}
       select tree.run_id as "runId", sum(${runtimeModelCalls.costUsd})::text as "costUsd"
       from tree join ${runtimeModelCalls} on ${runtimeModelCalls.taskId} = tree.task_id
       group by tree.run_id`);

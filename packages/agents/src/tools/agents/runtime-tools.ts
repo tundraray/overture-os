@@ -29,10 +29,6 @@ import { AgentsProviders } from '../../model/providers/provider-registry';
 import { History } from '../../session/history';
 import { Sessions } from '../../session/sessions';
 import type { RecordLibrary } from '../../start/record-library';
-import {
-  auditStartRefusal,
-  resolveNamedStart,
-} from '../../start/resolve-start';
 import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
 import { createTaskListTools } from '../task-list/task-list-tools';
 import { declaredTools, type SessionTool } from '../tool-registry';
@@ -109,9 +105,8 @@ export class RuntimeTools {
         logger,
       }),
       createStartDeepAgentTool({
-        resolveNamedStart: (request) => resolveNamedStart(request, startDeps),
+        ...startDeps,
         history,
-        auditStartRefusal: (refusal) => auditStartRefusal(audit, refusal),
         sessions,
         files,
         maxDepth,

@@ -12,7 +12,6 @@ import {
 } from '@overture-os/client';
 import { TabState } from '../../../tab-state';
 import { useResource } from '../../../use-resource';
-import { useReadErrors } from '../../../read-errors';
 import { isNotFound } from '../../../admin-errors';
 import { McpAppTabBody } from './mcp-app-frame';
 import { useShellServices } from '../../../lib/shell/shell-services';
@@ -89,7 +88,6 @@ export function McpAppTab({
     () => readMcpAppCall(apiClient, app),
     `${sourceKeyOf(app.source)}|${app.callId}`,
     'chat',
-    useReadErrors(),
   );
   return (
     <TabState

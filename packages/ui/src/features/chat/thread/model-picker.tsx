@@ -9,7 +9,6 @@ import { useShellServices } from '../../../lib/shell/shell-services';
 import { useIsUnstarted } from './use-is-unstarted';
 import { pickerPlace } from '../model-choice';
 import { useResource } from '../../../use-resource';
-import { useReadErrors } from '../../../read-errors';
 /**
  * TC-01: the conversation's model and reasoning level in the composer's action row, and the menu that changes them
  * (turn-context KD-1, model-picker.md). A started conversation shows only what its view says and saves each choice at
@@ -57,7 +56,7 @@ function ModelMenu({
     (state) => state.choices.get(target) ?? null,
   );
   // read-on-open: read when the composer appears and again on each opening of the menu (KD-1).
-  const list = useResource(models, 'access-models', 'chat', useReadErrors());
+  const list = useResource(models, 'access-models', 'chat');
   return (
     <ChatModelMenu
       list={list}

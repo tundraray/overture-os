@@ -6,7 +6,8 @@ import {
 } from '@modelcontextprotocol/client/validators/ajv';
 import { z } from 'zod';
 
-import type { AccessAudit, ToolCallRefusedEntry } from '../access-gate';
+import type { AccessAudit } from '../access-gate';
+import { isJsonObject } from '../json-object';
 import type { McpTool } from '../mcp/mcp-tool';
 import { cutText } from './results/large-result';
 import {
@@ -61,23 +62,6 @@ export type CallCheck =
       readonly scopeDenied?: true;
     };
 
-/** The `tool_call_refused` record of an MCP call refused before it ran: one per refusal. */
-export function toolRefusedEntry(
-  ownerId: string,
-  server: string,
-  tool: string,
-  reason: ToolCallRefusedEntry['reason'],
-): ToolCallRefusedEntry {
-  return {
-    kind: 'tool_call_refused',
-    actor: ownerId,
-    objectType: 'tool',
-    objectId: `${server}/${tool}`,
-    outcome: 'rejected',
-    reason,
-  };
-}
-
 /** Who answers for a checked call: the owner the audit names, the step's or run's logger, the audit port. */
 export interface CheckReportScope {
   readonly ownerId: string;
@@ -129,9 +113,14 @@ export async function reportCheck(
     });
   }
   if (checked.kind === 'refused' && checked.reason === 'invalid_arguments') {
-    await scope.audit(
-      toolRefusedEntry(scope.ownerId, server, tool, 'invalid_arguments'),
-    );
+    await scope.audit({
+      kind: 'tool_call_refused',
+      actor: scope.ownerId,
+      objectType: 'tool',
+      objectId: `${server}/${tool}`,
+      outcome: 'rejected',
+      reason: checked.reason,
+    });
   }
 }
 
@@ -182,12 +171,7 @@ function withoutServerOnlyKeywords(schema: unknown): unknown {
   for (const [key, value] of Object.entries(schema)) {
     if (SERVER_ONLY_KEYWORDS.has(key)) continue;
     if (DATA_KEYWORDS.has(key)) copy[key] = value;
-    else if (
-      NAME_MAP_KEYWORDS.has(key) &&
-      typeof value === 'object' &&
-      value !== null &&
-      !Array.isArray(value)
-    ) {
+    else if (NAME_MAP_KEYWORDS.has(key) && isJsonObject(value)) {
       copy[key] = Object.fromEntries(
         Object.entries(value).map(([name, subschema]) => [
           name,

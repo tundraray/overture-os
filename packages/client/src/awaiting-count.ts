@@ -1,9 +1,8 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { describeApiError } from './api-request';
 import type { ChatApi } from './chat-api';
-import { createCoalescedRunner } from './coalesced-runner';
-
-/** The count re-reads by live changes no more than once a second. */
-const REREAD_INTERVAL_MS = 1000;
+import { createLiveReads } from './live-reads';
+import type { LiveStore } from './live-store';
 
 export type AwaitingCountState = {
   /** Open decision requests in all the user's conversations; 0 until the first read. */
@@ -12,8 +11,8 @@ export type AwaitingCountState = {
 
 export type AwaitingCountStore = StoreApi<AwaitingCountState> & {
   /**
-   * Reads the count now and again whenever `subscribe` asks. One shell piece calls it while the shell is mounted, so
-   * the reads are never doubled; the returned function stops them.
+   * Reads the count now, on every `ready` of the stream and when any conversation's state changes or it is deleted. One
+   * shell piece calls it while the shell is mounted, so the reads are never doubled; the returned function stops them.
    */
   follow: () => () => void;
 };
@@ -24,39 +23,29 @@ export type AwaitingCountStore = StoreApi<AwaitingCountState> & {
  */
 export function createAwaitingCountStore({
   api,
-  subscribe,
-  onError,
+  live,
+  logger,
 }: {
   api: Pick<ChatApi, 'getAwaitingCount'>;
-  /** Asks for a new read when the live stream opens and when any conversation's state changes or it is deleted. */
-  subscribe: (read: () => void) => () => void;
-  onError: (error: unknown) => void;
+  live: Pick<LiveStore, 'onChange' | 'onReady'>;
+  logger: {
+    warn(message: string, fields: Record<string, unknown>): void;
+  };
 }): AwaitingCountStore {
   const store = createStore<AwaitingCountState>()(() => ({ count: 0 }));
 
-  const follow = (): (() => void) => {
-    // Resolves in every case, so the runner never hands a rejection to `request()` callers.
-    const runner = createCoalescedRunner(
-      async () => {
-        try {
-          const { count } = await api.getAwaitingCount();
-          store.setState({ count });
-        } catch (error) {
-          onError(error);
-        }
-      },
-      { minIntervalMs: REREAD_INTERVAL_MS },
-    );
-    const read = (): void => {
-      void runner.request();
-    };
-    const unsubscribe = subscribe(read);
-    read();
-    return () => {
-      unsubscribe();
-      runner.cancel();
-    };
+  const read = async (): Promise<void> => {
+    try {
+      const { count } = await api.getAwaitingCount();
+      store.setState({ count });
+    } catch (error) {
+      logger.warn('awaiting count read failed', describeApiError(error));
+    }
   };
 
-  return Object.assign(store, { follow });
+  return Object.assign(store, {
+    // Each mount of the shell reads at once, however soon after the last one.
+    follow: () =>
+      createLiveReads({ live, kinds: ['state', 'deleted'], read }).follow(),
+  });
 }

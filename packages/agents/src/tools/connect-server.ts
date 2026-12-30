@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import type { McpAccounts } from '../mcp/mcp-accounts';
 import { descriptionLine } from '../start/chat-listing';
-import type { OutsideAgentTool } from './tool';
+import { done, type OutsideAgentTool, refused } from './tool';
 import type { ConnectableServer } from './tool-registry';
 
 const DESCRIPTION = [
@@ -84,11 +84,10 @@ export function createConnectServerTool(deps: {
           mode: card?.mode,
         });
         return card === undefined
-          ? {
-              kind: 'refused',
-              reason: ToolRefusalReasonSchema.enum.no_access,
-              text: noAccessText(args.server),
-            }
+          ? refused(
+              noAccessText(args.server),
+              ToolRefusalReasonSchema.enum.no_access,
+            )
           : { kind: 'card', content: card };
       },
       editableArgs: false,
@@ -97,12 +96,11 @@ export function createConnectServerTool(deps: {
       // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
       // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
       return answers !== undefined
-        ? { kind: 'done', outcome: 'success', text: connectedText(args.server) }
-        : {
-            kind: 'refused',
-            reason: ToolRefusalReasonSchema.enum.unattended,
-            text: unattendedText(args.server),
-          };
+        ? done(connectedText(args.server))
+        : refused(
+            unattendedText(args.server),
+            ToolRefusalReasonSchema.enum.unattended,
+          );
     },
   };
 }

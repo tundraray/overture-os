@@ -8,7 +8,6 @@ export {
   AdminSelectField,
   AdminTextField,
   FormWarning,
-  RECORD_TABS,
   describeRefusal,
 } from './admin-form';
 export {
@@ -65,7 +64,6 @@ export {
   DropdownMenuTrigger,
 } from './dropdown-menu';
 export { InstructionOverflowError } from './features/chat/cards/instructions-card';
-export { preprocessMath } from './features/chat/content/markdown-text';
 export { Thread } from './features/chat/thread/thread.aui';
 export { BLANK_SKILL, blankAgent } from './features/library/agent-fields';
 export {
@@ -93,7 +91,6 @@ export {
   hasSectionScreen,
 } from './features/shell/section-screens';
 export { useOpenPath } from './features/shell/notifications/use-open-path';
-export { shellDocument } from './features/shell/shell-document';
 export { useThreadTitles } from './features/shell/use-thread-titles';
 export { useConversationName } from './lib/shell/use-assistant';
 export { UserMenu } from './features/shell/user-menu';
@@ -176,7 +173,7 @@ export { useAdminTitles } from './lib/shell/use-admin-titles';
 export { LoginFrame } from './login-frame';
 export type { ModelListRow } from './model-list-view';
 export {
-  ModelList,
+  ModelFieldList,
   type ModelListState,
   useFoundAnnouncement,
 } from './model-list';
@@ -198,7 +195,6 @@ export {
 } from './password-field';
 export { Popover, PopoverContent } from './popover';
 export { RadioGroup, RadioGroupItem } from './radio-group';
-export { createReadErrors } from './read-errors';
 export { SavingSwitch } from './saving-switch';
 export { RecordPlaceholder } from './record-placeholder';
 export {

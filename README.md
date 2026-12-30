@@ -242,7 +242,6 @@ POSTGRES_PORT=5433 pnpm db:up
 | `RUNTIME_WORKERS` | `on` (`off` — без воркеров) |
 | `RUNTIME_CONCURRENCY` | 16 |
 | `RUNTIME_POLL_MS` | 500 |
-| `RUNTIME_NOTIFY` | `on` |
 | `RUNTIME_REAPER_MS` | 5000 |
 | `RUNTIME_MAX_RECOVERIES` | 3 |
 | `RUNTIME_SHUTDOWN_GRACE_MS` | 5000 |
@@ -257,7 +256,6 @@ POSTGRES_PORT=5433 pnpm db:up
 |---|---|
 | `pnpm lint` | oxlint (`api` и пакеты в `packages/`) и ESLint (`web`); любое предупреждение — ошибка |
 | `pnpm typecheck` | `tsc --noEmit` по всем пакетам, включая тесты (`web` сначала генерирует типы роутов `next typegen`) |
-| `pnpm test:duplicates` | Ищет совпадающие названия и тела тестов, а также повторные строки в `it.each`. Читает исходники без запуска Vitest и подключения к БД. Совпадения проверяйте вручную с учётом входных данных и подготовки теста. |
 | `pnpm build` | сборка приложений: `apps/api` (бандл Nest CLI на rspack, исходники пакетов внутри) и `apps/web` (Next); у пакетов в `packages/` сборки нет |
 | `pnpm format:check` | prettier (`.prettierrc` в корне, один на весь репозиторий) сообщает о файлах не по формату; `pnpm format` их переписывает. В `pnpm check` и CI не входит |
 | `pnpm knip` | неиспользуемые файлы, экспорты и зависимости ([knip](https://knip.dev)); настройки в `knip.json` |

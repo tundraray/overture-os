@@ -3,7 +3,7 @@ import type { SettingsRepository, StoredToolResult } from '@overture-os/db';
 import { z } from 'zod';
 
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
-import type { ToolRunResult } from '../tool';
+import { done, type ToolRunResult } from '../tool';
 
 /**
  * Large tool results: the wrapper the model gets instead of a long answer, and the pages and searches over the stored
@@ -232,11 +232,7 @@ export function pageAnswer(
   heading: readonly string[] = [],
 ): ToolRunResult {
   return page.kind === 'page'
-    ? {
-        kind: 'done',
-        outcome: 'success',
-        text: [...heading, page.text].join('\n'),
-      }
+    ? done([...heading, page.text].join('\n'))
     : {
         kind: 'done',
         outcome: 'tool_error',

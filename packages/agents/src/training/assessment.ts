@@ -7,6 +7,7 @@ import {
 import type { Task } from '@overture-os/runtime';
 
 import { reportOf } from '../agent/step/deliver';
+import { jsonObjectOf } from '../json-object';
 
 const DIMENSIONS = QualityDimensionSchema.options;
 
@@ -56,25 +57,23 @@ export const TWO_ANSWER_FIELDS = [
 ];
 
 /** A finished judge as the rules read it. */
-export interface JudgeEnd {
-  readonly completed: boolean;
-  readonly report: string;
-}
+export type JudgeEnd =
+  | { readonly completed: true; readonly report: string }
+  /** `failure` — why it ended without an answer. */
+  | { readonly completed: false; readonly failure: string };
 
 /** The assessment of an answer of a run that ended without one: it is judged by no judge. */
 export const NO_RESULT: Assessment = { kind: 'no_result' };
 
-/** A finished judge's task as the rules read it, and the failure it ended with, if any. */
-export function judgeEndOf(judge: Task): {
-  readonly end: JudgeEnd;
-  readonly failure: string | null;
-} {
-  const completed = judge.status === 'completed';
+/** A finished judge's task as the rules read it. */
+export function judgeEndOf(judge: Task): JudgeEnd {
+  if (judge.status === 'completed')
+    return { completed: true, report: reportOf(judge.result) };
   return {
-    end: { completed, report: completed ? reportOf(judge.result) : '' },
+    completed: false,
     failure:
       judge.failure == null
-        ? null
+        ? NO_VALID_ANSWER
         : `The judge ended ${judge.status}: ${judge.failure.message}.`,
   };
 }
@@ -89,19 +88,14 @@ interface RunMarks {
 
 /** The judge's answer as one object of string fields, or `null` when it is not one. */
 function fieldsOf(report: string): Record<string, string> | null {
-  try {
-    const parsed: unknown = JSON.parse(report.trim());
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
-      return null;
-    const entries = Object.entries(parsed);
-    return entries.every(([, value]) => typeof value === 'string')
-      ? Object.fromEntries(
-          entries.map(([key, value]) => [key, (value as string).trim()]),
-        )
-      : null;
-  } catch {
-    return null;
-  }
+  const parsed = jsonObjectOf(report.trim());
+  if (parsed === null) return null;
+  const entries = Object.entries(parsed);
+  return entries.every(([, value]) => typeof value === 'string')
+    ? Object.fromEntries(
+        entries.map(([key, value]) => [key, (value as string).trim()]),
+      )
+    : null;
 }
 
 function marksOf(
@@ -168,7 +162,7 @@ function assessmentOf(
   };
 }
 
-function notAssessed(judge: JudgeEnd, failure: string | null): Assessment {
+function notAssessed(judge: JudgeEnd): Assessment {
   return judge.completed
     ? {
         kind: 'not_assessed',
@@ -178,17 +172,15 @@ function notAssessed(judge: JudgeEnd, failure: string | null): Assessment {
     : {
         kind: 'not_assessed',
         cause: 'judge_ended',
-        reason: failure ?? NO_VALID_ANSWER,
+        reason: judge.failure,
       };
 }
 
 /** The assessment of the one answer a judge was shown; any end or answer off the form leaves it not assessed. */
-export function assessOne(judge: JudgeEnd, failure: string | null): Assessment {
+export function assessOne(judge: JudgeEnd): Assessment {
   const fields = judge.completed ? fieldsOf(judge.report) : null;
   const marks = fields === null ? null : marksOf(fields, '');
-  return marks === null
-    ? notAssessed(judge, failure)
-    : assessmentOf(marks, DIMENSIONS);
+  return marks === null ? notAssessed(judge) : assessmentOf(marks, DIMENSIONS);
 }
 
 /**
@@ -197,14 +189,13 @@ export function assessOne(judge: JudgeEnd, failure: string | null): Assessment {
  */
 export function assessPair(
   judge: JudgeEnd,
-  failure: string | null,
   attemptFirst: boolean,
 ): { base: Assessment; attempt: Assessment } {
   const fields = judge.completed ? fieldsOf(judge.report) : null;
   const first = fields === null ? null : marksOf(fields, FIRST);
   const second = fields === null ? null : marksOf(fields, SECOND);
   if (first === null || second === null) {
-    const none = notAssessed(judge, failure);
+    const none = notAssessed(judge);
     return { base: none, attempt: none };
   }
   const counted = DIMENSIONS.filter(

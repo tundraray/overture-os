@@ -20,7 +20,6 @@ import type {
 } from '@overture-os/contracts';
 import type { OfferedAddress } from './address-confirm';
 import type { McpSignIn } from './connect-card';
-import type { DocumentPlatform } from './documents/document-platform';
 
 export type AppNotification = {
   /** The conversation's id or the page's path: a new notification replaces the shown one with the same key. */
@@ -139,7 +138,6 @@ export type AppPlatform = {
   uploadFile: (
     input: Omit<Parameters<typeof uploadFile>[0], 'headers'>,
   ) => ReturnType<typeof uploadFile>;
-  document: DocumentPlatform;
   /** Absent in a browser, which has no folders and keeps no settings of a project apart. */
   projectsOnComputer?: ProjectsOnComputer;
   /** Absent in a browser, which starts no program of the computer. */

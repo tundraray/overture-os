@@ -7,36 +7,19 @@ import {
 import {
   ConversationsRepository,
   ConversationTasksRepository,
-  Db,
   RuntimeModelCallsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_LOGGER,
-  RECORD_LIBRARY,
-} from '../agents.tokens';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import type { RecordLibrary } from '../start/record-library';
-import {
-  auditStartRefusal,
-  resolveStart,
-  type StartRefusal,
-} from '../start/resolve-start';
+import { ACCESS_AUDIT, ACCESS_GATE, AGENTS_LOGGER } from '../agents.tokens';
+import type { StartRefusal } from '../start/resolve-start';
 import { History } from '../session/history';
-import { Sessions } from '../session/sessions';
 import { ToolRegistry } from '../tools/tool-registry';
 import { POOL_TASKS } from './pool';
 import { roundTasks } from './training-reads';
-import {
-  type AgentCreationDeps,
-  createAgent,
-} from '../operations/operation-support';
+import { AgentStarts } from '../operations/agent-starts';
 
 /**
  * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of
@@ -65,14 +48,9 @@ export type TrainingStart =
 @Injectable()
 export class TrainingOperations {
   private readonly logger: Logger;
-  private readonly creation: AgentCreationDeps;
 
   constructor(
-    @Inject(Db) db: Db,
-    @Inject(TaskControl)
-    tasks: Pick<TaskControl, 'create'>,
-    /** Writes the session of a started trainer in the transaction that creates its task. */
-    @Inject(Sessions) sessions: Sessions,
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(ConversationsRepository)
     private readonly conversationRows: ConversationsRepository,
     @Inject(ConversationTasksRepository)
@@ -88,17 +66,13 @@ export class TrainingOperations {
       TrainingsRepository,
       'insert' | 'unfinishedOf'
     >,
-    @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) private readonly access: AccessGate,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
-    @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.training' });
-    this.creation = { db, tasks, sessions };
   }
 
   /**
@@ -147,20 +121,15 @@ export class TrainingOperations {
     if (tasks.baseReplays.length < ASSESSED_TASKS_MIN)
       return { kind: 'no_past_tasks' };
 
-    const resolution = await resolveStart(
-      {
-        ownerId,
-        source: { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
-        callerModel: null,
-      },
-      { library: this.library, access: this.access, providers: this.providers },
+    const resolution = await this.starts.resolve(
+      ownerId,
+      { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
+      null,
     );
-    if (resolution.kind === 'refused') {
-      await auditStartRefusal(this.audit, resolution);
+    if (resolution.kind === 'refused')
       return { kind: 'refused', reason: resolution.reason };
-    }
 
-    const created = await createAgent(this.creation, {
+    const created = await this.starts.createAgent({
       task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
       start: {
         run: resolution.run,

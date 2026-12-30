@@ -71,6 +71,7 @@ import {
 } from './support/library';
 import {
   briefTask,
+  reportCall,
   startDeepAgentInChat,
   toolResultsOf,
   untilAgentStatus,
@@ -1015,14 +1016,13 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   // INT-4 -------------------------------------------------------------------------------------------------------------
   // AC: AC-06.2 "the chat agent reads and changes the report of a deep agent of its conversation". AC-06.3 "a document of another
   //   conversation of the same user is no document; past documents are the deep agent's only". AC-02.5, Flow 4 "a continued
-  //   run whose report the user edited refines it by a proposal and ends with the report, without the report reminder".
+  //   run whose report the user edited refines it by a proposal and ends with the report".
   // Business constraints: isolation of the notepad's scope (KD-6, from the caller, never the arguments); the run's end rule.
   // Catches: (1) a chat agent whose notepad is its own conversation only (the report not found) or the user's every document
   //   (the other conversation's report found, as `notepad_past` of a deep agent would); (2) a chat agent's write recorded under the
-  //   deep agent; (3) a continued run whose refinement changes the saved text, or that is not counted as the report (the reminder
-  //   makes the double write a second report document).
+  //   deep agent; (3) a continued run whose refinement changes the saved text.
   it(
-    "INT-4 AC-02.5, AC-06.2, AC-06.3: the chat agent's notepad is its conversation's tree; a continued deep agent refines the edited report by a proposal and ends without a reminder",
+    "INT-4 AC-02.5, AC-06.2, AC-06.3: the chat agent's notepad is its conversation's tree; a continued deep agent refines the edited report by a proposal and ends",
     async () => {
       const session = await user();
       const api = chatApi(harness.app, session);
@@ -1034,7 +1034,10 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       /** One completed run of the record from a new conversation; its report document. */
       const deepRun = async (report: string) => {
         const question = `${report} ${randomUUID().slice(0, 8)}`;
-        harness.model.script({ task: briefTask(question) }, [{ text: report }]);
+        harness.model.script({ task: briefTask(question) }, [
+          { calls: [reportCall(report)] },
+          { text: report },
+        ]);
         const started = await startDeepAgentInChat(harness.model, api, {
           record,
           question,

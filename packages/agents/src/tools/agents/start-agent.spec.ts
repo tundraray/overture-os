@@ -9,7 +9,7 @@ import {
   createLibraryDouble,
   createProviderRegistryDouble,
 } from '../../testing';
-import type { Attendance, ToolCaller, ToolRunResult } from '../tool';
+import type { Attendance, ToolCaller } from '../tool';
 import { createStartAgentTool } from './start-agent';
 
 const OWNER = '00000000-0000-4000-8000-0000000000b2';
@@ -22,6 +22,8 @@ const ARGS = {
 };
 
 interface Situation {
+  /** The name the call gives; Codex without it. */
+  readonly agent?: string;
   readonly installationId?: string;
   readonly attendance?: Attendance;
   readonly trainingId?: string;
@@ -30,8 +32,9 @@ interface Situation {
   readonly refusal?: CliStartRefusal;
 }
 
-/** Asks for Codex as the tool step does. */
-async function startCodex({
+/** Calls the tool as the tool step does; the user sees Codex and a deep agent. */
+async function callStartAgent({
+  agent = 'Codex',
   installationId,
   attendance = { kind: 'user' },
   trainingId,
@@ -52,6 +55,25 @@ async function startCodex({
       maxTurns: 1,
       agents: [],
       tools: [],
+      skills: [],
+    },
+  });
+  library.add({
+    kind: 'deep_agent',
+    name: 'Payments research',
+    ownerId: null,
+    everyone: true,
+    content: {
+      prompt: 'Research.',
+      servers: [],
+      model: MODEL,
+      maxTurns: 20,
+      subagents: [],
+      finalSubagent: null,
+      listDelegation: false,
+      selfLearning: false,
+      scripts: [],
+      procedures: [],
       skills: [],
     },
   });
@@ -79,7 +101,7 @@ async function startCodex({
   });
   const call = {
     callId: 'call-1',
-    args: ARGS,
+    args: { ...ARGS, agent },
     caller: {
       agentId: 'chat-1',
       ownerId: OWNER,
@@ -92,9 +114,9 @@ async function startCodex({
     } as unknown as ToolCaller,
     ...(installationId === undefined ? {} : { installationId }),
   };
-  const result: ToolRunResult = await tool.execute({
+  const result = await tool.execute({
     ...call,
-    prepared: await tool.prepare?.(call),
+    prepared: (await tool.prepare?.(call))!,
     effects: {
       spawn: async ({ type }: { type: string }) => {
         types.push(type);
@@ -102,6 +124,11 @@ async function startCodex({
       },
     } as unknown as StepEffects,
   });
+  return { result, started };
+}
+
+async function startCodex(situation: Situation) {
+  const { result, started } = await callStartAgent(situation);
   return {
     outcome: result.kind === 'refused' ? result.reason : result.outcome,
     started,
@@ -157,5 +184,18 @@ describe('start_agent with the name of a CLI', () => {
     ],
   ])('starts nothing %s', async (_, situation, outcome) => {
     expect(await startCodex(situation)).toEqual({ outcome, started: [] });
+  });
+});
+
+// Catches: a deep agent started without the user's approval of its brief.
+it('start_agent with the name of a deep agent starts nothing and says who starts it', async () => {
+  expect(await callStartAgent({ agent: 'Payments research' })).toEqual({
+    result: {
+      kind: 'refused',
+      reason: 'not_allowed',
+      refusalDetail: null,
+      text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
+    },
+    started: [],
   });
 });

@@ -41,7 +41,6 @@ import {
   isInCommit,
   reportCheck,
   type ResolvedCall,
-  toolRefusedEntry,
 } from '../../tools/call-check';
 import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
 import { startScriptTask } from '../../tools/run-code/code-run-task';
@@ -65,15 +64,10 @@ import {
   ATTENDED_ONLY_REFUSAL,
   callRule,
   type CallRuling,
-  type PastCall,
   planRefusal,
-  type RepeatDecision,
-  repeatMarkText,
-  repeatOf,
-  repeatRefusalText,
 } from '../rules/call-rule';
 import { awaitsLoading } from '../rules/request-tools';
-import { closedCallsOfTurn, sourcesOfTurn } from '../rules/turn-rules';
+import { sourcesOfTurn } from '../rules/turn-rules';
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { entriesOf } from './deliver';
@@ -91,15 +85,13 @@ import { stepToolsOf, type TurnTools } from './turn-tools';
 /** The step kind in the step log. */
 const STEP_KIND = 'tools';
 
-const { sending, awaiting_confirmation: awaitingConfirmation } =
-  ToolCallStateSchema.enum;
+const { sending } = ToolCallStateSchema.enum;
 const {
   auth_required: authRequired,
   refused,
   rejected,
 } = ToolOutcomeSchema.enum;
-const { invalid_arguments: invalidArguments, repeated_call: repeatedCall } =
-  ToolRefusalReasonSchema.enum;
+const { invalid_arguments: invalidArguments } = ToolRefusalReasonSchema.enum;
 
 /** What the model reads for a call of a tool outside the step's tools: the same for an unknown name and a tool without a right. */
 const UNAVAILABLE_TOOL_TEXT =
@@ -108,16 +100,6 @@ const UNAVAILABLE_TOOL_TEXT =
 
 /** What a refusal for wrong arguments adds when the model called the tool without its schema. */
 const LOAD_FIRST_TEXT = `The schema of this tool is not in your tool list now. Load the tool with ${LOAD_TOOLS_TOOL} first, then call it again with the arguments its schema asks for.`;
-
-/** A call as the repeat rule counts it. */
-function pastCallOf(call: CallState): PastCall {
-  return {
-    callId: call.callId,
-    tool: call.tool,
-    server: call.server,
-    args: call.args,
-  };
-}
 
 /** The decision as the call's records keep it. */
 function writtenDecision({ approve, args }: CardDecision) {
@@ -194,14 +176,6 @@ async function ruleOn(
   };
 }
 
-/** A call asked about before never comes without its decision: the step would ask twice. */
-function assertNotAsked(call: CallState, agentId: string): void {
-  if (call.state === awaitingConfirmation)
-    throw new Error(
-      `Call ${call.callId} of agent ${agentId} awaits confirmation, but the step got no decision for it`,
-    );
-}
-
 /** The call a step asks about and its question (`effects.ask`). */
 interface AskedCall {
   readonly call: CallState;
@@ -261,18 +235,12 @@ function withImages(
   images: SavedImages | undefined,
 ): CallEnding {
   if (images === undefined) return ending;
-  return {
-    ...appended(ending, images.lines.join('\n')),
-    ...(images.file === null ? {} : { file: images.file }),
-  };
-}
-
-/** The ending with `addition` after its result text, a blank line between them. */
-function appended(ending: CallEnding, addition: string): CallEnding {
   const text = ending.resultText ?? '';
+  const lines = images.lines.join('\n');
   return {
     ...ending,
-    resultText: text === '' ? addition : `${text}\n\n${addition}`,
+    resultText: text === '' ? lines : `${text}\n\n${lines}`,
+    ...(images.file === null ? {} : { file: images.file }),
   };
 }
 
@@ -362,8 +330,8 @@ function commitOf(
  * - A call in `sending` — its intent is written and it has no result — is never sent again: it closes `unknown`, a code
  *   run `interrupted`.
  * - A call of a plugin's action is decided whole by `checkAction`: refused or run, never asked about.
- * - Every other call goes through the check of its tool and arguments, the repeat rule, plan mode, its tool's `review`
- *   and the call rule. It is refused with a text the model reads, sent, or put before the user.
+ * - Every other call goes through the check of its tool and arguments, plan mode, its tool's `review` and the call rule.
+ *   It is refused with a text the model reads, sent, or put before the user.
  * - A card ends the step. Where it holds the agent the outcome is `wait`, and the answer comes as the question's
  *   `child_finished`; otherwise it is `continue`, and a later step gets the decided call alone, its decision in `parked`.
  * - A decided call has its rights and arguments checked again; the rules before the card are not asked twice.
@@ -466,17 +434,6 @@ export async function runToolStep(
     decision?.callId === call.callId ? decision : undefined;
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
-  // The repeat rule's past: the closed calls of the turn, then each call of this step it lets through.
-  const past: PastCall[] = closedCallsOfTurn(state).map((closed) => ({
-    ...pastCallOf(closed),
-    outcome: closed.result.outcome,
-  }));
-  // The repeat mark of a call, by its id: appended to its result's text however it ends, never to `stored` (KD-1).
-  const marks = new Map<string, string>();
-  const marked = (call: CallState, ending: CallEnding): CallEnding => {
-    const mark = marks.get(call.callId);
-    return mark === undefined ? ending : appended(ending, mark);
-  };
   // The numbered sources of the turn so far (KD-2): those of its results, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
   let turnSources = sourcesOfTurn(state.entries);
@@ -501,7 +458,7 @@ export async function runToolStep(
       agent.callRecords.close(
         caller,
         call,
-        marked(call, ending),
+        ending,
         userDecision && writtenDecision(userDecision),
       );
   /**
@@ -545,11 +502,11 @@ export async function runToolStep(
     const closed = await agent.callRecords.close(
       caller,
       call,
-      marked(call, {
+      {
         ...ending,
         sources: run.sources,
         ...(procedureValue === undefined ? {} : { procedureValue }),
-      }),
+      },
       userDecision && writtenDecision(userDecision),
     );
     if (closed !== undefined && execution.kind === 'done') {
@@ -744,22 +701,6 @@ export async function runToolStep(
     );
   };
 
-  /** The call the repeat rule let through counts for the next ones; a second same one gets the mark. */
-  const countRepeat = (
-    call: CallState,
-    repeat: Exclude<RepeatDecision, { kind: 'refuse' }>,
-  ): void => {
-    past.push(pastCallOf(call));
-    if (repeat.kind === 'run') return;
-    ctx.logger.info('tool call repeated', {
-      callId: call.callId,
-      tool: call.tool,
-      server: call.server,
-      sameCallIds: repeat.callIds,
-    });
-    marks.set(call.callId, repeatMarkText(repeat.callIds));
-  };
-
   /** Ends the step with a card about the call: the ready results are committed. */
   const askUser = (
     call: CallState,
@@ -805,10 +746,10 @@ export async function runToolStep(
       agent.callRecords.close(
         caller,
         call,
-        marked(call, {
+        {
           outcome: rejected,
           ...(comment === undefined ? {} : { resultText: comment }),
-        }),
+        },
         { approved: false },
       ),
     );
@@ -903,7 +844,6 @@ export async function runToolStep(
     { tool }: NamedAction,
     callContext: ConfirmContext,
   ): Promise<StepResult | undefined> => {
-    const repeat = repeatOf({ call, past });
     const verdict = checkAction({
       tool,
       projectOpen,
@@ -911,7 +851,6 @@ export async function runToolStep(
       source: {
         kind: 'model',
         readOnlyRun: isReadOnlyRun(caller),
-        repeat,
         planMode,
       },
     });
@@ -919,7 +858,6 @@ export async function runToolStep(
       refuse(call, verdict);
       return undefined;
     }
-    if (repeat.kind !== 'refuse') countRepeat(call, repeat);
     const resolved: ResolvedCall = {
       callId: call.callId,
       tool: verdict.tool,
@@ -938,27 +876,11 @@ export async function runToolStep(
   };
 
   /** The rules a call passes before its card: `true` — one of them refused it. */
-  const refusedBeforeCard = async (
+  const refusedBeforeCard = (
     call: CallState,
     resolved: ResolvedCall,
     needsCard: boolean,
-  ): Promise<boolean> => {
-    // After the check and before any confirmation: a third same call is never offered to the user (KD-5).
-    const repeat = repeatOf({ call, past });
-    if (repeat.kind === 'refuse') {
-      const { server, tool } = callTarget(resolved.tool);
-      if (server !== null)
-        await audit(
-          toolRefusedEntry(session.ownerId, server, tool, repeatedCall),
-        );
-      refuse(call, {
-        reason: repeatedCall,
-        text: repeatRefusalText(repeat.callIds),
-      });
-      return true;
-    }
-    countRepeat(call, repeat);
-
+  ): boolean => {
     // Plan mode: a changing call waits for the approved order of steps, and the order is proposed only in it. An
     // approved `propose_steps` passes: plan mode lasts until its result is written.
     const planRefused = planRefusal({
@@ -1006,7 +928,6 @@ export async function runToolStep(
     callContext: ConfirmContext,
     trainingUnasked: boolean,
   ): Promise<StepResult | undefined> => {
-    assertNotAsked(call, ctx.taskId);
     const startedAt = new Date();
     const card = await runner.confirmationRequest(
       resolved,
@@ -1030,7 +951,7 @@ export async function runToolStep(
         rootId: caller.rootId,
       });
     } else {
-      // After the rights, the arguments and the repeat rule, and after the card's own check (KD-4).
+      // After the rights and the arguments, and after the card's own check.
       const { ruling, scheduleId, pair } = await ruleOn(
         agent,
         resolved,
@@ -1116,10 +1037,7 @@ export async function runToolStep(
       const resolved = check.call;
 
       const needsCard = runner.needsConfirmation(resolved);
-      if (
-        decided === undefined &&
-        (await refusedBeforeCard(call, resolved, needsCard))
-      )
+      if (decided === undefined && refusedBeforeCard(call, resolved, needsCard))
         continue;
 
       if (agent.delegates(resolved.tool)) {

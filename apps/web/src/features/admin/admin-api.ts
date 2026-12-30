@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, type ZodType } from 'zod';
 import {
   AdminActionPageSchema,
   AdminUserDetailSchema,
@@ -73,7 +73,6 @@ import {
   type UpdateModelDefaultsBody,
   type UpdateModelProviderBody,
   type UpdateOrganisationInstructionsBody,
-  type ThemeId,
   type UpdateAppearanceSettingsBody,
   type UpdateProviderBody,
   type UpdateRoleBody,
@@ -94,6 +93,16 @@ import { apiRequest } from '@overture-os/client';
 /** `/api/admin/…` from path segments; data segments (server name, model id `anthropic/…`) are encoded. */
 const apiPath = (...segments: string[]): string =>
   `/api/admin/${segments.map((segment) => encodeURIComponent(segment)).join('/')}`;
+
+/** One settings record: read it, replace it; the answer of both is the record. */
+const settingsOf = <Settings, Body>(
+  path: string,
+  schema: ZodType<Settings>,
+) => ({
+  get: (): Promise<Settings> => apiRequest({ path, schema }),
+  save: (body: Body): Promise<Settings> =>
+    apiRequest({ path, method: 'PUT', body, schema }),
+});
 
 const GrantListSchema = z.array(GrantSchema);
 const McpServerListSchema = z.array(McpServerSummarySchema);
@@ -248,20 +257,10 @@ const providers = {
     }),
 };
 
-const signInSettings = {
-  get: (): Promise<SignInSettings> =>
-    apiRequest({
-      path: apiPath('settings', 'sign-in'),
-      schema: SignInSettingsSchema,
-    }),
-  update: (body: UpdateSignInSettingsBody): Promise<SignInSettings> =>
-    apiRequest({
-      path: apiPath('settings', 'sign-in'),
-      method: 'PUT',
-      body,
-      schema: SignInSettingsSchema,
-    }),
-};
+const signInSettings = settingsOf<SignInSettings, UpdateSignInSettingsBody>(
+  apiPath('settings', 'sign-in'),
+  SignInSettingsSchema,
+);
 
 const servers = {
   list: (): Promise<McpServerSummary[]> =>
@@ -405,38 +404,18 @@ const modelProviders = {
     }),
 };
 
-const modelDefaults = {
-  get: (): Promise<ModelDefaults> =>
-    apiRequest({
-      path: apiPath('model-defaults'),
-      schema: ModelDefaultsSchema,
-    }),
-  save: (body: UpdateModelDefaultsBody): Promise<ModelDefaults> =>
-    apiRequest({
-      path: apiPath('model-defaults'),
-      method: 'PUT',
-      body,
-      schema: ModelDefaultsSchema,
-    }),
-};
+const modelDefaults = settingsOf<ModelDefaults, UpdateModelDefaultsBody>(
+  apiPath('model-defaults'),
+  ModelDefaultsSchema,
+);
 
 /** "Deep agent self-learning" on the built-in records: the size of the memory index. */
 const selfLearning = {
-  settings: (): Promise<SelfLearningSettings> =>
-    apiRequest({
-      path: apiPath('self-learning', 'settings'),
-      schema: SelfLearningSettingsSchema,
-    }),
-  saveSettings: (
-    body: UpdateSelfLearningSettingsBody,
-  ): Promise<SelfLearningSettings> =>
-    apiRequest({
-      path: apiPath('self-learning', 'settings'),
-      method: 'PUT',
-      body,
-      schema: SelfLearningSettingsSchema,
-    }),
-  /** Starts the nightly review at once, whatever the switch says (daily-learning FR-06). */
+  ...settingsOf<SelfLearningSettings, UpdateSelfLearningSettingsBody>(
+    apiPath('self-learning', 'settings'),
+    SelfLearningSettingsSchema,
+  ),
+  /** Starts the nightly review at once, whatever the switch says. */
   runReview: (): Promise<NightlyReviewStarted> =>
     apiRequest({
       path: apiPath('self-learning', 'review'),
@@ -445,87 +424,35 @@ const selfLearning = {
     }),
 };
 
-/** "Agent runs" on the built-in records: how many agents of one user work at once (turn-context TC-07). */
-const runningAgents = {
-  settings: (): Promise<RunningAgentsSettings> =>
-    apiRequest({
-      path: apiPath('settings', 'running-agents'),
-      schema: RunningAgentsSettingsSchema,
-    }),
-  saveSettings: (
-    body: UpdateRunningAgentsSettingsBody,
-  ): Promise<RunningAgentsSettings> =>
-    apiRequest({
-      path: apiPath('settings', 'running-agents'),
-      method: 'PUT',
-      body,
-      schema: RunningAgentsSettingsSchema,
-    }),
-};
+/** "Agent runs" on the built-in records: how many agents of one user work at once. */
+const runningAgents = settingsOf<
+  RunningAgentsSettings,
+  UpdateRunningAgentsSettingsBody
+>(apiPath('settings', 'running-agents'), RunningAgentsSettingsSchema);
 
-/** "Files in conversations" on the "Models" screen (conversation-files CF-10): the largest conversation file. */
-const files = {
-  settings: (): Promise<FileSettings> =>
-    apiRequest({ path: apiPath('files'), schema: FileSettingsSchema }),
-  saveSettings: (body: UpdateFileSettingsBody): Promise<FileSettings> =>
-    apiRequest({
-      path: apiPath('files'),
-      method: 'PUT',
-      body,
-      schema: FileSettingsSchema,
-    }),
-};
+/** "Files in conversations" on the "Models" screen: the largest conversation file. */
+const files = settingsOf<FileSettings, UpdateFileSettingsBody>(
+  apiPath('files'),
+  FileSettingsSchema,
+);
 
-/** "Large tool results" under "MCP servers" (tool-result-reading R-5). */
-const toolResults = {
-  settings: (): Promise<ToolResultSettings> =>
-    apiRequest({
-      path: apiPath('tool-results', 'settings'),
-      schema: ToolResultSettingsSchema,
-    }),
-  saveSettings: (
-    body: UpdateToolResultSettingsBody,
-  ): Promise<ToolResultSettings> =>
-    apiRequest({
-      path: apiPath('tool-results', 'settings'),
-      method: 'PUT',
-      body,
-      schema: ToolResultSettingsSchema,
-    }),
-};
+/** "Large tool results" under "MCP servers". */
+const toolResults = settingsOf<
+  ToolResultSettings,
+  UpdateToolResultSettingsBody
+>(apiPath('tool-results', 'settings'), ToolResultSettingsSchema);
 
-/** "Agent instructions" (agent-guidance design-web.md, KD-4): the organisation's one text. */
-const instructions = {
-  get: (): Promise<OrganisationInstructions> =>
-    apiRequest({
-      path: apiPath('instructions'),
-      schema: OrganisationInstructionsSchema,
-    }),
-  /** An empty text clears the instruction; the answer is the saved text. */
-  save: (text: string): Promise<OrganisationInstructions> =>
-    apiRequest({
-      path: apiPath('instructions'),
-      method: 'PUT',
-      body: { text } satisfies UpdateOrganisationInstructionsBody,
-      schema: OrganisationInstructionsSchema,
-    }),
-};
+/** "Agent instructions": the organisation's one text; an empty one clears it. */
+const instructions = settingsOf<
+  OrganisationInstructions,
+  UpdateOrganisationInstructionsBody
+>(apiPath('instructions'), OrganisationInstructionsSchema);
 
-/** "Appearance" (theming design-preference.md, KD-2): the organisation's theme. */
-const appearance = {
-  settings: (): Promise<AppearanceSettings> =>
-    apiRequest({
-      path: apiPath('appearance', 'settings'),
-      schema: AppearanceSettingsSchema,
-    }),
-  saveSettings: (theme: ThemeId): Promise<AppearanceSettings> =>
-    apiRequest({
-      path: apiPath('appearance', 'settings'),
-      method: 'PUT',
-      body: { theme } satisfies UpdateAppearanceSettingsBody,
-      schema: AppearanceSettingsSchema,
-    }),
-};
+/** "Appearance": the organisation's theme. */
+const appearance = settingsOf<AppearanceSettings, UpdateAppearanceSettingsBody>(
+  apiPath('appearance', 'settings'),
+  AppearanceSettingsSchema,
+);
 
 const actions = {
   /** A page of the journal, last sent first; a null `cursor` reads the first one. */

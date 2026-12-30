@@ -35,10 +35,11 @@ import {
   pageAnswer,
   readPage,
 } from '../tools/results/large-result';
-import type {
-  OutsideAgentTool,
-  ToolCaller,
-  ToolRunResult,
+import {
+  type OutsideAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRunResult,
 } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
 import { behaviourProfile } from './behaviour-profile';
@@ -135,11 +136,7 @@ interface ReadAnswer {
   };
 }
 
-const NO_SUCH_PAST_TASK: ToolRunResult = {
-  kind: 'refused',
-  reason: 'invalid_arguments',
-  text: 'There is no such past task.',
-};
+const NO_SUCH_PAST_TASK: ToolRunResult = refused('There is no such past task.');
 
 /** The replays of the training's rounds: of the base in the latest round, of every attempt. */
 function replaysOf(training: AgentTrainingRow): Set<string> {
@@ -167,7 +164,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     storedAnswerOf(deps, callId, value);
 
   /** A read tool: its call gets the training and is logged with its ids and the length of the answer. */
-  function readTool<Args extends Record<string, unknown>>(tool: {
+  function readTool<Args extends { readonly conversation?: string }>(tool: {
     readonly name: string;
     readonly description: string;
     readonly argsSchema: z.ZodType<Args>;
@@ -196,8 +193,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           trainingId: training.id,
           agentId: training.agentId,
           callId,
-          conversation:
-            typeof args.conversation === 'string' ? args.conversation : null,
+          conversation: args.conversation ?? null,
           outcome: result.kind === 'done' ? result.outcome : result.reason,
           chars:
             result.kind === 'done'
@@ -335,11 +331,9 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
             );
       if (document === undefined)
         return {
-          result: {
-            kind: 'refused',
-            reason: 'invalid_arguments',
-            text: 'There is no such document of a past task or of a replay of this training.',
-          },
+          result: refused(
+            'There is no such document of a past task or of a replay of this training.',
+          ),
         };
       const page = await readPage(
         deps.settingsRows,

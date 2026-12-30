@@ -1,10 +1,4 @@
-import {
-  UserStatusSchema,
-  type Language,
-  type NotificationLevel,
-  type ThemeId,
-  type UserStatus,
-} from '@overture-os/contracts';
+import type { UserStatus } from '@overture-os/contracts';
 import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityUsers } from '../schema';
@@ -18,6 +12,25 @@ import {
 
 /** A row of `identity_users`. */
 export type IdentityUserRow = typeof identityUsers.$inferSelect;
+
+/** The columns `update` may change. */
+export type IdentityUserPatch = Partial<
+  Pick<
+    IdentityUserRow,
+    | 'passwordHash'
+    | 'isAdmin'
+    | 'status'
+    | 'lastSignInAt'
+    | 'language'
+    | 'theme'
+    | 'timeZone'
+    | 'instructions'
+    | 'assistantName'
+    | 'notificationLevel'
+    | 'newsSeenId'
+    | 'tourDoneAt'
+  >
+>;
 
 export interface NewLocalUserRow {
   /** Normalized by the caller. */
@@ -215,115 +228,11 @@ export class IdentityUsersRepository {
       .limit(query.limit);
   }
 
-  /** Replaces the password hash; the status stays as it is. */
-  async setPasswordHash(userId: string, passwordHash: string): Promise<void> {
+  /** Changes the columns given; the rest of the user stays as it is. */
+  async update(userId: string, patch: IdentityUserPatch): Promise<void> {
     await this.db.client
       .update(identityUsers)
-      .set({ passwordHash })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Gives or takes the personal admin right. */
-  async setPersonalAdmin(userId: string, enabled: boolean): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ isAdmin: enabled })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Turns the account on or off; nothing else of the user changes. */
-  async setStatus(userId: string, status: UserStatus): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ status })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Sets a new password hash and turns the account on. */
-  async setPasswordAndEnable(
-    userId: string,
-    passwordHash: string,
-  ): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ passwordHash, status: UserStatusSchema.enum.active })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Records the user's interface language. */
-  async setLanguage(userId: string, language: Language): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ language })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Records the user's own theme; null — as in the organisation. */
-  async setTheme(userId: string, theme: ThemeId | null): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ theme })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Records the user's browser time zone, an IANA name the caller checked. */
-  async setTimeZone(userId: string, timeZone: string): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ timeZone })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Replaces the user's personal instruction (agent-guidance KD-8). */
-  async setInstructions(userId: string, instructions: string): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ instructions })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Records the name the user gave the assistant; null — the default one. */
-  async setAssistantName(
-    userId: string,
-    assistantName: string | null,
-  ): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ assistantName })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Records the user's default notification level. */
-  async setNotificationLevel(
-    userId: string,
-    notificationLevel: NotificationLevel,
-  ): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ notificationLevel })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Records the id of the newest "What's new" entry the user has seen. */
-  async setNewsSeen(userId: string, newsSeenId: string): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ newsSeenId })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  /** Marks the first-run tour finished or skipped now. */
-  async setTourDone(userId: string): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ tourDoneAt: sql`now()` })
-      .where(eq(identityUsers.id, userId));
-  }
-
-  async markSignedIn(userId: string): Promise<void> {
-    await this.db.client
-      .update(identityUsers)
-      .set({ lastSignInAt: sql`now()` })
+      .set(patch)
       .where(eq(identityUsers.id, userId));
   }
 }

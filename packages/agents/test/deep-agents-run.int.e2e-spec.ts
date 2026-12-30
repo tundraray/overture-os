@@ -11,12 +11,12 @@
 // Isolation: a unique owner `newUser()` per test, each test reads only its own tree. No sleeps for ordering: latches and rows.
 //
 // Not here: the refusals of `task` (delegation-rules.spec.ts); the brief card's content and the refusal order of `start_deep_agent`
-// (start-deep-agent.spec.ts); the run view's mapping (deep-agent-run.spec.ts).
+// (start-deep-agent.spec.ts); the run view's mapping (view-operations.spec.ts).
 //
 // AC -> proving test:
 // - AC-03.1 (the deep agent starts only after the brief is approved, once per request; a decline starts nothing): INT-1
 // - AC-07.1, AC-02.2, AC-05.1, AC-05.2 (one assignment per subagent, the final subagent's report is the answer): INT-2 A, INT-3 B
-// - the run view: INT-2 A; its isolation between owners: deep-agent-run.spec.ts
+// - the run view: INT-2 A; its isolation between owners: view-operations.spec.ts
 
 import {
   type AgentHistoryEntry,

@@ -12,7 +12,6 @@ import {
 } from '@overture-os/runtime';
 
 import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
-import { modelErrorMessage } from '../../model/model-client';
 import type { AgentToolCall } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { RequestTool } from '../../session/history-entries';
@@ -24,12 +23,11 @@ import { stepEntries, type StepRequest } from './step-request';
 import { addressOf } from './turn-tools';
 import {
   FAILURE_REASONS,
+  failedCallResult,
   failResult,
   stepLogFields,
-  overflowResult,
   previewEntries,
   providerMessagesOf,
-  refusedResult,
   type StepPrelude,
 } from './step-common';
 import { startText } from '../rules/request-start';
@@ -37,7 +35,6 @@ import {
   type EndOfTurn,
   type EndOfTurnInput,
   goesOnFromCut,
-  remindedOfReport,
   noticeContent,
 } from '../rules/turn-rules';
 import { agentOwner, type SessionHistory } from '../agent-state';
@@ -114,8 +111,7 @@ export interface ChildrenInFlight {
  * What the agent knows of the model's answer without tool calls when it ends its turn; `continues` — this step
  * continues the finished agent (its prelude writes `continued`), read only by `DeepAgent`; `turnEnded` — the agent's
  * previous answer had no calls, so nobody waited for it when the step began, and `goesOnFromCut` — the model was asked
- * to go on from a cut-off answer (`goesOnFromCut` in `turn-rules.ts`), both read only by `ChatAgent`;
- * `remindedOfReport` — the run was already asked for its report document, read only by `DeepAgent`.
+ * to go on from a cut-off answer (`goesOnFromCut` in `turn-rules.ts`), both read only by `ChatAgent`.
  */
 export type TurnAnswer = Pick<
   EndOfTurnInput,
@@ -124,7 +120,6 @@ export type TurnAnswer = Pick<
   readonly continues: boolean;
   readonly turnEnded: boolean;
   readonly goesOnFromCut: boolean;
-  readonly remindedOfReport: boolean;
 };
 
 /** How a turn ends, with the children the agent counted for it (the step log names them). */
@@ -189,7 +184,6 @@ export async function runModelStep(
   request: StepRequest,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
-  const { audit } = agent;
   const startedAt = Date.now();
   // The run's definition comes from its version only, never from the library now (ADR-0017; KD-6).
   const { answerFields: askedFields } = agent.input;
@@ -236,13 +230,11 @@ export async function runModelStep(
       ctx.taskId,
       stepEntries(await writePrelude(), request),
     );
-    await agent.sessions.turnPrepared(
-      ctx.taskId,
-      state.kind === 'built'
-        ? { ...basePatch, requestStart: state.start }
-        : basePatch,
+    await agent.conversationRows.update(ctx.taskId, {
+      ...basePatch,
+      ...(state.kind === 'built' ? { requestStart: state.start } : {}),
       turns,
-    );
+    });
   });
   if (debt.outcome === 'fenced') {
     ctx.logger.info(
@@ -282,49 +274,14 @@ export async function runModelStep(
   );
   if (result === undefined) return { outcome: 'continue' };
 
-  if (result.kind === 'not_started') {
-    return refusedResult({
-      agent,
-      ctx,
-      stepKind: STEP_KIND,
-      startedAt,
-      model: session.model,
-      refusal: result.verdict,
-      audit,
-      writeEntries: writtenBeforeCall,
-      patch: {},
-    });
-  }
-  if (
-    result.kind === 'model_error' &&
-    result.reason === FAILURE_REASONS.context_overflow &&
-    !session.overflowed
-  ) {
-    return overflowResult({
+  if (result.kind !== 'answer') {
+    return failedCallResult({
       agent,
       ctx,
       stepKind: STEP_KIND,
       startedAt,
       session,
-      writeEntries: writtenBeforeCall,
-      patch: {},
-    });
-  }
-  if (result.kind === 'model_error') {
-    ctx.logger.info(
-      'agent step finished',
-      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
-        reason: result.reason,
-        provider: result.provider,
-        statusCode: result.statusCode,
-      }),
-    );
-    return failResult({
-      agent,
-      ctx,
-      reason: result.reason,
-      model: session.model,
-      message: modelErrorMessage(session.model, result),
+      result,
       writeEntries: writtenBeforeCall,
       patch: {},
     });
@@ -416,7 +373,6 @@ export async function runModelStep(
       view.entries.findLast((entry) => entry.kind === 'model_answer')?.content
         .toolCalls.length === 0,
     goesOnFromCut: goesOnFromCut(entries),
-    remindedOfReport: remindedOfReport(entries),
   });
 
   switch (ending.kind) {

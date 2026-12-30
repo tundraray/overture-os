@@ -42,7 +42,7 @@
       ]
     },
     "apps/web": {
-      "entry": ["public/sw.js", "src/test/verify/**/*.verify.tsx"]
+      "entry": ["public/sw.js"]
     },
     "packages/agents": {
       "entry": [

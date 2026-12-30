@@ -34,8 +34,16 @@ const LIMIT_REASONS: readonly (string | null)[] = [
   'run_limit',
   'code_run_limit',
   'depth_limit',
-  'repeated_call',
 ];
+
+/** The count of errors by kind before any is counted. */
+export const noErrors = (): RunNumbers['errors'] => ({
+  invalidArguments: 0,
+  refusals: 0,
+  connection: 0,
+  limits: 0,
+  procedures: 0,
+});
 
 /** The kind of error an ended call counts as; `null` — not an error. */
 function errorKind(entry: RunEntryCount): ErrorKind | null {
@@ -75,13 +83,7 @@ function runProfile(
   if (run === undefined) throw new Error(`Run ${runId} is not in its tree`);
   const below = descendantsOf(tree, runId);
   const members = [run, ...below];
-  const errors: RunNumbers['errors'] = {
-    invalidArguments: 0,
-    refusals: 0,
-    connection: 0,
-    limits: 0,
-    procedures: 0,
-  };
+  const errors = noErrors();
   for (const entry of entries) {
     const kind = errorKind(entry);
     if (kind !== null) errors[kind] += entry.count;

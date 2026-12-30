@@ -20,7 +20,7 @@ import { CAPTION } from '../../documents/form-parts';
 import { ShellLink } from '../../shell-link';
 import { DelegateDialog } from './delegate-dialog';
 import { NewTaskField } from './new-task-field';
-import { describeTrackerError } from './tracker-errors';
+import { failedText } from '../../server-text';
 import {
   TaskDueCell,
   TaskNarrowLine,
@@ -114,12 +114,7 @@ function SubtaskRow({
         durationMs: durationMs(),
         ...describeApiError(cause),
       });
-      toast.error(
-        describeTrackerError(tErrors, cause, {
-          where: 'delegate',
-          agentName: null,
-        }).text,
-      );
+      toast.error(failedText(tErrors, 'delegate', cause));
       onChanged();
     } finally {
       setReading(false);

@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Input,
   StateBadge,
   USER_SEARCH_DELAY_MS,
   useDebouncedValue,
@@ -24,6 +23,7 @@ import { SearchXIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AdminUserSummary, UserStatus } from '@overture-os/contracts';
 
+import { ClearableSearch } from '@/components/clearable-search';
 import { usePagedResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
 import { AccountDialog } from './account-dialog';
@@ -156,12 +156,10 @@ export function UserList() {
   return (
     <>
       <PageHeader area={titles.panel} title={title}>
-        <Input
-          type="search"
+        <ClearableSearch
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label={t('search')}
-          placeholder={t('search')}
+          onChange={setQuery}
+          label={t('search')}
           className="min-w-0 flex-1 text-ui md:w-72 md:flex-none"
         />
         <Button size="sm" onClick={() => setCreating(true)}>

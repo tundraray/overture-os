@@ -23,7 +23,22 @@ const INPUT: DelegationInput = {
 };
 
 function call(callId: string, args: DelegationCall['args']): DelegationCall {
-  return { callId, args };
+  return {
+    call: {
+      callId,
+      origin: { kind: 'model' },
+      answerSeq: 2,
+      position: 0,
+      tool: 'task',
+      server: null,
+      args,
+      state: 'requested',
+      sentAt: null,
+      delegation: null,
+      result: null,
+    },
+    args,
+  };
 }
 
 const items = (count: number) =>
@@ -37,14 +52,14 @@ function lines(decision: DelegationDecision): string[] {
   return [
     ...decision.accepted.map(
       (accepted) =>
-        `${accepted.callId} accepted ${accepted.name}${
+        `${accepted.call.callId} accepted ${accepted.name}${
           accepted.name === accepted.subagent ? '' : ` as ${accepted.subagent}`
         } ${accepted.form.kind} ${
           accepted.form.kind === 'single' ? 1 : accepted.form.items.length
         }`,
     ),
     ...decision.refused.map(
-      (refused) => `${refused.callId} ${refused.reason}: ${refused.text}`,
+      (refused) => `${refused.call.callId} ${refused.reason}: ${refused.text}`,
     ),
   ];
 }

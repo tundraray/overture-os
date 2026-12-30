@@ -246,7 +246,7 @@ export abstract class BaseAgent {
   readonly scriptChanges!: Pick<ScriptChanges, 'after'>;
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
-   * the tool step refuses for its arguments or as a repeat.
+   * the tool step refuses for its arguments.
    */
   @Inject(ACCESS_AUDIT) readonly audit!: AccessAudit;
   /**
@@ -773,8 +773,8 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The tool step (KD-1): each open call of the model's last answer in answer order — its check against the
-   * turn's tools, the repeat rule, the user's confirmation, its run — and the closings in the commit
+   * The tool step: each open call of the model's last answer in answer order — its check against the
+   * turn's tools, the user's confirmation, its run — and the closings in the commit
    * (`tool-step.ts`), with the agent's state: its session, its history and the calls of its entries. `decided` — the
    * user's decision on the one parked call the step runs.
    */

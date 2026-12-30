@@ -4,10 +4,9 @@
 //
 // Harness: one `createTestApp({ workers: true })`; each run is a deep agent started from the user's chat (`startDeepAgentInChat`).
 //   Both users run one agent of Anya's: the copy in a plugin she leads, gives Boris and both turned on (`shareThroughPlugin`).
-//   The scripted model writes the report document itself after the report notice (`createScriptedModel`), so a script lists only the answer.
+//   Each run writes its answer as its report document before it ends (`reportCall`).
 //
-// Not repeated here: the notice and the answer after the document in the history (packages/agents deep-agents-agent-types INT, row C).
-//   The size and replace rules of a document have no test.
+// Not repeated here: the size and replace rules of a document have no test.
 
 import { randomUUID } from 'node:crypto';
 import {
@@ -39,6 +38,7 @@ import {
 } from './support/library';
 import {
   briefTask,
+  reportCall,
   startDeepAgentInChat,
   untilAgentStatus,
 } from './support/record-tools';
@@ -71,7 +71,7 @@ function childReports(
   );
 }
 
-/** One completed run of the deep agent `record` by `api`'s user, answering `answer` (and first calling `calls`). */
+/** One completed run of the deep agent `record` by `api`'s user: `calls`, its report document `answer`, then `answer`. */
 async function run(
   api: ChatApi,
   record: { readonly id: string; readonly name: string },
@@ -80,7 +80,7 @@ async function run(
 ): Promise<{ threadId: string; deepAgentId: string }> {
   const question = `${answer} ${randomUUID().slice(0, 8)}`;
   harness.model.script({ task: briefTask(question) }, [
-    ...(calls.length === 0 ? [] : [{ calls }]),
+    { calls: [...calls, reportCall(answer)] },
     { text: answer },
   ]);
   const started = await startDeepAgentInChat(harness.model, api, {

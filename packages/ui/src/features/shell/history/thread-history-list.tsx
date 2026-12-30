@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 
 import {
   createCoalescedRunner,
+  REREAD_INTERVAL_MS,
   groupThreads,
   shownState,
   eachOf,
@@ -42,6 +43,7 @@ import {
   HistorySelection,
 } from '../../../history-selection';
 import { Skeleton } from '../../../skeleton';
+import { useLoadOnView } from '../../../use-load-on-view';
 import { useNow } from '../../../use-now';
 import {
   actionsButtonOf,
@@ -53,7 +55,7 @@ import {
 } from '../../../history-focus';
 import type { SelectionActions } from '../../../selection-bar';
 import { useAppPath, useLogger } from '../../../app-platform';
-import { focusAfterNewChat, focusShellTarget } from '../../../focus';
+import { focusAfterNewChat } from '../../../focus';
 import {
   useShellServices,
   useAccess,
@@ -68,6 +70,7 @@ import {
   useUnarchiveThread,
 } from '../../../lib/shell/use-restore-from-archive';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
+import { useFocusAfterRemoval } from './use-focus-after-removal';
 
 export type ThreadHistoryListState =
   | { kind: 'loading' }
@@ -134,13 +137,7 @@ const SKELETON_ROW_WIDTHS = [
 /** Widths of the three next-page loading rows (UXRD 6.8 Loading). */
 const MORE_SKELETON_ROW_WIDTHS = ['68%', '52%', '80%'] as const;
 
-/** SB-10 starts the next page this far before it scrolls into view (UXRD 6.8 Default). */
-const AUTO_LOAD_ROOT_MARGIN = '0px 0px 200px 0px';
-
-/** The shortest gap between two re-reads of page 1 by live changes (design-web.md, KD-2). */
-const TREE_RELOAD_INTERVAL_MS = 1000;
-
-/** The sidebar's scroll container: the observer's root, so the 200 px margin applies to its edge. */
+/** The sidebar's scroll container: the next page loads as its button nears this container's edge. */
 const SIDEBAR_SCROLL_SELECTOR = '[data-sidebar="content"]';
 
 /** A click with `detail === 0` came from Enter/Space, not a pointer. */
@@ -168,7 +165,6 @@ export function ThreadHistoryListView({
   onDelete,
   selectionActions,
 }: ThreadHistoryListViewProps) {
-  const logger = useLogger();
   const { composerSeed } = useShellServices();
   const showArchivedNotice = useArchivedNotice();
   const t = useTranslations('shell');
@@ -184,23 +180,14 @@ export function ThreadHistoryListView({
   // Threads on screen when a keyboard-started next-page load began; null for pointer and viewport starts.
   const idsBeforeKeyboardLoad = useRef<ReadonlySet<string> | null>(null);
   const { isLoadingMore, loadMoreFailed } = pagination;
-  // An archived or deleted conversation's neighbour (or the composer) takes focus once their rows have left the list
-  // (HO-05, read-marks KD-7).
-  const focusWhenRemoved = useRef<{
-    entryIds: readonly string[];
-    focus: () => void;
-  } | null>(null);
   // "Restore" in the notice: the returned row's link takes focus once page 1 is drawn again, else the first link.
   const [restoredEntry, setRestoredEntry] = useState<string | null>(null);
-
-  useEffect(() => {
-    const pending = focusWhenRemoved.current;
-    if (pending === null || state.kind !== 'ready') return;
-    const listed = entryIdsOf(state);
-    if (pending.entryIds.some((entryId) => listed.has(entryId))) return;
-    focusWhenRemoved.current = null;
-    pending.focus();
-  }, [state]);
+  const groups = state.kind === 'ready' ? state.groups : undefined;
+  const focusAfterRemoval = useFocusAfterRemoval({
+    rootRef,
+    groups,
+    openThreadId,
+  });
 
   useEffect(() => {
     const root = rootRef.current;
@@ -272,38 +259,19 @@ export function ThreadHistoryListView({
     if (await archiving.restore(entry.remoteId)) setRestoredEntry(entry.id);
   };
 
-  // UXRD, «Фокус после действий»: when the open conversation is among the removed ones it keeps the screen, so focus
-  // goes to its composer; otherwise to the neighbour picked before their rows leave.
-  const focusAfterRemoval = (entries: readonly ThreadListEntry[]): void => {
-    const root = rootRef.current;
-    const entryIds = entries.map((entry) => entry.id);
-    const openAmong = entries.some((entry) => entry.id === openThreadId);
-    const neighbour =
-      openAmong || root === null
-        ? null
-        : focusTargetAfterRemoval(root, entryIds);
-    focusWhenRemoved.current = {
-      entryIds,
-      focus: () =>
-        openAmong ? focusShellTarget('composer', logger) : neighbour?.focus(),
-    };
-  };
-
   const archive = async (entry: ThreadListEntry): Promise<void> => {
-    focusAfterRemoval([entry]);
+    // The library hides the row at once, before the server answers.
+    focusAfterRemoval([entry])(1);
     if (!(await archiving.archive(entry))) return;
     showArchivedNotice(entry.title, () => void restore(entry));
   };
 
-  const groups = state.kind === 'ready' ? state.groups : [];
-
   return (
     <div ref={rootRef} className="flex flex-col">
       <HistorySelection
-        groups={state.kind === 'ready' ? groups : undefined}
+        groups={groups}
         actions={selectionActions}
-        openThreadId={openThreadId}
-        focusComposer={() => focusShellTarget('composer', logger)}
+        onRemoving={focusAfterRemoval}
         onOpenMessage={() => composerSeed.open(SELECTED_TARGET)}
       >
         {(selectionFor) => (
@@ -327,7 +295,7 @@ export function ThreadHistoryListView({
               />
             )}
             <HistoryGroups
-              groups={groups}
+              groups={groups ?? []}
               places={places}
               renderItem={(entry, placement) =>
                 renderItem(entry, {
@@ -413,24 +381,10 @@ function ShowMoreButton({
   onLoadMore,
 }: Pick<ThreadListPagination, 'onLoadMore'>) {
   const t = useTranslations('shell.list');
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const loadOnView = useEffectEvent(() => onLoadMore('viewport'));
-
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (button === null) return;
-    const observer = new IntersectionObserver(
-      (records) => {
-        if (records.some((record) => record.isIntersecting)) loadOnView();
-      },
-      {
-        root: button.closest(SIDEBAR_SCROLL_SELECTOR),
-        rootMargin: AUTO_LOAD_ROOT_MARGIN,
-      },
-    );
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, []);
+  const buttonRef = useLoadOnView<HTMLButtonElement>(
+    () => onLoadMore('viewport'),
+    SIDEBAR_SCROLL_SELECTOR,
+  );
 
   return (
     <div className="px-2 py-2">
@@ -572,7 +526,7 @@ export function ThreadHistoryList() {
   const reads = useMemo(
     () =>
       createCoalescedRunner(() => aui.threads.reload(), {
-        minIntervalMs: TREE_RELOAD_INTERVAL_MS,
+        minIntervalMs: REREAD_INTERVAL_MS,
       }),
     [aui],
   );

@@ -37,7 +37,7 @@ import { useShellServices } from '../../lib/shell/shell-services';
 import { isOverdue } from './overdue';
 import { TaskParentPrefix } from './task-row-parts';
 import { TaskSummaryName } from './task-summary-name';
-import { describeTrackerError } from './tracker-errors';
+import { failedText } from '../../server-text';
 import {
   TrackerDueIcon,
   TrackerPriorityIcon,
@@ -159,7 +159,7 @@ export function TaskBoard({
       toast.error(
         isNotFound(cause)
           ? t('board.gone', { title: task.title })
-          : describeTrackerError(tErrors, cause, { where: 'move' }).text,
+          : failedText(tErrors, 'move', cause),
       );
     } finally {
       onMoved();

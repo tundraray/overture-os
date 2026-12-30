@@ -85,8 +85,8 @@ export class MidStepQuestions {
 
   /**
    * Runs `work` subscribed to the runtime's tree signal, so the end of any question `work` asks or finds cannot
-   * pass unseen. Without the signal (`RUNTIME_NOTIFY` off, the listener lost) a wait ends at its limit, and an
-   * answer given meanwhile is still the one returned.
+   * pass unseen. While the listener is lost, a wait ends at its limit, and an answer given
+   * meanwhile is still the one returned.
    */
   async follow<T>(
     scope: McpCallScope,

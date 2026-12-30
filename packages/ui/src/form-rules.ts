@@ -127,6 +127,14 @@ export function parseDecimal(text: string): number | null {
   return readDecimal(text)?.value ?? null;
 }
 
+/** A whole number from `min` to `max`. */
+export const isWholeIn = (
+  value: number | null,
+  min: number,
+  max: number,
+): value is number =>
+  value !== null && Number.isInteger(value) && value >= min && value <= max;
+
 const isBlank = (text: string): boolean => text.trim() === '';
 
 /**
@@ -268,21 +276,19 @@ export function signInSettingsRules({
   const idleValid =
     idleMinutes !== null &&
     idleMinutes % IDLE_STEP_MINUTES === 0 &&
-    idleMinutes >= IDLE_MINUTES_MIN &&
-    idleMinutes <= IDLE_MINUTES_MAX;
+    isWholeIn(idleMinutes, IDLE_MINUTES_MIN, IDLE_MINUTES_MAX);
   if (!idleValid) errors.idleHours = 'idleHours';
 
   const absolute = parseDecimal(absoluteHours);
-  const absoluteMinutes =
-    absolute === null ? Number.NaN : absolute * MINUTES_PER_HOUR;
   if (
-    absolute === null ||
-    !Number.isInteger(absolute) ||
-    absoluteMinutes < ABSOLUTE_MINUTES_MIN ||
-    absoluteMinutes > ABSOLUTE_MINUTES_MAX
+    !isWholeIn(
+      absolute,
+      ABSOLUTE_MINUTES_MIN / MINUTES_PER_HOUR,
+      ABSOLUTE_MINUTES_MAX / MINUTES_PER_HOUR,
+    )
   ) {
     errors.absoluteHours = 'absoluteHours';
-  } else if (idleValid && absoluteMinutes < idleMinutes) {
+  } else if (idleValid && absolute * MINUTES_PER_HOUR < idleMinutes) {
     errors.absoluteHours = 'absoluteBelowIdle';
   }
   return errors;
@@ -297,12 +303,9 @@ export function librarySettingsRules({
   defaultMaxTurns: string;
 }): FieldErrors<'defaultMaxTurns'> {
   const turns = parseDecimal(defaultMaxTurns);
-  const valid =
-    turns !== null &&
-    Number.isInteger(turns) &&
-    turns >= RECORD_MAX_TURNS_MIN &&
-    turns <= RECORD_MAX_TURNS_MAX;
-  return valid ? {} : { defaultMaxTurns: 'defaultMaxTurns' };
+  return isWholeIn(turns, RECORD_MAX_TURNS_MIN, RECORD_MAX_TURNS_MAX)
+    ? {}
+    : { defaultMaxTurns: 'defaultMaxTurns' };
 }
 
 // ---------- Running agents (turn-context TC-07, MC-10) ----------
@@ -313,9 +316,9 @@ export function runningAgentsSettingsRules({
 }: {
   perUser: string;
 }): FieldErrors<'perUser'> {
-  const limit = parseDecimal(perUser);
-  const valid = limit !== null && Number.isInteger(limit) && limit >= 0;
-  return valid ? {} : { perUser: 'runningAgentsPerUser' };
+  return isWholeIn(parseDecimal(perUser), 0, Infinity)
+    ? {}
+    : { perUser: 'runningAgentsPerUser' };
 }
 
 // ---------- Conversation files (conversation-files CF-10, MC-11) ----------
@@ -329,10 +332,7 @@ export function fileSettingsRules({
   | { ok: true; maxFileMb: number }
   | { ok: false; errors: FieldErrors<'maxFileMb'> } {
   const limit = parseDecimal(maxFileMb);
-  return limit !== null &&
-    Number.isInteger(limit) &&
-    limit >= 1 &&
-    limit <= MAX_FILE_MB_MAX
+  return isWholeIn(limit, 1, MAX_FILE_MB_MAX)
     ? { ok: true, maxFileMb: limit }
     : { ok: false, errors: { maxFileMb: 'maxFileMb' } };
 }
@@ -353,9 +353,6 @@ export type SelfLearningSettingsValues = {
   /** `SecretField`: `undefined` — nothing typed, `''` — a replacement started and still empty. */
   qdrantApiKey: string | undefined;
 };
-
-const isWholeIn = (value: number | null, min: number, max: number): boolean =>
-  value !== null && Number.isInteger(value) && value >= min && value <= max;
 
 const isQualityScore = (text: string): boolean => {
   const score = parseDecimal(text);
@@ -382,12 +379,12 @@ export function selfLearningSettingsRules({
   qdrantApiKey = '',
 }: SelfLearningSettingsValues): FieldErrors<keyof SelfLearningSettingsValues> {
   const errors: FieldErrors<keyof SelfLearningSettingsValues> = {};
-  const tokens = parseDecimal(memoryIndexTokens);
   if (
-    tokens === null ||
-    !Number.isInteger(tokens) ||
-    tokens < MEMORY_INDEX_TOKENS_MIN ||
-    tokens > MEMORY_INDEX_TOKENS_MAX
+    !isWholeIn(
+      parseDecimal(memoryIndexTokens),
+      MEMORY_INDEX_TOKENS_MIN,
+      MEMORY_INDEX_TOKENS_MAX,
+    )
   )
     errors.memoryIndexTokens = 'memoryIndexTokens';
   const cap = parseDecimal(trainingCapUsd);
@@ -665,16 +662,6 @@ function isModelName(provider: string | null, modelName: string): boolean {
   );
 }
 
-function isDimensions(text: string): boolean {
-  const dimensions = parseDecimal(text);
-  return (
-    dimensions !== null &&
-    Number.isInteger(dimensions) &&
-    dimensions >= EMBEDDING_DIMENSIONS_MIN &&
-    dimensions <= EMBEDDING_DIMENSIONS_MAX
-  );
-}
-
 export function modelRules({
   provider,
   purpose,
@@ -695,7 +682,14 @@ export function modelRules({
     errors.name = 'modelNameLength';
   if (purpose === 'embedding') {
     if (!isPrice(prices.inputUsdPerMTok)) errors.inputUsdPerMTok = 'priceRule';
-    if (!isDimensions(dimensions)) errors.dimensions = 'dimensionsRule';
+    if (
+      !isWholeIn(
+        parseDecimal(dimensions),
+        EMBEDDING_DIMENSIONS_MIN,
+        EMBEDDING_DIMENSIONS_MAX,
+      )
+    )
+      errors.dimensions = 'dimensionsRule';
     return errors;
   }
   if (

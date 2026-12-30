@@ -4,10 +4,10 @@ import { Button } from './button';
 import { cn } from './utils';
 import { Skeleton } from './skeleton';
 import { WORKSPACE_ID } from '@overture-os/client';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { SKELETON_DELAY_MS } from './panel-read';
+import { useSkeletonDelay } from './panel-read';
 
 import type { Resource } from './use-resource';
 
@@ -234,11 +234,7 @@ function HeadingButton({
 
 /** The heading without a count and two skeleton rows, 150 ms after the tab is chosen. */
 function WidgetLoading(heading: Heading) {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), SKELETON_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const late = useSkeletonDelay();
   if (!late) return null;
   return (
     <WidgetFrame>

@@ -552,19 +552,19 @@ async function decidePair(
   if (pair.judgeRunId !== null) {
     const judge = await trainer.tasks.get(pair.judgeRunId, owner);
     if (!isFinished(judge.status)) return { pair };
-    const { end, failure } = judgeEndOf(judge);
+    const end = judgeEndOf(judge);
     if (pair.base === null && pair.attempt === null)
       return {
         pair: {
           ...pair,
-          ...assessPair(end, failure, attemptFirstOf(base.pastConversationId)),
+          ...assessPair(end, attemptFirstOf(base.pastConversationId)),
         },
       };
     return {
       pair:
         pair.base === null
-          ? { ...pair, base: assessOne(end, failure) }
-          : { ...pair, attempt: assessOne(end, failure) },
+          ? { ...pair, base: assessOne(end) }
+          : { ...pair, attempt: assessOne(end) },
     };
   }
   const [baseRun, attemptRun] = await Promise.all(

@@ -18,26 +18,16 @@ import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { HandlerRegistry } from '../steps/handler.registry';
 import { RunningTaskRegistry } from '../tasks/running-task.registry';
 import {
-  cutOff,
   type EndedTask,
-  endTask,
   taskEndLog,
-  type TaskEndDeps,
   taskLogFields,
   writeHeld,
 } from '../tasks/task-end';
-import { TaskEndHooks } from '../tasks/task-end-hooks';
+import { TaskEnder } from '../tasks/task-ender';
 import { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
 
 const { queued, running, failed } = TaskStatusSchema.enum;
-
-interface RecoverySweeperDeps extends TaskEndDeps {
-  config: RuntimeConfig;
-  handlers: HandlerRegistry;
-  running: RunningTaskRegistry;
-  crashPoints: CrashPoints;
-}
 
 /** What the sweeper did with one lost task. */
 type Recovery =
@@ -59,40 +49,29 @@ type Recovery =
 @Injectable()
 export class RecoverySweeper {
   private readonly loop: WorkerLoop;
-  private readonly deps: RecoverySweeperDeps;
+  private readonly logger: Logger;
 
   constructor(
-    @Inject(Db) db: Db,
-    @Inject(RUNTIME_CONFIG) config: RuntimeConfig,
+    @Inject(Db) private readonly db: Db,
+    @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
     @Inject(CLOCK) clock: Clock,
     @Inject(RUNTIME_LOGGER) runtimeLogger: Logger,
-    @Inject(Tasks) tasks: Tasks,
-    @Inject(RuntimeTasksRepository) taskRows: RuntimeTasksRepository,
-    @Inject(Inbox) inbox: Inbox,
-    @Inject(TaskEndHooks) endHooks: TaskEndHooks,
-    @Inject(CrashPoints) crashPoints: CrashPoints,
-    @Inject(HandlerRegistry) handlers: HandlerRegistry,
-    @Inject(RunningTaskRegistry) running: RunningTaskRegistry,
+    @Inject(Tasks) private readonly tasks: Tasks,
+    @Inject(RuntimeTasksRepository)
+    private readonly taskRows: RuntimeTasksRepository,
+    @Inject(Inbox) private readonly inbox: Inbox,
+    @Inject(TaskEnder) private readonly ender: TaskEnder,
+    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
+    @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
+    @Inject(RunningTaskRegistry) private readonly running: RunningTaskRegistry,
   ) {
-    const logger = runtimeLogger.child({ worker: 'sweeper' });
-    this.deps = {
-      db,
-      config,
-      logger,
-      handlers,
-      running,
-      tasks,
-      taskRows,
-      inbox,
-      endHooks,
-      crashPoints,
-    };
+    this.logger = runtimeLogger.child({ worker: 'sweeper' });
     this.loop = new WorkerLoop({
       name: 'sweeper',
       periodMs: config.reaperMs,
       pollMs: config.pollMs,
       clock,
-      logger,
+      logger: this.logger,
       pass: () => this.sweep(),
     });
   }
@@ -107,12 +86,11 @@ export class RecoverySweeper {
 
   /** One pass over the `running` tasks; never leaves work for an immediate next pass. */
   private async sweep(): Promise<boolean> {
-    const { taskRows, handlers, running } = this.deps;
-    const types = handlers.types();
+    const types = this.handlers.types();
     if (types.length === 0) return false;
-    const claimed = await taskRows.listRunning(types);
+    const claimed = await this.taskRows.listRunning(types);
     for (const task of claimed) {
-      if (!running.isRunning(task.taskId, task.attempt))
+      if (!this.running.isRunning(task.taskId, task.attempt))
         await this.recover(task);
     }
     return false;
@@ -122,7 +100,7 @@ export class RecoverySweeper {
     taskId: string;
     attempt: number;
   }): Promise<void> {
-    const { db, logger, crashPoints, config } = this.deps;
+    const { db, logger, crashPoints, config } = this;
     const startedAt = Date.now();
     const recovery = await withTxRetry(
       { db, logger, operation: 'sweeper.recover', taskId: lost.taskId },
@@ -157,7 +135,7 @@ export class RecoverySweeper {
         crashPoints.hit('sweeper.after-requeue');
         return;
       case 'exhausted':
-        cutOff(this.deps, recovery.ended.stopped, 'stopped');
+        this.ender.cutOff(recovery.ended.stopped, 'stopped');
         for (const record of recovery.ended.ends.map(taskEndLog))
           logger[record.level]('task ended', record.fields);
         logger.error('task failed: its step was lost too many times', {
@@ -177,7 +155,7 @@ export class RecoverySweeper {
     taskId: string;
     attempt: number;
   }): Promise<Recovery> {
-    const { tasks, inbox, config } = this.deps;
+    const { tasks, inbox, config } = this;
     const task = await tasks.hold({
       taskId: lost.taskId,
       from: [running],
@@ -189,7 +167,7 @@ export class RecoverySweeper {
       // Which messages the last lost step was handed is not known here: every pending one goes with
       // the failure, and only a message written after this end revives the task.
       const pending = await inbox.loadPending(task.taskId);
-      const ended = await endTask(this.deps, task, {
+      const ended = await this.ender.end(task, {
         status: failed,
         failure: {
           reason: RuntimeFailureReasonSchema.enum.recovery_exhausted,

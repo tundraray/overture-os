@@ -1,33 +1,27 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { FileItem } from '@overture-os/contracts';
 import { useResource } from '../../use-resource';
 import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
-import { ItemPageLoading } from './item-page-loading';
+import { ItemPage } from './item-page';
 import { spaceApi, spacePath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { formatFileSize } from '../../formats';
 import { Button } from '../../button';
 import { PageContainer } from '../../page-container';
-import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
 import { useFileDownload, useOpenPdf } from '../chat/open-file';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { FileView } from '../chat/file-view';
 import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
 
 /** The page of a file or a picture: what the conversation's tab shows of it, under a header of its own. */
 export function FilePage({ fileId }: { fileId: string }) {
   const t = useTranslations('space');
   const filter = useSpaceFilter();
-  const { logger } = useAppPlatform();
   const { apiClient } = useShellServices();
   const file = useResource(
     async () => {
@@ -40,33 +34,23 @@ export function FilePage({ fileId }: { fileId: string }) {
     },
     fileId,
     'space',
-    useReadErrors(),
   );
-  const { data, status, error, reload } = file;
   useReloadOnReconnect(file);
-  const loaded = data !== undefined;
-  useEffect(() => {
-    if (loaded) focusShellTarget('page-title', logger);
-  }, [loaded, logger]);
-
-  if (isNotFound(error)) return <ThreadNotice variant="item-not-found" />;
-  if (data === undefined)
-    return status === 'error' ? (
-      <ThreadNotice variant="item-load-error" onRetry={reload} />
-    ) : (
-      <ItemPageLoading />
-    );
   return (
-    <PageContainer variant="wide">
-      <PageHeader
-        title={data.file.name}
-        parents={[{ title: t('title'), href: spacePath(filter) }]}
-        oneLine
-      >
-        <Actions file={data.file} />
-      </PageHeader>
-      <Content {...data} />
-    </PageContainer>
+    <ItemPage resource={file}>
+      {(data) => (
+        <PageContainer variant="wide">
+          <PageHeader
+            title={data.file.name}
+            parents={[{ title: t('title'), href: spacePath(filter) }]}
+            oneLine
+          >
+            <Actions file={data.file} />
+          </PageHeader>
+          <Content {...data} />
+        </PageContainer>
+      )}
+    </ItemPage>
   );
 }
 

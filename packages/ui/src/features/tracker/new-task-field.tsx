@@ -16,7 +16,7 @@ import { Input } from '../../input';
 import { cn } from '../../utils';
 import { CAPTION } from '../../documents/form-parts';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { describeTrackerError } from './tracker-errors';
+import { failedText } from '../../server-text';
 
 /**
  * TT-04 "New task", and with a parent TX-08 "New subtask" (tracker-extras KD-7): Enter creates a task with the
@@ -79,9 +79,7 @@ export function NewTaskField({
         ...describeApiError(cause),
       });
       setError(
-        describeTrackerError(tErrors, cause, {
-          where: subtask ? 'create_subtask' : 'create',
-        }).text,
+        failedText(tErrors, subtask ? 'create_subtask' : 'create_task', cause),
       );
     } finally {
       setCreating(false);

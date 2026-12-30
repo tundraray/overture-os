@@ -99,7 +99,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | стор панели в `ShellServices` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | Вкладки беседы на экране; сохраняет их в `localStorage` (KD-3) |
 | `CompactCard` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | new | Пробовали `ScheduleCard`: он и есть компактная карточка одного вида и становится её видом (compact-card.md) |
 | стопка ожидания `WaitingStack` | — | new | Пробовали `QueueTray`: лоток держит записи без раскрытия и действий; общая у них только область над полем ввода |
-| `DecisionCard`, `QuestionCard`, `InstructionsCard` | — | extended | Тело и ряд действий в стопке; голову рисует стопка; в ленте их нет |
+| `ActionCard`, `BriefCard`, `RecordCard`, `StepsCard`, `QuestionCard`, `InstructionsCard` | — | extended | Тело и ряд действий в стопке; голову рисует стопка; в ленте их нет |
 | `OfferCard`, `TrainerPlanCard` | — | extended | Карточки стопки: предложение похожего агента и план тренера; ответ — только кнопками карточки (AC-04.4) |
 | запись вызова запуска в `FEED_WIDGETS` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | Запись класса `row` под четыре инструмента запуска; её вид ничего не рисует, агентов рисует блок сабагентов (design-timeline KD-3) |
 | `useOpenTab` | — | new | Пробовали `open` стора панели напрямую: каждой карточке пришлось бы самой знать маршрут и беседу на экране (KD-6) |
@@ -107,7 +107,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | `AgentFeedProvider`, `useFeedRuntime` | — | reused | Стор и runtime ленты вкладки сабагента (KD-6) |
 | `useThreadDocuments` | — | reused | Карточка артефакта берёт документ части из списка документов беседы (KD-1) |
 | тела вкладок предметов | [read-on-open.md](../../code-system/patterns/read-on-open.md) | reused | `useResource` по ключу предмета (KD-4) |
-| состояния тела `TabState` | — | new | Пробовали `DocumentError`, состояния `FocusRecord`, `ScheduleCard`: четыре разных записи одних состояний; FW-03 задаёт одни |
+| состояния тела `TabState` | — | new | Пробовали `PanelReadError`, состояния `FocusRecord`, `ScheduleCard`: четыре разных записи одних состояний; FW-03 задаёт одни |
 | `threadsApiClient`, `schedulesApi` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | Чтения истории, документов, расписания; ответ на решение |
 | `ScheduleForm` | — | extended | Экспорт формы со своим рядом кнопок (KD-7) |
 
@@ -490,7 +490,7 @@ sequenceDiagram
 | `schema`, `tasks`, `documents`, `run` | нет | нынешние тела видов беседы | как сейчас |
 | `beside` | `threadId` беседы рядом | тело вкладки беседы рядом ([design-beside.md](./design-beside.md), KD-1) | изменения беседы — основным потоком, части ответа — вторым ([design-beside.md](./design-beside.md), KD-3) |
 | `agent` | `agentId`, `name` | своя лента сабагента: `GET /api/agents/:agentId/history` (`AgentTab`) | изменения записей агента и состояния его беседы — основным потоком, части ответа — вторым ([design-beside.md](./design-beside.md), KD-3) |
-| `document` | беседа, `documentId`, `name` | `GET /api/documents/:documentId` | на изменения беседы, только у владельца — `useDocumentView` с `useReloadOnChange` ([document-coediting design-web.md](../document-coediting/design-web.md), KD-3, KD-16) |
+| `document` | беседа, `documentId`, `name` | `GET /api/documents/:documentId` | на изменения беседы, только у владельца — `useDocumentView` с `useReloadOnThreadChange` ([document-coediting design-web.md](../document-coediting/design-web.md), KD-3, KD-16) |
 | `visualization` | источник, `seq` ответа, начало и конец блока в тексте, `name` | страница истории источника после `seq − 1` | нет |
 | `schedule` | `scheduleId`, `name` | `GET /api/schedules/:scheduleId` | после своего сохранения в форме |
 | `mcp_app` | источник ленты, `callId` вызова, `name` | часть вызова — в ленте источника по `callId`; HTML виджета — `POST /api/agents/:agentId/mcp-apps` ([chat-forms design.md](../chat-forms/design.md#contract-definitions)) | HTML виджета — при каждом показе |
@@ -579,3 +579,4 @@ stateDiagram-v2
 | 2.3 | 2026-12-26 | По коду: вкладка `document` читает `/api/documents/:documentId` (Contract Definitions) |
 | 2.4 | 2026-12-29 | По коду: панель есть у беседы и на странице проекта |
 | 2.5 | 2026-12-29 | По коду: ключ вкладок панели — на сотрудника и беседу |
+| 2.6 | 2026-12-30 | По коду: карточки решения — по видам, перечитывание документа — `useReloadOnThreadChange` |

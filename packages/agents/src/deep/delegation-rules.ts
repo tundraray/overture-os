@@ -7,6 +7,8 @@ import { AWAITED_CHILDREN_MAX } from '@overture-os/runtime';
 
 import { reportOf } from '../agent/step/deliver';
 import { FILE_NOT_FOUND, givenFiles } from '../files/agent-files';
+import { jsonObjectOf } from '../json-object';
+import type { CallState } from '../session/call-state';
 import { failureTextOf } from '../tools/tool-runner';
 import { descriptionLine } from '../start/chat-listing';
 
@@ -44,7 +46,7 @@ export interface TaskArgs {
 
 /** A `task` call of the model's answer. */
 export interface DelegationCall {
-  readonly callId: string;
+  readonly call: CallState;
   readonly args: TaskArgs;
 }
 
@@ -103,7 +105,7 @@ export interface DelegationInput {
 
 /** An accepted call: whom it starts and with what. */
 export interface AcceptedDelegation {
-  readonly callId: string;
+  readonly call: CallState;
   /** The team member that runs: the named one, or `general-purpose` for a temporary subagent. */
   readonly subagent: string;
   /** The name of the run: the call's `subagentType`. */
@@ -114,7 +116,7 @@ export interface AcceptedDelegation {
 
 /** A refused call: nothing starts; the text names the field and the rule, `rule` goes to the log. */
 export interface RefusedDelegation {
-  readonly callId: string;
+  readonly call: CallState;
   readonly reason: 'run_limit' | 'invalid_arguments' | 'depth_limit';
   readonly rule: string;
   readonly text: string;
@@ -131,23 +133,23 @@ function taskCountOf(form: DelegationForm): number {
 }
 
 function refusal(
-  callId: string,
+  call: CallState,
   reason: RefusedDelegation['reason'],
   rule: string,
   text: string,
 ): RefusedDelegation {
-  return { callId, reason, rule, text };
+  return { call, reason, rule, text };
 }
 
 /** The form the arguments give, or the refusal of forms mixed, missing or half given. */
-function formOf(call: DelegationCall): CallForm | RefusedDelegation {
-  const { description, instruction, items } = call.args;
+function formOf({ call, args }: DelegationCall): CallForm | RefusedDelegation {
+  const { description, instruction, items } = args;
   if (
     description !== undefined &&
     (instruction !== undefined || items !== undefined)
   ) {
     return refusal(
-      call.callId,
+      call,
       'invalid_arguments',
       'forms_mixed',
       'description: give either description for one assignment, or instruction with items for a list, not both.',
@@ -156,7 +158,7 @@ function formOf(call: DelegationCall): CallForm | RefusedDelegation {
   if (description !== undefined) return { kind: 'single', description };
   if (instruction === undefined || items === undefined) {
     return refusal(
-      call.callId,
+      call,
       'invalid_arguments',
       'no_form',
       instruction === undefined && items === undefined
@@ -166,7 +168,7 @@ function formOf(call: DelegationCall): CallForm | RefusedDelegation {
   }
   if (items.length === 0) {
     return refusal(
-      call.callId,
+      call,
       'invalid_arguments',
       'list_empty',
       'items: the list is empty.',
@@ -174,7 +176,7 @@ function formOf(call: DelegationCall): CallForm | RefusedDelegation {
   }
   if (items.length > AWAITED_CHILDREN_MAX) {
     return refusal(
-      call.callId,
+      call,
       'invalid_arguments',
       'list_too_long',
       `items: ${items.length} items, more than the limit of ${AWAITED_CHILDREN_MAX} items in one call.`,
@@ -185,16 +187,16 @@ function formOf(call: DelegationCall): CallForm | RefusedDelegation {
 
 /**
  * The form with the files of each subagent — the call's `files`, then an item's own — when the caller sees every
- * one; else the refusal of the whole call, so no subagent of it starts (DC-11).
+ * one; else the refusal of the whole call, so no subagent of it starts.
  */
 function filedForm(
-  call: DelegationCall,
+  { call, args }: DelegationCall,
   form: CallForm,
   visible: readonly FileSummary[],
 ): DelegationForm | RefusedDelegation {
-  const callFiles = call.args.files ?? [];
+  const callFiles = args.files ?? [];
   const notFound = refusal(
-    call.callId,
+    call,
     'invalid_arguments',
     'file_not_found',
     FILE_NOT_FOUND,
@@ -220,13 +222,12 @@ function repeatedField(fields: readonly AnswerField[]): string | undefined {
 }
 
 /**
- * The `task` calls of one answer, checked together (deep-agents/design-task.md KD-4 – KD-6, Contract
- * the `task` tool contract; pure-decision.md). A name outside the team starts a temporary subagent: `general-purpose`
- * under that name, its runs counted in the limit of `general-purpose` (data-model design-agents.md, KD-5, rule
- * 2). Each call is refused with a text that names the field and the rule — the member's `maxRuns` of single
- * assignments spent (`run_limit`; list items never count), forms mixed or missing, a list empty or longer than `AWAITED_CHILDREN_MAX`, a file
- * the caller does not see ("file not found", conversation-files DC-11), a repeated answer field, the calls of the answer together over `AWAITED_CHILDREN_MAX`, a subagent past `AGENT_MAX_DEPTH`
- * (`depth_limit`) — or accepted with what it starts. A refused call starts nothing.
+ * The `task` calls of one answer, checked together. A name outside the team starts a temporary subagent:
+ * `general-purpose` under that name, its runs counted in the limit of `general-purpose`. Each call is refused with a
+ * text that names the field and the rule — the member's `maxRuns` of single assignments spent (`run_limit`; list items
+ * never count), forms mixed or missing, a list empty or longer than `AWAITED_CHILDREN_MAX`, a file the caller does not
+ * see ("file not found"), a repeated answer field, the calls of the answer together over `AWAITED_CHILDREN_MAX`, a
+ * subagent past `AGENT_MAX_DEPTH` (`depth_limit`) — or accepted with what it starts. A refused call starts nothing.
  */
 export function decideDelegations(input: DelegationInput): DelegationDecision {
   const accepted: AcceptedDelegation[] = [];
@@ -265,12 +266,13 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
   return { accepted, refused };
 
   function decideOne(
-    call: DelegationCall,
+    delegated: DelegationCall,
   ): AcceptedDelegation | RefusedDelegation {
-    const { subagentType: name } = call.args;
+    const { call, args } = delegated;
+    const { subagentType: name } = args;
     if (input.childTooDeep) {
       return refusal(
-        call.callId,
+        call,
         'depth_limit',
         'depth_limit',
         'A subagent here would be deeper than agents may go.',
@@ -278,24 +280,24 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
     }
     const member = memberOf(name);
     const subagent = member.name;
-    const given = formOf(call);
+    const given = formOf(delegated);
     if ('reason' in given) return given;
-    const form = filedForm(call, given, input.visibleFiles);
+    const form = filedForm(delegated, given, input.visibleFiles);
     if ('reason' in form) return form;
     const runs = singleRuns.get(subagent) ?? 0;
     if (form.kind === 'single' && runs >= member.maxRuns) {
       return refusal(
-        call.callId,
+        call,
         'run_limit',
         'max_runs',
         `subagentType: ${subagent} got ${runs} single assignments, the most it may get (${member.maxRuns}); give the work to another subagent.`,
       );
     }
-    const answerFields = call.args.answerFields ?? [];
+    const answerFields = args.answerFields ?? [];
     const repeated = repeatedField(answerFields);
     if (repeated !== undefined) {
       return refusal(
-        call.callId,
+        call,
         'invalid_arguments',
         'field_repeated',
         `answerFields: the field "${descriptionLine(repeated)}" is named twice.`,
@@ -303,14 +305,14 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
     }
     if (tasksStarted + taskCountOf(form) > AWAITED_CHILDREN_MAX) {
       return refusal(
-        call.callId,
+        call,
         'invalid_arguments',
         'answer_too_many_tasks',
         `items: the task calls of one answer start at most ${AWAITED_CHILDREN_MAX} subagents together; this one would make ${tasksStarted + taskCountOf(form)}.`,
       );
     }
     return {
-      callId: call.callId,
+      call,
       subagent,
       name,
       form,
@@ -398,19 +400,10 @@ function answerCells(row: TableRow, fields: readonly string[]): string[] {
   if (fields.length === 0) return [cell(row.answer ?? row.line ?? '')];
   if (row.answer === null)
     return [...fields.map(() => ''), cell(row.line ?? '')];
-  try {
-    const parsed: unknown = JSON.parse(row.answer);
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      !Array.isArray(parsed)
-    ) {
-      const values = parsed as Record<string, unknown>;
-      return [...fields.map((field) => cell(valueText(values[field]))), ''];
-    }
-  } catch {
-    // Not an object of the fields: the whole answer stands in the first field's cell.
-  }
+  const values = jsonObjectOf(row.answer);
+  if (values !== null)
+    return [...fields.map((field) => cell(valueText(values[field]))), ''];
+  // Not an object of the fields: the whole answer stands in the first field's cell.
   return [cell(row.answer), ...fields.slice(1).map(() => ''), ''];
 }
 

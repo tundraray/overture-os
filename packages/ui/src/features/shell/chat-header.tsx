@@ -28,18 +28,14 @@ import { Button, buttonVariants } from '../../button';
 import { ConversationFindButton } from '../../conversation-find';
 import { CliName } from '../../cli-name';
 import { cn } from '../../utils';
-import {
-  ForksMenu,
-  useConversationForks,
-  ForksMenuItems,
-} from '../../conversation-forks';
+import { ForksMenu, ForksMenuItems } from '../../conversation-forks';
 import { Skeleton } from '../../skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
 import { TooltipIconButton } from '../../tooltip-icon-button';
 import { ShimmerLabel } from '../../documents/form-parts';
 import { useAppPath } from '../../app-platform';
 import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
-import type { Resource } from '../../use-resource';
+import { useResource, type Resource } from '../../use-resource';
 import { useFeedStoreSelector } from '../chat/feed/feed-context';
 import {
   useShellServices,
@@ -55,7 +51,6 @@ import {
 } from '../../lib/shell/main-view-state';
 import type { TourStepName } from '../../lib/shell/tour-step';
 import { useShortcutLabel } from './use-global-shortcuts';
-import { useReadErrors } from '../../read-errors';
 import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { TRACKER_ICON } from '../../tracker-icon';
 import { PROJECT_ICON } from '../../project-icon';
@@ -528,13 +523,11 @@ export function useThreadForks(
   threadId: string,
   forkCount: number,
 ): Resource<ThreadForksResponse> {
-  const readErrors = useReadErrors();
   const { apiClient } = useShellServices();
-  return useConversationForks(
-    threadId,
-    forkCount,
-    apiClient.getThreadForks,
-    readErrors,
+  return useResource(
+    () => apiClient.getThreadForks(threadId),
+    `${threadId}:${forkCount}`,
+    'conversation forks',
   );
 }
 

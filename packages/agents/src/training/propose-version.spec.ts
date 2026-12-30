@@ -182,6 +182,7 @@ function proposalTool(
         listed: world.listed,
       } as unknown as ToolCaller,
       effects: {} as StepEffects,
+      prepared: undefined,
     });
   /** The content of the trained agent's version the proposal wrote. */
   const proposal = () =>
@@ -626,6 +627,7 @@ describe('test run proposals', () => {
           listed: [trainedAgent(true)],
         } as unknown as ToolCaller,
         effects: {} as StepEffects,
+        prepared: undefined,
       }),
     ).toMatchObject({
       kind: 'refused',

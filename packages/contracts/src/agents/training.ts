@@ -543,9 +543,6 @@ export const TrainingSkillUnavailableErrorSchema = ApiErrorSchema.extend({
   skill: z.string(),
   reason: SkillUnavailableReasonSchema,
 });
-export type TrainingSkillUnavailableError = z.infer<
-  typeof TrainingSkillUnavailableErrorSchema
->;
 
 /** Body of the activation of a training's attempt or a test run's version: the version's number. */
 export const ActivateVersionBodySchema = z.object({
@@ -612,7 +609,6 @@ export const TEST_RUN_TASK_SUBJECTS = {
   fix: 'Fix and test again',
   summary: 'Sum up',
 } as const;
-export type TestRunTaskKey = keyof typeof TEST_RUN_TASK_SUBJECTS;
 
 /** The subject of the task requested round `round` adds to the pool; its presence marks the round requested. */
 export function requestedRoundSubject(round: number): string {
@@ -634,7 +630,6 @@ export const TRAINING_TASK_SUBJECTS = {
   review: 'Review past runs',
   summary: 'Sum up the round',
 } as const;
-export type TrainingTaskKey = keyof typeof TRAINING_TASK_SUBJECTS;
 
 /** The ends of the subjects of an attempt's two tasks: the model's proposal, the platform's replay and assessment. */
 const ATTEMPT_TASK_SUBJECTS = {

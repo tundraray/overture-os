@@ -12,9 +12,9 @@ import {
   UserLevelsSchema,
   modelProvider,
   type CatalogModel,
+  type CreateGrantBody,
   type Grant,
   type GrantEffect,
-  type GrantTargetBody,
   type LongContext,
   type ModelProviderKind,
   type PriceRates,
@@ -382,7 +382,7 @@ export function grantTo(
   holder: GrantHolder,
   grant: {
     readonly effect: GrantEffect;
-    readonly target: GrantTargetBody;
+    readonly target: CreateGrantBody['target'];
     readonly quotaUsd?: number | null;
   },
 ): Promise<Grant>;
@@ -398,7 +398,7 @@ export async function grantTo(
   holder: GrantHolder,
   grant: {
     readonly effect: GrantEffect;
-    readonly target: GrantTargetBody | McpTestTarget;
+    readonly target: CreateGrantBody['target'] | McpTestTarget;
     readonly quotaUsd?: number | null;
   },
 ): Promise<Grant | void> {

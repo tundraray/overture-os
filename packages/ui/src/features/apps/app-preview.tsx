@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import { mergeStatements } from '@openuidev/lang-core';
 import { Renderer, type ParseResult } from '@openuidev/react-lang';
-import { useReadErrors } from '../../read-errors';
 import { useResource } from '../../use-resource';
 import { appComponentLibrary } from './app-library';
 import { AppScreenContext } from './app-screen-context';
@@ -34,7 +33,6 @@ function EditPreview({ appId, patch }: { appId: string; patch: string }) {
         ),
     appId,
     'apps',
-    useReadErrors(),
   );
   if (current.data == null) return null;
   return <PreviewScreen program={mergeStatements(current.data, patch)} />;

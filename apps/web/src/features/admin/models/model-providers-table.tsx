@@ -50,13 +50,9 @@ import { logger } from '@/lib/logger';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ModelProviderDialog } from './model-provider-dialog';
 import { ProviderModelsDialog } from './provider-models-dialog';
+import { useRecordDialog } from './use-record-dialog';
 
 const CHECK_EVENT = 'admin: model provider check';
-
-/** A dialog keeps its provider while it closes, so its content does not change during the exit animation. */
-type DialogState = { open: boolean; provider: ModelProviderView | null };
-
-const CLOSED: DialogState = { open: false, provider: null };
 
 /** MC-6: the line under the row once the server answered the check; `checkedAt` is the formatted time. */
 function checkResultOf(
@@ -192,12 +188,12 @@ export function ModelProvidersTable({
   const format = useFormatter();
   const sectionRef = useRef<HTMLElement>(null);
   // The provider dialog (MP-04) opens from "Add provider" and "Edit" with this state.
-  const [editing, setEditing] = useState<DialogState>(CLOSED);
-  const [turningOff, setTurningOff] = useState<DialogState>(CLOSED);
-  const [blocked, setBlocked] = useState<DialogState>(CLOSED);
-  const [removing, setRemoving] = useState<DialogState>(CLOSED);
+  const editing = useRecordDialog<ModelProviderView>();
+  const turningOff = useRecordDialog<ModelProviderView>();
+  const blocked = useRecordDialog<ModelProviderView>();
+  const removing = useRecordDialog<ModelProviderView>();
   // MK-01: the provider whose model list is open; its "Load models" waits until the window closes.
-  const [loading, setLoading] = useState<DialogState>(CLOSED);
+  const loading = useRecordDialog<ModelProviderView>();
   const [results, setResults] = useState<
     Readonly<Record<string, DataTableResult>>
   >({});
@@ -343,7 +339,7 @@ export function ModelProvidersTable({
           logEvent="admin: model provider enable"
           confirmOff={
             consequences.length > 0
-              ? () => setTurningOff({ open: true, provider })
+              ? () => turningOff.show(provider)
               : undefined
           }
         />,
@@ -352,12 +348,12 @@ export function ModelProvidersTable({
         {
           label: t('load.button'),
           inline: true,
-          pending: loading.open && loading.provider?.name === provider.name,
-          onSelect: () => setLoading({ open: true, provider }),
+          pending: loading.open && loading.record?.name === provider.name,
+          onSelect: () => loading.show(provider),
         },
         {
           label: t('providers.edit'),
-          onSelect: () => setEditing({ open: true, provider }),
+          onSelect: () => editing.show(provider),
         },
         {
           label: t('providers.check'),
@@ -368,8 +364,8 @@ export function ModelProvidersTable({
           label: t('providers.remove'),
           onSelect: () =>
             provider.catalogModels > 0
-              ? setBlocked({ open: true, provider })
-              : setRemoving({ open: true, provider }),
+              ? blocked.show(provider)
+              : removing.show(provider),
         },
       ],
       result: results[provider.name],
@@ -389,10 +385,10 @@ export function ModelProvidersTable({
     }),
   );
 
-  const offProvider = turningOff.provider;
-  const blockedProvider = blocked.provider;
-  const removedProvider = removing.provider;
-  const loadedProvider = loading.provider;
+  const offProvider = turningOff.record;
+  const blockedProvider = blocked.record;
+  const removedProvider = removing.record;
+  const loadedProvider = loading.record;
 
   return (
     <section
@@ -413,7 +409,7 @@ export function ModelProvidersTable({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setEditing({ open: true, provider: null })}
+          onClick={() => editing.show(null)}
         >
           <PlusIcon aria-hidden />
           {t('addProvider')}
@@ -427,17 +423,15 @@ export function ModelProvidersTable({
       />
       <ModelProviderDialog
         open={editing.open}
-        onOpenChange={(open) => setEditing((current) => ({ ...current, open }))}
-        provider={editing.provider}
+        onOpenChange={editing.onOpenChange}
+        provider={editing.record}
         reloadAll={reloadAll}
         checkConnection={checkFromNotice}
       />
       {loadedProvider !== null && (
         <ProviderModelsDialog
           open={loading.open}
-          onOpenChange={(open) =>
-            setLoading((current) => ({ ...current, open }))
-          }
+          onOpenChange={loading.onOpenChange}
           provider={loadedProvider}
           defaults={defaults}
           reloadAll={reloadAll}
@@ -446,9 +440,7 @@ export function ModelProvidersTable({
       {offProvider !== null && (
         <ConfirmDialog
           open={turningOff.open}
-          onOpenChange={(open) =>
-            setTurningOff((current) => ({ ...current, open }))
-          }
+          onOpenChange={turningOff.onOpenChange}
           title={t('providers.offTitle', { name: offProvider.name })}
           body={offConsequences(t, offProvider, defaults, catalog).join(' ')}
           confirmLabel={t('providers.off')}
@@ -457,12 +449,7 @@ export function ModelProvidersTable({
         />
       )}
       {blockedProvider !== null && (
-        <AlertDialog
-          open={blocked.open}
-          onOpenChange={(open) =>
-            setBlocked((current) => ({ ...current, open }))
-          }
-        >
+        <AlertDialog open={blocked.open} onOpenChange={blocked.onOpenChange}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle className="wrap-break-word">
@@ -487,9 +474,7 @@ export function ModelProvidersTable({
       {removedProvider !== null && (
         <ConfirmDialog
           open={removing.open}
-          onOpenChange={(open) =>
-            setRemoving((current) => ({ ...current, open }))
-          }
+          onOpenChange={removing.onOpenChange}
           title={t('providers.removeTitle', { name: removedProvider.name })}
           body={t('providers.removeBody')}
           confirmLabel={t('providers.remove')}

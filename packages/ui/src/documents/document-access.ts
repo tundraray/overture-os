@@ -3,8 +3,7 @@ import {
   type Document,
   type DocumentSummary,
 } from '@overture-os/contracts';
-import type { EditableDocument } from '@overture-os/client';
-import { isDocumentRequestError as isApiRequestError } from './document-platform';
+import { isApiRequestError, type EditableDocument } from '@overture-os/client';
 
 /** The refusal of a viewer who may no longer change the document or no longer has it. */
 export const isAccessLost = (cause: unknown): boolean =>

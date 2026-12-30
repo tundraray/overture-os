@@ -106,6 +106,7 @@ async function main(): Promise<void> {
           audit: async () => {},
           // Only the test process starts runs.
           library,
+          onTextDelta: () => {},
         },
       ),
     ],

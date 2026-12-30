@@ -28,7 +28,7 @@ import {
 } from '@overture-os/client';
 import { Button } from './button';
 import { cn } from './utils';
-import { MenuCheckItem, ModelList } from './model-list';
+import { MenuCheckItem, ModelMenuList } from './model-list';
 import type { ModelListRow } from './model-list-view';
 import { StateBadge } from './state-badge';
 import { Skeleton } from './skeleton';
@@ -139,16 +139,7 @@ export function ChatModelMenu({
       {down && (
         <TriangleAlertIcon className="size-3.5 text-warning" aria-hidden />
       )}
-      <span className="max-w-40 truncate @max-[30rem]:max-w-24">{name}</span>
-      {levelWord !== null && (
-        <span className="inline-flex items-center gap-1">
-          <span aria-hidden className="@max-[30rem]:hidden">
-            ·
-          </span>
-          <BrainIcon className="size-3.5" aria-hidden />
-          <span className="@max-[30rem]:hidden">{levelWord}</span>
-        </span>
-      )}
+      <ModelFace name={name} level={levelWord} />
     </>
   );
 
@@ -248,8 +239,7 @@ export function ChatModelMenu({
   const blocked = pending !== null;
   const pendingModel = pending?.group === 'model' ? pending.value : null;
   const modelList = (part: MenuPart) => (
-    <ModelList
-      variant="menu"
+    <ModelMenuList
       rows={listRows}
       selected={current?.model ?? null}
       onSelect={(model) => pickModel(model, part)}
@@ -337,71 +327,58 @@ export function ChatModelMenu({
         {levelWord !== null && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuSub {...submenuProps('depth')}>
-              <DropdownMenuSubTrigger
-                aria-label={t('depthItem', { depth: levelWord })}
+            <DepthSubmenu
+              {...submenuProps('depth')}
+              level={levelWord}
+              describedBy={depthHintId}
+            >
+              <p
+                id={depthHintId}
+                className="px-2 py-[0.3125rem] text-caption text-muted-foreground"
               >
-                <span className="flex-1">{t('depth')}</span>
-                <span className="text-caption text-muted-foreground">
-                  {levelWord}
-                </span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent
-                ref={focusCheckedLevel}
-                className="w-72"
-                aria-label={t('depth')}
-                aria-describedby={depthHintId}
+                {t('depthHint')}
+              </p>
+              <DropdownMenuRadioGroup
+                value={level}
+                onValueChange={(value: string) =>
+                  pickLevel(ModelReasoningLevelSchema.parse(value))
+                }
               >
-                <BackRow title={t('depth')} onBack={() => setSubmenu(null)} />
-                <p
-                  id={depthHintId}
-                  className="px-2 py-[0.3125rem] text-caption text-muted-foreground"
-                >
-                  {t('depthHint')}
-                </p>
-                <DropdownMenuRadioGroup
-                  value={level}
-                  onValueChange={(value: string) =>
-                    pickLevel(ModelReasoningLevelSchema.parse(value))
-                  }
-                >
-                  {depthItems(levels).map((item) => (
-                    <MenuCheckItem
-                      key={item.level}
-                      value={item.level}
-                      disabled={blocked}
-                      pending={
-                        pending?.group === 'level' &&
-                        pending.value === item.level
-                      }
-                      name={t(`levels.${item.level}`)}
-                      label={[
-                        t(`levels.${item.level}`),
-                        item.recommended && t('recommended'),
-                        item.costliest && t('costliest'),
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                      aside={
-                        <span className="inline-flex items-center gap-1">
-                          {item.recommended && (
-                            <StateBadge variant="source">
-                              {t('recommended')}
-                            </StateBadge>
-                          )}
-                          {item.costliest && (
-                            <StateBadge state="warning">
-                              {t('costliest')}
-                            </StateBadge>
-                          )}
-                        </span>
-                      }
-                    />
-                  ))}
-                </DropdownMenuRadioGroup>
-                {failureLine('depth')}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+                {depthItems(levels).map((item) => (
+                  <MenuCheckItem
+                    key={item.level}
+                    value={item.level}
+                    disabled={blocked}
+                    pending={
+                      pending?.group === 'level' && pending.value === item.level
+                    }
+                    name={t(`levels.${item.level}`)}
+                    label={[
+                      t(`levels.${item.level}`),
+                      item.recommended && t('recommended'),
+                      item.costliest && t('costliest'),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                    aside={
+                      <span className="inline-flex items-center gap-1">
+                        {item.recommended && (
+                          <StateBadge variant="source">
+                            {t('recommended')}
+                          </StateBadge>
+                        )}
+                        {item.costliest && (
+                          <StateBadge state="warning">
+                            {t('costliest')}
+                          </StateBadge>
+                        )}
+                      </span>
+                    }
+                  />
+                ))}
+              </DropdownMenuRadioGroup>
+              {failureLine('depth')}
+            </DepthSubmenu>
           </>
         )}
         {!listOnTop && listRows.length > 0 && (
@@ -452,6 +429,68 @@ export function ChatModelMenu({
   );
 }
 
+/** The name and level on the button of a model menu; narrower, the level is only its icon. */
+export function ModelFace({
+  name,
+  level,
+}: {
+  name: string;
+  /** The level in words; null without one. */
+  level: string | null;
+}) {
+  return (
+    <>
+      <span className="max-w-40 truncate @max-[30rem]:max-w-24">{name}</span>
+      {level !== null && (
+        <span className="inline-flex items-center gap-1">
+          <span aria-hidden className="@max-[30rem]:hidden">
+            ·
+          </span>
+          <BrainIcon className="size-3.5" aria-hidden />
+          <span className="@max-[30rem]:hidden">{level}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The item «Depth» with the level now, and its submenu, which opens with the focus on the checked level. */
+export function DepthSubmenu({
+  level,
+  open,
+  onOpenChange,
+  describedBy,
+  children,
+}: {
+  level: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  describedBy?: string;
+  /** The levels, a `DropdownMenuRadioGroup`, with the lines around them. */
+  children: ReactNode;
+}) {
+  const t = useTranslations('chat.composer.model');
+  return (
+    <DropdownMenuSub open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuSubTrigger aria-label={t('depthItem', { depth: level })}>
+        <span className="flex-1">{t('depth')}</span>
+        <span className="max-w-40 truncate text-caption text-muted-foreground">
+          {level}
+        </span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        ref={focusCheckedLevel}
+        className="w-72"
+        aria-label={t('depth')}
+        aria-describedby={describedBy}
+      >
+        <BackRow title={t('depth')} onBack={() => onOpenChange(false)} />
+        {children}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 /** A main model (model-picker.md, items 6 and 7): name and description; unavailable with its reason. */
 function MainModelItem({
   entry,
@@ -487,13 +526,7 @@ function MainModelItem({
  * The first row of a submenu's sheet below 768 px: back to the menu, with the item's name (model-picker.md, Variants &
  * Sizes). Wider, the submenu stands beside its item and the row is gone.
  */
-export function BackRow({
-  title,
-  onBack,
-}: {
-  title: string;
-  onBack: () => void;
-}) {
+function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
   const t = useTranslations('chat.composer.model');
   return (
     <div className="hidden h-10 items-center gap-1 px-1 text-ui text-foreground max-md:flex">
@@ -514,7 +547,7 @@ export function BackRow({
  * The «Depth» submenu opens with the focus on its checked level (model-picker.md, «Подменю открыто»); the frame lets
  * the menu finish its own opening focus first.
  */
-export function focusCheckedLevel(popup: HTMLDivElement | null): void {
+function focusCheckedLevel(popup: HTMLDivElement | null): void {
   if (popup === null) return;
   requestAnimationFrame(() =>
     popup.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),

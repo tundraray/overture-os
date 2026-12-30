@@ -14,7 +14,6 @@ import type {
 } from '@overture-os/contracts';
 import { FormError } from '../../form-feedback';
 import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { Button } from '../../button';
 import { cn } from '../../utils';
 import {
@@ -30,7 +29,7 @@ import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { useChatAgents } from '../chat/thread/composer-actions';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { useResource } from '../../use-resource';
-import { describeTrackerError } from './tracker-errors';
+import { failedText } from '../../server-text';
 import { DelegateDialog } from './delegate-dialog';
 import {
   currentEdit,
@@ -63,12 +62,7 @@ const ANNOUNCED_TEXT_LENGTH = 120;
  */
 export function useLiveTask(id: string, conversationId: string | null) {
   const { libraryIndex } = useShellServices();
-  const resource = useResource(
-    () => trackerApi.get(id),
-    id,
-    'tracker',
-    useReadErrors(),
-  );
+  const resource = useResource(() => trackerApi.get(id), id, 'tracker');
   const agents = useChatAgents().map((agent) => agent.chip);
 
   // The agents' icons in the feed and the conversations read the library list, as a conversation does on entering.
@@ -174,7 +168,7 @@ export function TaskBody({
         ...fields(),
         ...describeApiError(cause),
       });
-      toast.error(describeTrackerError(tErrors, cause, { where }).text);
+      toast.error(failedText(tErrors, where, cause));
       return false;
     } finally {
       onChanged();
@@ -362,9 +356,7 @@ export function TaskBody({
         confirmLabel={t('task.deleteConfirm')}
         onConfirm={remove}
         renderError={(cause) => (
-          <FormError>
-            {describeTrackerError(tErrors, cause, { where: 'delete' }).text}
-          </FormError>
+          <FormError>{failedText(tErrors, 'delete', cause)}</FormError>
         )}
       />
     </>

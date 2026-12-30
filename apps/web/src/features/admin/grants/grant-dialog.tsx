@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  ModelList,
+  ModelFieldList,
   type ModelListState,
   type ModelListRow,
   Field,
@@ -193,7 +193,7 @@ type ModelFieldProps = {
   disabled: boolean;
 };
 
-/** «Model» of the grant (enterprise-access GR-01, model-catalogue MK-07): label, `ModelList` in a form field, field error. */
+/** «Model» of the grant: label, `ModelFieldList`, field error. */
 function ModelField({
   id,
   label,
@@ -211,8 +211,7 @@ function ModelField({
       <FieldLabel htmlFor={id} className="text-ui font-medium text-foreground">
         {label}
       </FieldLabel>
-      <ModelList
-        variant="field"
+      <ModelFieldList
         id={id}
         rows={rows}
         selected={value === '' ? null : value}

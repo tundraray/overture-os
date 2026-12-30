@@ -259,7 +259,7 @@ export class AuthController {
     return this.users.changeOwnPassword(req.user.id, body);
   }
 
-  /** 204 and the new `aos_locale`; only the user of `req.user` changes (i18n KD-4). */
+  /** 204 and the new `aos_locale`; only the user of `req.user` changes. */
   @RouteRequest((body) =>
     validFields(LanguageBodySchema, body, ({ language }) => ({ language })),
   )
@@ -270,11 +270,11 @@ export class AuthController {
     @Req() req: AuthedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    await this.users.setOwnLanguage(req.user.id, body.language);
+    await this.users.updateOwn(req.user.id, { language: body.language });
     setLocaleCookie(res, body.language);
   }
 
-  /** 204 without a body and without a cookie; null — as in the organisation; only the user of `req.user` changes (theming KD-1). */
+  /** 204 without a body and without a cookie; null — as in the organisation; only the user of `req.user` changes. */
   @RouteRequest((body) =>
     validFields(ThemeBodySchema, body, ({ theme }) => ({ theme })),
   )
@@ -284,11 +284,11 @@ export class AuthController {
     @Body(new ZodValidationPipe(ThemeBodySchema)) body: ThemeBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    return this.users.setOwnTheme(req.user.id, body.theme);
+    return this.users.updateOwn(req.user.id, { theme: body.theme });
   }
 
   /**
-   * 204; the browser's zone of the user of `req.user` (turn-context KD-1). 400 VALIDATION_FAILED — a name the
+   * 204; the browser's zone of the user of `req.user`. 400 VALIDATION_FAILED — a name the
    * IANA time zone database does not hold.
    */
   @RouteRequest((body) =>
@@ -300,10 +300,10 @@ export class AuthController {
     @Body(new ZodValidationPipe(TimeZoneBodySchema)) body: TimeZoneBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    return this.users.setOwnTimeZone(req.user.id, body.timeZone);
+    return this.users.updateOwn(req.user.id, { timeZone: body.timeZone });
   }
 
-  /** 204; only the user of `req.user` changes (live-feed design-server.md, KD-7). */
+  /** 204; only the user of `req.user` changes. */
   @RouteRequest((body) =>
     validFields(NotificationLevelBodySchema, body, ({ level }) => ({ level })),
   )
@@ -314,7 +314,9 @@ export class AuthController {
     body: NotificationLevelBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    return this.users.setOwnNotificationLevel(req.user.id, body.level);
+    return this.users.updateOwn(req.user.id, {
+      notificationLevel: body.level,
+    });
   }
 
   /** 204; the user of `req.user` names the assistant, an empty name resets it. The name stays out of the route's log. */
@@ -325,10 +327,12 @@ export class AuthController {
     body: AssistantNameBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    return this.users.setOwnAssistantName(req.user.id, body.name);
+    return this.users.updateOwn(req.user.id, {
+      assistantName: body.name === '' ? null : body.name,
+    });
   }
 
-  /** 204; the newest "What's new" entry the user of `req.user` has seen (news-and-tour KD-1). */
+  /** 204; the newest "What's new" entry the user of `req.user` has seen. */
   @RouteRequest((body) =>
     validFields(NewsSeenBodySchema, body, ({ newsSeenId }) => ({ newsSeenId })),
   )
@@ -338,14 +342,14 @@ export class AuthController {
     @Body(new ZodValidationPipe(NewsSeenBodySchema)) body: NewsSeenBody,
     @Req() req: AuthedRequest,
   ): Promise<void> {
-    return this.users.setOwnNewsSeen(req.user.id, body.newsSeenId);
+    return this.users.updateOwn(req.user.id, { newsSeenId: body.newsSeenId });
   }
 
-  /** 204; the user of `req.user` finished or skipped the first-run tour, at the time of the request (news-and-tour KD-1). */
+  /** 204; the user of `req.user` finished or skipped the first-run tour, at the time of the request. */
   @Put('me/tour-done')
   @HttpCode(204)
   markTourDone(@Req() req: AuthedRequest): Promise<void> {
-    return this.users.setOwnTourDone(req.user.id);
+    return this.users.updateOwn(req.user.id, { tourDoneAt: new Date() });
   }
 
   /**

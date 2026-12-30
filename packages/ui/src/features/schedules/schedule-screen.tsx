@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 import { HistoryIcon, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import {
+  SCHEDULES_PATH,
   SchedulesErrorCodeSchema,
   type ScheduleRunView,
   type ScheduleView,
@@ -14,7 +15,6 @@ import {
   describeApiError,
   isApiRequestError,
   schedulesApi,
-  schedulesPath,
   startTimer,
 } from '@overture-os/client';
 import { isNotFound } from '../../admin-errors';
@@ -30,7 +30,7 @@ import {
   type DataTableColumn,
   type DataTableRow,
 } from '../../data-table';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { FormError } from '../../form-feedback';
 import type { Formatter } from '../../formats';
 import { leaveTo } from '../../lib/shell/leave-to';
@@ -39,8 +39,8 @@ import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
-import { useReadErrors } from '../../read-errors';
 import { formatRunTime } from '../../schedule-rule-field';
+import { failedText } from '../../server-text';
 import { ShellLink } from '../../shell-link';
 import { Skeleton } from '../../skeleton';
 import { StateBadge } from '../../state-badge';
@@ -59,7 +59,6 @@ import {
   useReloadAfterTerm,
   zoneLine,
 } from './schedule-parts';
-import { describeSchedulesError } from './schedules-errors';
 import { useConversationName } from '../../lib/shell/use-assistant';
 
 /** Rows of the settings skeleton (SH-05, Loading). */
@@ -74,13 +73,7 @@ type Action = 'pause' | 'resume' | 'run';
  * has added a page. Any 404 — a foreign, deleted or missing schedule — is "Not found", which names nothing of it.
  */
 export function ScheduleScreen({ id }: { id: string }) {
-  const readErrors = useReadErrors();
-  const schedule = useResource(
-    () => schedulesApi.get(id),
-    id,
-    'schedules',
-    readErrors,
-  );
+  const schedule = useResource(() => schedulesApi.get(id), id, 'schedules');
   const runs = usePagedResource(
     (cursor) =>
       schedulesApi
@@ -88,7 +81,6 @@ export function ScheduleScreen({ id }: { id: string }) {
         .then((page) => ({ items: page.runs, nextCursor: page.nextCursor })),
     id,
     'schedules',
-    readErrors,
   );
   const { reload: reloadSchedule } = schedule;
   const { reload: reloadRuns, loadedMore } = runs;
@@ -142,10 +134,7 @@ function SchedulePage({
   const [deleting, setDeleting] = useState(false);
   const scheduleId = schedule.id;
 
-  // UXRD, focus order: once the schedule is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [scheduleId, logger]);
+  useFocusPageTitle(scheduleId);
 
   const conversationName = useConversationName();
   const conversationTitle = conversationName({
@@ -191,10 +180,7 @@ function SchedulePage({
             action: { label: t('page.edit'), onClick: () => setEditing(true) },
           },
         );
-      else
-        toast.error(
-          describeSchedulesError(tErrors, cause, { where: 'action' }).text,
-        );
+      else toast.error(failedText(tErrors, 'action', cause));
     } finally {
       setBusy(null);
       onChanged();
@@ -261,7 +247,7 @@ function SchedulePage({
     }
     logger.info('schedules: deleted', fields());
     toast.success(t('notices.deleted'));
-    followUp(() => navigate(schedulesPath(), { replace: true }));
+    followUp(() => navigate(SCHEDULES_PATH, { replace: true }));
   }
 
   const editButton = (
@@ -274,7 +260,7 @@ function SchedulePage({
     <>
       <PageHeader
         title={schedule.name}
-        parents={[{ title: t('list.title'), href: schedulesPath() }]}
+        parents={[{ title: t('list.title'), href: SCHEDULES_PATH }]}
         badge={<ScheduleStateBadge state={schedule.state} />}
       >
         {editButton}
@@ -320,9 +306,7 @@ function SchedulePage({
         confirmLabel={t('deleteDialog.confirm')}
         onConfirm={remove}
         renderError={(cause) => (
-          <FormError>
-            {describeSchedulesError(tErrors, cause, { where: 'action' }).text}
-          </FormError>
+          <FormError>{failedText(tErrors, 'action', cause)}</FormError>
         )}
       />
     </>

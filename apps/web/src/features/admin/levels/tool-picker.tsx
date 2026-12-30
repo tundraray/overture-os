@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Input,
   cn,
   StateBadge,
   type StateBadgeState,
@@ -14,8 +13,7 @@ import {
   Checkbox,
   CAPTION,
 } from '@overture-os/ui';
-import { useId, useState, type ReactNode } from 'react';
-import { ChevronRightIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type {
   GrantEffect,
@@ -24,30 +22,16 @@ import type {
   ToolMark,
 } from '@overture-os/contracts';
 
-export type ToolGroup = 'changes' | 'reads';
-
-const GROUPS: readonly ToolGroup[] = ['changes', 'reads'];
-
-/** Which groups are open; the tab keeps it while the page is open, so a group stays as it was left. */
-export type OpenGroups = Readonly<Record<ToolGroup, boolean>>;
-
-/** "Change" open, "Read" closed when a row is expanded for the first time (UXRD KD-9). */
-export const FIRST_OPEN_GROUPS: OpenGroups = { changes: true, reads: false };
-
-const groupOf = (tool: LevelTool): ToolGroup =>
-  tool.readOnly ? 'reads' : 'changes';
-
-const titleOf = (tool: LevelTool): string => tool.title ?? tool.name;
-
-/** By the title and the technical name, case-insensitive (access-level-editor, part 6). */
-const matches = (tool: LevelTool, query: string): boolean => {
-  const needle = query.trim().toLocaleLowerCase();
-  return (
-    needle === '' ||
-    titleOf(tool).toLocaleLowerCase().includes(needle) ||
-    tool.name.toLocaleLowerCase().includes(needle)
-  );
-};
+import { ClearableSearch } from '@/components/clearable-search';
+import {
+  groupOf,
+  matchesTool,
+  titleOf,
+  TOOL_GROUPS,
+  ToolGroupBlock,
+  type OpenGroups,
+  type ToolGroup,
+} from './tool-group';
 
 /** The marks the saved and the current state name that the server's list no longer holds (part 9). */
 const orphansOf = (
@@ -72,10 +56,10 @@ const groupViews = (
   query: string,
   openGroups: OpenGroups,
 ): GroupView[] =>
-  GROUPS.flatMap((group) => {
+  TOOL_GROUPS.flatMap((group) => {
     const inGroup = tools.filter((tool) => groupOf(tool) === group);
     if (inGroup.length === 0) return [];
-    const shown = inGroup.filter((tool) => matches(tool, query));
+    const shown = inGroup.filter((tool) => matchesTool(tool, query));
     const open = openGroups[group] || (query.trim() !== '' && shown.length > 0);
     return [{ group, inGroup, shown, open }];
   });
@@ -102,20 +86,12 @@ function PickerFrame({
       id={id}
       className="ml-6 flex min-w-0 flex-col gap-2 rounded-md border border-border p-3 max-md:ml-0"
     >
-      <Input
-        type="search"
+      <ClearableSearch
         value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && query !== '') {
-            event.stopPropagation();
-            onQueryChange('');
-          }
-        }}
-        placeholder={t('searchTool')}
-        aria-label={t('searchTool')}
+        onChange={onQueryChange}
+        label={t('searchTool')}
         disabled={disabled}
-        className="text-ui md:max-w-80"
+        className="md:max-w-80"
       />
       {children}
     </div>
@@ -139,18 +115,22 @@ function NoTools({ onReset }: { onReset: () => void }) {
 const nothingFound = (views: readonly GroupView[], query: string): boolean =>
   query.trim() !== '' && views.every((view) => view.shown.length === 0);
 
-type ToolPickerProps = {
+/** What the level table gives the tools it opens under a server's row. */
+export type PickerSlot = {
   server: string;
   /** The id `ToolsToggle` points at. */
   id: string;
+  openGroups: OpenGroups;
+  onOpenGroupsChange: (open: OpenGroups) => void;
+  disabled: boolean;
+};
+
+type ToolPickerProps = PickerSlot & {
   tools: readonly LevelTool[];
   picked: readonly string[];
   /** The saved marks: an orphan unchecked before the save can be checked back. */
   savedPicked: readonly string[];
   onPickedChange: (picked: readonly string[]) => void;
-  openGroups: OpenGroups;
-  onOpenGroupsChange: (open: OpenGroups) => void;
-  disabled: boolean;
 };
 
 /**
@@ -233,6 +213,7 @@ export function ToolPicker({
                   disabled={disabled || shown.length === 0}
                 />
               }
+              title={t(`group.${group}`)}
               summary={t('group.picked', {
                 k: inGroup.filter((tool) => pickedSet.has(tool.name)).length,
                 m: inGroup.length,
@@ -293,9 +274,7 @@ const ACCESS_BADGE: Record<ToolCoverageState, StateBadgeState> = {
 type PersonalChoice = 'unset' | GrantEffect;
 const CHOICES: readonly PersonalChoice[] = ['unset', 'allow', 'deny'];
 
-type PersonalToolPickerProps = {
-  server: string;
-  id: string;
+type PersonalToolPickerProps = PickerSlot & {
   tools: readonly LevelTool[];
   /** What each tool gives the user with the level on screen. */
   accessOf: (tool: LevelTool) => ToolAccess;
@@ -304,9 +283,6 @@ type PersonalToolPickerProps = {
   /** The saved marks: an orphan changed before the save can be set back. */
   savedMarks: readonly ToolMark[];
   onMarksChange: (marks: readonly ToolMark[]) => void;
-  openGroups: OpenGroups;
-  onOpenGroupsChange: (open: OpenGroups) => void;
-  disabled: boolean;
 };
 
 /**
@@ -398,6 +374,7 @@ export function PersonalToolPicker({
             onOpenChange={(next) =>
               onOpenGroupsChange({ ...openGroups, [group]: next })
             }
+            title={t(`group.${group}`)}
             summary={t('group.available', {
               k: inGroup.filter((tool) => accessOf(tool).state === 'available')
                 .length,
@@ -466,66 +443,6 @@ function Orphans({ children }: { children: ReactNode }) {
     <div className="flex flex-col">
       <p className={cn(CAPTION, 'py-1 text-muted-foreground')}>{t('orphan')}</p>
       {children}
-    </div>
-  );
-}
-
-type ToolGroupBlockProps = {
-  server: string;
-  group: ToolGroup;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** The group's checkbox, in the variant that has one. */
-  head?: ReactNode;
-  /** "checked {k} of {m}" or "available {k} of {m}". */
-  summary: string;
-  children: ReactNode;
-};
-
-/** Part 7: the chevron, the group's checkbox when the variant has it, the name and its count. */
-function ToolGroupBlock({
-  server,
-  group,
-  open,
-  onOpenChange,
-  head,
-  summary,
-  children,
-}: ToolGroupBlockProps) {
-  const t = useTranslations('admin.levels');
-  const listId = useId();
-  return (
-    <div className="flex min-w-0 flex-col">
-      <div className="flex min-h-8 items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={t(
-            group === 'changes' ? 'group.toggleChanges' : 'group.toggleReads',
-            { server },
-          )}
-          onClick={() => onOpenChange(!open)}
-        >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              'size-3.5 transition-transform duration-150',
-              open && 'rotate-90',
-            )}
-          />
-        </Button>
-        {head}
-        <span className="text-ui font-medium">{t(`group.${group}`)}</span>
-        <span className={cn(CAPTION, 'text-muted-foreground')}>{summary}</span>
-      </div>
-      {open && (
-        <div id={listId} className="flex min-w-0 flex-col pl-9">
-          {children}
-        </div>
-      )}
     </div>
   );
 }

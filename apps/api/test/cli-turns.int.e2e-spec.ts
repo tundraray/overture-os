@@ -375,7 +375,8 @@ describe("turns of a CLI on the user's computer", () => {
       await stop(web, desktop, started);
       const { entries, pending, delayed, decisions } = await waitFor(
         () => viewOf(web, started),
-        (view) => view.delayed.length > 0,
+        // The two lists are separate reads: one answer may still show the message in both.
+        (view) => view.delayed.length > 0 && view.pending.length === 0,
         'the message kept aside',
       );
       expect(delayed).toMatchObject([{ text: QUEUED, refusal: 'interrupted' }]);

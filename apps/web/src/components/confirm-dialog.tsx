@@ -6,23 +6,19 @@ import {
   describeRefusal,
   FormError,
 } from '@overture-os/ui';
-import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { logger } from '@/lib/logger';
 
-export type ConfirmDialogProps = Omit<
+type ConfirmDialogProps = Omit<
   SharedProps,
   'renderError' | 'focusAfterConfirm'
 > & {
   focusTitleAfterConfirm?: boolean;
-} & (
-    | { logEvent: string; refusalText?: undefined }
-    | { logEvent?: undefined; refusalText: (cause: unknown) => ReactNode }
-  );
+  logEvent: string;
+};
 
 export function ConfirmDialog({
   logEvent,
-  refusalText,
   focusTitleAfterConfirm,
   ...props
 }: ConfirmDialogProps) {
@@ -36,10 +32,8 @@ export function ConfirmDialog({
           : null
       }
       renderError={(cause) => {
-        const error = refusalText
-          ? refusalText(cause)
-          : describeRefusal(tErrors, cause, { logEvent, logger })?.text;
-        return error == null ? null : <FormError>{error}</FormError>;
+        const refusal = describeRefusal(tErrors, cause, { logEvent, logger });
+        return refusal === null ? null : <FormError>{refusal.text}</FormError>;
       }}
     />
   );

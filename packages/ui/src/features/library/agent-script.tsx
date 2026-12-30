@@ -14,7 +14,14 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
 import { describeLibraryError, type LibraryErrorText } from './library-errors';
 import { schemaText } from './agent-script-change';
 import { asScript, ScriptView } from './script-view';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import {
@@ -421,13 +428,88 @@ function useScriptEditing(
   return [editing, setEditing] as const;
 }
 
+/** The scripts of an agent or a skill, the open form in place of the edited one or after the last. */
+function ScriptRows({
+  scripts,
+  inSkill,
+  editing,
+  form,
+  saved,
+  actions,
+}: {
+  scripts: readonly Script[];
+  inSkill: boolean;
+  editing: Editing;
+  form: (at: number | 'new', initial: Script) => ReactNode;
+  /** The script just saved, whose row says so. */
+  saved: string | null;
+  /** Absent for a reader. */
+  actions:
+    | { onEdit: (index: number) => void; onDelete: (index: number) => void }
+    | undefined;
+}) {
+  const t = useTranslations('library.scripts');
+  const tCommon = useTranslations('common');
+  return (
+    <div className="divide-border flex flex-col divide-y">
+      {scripts.map((script, index) => (
+        <div key={script.name}>
+          {editing === index ? (
+            form(index, script)
+          ) : (
+            <ScriptView
+              script={script}
+              inSkill={inSkill}
+              actions={
+                actions !== undefined && (
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-script-edit={script.name}
+                      aria-label={t('editNamed', { name: script.name })}
+                      disabled={editing !== null}
+                      onClick={() => actions.onEdit(index)}
+                    >
+                      {t('edit')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t('deleteNamed', { name: script.name })}
+                      disabled={editing !== null}
+                      onClick={() => actions.onDelete(index)}
+                    >
+                      {t('delete')}
+                    </Button>
+                  </div>
+                )
+              }
+            />
+          )}
+          {saved === script.name && editing !== index && (
+            <p
+              role="status"
+              className={cn(CAPTION, 'text-muted-foreground pb-2')}
+            >
+              {tCommon('saved')}
+            </p>
+          )}
+        </div>
+      ))}
+      {editing === 'new' && form('new', BLANK)}
+    </div>
+  );
+}
+
 /**
  * SC-01 "Scripts · {n}" (self-learning UXRD): each script in its on-a-card variant; whoever edits the agent changes,
  * adds and deletes them in place (SC-02), each change a new version of the record (KD-5).
  */
 export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   const t = useTranslations('library.scripts');
-  const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
   const logger = useLogger();
   const sectionRef = useRef<HTMLElement>(null);
@@ -490,53 +572,18 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
       {scripts.length === 0 && (
         <p className="text-muted-foreground text-body">{t('empty')}</p>
       )}
-      <div className="divide-border flex flex-col divide-y">
-        {scripts.map((script, index) =>
-          editing === index ? (
-            <div key={script.name}>{form(index, script)}</div>
-          ) : (
-            <div key={script.name}>
-              <ScriptView
-                script={script}
-                actions={
-                  edit !== undefined && (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-script-edit={script.name}
-                        aria-label={t('editNamed', { name: script.name })}
-                        disabled={editing !== null}
-                        onClick={() => setEditing(index)}
-                      >
-                        {t('edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t('deleteNamed', { name: script.name })}
-                        disabled={editing !== null}
-                        onClick={() => askDelete(index)}
-                      >
-                        {t('delete')}
-                      </Button>
-                    </div>
-                  )
-                }
-              />
-              {saved === script.name && (
-                <p
-                  role="status"
-                  className={cn(CAPTION, 'text-muted-foreground pb-2')}
-                >
-                  {tCommon('saved')}
-                </p>
-              )}
-            </div>
-          ),
-        )}
-        {editing === 'new' && form('new', BLANK)}
-      </div>
+      <ScriptRows
+        scripts={scripts}
+        inSkill={false}
+        editing={editing}
+        form={form}
+        saved={saved}
+        actions={
+          edit === undefined
+            ? undefined
+            : { onEdit: setEditing, onDelete: askDelete }
+        }
+      />
       {edit !== undefined && editing === null && (
         <Button
           variant="outline"
@@ -691,47 +738,18 @@ export function SkillScripts({
           {tSkill('scriptsEmpty')}
         </p>
       )}
-      <div className="divide-border flex flex-col divide-y">
-        {scripts.map((script, index) =>
-          editing === index ? (
-            <div key={script.name}>{form(index, asScript(script))}</div>
-          ) : (
-            <ScriptView
-              key={script.name}
-              script={asScript(script)}
-              inSkill
-              actions={
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-script-edit={script.name}
-                    aria-label={t('editNamed', { name: script.name })}
-                    disabled={editing !== null}
-                    onClick={() => setEditing(index)}
-                  >
-                    {t('edit')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('deleteNamed', { name: script.name })}
-                    disabled={editing !== null}
-                    onClick={() =>
-                      onChange(scripts.filter((_, other) => other !== index))
-                    }
-                  >
-                    {t('delete')}
-                  </Button>
-                </div>
-              }
-            />
-          ),
-        )}
-        {editing === 'new' && form('new', BLANK)}
-      </div>
+      <ScriptRows
+        scripts={scripts.map(asScript)}
+        inSkill
+        editing={editing}
+        form={form}
+        saved={null}
+        actions={{
+          onEdit: setEditing,
+          onDelete: (index) =>
+            onChange(scripts.filter((_, other) => other !== index)),
+        }}
+      />
     </section>
   );
 }

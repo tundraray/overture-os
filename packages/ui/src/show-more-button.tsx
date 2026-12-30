@@ -1,10 +1,7 @@
 'use client';
 
 import { Button } from './button';
-import { useEffect, useEffectEvent, useRef } from 'react';
-
-/** The next page starts this far before the button scrolls into view, as the conversation list does (SB-10). */
-const AUTO_LOAD_ROOT_MARGIN = '0px 0px 200px 0px';
+import { useLoadOnView } from './use-load-on-view';
 
 /** "Show more" of a page's list: a click, or the button nearing the page's visible edge, reads the next page. */
 export function ShowMoreButton({
@@ -14,24 +11,10 @@ export function ShowMoreButton({
   label: string;
   onLoadMore: () => void;
 }) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const loadOnView = useEffectEvent(onLoadMore);
-
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (button === null) return;
-    const observer = new IntersectionObserver(
-      (records) => {
-        if (records.some((record) => record.isIntersecting)) loadOnView();
-      },
-      {
-        root: button.closest('[data-slot="page-scroller"]'),
-        rootMargin: AUTO_LOAD_ROOT_MARGIN,
-      },
-    );
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, []);
+  const buttonRef = useLoadOnView<HTMLButtonElement>(
+    onLoadMore,
+    '[data-slot="page-scroller"]',
+  );
 
   return (
     <Button

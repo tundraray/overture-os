@@ -18,7 +18,7 @@ import type {
 
 import type { AccessGate } from '../access-gate';
 import type { History } from '../session/history';
-import type { ToolCaller } from '../tools/tool';
+import { refused, type ToolCaller, type ToolRefusal } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
 import { pickPastTasks } from './round-rules';
 
@@ -158,13 +158,6 @@ export interface TrainingBase {
   readonly content: DeepAgentContent;
 }
 
-/** The refusal of a read of the base before a test run created its agent. */
-export interface NoAgentYet {
-  readonly kind: 'refused';
-  readonly reason: 'invalid_arguments';
-  readonly text: string;
-}
-
 /**
  * The trainer's training — the row under its id — with the version the trainer works on: a training's base,
  * a test run's latest (design-trainer-dialog.md, KD-7); never from the model's arguments. A test run before its
@@ -179,17 +172,13 @@ export async function trainingBase(
     >;
   },
   caller: Pick<ToolCaller, 'agentId'>,
-): Promise<TrainingBase | NoAgentYet> {
+): Promise<TrainingBase | ToolRefusal> {
   const row = await deps.trainingRows.find(caller.agentId);
   if (row === undefined)
     throw new Error(`Trainer ${caller.agentId} has no training row`);
   const { agentId, baseVersionId } = row;
   if (agentId === null || baseVersionId === null)
-    return {
-      kind: 'refused',
-      reason: 'invalid_arguments',
-      text: 'The agent is not created yet.',
-    };
+    return refused('The agent is not created yet.');
   const latest =
     row.description === null
       ? undefined

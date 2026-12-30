@@ -70,8 +70,6 @@ import { useOpenPath } from './notifications/use-open-path';
 import { AttentionIcon } from './attention-icon';
 import { NotificationCentreWatch } from './notification-bell';
 import { PageHeaderSlotProvider } from '../../page-header';
-import { DocumentMarkupContext } from '../../documents/document-platform';
-import { DOCUMENT_MARKUP } from './shell-document';
 
 type ChatShellProps = {
   services: ShellServices;
@@ -95,31 +93,29 @@ export function ChatShell({
 }: ChatShellProps) {
   return (
     <ChatRuntimeProvider services={services}>
-      <DocumentMarkupContext value={DOCUMENT_MARKUP}>
-        <SessionWatch />
-        <AdminRightWatch />
-        <NotFoundWatch />
-        <ProjectSidebarWatch />
-        <ShellTimeZoneSync />
-        <ShellAnnouncer />
-        <GlobalShortcuts />
-        <MessageLinkTarget />
-        {/* Its own boundary: in Web the query is read only on the client. */}
-        <Suspense fallback={null}>
-          <PanelLinkTarget />
-        </Suspense>
-        <LeaveGuardDialog />
-        <CancelledEdits />
-        <AttentionNotifications />
-        {appWatches}
-        <AttentionIcon />
-        <NotificationCentreWatch />
-        <SkipLink />
-        <AppSidebar />
-        <PageHeaderSlotProvider>
-          <ShellMain tabs={tabs}>{children}</ShellMain>
-        </PageHeaderSlotProvider>
-      </DocumentMarkupContext>
+      <SessionWatch />
+      <AdminRightWatch />
+      <NotFoundWatch />
+      <ProjectSidebarWatch />
+      <ShellTimeZoneSync />
+      <ShellAnnouncer />
+      <GlobalShortcuts />
+      <MessageLinkTarget />
+      {/* Its own boundary: in Web the query is read only on the client. */}
+      <Suspense fallback={null}>
+        <PanelLinkTarget />
+      </Suspense>
+      <LeaveGuardDialog />
+      <CancelledEdits />
+      <AttentionNotifications />
+      {appWatches}
+      <AttentionIcon />
+      <NotificationCentreWatch />
+      <SkipLink />
+      <AppSidebar />
+      <PageHeaderSlotProvider>
+        <ShellMain tabs={tabs}>{children}</ShellMain>
+      </PageHeaderSlotProvider>
     </ChatRuntimeProvider>
   );
 }

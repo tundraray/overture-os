@@ -1,20 +1,31 @@
-import { HttpException } from '@nestjs/common';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   AgentsError,
+  done,
   type InCommitAgentTool,
   inRootLaunchSet,
   type RecordHeader,
+  refused,
+  ToolRegistry,
+  type ToolRefusal,
+  type ToolReview,
 } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
-  ApiErrorSchema,
   isStartableKind,
-  type Language,
+  LanguageSchema,
   LIST_TASKS_TOOL,
   type ListTasksArgs,
   ListTasksArgsSchema,
   MANAGE_TASK_TOOL,
+  type TaskCall,
+  TaskCallSchema,
   type TaskConfirmationContent,
   type TaskDone,
   taskDoneLine,
@@ -23,17 +34,17 @@ import {
   TRACKER_LABELS_MAX,
   TrackerErrorCodeSchema,
   type TrackerTaskSummary,
-  type TrackerTaskView,
   taskLine,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
-import type { Db } from '@overture-os/db';
+import { Db } from '@overture-os/db';
 import { inSavepoint } from '@overture-os/runtime';
-import type { TrackerService } from './tracker.service';
+import { errorCodeOf } from '../common/api-error';
+import { UsersService } from '../identity/users/users.service';
+import { TrackerService } from './tracker.service';
 
 // ---------- Descriptions ----------
 
-/** Both descriptions tell the user's tasks apart from the agent's own list of steps (Contract Definitions). */
+/** Both descriptions tell the user's tasks apart from the agent's own list of steps. */
 const NOT_STEPS =
   "These are the user's tasks, not your own list of steps: task_create, task_update, task_get and task_list keep the steps of your current work; a request to write down, show or change a task of the user goes to list_tasks or manage_task.";
 
@@ -74,7 +85,7 @@ function taskText(task: TrackerTaskSummary): string {
   ].join('\n');
 }
 
-/** The task's labels after a change (KD-2): the saved ones without the removed, then the added that are new. */
+/** The task's labels after a change: the saved ones without the removed, then the added that are new. */
 function mergedLabels(
   saved: readonly string[],
   add: readonly string[],
@@ -84,43 +95,28 @@ function mergedLabels(
   return [...new Set([...kept, ...add])];
 }
 
-/** What the tool reads of its caller: the user, the call's conversation and the records he may choose. */
+/** What the card's check reads of its caller: the user and the records he may choose. */
 type Caller = {
   readonly ownerId: string;
-  readonly rootId: string;
   readonly listed: readonly RecordHeader[];
 };
 
 // ---------- Refusals ----------
 
-type Refused = {
-  readonly kind: 'refused';
-  readonly reason: ToolRefusalReason;
-  readonly text: string;
-};
-
-const refused = (
-  text: string,
-  reason: ToolRefusalReason = 'invalid_arguments',
-): Refused => ({ kind: 'refused', reason, text });
-
 const AGENT_NOT_VISIBLE_TEXT =
   'agentId: there is no such agent among the agents the user can choose in the chat';
 
-/** The errorCode of an API error's body; undefined for anything else. */
-function errorCodeOf(error: unknown): string | undefined {
-  if (!(error instanceof HttpException)) return undefined;
-  return ApiErrorSchema.safeParse(error.getResponse()).data?.errorCode;
-}
-
 /**
- * The refusal of a service error (KD-3, «Отказы manage_task»): a missing, foreign and malformed id answer with one
+ * The refusal of a service error: a missing, foreign and malformed id answer with one
  * text, so the chat learns nothing of another user's tasks. Anything else is thrown on.
  */
-function refusalOf(error: unknown, args: TaskToolArgs): Refused {
+function refusalOf(
+  error: unknown,
+  { action }: Pick<TaskCall, 'action'>,
+): ToolRefusal {
   if (!(error instanceof HttpException)) throw error;
   const code = TrackerErrorCodeSchema.parse(errorCodeOf(error));
-  const field = args.action === 'create' ? 'parentId' : 'taskId';
+  const field = action === 'create' ? 'parentId' : 'taskId';
   switch (code) {
     case 'TRACKER_TASK_NOT_FOUND':
       return refused(`${field}: ${NOT_FOUND_TEXT}`);
@@ -135,13 +131,10 @@ function refusalOf(error: unknown, args: TaskToolArgs): Refused {
 }
 
 /**
- * The refusal of a delegation's send (design-extras.md, «Отказы manage_task»): a chip out of the user's reach is
+ * The refusal of a delegation's send: a chip out of the user's reach is
  * `agent_not_visible`, a start refused is its own reason; the tracker's errors as `refusalOf`.
  */
-export function delegationRefusalOf(
-  error: unknown,
-  args: TaskToolArgs,
-): Refused {
+export function delegationRefusalOf(error: unknown): ToolRefusal {
   if (errorCodeOf(error) === 'RECORD_NOT_FOUND')
     return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
   if (
@@ -155,43 +148,35 @@ export function delegationRefusalOf(
       reason,
     );
   }
-  return refusalOf(error, args);
-}
-
-/**
- * Whether a comment goes to the agent (design-extras.md KD-3): the user did not keep it on the task, and the task
- * has a live conversation. A task's own conversation has no `manage_task`, so it is never the asking one.
- */
-function forwards(args: TaskToolArgs, task: TrackerTaskView): boolean {
-  return args.forward !== false && task.forwardTo !== null;
+  return refusalOf(error, { action: 'delegate' });
 }
 
 // ---------- Tools ----------
 
-export interface TrackerChatToolsOptions {
-  readonly tracker: Pick<
-    TrackerService,
-    'list' | 'get' | 'create' | 'update' | 'comment' | 'delete' | 'delegate'
-  >;
-  /** The delegation runs in a savepoint of the step's commit (design-extras.md KD-4). */
-  readonly db: Pick<Db, 'savepoint'>;
-  /** The language of the user's profile, `en` while none is chosen: the delegation's start message (KD-4). */
-  languageOf(ownerId: string): Promise<Language>;
-  readonly logger: Logger;
+/** What a call did: the task its first line names, the second line, and what the log adds. */
+interface Acted {
+  readonly task: { readonly id: string; readonly title: string };
+  readonly done: TaskDone;
+  readonly sentTo?: string | null;
 }
 
-/**
- * `list_tasks` and `manage_task` of the main chat (tracker-chat design-core.md, KD-1 – KD-3): built-in and `in_commit`,
- * so the task's rows commit with the call's result and the step. `list_tasks` is `rootOnly`; `manage_task` is named by `ChatAgent` outside a
- * tracker task's conversation (design-extras.md). Each is a thin adapter over
- * `TrackerService`, the methods the tracker's routes call, for `caller.ownerId` only. The log never names a title,
- * a description, a label or a comment.
- */
-export function createTrackerChatTools(options: TrackerChatToolsOptions) {
-  const { tracker, db } = options;
-  const logger = options.logger.child({ service: 'tracker.chat_tools' });
+/** The call of one action. */
+type CallOf<Action extends TaskCall['action']> = Extract<
+  TaskCall,
+  { action: Action }
+>;
 
-  const listTasks: InCommitAgentTool<ListTasksArgs, string> = {
+/**
+ * `list_tasks` and `manage_task` of the main chat: built-in and `in_commit`, so the task's rows commit with the call's
+ * result and the step. `list_tasks` is `rootOnly`; `manage_task` is named by `ChatAgent` outside a tracker task's
+ * conversation. Each is a thin adapter over `TrackerService`, the methods the tracker's routes call, for
+ * `caller.ownerId` only. The log never names a title, a description, a label or a comment.
+ */
+@Injectable()
+export class TrackerChatTools implements OnModuleInit {
+  private readonly logger: Logger;
+
+  private readonly listTasks: InCommitAgentTool<ListTasksArgs, string> = {
     name: LIST_TASKS_TOOL,
     readOnly: true,
     description: LIST_DESCRIPTION,
@@ -202,8 +187,8 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       status,
       label: label !== undefined,
     }),
-    async prepare({ args, caller }) {
-      const { tasks } = await tracker.list(caller.ownerId, {
+    prepare: async ({ args, caller }) => {
+      const { tasks } = await this.tracker.list(caller.ownerId, {
         ...args,
         sort: 'updated',
       });
@@ -211,220 +196,24 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
         ? 'Tasks: none'
         : `Tasks (${tasks.length}):\n${tasks.map(taskText).join('\n')}`;
     },
-    async execute(input) {
-      if (input.prepared === undefined)
-        throw new Error(
-          `${LIST_TASKS_TOOL} of agent ${input.caller.agentId} runs without its prepare`,
-        );
-      return { kind: 'done', outcome: 'success', text: input.prepared };
-    },
+    execute: async ({ prepared }) => done(prepared),
   };
 
-  /**
-   * The patch of a change: the named fields, the labels merged into the saved ones (KD-2). Merged labels past the
-   * limit are refused on `addLabels`.
-   */
-  async function change(
-    taskId: string,
-    ownerId: string,
-    args: TaskToolArgs,
-  ): Promise<TrackerTaskView | Refused> {
-    const { title, description, status, priority, dueDate } = args;
-    const touchesLabels =
-      args.addLabels !== undefined || args.removeLabels !== undefined;
-    const labels = touchesLabels
-      ? mergedLabels(
-          (await tracker.get(taskId, ownerId)).labels,
-          args.addLabels ?? [],
-          args.removeLabels ?? [],
-        )
-      : undefined;
-    if (labels !== undefined && labels.length > TRACKER_LABELS_MAX)
-      return refused(
-        `addLabels: a task has at most ${TRACKER_LABELS_MAX} labels`,
-      );
-    return tracker.update(taskId, ownerId, {
-      title,
-      description,
-      status,
-      priority,
-      dueDate,
-      labels,
-    });
-  }
-
-  /** What a call did: the task its first line names, the second line, and what the log adds. */
-  type Acted = {
-    readonly task: { readonly id: string; readonly title: string };
-    readonly done: TaskDone;
-    readonly sentTo?: string | null;
-  };
-
-  /** A comment, sent to the agent when the tool decides so (KD-3). */
-  async function comment(
-    taskId: string,
-    args: TaskToolArgs,
-    caller: Caller,
-  ): Promise<Acted> {
-    if (args.comment === undefined)
-      throw new Error('comment arguments passed the schema without a comment');
-    const before = await tracker.get(taskId, caller.ownerId);
-    const forward = forwards(args, before);
-    const view = await tracker.comment(
-      taskId,
-      caller.ownerId,
-      { text: args.comment, forward },
-      null,
-    );
-    return {
-      task: view,
-      done: { action: 'comment', forwarded: forward, status: view.status },
-      sentTo: forward ? (before.forwardTo?.conversationId ?? null) : null,
-    };
-  }
-
-  /** The delegation in its own savepoint, so a refused send leaves none of its rows in the step's commit (KD-4). */
-  async function delegate(
-    taskId: string,
-    args: TaskToolArgs,
-    ownerId: string,
-  ): Promise<Acted | Refused> {
-    const agentId = args.agentId ?? null;
-    const language = await options.languageOf(ownerId);
-    const sent = await inSavepoint(db, () =>
-      tracker.delegate(
-        taskId,
-        ownerId,
-        {
-          agentId,
-          language,
-          ...(args.note === undefined ? {} : { note: args.note }),
-        },
-        null,
-      ),
-    );
-    if (!sent.ok) return delegationRefusalOf(sent.error, args);
-    const { task, conversationId } = sent.value;
-    const link = task.conversations.find((c) => c.id === conversationId);
-    return {
-      task,
-      done: {
-        action: 'delegate',
-        agent: agentId === null ? null : (link?.agent?.name ?? null),
-        status: task.status,
-      },
-      sentTo: conversationId,
-    };
-  }
-
-  /** Runs the action through the service. */
-  async function act(
-    args: TaskToolArgs,
-    caller: Caller,
-  ): Promise<Acted | Refused> {
-    const { ownerId } = caller;
-    if (args.action === 'create') {
-      if (args.title === undefined)
-        throw new Error('create arguments passed the schema without a title');
-      const view = await tracker.create(ownerId, {
-        title: args.title,
-        description: args.description ?? '',
-        ...(args.parentId === undefined ? {} : { parentId: args.parentId }),
-      });
-      return { task: view, done: { action: 'create', status: view.status } };
-    }
-    const { taskId } = args;
-    if (taskId === undefined)
-      throw new Error(
-        `${args.action} arguments passed the schema without taskId`,
-      );
-    switch (args.action) {
-      case 'change': {
-        const changed = await change(taskId, ownerId, args);
-        return 'kind' in changed
-          ? changed
-          : {
-              task: changed,
-              done: { action: 'change', status: changed.status },
-            };
-      }
-      case 'comment':
-        return comment(taskId, args, caller);
-      case 'delete': {
-        const task = await tracker.get(taskId, ownerId);
-        const subtasks = await tracker.delete(taskId, ownerId);
-        return { task, done: { action: 'delete', subtasks } };
-      }
-      case 'delegate':
-        return delegate(taskId, args, ownerId);
-    }
-  }
-
-  /**
-   * The check before the card of a delete or a delegation (KD-1): the user's task and the agent he may choose,
-   * read outside any transaction; either missing refuses the call, and nobody is asked.
-   */
-  async function review(
-    args: TaskToolArgs,
-    caller: Caller,
-  ): Promise<
-    | Refused
-    | { readonly kind: 'card'; readonly content: TaskConfirmationContent }
-  > {
-    if (args.taskId === undefined)
-      throw new Error(
-        `${args.action} arguments passed the schema without taskId`,
-      );
-    const task = await tracker
-      .get(args.taskId, caller.ownerId)
-      .catch((error: unknown) => refusalOf(error, args));
-    if ('kind' in task) return task;
-    if (args.action === 'delete') {
-      const content: TaskConfirmationContent = {
-        action: 'delete',
-        title: task.title,
-        subtasks: task.subtasks.length,
-      };
-      return { kind: 'card', content };
-    }
-    const agentId = args.agentId ?? null;
-    // The card offers only an agent the send accepts: the chat's one launch-set rule (KD-4).
-    const agent =
-      agentId === null
-        ? null
-        : caller.listed.find(
-            (header) =>
-              header.id === agentId &&
-              isStartableKind(header.kind) &&
-              inRootLaunchSet(header),
-          );
-    if (agent === undefined)
-      return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
-    const content: TaskConfirmationContent = {
-      action: 'delegate',
-      title: task.title,
-      agent: agent?.name ?? null,
-      note: args.note ?? null,
-    };
-    return { kind: 'card', content };
-  }
-
-  const manageTask: InCommitAgentTool<TaskToolArgs> = {
+  private readonly manageTask: InCommitAgentTool<TaskToolArgs> = {
     name: MANAGE_TASK_TOOL,
     description: MANAGE_DESCRIPTION,
     argsSchema: TaskToolArgsSchema,
     mode: 'in_commit',
-    // Not `rootOnly`: `ChatAgent` names it, and not in a tracker task's own conversation (design-extras.md).
-    // AC-06.2: a schedule's run changes no task; the tools step refuses its call `unattended` before `execute`.
+    // Not `rootOnly`: `ChatAgent` names it, and not in a tracker task's own conversation.
+    // A schedule's run changes no task; the tools step refuses its call `unattended` before `execute`.
     attendedOnly: true,
     // A delete and a delegation wait for the user's card; without `withoutCard` plan mode refuses every call, since the
     // other calls change the task too.
     confirmation: {
       kind: AGENTS_TOOL_CONFIRMATION,
-      required: (args) =>
-        args.action === 'delete' || args.action === 'delegate',
+      required: ({ action }) => action === 'delete' || action === 'delegate',
       editableArgs: false,
-      review,
+      review: (args, caller) => this.review(TaskCallSchema.parse(args), caller),
     },
     // Titles, descriptions, labels and comments are the user's text: only what names the call goes to the log.
     loggedArgs: (args) => ({
@@ -440,27 +229,200 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       forward: args.forward,
       note: args.note !== undefined,
     }),
-    async execute({ args, caller, callId }) {
-      const result = await act(args, caller).catch((error: unknown) =>
-        refusalOf(error, args),
+    execute: async ({ args, caller, callId }) => {
+      const call = TaskCallSchema.parse(args);
+      const result = await this.act(call, caller.ownerId).catch(
+        (error: unknown) => refusalOf(error, call),
       );
       if ('kind' in result) return result;
       // The runner's record of the call has none of these: the task a create made, the conversation a comment or
       // a delegation went to, the subtasks a delete took.
-      logger.info('tracker tool call', {
+      this.logger.info('tracker tool call', {
         agentId: caller.agentId,
         callId,
         taskId: result.task.id,
         sentTo: result.sentTo ?? null,
         subtasks: result.done.action === 'delete' ? result.done.subtasks : null,
       });
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: [taskLine(result.task), taskDoneLine(result.done)].join('\n'),
-      };
+      return done(
+        [taskLine(result.task), taskDoneLine(result.done)].join('\n'),
+      );
     },
   };
 
-  return [listTasks, manageTask] as const;
+  constructor(
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    private readonly tracker: TrackerService,
+    private readonly users: UsersService,
+    private readonly db: Db,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'tracker.chat_tools' });
+  }
+
+  onModuleInit(): void {
+    this.registry.register(this.listTasks);
+    this.registry.register(this.manageTask);
+  }
+
+  /** Runs the action through the service. */
+  private async act(
+    call: TaskCall,
+    ownerId: string,
+  ): Promise<Acted | ToolRefusal> {
+    switch (call.action) {
+      case 'create': {
+        const view = await this.tracker.create(ownerId, {
+          title: call.title,
+          description: call.description ?? '',
+          ...(call.parentId === undefined ? {} : { parentId: call.parentId }),
+        });
+        return { task: view, done: { action: 'create', status: view.status } };
+      }
+      case 'change':
+        return this.change(call, ownerId);
+      case 'comment':
+        return this.comment(call, ownerId);
+      case 'delete': {
+        const task = await this.tracker.get(call.taskId, ownerId);
+        const subtasks = await this.tracker.delete(call.taskId, ownerId);
+        return { task, done: { action: 'delete', subtasks } };
+      }
+      case 'delegate':
+        return this.delegate(call, ownerId);
+    }
+  }
+
+  /**
+   * A change of the named fields, the labels merged into the saved ones. Merged labels past the limit are refused on
+   * `addLabels`.
+   */
+  private async change(
+    call: CallOf<'change'>,
+    ownerId: string,
+  ): Promise<Acted | ToolRefusal> {
+    const { taskId, title, description, status, priority, dueDate } = call;
+    const touchesLabels =
+      call.addLabels !== undefined || call.removeLabels !== undefined;
+    const labels = touchesLabels
+      ? mergedLabels(
+          (await this.tracker.get(taskId, ownerId)).labels,
+          call.addLabels ?? [],
+          call.removeLabels ?? [],
+        )
+      : undefined;
+    if (labels !== undefined && labels.length > TRACKER_LABELS_MAX)
+      return refused(
+        `addLabels: a task has at most ${TRACKER_LABELS_MAX} labels`,
+      );
+    const view = await this.tracker.update(taskId, ownerId, {
+      title,
+      description,
+      status,
+      priority,
+      dueDate,
+      labels,
+    });
+    return { task: view, done: { action: 'change', status: view.status } };
+  }
+
+  /**
+   * A comment. It also goes to the agent when the user did not keep it on the task and the task has a live
+   * conversation. A task's own conversation has no `manage_task`, so it is never the asking one.
+   */
+  private async comment(
+    call: CallOf<'comment'>,
+    ownerId: string,
+  ): Promise<Acted> {
+    const { forwardTo } = await this.tracker.get(call.taskId, ownerId);
+    const forward = call.forward !== false && forwardTo !== null;
+    const view = await this.tracker.comment(
+      call.taskId,
+      ownerId,
+      { text: call.comment, forward },
+      null,
+    );
+    return {
+      task: view,
+      done: { action: 'comment', forwarded: forward, status: view.status },
+      sentTo: forward ? forwardTo.conversationId : null,
+    };
+  }
+
+  /**
+   * The delegation in its own savepoint, so a refused send leaves none of its rows in the step's commit. It starts in
+   * the language of the user's profile, `en` while none is chosen.
+   */
+  private async delegate(
+    call: CallOf<'delegate'>,
+    ownerId: string,
+  ): Promise<Acted | ToolRefusal> {
+    const agentId = call.agentId ?? null;
+    const { language } = await this.users.findOr404(ownerId);
+    const sent = await inSavepoint(this.db, () =>
+      this.tracker.delegate(
+        call.taskId,
+        ownerId,
+        {
+          agentId,
+          language: LanguageSchema.nullable().parse(language) ?? 'en',
+          ...(call.note === undefined ? {} : { note: call.note }),
+        },
+        null,
+      ),
+    );
+    if (!sent.ok) return delegationRefusalOf(sent.error);
+    const { task, conversationId } = sent.value;
+    const link = task.conversations.find((c) => c.id === conversationId);
+    return {
+      task,
+      done: {
+        action: 'delegate',
+        agent: agentId === null ? null : (link?.agent?.name ?? null),
+        status: task.status,
+      },
+      sentTo: conversationId,
+    };
+  }
+
+  /**
+   * The check before the card of a delete or a delegation: the user's task and the agent he may choose, read outside
+   * any transaction; either missing refuses the call, and nobody is asked.
+   */
+  private async review(call: TaskCall, caller: Caller): Promise<ToolReview> {
+    if (call.action !== 'delete' && call.action !== 'delegate')
+      throw new Error(`manage_task asks for no card to ${call.action}`);
+    const task = await this.tracker
+      .get(call.taskId, caller.ownerId)
+      .catch((error: unknown) => refusalOf(error, call));
+    if ('kind' in task) return task;
+    if (call.action === 'delete') {
+      const content: TaskConfirmationContent = {
+        action: 'delete',
+        title: task.title,
+        subtasks: task.subtasks.length,
+      };
+      return { kind: 'card', content };
+    }
+    const agentId = call.agentId ?? null;
+    // The card offers only an agent the send accepts: the chat's one launch-set rule.
+    const agent =
+      agentId === null
+        ? null
+        : caller.listed.find(
+            (header) =>
+              header.id === agentId &&
+              isStartableKind(header.kind) &&
+              inRootLaunchSet(header),
+          );
+    if (agent === undefined)
+      return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
+    const content: TaskConfirmationContent = {
+      action: 'delegate',
+      title: task.title,
+      agent: agent?.name ?? null,
+      note: call.note ?? null,
+    };
+    return { kind: 'card', content };
+  }
 }

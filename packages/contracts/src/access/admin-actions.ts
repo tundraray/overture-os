@@ -12,7 +12,6 @@ export const ActionGroundSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('conversation') }),
   z.object({ kind: z.literal('schedule'), scheduleId: z.uuid() }),
 ]);
-export type ActionGround = z.infer<typeof ActionGroundSchema>;
 
 const ActionCallSchema = z.object({
   tool: z.string(),

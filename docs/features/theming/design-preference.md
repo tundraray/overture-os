@@ -71,7 +71,7 @@ Follows the [code system](../../code-system/README.md). Общий компон�
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| столбец `identity_users.theme`, `IdentityUsersRepository`, `UsersService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | запись своей темы, как `setLanguage` и `setOwnLanguage` |
+| столбец `identity_users.theme`, `IdentityUsersRepository`, `UsersService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | запись своей темы — тем же путём, что язык: `UsersService.updateOwn` над `IdentityUsersRepository.update` |
 | `AuthController`, `SignInService`, проверка сеанса | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | маршрут темы, тема в ответе о сотруднике и cookie при входе; колонка темы читается в запросе сеанса рядом с языком |
 | ключ `appearance_settings` и маршрут панели | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | extended | `AdminAppearanceController` в `SettingsModule`, по образцу `AdminSelfLearningSettingsController` |
 | cookie `aos_theme` при входе | [pre-paint-preference.md](../../code-system/patterns/pre-paint-preference.md) | extended | API пишет cookie только при входе, сохранение её не пишет (KD-3) |
@@ -540,3 +540,4 @@ sequenceDiagram
 | 1.3 | 2026-11-28 | По построенному коду: выход стирает cookie темы, страница входа после выхода — в «Графите»; маршруты темы организации — в `SettingsModule`; раздел «Оформление» сохраняет тему при выборе |
 | 1.4 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.5 | 2026-12-24 | Сверка с кодом: сохранение своей темы логирует запись маршрута с id сотрудника и темой |
+| 1.6 | 2026-12-30 | Свою тему пишет `UsersService.updateOwn` |

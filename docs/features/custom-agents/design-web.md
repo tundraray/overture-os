@@ -96,8 +96,8 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` | [shell-store.md](../../code-system/patterns/shell-store.md) | new | KD-2, KD-4–KD-6 |
 | `RecordEditor`, `useRecordForm` | — | new | KD-3; части формы панели — reused |
 | `LibrarySettingsForm` | — | new | блок «Настройки новых записей» на вкладке «Системные»: `AdminForm` с одним полем `AdminTextField` |
-| `RecordLabel`, `LibraryCard` на `RecordCard`, `DefinitionView`, `ShareDialog` | спецификации дизайн-системы | new | по [Дереву компонентов](#дерево-компонентов) |
-| `DecisionCard`, `AgentMeta`, `AgentTabHeader`, `StateBadge`, `ThreadNotice`, `Composer`, `tool-fallback.aui.tsx` | спецификации дизайн-системы | extended | подписи записи, состояние «Сведения», RV-02, чип, отказы |
+| `RecordLabel`, `LibraryCard` на `RecordCard`, `DefinitionView`, `ShareRecordDialog` | спецификации дизайн-системы | new | по [Дереву компонентов](#дерево-компонентов) |
+| `ActionCard`, `BriefCard`, `AgentMeta`, `AgentTabHeader`, `StateBadge`, `ThreadNotice`, `Composer`, `tool-fallback.aui.tsx` | спецификации дизайн-системы | extended | подписи записи, состояние «Сведения», RV-02, чип, отказы |
 | `PageHeader` | — | extended | шапка через портал и для страниц библиотеки; родитель — ссылка, а не раздел панели |
 | `SectionNavItem` | — | extended | второй пункт сайдбара «Библиотека» |
 | `DataTable`, `ConfirmDialog`, `FormError`, лента `ConversationView`, announcer, `formatModel` | — | reused | — |
@@ -286,7 +286,7 @@ flowchart TB
         runtime["4 · useFeedRuntime<br/>текст и recordId"]
         client["5 · threadsApiClient<br/>sendThreadMessage"]
         feed["settledFeed<br/>чип и подписи из истории"]
-        labels["AgentMeta, DecisionCard<br/>подписи запусков"]
+        labels["AgentMeta, ActionCard, BriefCard<br/>подписи запусков"]
         index["libraryIndex<br/>живые данные"]
     end
     api["api"]
@@ -330,8 +330,8 @@ flowchart TB
 | `RecordLabel` | [record-label.md](../../design-system/components/record-label.md) | карточка списка, шапка, чип, карточки, вкладка сабагента | new |
 | `RecordPage` с `DefinitionView` | [definition-view.md](../../design-system/components/definition-view.md) | просмотр RV-01, AL-03 | new |
 | `RecordEditor` | [record-editor.md](../../design-system/components/record-editor.md) | ED-01, AL-02 | new |
-| `ShareDialog` | [share-dialog.md](../../design-system/components/share-dialog.md) | SH-01, сотрудник и администратор | new |
-| `DecisionCard` | [decision-card.md](../../design-system/components/decision-card.md), «Действие» и «Бриф» | подпись записи (RN-04), «Задание · {имя}» с именем по правилу [«Имя в заголовке задания»](#правила-веба) | extended |
+| `ShareRecordDialog` | [share-dialog.md](../../design-system/components/share-dialog.md) | SH-01, сотрудник и администратор | new |
+| `ActionCard`, `BriefCard` | [decision-card.md](../../design-system/components/decision-card.md), «Действие» и «Бриф» | подпись записи (RN-04), «Задание · {имя}» с именем по правилу [«Имя в заголовке задания»](#правила-веба) | extended |
 | `SubagentBlock` | [agent-run-card.md](../../design-system/components/agent-run-card.md) | пункт запуска записи — имя-кнопка открывает вкладку сабагента (RN-01; chat-aui-model design-timeline KD-3) | reused |
 | `AgentMeta`, `AgentTabHeader` | agent-platform UXRD, AV-01, AV-02 | вторая строка мета и подсказка перезапуска (RN-03) | extended |
 | `StateBadge` | [state-badge.md](../../design-system/components/state-badge.md) | состояние «Сведения» | extended |
@@ -506,7 +506,7 @@ sequenceDiagram
 
 #### Адреса
 
-- **`libraryPath()`, `recordPath(id)`, `newAgentPath()`** — адреса страниц сотрудника; номер кодируется `encodeURIComponent`. `parseShellRoute` разбирает их в `{ kind: 'library', page }`, где `page` — `list`, `record` с номером, `new` или `knowledge` с номером (`knowledgePath(id)`, экран self-learning).
+- **`LIBRARY_PATH`, `recordPath(id)`, `newRecordPath(kind)`** — адреса страниц сотрудника; номер кодируется `encodeURIComponent`. `parseShellRoute` разбирает их в `{ kind: 'library', page }`, где `page` — `list`, `record` с номером, `new` или `memory` с номером (`memoryPath(id)`, экран self-learning).
 - **`adminPath('library')`, `adminLibraryTabPath(tab)`, `adminRecordPath('library', id)`, `adminNewAgentPath()`** — адреса раздела панели; `tab` — `system`, `shared` или `bans`.
 - Все потребители вида — `MainView`, `AppSidebar` (пункт «Библиотека» выбран на всех страницах вида `library`), `ChatHeader`, `DocumentTitle` (MC-1, MC-6, MC-7, MC-18), рабочая область и skip link — обрабатывают вид `library`; пустая страница `app/(chat)/library/[[...path]]/page.tsx` занимает адреса.
 
@@ -531,7 +531,7 @@ sequenceDiagram
 - **`LibraryCard`** — `RecordSummary` и действия меню. «Поделиться» и «Удалить» карточка показывает только у своей записи (`mine`) и по `canShare`, `canDelete`; «Использовать в чате» — по правилу ниже, недоступность «Поделиться» — по ролям смотрящего и `ban`.
 - **`DefinitionView`** — вид, содержимое, имена систем смотрящего для пометок, вариант «В карточке» или «На странице» и пояснение получателю.
 - **`RecordEditor`** — режим (`user` или `system`), сохранённая запись агента или пустой агент, выборы (системы, модели, модель и «Максимум шагов» новой записи) и отметка `created` из `createdHandoff`. Событий наружу нет: редактор сам зовёт клиент API и ведёт по адресам.
-- **`ShareDialog`** — вариант («Пользователь», «Администратор»), запись, `onSaved(RecordDetail)`; роли и поиск читает сам.
+- **`ShareRecordDialog`** — запись, `open`, `onOpenChange`, `onSaved(RecordDetail)`; право администратора, роли и поиск читает сам.
 
 #### Правила веба
 
@@ -721,3 +721,4 @@ stateDiagram-v2
 | 1.11 | 2026-12-26 | По коду: список библиотеки — карточки `LibraryCard`, подпись записи у запуска — во вкладке сабагента; дерева агентов с колонкой записи нет (Snapshot, Building-block Inventory, C3, Дерево компонентов, Данные экранов, Flow 3, Правила веба, UC, L1) |
 | 1.12 | 2026-12-26 | По коду: подпись записи берут вкладка сабагента и карточки решений |
 | 1.13 | 2026-12-29 | По коду: переход после «Уйти без сохранения» занимает запасную запись истории, шага назад при переходе нет (KD-4) |
+| 1.14 | 2026-12-30 | По коду: окно «Поделиться» — `ShareRecordDialog` без варианта, карточки решений — по видам, адрес библиотеки — константа `LIBRARY_PATH` |

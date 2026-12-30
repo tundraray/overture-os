@@ -4,6 +4,7 @@ import {
   cn,
   useDebouncedValue,
   serverRules,
+  TokenField,
   AdminForm,
   AdminRadioField,
   CAPTION,
@@ -28,7 +29,7 @@ import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
 import { CopyValue } from '@/components/copy-value';
-import { SecretField, TokenField } from '@/components/secret-field';
+import { SecretField } from '@/components/secret-field';
 import { serverModeLabel } from './server-list';
 import { adminPath, adminRecordPath } from '@overture-os/client';
 

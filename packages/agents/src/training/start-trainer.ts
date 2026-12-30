@@ -24,7 +24,6 @@ import {
   RECORD_LIBRARY,
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
-import { FILE_NOT_FOUND } from '../files/agent-files';
 import { ConversationFiles } from '../files/conversation-files';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import { History, type UserMessageEntry } from '../session/history';
@@ -36,8 +35,13 @@ import {
   type StartResolution,
 } from '../start/resolve-start';
 import { CHILD_FILES_ARG, WAITING_RULE } from '../tools/agents/start-agent';
-import { startChild, startLogFields } from '../tools/agents/start-child';
-import type { AgentTool, InCommitAgentTool } from '../tools/tool';
+import {
+  refuseMissingFile,
+  refuseStart,
+  startChild,
+  startLogFields,
+} from '../tools/agents/start-child';
+import { type AgentTool, type InCommitAgentTool, refused } from '../tools/tool';
 import { TEST_RUN_POOL_TASKS } from './pool';
 import { testRunRunningText } from './trainer-revival';
 import { selfLearningSettings } from './training-reads';
@@ -116,8 +120,7 @@ export class StartTrainer {
       argsSchema: StartTrainerArgsSchema,
       mode: 'in_commit',
       loggedArgs: ({ description, files: fileIds }) => ({
-        descriptionChars:
-          typeof description === 'string' ? description.length : null,
+        descriptionChars: description.length,
         files: fileIds ?? [],
       }),
       async prepare({ args, caller }) {
@@ -139,10 +142,6 @@ export class StartTrainer {
         };
       },
       async execute({ callId, args, caller, effects, prepared }) {
-        if (prepared === undefined)
-          throw new Error(
-            `${START_TRAINER_TOOL} of agent ${caller.agentId} runs without its prepare`,
-          );
         const { resolution, capUsd } = prepared;
         const entry = {
           ownerId: caller.ownerId,
@@ -163,34 +162,21 @@ export class StartTrainer {
           !(await awaitsTrainer(messageRows, caller.agentId, last))
         ) {
           logRefusal('not_awaited');
-          return {
-            kind: 'refused',
-            reason: 'not_allowed',
-            text: 'The user did not choose the trainer for this message, or it was already started for it.',
-          };
+          return refused(
+            'The user did not choose the trainer for this message, or it was already started for it.',
+            'not_allowed',
+          );
         }
         const running = await trainingRows.runningTestRun(caller.ownerId);
         if (running !== undefined) {
           logRefusal('test_run_running');
-          return {
-            kind: 'refused',
-            reason: 'not_allowed',
-            text: testRunRunningText(running.title),
-          };
+          return refused(testRunRunningText(running.title), 'not_allowed');
         }
-        if (prepared.files === undefined) {
-          logRefusal('file_not_found');
-          return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
-        }
+        if (prepared.files === undefined)
+          return refuseMissingFile(logger, entry);
         if (resolution.kind === 'refused') {
           await auditStartRefusal(audit, resolution);
-          logRefusal(resolution.reason);
-          return {
-            kind: 'refused',
-            reason: resolution.reason,
-            refusalDetail:
-              resolution.model === null ? null : { model: resolution.model },
-          };
+          return refuseStart(logger, entry, resolution);
         }
         const testRunId = await startChild(
           { sessions, maxDepth },

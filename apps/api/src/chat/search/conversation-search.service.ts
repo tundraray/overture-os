@@ -16,9 +16,10 @@ import { z } from 'zod';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../../common/opaque-cursor';
 import { parseHeadline, snippetOf } from './search-snippet';
+import { strictThenLoose } from './strict-then-loose';
 import { httpError } from '../../common/api-error';
 
 /**
@@ -95,12 +96,11 @@ export class ConversationSearchService {
       archived: archived === 'true',
       threadId,
     };
-    let rows = await this.rows.search(input);
-    let loose = input.loose;
-    if (rows.length === 0 && position === undefined) {
-      rows = await this.rows.search({ ...input, loose: true });
-      loose = true;
-    }
+    const { rows, loose } = await strictThenLoose(
+      input,
+      position === undefined,
+      (attempt) => this.rows.search(attempt),
+    );
     if (loose)
       this.logger.info('search answered by the loose query', {
         ownerId,
@@ -108,18 +108,19 @@ export class ConversationSearchService {
         hasCursor: position !== undefined,
         count: Math.min(rows.length, SEARCH_PAGE_SIZE),
       });
-    const page = rows.slice(0, SEARCH_PAGE_SIZE);
-    const last = page.at(-1);
+    const { page, nextCursor } = pageOf(
+      rows,
+      SEARCH_PAGE_SIZE,
+      (row) =>
+        ({
+          u: new Date(row.at).getTime(),
+          i: row.key,
+          ...(loose ? { l: true } : {}),
+        }) satisfies SearchCursor,
+    );
     return {
       matches: page.map(toMatch),
-      nextCursor:
-        rows.length > SEARCH_PAGE_SIZE && last
-          ? encodeCursor({
-              u: new Date(last.at).getTime(),
-              i: last.key,
-              ...(loose ? { l: true } : {}),
-            } satisfies SearchCursor)
-          : null,
+      nextCursor,
     };
   }
 }

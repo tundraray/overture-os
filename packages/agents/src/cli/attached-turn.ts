@@ -314,7 +314,7 @@ export class AttachedTurn {
         : 0;
     if (seen >= text.length) return;
     this.live = { generationId, end: offset + text.length };
-    this.agent.onTextDelta?.({
+    this.agent.onTextDelta({
       ownerId: agentOwner(ctx),
       rootId: ctx.rootId,
       agentId: ctx.taskId,

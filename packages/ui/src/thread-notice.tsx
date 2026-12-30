@@ -13,14 +13,14 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import {
   adminPath,
-  libraryPath,
-  projectsPath,
-  schedulesPath,
+  LIBRARY_PATH,
+  PROJECTS_PATH,
   spacePath,
   trackerPath,
   type AdminSection,
   type SeedTarget,
 } from '@overture-os/client';
+import { SCHEDULES_PATH } from '@overture-os/contracts';
 import { Button, buttonVariants } from './button';
 import { pageTitle } from './page-title';
 import { AppLink, useAppPlatform } from './app-platform';
@@ -128,7 +128,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           Icon={SearchXIcon}
           tab={pageTitle(t('notice.libraryNotFound.title'))}
         >
-          <AppLink href={libraryPath()} className={buttonVariants()}>
+          <AppLink href={LIBRARY_PATH} className={buttonVariants()}>
             {t('notice.toLibrary')}
           </AppLink>
         </NoticeScreen>
@@ -140,7 +140,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           Icon={SearchXIcon}
           tab={pageTitle(t('notice.scheduleNotFound.title'))}
         >
-          <AppLink href={schedulesPath()} className={buttonVariants()}>
+          <AppLink href={SCHEDULES_PATH} className={buttonVariants()}>
             {t('notice.toSchedules')}
           </AppLink>
         </NoticeScreen>
@@ -164,7 +164,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           Icon={SearchXIcon}
           tab={pageTitle(t('notice.projectNotFound.title'))}
         >
-          <AppLink href={projectsPath()} className={buttonVariants()}>
+          <AppLink href={PROJECTS_PATH} className={buttonVariants()}>
             {t('notice.toProjects')}
           </AppLink>
           <CopyTyped target={props.typedIn} />

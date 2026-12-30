@@ -2,12 +2,9 @@
 
 import {
   Button,
-  settingsHeading,
   AdminTextField,
   describeRefusal,
   FormError,
-  DataTable,
-  resourceTableState,
   fieldErrorText,
   fileSettingsRules,
 } from '@overture-os/ui';
@@ -17,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { FileSettings } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
+import { SettingsSection } from '@/features/admin/settings-section';
 import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
 
@@ -51,7 +49,7 @@ function LimitField({
     }
     setSaving(true);
     try {
-      await adminApi.files.saveSettings({ maxFileMb: limit.maxFileMb });
+      await adminApi.files.save({ maxFileMb: limit.maxFileMb });
       logger.info(`${LOG_EVENT}: saved`);
       toast.success(t('saved'));
       onSaved();
@@ -95,38 +93,21 @@ function LimitField({
 }
 
 /**
- * conversation-files CF-10, the last block of "Models": the largest conversation file. It reads its own value, so it
+ * The last block of "Models": the largest conversation file. It reads its own value, so it
  * loads and fails on its own; the next upload and the next `save_file` read the saved limit.
  */
 export function FileSettingsForm() {
   const t = useTranslations('admin.models.files');
-  const headingId = useId();
-  const settings = useResource(adminApi.files.settings, 'files:settings');
-  const data = settings.data;
+  const settings = useResource(adminApi.files.get, 'files:settings');
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2
-        id={headingId}
-        {...settingsHeading('file-settings')}
-        className="text-heading font-semibold outline-none"
-      >
-        {t('title')}
-      </h2>
-      {data === undefined ? (
-        <DataTable
-          caption={t('title')}
-          columns={[]}
-          state={resourceTableState(settings, t('loadFailed'))}
-        />
-      ) : (
-        // Every save moves `updatedAt`: the new read starts the field from the value the server now holds.
-        <LimitField
-          key={data.updatedAt ?? 'default'}
-          settings={data}
-          onSaved={settings.reload}
-        />
-      )}
-    </section>
+    <SettingsSection
+      anchor="file-settings"
+      title={t('title')}
+      loadFailed={t('loadFailed')}
+      settings={settings}
+    >
+      {(data) => <LimitField settings={data} onSaved={settings.reload} />}
+    </SettingsSection>
   );
 }

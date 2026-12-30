@@ -10,12 +10,14 @@ import type {
   ModelChoice,
   FormAnswers,
   ProcedureCallView,
+  RunOrigin,
   ScheduleMark,
   ToolCallState,
 } from '@overture-os/contracts';
 
 import type { PageEntry } from '../session/history';
 import type { ImportInvalidReason } from '../session/import-file';
+import type { DeepAgentBrief } from '../start/brief';
 import type { ToolDisplay } from '../tools/tool';
 
 /**
@@ -165,6 +167,13 @@ export interface SendRequest extends AgentRef {
   readonly context?: MessageContext;
   /** The computer the message was written on; `null` — the web or a schedule. */
   readonly installationId: string | null;
+}
+
+/** A run of a deep agent (`DeepAgentRunView` of `packages/contracts`). */
+export interface DeepAgentRun {
+  /** The deep agent the run started from, at the version it runs on. */
+  readonly origin: RunOrigin;
+  readonly brief: DeepAgentBrief;
 }
 
 export interface HistoryRequest extends AgentRef {

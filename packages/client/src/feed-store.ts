@@ -741,69 +741,41 @@ export function createFeedStore({
     return noTask && !optimistic.some((entry) => entry.first);
   }
 
-  /** The summaries of the uploaded tiles, in their order. */
-  /** One request of a message: under `sendKey`, with the uploaded `files` in their order. */
-  type Send = (
-    sendKey: string,
-    files: readonly ComposerFile[],
-  ) => Promise<Accepted>;
+  /** One request of a message under `sendKey`; its files are uploaded. */
+  type Send = (sendKey: string, message: MessageContent) => Promise<Accepted>;
 
-  /** What `post` sends besides the text. */
+  /** How `post` sends a message. */
   type Delivery = {
     sendKey: string;
     call: Send;
-    tools: readonly MessageTool[];
-    /** The message's tiles, all uploaded; on a refusal they go back to the composer with the text. */
-    files: readonly ComposerFile[];
     quiet: boolean;
     /** The message's waiting tray entry, which its accepted entry replaces. */
     waitingId: string | null;
-    pills: readonly Pill[];
-    screen?: Screen | undefined;
     createsConversation: boolean;
   };
 
   /**
-   * Sends text; once the server accepted it, puts the optimistic entry where KD-4 says — the tray or the feed, as the
-   * conversation stood when the request went. The caller re-reads. A refused or lost request leaves no entry and keeps
-   * the text, tiles and send key for the composer: the composer's next send repeats that key if its content is the
-   * same. A quiet send leaves the composer's failure alone.
+   * Sends a message, its files uploaded; once the server accepted it, puts the optimistic entry in the tray or the
+   * feed, as the conversation stood when the request went. The caller re-reads. A refused or lost request leaves no
+   * entry and keeps the message and its send key for the composer: the composer's next send repeats that key if its
+   * content is the same. A quiet send leaves the composer's failure alone.
    */
   async function post(
-    text: string,
-    {
-      sendKey,
-      call,
-      tools,
-      files,
-      quiet,
-      waitingId,
-      pills,
-      screen,
-      createsConversation,
-    }: Delivery,
+    message: MessageContent,
+    { sendKey, call, quiet, waitingId, createsConversation }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
     const place = goesToTray(get()) ? 'tray' : 'feed';
     let accepted: Accepted;
     try {
-      accepted = await call(sendKey, files);
+      accepted = await call(sendKey, message);
     } catch (error) {
       dropOptimistic(waitingId);
       if (!quiet)
-        fail({
-          text,
-          files,
-          sendKey,
-          cause: error,
-          where,
-          tools,
-          pills,
-          screen,
-          createsConversation,
-        });
+        fail(message, { sendKey, cause: error, where, createsConversation });
       throw error;
     }
+    const { text, files, tools, pills } = message;
     addOptimistic(
       {
         text,
@@ -821,30 +793,33 @@ export function createFeedStore({
   }
 
   /** The composer's message did not go: `sendFailure` keeps what the composer gets back. */
-  function fail({
-    tools,
-    where,
-    createsConversation,
-    ...failure
-  }: Pick<SendFailure, 'sendKey' | 'cause'> &
-    MessageContent & {
+  function fail(
+    message: MessageContent,
+    {
+      where,
+      createsConversation,
+      uploadFailed = false,
+      ...failure
+    }: Pick<SendFailure, 'sendKey' | 'cause'> & {
       where: 'first_message' | 'message';
       createsConversation: boolean;
       uploadFailed?: boolean;
-    }): void {
+    },
+  ): void {
+    const { tools } = message;
     // A trainer's refusal names the agent being trained (trainer-continue MC-3), kept after its deletion.
     const name = get().view?.training?.agentName ?? undefined;
     const [record, ...others] = chosenRecords(tools);
-    onNotSent?.(failure);
+    onNotSent?.(message);
     set({
       startingCli: null,
       sendFailure: {
-        uploadFailed: false,
+        ...message,
         ...failure,
+        uploadFailed,
         conversationRemoved:
           createsConversation &&
           !get().optimistic.some((entry) => entry.waiting),
-        tools,
         context: {
           // A message for the trainer is refused as its start (create-and-test MC-3).
           where: choosesTrainer(tools) ? 'test_run' : where,
@@ -867,26 +842,14 @@ export function createFeedStore({
    * it unchanged, else new: the server drops a message under a key it has already taken.
    */
   function inOrder(
-    text: string,
+    message: MessageContent,
     call: Send,
-    {
-      tools,
-      tiles,
-      pills,
-      screen,
-      createsConversation,
-    }: {
-      tools: readonly MessageTool[];
-      tiles: readonly ComposerFile[];
-      pills: readonly Pill[];
-      screen: Screen | undefined;
-      createsConversation: boolean;
-    },
+    createsConversation: boolean,
   ): Promise<void> {
+    const { text, tools, files: tiles } = message;
     const failed = get().sendFailure;
     const sendKey =
-      failed !== null &&
-      sameContent(failed, { text, tools, files: tiles, pills, screen })
+      failed !== null && sameContent(failed, message)
         ? failed.sendKey
         : crypto.randomUUID();
     set({ sendFailure: null });
@@ -919,31 +882,22 @@ export function createFeedStore({
           files: tiles.length,
         });
         dropOptimistic(waitingId);
-        fail({
-          text,
-          files: asUploaded(),
-          sendKey,
-          cause: error,
-          where: firstMessage() ? 'first_message' : 'message',
-          tools,
-          pills,
-          screen,
-          createsConversation,
-          uploadFailed: true,
-        });
+        fail(
+          { ...message, files: asUploaded() },
+          {
+            sendKey,
+            cause: error,
+            where: firstMessage() ? 'first_message' : 'message',
+            createsConversation,
+            uploadFailed: true,
+          },
+        );
         throw error;
       }
-      await post(text, {
-        sendKey,
-        call,
-        tools,
-        files: asUploaded(),
-        quiet: false,
-        waitingId,
-        pills,
-        screen,
-        createsConversation,
-      });
+      await post(
+        { ...message, files: asUploaded() },
+        { sendKey, call, quiet: false, waitingId, createsConversation },
+      );
     })();
     // A message that failed early still holds the ones after it until the ones before it are done (Invariant 2).
     outbox = Promise.allSettled([ahead, posted]);
@@ -951,11 +905,9 @@ export function createFeedStore({
   }
 
   const sendCall = (
-    text: string,
     sendKey: string,
-    tools: readonly MessageTool[],
-    files: readonly ComposerFile[],
-    { choice, pills = [], screen, cli }: SendOptions,
+    { text, tools, files, pills, screen }: MessageContent,
+    { choice, cli }: SendOptions,
   ): Promise<SendMessageResponse> => {
     const project = projectId();
     const filesAndCli = {
@@ -1045,13 +997,21 @@ export function createFeedStore({
         source.kind === 'thread' && get().view?.training?.isRoot !== true
           ? options
           : {};
-      const call: Send = async (sendKey, files) => {
+      const message: MessageContent = {
+        text,
+        tools,
+        files: options.files ?? [],
+        pills: options.pills ?? [],
+        screen,
+      };
+      const call: Send = async (sendKey, uploaded) => {
         // A refusal of a message with records is logged by `command` with `recordIds` and its code.
         const extra = recordFields(tools);
-        if (options.cli !== undefined) await preparePlace(options.cli, files);
+        if (options.cli !== undefined)
+          await preparePlace(options.cli, uploaded.files);
         const { messageId } = await command(
           'send',
-          () => sendCall(text, sendKey, tools, files, { ...options, screen }),
+          () => sendCall(sendKey, uploaded, options),
           extra,
         );
         if (chosenRecords(tools).length > 0)
@@ -1067,28 +1027,17 @@ export function createFeedStore({
         set({ startingCli: options.cli.start.cli });
       // A card's button sends at once, out of the composer's order, under a key of its own (create-and-test KD-4).
       if (options.quiet === true)
-        return post(text, {
+        return post(message, {
           sendKey: crypto.randomUUID(),
           call,
-          tools,
-          files: [],
           quiet: true,
           waitingId: null,
-          pills: [],
           createsConversation: false,
         }).then(() => reads.request());
-      return inOrder(text, call, {
-        tools,
-        tiles: options.files ?? [],
-        pills: options.pills ?? [],
-        screen,
-        createsConversation: options.createsConversation ?? false,
-      });
+      return inOrder(message, call, options.createsConversation ?? false);
     },
     chooseModel: async (choice: ModelChoice) => {
-      const threadId = source.kind === 'thread' ? source.threadId : null;
-      if (threadId === null)
-        throw new Error('chooseModel is a conversation command');
+      const threadId = threadOnly('chooseModel');
       await command('model', () => api.setThreadModel(threadId, choice), {
         model: choice.model,
         reasoning: choice.reasoning,
@@ -1096,9 +1045,7 @@ export function createFeedStore({
       await reads.request();
     },
     setStar: async (seq: number, starred: boolean) => {
-      if (source.kind !== 'thread')
-        throw new Error('setStar is a conversation command');
-      const { threadId } = source;
+      const threadId = threadOnly('setStar');
       await command(
         starred ? 'star' : 'unstar',
         () =>
@@ -1157,9 +1104,7 @@ export function createFeedStore({
       );
     },
     retry: async () => {
-      if (source.kind !== 'thread')
-        throw new Error('retry is a conversation command');
-      const { threadId } = source;
+      const threadId = threadOnly('retry');
       await command('retry', () => api.retryThread(threadId));
       await reads.request();
     },
@@ -1167,16 +1112,14 @@ export function createFeedStore({
       const threadId = threadOnly('compact');
       try {
         await command('compact', () => api.compactThread(threadId));
+        set({ compacting: true });
       } catch (error) {
         if (
           !isApiRequestError(error) ||
           error.code !== ThreadsErrorCodeSchema.enum.COMPACT_NOT_AVAILABLE
         )
           throw error;
-        await reads.request();
-        return;
       }
-      set({ compacting: true });
       await reads.request();
     },
     interrupt: async () => {
@@ -1196,10 +1139,8 @@ export function createFeedStore({
       await reads.request();
     },
     stop: async () => {
-      // A conversation stops its root, whose id is the conversation's (a training's "Stop", self-learning KD-3).
-      const agentId =
-        source.kind === 'thread' ? source.threadId : source.agentId;
-      await command('stop', () => api.stopAgent(agentId));
+      // A conversation stops its root, whose id is the conversation's (a training's "Stop").
+      await command('stop', () => api.stopAgent(conversationId));
       await reads.request();
     },
     stopScript: async (scriptId: string) => {

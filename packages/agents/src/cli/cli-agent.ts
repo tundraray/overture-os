@@ -8,7 +8,7 @@ import {
   type StepResult,
   TaskControl,
 } from '@overture-os/runtime';
-import { Inject, Optional } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
 
 import { BaseAgent, type TurnWork } from '../agent/base-agent';
 import { CLI_TURNS, ON_TEXT_DELTA } from '../agents.tokens';
@@ -38,9 +38,7 @@ export class CliAgent extends BaseAgent {
   @Inject(ToolResultsRepository)
   readonly resultRows!: Pick<ToolResultsRepository, 'findForRun'>;
   /** Gets the text the CLI is writing. */
-  @Optional()
-  @Inject(ON_TEXT_DELTA)
-  readonly onTextDelta?: OnTextDelta;
+  @Inject(ON_TEXT_DELTA) readonly onTextDelta!: OnTextDelta;
 
   /** The CLI's own calls it runs itself, and those of actions run beside its turn. */
   protected override callsToRun(): readonly CallState[] {

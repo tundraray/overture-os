@@ -126,7 +126,7 @@ export class NightlyReviewService implements OnModuleInit {
 
   /**
    * In the claim's transaction: the mark becomes `now`, the review of every pair of the window starts in its own
-   * savepoint (KD-3, KD-6), and the audit `nightly_review_started` is the claim's last write. `actor` is the
+   * savepoint, and the audit `nightly_review_started` is the claim's last write. `actor` is the
    * administrator of «Run now» or `system` for the midnight claim.
    */
   private async startPairs(
@@ -135,11 +135,9 @@ export class NightlyReviewService implements OnModuleInit {
     actor: string,
   ): Promise<ClaimOutcome> {
     const manual = actor !== SYSTEM_ACTOR;
-    const replaced = await this.settings.replaceIf(STATE, previous, {
+    await this.settings.replaceIf(STATE, previous, {
       lastStartedAt: now.toISOString(),
     });
-    // The held row cannot change under the hold: a miss is a fault, not a claim that came first.
-    if (!replaced) throw new Error(`${STATE} changed under the claim's hold`);
     const window = {
       after:
         previous.lastStartedAt === null

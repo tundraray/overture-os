@@ -11,7 +11,7 @@
 //   a plugin's agent (plugins KD-7): its lead copies it into his plugin, gives it to the recipients, and runs the copy for the past task.
 //
 // Not repeated here: the rows of `canTrain` (unit `training-rules.spec.ts`); the judge's answer read back to base and attempt by
-//   the random order (unit `assessment.spec.ts` in packages/agents); the memory rule outside a training tree is self-learning-memory; the report notice is deep-agents-agent-types INT (packages/agents).
+//   the random order (unit `assessment.spec.ts` in packages/agents); the memory rule outside a training tree is self-learning-memory.
 
 import { randomUUID } from 'node:crypto';
 import {
@@ -163,8 +163,7 @@ function promptsOf(tag: string): Prompts {
 
 /**
  * The deep agent's answers, told apart by the prompt of the run's version: the past run answers its report (after `pastCalls`), the
- * base replay makes `baseCalls` first, spending `baseUsage` on that answer, the proposed replay answers at once. The report document
- * is the double's.
+ * base replay makes `baseCalls` first, spending `baseUsage` on that answer, the proposed replay answers at once.
  */
 function deepAgentReply(
   prompts: Prompts,

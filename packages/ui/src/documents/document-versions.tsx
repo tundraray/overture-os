@@ -3,6 +3,7 @@
 import { Button } from '../button';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useLogger } from '../app-platform';
+import { useShellServices } from '../lib/shell/shell-services';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import {
@@ -18,18 +19,16 @@ import {
 } from './version-history';
 import { diffTextLines } from './line-diff';
 import { TextDiff } from './text-diff';
-import {
-  useReloadDocument,
-  useRetryRead,
-  useDocumentPlatform,
-  useDocumentResource as useResource,
-  describeDocumentError as describeApiError,
-  isDocumentRequestError as isApiRequestError,
-} from './document-platform';
+import { useReloadDocument, useRetryRead } from './document-parts';
 import { isAccessLost, isReadOnly } from './document-access';
-import type { EditableDocument } from '@overture-os/client';
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import { TabError } from '../panel-read';
 import { TabLoading } from '../tab-state';
+import { useResource } from '../use-resource';
 
 const REVERT_EVENT = '[web-feed] document revert';
 
@@ -127,7 +126,7 @@ export function DocumentHistory({
   renderText: (text: string) => ReactNode;
 }) {
   const t = useTranslations('agents.documents.versions');
-  const { apiClient } = useDocumentPlatform();
+  const { apiClient } = useShellServices();
   const versions = useResource(
     () => apiClient.getDocumentVersions(document.id),
     String(document.id),
@@ -330,7 +329,7 @@ function VersionView({
   renderText: (text: string) => ReactNode;
 }) {
   const t = useTranslations('agents.documents.versions');
-  const { apiClient } = useDocumentPlatform();
+  const { apiClient } = useShellServices();
   const logger = useLogger();
   const describe = useDescribeVersion(list);
   const read = useResource(

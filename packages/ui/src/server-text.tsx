@@ -11,7 +11,7 @@ function ServerText({ children }: { children: ReactNode }) {
 }
 
 /** What the refused request was doing: it opens the phrase ("Couldn't save: …"). */
-export type FailedAction =
+type FailedAction =
   | 'save'
   | 'copy'
   | 'delete'

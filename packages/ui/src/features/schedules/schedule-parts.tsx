@@ -10,7 +10,6 @@ import type {
   SendRefusal,
 } from '@overture-os/contracts';
 import { schedulesApi } from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
 import { StateBadge, type StateBadgeState } from '../../state-badge';
 import { type Resource, useResource } from '../../use-resource';
 import type { SchedulesTranslator } from '../../translators';
@@ -130,12 +129,7 @@ function earliestTerm(
  * every live event and shortly after the nearest next term, so a new trigger shows, a refused one too.
  */
 export function useScheduleList(): Resource<ScheduleListResponse> {
-  const list = useResource(
-    schedulesApi.list,
-    'schedules',
-    'schedules',
-    useReadErrors(),
-  );
+  const list = useResource(schedulesApi.list, 'schedules', 'schedules');
   useReloadOnAnyChange(list.reload);
   useReloadAfterTerm(earliestTerm(list.data?.schedules), list, list.reload);
   return list;

@@ -2,6 +2,7 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import type { AttachableSkill } from '@overture-os/agents';
 import type {
+  ChatCatalogModel,
   ConnectedSkill,
   PluginContent,
   RecordAuthor,
@@ -16,7 +17,7 @@ import {
   type LibraryViewer,
   SharesRepository,
 } from '@overture-os/db';
-import { AccessService } from '../../access/access.service';
+import { AccessService, isChatModel } from '../../access/access.service';
 import { AuditLog } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
 import {
@@ -449,17 +450,8 @@ export class LibraryRecords {
   }
 
   /** Chat models of the catalogue: a record's model is a chat model, never an embedding one. */
-  async catalogueModelIds(): Promise<string[]> {
-    return (await this.access.listModels())
-      .filter((model) => model.purpose === 'chat')
-      .map((model) => model.id);
-  }
-
-  /** Chat models of the catalogue that cannot call tools: none becomes a record's new model (model-catalogue KD-5). */
-  async toolLessModelIds(): Promise<string[]> {
-    return (await this.access.listModels())
-      .filter((model) => model.purpose === 'chat' && !model.toolCalling)
-      .map((model) => model.id);
+  async chatModels(): Promise<ChatCatalogModel[]> {
+    return (await this.access.listModels()).filter(isChatModel);
   }
 
   /** The record rows with their holders; the order of the records stays. */

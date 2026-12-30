@@ -26,9 +26,9 @@
 
 Компонента переключателя в `components/ui` нет. Существующая `Button` с `aria-pressed` даёт ту же роль и те же два состояния, что shadcn `toggle` в UXRD, поэтому новый примитив ради одного места не заводится. Отметка «сначала согласовать» хранится в `composerSeed` по цели поля ввода и живёт как чип записи: `move` переносит её с цели новой беседы на созданную, принятая отправка её стирает, неудачная оставляет (AC-09.1). Состояние внутри компонента не годится: путь первого сообщения читает `composerSeed` до создания беседы, а компонент он не видит. Сообщение в лоток уходит на сервер в момент принятия, поэтому поле `plan` несёт и оно. Пока в поле стоит чип «Создать и проверить агента», переключателя нет.
 
-#### KD-3: «Порядок действий» — запись вида `agents.action_plan` в `FEED_WIDGETS` с `DecisionCard`; исход «одобрено» — значение веба
+#### KD-3: «Порядок действий» — запись вида `agents.action_plan` в `FEED_WIDGETS` с `StepsCard`; исход «одобрено» — значение веба
 
-Карточка ждёт ответа сотрудника, поэтому стоит в стопке над полем ввода, а в ленте от неё остаётся строка вызова (`uxrd.md` KD-4; [feed-widget.md](../../code-system/patterns/feed-widget.md)). Вид решения `agents.action_plan` получает в `FEED_WIDGETS` карточку ожидания `DecisionCard`. Вариант карточка выбирает по виду решения, как и для брифа. Тело — шаги `content.steps` нумерованным списком и подсказка MC-5, кнопки «Одобрить» и «Отклонить» шлют `decide` с `approve: true` или `approve: false`. Обе функции `to-feed.ts` над видами решений получают свой случай. `waitingTitleOf` возвращает встроенный инструмент `propose_steps`, и заголовок головы, строки вызова и имени группы для чтения с экрана берётся из одной подписи в `tools.json`. `waitingSourceOf` возвращает новые ключи «Чат предлагает:» и «Агент «{имя}» предлагает:». Объявление новой карточки остаётся общим объявлением стора ленты.
+Карточка ждёт ответа сотрудника, поэтому стоит в стопке над полем ввода, а в ленте от неё остаётся строка вызова (`uxrd.md` KD-4; [feed-widget.md](../../code-system/patterns/feed-widget.md)). Вид решения `agents.action_plan` получает в `FEED_WIDGETS` свою карточку ожидания `StepsCard`, как бриф — `BriefCard`. Тело — шаги `content.steps` нумерованным списком и подсказка MC-5, кнопки «Одобрить» и «Отклонить» шлют `decide` с `approve: true` или `approve: false`. Обе функции `to-feed.ts` над видами решений получают свой случай. `waitingTitleOf` возвращает встроенный инструмент `propose_steps`, и заголовок головы, строки вызова и имени группы для чтения с экрана берётся из одной подписи в `tools.json`. `waitingSourceOf` возвращает новые ключи «Чат предлагает:» и «Агент «{имя}» предлагает:». Объявление новой карточки остаётся общим объявлением стора ленты.
 
 По контракту одобренный вызов `propose_steps` заканчивается исходом `success`, а отклонённый — `rejected`. Строка вызова получает исход в `tool-fallback.aui.tsx`. Там к исходам веба добавляется `approved`: так называется успешный вызов `propose_steps`. Он выглядит как `success` со словом «одобрено» (MC-6, [tool-call.md](../../design-system/components/tool-call.md)). Новое значение исхода в contracts отвергнуто: исход вызова решает сервер, а слово нужно только экрану.
 
@@ -97,7 +97,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | `accessApi.models` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | Список моделей выбора и модель старта новой беседы `startModel` (KD-1) |
 | текст отказа выбора модели | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Функция области доступа переводит `reason` из `MODEL_REFUSED` в MC-2; ей же пользуется `describeLibraryError` для MC-3 |
 | `FEED_WIDGETS`, `to-feed.ts` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | Карточка ожидания `agents.action_plan`, строка `queued`, часть рассуждения, модель события `failed` в `ReplyErrorData` и в строке сбоя по квоте (KD-3, KD-4, KD-5) |
-| `DecisionCard`, строка вызова | — | extended | Вариант «Порядок действий», исход `approved` (KD-3) |
+| `StepsCard`, строка вызова | — | extended | Вариант «Порядок действий», исход `approved` (KD-3) |
 | `ReplyErrorBlock` | — | extended | «Повторить», состояния повтора и имя упавшей модели из `ReplyErrorData` (KD-4); `chat.model` — модель следующего хода |
 | `AgentStatus` | — | extended | Вид `queued` (KD-5) |
 | диалог и каталог моделей | — | extended | Подпись назначения «Чат · рассуждает» (KD-6) |
@@ -292,7 +292,7 @@ flowchart TB
         tofeed["4 · settledFeed, liveTail<br/>рассуждение, строка queued"]
         reg["5 · FEED_WIDGETS<br/>строки и карточки"]
         status["6 · AgentStatus<br/>вид queued"]
-        card["DecisionCard<br/>порядок действий"]
+        card["StepsCard<br/>порядок действий"]
     end
     api["api"]
     entry --> block
@@ -509,7 +509,7 @@ sequenceDiagram
 
 **Записи `FEED_WIDGETS`**
 
-- `agents.action_plan` — карточка ожидания `DecisionCard`; тело и действия по [карточке решения](../../design-system/components/decision-card.md), вариант «Порядок действий».
+- `agents.action_plan` — карточка ожидания `StepsCard`; тело и действия по [карточке решения](../../design-system/components/decision-card.md), вариант «Порядок действий».
 - `queued` — лёгкая строка без раскрытия: [статус агента](../../design-system/components/agent-status.md) «В очереди» и пояснение MC-8. Данных у части нет: она ставится по `chat.waitReason`.
 
 **Вид статуса агента**
@@ -589,3 +589,4 @@ stateDiagram-v2
 | 1.6 | 2026-12-06 | Название вкладки панели — «Системные» (KD-6) |
 | 1.7 | 2026-12-23 | По коду: рассуждение и ошибку ответа из истории ставит `settledFeed`, строку `queued` — `liveTail` (KD-2, KD-5, C3, Contract Definitions) |
 | 1.8 | 2026-12-26 | По коду: агенты над полем ввода — дерево, чат сабагента — вкладка правой панели (Snapshot, KD, C3, Contract Definitions) |
+| 1.9 | 2026-12-30 | По коду: «Порядок действий» — своя карточка `StepsCard` |

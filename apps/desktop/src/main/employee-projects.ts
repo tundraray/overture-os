@@ -33,14 +33,15 @@ export async function readProject(
   return saved ?? NOTHING_SAVED;
 }
 
-export const changeProject = (
+export async function changeProject(
   userId: string,
   projectId: string,
   change: (project: ProjectOnComputer) => ProjectOnComputer,
-): Promise<void> =>
-  changeJsonFile(
+): Promise<void> {
+  await changeJsonFile(
     projectFile(userId, projectId),
     ProjectFileSchema,
     PROJECT_FILE,
     (saved) => change(saved ?? NOTHING_SAVED),
   );
+}

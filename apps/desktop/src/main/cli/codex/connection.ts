@@ -12,8 +12,6 @@ import {
   type RequestId,
 } from './protocol';
 
-const STDERR_LINES = 10;
-
 /** The program refused a request; its own words go to the user. */
 export class RefusedError extends CliError {
   constructor(message: string) {
@@ -90,13 +88,7 @@ export function connect(
 
   child.once('close', (exitCode, signal) => {
     logger.info('codex exited', { exitCode, signal });
-    const detail = errors
-      .read()
-      .toString()
-      .trim()
-      .split(/\r?\n/)
-      .slice(-STDERR_LINES)
-      .join('\n');
+    const detail = errors.lastWords();
     lose(new CliError({ reason: 'cli_failed', ...(detail && { detail }) }));
   });
 

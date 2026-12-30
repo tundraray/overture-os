@@ -17,7 +17,7 @@ import {
   onNotFound,
   projectApiPath,
   projectsApi,
-  projectsPath,
+  PROJECTS_PATH,
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
 import { isNotFound } from '../../admin-errors';
@@ -26,7 +26,6 @@ import { focusShellTarget } from '../../focus';
 import { LinkRowsSkeleton } from '../../link-row';
 import { PageHeader, useTitleOnTab } from '../../page-header';
 import { TabError } from '../../panel-read';
-import { useReadErrors } from '../../read-errors';
 import { useResource, type Resource } from '../../use-resource';
 import { useSidebar } from '../../sidebar';
 import { ThreadTitleField } from '../../thread-title-field';
@@ -85,7 +84,6 @@ export function ProjectPageProvider({
         : projectsApi.get(projectId),
     projectId ?? '',
     'projects',
-    useReadErrors(),
   );
   const { data, error, reload } = read;
   useReloadOnAnyChange(() => {
@@ -159,7 +157,7 @@ export function ProjectPageProvider({
           parents={
             name === undefined
               ? []
-              : [{ title: t('title'), href: projectsPath() }]
+              : [{ title: t('title'), href: PROJECTS_PATH }]
           }
           titleField={
             titleOnTab || nameField === undefined ? undefined : (

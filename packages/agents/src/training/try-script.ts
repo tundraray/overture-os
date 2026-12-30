@@ -7,10 +7,15 @@ import {
 
 import { canCallOf } from '../tools/run-code/can-call';
 import type { RunCodeTool } from '../tools/run-code/run-code';
-import type { OutsideAgentTool, ToolCaller } from '../tools/tool';
+import {
+  type OutsideAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRefusal,
+} from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
 import type { TrainerToolsDeps } from './trainer-tools';
-import { type NoAgentYet, trainingBase } from './training-reads';
+import { trainingBase } from './training-reads';
 
 const DESCRIPTION = [
   'Run a draft script once, as the member that would own it — the trained agent itself (owner null) or one of its',
@@ -34,18 +39,14 @@ export function createTryScriptTool(
   async function ownerServers(
     caller: ToolCaller,
     owner: string | null,
-  ): Promise<readonly string[] | NoAgentYet> {
+  ): Promise<readonly string[] | ToolRefusal> {
     const base = await trainingBase(deps, caller);
     if ('kind' in base) return base;
     const { content } = base;
     if (owner === null) return content.servers;
     return (
-      content.subagents.find((subagent) => subagent.name === owner)
-        ?.servers ?? {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: `The base version has no subagent ${owner}.`,
-      }
+      content.subagents.find((subagent) => subagent.name === owner)?.servers ??
+      refused(`The base version has no subagent ${owner}.`)
     );
   }
 
@@ -73,7 +74,7 @@ export function createTryScriptTool(
       name: args.name,
       class: args.class,
       owner: args.owner,
-      codeChars: typeof args.code === 'string' ? args.code.length : null,
+      codeChars: args.code.length,
     }),
     async execute(input) {
       const { args, caller } = input;

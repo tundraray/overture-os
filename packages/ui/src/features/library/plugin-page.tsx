@@ -15,7 +15,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from '../../dropdown-menu';
 import { builtinDescription, builtinName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
@@ -23,11 +22,12 @@ import { CAPTION } from '../../documents/form-parts';
 import { FormError } from '../../form-feedback';
 import { FormWarning } from '../../admin-form';
 import { SavingSwitch } from '../../saving-switch';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { formatDay } from '../../formats';
 import { ShellLink } from '../../shell-link';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { describeLibraryError } from './library-errors';
+import { MenuTrigger } from './record-card';
 import { recipientNote } from './record-rules';
 import { RECORD_KIND_ICON } from '../../composer-records';
 import { RecordLabel } from './record-label';
@@ -49,7 +49,7 @@ import {
 } from 'react';
 
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import {
@@ -64,14 +64,13 @@ import {
 import { ConfirmDialog } from '../../confirm-dialog';
 
 import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import {
   cliExecutorOfRecord,
   describeApiError,
   schedulesApi,
-  libraryPath,
+  LIBRARY_PATH,
   recordPath,
   libraryApi,
 } from '@overture-os/client';
@@ -230,23 +229,19 @@ export function PluginPage({
     (state) => state.records?.get(plugin.id) ?? null,
   );
   const [deleting, setDeleting] = useState(false);
-  const logger = useLogger();
   const name = builtinName(plugin, locale);
   const shipped = plugin.builtinKey !== null;
   const enabled = row?.enabled === true;
 
   const executor = cliExecutorOfRecord(plugin);
 
-  // UXRD, focus order: once the plugin is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [plugin.id, logger]);
+  useFocusPageTitle(plugin.id);
 
   return (
     <>
       <PageHeader
         title={name}
-        parents={[{ title: t('screen.title'), href: libraryPath() }]}
+        parents={[{ title: t('screen.title'), href: LIBRARY_PATH }]}
       >
         {plugin.canShare && !shipped && (
           <AudienceButton record={plugin} onSaved={reload} />
@@ -254,18 +249,7 @@ export function PluginPage({
         {row !== null && <PluginSwitch plugin={row} />}
         {plugin.canDelete && (
           <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t('row.actions', { name })}
-                  className="shrink-0"
-                />
-              }
-            >
-              <MoreHorizontalIcon aria-hidden />
-            </DropdownMenuTrigger>
+            <MenuTrigger name={name} />
             <DropdownMenuContent align="end" className="w-auto min-w-45">
               <DropdownMenuItem
                 variant="destructive"
@@ -735,24 +719,7 @@ function CompositionLine({
           {openLabel}
         </ShellLink>
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={actionsRef}
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('row.actions', { name: row.name })}
-                disabled={restoring}
-                className="shrink-0"
-              />
-            }
-          >
-            {restoring ? (
-              <LoaderCircle aria-hidden className="animate-spin" />
-            ) : (
-              <MoreHorizontalIcon aria-hidden />
-            )}
-          </DropdownMenuTrigger>
+          <MenuTrigger ref={actionsRef} name={row.name} pending={restoring} />
           <DropdownMenuContent align="end" className="w-auto min-w-45">
             {removed ? (
               <DropdownMenuItem onClick={() => void restore()}>
@@ -834,12 +801,7 @@ function Servers({
   const headingId = useId();
   const hintId = useId();
   const inputId = useId();
-  const choices = useResource(
-    libraryApi.choices,
-    'choices',
-    'library',
-    useReadErrors(),
-  );
+  const choices = useResource(libraryApi.choices, 'choices', 'library');
   useReloadOnReconnect(choices);
   const needed = new Map(
     (composition?.servers ?? [])

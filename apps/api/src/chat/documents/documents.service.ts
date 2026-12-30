@@ -5,7 +5,7 @@ import {
   type UserReject,
   type UserRevert,
   NotepadDocuments,
-  signalConversation,
+  signalChange,
 } from '@overture-os/agents';
 import type {
   AcceptProposalBody,
@@ -20,6 +20,7 @@ import {
   Db,
   DocumentsRepository,
   RuntimeTasksRepository,
+  TrainingsRepository,
 } from '@overture-os/db';
 import { apiError, httpError } from '../../common/api-error';
 import { documentNumber } from '../../common/document-number';
@@ -40,11 +41,12 @@ export class DocumentsService {
     private readonly documentRows: DocumentsRepository,
     /** The rule of changing a document. */
     @Inject(NotepadDocuments) private readonly notepad: NotepadDocuments,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
     /** The rule of a trainer's conversation: whether it takes a message, so whether its documents are read-only. */
     private readonly training: TrainingService,
+    private readonly trainings: TrainingsRepository,
   ) {}
 
   async document(viewerId: string, documentId: string): Promise<Document> {
@@ -127,7 +129,7 @@ export class DocumentsService {
 
   /** The document's conversation takes no changes: a trainer's conversation while it takes no message. */
   async readOnly(rootId: string): Promise<boolean> {
-    const training = await this.training.ofConversation(rootId);
+    const training = await this.trainings.find(rootId);
     return (
       training !== undefined &&
       (await this.training.closedReason(training)) !== null
@@ -163,9 +165,10 @@ export class DocumentsService {
         ]);
       const threadId = liveThreadId(item);
       if (threadId !== null)
-        await signalConversation(this.signals, {
+        await signalChange(this.signals, {
           ownerId: item.ownerId,
-          event: { type: 'change', data: { threadId, kind: 'documents' } },
+          threadId,
+          kind: 'documents',
         });
       const written = await this.documentRows.find(item.id);
       if (written === undefined)

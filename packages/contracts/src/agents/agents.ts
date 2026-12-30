@@ -48,7 +48,6 @@ export const LIMITED_AGENT_TASK_TYPES: readonly string[] =
   AGENT_TASK_TYPES.filter((type) => type !== ASSISTANT_TASK_TYPE);
 /** What answers in a conversation of an agent: a model the platform calls, or a CLI on the user's computer. */
 export const ExecutorSchema = z.enum(['model', 'codex', 'claude_code']);
-export type Executor = z.infer<typeof ExecutorSchema>;
 export const CliExecutorSchema = ExecutorSchema.exclude(['model']);
 export type CliExecutor = z.infer<typeof CliExecutorSchema>;
 
@@ -115,13 +114,11 @@ export const HistoryEventSchema = z.enum([
 export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
 /**
- * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
- * place, or the summary call gave no whole text: the model declined it, its answer was cut off before its end or, for a
+ * Why a compaction compacted nothing: empty text, or the summary call gave no whole text: the model declined it, its answer was cut off before its end or, for a
  * manual compaction, any error or refusal.
  */
 export const CompactionFailureReasonSchema = z.enum([
   'empty_summary',
-  'missing_sections',
   'call_failed',
 ]);
 export type CompactionFailureReason = z.infer<
@@ -211,7 +208,6 @@ export const ToolRefusalReasonSchema = z.enum([
   'shared',
   /** A built-in record changed from the chat by a user who is not an administrator (deep-agents KD-3). */
   'admin_only',
-  'repeated_call',
   'builtin',
   'name_taken',
   'system_name',

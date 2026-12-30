@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { RecordDetail } from '@overture-os/contracts';
 import { appsApi, libraryApi } from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
 import { useResource, type Resource } from '../../use-resource';
 import { useLiveRecord } from '../library/record-label';
 import { useShellServices } from '../../lib/shell/shell-services';
@@ -76,12 +75,7 @@ function AppVersionRead({
   version: number | undefined;
   children: (read: Resource<AppRecord | null>) => ReactNode;
 }) {
-  const read = useResource(
-    () => readApp(id),
-    `${id}:${version ?? ''}`,
-    'apps',
-    useReadErrors(),
-  );
+  const read = useResource(() => readApp(id), `${id}:${version ?? ''}`, 'apps');
   const [shown, setShown] = useState<AppRecord | null | undefined>(undefined);
   if (read.data !== undefined && read.data !== shown) setShown(read.data);
   useNewVersionAnnouncement(read.data ?? null);

@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Input,
   StateBadge,
   builtinRoleName,
   DataTable,
@@ -16,6 +15,7 @@ import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 
+import { ClearableSearch } from '@/components/clearable-search';
 import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
 import { RoleNameDialog } from './role-name-dialog';
@@ -101,12 +101,10 @@ export function RoleList() {
         </Button>
       </PageHeader>
       <div className="flex flex-col gap-3">
-        <Input
-          type="search"
+        <ClearableSearch
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label={t('search')}
-          placeholder={t('search')}
+          onChange={setQuery}
+          label={t('search')}
           className="text-ui md:w-72"
         />
         <DataTable

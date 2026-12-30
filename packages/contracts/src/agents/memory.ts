@@ -88,12 +88,10 @@ export type MyMemoryView = z.infer<typeof MyMemoryViewSchema>;
 /** Estimated tokens of the memory index in the step prompt (KD-6). */
 export const MEMORY_INDEX_TOKENS_MIN = 200;
 export const MEMORY_INDEX_TOKENS_MAX = 20_000;
-export const MEMORY_INDEX_TOKENS_DEFAULT = 2_000;
 
 /** Cap of one training's spend in dollars, taken at its start (design-training.md, Runtime settings). */
 export const TRAINING_CAP_USD_MIN = 0.1;
 export const TRAINING_CAP_USD_MAX = 100;
-export const TRAINING_CAP_USD_DEFAULT = 2;
 
 /** Limits of a training round's attempts and past tasks, and of the judge's 0–4 quality scale. */
 export const TRAINING_ATTEMPTS_MIN = 1;

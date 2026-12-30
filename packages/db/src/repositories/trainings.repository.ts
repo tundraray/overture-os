@@ -1,8 +1,4 @@
-import {
-  TaskStatusSchema,
-  type TestRunPlan,
-  type TestRunTest,
-} from '@overture-os/contracts';
+import { TaskStatusSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -161,13 +157,25 @@ export class TrainingsRepository {
       .orderBy(runtimeTasks.createdSeq);
   }
 
-  /** Writes the round's lists a trainer's step, a proposal or an activation changed, or a test run's activation mark. */
+  /**
+   * Writes the columns given: the round's lists, a test run's activation mark, tests, plan and taken agent, or the cap
+   * and an empty cap mark of a new spend window.
+   */
   async update(
     id: string,
     patch: Partial<
       Pick<
         TrainingRow,
-        'baseReplays' | 'attempts' | 'roundEnds' | 'activatedAt' | 'activatedBy'
+        | 'baseReplays'
+        | 'attempts'
+        | 'roundEnds'
+        | 'activatedAt'
+        | 'activatedBy'
+        | 'tests'
+        | 'plan'
+        | 'takenAgentId'
+        | 'capUsd'
+        | 'cappedAt'
       >
     >,
   ): Promise<void> {
@@ -211,34 +219,6 @@ export class TrainingsRepository {
     return changed.length > 0;
   }
 
-  /** Replaces a test run's whole list of tests. */
-  async writeTests(id: string, tests: TestRunTest[]): Promise<void> {
-    await this.db.client
-      .update(trainings)
-      .set({ tests })
-      .where(eq(trainings.id, id));
-  }
-
-  /** Writes a test run's confirmed plan and the tests it names. */
-  async setPlan(
-    id: string,
-    plan: TestRunPlan,
-    tests: TestRunTest[],
-  ): Promise<void> {
-    await this.db.client
-      .update(trainings)
-      .set({ plan, tests })
-      .where(eq(trainings.id, id));
-  }
-
-  /** Records the agent the user took instead of a new one. */
-  async take(id: string, agentId: string): Promise<void> {
-    await this.db.client
-      .update(trainings)
-      .set({ takenAgentId: agentId })
-      .where(eq(trainings.id, id));
-  }
-
   /** Marks the stop at the cap once; false when it was already marked. */
   async markCapped(id: string): Promise<boolean> {
     const changed = await this.db.client
@@ -247,16 +227,5 @@ export class TrainingsRepository {
       .where(and(eq(trainings.id, id), isNull(trainings.cappedAt)))
       .returning({ id: trainings.id });
     return changed.length > 0;
-  }
-
-  /**
-   * Opens a new spend window (trainer-continue design-server.md, KD-2): the new cap and an empty cap mark, written by
-   * the message that revives the trainer.
-   */
-  async openWindow(id: string, capUsd: number): Promise<void> {
-    await this.db.client
-      .update(trainings)
-      .set({ capUsd, cappedAt: null })
-      .where(eq(trainings.id, id));
   }
 }

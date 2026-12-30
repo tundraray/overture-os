@@ -408,8 +408,6 @@ function startTestDeepAgentTool(
         startDeps,
       ),
     async execute({ callId, args, caller, effects, prepared }) {
-      if (prepared === undefined)
-        throw new Error(`${START_TEST_DEEP_AGENT} runs without its prepare`);
       if (prepared.kind === 'refused') {
         return {
           kind: 'refused',
@@ -481,7 +479,7 @@ interface AgentsHarnessSettings {
   readonly contextLimits?: AccessGateDoubleOptions['contextLimits'];
   /** Catalogue prices of the test's own models, next to the harness's two; the access gate double answers them. */
   readonly prices?: Readonly<Record<string, ModelPrice>>;
-  /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); none by default. */
+  /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); nobody by default. */
   readonly onTextDelta?: (delta: TextDelta) => void;
   /** The embeddings double under the service; shared with a second instance; a fresh one by default. */
   readonly embeddings?: ScriptedEmbeddings;
@@ -513,10 +511,7 @@ type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
 /** The agent operations the tests call, over the four operation services. */
 export type HarnessSessions = Pick<StartOperations, 'restart'> &
   Pick<ControlOperations, 'interrupt' | 'stop' | 'compact'> &
-  Pick<
-    ViewOperations,
-    'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
-  > & {
+  Pick<ViewOperations, 'get' | 'list' | 'history' | 'taskList' | 'run'> & {
     /** The tests write from the web unless a request names a computer. */
     readonly start: (
       request: FromWeb<Parameters<StartOperations['start']>[0]>,
@@ -698,9 +693,7 @@ export async function createAgentsHarness(
           auditEntries.push(entry);
         },
         library,
-        ...(options.onTextDelta === undefined
-          ? {}
-          : { onTextDelta: options.onTextDelta }),
+        onTextDelta: options.onTextDelta ?? (() => {}),
       }),
     ],
   })
@@ -748,7 +741,6 @@ export async function createAgentsHarness(
     compact: (request) => control.compact(request),
     resolveConfirmation: (request) =>
       control.resolveConfirmation({ installationId: null, ...request }),
-    version: (agentId, ownerId) => views.version(agentId, ownerId),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
     history: (request) => views.history(request),

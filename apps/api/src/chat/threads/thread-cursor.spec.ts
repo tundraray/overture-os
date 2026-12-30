@@ -1,14 +1,17 @@
-import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
+import { pageOf } from '../../common/opaque-cursor';
+import { decodeThreadCursor, threadPosition } from './thread-cursor';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
-describe('encodeRowCursor / decodeThreadCursor', () => {
+describe('the cursor of a page of threads', () => {
   it('encodes base64url(JSON {u: time ms, i: id}) and decodes it back', () => {
-    const cursor = encodeRowCursor(
-      new Date(Date.UTC(2026, 9, 29, 10, 0, 0, 7)),
-      ID,
+    const at = new Date(Date.UTC(2026, 9, 29, 10, 0, 0, 7));
+    const { page, nextCursor } = pageOf([ID, 'next'], 1, (id) =>
+      threadPosition(at, id),
     );
+    const cursor = nextCursor ?? '';
 
+    expect(page).toEqual([ID]);
     expect(Buffer.from(cursor, 'base64url').toString('utf8')).toBe(
       `{"u":1793268000007,"i":"${ID}"}`,
     );

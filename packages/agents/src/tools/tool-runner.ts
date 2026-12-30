@@ -3,35 +3,14 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   type FormAnswers,
 } from '@overture-os/contracts';
-import { type CallKey, SettingsRepository } from '@overture-os/db';
+import type { CallKey } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import {
-  type AccessAudit,
-  type AccessGate,
-  OwnerDisabledError,
-} from '../access-gate';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_CONFIG,
-  MASK_SECRETS,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { McpAccounts } from '../mcp/mcp-accounts';
-import { McpClient } from '../mcp/mcp-client';
-import { McpElicitations } from '../mcp/mcp-elicitations';
-import { McpSignIn } from '../mcp/mcp-sign-in';
+import { OwnerDisabledError } from '../access-gate';
 import { CallRecords } from '../session/call-records';
 import type { ToolGrant } from '../session/history-entries';
 import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
-import {
-  type CodeCallExecution,
-  type CodeCallRequest,
-  type CodeCallScope,
-  createCodeCall,
-} from './code-call';
 import type {
   BackgroundExecution,
   InCommitToolInput,
@@ -40,21 +19,13 @@ import type {
 } from './tool';
 import {
   type AbortedExecution,
-  createMcpCalls,
   callLog,
   loggedCall,
-  type McpCalls,
+  McpCalls,
   type NotSent,
   type ToolExecution,
 } from './tool-execution';
-import { readToolResultSettings } from './results/large-result';
-import {
-  callTarget,
-  isAction,
-  isMcp,
-  type SessionTool,
-  ToolRegistry,
-} from './tool-registry';
+import { callTarget, isAction, isMcp, type SessionTool } from './tool-registry';
 import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from './unread-messages';
 
 /** What `planInCommit` gives the step: run inside `commit(effects)`. */
@@ -128,65 +99,17 @@ export interface ConfirmedDecision {
 /** The step context of a confirmed call: the intent goes through `guard`. */
 export type ConfirmContext = OutsideContext & Pick<StepContext, 'taskId'>;
 
-/** The tool runner of the step (C3 `ToolRunner`; KD-4, KD-5, Flow 5). */
+/** The tool runner of the step. */
 @Injectable()
 export class ToolRunner {
-  private readonly mcpCalls: McpCalls;
-  private readonly codeCall: (
-    request: CodeCallRequest,
-    scope: CodeCallScope,
-  ) => Promise<CodeCallExecution>;
-  /** The logger's redaction by value: the text of a tool error the model gets passes it too. */
-
   constructor(
     /** Writes the `tool_sent` intent of a confirmed call before it goes out. */
     @Inject(CallRecords) private readonly callRecords: CallRecords,
-    /** Sends a call to its server with the credentials of the call (KD-3). */
-    @Inject(McpClient) client: Pick<McpClient, 'callTool'>,
-    /** The credentials of the caller's owner, read just before the call (KD-5). */
-    @Inject(McpAccounts) accounts: Pick<McpAccounts, 'credentialsFor'>,
-    /**
-     * Asked before every call a script makes (design-access.md KD-1, KD-4): a disabled owner rejects it with
-     * `OwnerDisabledError`; an MCP pair it does not allow is refused `no_access` before any credentials are read.
-     * A call of the agent's own list is not asked again: the list was built by the owner's rights at the turn's start.
-     */
-    @Inject(ACCESS_GATE) access: Pick<AccessGate, 'tools'>,
-    /** Gets the `access_denied` and `tool_call_refused` records of the calls from code it refuses (KD-6). */
-    @Inject(ACCESS_AUDIT) audit: AccessAudit,
-    /** `mcpCallTimeoutMs` bounds one MCP call, the handshake included. */
-    @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'mcpCallTimeoutMs'>,
-    /** The settings of large results (tool-result-reading R-5), the key read on every direct MCP call. */
-    @Inject(SettingsRepository)
-    settingsRows: Pick<SettingsRepository, 'read'>,
-    /** The logger's redaction by value: every MCP text the model gets and every stored result passes it. */
-    @Inject(MASK_SECRETS) mask: (text: string) => string,
-    /** Answers a server's request for data during a direct MCP call of a user's turn (chat-forms KD-4). */
-    @Inject(McpElicitations) elicitations: Pick<McpElicitations, 'answer'>,
-    /** Asks the user to sign in to a server that refused a direct MCP call of his turn for want of an account. */
-    @Inject(McpSignIn) signIn: Pick<McpSignIn, 'request'>,
-    /** The tools of the caller's servers, read for every call a script makes. */
-    @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
+    @Inject(McpCalls) private readonly mcpCalls: Pick<McpCalls, 'direct'>,
     /** Asked before a changing MCP call or plugin action leaves. */
     @Inject(UnreadMessages)
     private readonly unread: Pick<UnreadMessages, 'holdChangeOf'>,
-  ) {
-    this.mcpCalls = createMcpCalls({
-      client,
-      accounts,
-      callTimeoutMs: config.mcpCallTimeoutMs,
-      resultSettings: () => readToolResultSettings(settingsRows),
-      maskSecrets: mask,
-      elicitations,
-      signIn,
-      unread,
-    });
-    this.codeCall = createCodeCall({
-      access,
-      audit,
-      callMcp: this.mcpCalls.fromCode,
-      registry,
-    });
-  }
+  ) {}
 
   /**
    * A changing MCP tool (not `readOnlyHint`), or a tool with `confirmation` whose `required(args)` is
@@ -255,23 +178,6 @@ export class ToolRunner {
     );
     ctx.logger[level](message, fields);
     return execution;
-  }
-
-  /**
-   * Checks and runs a script's call (code-execution, call-from-code check; KD-2, KD-8, DC-5, DC-6):
-   * a name that is not an MCP tool's — `not_callable_from_code`; a `write` run and a name outside the confirmed
-   * list — `not_in_confirmed_script`; the gate's answer asked for this call: a disabled owner rejects, a switched-off
-   * tool is `tool_disabled` and a pair it does not allow `no_access`, each with one audit record; then `checkCall`
-   * against the caller's tools as they are at this call; a `read` run and a tool without `McpTool.readOnly` —
-   * `changing_in_read_run`.
-   * An allowed call goes to its server on behalf of the caller's owner; a value is not cut, a server's error
-   * text is not returned.
-   */
-  callFromCode(
-    request: CodeCallRequest,
-    scope: CodeCallScope,
-  ): Promise<CodeCallExecution> {
-    return this.codeCall(request, scope);
   }
 
   /**

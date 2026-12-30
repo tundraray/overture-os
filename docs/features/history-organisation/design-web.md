@@ -111,7 +111,7 @@ Follows the [code system](../../code-system/README.md).
 | Стор поиска | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | отбор «только архив»; экземпляры палитры и экрана архива (KD-5) |
 | Операции `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | место, архив, разделы, список архива, поиск с `archived`, выгрузка, загрузка, оглавление |
 | `apiRequest` с телом `FormData` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | загрузка беседы без хода отправки (KD-7) |
-| Вид беседы «Оглавление» | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | запись `PANEL_TABS`, вид в `TabSchema` и `CONVERSATION_VIEWS`, пункт меню «+» сразу после «Схемы» |
+| Вид беседы «Оглавление» | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | запись `PANEL_TABS`, вид в `TabSchema`, пункт меню «+» сразу после «Схемы» |
 | Тексты фичи | [interface-text.md](../../code-system/patterns/interface-text.md) | reused | ключи en и ru в `shell`, `chat` и `announce` |
 | Лог операций | [logging.md](../../code-system/patterns/logging.md) | reused | id беседы и раздела, исход, размер файла; без текста поиска и содержимого файлов |
 | Палитра команд | — | new | окно «Мои промпты» есть только спецификацией, `cmdk` не установлен; взят `Combobox` Base UI из кода (KD-5). Выбор команды и второй шаг — `usePaletteChoice` |
@@ -509,7 +509,7 @@ flowchart TB
 
 - `useFeedSearchMark` берёт цель из стора цели ленты; он дочитывает старую историю через `openAt`, отмечает сообщение, ставит фокус, держит его в верхней трети и пишет в лог источник открытия. Цель задают: открытие совпадения в любом экземпляре стора поиска, адрес с `m`, строка оглавления. Совпадение в беседе сабагента открывает его вкладку в правой панели, и фокус на сообщении ставит лента вкладки.
 - Кнопка «Ссылка на сообщение» — новый слот `ThreadComponents` сразу после «Копировать» в action bar и сообщения сотрудника, и ответа агента; его заполняет только `MainView`. Кнопка есть у сообщения с `seq` записи истории, кладёт в буфер полный адрес сообщения, меняет значок на галочку, как «Копировать», и объявляет MC-14 без уведомления.
-- Оглавление — вид беседы `outline` по [feed-widget.md](../../code-system/patterns/feed-widget.md): запись `PANEL_TABS`, вид в `TabSchema` и `CONVERSATION_VIEWS`, пункт меню «+» сразу после «Схемы». Тело читает `GET /api/threads/:threadId/outline` при открытии вкладки и перечитывает его на живые изменения беседы, как вид «Документы»; отбор «Все, Мои, Агента» — состояние тела. Вид и состояния — [спецификация оглавления](../../design-system/components/conversation-outline.md).
+- Оглавление — вид беседы `outline` по [feed-widget.md](../../code-system/patterns/feed-widget.md): запись `PANEL_TABS`, вид в `TabSchema`, пункт меню «+» сразу после «Схемы». Тело читает `GET /api/threads/:threadId/outline` при открытии вкладки и перечитывает его на живые изменения беседы, как вид «Документы»; отбор «Все, Мои, Агента» — состояние тела. Вид и состояния — [спецификация оглавления](../../design-system/components/conversation-outline.md).
 
 **web — клавиши и палитра**
 
@@ -855,3 +855,4 @@ sequenceDiagram
 | 1.4 | 2026-12-13 | По chat-aui-model: беседы сабагента в ленте нет (Part) |
 | 1.5 | 2026-12-26 | По коду: чат сабагента — вкладка правой панели, а не страница |
 | 1.6 | 2026-12-26 | По коду: совпадение в беседе сабагента открывает вкладку правой панели |
+| 1.7 | 2026-12-30 | По коду: вид «Оглавление» объявлен в `TabSchema` и `PANEL_TABS` |

@@ -84,7 +84,7 @@ export class Trainer extends BaseAgent {
   @Inject(TrainingsRepository)
   readonly trainingRows!: Pick<
     TrainingsRepository,
-    'find' | 'update' | 'writeTests' | 'availablePastTasks'
+    'find' | 'update' | 'availablePastTasks'
   >;
   /** The version its round proposed and the trained agent. */
   @Inject(AgentsRepository)
@@ -274,7 +274,6 @@ export class Trainer extends BaseAgent {
       continues: prelude?.patch.closed === false,
       turnEnded: true,
       goesOnFromCut: false,
-      remindedOfReport: false,
     });
     if (ending.kind === 'empty_answer') return undefined;
     const result = this.answeredResult(ctx, ending);

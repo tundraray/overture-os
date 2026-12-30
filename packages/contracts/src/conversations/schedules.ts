@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { heldToCall } from './action-call';
 import { ChatTextSchema } from './chat';
 import { SendRefusalSchema } from './notices';
 import { LanguageSchema } from '../access/identity';
@@ -121,92 +122,76 @@ export const ScheduleToolActionSchema = z.enum([
 ]);
 export type ScheduleToolAction = z.infer<typeof ScheduleToolActionSchema>;
 
-/** The fields of `manage_schedule` beyond `action` and `scheduleId`: only `create` and `change` take them. */
-const SCHEDULE_TOOL_FIELDS = [
-  'name',
-  'instruction',
-  'agentId',
-  'rule',
-  'target',
-  'timeZone',
-] as const;
+/** The fields of `manage_schedule` beyond `action`, each described once for every action that takes it. */
+const ScheduleToolFieldsSchema = z.object({
+  scheduleId: z
+    .string()
+    .min(1)
+    .describe(
+      'The id of the schedule, as list_schedules names it; not for create',
+    ),
+  name: z
+    .string()
+    .trim()
+    .max(SCHEDULE_NAME_MAX_LENGTH)
+    .describe(
+      'A short name; empty or absent on create — the start of the instruction',
+    ),
+  instruction: ChatTextSchema.describe(
+    'What the agent is asked to do at each run, as the user would write it; required on create',
+  ),
+  agentId: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe(
+      'The id of a library agent, as list_records names it; null or absent on create — the chat agent',
+    ),
+  rule: ScheduleRuleSchema.describe(
+    'When it runs, in local time of the schedule time zone; required on create',
+  ),
+  target: ScheduleTargetSchema.describe(
+    'new_conversation: each run in a new conversation; this_conversation: in this conversation. Required on create',
+  ),
+  timeZone: TimeZoneSchema.describe(
+    'An IANA time zone, only when the user named one; otherwise the zone list_schedules shows',
+  ),
+});
+const scheduleFields = ScheduleToolFieldsSchema.shape;
 
 /**
- * Arguments of `manage_schedule` (chat-scheduling design-server.md, «`ScheduleToolArgs`»). `scheduleId` is required
- * by every action but `create`, which takes none; `create` requires `instruction`, `rule` and `target`; `pause`,
- * `resume` and `delete` take nothing else. A `change` keeps the saved value of every field it leaves out.
+ * One call of `manage_schedule`, by its action: a field another action takes is refused. A `change` keeps the saved
+ * value of every field it leaves out.
  */
+export const ScheduleCallSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('create'),
+    name: scheduleFields.name.optional(),
+    instruction: scheduleFields.instruction,
+    agentId: scheduleFields.agentId.optional(),
+    rule: scheduleFields.rule,
+    target: scheduleFields.target,
+    timeZone: scheduleFields.timeZone.optional(),
+  }),
+  z.strictObject({
+    action: z.literal('change'),
+    ...ScheduleToolFieldsSchema.partial().shape,
+    scheduleId: scheduleFields.scheduleId,
+  }),
+  z.strictObject({
+    action: z.enum(['pause', 'resume', 'delete']),
+    scheduleId: scheduleFields.scheduleId,
+  }),
+]);
+export type ScheduleCall = z.infer<typeof ScheduleCallSchema>;
+
+/** Arguments of `manage_schedule` as the model reads them: one flat object, held to the call of its action. */
 export const ScheduleToolArgsSchema = z
   .object({
     action: ScheduleToolActionSchema,
-    scheduleId: z
-      .string()
-      .min(1)
-      .optional()
-      .describe(
-        'The id of the schedule, as list_schedules names it; not for create',
-      ),
-    name: z
-      .string()
-      .trim()
-      .max(SCHEDULE_NAME_MAX_LENGTH)
-      .optional()
-      .describe(
-        'A short name; empty or absent on create — the start of the instruction',
-      ),
-    instruction: ChatTextSchema.optional().describe(
-      'What the agent is asked to do at each run, as the user would write it; required on create',
-    ),
-    agentId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe(
-        'The id of a library agent, as list_records names it; null or absent on create — the chat agent',
-      ),
-    rule: ScheduleRuleSchema.optional().describe(
-      'When it runs, in local time of the schedule time zone; required on create',
-    ),
-    target: ScheduleTargetSchema.optional().describe(
-      'new_conversation: each run in a new conversation; this_conversation: in this conversation. Required on create',
-    ),
-    timeZone: TimeZoneSchema.optional().describe(
-      'An IANA time zone, only when the user named one; otherwise the zone list_schedules shows',
-    ),
+    ...ScheduleToolFieldsSchema.partial().shape,
   })
-  .superRefine((args, ctx) => {
-    if (args.action === 'create') {
-      if (args.scheduleId !== undefined)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['scheduleId'],
-          message: 'create makes a new schedule and takes no scheduleId',
-        });
-      for (const field of ['instruction', 'rule', 'target'] as const)
-        if (args[field] === undefined)
-          ctx.addIssue({
-            code: 'custom',
-            path: [field],
-            message: `${field} is required to create a schedule`,
-          });
-      return;
-    }
-    if (args.scheduleId === undefined)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['scheduleId'],
-        message: `scheduleId is required to ${args.action} a schedule`,
-      });
-    if (args.action === 'change') return;
-    for (const field of SCHEDULE_TOOL_FIELDS)
-      if (args[field] !== undefined)
-        ctx.addIssue({
-          code: 'custom',
-          path: [field],
-          message: `${args.action} takes only scheduleId`,
-        });
-  });
+  .superRefine(heldToCall(ScheduleCallSchema));
 export type ScheduleToolArgs = z.infer<typeof ScheduleToolArgsSchema>;
 
 /** Body of POST /api/schedules/next-run: the preview of the next term. */

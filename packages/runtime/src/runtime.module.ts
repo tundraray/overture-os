@@ -19,6 +19,7 @@ import { StepCommitter } from './steps/step-commit';
 import { RunningTaskRegistry } from './tasks/running-task.registry';
 import { TaskControl } from './tasks/task-control';
 import { TaskEndHooks } from './tasks/task-end-hooks';
+import { TaskEnder } from './tasks/task-ender';
 import { TaskInterruptHooks } from './tasks/task-interrupt-hooks';
 import { Tasks } from './tasks/tasks';
 import { BackgroundPasses } from './workers/background-passes';
@@ -84,6 +85,7 @@ export class RuntimeModule {
         },
         RunningTaskRegistry,
         Tasks,
+        TaskEnder,
         StepCommitter,
         RecoverySweeper,
         ...PUBLIC_SERVICES,

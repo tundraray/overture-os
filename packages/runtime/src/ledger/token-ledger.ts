@@ -33,12 +33,6 @@ export interface MonthSpend {
   readonly calls: number;
 }
 
-interface TokenLedgerDeps {
-  rows: RuntimeModelCallsRepository;
-  clock: Clock;
-  logger: Logger;
-}
-
 /**
  * The token ledger (design-runtime.md, KD-5, Invariant 8): one row per finished model call, priced
  * at the price the call carries (ADR-0015: the runtime keeps no price table). It only records —
@@ -48,22 +42,22 @@ interface TokenLedgerDeps {
  */
 @Injectable()
 export class TokenLedger {
-  private readonly deps: TokenLedgerDeps;
+  private readonly logger: Logger;
 
   constructor(
-    @Inject(RuntimeModelCallsRepository) rows: RuntimeModelCallsRepository,
-    @Inject(CLOCK) clock: Clock,
+    @Inject(RuntimeModelCallsRepository)
+    private readonly rows: RuntimeModelCallsRepository,
+    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(RUNTIME_LOGGER) logger: Logger,
   ) {
-    this.deps = { rows, clock, logger: logger.child({ service: 'ledger' }) };
+    this.logger = logger.child({ service: 'ledger' });
   }
 
   /** Records a finished call at the price of its record. */
   async record(call: ModelCallRecord): Promise<RecordedCall> {
-    const { rows, clock, logger } = this.deps;
     const costUsd = callCostUsd(call.price, call.usage);
     const callId = randomUUID();
-    await rows.insert({
+    await this.rows.insert({
       callId,
       ownerId: call.ownerId,
       taskId: call.taskId ?? null,
@@ -74,9 +68,9 @@ export class TokenLedger {
       cacheWriteTokens: call.usage.cacheWriteTokens,
       costUsd,
       purpose: call.purpose,
-      calledAt: clock.now(),
+      calledAt: this.clock.now(),
     });
-    logger.info('model call recorded', {
+    this.logger.info('model call recorded', {
       callId,
       ownerId: call.ownerId,
       taskId: call.taskId,
@@ -93,7 +87,7 @@ export class TokenLedger {
    * `[start of the month UTC, start of the next)`. An empty month gives zeros.
    */
   async monthSpend(ownerId: string, month: string): Promise<MonthSpend> {
-    const row = await this.deps.rows.sumOwned(ownerId, monthWindowUtc(month));
+    const row = await this.rows.sumOwned(ownerId, monthWindowUtc(month));
     return { costUsd: Number(row?.costUsd ?? 0), calls: row?.calls ?? 0 };
   }
 
@@ -105,7 +99,7 @@ export class TokenLedger {
     ownerId: string,
     month: string,
   ): Promise<ReadonlyMap<string, number>> {
-    const spent = await this.deps.rows.sumOwnedByModel(
+    const spent = await this.rows.sumOwnedByModel(
       ownerId,
       monthWindowUtc(month),
     );

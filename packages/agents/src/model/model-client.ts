@@ -17,7 +17,7 @@ import {
   type Clock,
   TokenLedger,
 } from '@overture-os/runtime';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import {
   type AccessAudit,
@@ -600,10 +600,9 @@ export class ModelClient {
     /** Reads the bytes of the attachments the rule of kind sends (conversation-files KD-4). */
     @Inject(ConversationFiles)
     private readonly files: Pick<ConversationFiles, 'bytesOf'>,
-    /** Gets every text part of an agent turn; none by default. */
-    @Optional()
+    /** Gets every text part of an agent turn. */
     @Inject(ON_TEXT_DELTA)
-    private readonly onTextDelta?: OnTextDelta,
+    private readonly onTextDelta: OnTextDelta,
   ) {
     this.logger = logger.child({ service: 'agents.model' });
   }
@@ -1105,9 +1104,9 @@ export class ModelClient {
     request: ModelCallRequest,
     generationId: string,
   ): PartReceivers {
-    const onTextDelta = this.onTextDelta;
-    if (onTextDelta === undefined || !request.streamsText)
+    if (!request.streamsText)
       return { onText: () => {}, onReasoning: () => {}, onToolArgs: () => {} };
+    const { onTextDelta } = this;
     const { ownerId, rootId, taskId: agentId, logger } = request;
     const receiver = (kind: 'text' | 'reasoning') => {
       let offset = 0;

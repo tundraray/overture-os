@@ -15,7 +15,12 @@ import {
   searchOf,
   readToolResultSettings,
 } from './large-result';
-import type { OutsideAgentTool, ToolCaller, ToolRunResult } from '../tool';
+import {
+  done,
+  type OutsideAgentTool,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
 
 /** `agentId` of both tools (descendant-history KD-2): whose history holds the call; absent — the caller's own. */
 const AgentIdArgSchema = z
@@ -180,7 +185,7 @@ export function createToolResultTools(
       });
       if (found === undefined) return notFound();
       return found.kind === 'found'
-        ? { kind: 'done', outcome: 'success', text: found.text }
+        ? done(found.text)
         : {
             kind: 'done',
             outcome: 'empty',

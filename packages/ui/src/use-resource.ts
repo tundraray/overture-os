@@ -7,11 +7,9 @@ import {
   useRef,
   useState,
 } from 'react';
-
-export type ReadErrors = {
-  isNotFound: (error: unknown) => boolean;
-  report: (label: string, error: unknown) => void;
-};
+import { describeApiError } from '@overture-os/client';
+import { isNotFound } from './admin-errors';
+import { useLogger } from './app-platform';
 
 export type ResourceStatus = 'loading' | 'ready' | 'error';
 
@@ -66,7 +64,8 @@ function useLatest<V>(value: V) {
  * takes no signal, so a superseded request still completes; its answer is dropped here. Every failed
  * read that still counts is logged once, here: `{label}: read failed`, or a warning for a 404.
  */
-function useLatestRead(label: string, errors?: ReadErrors) {
+function useLatestRead(label: string) {
+  const logger = useLogger();
   const generation = useRef(0);
   useEffect(
     () => () => {
@@ -86,12 +85,17 @@ function useLatestRead(label: string, errors?: ReadErrors) {
           // A superseded read is dropped unlogged: the newest one speaks for the screen.
           if (mine !== generation.current) return;
           // A 404 is an answer the screen shows as "no longer exists", not a failure.
-          errors?.report(label, error);
+          if (isNotFound(error))
+            logger.warn(
+              `${label}: read found nothing`,
+              describeApiError(error),
+            );
+          else logger.error(`${label}: read failed`, describeApiError(error));
           apply({ ok: false, error });
         },
       );
     },
-    [label, errors],
+    [label, logger],
   );
 }
 
@@ -102,24 +106,20 @@ const staysOnScreen = (
   shown: Snapshot<unknown>,
   readKey: string,
   error: unknown,
-  errors?: ReadErrors,
 ): boolean =>
-  shown.key === readKey &&
-  shown.status === 'ready' &&
-  !errors?.isNotFound(error);
+  shown.key === readKey && shown.status === 'ready' && !isNotFound(error);
 
 /**
- * design-admin.md, KD-4: a screen's data read on open and on `key` change, read again after a change.
+ * A screen's data read on open and on `key` change, read again after a change.
  * `label` names the screen's area in the log of a failed read (`library` for the library screens).
  */
 export function useResource<T>(
   load: () => Promise<T>,
   key: string,
   label: string,
-  errors?: ReadErrors,
 ): Resource<T> {
   const loadRef = useLatest(load);
-  const run = useLatestRead(label, errors);
+  const run = useLatestRead(label);
   const [snapshot, setSnapshot] = useState<Snapshot<{ data: T | undefined }>>({
     key,
     status: 'loading',
@@ -141,12 +141,12 @@ export function useResource<T>(
                 error: undefined,
               };
             const { error } = outcome;
-            return staysOnScreen(previous, readKey, error, errors)
+            return staysOnScreen(previous, readKey, error)
               ? { ...previous, error }
               : { key: readKey, status: 'error', data: undefined, error };
           }),
       ),
-    [run, loadRef, errors],
+    [run, loadRef],
   );
 
   useEffect(() => read(key), [key, read]);
@@ -201,10 +201,9 @@ export function usePagedResource<T>(
   loadPage: (cursor: string | null) => Promise<Page<T>>,
   key: string,
   label: string,
-  errors?: ReadErrors,
 ): PagedResource<T> {
   const loadPageRef = useLatest(loadPage);
-  const run = useLatestRead(label, errors);
+  const run = useLatestRead(label);
   const [snapshot, setSnapshot] = useState<Snapshot<PageState<T>>>({
     key,
     status: 'loading',
@@ -228,12 +227,12 @@ export function usePagedResource<T>(
               };
             const { error } = outcome;
             // The re-read also dropped a "Show more" still running, so neither is under way any more.
-            return staysOnScreen(previous, readKey, error, errors)
+            return staysOnScreen(previous, readKey, error)
               ? { ...previous, error, reloading: false, loadingMore: false }
               : { key: readKey, status: 'error', error, ...emptyPages };
           }),
       ),
-    [run, loadPageRef, errors],
+    [run, loadPageRef],
   );
 
   useEffect(() => readFirst(key), [key, readFirst]);

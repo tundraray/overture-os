@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest';
 import { openEditor } from '../../../testing';
-import { DocumentMarkupContext } from '../../../documents/document-platform';
 import { useSidebar, SidebarProvider } from '../../../sidebar';
 import { BlockEditorView } from '../../../documents/block-editor/block-editor-view';
-import { DocumentMarkdown } from '../content/document-markdown';
-import { CodeBlockHeader } from '../content/markdown-text';
 import { useSidebarShortcut } from '../../../shell-shortcuts';
-import { fireEvent, render, screen } from '../../../test-support';
+import {
+  fireEvent,
+  render,
+  screen,
+  ShellServicesProvider,
+} from '../../../test-support';
 
 function SidebarState() {
   const { state, toggleSidebar } = useSidebar();
@@ -25,15 +27,9 @@ it.each([
     render(
       <SidebarProvider defaultOpen defaultWidth={260}>
         <SidebarState />
-        <DocumentMarkupContext
-          value={{
-            Markdown: DocumentMarkdown,
-            CodeHeader: CodeBlockHeader,
-          }}
-        >
-          <BlockEditorView editor={editor} />
-        </DocumentMarkupContext>
+        <BlockEditorView editor={editor} />
       </SidebarProvider>,
+      { wrapper: ShellServicesProvider },
     );
     const press = { code: 'KeyB', key: 'b', keyCode: 66, ...modifier };
 

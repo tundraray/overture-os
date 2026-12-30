@@ -6,9 +6,9 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import {
-  archivePath,
+  ARCHIVE_PATH,
   parseShellRoute,
-  projectsPath,
+  PROJECTS_PATH,
 } from '@overture-os/client';
 import { USER_MENU_ATTRIBUTE } from '../../user-menu';
 import { useSidebar, Sidebar } from '../../sidebar';
@@ -16,7 +16,6 @@ import { Button } from '../../button';
 import { ChatSidebar, SidebarNavigation } from '../../chat-sidebar';
 import { HistorySelectionProvider } from '../../history-selection';
 import { SidebarContent } from '../../sidebar-menu';
-import { ImportThreadAction } from '../../thread-history-row';
 import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
 import { useMediaQuery } from '../../use-media-query';
 import { useAppPath, useLogger } from '../../app-platform';
@@ -31,6 +30,7 @@ import { useShortcutLabel } from './use-global-shortcuts';
 import { ConversationSearch } from '../search/conversation-search';
 import { offerShown } from '../../lib/shell/notifications';
 import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
+import { ImportThreadAction } from './history/import-thread';
 import { SendToSelectedDialog } from './history/send-to-selected-dialog';
 import { ThreadHistoryList } from './history/thread-history-list';
 import { NavRail, SIDEBAR_ID } from './nav-rail';
@@ -161,7 +161,7 @@ export function AppSidebar() {
                     route.kind === 'projects' || route.kind === 'project'
                   }
                   render={
-                    <ShellLink href={projectsPath()} onClick={onScreenPick} />
+                    <ShellLink href={PROJECTS_PATH} onClick={onScreenPick} />
                   }
                 />
                 <SidebarNavigation
@@ -169,7 +169,7 @@ export function AppSidebar() {
                   label={t('archive')}
                   isActive={route.kind === 'archive'}
                   render={
-                    <ShellLink href={archivePath()} onClick={onScreenPick} />
+                    <ShellLink href={ARCHIVE_PATH} onClick={onScreenPick} />
                   }
                 />
               </>

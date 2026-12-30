@@ -30,8 +30,14 @@ interface Case {
   readonly running?: { readonly threadId: string; readonly title: string };
 }
 
+/** A write of a new window: the training, its cap and the cleared cap mark. */
+type SpendWindow = [
+  string,
+  { readonly capUsd: number; readonly cappedAt: null },
+];
+
 async function revive(facts: Case) {
-  const windows: [string, number][] = [];
+  const windows: SpendWindow[] = [];
   const refusal = await admitTrainerRevival(
     {
       history: {
@@ -61,8 +67,11 @@ async function revive(facts: Case) {
       trainingRows: {
         find: async () => ({ capUsd: facts.capUsd }),
         runningTestRun: async () => facts.running,
-        openWindow: async (id: string, capUsd: number) => {
-          windows.push([id, capUsd]);
+        update: async (
+          id: string,
+          patch: { readonly capUsd: number; readonly cappedAt: null },
+        ) => {
+          windows.push([id, patch]);
         },
       },
       modelCalls: {
@@ -86,12 +95,12 @@ async function revive(facts: Case) {
 // Catches: a chat that opens a budget without the user, a new window counted from the wrong spend, and a revival past
 // the training right, beside another working run or of a stopped run nobody asked to continue.
 describe('the revival of a finished trainer by its chat', () => {
-  it.each<[string, Case, RegExp | null, [string, number][]]>([
+  it.each<[string, Case, RegExp | null, SpendWindow[]]>([
     [
       'a new message of the user continues a stopped run in a window over its spend',
       { messageAt: AFTER, capUsd: 5, status: 'stopped' },
       null,
-      [[TRAINER, 15]],
+      [[TRAINER, { capUsd: 15, cappedAt: null }]],
     ],
     [
       'no new message, the cap is reached',

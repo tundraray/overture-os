@@ -6,7 +6,6 @@ import {
   DeepAgentContentSchema,
   ModelProviderKindSchema,
   McpErrorCode,
-  NOTEPAD_CREATE_TOOL,
   type McpServerMode,
   type ModelProviderState,
   RecordKindSchema,
@@ -44,7 +43,6 @@ import {
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
 import { MODE_HEADINGS } from './agent/step/mode-sections';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
-import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import {
@@ -407,62 +405,6 @@ export function createScriptedModel(): ScriptedModel {
     throw new Error(`No script answers a call of agent ${call.agentName}`);
   }
 
-  /** Ids of the report document calls the double wrote itself. */
-  const reportCallIds = new Set<string>();
-
-  /**
-   * A deep agent is asked for a report document: after its notice the double writes one, then repeats the
-   * answer the notice interrupted, so a script lists only the answer and not the document.
-   */
-  function reportReply(call: AgentTurnCall): AgentTurnGeneration | undefined {
-    const messages = conversationMessages(call.messages);
-    const last = messages.at(-1);
-    const answer = [...messages]
-      .reverse()
-      .find(
-        (message) => message.role === 'assistant' && message.content !== '',
-      );
-    const text = answer?.role === 'assistant' ? answer.content : '';
-    if (
-      last?.role === 'user' &&
-      userText(last.content).includes(REPORT_DOCUMENT_NOTICE)
-    ) {
-      nextCallId += 1;
-      const toolCallId = `call-${nextCallId}`;
-      reportCallIds.add(toolCallId);
-      return {
-        finishReason: 'tool-calls',
-        text: '',
-        reasoning: [],
-        toolCalls: [
-          {
-            toolCallId,
-            toolName: NOTEPAD_CREATE_TOOL,
-            args: {
-              title: 'Report',
-              description: 'The result of the run',
-              text,
-              report: true,
-            },
-          },
-        ],
-        usage: DEFAULT_USAGE,
-      };
-    }
-    if (
-      last?.role === 'tool' &&
-      last.results.some((result) => reportCallIds.has(result.toolCallId))
-    )
-      return {
-        finishReason: 'stop',
-        text,
-        reasoning: [],
-        toolCalls: [],
-        usage: DEFAULT_USAGE,
-      };
-    return undefined;
-  }
-
   const textCalls: RecordedTextCall[] = [];
   const textWaiters: { count: number; resolve: () => void }[] = [];
   let textReply: ScriptedAnswer | ScriptedModelError | undefined;
@@ -489,11 +431,6 @@ export function createScriptedModel(): ScriptedModel {
   const turnClient: AgentTurnModelClient = {
     async streamTurn(call, options): Promise<AgentTurnGeneration> {
       if (call.purpose === 'complete_text') return answerText(call, options);
-      const report = reportReply(call);
-      if (report !== undefined) {
-        if (report.text !== '') options.onText(report.text);
-        return report;
-      }
       const state = scriptOf(call);
       const recorded: RecordedModelCall = {
         agentName: call.agentName,

@@ -1,35 +1,28 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useTransition } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import { LanguageSchema, type Language } from '@overture-os/contracts';
-import {
-  describeApiError,
-  userApi,
-  type CurrentUserStore,
-} from '@overture-os/client';
+import { userApi, type CurrentUserStore } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
 import { settingsHeading } from '../../focus';
 import { Label } from '../../label';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { RadioGroup, RadioGroupItem } from '../../radio-group';
+import { RadioGroupItem } from '../../radio-group';
+import { ChoiceGroup } from './choice-group';
 
 /** MC-2: each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */
 const OPTION_LABEL = {
   en: 'optionEn',
   ru: 'optionRu',
 } as const satisfies Record<Language, string>;
-const OPTIONS = LanguageSchema.options.map((value) => ({
-  value,
-  label: OPTION_LABEL[value],
-}));
 
 /**
  * LN-01 of the i18n UXRD: the interface language, saved at once on choice (settings-form, saving in
  * place). The checked option is `CurrentUser.language`; the section reads nothing itself. After the API
- * confirms, the app redraws every text in the new language and mounted state — this group's focus included — stays.
- * While saving and redrawing the group is marked unavailable but not `disabled`, which would drop focus.
+ * confirms, the app redraws every text in the new language and mounted state — this group's focus included — stays;
+ * the group is unavailable until the redraw ends.
  */
 export function LanguageSection({
   currentUser,
@@ -40,56 +33,25 @@ export function LanguageSection({
   const { applyLanguage, logger } = useAppPlatform();
   const { announcer } = useShellServices();
   const headingId = useId();
-  const hintId = useId();
   const user = useStore(currentUser, (state) => state.user);
-  const [pending, setPending] = useState<Language | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const savedRef = useRef(false);
-  const itemRefs = useRef(new Map<Language, HTMLElement>());
 
   // The redraw has committed: the announcer translates with the new catalog, so MC-6 speaks the new language.
   useEffect(() => {
     if (refreshing || !savedRef.current) return;
     savedRef.current = false;
-    setPending(null);
     announcer.getState().announce('account.language.announced');
   }, [refreshing, announcer]);
 
-  // UXRD «Focus order»: after a refusal focus stays on the option checked again, or the first one.
-  useEffect(() => {
-    if (!failed) return;
-    const back = user?.language ?? LanguageSchema.options[0];
-    itemRefs.current.get(back)?.focus();
-  }, [failed, user?.language]);
-
   if (user === null) return null;
 
-  const busy = saving || refreshing || pending !== null;
-  const checked = pending ?? user.language;
-
-  async function choose(language: Language): Promise<void> {
-    if (busy || language === user?.language) return;
-    setPending(language);
-    setFailed(false);
-    setSaving(true);
-    try {
-      await userApi.saveLanguage(language);
-      logger.info('account: language saved', { language });
-      currentUser.setLanguage(language);
-      savedRef.current = true;
-      startRefresh(() => applyLanguage(language));
-    } catch (cause) {
-      logger.error('account: language save failed', {
-        language,
-        ...describeApiError(cause),
-      });
-      setPending(null);
-      setFailed(true);
-    } finally {
-      setSaving(false);
-    }
+  async function save(language: Language): Promise<void> {
+    await userApi.saveLanguage(language);
+    logger.info('account: language saved', { language });
+    currentUser.setLanguage(language);
+    savedRef.current = true;
+    startRefresh(() => applyLanguage(language));
   }
 
   return (
@@ -102,45 +64,30 @@ export function LanguageSection({
         {t('heading')}
       </h2>
       <div className="flex flex-col gap-1.5">
-        <RadioGroup
-          aria-labelledby={headingId}
-          aria-describedby={hintId}
-          aria-disabled={busy || undefined}
-          value={checked}
-          onValueChange={(next) => {
-            const option = OPTIONS.find(
-              (candidate) => candidate.value === next,
-            );
-            if (option !== undefined) void choose(option.value);
-          }}
+        <ChoiceGroup
+          labelledBy={headingId}
+          options={LanguageSchema.options}
+          value={user.language}
+          onSave={save}
+          logEvent="account: language save"
+          busy={refreshing}
+          hint={
+            user.language === null ? t('notChosen') : t('appliesEverywhere')
+          }
+          failedText={t('saveFailed')}
           className="flex flex-wrap gap-6"
         >
-          {OPTIONS.map((option) => (
+          {LanguageSchema.options.map((language) => (
             <Label
-              key={option.value}
-              lang={option.value}
+              key={language}
+              lang={language}
               className="flex w-fit items-center gap-2 text-ui font-normal text-foreground touch:min-h-10"
             >
-              <RadioGroupItem
-                value={option.value}
-                ref={(node: HTMLElement | null) => {
-                  if (node === null) itemRefs.current.delete(option.value);
-                  else itemRefs.current.set(option.value, node);
-                }}
-              />
-              {t(option.label)}
+              <RadioGroupItem value={language} />
+              {t(OPTION_LABEL[language])}
             </Label>
           ))}
-        </RadioGroup>
-        {failed ? (
-          <p id={hintId} role="alert" className="text-caption text-destructive">
-            {t('saveFailed')}
-          </p>
-        ) : (
-          <p id={hintId} className="text-caption text-muted-foreground">
-            {checked === null ? t('notChosen') : t('appliesEverywhere')}
-          </p>
-        )}
+        </ChoiceGroup>
       </div>
     </section>
   );

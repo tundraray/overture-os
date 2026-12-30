@@ -13,7 +13,6 @@ import { Button } from '../../button';
 import { settingsHeading } from '../../focus';
 import { formatMonth, formatQuota, utcMonthOf } from '../../formats';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useReadErrors } from '../../read-errors';
 import { useIsMobile } from '../../sidebar';
 import { Skeleton } from '../../skeleton';
 import { StateBadge } from '../../state-badge';
@@ -64,12 +63,7 @@ export function ModelsSection() {
   const format = useFormatter();
   const t = useTranslations('account');
   const tErrors = useTranslations('errors');
-  const read = useResource(
-    models,
-    'my-models',
-    'account: access models',
-    useReadErrors(),
-  );
+  const read = useResource(models, 'my-models', 'account: access models');
   useReloadOnReconnect(read);
   const load: Load =
     read.status === 'ready' && read.data !== undefined

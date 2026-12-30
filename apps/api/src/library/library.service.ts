@@ -685,26 +685,18 @@ export class LibraryService {
     actor: LibraryActor,
     recordId: string,
   ): Promise<MemoryTarget> {
-    if (!isUuid(recordId)) throw notFound();
-    const viewer = await this.identity.viewerOf(actor.id);
-    const [visible, panel] = await Promise.all([
-      this.records.visibleOne(viewer, recordId),
-      actor.isAdmin || actor.managePlugins
-        ? this.records.panelOne(recordId)
-        : undefined,
-    ]);
-    const openedByPanel =
-      panel !== undefined &&
-      (inPlugin(panel) ? leadsPlugin(actor, panel) : actor.isAdmin);
-    const record = openedByPanel ? panel : visible;
-    if (record === undefined || record.body.kind !== 'deep_agent')
-      throw notFound();
-    if (!openedByPanel && !isPersonalOf(record, viewer.id))
+    const { record, selfLearning, openedByPanel } = await this.deepAgentFor(
+      actor.id,
+      recordId,
+      {
+        readsPanel: actor.isAdmin || actor.managePlugins,
+        opens: (panel) =>
+          inPlugin(panel) ? leadsPlugin(actor, panel) : actor.isAdmin,
+      },
+    );
+    if (!openedByPanel && !isPersonalOf(record, actor.id))
       throw httpError('MEMORY_FORBIDDEN');
-    return {
-      agentId: record.id,
-      selfLearning: record.body.content.selfLearning,
-    };
+    return { agentId: record.id, selfLearning };
   }
 
   /**
@@ -719,20 +711,15 @@ export class LibraryService {
     recordId: string,
   ): Promise<TrainingTarget> {
     const startedAt = Date.now();
-    if (!isUuid(recordId)) throw notFound();
-    const viewer = await this.identity.viewerOf(actor.id);
-    const [visible, panel] = await Promise.all([
-      this.records.visibleOne(viewer, recordId),
-      actor.trainAny || actor.isAdmin || actor.managePlugins
-        ? this.records.panelOne(recordId)
-        : undefined,
-    ]);
-    const openedByPanel =
-      panel !== undefined &&
-      (actor.trainAny || (inPlugin(panel) && leadsPlugin(actor, panel)));
-    const record = openedByPanel ? panel : visible;
-    if (record === undefined || record.body.kind !== 'deep_agent')
-      throw notFound();
+    const { record, selfLearning, openedByPanel } = await this.deepAgentFor(
+      actor.id,
+      recordId,
+      {
+        readsPanel: actor.trainAny || actor.isAdmin || actor.managePlugins,
+        opens: (panel) =>
+          actor.trainAny || (inPlugin(panel) && leadsPlugin(actor, panel)),
+      },
+    );
     this.logger.info('library operation', {
       operation: 'training_target',
       viewerId: actor.id,
@@ -747,10 +734,45 @@ export class LibraryService {
       builtinKey: record.builtinKey,
       isAuthor: inPlugin(record)
         ? leadsPlugin(actor, record)
-        : record.ownerId === viewer.id,
+        : record.ownerId === actor.id,
       inPanel: openedByPanel && actor.trainAny && !isShipped(record),
       activeVersion: { id: record.versionId, number: record.version },
+      selfLearning,
+    };
+  }
+
+  /**
+   * A deep agent as the panel shows it when the caller's right opens it there, else as the actor sees it; 404
+   * RECORD_NOT_FOUND for anything else. Memory and training pass their own rights.
+   */
+  private async deepAgentFor(
+    actorId: string,
+    recordId: string,
+    rights: {
+      /** Whether the actor's rights let him read the panel at all. */
+      readonly readsPanel: boolean;
+      /** Whether they open this record of the panel. */
+      readonly opens: (panel: LibraryRecord) => boolean;
+    },
+  ): Promise<{
+    readonly record: LibraryRecord;
+    readonly selfLearning: boolean;
+    readonly openedByPanel: boolean;
+  }> {
+    if (!isUuid(recordId)) throw notFound();
+    const viewer = await this.identity.viewerOf(actorId);
+    const [visible, panel] = await Promise.all([
+      this.records.visibleOne(viewer, recordId),
+      rights.readsPanel ? this.records.panelOne(recordId) : undefined,
+    ]);
+    const openedByPanel = panel !== undefined && rights.opens(panel);
+    const record = openedByPanel ? panel : visible;
+    if (record === undefined || record.body.kind !== 'deep_agent')
+      throw notFound();
+    return {
+      record,
       selfLearning: record.body.content.selfLearning,
+      openedByPanel,
     };
   }
 

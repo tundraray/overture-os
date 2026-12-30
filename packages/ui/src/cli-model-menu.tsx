@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { BrainIcon, ChevronDownIcon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import {
   ModelReasoningLevelSchema,
@@ -10,15 +10,12 @@ import {
 } from '@overture-os/contracts';
 import { Button } from './button';
 import { MenuCheckItem } from './model-list';
-import { BackRow, focusCheckedLevel, MODEL_BUTTON } from './model-picker';
+import { DepthSubmenu, MODEL_BUTTON, ModelFace } from './model-picker';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
 
@@ -81,16 +78,7 @@ export function CliModelMenu({
           />
         }
       >
-        <span className="max-w-40 truncate @max-[30rem]:max-w-24">{name}</span>
-        {level !== null && (
-          <span className="inline-flex items-center gap-1">
-            <span aria-hidden className="@max-[30rem]:hidden">
-              ·
-            </span>
-            <BrainIcon className="size-3.5" aria-hidden />
-            <span className="@max-[30rem]:hidden">{level}</span>
-          </span>
-        )}
+        <ModelFace name={name} level={level} />
         <ChevronDownIcon className="size-3" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -126,45 +114,31 @@ export function CliModelMenu({
         <DropdownMenuSeparator />
         {efforts.length > 0 && (
           <>
-            <DropdownMenuSub open={depthOpen} onOpenChange={setDepthOpen}>
-              <DropdownMenuSubTrigger
-                aria-label={t('depthItem', { depth: level ?? asSet })}
+            <DepthSubmenu
+              open={depthOpen}
+              onOpenChange={setDepthOpen}
+              level={level ?? asSet}
+            >
+              <DropdownMenuRadioGroup
+                value={value.effort ?? AS_SET}
+                onValueChange={(effort: string) =>
+                  onChoose({
+                    model: value.model,
+                    effort: effort === AS_SET ? null : effort,
+                  })
+                }
               >
-                <span className="flex-1">{t('depth')}</span>
-                <span className="max-w-40 truncate text-caption text-muted-foreground">
-                  {level ?? asSet}
-                </span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent
-                ref={focusCheckedLevel}
-                className="w-72"
-                aria-label={t('depth')}
-              >
-                <BackRow
-                  title={t('depth')}
-                  onBack={() => setDepthOpen(false)}
-                />
-                <DropdownMenuRadioGroup
-                  value={value.effort ?? AS_SET}
-                  onValueChange={(effort: string) =>
-                    onChoose({
-                      model: value.model,
-                      effort: effort === AS_SET ? null : effort,
-                    })
-                  }
-                >
-                  {[AS_SET, ...efforts].map((effort) => (
-                    <MenuCheckItem
-                      key={effort}
-                      value={effort}
-                      disabled={false}
-                      pending={false}
-                      name={effort === AS_SET ? asSet : levelName(effort)}
-                    />
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+                {[AS_SET, ...efforts].map((effort) => (
+                  <MenuCheckItem
+                    key={effort}
+                    value={effort}
+                    disabled={false}
+                    pending={false}
+                    name={effort === AS_SET ? asSet : levelName(effort)}
+                  />
+                ))}
+              </DropdownMenuRadioGroup>
+            </DepthSubmenu>
             <DropdownMenuSeparator />
           </>
         )}

@@ -20,7 +20,7 @@
 
 `resolveStart` принимает источник по id или ключу, `resolveNamedStart` — вызов по имени; правило имени, чип сообщения и временный агент описывает [data-model design-agents.md](../data-model/design-agents.md), KD-5, а источник каждого пути старта — там же, «Старт: версия, имя и модель беседы». Библиотеку процедура спрашивает только через порт `RecordLibrary` и только от имени запускающего, поэтому автор записи на запуск не влияет. Процедура работает в `prepare` инструмента или в начале операции, до транзакции, и ничего не пишет ([ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)). Отказ по модели несёт готовую запись `access_denied`, и вызывающий пишет её через `auditStartRefusal`, только когда этот отказ стал итогом вызова. Отказы провайдера и `model_not_configured` описывает [model-providers design-core.md](../model-providers/design-core.md), KD-2 и KD-5. Исчерпанная квота старт не останавливает — запуск упадёт на первом вызове модели; выключенный владелец даёт `OwnerDisabledError`. У `start_agent` нет аргумента модели: модель выбирает цепочка ([data-model](../data-model/design-agents.md), KD-3), и модель без права останавливает старт (AC-14.4).
 
-#### KD-3: Запуск пишут две функции: `createAgent` — корень вне шага, `startChild` — ребёнка в коммите шага родителя
+#### KD-3: Запуск пишут `createAgent` службы `AgentStarts` — корень вне шага, и `startChild` — ребёнка в коммите шага родителя
 
 Обе в одной транзакции создают задачу и строку беседы с версией, именем, моделью и первой записью журнала `task` ([agent-launch.md](../../code-system/patterns/agent-launch.md)). `createAgent` зовут старт и перезапуск корня, расписание и обучение; `startChild` — инструменты старта, `task` глубокого агента, повтор тренера и пробный запуск. Строка беседы держит то, что читают виды и счёт запусков: имя, версию и метку первого запуска (`first_run`).
 
@@ -74,7 +74,6 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | Порт `RecordLibrary`, двойник `createLibraryDouble` | [port-module-split.md](../../code-system/patterns/port-module-split.md) | new | по образцу `AccessGate`; реализует `LibraryService` |
 | `resolveStart`, `resolveNamedStart` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | KD-2 |
-| `gateStart` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | кого вызывающий может запустить |
 | `chatListing`, `inRootLaunchSet` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | список чата с бюджетом (KD-4) |
 | `createAgent`, `startChild` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | new | KD-3 |
 | `ToolRegistry` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | список чата, инструменты корня |
@@ -188,18 +187,17 @@ config:
   flowchart:
     curve: step
   themeCSS: |
-    @keyframes lit_c3s{0%,10%{stroke:#991b1b;stroke-width:6px}11.11%,100%{stroke:#f4a5a5;stroke-width:2px}}
-    @keyframes litr_c3s{0%,10%{stroke:#1d4ed8;stroke-width:6px}11.11%,100%{stroke:#9ec1f7;stroke-width:2px}}
+    @keyframes lit_c3s{0%,11.25%{stroke:#991b1b;stroke-width:6px}12.5%,100%{stroke:#f4a5a5;stroke-width:2px}}
+    @keyframes litr_c3s{0%,11.25%{stroke:#1d4ed8;stroke-width:6px}12.5%,100%{stroke:#9ec1f7;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ сообщение сотрудника"])
     subgraph apiBox["api"]
         conv["1 · ConversationsService<br/>проверяет чип"]
         root["2 · ChatAgent<br/>строит список чата"]
-        sa["3 · start_agent<br/>prepare зовёт старт"]
+        sa["3 · start_agent<br/>зовёт старт, отказывает"]
         rs["4 · resolveNamedStart<br/>видимость, версия, модель"]
-        gate["5 · gateStart<br/>можно ли запустить"]
-        child["6 · startChild<br/>задача и беседа"]
+        child["5 · startChild<br/>задача и беседа"]
         lib["LibraryService<br/>порт RecordLibrary"]
         acc["AccessService<br/>порт AccessGate"]
     end
@@ -208,28 +206,26 @@ flowchart TB
     conv e1@-->|"сообщение и чип"| root
     root e2@-->|"имя агента"| sa
     sa e3@-->|"имя и чип"| rs
-    rs e4@-->|"версия запуска"| gate
-    gate e5@-->|"разрешено"| child
-    child e6@-->|"задача и беседа"| db
-    root e7@-->|"видимые записи"| lib
-    rs e8@-->|"записи для запускающего"| lib
-    rs e9@-->|"модель"| acc
+    rs e4@-->|"версия запуска"| child
+    child e5@-->|"задача и беседа"| db
+    root e6@-->|"видимые записи"| lib
+    rs e7@-->|"записи для запускающего"| lib
+    rs e8@-->|"модель"| acc
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     classDef frame fill:none,stroke:#4b5563,stroke-width:1px
-    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 10.8s linear 0s infinite
-    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 10.8s linear 1.2s infinite
-    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 10.8s linear 2.4s infinite
-    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 10.8s linear 3.6s infinite
-    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 10.8s linear 4.8s infinite
-    classDef w6 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 10.8s linear 6s infinite
-    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3s 10.8s linear 7.2s infinite
-    classDef r8 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3s 10.8s linear 8.4s infinite
-    classDef r9 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3s 10.8s linear 9.6s infinite
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 9.6s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 9.6s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 9.6s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 9.6s linear 3.6s infinite
+    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_c3s 9.6s linear 4.8s infinite
+    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3s 9.6s linear 6s infinite
+    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3s 9.6s linear 7.2s infinite
+    classDef r8 stroke:#9ec1f7,stroke-width:2px,animation:litr_c3s 9.6s linear 8.4s infinite
     class entry entry
-    class conv,root,sa,gate,child changed
+    class conv,root,sa,child changed
     class rs new
     class lib,acc,db unchanged
     class apiBox frame
@@ -238,13 +234,12 @@ flowchart TB
     class e3 w3
     class e4 w4
     class e5 w5
-    class e6 w6
+    class e6 r6
     class e7 r7
     class e8 r8
-    class e9 r9
 ```
 
-`ConversationsService` проверяет чип через `LibraryService.resolve` и `inRootLaunchSet` и кладёт в очередь корня сообщение с id, видом и именем записи. Шаг модели корня строит список чата чистой функцией `chatListing` из `listVisible` и счёта бесед сотрудника по записям. `start_agent` зовёт `resolveNamedStart` в `prepare`, до транзакции шага; `gateStart` и `startChild` работают в `execute`, в транзакции. Повтор шага повторяет `prepare`. Тем же путём идёт `start_deep_agent` ([deep-agents](../deep-agents/design-agent-types.md), KD-2).
+`ConversationsService` проверяет чип через `LibraryService.resolve` и `inRootLaunchSet` и кладёт в очередь корня сообщение с id, видом и именем записи. Шаг модели корня строит список чата чистой функцией `chatListing` из `listVisible` и счёта бесед сотрудника по записям. `start_agent` зовёт `resolveNamedStart` в `prepare`, до транзакции шага; отказ в запуске и `startChild` — в `execute`, в транзакции. Повтор шага повторяет `prepare`. Тем же путём идёт `start_deep_agent` ([deep-agents](../deep-agents/design-agent-types.md), KD-2).
 
 #### Откуда берётся версия запуска
 
@@ -461,3 +456,4 @@ sequenceDiagram
 | 1.12 | 2026-12-13 | По chat-aui-model: автора записи показывают страница агента и дерево агентов (Flow 1, UC-10) |
 | 1.13 | 2026-12-24 | Списки агентов и глубоких агентов — разделы начала запроса `start:agents` и `start:deep` (KD-4) |
 | 1.14 | 2026-12-26 | По коду: своей страницы у запущенного агента нет — его историю читает вкладка правой панели |
+| 1.15 | 2026-12-30 | Корень пишет `createAgent` службы `AgentStarts`; отказ в запуске делает сам `start_agent` (KD-3, C3) |

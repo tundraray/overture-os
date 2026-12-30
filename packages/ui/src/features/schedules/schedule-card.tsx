@@ -9,7 +9,6 @@ import {
   lastScheduleCallOf,
   type ScheduleCardData,
 } from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
 import { TabState, TabReloadError } from '../../tab-state';
 import { isNotFound } from '../../admin-errors';
 import { useResource } from '../../use-resource';
@@ -47,7 +46,6 @@ export function ScheduleCard({
       deletedByCall ? Promise.resolve(null) : schedulesApi.get(scheduleId),
     scheduleId,
     'schedules',
-    useReadErrors(),
   );
   const schedule = read.data ?? null;
   // A 404 is the same state as a deleted schedule, not a failed read.
@@ -122,7 +120,6 @@ export function ScheduleTab({
     () => schedulesApi.get(scheduleId),
     scheduleId,
     'schedules',
-    useReadErrors(),
   );
   useReloadOnScheduleCall(scheduleId, read.reload);
   // The tab reads again only after the agent's change, so a failed re-read means the form is older than the schedule.

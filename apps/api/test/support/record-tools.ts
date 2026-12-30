@@ -6,7 +6,9 @@ import {
   AGENTS_BRIEF_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
   LibraryRecordCardSchema,
+  NOTEPAD_CREATE_TOOL,
   type AgentNode,
+  type ChatRecordTool,
   type Confirmation,
   type ConversationView,
   type CreateRecordBody,
@@ -24,19 +26,25 @@ import type { ChatApi } from './api';
  * record body, the open `library.record` request of a conversation and the results of the root's calls.
  */
 
-export type RecordTool =
-  | 'list_records'
-  | 'read_record'
-  | 'create_record'
-  | 'edit_record'
-  | 'delete_record';
-
 /** A scripted call of a record tool. */
 export function recordToolCall(
-  tool: RecordTool,
+  tool: ChatRecordTool,
   args: Readonly<Record<string, unknown>> = {},
 ): ScriptedToolCall {
   return { tool, args };
+}
+
+/** A deep agent's scripted call that writes `text` as the report document of its run. */
+export function reportCall(text: string): ScriptedToolCall {
+  return {
+    tool: NOTEPAD_CREATE_TOOL,
+    args: {
+      title: 'Report',
+      description: 'The result of the run',
+      text,
+      report: true,
+    },
+  };
 }
 
 /** The content as the chat sends it: the whole record of its kind without `selfLearning`, `scripts` and `skills`. */

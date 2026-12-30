@@ -19,7 +19,7 @@ export const LOCAL_ACTIONS = Symbol('LOCAL_ACTIONS');
 export const CLI_TURNS = Symbol('CLI_TURNS');
 /** Who may write to a CLI (`CliAccess`). */
 export const CLI_ACCESS = Symbol('CLI_ACCESS');
-/** Gets every text part of an agent's answer (`OnTextDelta`; KD-3). Optional: none when not provided. */
+/** Gets every text part of an agent's answer (`OnTextDelta`). */
 export const ON_TEXT_DELTA = Symbol('ON_TEXT_DELTA');
 
 // Seams with a default of the package: a test overrides the provider with a double of `./testing`.

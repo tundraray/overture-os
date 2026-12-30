@@ -1,3 +1,5 @@
+import type { CompactionFailureReason } from '@overture-os/contracts';
+
 import type {
   HistoryEntry,
   RequestStart,
@@ -8,6 +10,7 @@ import {
   compactionThreshold,
   historyFacts,
   requestEstimate,
+  summaryFailure,
   summaryRequestOf,
   type SummaryRequest,
   type StepWork,
@@ -363,6 +366,19 @@ describe('the summary is asked by the ordinary request while it fits the window'
     expect(
       summaryRequestOf({ estimate, askTokens: 60, window, overflowed }),
     ).toBe(expected);
+  });
+});
+
+// Catches: the history replaced by an empty summary or by the first part of a cut-off one, and a paid whole summary
+// thrown away for its form.
+describe('a summary replaces the history only when it is whole', () => {
+  it.each<[string, string, boolean, CompactionFailureReason | null]>([
+    ['a whole text without headings', 'The invoices are found.', false, null],
+    ['a cut-off text', 'Goal\nFind the inv', true, 'call_failed'],
+    ['a whitespace text', ' \n\t\n', false, 'empty_summary'],
+    ['a cut-off empty text', '', true, 'empty_summary'],
+  ])('%s', (_, text, cutOff, reason) => {
+    expect(summaryFailure({ text, cutOff })).toBe(reason);
   });
 });
 

@@ -124,7 +124,7 @@ Follows the [code system](../../code-system/README.md).
 | Страница `/account`, секция «Подключения»; форма и страница сервера панели | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | `uxrd.md` MA-04, AD-08–AD-10 |
 | Ожидание входа для вызова MCP (провайдер в `packages/agents/src/mcp/`) | [step-handler.md](../../code-system/patterns/step-handler.md) | new | Карточка вызова, который кончился `auth_required`. Проверены `connect_server` (ждёт итогом шага, а у вызова одно подтверждение) и `McpElicitations` (отвечает серверу внутри открытого вызова, а здесь вызов уже отклонён): не подходят (KD-8) |
 | `McpElicitations` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Ожидание вопроса посреди шага вынесено в общую часть с событием `attention` (KD-8) |
-| Прямой вызов MCP: `ToolRunner`, `createMcpCalls` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Один повтор после входа (KD-8) |
+| Прямой вызов MCP: `ToolRunner`, `McpCalls` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Один повтор после входа (KD-8) |
 | Шаг инструментов (`tool-step`) | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Помнит до конца шага серверы, чей вызов кончился `auth_required` (Flow 5) |
 | Тексты исхода (`mcp-outcome`) | — | extended | Текст `auth_required` по причине (Contract Definitions) |
 | `signalConversation` | — | reused | Событие `attention` `decision` |
@@ -799,3 +799,4 @@ sequenceDiagram
 | 1.4 | 2026-12-23 | Отклонённый токен стирается, а строка аккаунта остаётся со статусом `ended` (часть `sign-in-expiry`) |
 | 1.5 | 2026-12-24 | По `append-only-tools`: `connect_server` постоянный, серверы называет раздел `connect`; сервер вне раздела получает `no_access` (KD-2, KD-3, DC-1) |
 | 1.6 | 2026-12-30 | В разговоре ассистента вызов без входа отложен на своей карточке подключения (KD-8; personal-assistant design-core, KD-12) |
+| 1.7 | 2026-12-30 | Прямой вызов MCP — служба `McpCalls` |

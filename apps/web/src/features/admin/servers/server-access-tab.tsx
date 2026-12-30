@@ -34,6 +34,7 @@ import type {
 } from '@overture-os/contracts';
 
 import { useResource } from '@/hooks/use-resource';
+import { ClearableSearch } from '@/components/clearable-search';
 import { adminApi } from '@/features/admin/admin-api';
 import { ChangedDot, LevelSelect, LevelTotal } from '../levels/level-select';
 import {
@@ -44,6 +45,7 @@ import {
   samePicked,
 } from '../levels/role-coverage';
 import { LEVEL_HEAD, SERVER_ROLES_TABLE } from '../levels/level-table';
+import { NoMatchesRow } from '../levels/no-matches-row';
 import { SaveBar, saveOnShortcut } from '../levels/save-bar';
 import {
   useLevelDraft,
@@ -195,21 +197,13 @@ export function ServerAccessTab({
         {t('description', { server })}
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Input
+        <ClearableSearch
           ref={searchRef}
-          type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && query !== '') {
-              event.stopPropagation();
-              setQuery('');
-            }
-          }}
-          aria-label={t('search')}
-          placeholder={t('search')}
+          onChange={setQuery}
+          label={t('search')}
           disabled={saving}
-          className="text-ui md:w-72"
+          className="md:w-72"
         />
         <GrantRoles
           roles={addable.map((role) => ({ id: role.id, name: nameOf(role) }))}
@@ -322,24 +316,12 @@ export function ServerAccessTab({
             </TableRow>
           )}
           {needle !== '' && visible.length === 0 && !superAdminShown && (
-            <TableRow className={cn(table.pickerRow, 'hover:bg-transparent')}>
-              <TableCell
-                colSpan={4}
-                className={cn(table.pickerCell, 'px-3 py-3')}
-              >
-                <span className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
-                  {t('noMatches')}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setQuery('')}
-                  >
-                    {tLevels('resetFilter')}
-                  </Button>
-                </span>
-              </TableCell>
-            </TableRow>
+            <NoMatchesRow
+              table={table}
+              colSpan={4}
+              text={t('noMatches')}
+              onReset={() => setQuery('')}
+            />
           )}
         </TableBody>
       </Table>

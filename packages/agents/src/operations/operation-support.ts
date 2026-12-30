@@ -1,9 +1,7 @@
-import type { Logger } from '@overture-os/common';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   FormSchema,
 } from '@overture-os/contracts';
-import type { Db } from '@overture-os/db';
 import {
   RuntimeError,
   type Task,
@@ -11,23 +9,8 @@ import {
 } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
 import { AgentsError } from '../errors';
-import type { AgentsProviders } from '../model/providers/provider-registry';
-import type {
-  AgentTaskInput,
-  Sessions,
-  SessionStart,
-} from '../session/sessions';
 import { isQuestion, isScript } from '../session/task-tree';
-import type { RecordLibrary } from '../start/record-library';
-import {
-  auditStartRefusal,
-  resolveStart,
-  type StartSource,
-} from '../start/resolve-start';
-import type { RunStart } from '../start/run-definition';
-import { startLogFields } from '../tools/agents/start-child';
 
 /** The part of a confirmation request (`ToolRunner.confirmationRequest`) the operations read. */
 export const ConfirmationPayloadSchema = z.object({
@@ -113,129 +96,4 @@ export async function parentOf(
   return task.parentId === null
     ? null
     : asAgent(tasks.get(task.parentId, ownerId));
-}
-
-/** What `createAgent` works with. */
-export interface AgentCreationDeps {
-  readonly db: Db;
-  readonly tasks: Pick<TaskControl, 'create'>;
-  readonly sessions: Pick<Sessions, 'ensureSession'>;
-}
-
-/** An agent created outside a step: its task and its start. */
-export interface AgentCreation {
-  readonly task: Omit<
-    Parameters<TaskControl['create']>[0],
-    'input' | 'ownerId'
-  > & {
-    readonly ownerId: string;
-  };
-  readonly start: SessionStart;
-  /** The task's input; empty when absent. */
-  readonly input?: AgentTaskInput;
-  /** What the creator writes in the same transaction, after the agent's session. */
-  readonly after?: (agentId: string) => Promise<void>;
-}
-
-/**
- * Creates an agent outside a step (agent-launch.md): its task with its input (`TaskControl.create`), its session
- * written from the start (`Sessions.ensureSession`) and what `after` writes commit together — in the caller's
- * transaction, or in one of its own — so whoever sees the task sees the session (KD-8). No object is made here:
- * every step builds it anew (`AgentFactory`). With an `exclusiveKey` another unfinished task holds,
- * nothing is written and the answer is `null`.
- */
-export function createAgent(
-  deps: AgentCreationDeps,
-  creation: AgentCreation & { readonly task: { exclusiveKey?: undefined } },
-): Promise<{ agentId: string }>;
-export function createAgent(
-  deps: AgentCreationDeps,
-  creation: AgentCreation,
-): Promise<{ agentId: string } | null>;
-export async function createAgent(
-  deps: AgentCreationDeps,
-  { task, start, after, input = {} }: AgentCreation,
-): Promise<{ agentId: string } | null> {
-  return deps.db.transaction(async () => {
-    const taskId = await deps.tasks.create({ ...task, input });
-    if (taskId === null) return null;
-    await deps.sessions.ensureSession(
-      { taskId, ownerId: task.ownerId, parentId: task.parentId ?? null },
-      start,
-    );
-    await after?.(taskId);
-    return { agentId: taskId };
-  });
-}
-
-/** What `startRun` resolves and logs a start with. */
-export interface StartRunDeps {
-  readonly library: RecordLibrary;
-  readonly access: AccessGate;
-  /** `resolveStart` asks it whether the model of a start has a ready provider (model-providers KD-2). */
-  readonly providers: Pick<AgentsProviders, 'readyConnection'>;
-  readonly audit: AccessAudit;
-  readonly logger: Logger;
-}
-
-/** What an agent starts on, and the log of the start once the agent exists. */
-export interface StartedRun {
-  readonly run: RunStart;
-  done(agentId: string, rootId: string): void;
-}
-
-/**
- * The version, name and model of a start by `resolveStart` on behalf of the owner (KD-2), and the log of the
- * start once its agent exists; a refusal is logged and is `START_REFUSED` with its reason and model, and no
- * agent is made. Only a refusal of the access gate writes an `access_denied` record.
- */
-export async function startRun(
-  deps: StartRunDeps,
-  ownerId: string,
-  source: StartSource,
-  place: {
-    readonly parentId: string | null;
-    readonly callerModel: string | null;
-  },
-): Promise<StartedRun> {
-  const startedAt = Date.now();
-  const { parentId, callerModel } = place;
-  const resolution = await resolveStart(
-    { ownerId, source, callerModel },
-    { library: deps.library, access: deps.access, providers: deps.providers },
-  );
-  const entry = {
-    ownerId,
-    parentId,
-    source: source.kind,
-    resolution,
-    startedAt,
-  };
-  if (resolution.kind === 'refused') {
-    await auditStartRefusal(deps.audit, resolution);
-    deps.logger.info(
-      'agents start refused',
-      startLogFields({
-        ...entry,
-        rootId: null,
-        agentId: null,
-        refusal: resolution.reason,
-      }),
-    );
-    throw new AgentsError(
-      'START_REFUSED',
-      `A start from source ${source.kind} is refused: ${resolution.reason}`,
-      {
-        refusal: { reason: resolution.reason, model: resolution.model },
-      },
-    );
-  }
-  return {
-    run: resolution.run,
-    done: (agentId, rootId) =>
-      deps.logger.info(
-        'agents start done',
-        startLogFields({ ...entry, rootId, agentId, refusal: null }),
-      ),
-  };
 }

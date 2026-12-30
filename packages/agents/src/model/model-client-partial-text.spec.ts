@@ -108,6 +108,7 @@ function modelClientOver(
     async () => {},
     clock,
     { bytesOf: async () => undefined },
+    () => {},
   );
 }
 

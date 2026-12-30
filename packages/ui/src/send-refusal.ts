@@ -3,6 +3,7 @@ import {
   formatModel,
   isApiRequestError,
   type ApiRequestError,
+  type SendContext,
 } from '@overture-os/client';
 import {
   AppsErrorCodeSchema,
@@ -16,7 +17,7 @@ import {
   type RecordKind,
 } from '@overture-os/contracts';
 import { firstMessageRefusal, type ErrorsTranslator } from './reply-failure';
-import { trainerRefusal, type RunningLink } from './reply-error';
+import { runningLink, trainerRefusal } from './reply-error';
 import { failedText } from './server-text';
 import { actionReasonText } from './tool-reason';
 import type { enErrors as errorMessages } from './translations';
@@ -136,12 +137,8 @@ export function modelChoiceFailureText(
     : t('modelChoice.refused', { reason });
 }
 
-/** MC-3 of a message for the trainer the server refused: a running test run is named by a link to its conversation. */
-function testRunRefused(
-  t: ErrorsTranslator,
-  error: unknown,
-  link: RunningLink,
-): ReactNode {
+/** The text of a refused message that starts a test run: a running test run is named by a link to its conversation. */
+function testRunRefused(t: ErrorsTranslator, error: unknown): ReactNode {
   if (!isApiRequestError(error)) return failedText(t, 'test_run', error);
   if (error.code === TrainingErrorCode.TRAINING_FORBIDDEN)
     return t('library.testRun.forbidden');
@@ -152,7 +149,7 @@ function testRunRefused(
     const running = error.testRun;
     return t.rich('library.testRun.running', {
       title: error.testRun.title,
-      link: (children) => link(running.id, children),
+      link: (children) => runningLink(running.id, children),
     });
   }
   return failedText(t, 'test_run', error);
@@ -168,15 +165,6 @@ const MATERIAL_CODES: ReadonlySet<string | undefined> = new Set([
 export const isMaterialClosed = (error: unknown): boolean =>
   isApiRequestError(error) && MATERIAL_CODES.has(error.code);
 
-/** What the sender knows of a refused message that the refusal does not say. */
-export type SendContext = {
-  /** `test_run` — a message for the trainer, refused as its start. */
-  where: 'message' | 'first_message' | 'test_run';
-  /** The kind and name of the only record chosen for the message; in a trainer's conversation, the trained agent's name. */
-  kind?: RecordKind;
-  name?: string;
-};
-
 /**
  * Why the server refused a message, for the line under the message field. `null` — no text of its own: the field shows
  * the general failed send line.
@@ -185,20 +173,13 @@ export function sendRefusalText(
   t: ErrorsTranslator,
   error: unknown,
   { where, kind, name }: SendContext,
-  link: RunningLink,
 ): ReactNode {
   if (isMaterialClosed(error)) return t('materialClosed');
-  if (where === 'test_run') return testRunRefused(t, error, link);
+  if (where === 'test_run') return testRunRefused(t, error);
   if (!isApiRequestError(error) || error.code === undefined) return null;
   const { code, reason, testRun } = error;
   if (where === 'message') {
-    const text = trainerRefusal(
-      t,
-      { code, reason, testRun },
-      'send',
-      name,
-      link,
-    );
+    const text = trainerRefusal(t, { code, reason, testRun }, 'send', name);
     if (text !== null) return text;
   }
   switch (code) {

@@ -1,15 +1,23 @@
-import type { NotificationLevel } from '@overture-os/contracts';
+import type { NotificationLevel, RecordKind } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { LibraryErrorContext } from './library-error-context';
 import type { ComposerFile, SeedTarget } from './composer-seed';
 
 export type HistoryStatus =
   'loading' | 'ready' | 'not_found' | 'load_failed' | 'deleted';
 
+/** What the sender knows of a refused message that the refusal does not say. */
+export type SendContext = {
+  /** `test_run` — a message for the trainer, refused as its start. */
+  where: 'message' | 'first_message' | 'test_run';
+  /** The kind and name of the only record chosen for the message; in a trainer's conversation, the trained agent's name. */
+  kind?: RecordKind;
+  name?: string;
+};
+
 /**
  * A message that did not go: its text and tiles, its send key — the next send from the composer repeats it
  * if the message is unchanged — and the refusal with what the sender knew of it; the composer words the
- * notice under the field in the interface language (`describeLibraryError`). A failed upload of a waiting message
+ * notice under the field in the interface language (`sendRefusalText`). A failed upload of a waiting message
  * has no notice of its own: the failed tile's line stands under the field (conversation-files KD-3).
  */
 export type SendFailure = {
@@ -19,7 +27,7 @@ export type SendFailure = {
   uploadFailed: boolean;
   sendKey: string;
   cause: unknown;
-  context: LibraryErrorContext;
+  context: SendContext;
 };
 
 /**

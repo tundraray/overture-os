@@ -1,6 +1,6 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
+import { SCHEDULES_PATH, threadPath } from '@overture-os/contracts';
 import {
   ConciergeBellIcon,
   MessagesSquareIcon,
@@ -13,9 +13,8 @@ import { useStore } from 'zustand';
 
 import {
   adminPath,
-  libraryPath,
+  LIBRARY_PATH,
   parseShellRoute,
-  schedulesPath,
   shownState,
   spacePath,
   trackerPath,
@@ -42,9 +41,9 @@ export const SIDEBAR_ID = 'shell-sidebar';
 /** The sections in the rail's order, each with the address of its list. */
 const RAIL_SECTIONS = [
   { section: SECTIONS.tasks, href: trackerPath() },
-  { section: SECTIONS.library, href: libraryPath() },
+  { section: SECTIONS.library, href: LIBRARY_PATH },
   { section: SECTIONS.space, href: spacePath() },
-  { section: SECTIONS.schedules, href: schedulesPath() },
+  { section: SECTIONS.schedules, href: SCHEDULES_PATH },
 ];
 
 /** Hover shows the name after 300 ms; focus shows it at once (design system, rail-button). */

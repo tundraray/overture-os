@@ -49,6 +49,6 @@ import { UsersService } from './users/users.service';
     { provide: GOOGLE_ISSUER_URL, useValue: DEFAULT_GOOGLE_ISSUER_URL },
     { provide: APP_GUARD, useClass: SessionGuard },
   ],
-  exports: [IdentityDirectory, IdentitySettings, UsersService],
+  exports: [IdentityDirectory, IdentitySettings, RolesService, UsersService],
 })
 export class IdentityModule {}

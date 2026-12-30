@@ -42,7 +42,7 @@ export interface NamedTaskEndHook {
 }
 
 /**
- * The hooks of the end of a task (KD-5): an upper layer registers them in `onModuleInit`; `endTask`
+ * The hooks of the end of a task: an upper layer registers them in `onModuleInit`; `TaskEnder.end`
  * calls every one on each end — `completed`, `failed`, `stopped` — after the status and the stop of
  * the descendants and before the parent's `child_finished`.
  */

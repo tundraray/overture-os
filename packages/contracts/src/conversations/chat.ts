@@ -783,6 +783,21 @@ export const ScheduleMarkSchema = z.object({
 });
 export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
 
+/** What a message to an agent holds wherever it is kept or shown: a `task` or a message of the user. */
+export const sentMessageFields = {
+  text: z.string(),
+  /** What the user chose for the message, empty without any: its records and plan mode. */
+  tools: z.array(MessageToolSchema),
+  schedule: ScheduleMarkSchema.nullable(),
+  /** The user's words, passed on by their personal assistant; absent on every other message. */
+  fromAssistant: z.literal(true).optional(),
+  sentAt: z.iso.datetime().nullable(),
+  /** The message's attachments, empty without any. */
+  files: z.array(FileSummarySchema),
+  /** The message's mentions with their snapshots, empty without any. */
+  mentions: z.array(MentionSchema),
+};
+
 /** What happened in a conversation the assistant follows, as the assistant learns it. */
 export const ConversationNewsSchema = z.object({
   conversationId: IdSchema,
@@ -802,43 +817,46 @@ export const ToolSourceSchema = z.object({
 });
 export type ToolSource = z.infer<typeof ToolSourceSchema>;
 
+/** What the result of a tool call holds wherever it is kept or shown. */
+export const toolResultFields = {
+  callId: z.string(),
+  tool: z.string(),
+  server: z.string().nullable(),
+  args: z.unknown(),
+  outcome: ToolOutcomeSchema,
+  refusalReason: ToolRefusalReasonSchema.nullable(),
+  /** What the refusal's text names; `null` when it names nothing. */
+  refusalDetail: RefusalDetailSchema.nullable(),
+  text: z.string().nullable(),
+  /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
+  output: z.string().nullable().optional(),
+  /**
+   * Why a started code run, a program on the user's computer or a background command of a CLI was cut off:
+   * `timed_out` stands with `tool_error`, the others with `interrupted`; absent for every other call.
+   */
+  interruption: ToolInterruptionSchema.optional(),
+  /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
+  cut: z.literal(true).optional(),
+  /** The code a CLI's command ended with; absent when it named none and for every other call. */
+  exitCode: z.number().int().optional(),
+  /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
+  recorded: z.array(z.string()).optional(),
+  startedAt: z.iso.datetime().nullable(),
+  finishedAt: z.iso.datetime().nullable(),
+  /** The file a `save_file` call saved; `null` for every other call. */
+  file: FileSummarySchema.nullable(),
+  /** The `ui://` widget the listing of the called MCP tool named; absent for every other call. */
+  resourceUri: z.string().optional(),
+  /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
+  app: AppRefSchema.optional(),
+  /** The call's sources by ascending number; empty without any. */
+  sources: z.array(ToolSourceSchema),
+};
+
 /** The end of a tool call: its outcome and what it returned. */
 export const ToolResultEntrySchema = entry(
   'tool_result',
-  z.object({
-    callId: z.string(),
-    tool: z.string(),
-    server: z.string().nullable(),
-    args: z.unknown(),
-    outcome: ToolOutcomeSchema,
-    refusalReason: ToolRefusalReasonSchema.nullable(),
-    /** What the refusal's text names; `null` when it names nothing. */
-    refusalDetail: RefusalDetailSchema.nullable(),
-    text: z.string().nullable(),
-    /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
-    output: z.string().nullable().optional(),
-    /**
-     * Why a started code run, a program on the user's computer or a background command of a CLI was cut off:
-     * `timed_out` stands with `tool_error`, the others with `interrupted`; absent for every other call.
-     */
-    interruption: ToolInterruptionSchema.optional(),
-    /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
-    cut: z.literal(true).optional(),
-    /** The code a CLI's command ended with; absent when it named none and for every other call. */
-    exitCode: z.number().int().optional(),
-    /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
-    recorded: z.array(z.string()).optional(),
-    startedAt: z.iso.datetime().nullable(),
-    finishedAt: z.iso.datetime().nullable(),
-    /** The file a `save_file` call saved; `null` for every other call. */
-    file: FileSummarySchema.nullable(),
-    /** The `ui://` widget the listing of the called MCP tool named; absent for every other call. */
-    resourceUri: z.string().optional(),
-    /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
-    app: AppRefSchema.optional(),
-    /** The call's sources by ascending number; empty without any. */
-    sources: z.array(ToolSourceSchema),
-  }),
+  z.object(toolResultFields),
 );
 export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
 
@@ -852,32 +870,8 @@ export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
  * empty without any (composer-context KD-1).
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
-  entry(
-    'task',
-    z.object({
-      text: z.string(),
-      tools: z.array(MessageToolSchema),
-      schedule: ScheduleMarkSchema.nullable(),
-      /** The user's words, passed on by their personal assistant; absent on every other message. */
-      fromAssistant: z.literal(true).optional(),
-      sentAt: z.iso.datetime().nullable(),
-      files: z.array(FileSummarySchema),
-      mentions: z.array(MentionSchema),
-    }),
-  ),
-  entry(
-    'user_message',
-    z.object({
-      text: z.string(),
-      tools: z.array(MessageToolSchema),
-      schedule: ScheduleMarkSchema.nullable(),
-      /** The user's words, passed on by their personal assistant; absent on every other message. */
-      fromAssistant: z.literal(true).optional(),
-      sentAt: z.iso.datetime().nullable(),
-      files: z.array(FileSummarySchema),
-      mentions: z.array(MentionSchema),
-    }),
-  ),
+  entry('task', z.object(sentMessageFields)),
+  entry('user_message', z.object(sentMessageFields)),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),
   entry(
     'child_report',

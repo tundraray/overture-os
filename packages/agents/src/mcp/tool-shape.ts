@@ -1,3 +1,4 @@
+import { isJsonObject } from '../json-object';
 import type { McpTool } from './mcp-tool';
 
 /**
@@ -63,10 +64,6 @@ interface Definitions {
   readonly referenced: string[];
 }
 
-function isSchema(value: unknown): value is Schema {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function membersOf(
   schema: Schema,
   key: string,
@@ -78,7 +75,7 @@ function membersOf(
 /** How a schema's text combines its parts, so an array or an intersection knows to parenthesize it. */
 function compoundOf(schema: unknown): 'union' | 'intersection' | null {
   if (
-    !isSchema(schema) ||
+    !isJsonObject(schema) ||
     typeof schema['$ref'] === 'string' ||
     'const' in schema
   )
@@ -103,7 +100,7 @@ class ShapeText {
   ) {}
 
   schema(node: unknown, depth: number): void {
-    if (!isSchema(node) || depth > MAX_SCHEMA_DEPTH)
+    if (!isJsonObject(node) || depth > MAX_SCHEMA_DEPTH)
       return this.writer.write('unknown');
     if (typeof node['$ref'] === 'string') return this.ref(node['$ref']);
     if ('const' in node)
@@ -139,7 +136,7 @@ class ShapeText {
   private typed(schema: Schema, type: unknown, depth: number): void {
     if (
       type === 'object' ||
-      (type === undefined && isSchema(schema['properties']))
+      (type === undefined && isJsonObject(schema['properties']))
     ) {
       return this.object(schema, depth);
     }
@@ -151,12 +148,12 @@ class ShapeText {
   }
 
   private object(schema: Schema, depth: number): void {
-    const properties = isSchema(schema['properties'])
+    const properties = isJsonObject(schema['properties'])
       ? Object.entries(schema['properties'])
       : [];
     if (properties.length === 0) {
       const additional = schema['additionalProperties'];
-      if (!isSchema(additional)) return this.writer.write('object');
+      if (!isJsonObject(additional)) return this.writer.write('object');
       this.writer.write('Record<string, ');
       this.schema(additional, depth + 1);
       return this.writer.write('>');
@@ -227,10 +224,12 @@ class ShapeText {
 function definitionsOf(root: Schema): Definitions {
   const entries = ['definitions', '$defs'].flatMap((container) => {
     const definitions = root[container];
-    return isSchema(definitions) ? Object.entries(definitions) : [];
+    return isJsonObject(definitions) ? Object.entries(definitions) : [];
   });
   const byName = Object.fromEntries(
-    entries.filter((entry): entry is [string, Schema] => isSchema(entry[1])),
+    entries.filter((entry): entry is [string, Schema] =>
+      isJsonObject(entry[1]),
+    ),
   );
   return { byName, referenced: [] };
 }

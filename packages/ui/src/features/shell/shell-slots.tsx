@@ -61,7 +61,10 @@ import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
 import { CliOfflineLine } from '../chat/cli/cli-lines';
 import { CliRow } from '../chat/cli/cli-row';
 import { ConnectCard } from '../chat/cards/connect-card';
-import { DecisionCard } from '../chat/cards/decision/decision-card';
+import { ActionCard } from '../chat/cards/decision/action-card';
+import { BriefCard } from '../chat/cards/decision/brief-card';
+import { RecordCard } from '../chat/cards/decision/record-card';
+import { StepsCard } from '../chat/cards/decision/steps-card';
 import {
   AnswerRefusedLine,
   NewsLine,
@@ -83,6 +86,7 @@ import { TrainerFooter } from '../training/trainer-footer';
 import { TrainingBlock } from '../training/training-block';
 import { TrainingCompact, TrainingRoundLine } from '../training/training-card';
 import { TrainingLine } from '../training/training-line';
+import { DOCUMENT_PARTS } from './shell-document';
 
 /** A document card's tab; none for a document without a number yet and for an inherited one, which stays with the source conversation. */
 const documentTab = (
@@ -161,17 +165,16 @@ const FEED_WIDGETS = {
     Compact: TrainingCompact,
     tab: () => ({ kind: 'run' }),
   },
-  [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
-  [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_TOOL_CONFIRMATION]: { waiting: ActionCard },
+  [AGENTS_BRIEF_CONFIRMATION]: { waiting: BriefCard },
   [AGENTS_CLI_PERMISSION_CONFIRMATION]: { waiting: CliPermissionCard },
   [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: CliPlanCard },
-  [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
+  [LIBRARY_RECORD_CONFIRMATION]: { waiting: RecordCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
   // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).
   [AGENTS_ELICITATION_CONFIRMATION]: { waiting: ElicitationCard },
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
-  // The order of steps (turn-context KD-3): DecisionCard picks its «Proposed steps» variant by the kind.
-  [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
+  [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: StepsCard },
   // A server the agent needs connected (personal-token KD-3, CC-01).
   [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
   // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
@@ -246,6 +249,7 @@ export const createShellSlots = (sections: ShellSections): ShellSlots => ({
   TrainingLine,
   TrainingBlock,
   SelfLearningField,
+  document: DOCUMENT_PARTS,
   feedWidgets: FEED_WIDGETS,
   feedParts: feedPartComponents(FEED_WIDGETS),
   feedTools: feedToolkit(FEED_WIDGETS),

@@ -465,15 +465,6 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
           'tool_result: list_agents refused tool_not_in_definition',
           'model_answer: report of the first digest []',
         ]);
-        // Then: instance B reads the version the task input names, version 1 of R, from Postgres (DC-18)
-        expect(
-          (await restarted.sessions.version(firstChildId, boris))?.version,
-        ).toMatchObject({
-          agentId: recordId,
-          number: 1,
-          content: { prompt: 'Digest prompt, version 1.', tools: [] },
-        });
-
         // When: Boris's root, created before the chat edit, gets a message and starts R again
         await restarted.sessions.send({
           agentId: rootId,
@@ -808,7 +799,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   //   does not see each subagent's description and limit; a final answer refused although no `finalSubagent` is set; a second run that still
   //   uses the first run's copy.
   // @category: core-functionality
-  // @dependency: Agents.resolveStart (deep agent source), startChild, gateStart, subagent snapshots, RecordLibrary (double), runtime, Postgres
+  // @dependency: Agents.resolveStart (deep agent source), startChild, subagent snapshots, RecordLibrary (double), runtime, Postgres
   // @complexity: high
   it(
     'INT-2 A: a deep agent runs on one copy of its whole team whatever the author edits, ends with its own answer, and the next run takes the new version',
@@ -948,9 +939,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
         // Then: no "answer through the final subagent" notice; the root receives the deep agent's answer as the run's report
         expect(
           (await historyOf(harness, first.deepAgentId, boris)).filter(
-            (entry) =>
-              entry.kind === 'notice' &&
-              !entry.content.text.includes('no report document'),
+            (entry) => entry.kind === 'notice',
           ),
         ).toEqual([]);
         const firstReports = await waitFor(

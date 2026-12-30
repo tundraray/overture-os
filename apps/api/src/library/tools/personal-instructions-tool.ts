@@ -1,5 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { type InCommitAgentTool, ToolRegistry } from '@overture-os/agents';
+import {
+  done,
+  type InCommitAgentTool,
+  ToolRegistry,
+} from '@overture-os/agents';
 import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
@@ -18,16 +22,15 @@ const DESCRIPTION = [
 ].join('\n');
 
 /**
- * `set_personal_instructions` (agent-guidance design-server.md, KD-8, Flow 5): the main chat's only, `rootOnly`;
+ * `set_personal_instructions`: the main chat's only, `rootOnly`;
  * the card `identity.instructions` shows `{text}`, which the user may edit. On his approval the step sends the
  * call with the arguments of the decision, and the tool writes that text into the caller's own row — no argument
- * names a user (AC-04.8). Neither the result nor the log carries the text, only its length (AC-04.3); in a
+ * names a user. Neither the result nor the log carries the text, only its length; in a
  * schedule's run the call rule refuses it `unattended` before the card.
  */
-function createPersonalInstructionsTool(
-  users: Pick<UsersService, 'setOwnInstructions'>,
-): InCommitAgentTool<SetPersonalInstructionsArgs> {
-  return {
+@Injectable()
+export class PersonalInstructionsTool implements OnModuleInit {
+  private readonly tool: InCommitAgentTool<SetPersonalInstructionsArgs> = {
     name: SET_PERSONAL_INSTRUCTIONS_TOOL,
     description: DESCRIPTION,
     argsSchema: SetPersonalInstructionsArgsSchema,
@@ -39,26 +42,20 @@ function createPersonalInstructionsTool(
       content: ({ text }) => ({ text }),
       editableArgs: true,
     },
-    async execute({ args, caller }) {
-      await users.setOwnInstructions(caller.ownerId, args.text);
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Saved: the personal instruction is now ${args.text.length} characters long.`,
-      };
+    execute: async ({ args, caller }) => {
+      await this.users.setOwnInstructions(caller.ownerId, args.text);
+      return done(
+        `Saved: the personal instruction is now ${args.text.length} characters long.`,
+      );
     },
   };
-}
 
-/** Registers `set_personal_instructions` in the tools library of the agents in `onModuleInit`. */
-@Injectable()
-export class PersonalInstructionsToolRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly users: UsersService,
   ) {}
 
   onModuleInit(): void {
-    this.registry.register(createPersonalInstructionsTool(this.users));
+    this.registry.register(this.tool);
   }
 }

@@ -25,7 +25,7 @@ export class IdentitySettings {
 
   /**
    * The public address for an administrator's provider view or change and for the MCP server
-   * registration and connect from the panel (KD-3): the saved one, otherwise `FRONTEND_ORIGIN`, which
+   * registration and connect from the panel: the saved one, otherwise `FRONTEND_ORIGIN`, which
    * is saved then (a concurrent first save keeps whichever came first). The request's address is never
    * used: behind the web's `/api` forwarding its Host is the API's internal address. 409
    * PUBLIC_URL_REQUIRED when `FRONTEND_ORIGIN` is no valid public address (e.g. `http` on a host other
@@ -47,11 +47,6 @@ export class IdentitySettings {
       ...value,
       publicUrl: candidate,
     });
-    if (!saved) return (await this.savedPublicUrl()) ?? candidate;
-    this.logger.info('public url saved from frontend origin', {
-      publicUrl: candidate,
-      outcome: 'ok',
-    });
-    return candidate;
+    return saved ? candidate : ((await this.savedPublicUrl()) ?? candidate);
   }
 }

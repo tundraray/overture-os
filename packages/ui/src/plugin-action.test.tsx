@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { feedViewOf } from '@overture-os/client';
 import { feedMessages } from '@overture-os/client/testing';
 import type { HistoryEntry } from '@overture-os/contracts';
@@ -9,8 +9,24 @@ import {
   historyEntry,
 } from '@overture-os/contracts/testing';
 import { pluginActionTitle, pluginName } from './plugin-action';
-import { render, screen } from './test-support';
-import { ToolProgressRow } from './tool-progress-row';
+import { ToolBlock } from './features/chat/thread/tool-block';
+import { render, screen, ShellServicesProvider } from './test-support';
+
+// The row reads only the message time and the message's parts from the assistant-ui store.
+vi.mock('@assistant-ui/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@assistant-ui/react')>();
+  return {
+    ...actual,
+    useAuiState: <T,>(
+      select: (state: {
+        message: { createdAt: Date; parts: readonly unknown[] };
+      }) => T,
+    ): T =>
+      select({
+        message: { createdAt: new Date('2026-10-28T10:00:00.000Z'), parts: [] },
+      }),
+  };
+});
 
 /** An action whose title and plugin the catalogue lacks: a plugin that is no longer shipped. */
 const ACTION = {
@@ -73,7 +89,7 @@ function renderRow(
     .find((candidate) => candidate.type === 'tool-call');
   if (part === undefined) throw new Error('no tool call in the feed');
   render(
-    <ToolProgressRow
+    <ToolBlock
       callId={part.toolCallId}
       toolName={part.toolName}
       args={part.args}
@@ -81,10 +97,8 @@ function renderRow(
       result={part.result}
       artifact={part.artifact}
       approval={part.approval}
-      createdAt={fixtureTime(1)}
-      renderFile={() => null}
-      sources={[]}
     />,
+    { wrapper: ShellServicesProvider },
   );
 }
 

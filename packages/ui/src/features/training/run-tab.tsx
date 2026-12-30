@@ -14,7 +14,7 @@ import { TrainingStatusLabel } from '../../agent-status';
 import { TabReloadError } from '../../tab-state';
 import { selectedPillElement } from '../../workspace-panel';
 import { type Resource, useResource } from '../../use-resource';
-import { useReloadOnThreadChange } from '../../session-task-list';
+import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
 import { useLiveRecord } from '../library/record-label';
 import { ShellLink } from '../../shell-link';
 import {
@@ -24,7 +24,6 @@ import {
 import { useConversationFeed } from '../../lib/shell/main-view-state';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { FormError } from '../../form-feedback';
-import { useReadErrors } from '../../read-errors';
 import { useLogger } from '../../app-platform';
 import { DeleteRecordDialog } from '../library/delete-record-dialog';
 import { RecordSkeleton } from '../library/record-skeleton';
@@ -76,7 +75,7 @@ function useRunView<T>(
   key: string,
   threadId: string,
 ): Resource<T> {
-  const view = useResource(load, key, 'library', useReadErrors());
+  const view = useResource(load, key, 'library');
   // A failed read keeps listening: the next live change reads again and replaces the error with the run.
   useReloadOnThreadChange(
     isHiddenFromViewer(view.error) ? null : threadId,

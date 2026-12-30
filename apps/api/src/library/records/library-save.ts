@@ -188,7 +188,7 @@ export class LibrarySave {
     const { scope, author, body } = request;
     const exceptId = previous?.id;
     const pluginId = scope === 'plugin' ? previous?.plugin?.id : undefined;
-    const [ownNames, systemNames, agentIds, skills, models, toolLessModels] =
+    const [ownNames, systemNames, agentIds, skills, allowedModels, chatModels] =
       await Promise.all([
         this.ownNames(request, exceptId, pluginId),
         scope === 'plugin'
@@ -209,10 +209,12 @@ export class LibrarySave {
             ),
         request.models ??
           (scope === 'system'
-            ? this.records.catalogueModelIds()
+            ? undefined
             : this.records.allowedModelIds(author.id)),
-        this.records.toolLessModelIds(),
+        this.records.chatModels(),
       ]);
+    // A system record chooses from the whole catalogue unless the request names the models.
+    const models = allowedModels ?? chatModels.map((model) => model.id);
     const choices: SaveChoices =
       scope !== 'system'
         ? {
@@ -239,7 +241,9 @@ export class LibrarySave {
       },
       takenNames: { own: ownNames, system: systemNames },
       choices,
-      toolLessModels,
+      toolLessModels: chatModels
+        .filter((model) => !model.toolCalling)
+        .map((model) => model.id),
     };
   }
 

@@ -3,14 +3,11 @@
 import {
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   StateBadge,
   builtinRoleName,
   isNotFound,
   rereadOnNotFound,
   CAPTION,
-  RECORD_TABS,
   ActionsMenu,
   DataTable,
   type DataTableRow,
@@ -21,7 +18,6 @@ import {
   RecordPlaceholder,
 } from '@overture-os/ui';
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { UsersIcon } from 'lucide-react';
@@ -43,7 +39,7 @@ import {
 } from '@overture-os/client';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GrantsSection } from '../grants/grants-section';
-import { ChangedDot } from '../levels/level-select';
+import { RecordTabList } from '../record-tab-list';
 import { RoleNameDialog } from './role-name-dialog';
 import { RoleToolsTab, useRoleLevels } from './role-tools-tab';
 
@@ -70,7 +66,6 @@ const isBuiltinRefusal = (error: unknown): boolean =>
 export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const titles = useAdminTitles();
   const t = useTranslations('admin.roles');
-  const tLevels = useTranslations('admin.levels');
   const locale = useLocale();
   const router = useRouter();
   const role = useResource(() => adminApi.roles.get(id), `role:${id}`);
@@ -120,7 +115,6 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
             copyAction,
             { label: t('remove'), onSelect: () => setDeleting(true) },
           ];
-  const toolsChanged = levels.draft.changedCount > 0;
 
   return (
     <>
@@ -137,26 +131,12 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
         {actions.length > 0 && <ActionsMenu name={name} actions={actions} />}
       </PageHeader>
       <Tabs value={tab} className="gap-4">
-        <TabsList variant="line" className={RECORD_TABS.list}>
-          {ROLE_TABS.map((value) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              nativeButton={false}
-              className={RECORD_TABS.tab}
-              // Same page: a plain link, so the leave guard does not ask (access-level-editor, leaving with changes).
-              render={<Link href={tabHref(id, value)} />}
-            >
-              {t(`tabs.${value}`)}
-              {value === 'tools' && toolsChanged && (
-                <>
-                  <ChangedDot />
-                  <span className="sr-only"> {tLevels('tabChanged')}</span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <RecordTabList
+          tabs={ROLE_TABS}
+          label={(value) => t(`tabs.${value}`)}
+          href={(value) => tabHref(id, value)}
+          changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
+        />
         <TabsContent value={tab}>
           {tab === 'tools' && (
             <RoleToolsTab roleName={name} builtinKind={kind} levels={levels} />

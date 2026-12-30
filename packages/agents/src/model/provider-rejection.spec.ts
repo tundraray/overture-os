@@ -122,7 +122,6 @@ function createModelClient(deps: {
   providers: ModelClientArgs[4];
   audit: ModelClientArgs[5];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[8];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -133,7 +132,7 @@ function createModelClient(deps: {
     deps.audit,
     deps.clock ?? systemClock,
     { bytesOf: async () => undefined },
-    deps.onTextDelta,
+    () => {},
   );
 }
 

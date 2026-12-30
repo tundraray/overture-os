@@ -1,17 +1,14 @@
 'use client';
 
-import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
+import { SettingsSection } from '@/features/admin/settings-section';
 import { systemLibraryApi } from '@overture-os/client';
 import {
-  settingsHeading,
   librarySettingsRules,
   parseDecimal,
   AdminForm,
   AdminTextField,
-  DataTable,
-  resourceTableState,
 } from '@overture-os/ui';
 
 /** Called after `librarySettingsRules` passed, so the text reads as a number. */
@@ -29,29 +26,17 @@ async function save({
 /** The library's settings under the system settings: "Maximum steps" a new agent or deep agent starts with. */
 export function LibrarySettingsForm() {
   const t = useTranslations('admin.library.settings');
-  const headingId = useId();
   const settings = useResource(systemLibraryApi.settings, 'library:settings');
-  const data = settings.data;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2
-        id={headingId}
-        {...settingsHeading('library-settings')}
-        className="text-heading font-semibold outline-none"
-      >
-        {t('title')}
-      </h2>
-      {data === undefined ? (
-        <DataTable
-          caption={t('title')}
-          columns={[]}
-          state={resourceTableState(settings, t('loadFailed'))}
-        />
-      ) : (
-        // Every save moves `updatedAt`: the new read starts the form from the value the server now holds.
+    <SettingsSection
+      anchor="library-settings"
+      title={t('title')}
+      loadFailed={t('loadFailed')}
+      settings={settings}
+    >
+      {(data) => (
         <AdminForm
-          key={data.updatedAt ?? 'defaults'}
           variant="page"
           initialValues={{ defaultMaxTurns: String(data.defaultMaxTurns) }}
           validate={librarySettingsRules}
@@ -74,6 +59,6 @@ export function LibrarySettingsForm() {
           )}
         </AdminForm>
       )}
-    </section>
+    </SettingsSection>
   );
 }

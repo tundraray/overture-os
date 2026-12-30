@@ -124,7 +124,7 @@ type SeatExtras = {
   /** The model choice of a conversation's first message (turn-context KD-1). */
   choice?: ModelChoice;
   /** The tiles the send took from the seat (conversation-files KD-1): uploaded or still uploading. */
-  files?: readonly ComposerFile[];
+  files: readonly ComposerFile[];
   /** The document or file open beside the field at the press. */
   screen?: Screen | undefined;
   /** The new chat whose message creates the conversation, which a failure removes. */
@@ -145,28 +145,19 @@ type SeatExtras = {
 async function sendToFeed(
   feed: FeedStore,
   text: string,
-  seat?: ComposerSeat,
-  { choice, files = [], screen, createdFrom }: SeatExtras = {},
+  seat: ComposerSeat,
+  { choice, files, screen, createdFrom }: SeatExtras,
 ): Promise<void> {
-  const { tools, pills, cliChip } =
-    seat === undefined
-      ? { tools: [], pills: [], cliChip: undefined }
-      : takeSeat(seat);
-  const from = createdFrom ?? seat?.target;
-  const cli =
-    seat === undefined || from === undefined
-      ? undefined
-      : cliSendOf(feed, {
-          composerSeed: seat.composerSeed,
-          threadId: seat.target,
-          from,
-          chip: cliChip,
-          computer: seat.computer,
-        });
-  const chosen =
-    seat === undefined || from === undefined
-      ? undefined
-      : takeCliChoice(seat.composerSeed, from);
+  const { tools, pills, cliChip } = takeSeat(seat);
+  const from = createdFrom ?? seat.target;
+  const cli = cliSendOf(feed, {
+    composerSeed: seat.composerSeed,
+    threadId: seat.target,
+    from,
+    chip: cliChip,
+    computer: seat.computer,
+  });
+  const chosen = takeCliChoice(seat.composerSeed, from);
   try {
     await feed.send(text, {
       tools,
@@ -180,8 +171,6 @@ async function sendToFeed(
     });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
-    if (seat === undefined || from === undefined || chosen === undefined)
-      return;
     // Read before the chip goes back: a chip put in the field clears the model chosen there.
     const { chips, cliChoices, folders } = seat.composerSeed.getState();
     putBack(seat, { tools, pills, cliChip, error });
@@ -388,8 +377,7 @@ function useFeedMessages(
 export function useFeedRuntime(
   feed: FeedStore | null,
   tools: FeedWidgets['tools'],
-  send: (text: string) => Promise<void> = (text) =>
-    feed === null ? Promise.resolve() : sendToFeed(feed, text),
+  send: (text: string) => Promise<void>,
 ): AssistantRuntime {
   const state = useFeedState(feed);
   const messages = useFeedMessages(state, tools);

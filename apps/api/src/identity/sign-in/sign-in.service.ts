@@ -269,7 +269,7 @@ export class SignInService {
           ? { source: 'desktop', installationId: attempt.installationId }
           : { source: 'web', installationId: null },
       );
-      await this.users.markSignedIn(user.id);
+      await this.users.update(user.id, { lastSignInAt: new Date() });
       await this.auditLog.record({
         kind: 'sign_in',
         actor: user.id,

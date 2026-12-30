@@ -1,9 +1,9 @@
 // agent-harness / core - agents-package integration skeletons (in-process `RuntimeModule` + `createAgents` over real Postgres, real MCP fixture process, scripted model)
-// Design Doc: docs/features/agent-harness/design-core.md (v1.0, Draft), Test Strategy UC-2, UC-4, UC-6, UC-8, UC-9, UC-10 (+ the journal half of UC-2) (KD-1, KD-3, KD-4, KD-5, KD-6, KD-7)
-// PRD: docs/features/agent-harness/prd.md FR-01..FR-07 (AC-01.1, AC-01.2, AC-02.1, AC-03.1, AC-04.1, AC-04.2, AC-05.1, AC-06.1, AC-06.2, AC-07.1, AC-07.2) and NFR-01
+// Design Doc: docs/features/agent-harness/design-core.md (v1.0, Draft), Test Strategy UC-2, UC-4, UC-6, UC-9, UC-10 (+ the journal half of UC-2) (KD-1, KD-3, KD-4, KD-6, KD-7)
+// PRD: docs/features/agent-harness/prd.md FR-01..FR-07 (AC-01.1, AC-01.2, AC-02.1, AC-03.1, AC-04.1, AC-04.2, AC-05.1, AC-07.1, AC-07.2) and NFR-01
 // Generated: 2026-11-21 | Part: core | Test type: Integration (no E2E file: see "Budget")
 // Implementation timing: written alongside the slice each test names and run once, at the end of the part (project rule "Tests only at the end"):
-//   INT-1 with the argument check, the repeat rule, the `tool_call_refused` audit entry and the journal fields of the model step;
+//   INT-1 with the argument check, the `tool_call_refused` audit entry and the journal fields of the model step;
 //   INT-2 with `toOutcome` / `unknown` and the text of a failed call;
 //   INT-3 with `cutOff` of `ModelClient` and the `endOfTurn` input;
 //   INT-4 with the empty-summary branch of the compaction step.
@@ -39,8 +39,6 @@
 // - unit, packages/agents/src/mcp/mcp-outcome.spec.ts (extend the existing table): read-only x {timeout, connection_lost, protocol_error, unauthorized, client_error} -> `transport_failure`
 //   with the reason text; mutating x the same -> `unknown` for the first three and `transport_failure` for the last two, always with `failureReason`; a call from a script of class `write` goes
 //   through the same function - UC-5, AC-03.1, AC-03.2, AC-04.2 (rule), DC-3, DC-4, DC-5
-// - unit, the repeat-rule function (pure-decision, own file): no earlier call -> run; one -> run with the mark naming its id; two -> refuse; one with another key order -> mark; two refused by
-//   the check -> run; one in the same answer -> mark; `list_agents` twice -> run; a call before the last compaction is not counted - UC-7, AC-06.1 (rule), AC-06.2 (rule), AC-06.3, DC-7, DC-8, DC-9
 // - unit, the log-field builder of the model step (if the task extracts it; else the arithmetic is covered by INT-1 row C only): `directCalls` / `runCodeCalls` / `toolsChosen` for an answer with
 //   zero, one and several `run_code` calls - AC-07.1 (arithmetic), DC-10
 // - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-3 F: a read call whose connection drops ends `transport_failure` with reason `connection_lost` and the agent goes
@@ -56,7 +54,6 @@
 // - AC-03.1, AC-03.2: unit (`toOutcome` text); INT-2 row A shows the text reaches the model for `timeout`
 // - AC-04.1: INT-2 row A; AC-04.2: unit
 // - AC-05.1: INT-4
-// - AC-06.1, AC-06.2: INT-1 row B; AC-06.3: unit
 // - AC-07.1: INT-1 row C (+ INT-3 for the `cutOff` field); AC-07.2: INT-1 row C
 // - NFR-01 (no values in the new records): INT-1 row C
 
@@ -66,7 +63,7 @@ import {
   createScriptedModel,
   inputLines,
 } from '@overture-os/agents/testing';
-import { conversations, toolResults } from '@overture-os/db';
+import { conversations } from '@overture-os/db';
 import { createFixtureFiles, fixtureCallsOf } from '@overture-os/mcp-fixture';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -118,33 +115,26 @@ const CUT_OFF_NOTICE =
   'Your answer was cut off before its end and is not accepted as your report. ' +
   'Write the report again, shorter, so that it fits in one answer.';
 
-describe('agent-harness / core - the loop tells the model what went wrong and stops the loops it cannot stop itself', () => {
+describe('agent-harness / core - the loop tells the model what went wrong', () => {
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: refused MCP calls (arguments, repeat) - the server is never reached, one audit entry per refusal, the model reads the reason, the journal holds no values
+  // INT-1: MCP calls refused for their arguments - the server is never reached, one audit entry per refusal, the model reads the reason, the journal holds no values
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-02.1 "Given an MCP tool requires the argument `query`, when the model calls it without `query`, then the server is not called, the audit writes exactly one row with a refusal, and the model sees that `query` is missing."
-  //   AC-06.1 "Given the executor already called `logs.search` with arguments A, when it calls `logs.search` with A a second time, then the call is made, and the model sees a repeat mark and the id of the first call in the result."
-  //   AC-06.2 "Given the executor called `logs.search` with arguments A twice, when it calls it with A a third time, then the server is not called, the audit writes exactly one row with the refusal `repeated_call`, and the model sees a hint."
   //   AC-07.1 "Given the agent has 12 tools available, when the model picks two of them, then the log record of the step holds the number 12, the names of the shown tools, the names of the two picked ones, and how many calls are direct and how many go through `run_code`."
   //   AC-07.2 "Given the result of a direct call is not wrapped, then the log writes its size."
   //   NFR-01 "The log records of this feature hold no argument values, texts of claims and quotes, secrets or tokens - only names, numbers, outcomes and ids."
-  //   Design: UC-4, UC-8, UC-10; KD-1, KD-5, KD-6; Flow 2, Flow 4.
+  //   Design: UC-4, UC-10; KD-1, KD-6; Flow 2, Flow 4.
   // Behavior: one agent with access to the `logs` server, one scripted run on `get_trace` (its `traceId` is required, 32 lowercase hex; the fixture lists that schema in `tools/list`, which the
   //   registry stored when the harness registered the server) ->
   //   step 1: one answer with two calls: `get_trace {}` (no `traceId`) and `get_trace { traceId: { token: <SECRET_MARK> } }` (wrong type, holding a value that looks like a secret) -> both refused
   //   `invalid_arguments` before any request;
-  //   step 2: `get_trace TRACE_A` -> success (first call of A);
-  //   step 3: `get_trace TRACE_A` again -> runs, success, the text the model reads ends with the repeat mark that names the id of step 2's call;
-  //   step 4: `get_trace TRACE_A` a third time -> refused `repeated_call` with the hint to change the arguments or finish;
-  //   step 5: a text report (the agent finishes).
+  //   step 2: `get_trace TRACE_A` -> success;
+  //   step 3: a text report (the agent finishes).
   // Rows (one scripted run, literal expected values; read the exact wording from the first implementation run and write it as a literal, do not build it from the implementation's constants):
   //   A. the two invalid calls (AC-02.1): the fixture's call log holds no entry for either; the history has `tool_result: get_trace refused invalid_arguments` twice; the audit capture holds exactly two
   //      entries `{ kind: 'tool_call_refused', actor: <owner>, objectType: 'tool', objectId: '<LOGS_SERVER>/get_trace', outcome: 'rejected', reason: 'invalid_arguments' }`; the next model input
   //      (`toolOutputOf` of each call id) names `traceId` in both texts and says what was expected (required / a string).
-  //   B. the loop (AC-06.1, AC-06.2): the fixture's call log holds exactly two `get_trace` entries for TRACE_A (the third never arrived); the second call's text in the model input is the server's
-  //      answer followed by the mark with the first call's id (`toolCallIdOf(script, 1)`), the first call's text has no mark; the stored result row of the second call (`tool_results`, as
-  //      read in tool-result-reading INT-1) holds the server's answer only, no mark; the third call is `refused repeated_call`, its text names the earlier call ids and gives the hint; the audit capture
-  //      gains exactly one entry with reason `repeated_call` (three entries in all). Refused calls of row A are not counted: the first valid call of A in step 2 carries no mark.
+  //   B. the valid call after them reached the server once and left no audit entry.
   //   C. the journal (AC-07.1, AC-07.2, NFR-01): the `agent step finished` record of step 1 carries `toolsShown` = the number of tools in the recorded model call (`script.calls[0].toolDescriptions`, taken
   //      independently of the implementation), `toolNamesShown` = those names, `toolsChosen` = `['mcp__<LOGS_SERVER>__get_trace', 'mcp__<LOGS_SERVER>__get_trace']`, `directCalls` 2, `runCodeCalls` 0,
   //      `cutOff` false; the `tool call finished` record of step 2's call carries `resultChars` equal to the length of the text the model read for it (`toolOutputOf(...).length`, the result is short
@@ -152,20 +142,19 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   //      SECRET_MARK anywhere in its JSON (the argument error text may repeat the value and goes to the model and the history only).
   // Catches: (1) a refused call that still reaches the MCP server because the argument check sits after the send, or does not run for a schema read from the stored tool list (the unit test of `check`
   //   starts from a schema it is given and cannot see this); (2) a refusal that is audited twice, or not at all, or as `access_denied` (the port accepts the new entry but the step does not write it, or writes
-  //   one per tool call of the answer instead of one per refusal); (3) the repeat rule not given the visible history by the tool step (the pure function is right but always sees an empty list), counting
-  //   refused calls, or the mark written into the stored result so that `readResult` hands the model platform text as server data (KD-1); (4) a secret in the argument error text copied into the journal.
-  //   Only this test crosses check -> rule -> audit port -> `tool_result` text -> model input -> log over the real database.
+  //   one per tool call of the answer instead of one per refusal); (3) a secret in the argument error text copied into the journal.
+  //   Only this test crosses check -> audit port -> `tool_result` text -> model input -> log over the real database.
   // @category: core-functionality
-  // @dependency: ToolRunner.check (MCP schema validator), repeat rule, tool step (ToolStep with the history calls), AccessAudit port, toolResultOf, model step journal, McpRegistry stored tool list, Postgres, MCP fixture (logs), ScriptedModel
+  // @dependency: ToolRunner.check (MCP schema validator), tool step, AccessAudit port, toolResultOf, model step journal, McpRegistry stored tool list, Postgres, MCP fixture (logs), ScriptedModel
   // @complexity: high
   it(
-    'INT-1: invalid MCP arguments and a third identical call are refused before the server, once each in the audit, the model reads the reason and the second identical call carries the repeat mark, and the journal holds names and numbers only',
+    'INT-1: calls with invalid MCP arguments are refused before the server, once each in the audit, the model reads the reason, and the journal holds names and numbers only',
     async () => {
-      // Given: an agent on the `logs` server whose script makes two invalid calls, then the same valid call three times
+      // Given: an agent on the `logs` server whose script makes two invalid calls, then a valid one
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
       const model = createScriptedModel();
-      const looper = model.script({ task: 'Read the trace until it changes' }, [
+      const reader = model.script({ task: 'Read the trace' }, [
         {
           calls: [
             { tool: GET_TRACE, args: {} },
@@ -173,125 +162,67 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
           ],
         },
         { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
-        { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
-        { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
-        { text: 'the trace does not change' },
+        { text: 'the trace is read' },
       ]);
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER] },
-        root: testRecord('looper', { servers: [LOGS_SERVER] }),
+        root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
       try {
         // When: the agent works to its report
         const { agentId } = await harness.sessions.start({
           ownerId,
-          prompt: 'Read the trace until it changes',
-          description: 'looper',
+          prompt: 'Read the trace',
+          description: 'reader',
         });
-        await looper.called(5);
+        await reader.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
-        const [missingId, wrongTypeId] = looper.calls[0]?.toolCallIds ?? [];
-        const [firstId] = looper.calls[1]?.toolCallIds ?? [];
-        const [secondId] = looper.calls[2]?.toolCallIds ?? [];
-        const [thirdId] = looper.calls[3]?.toolCallIds ?? [];
-        if (
-          firstId === undefined ||
-          secondId === undefined ||
-          thirdId === undefined
-        ) {
-          throw new Error('the looper made fewer calls than scripted');
-        }
+        const [missingId, wrongTypeId] = reader.calls[0]?.toolCallIds ?? [];
+        const [validId] = reader.calls[1]?.toolCallIds ?? [];
+        if (validId === undefined)
+          throw new Error('the reader made fewer calls than scripted');
 
-        // Then (A, B): only the first two valid calls reached the server; the history shows each refusal
+        // Then (A, B): only the valid call reached the server; the history shows each refusal
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'get_trace' }),
-        ).toHaveLength(2);
+        ).toHaveLength(1);
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE_A }),
-        ).toHaveLength(2);
+        ).toHaveLength(1);
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
-          'task: Read the trace until it changes',
+          'task: Read the trace',
           `model_answer:  [${LOGS_SERVER}/get_trace, ${LOGS_SERVER}/get_trace]`,
           'tool_result: get_trace refused invalid_arguments',
           'tool_result: get_trace refused invalid_arguments',
           `model_answer:  [${LOGS_SERVER}/get_trace]`,
           'tool_result: get_trace success',
-          `model_answer:  [${LOGS_SERVER}/get_trace]`,
-          'tool_result: get_trace success',
-          `model_answer:  [${LOGS_SERVER}/get_trace]`,
-          'tool_result: get_trace refused repeated_call',
-          'model_answer: the trace does not change []',
+          'model_answer: the trace is read []',
         ]);
 
-        // Then (A, B): one `tool_call_refused` audit record per refusal, none for the calls that ran
-        const refusedEntry = (reason: string) => ({
+        // Then (A, B): one `tool_call_refused` audit record per refusal, none for the call that ran
+        const refusedEntry = {
           kind: 'tool_call_refused',
           actor: ownerId,
           objectType: 'tool',
           objectId: `${LOGS_SERVER}/get_trace`,
           outcome: 'rejected',
-          reason,
-        });
-        expect(harness.auditEntries).toEqual([
-          refusedEntry('invalid_arguments'),
-          refusedEntry('invalid_arguments'),
-          refusedEntry('repeated_call'),
-        ]);
+          reason: 'invalid_arguments',
+        };
+        expect(harness.auditEntries).toEqual([refusedEntry, refusedEntry]);
 
         // Then (A): the model reads which argument is wrong and what was expected
-        const afterInvalid = looper.calls[1]?.messages ?? [];
+        const afterInvalid = reader.calls[1]?.messages ?? [];
         expect(toolOutputOf(afterInvalid, missingId)).toContain(
           "[refused: invalid_arguments]\narguments must have required property 'traceId'",
         );
         expect(toolOutputOf(afterInvalid, wrongTypeId)).toContain(
           '[refused: invalid_arguments]\narguments/traceId must be string',
         );
-
-        // Then (B): the first valid call has no mark (refused calls are not counted), the second carries the mark
-        // with the first call's id, the third reads the hint with both ids
-        const mark = `[repeat] You already made this call with the same arguments: ${firstId}.`;
-        expect(
-          toolOutputOf(looper.calls[2]?.messages ?? [], firstId),
-        ).not.toContain('[repeat]');
-        expect(
-          toolOutputOf(looper.calls[3]?.messages ?? [], secondId),
-        ).toContain(`\n\n${mark}`);
-        expect(
-          toolOutputOf(looper.calls[4]?.messages ?? [], thirdId),
-        ).toContain(
-          `[refused: repeated_call]\nThis call was already made with the same arguments: ${firstId}, ${secondId}. ` +
-            'Change the arguments or finish your work.',
-        );
-
-        // Then (B): the mark is in the second call's history text only, never in its stored result
-        const calls = new Map(
-          (await toolCallRowsOf(harness.db, agentId)).map((call) => [
-            call.callId,
-            call,
-          ]),
-        );
-        const firstText = calls.get(firstId)?.resultText;
-        if (typeof firstText !== 'string')
-          throw new Error('the first valid call has no result text');
-        expect(calls.get(secondId)?.resultText).toBe(`${firstText}\n\n${mark}`);
-        const stored = await harness.db
-          .select({
-            callId: toolResults.callId,
-            text: toolResults.text,
-          })
-          .from(toolResults)
-          .where(eq(toolResults.conversationId, agentId));
-        expect(stored.map((row) => row.callId).sort()).toEqual(
-          [firstId, secondId].sort(),
-        );
-        expect(
-          stored.find((row) => row.callId === secondId)?.text,
-        ).not.toContain('[repeat]');
 
         // Then (C): the first model step's journal names what the model saw and chose
         const [firstStep] = harness.logs.filter(
@@ -300,7 +231,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
             record.fields.agentId === agentId &&
             record.fields.stepKind === 'model',
         );
-        const shown = looper.calls[0]?.toolNames ?? [];
+        const shown = reader.calls[0]?.toolNames ?? [];
         expect(firstStep?.fields).toMatchObject({
           toolsShown: shown.length,
           toolNamesShown: shown,
@@ -310,13 +241,18 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
           cutOff: false,
         });
 
-        // Then (C): the result size of the first valid call is the length of the text the model read
+        // Then (C): the result size of the valid call is the length of the text the model read
         const finished = harness.logs.find(
           (record) =>
             record.message === 'tool call finished' &&
-            record.fields.callId === firstId,
+            record.fields.callId === validId,
         );
-        expect(finished?.fields.resultChars).toBe(firstText.length);
+        const validCall = (await toolCallRowsOf(harness.db, agentId)).find(
+          (call) => call.callId === validId,
+        );
+        expect(finished?.fields.resultChars).toBe(
+          validCall?.resultText?.length,
+        );
 
         // Then (C): no record of this part carries the secret-looking argument value (NFR-01)
         const journal = harness.logs.filter((record) =>
@@ -690,12 +626,9 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
             fields.agentId,
             fields.model,
             fields.reason,
-            fields.missingSections,
             fields.failureInARow,
           ]),
-        ).toEqual([
-          ['warn', agentId, TEST_MODEL_DEFAULT, 'empty_summary', [], 1],
-        ]);
+        ).toEqual([['warn', agentId, TEST_MODEL_DEFAULT, 'empty_summary', 1]]);
         expect(typeof warns[0]?.fields.stepNo).toBe('number');
         expect(await ledgerRowsOf(harness.db, ownerId, agentId)).toHaveLength(
           3,

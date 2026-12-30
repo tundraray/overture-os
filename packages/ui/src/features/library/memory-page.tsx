@@ -2,7 +2,7 @@
 
 import { buttonVariants } from '../../button';
 import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { MemoryTable } from '../../memory-table';
 import { PageContainer } from '../../page-container';
 import { ShellLink } from '../../shell-link';
@@ -11,18 +11,16 @@ import { useAdminTitles } from '../../lib/shell/use-admin-titles';
 import { PageHeader } from '../../page-header';
 import { ThreadNotice } from '../../thread-notice';
 import { RecordSkeleton } from './record-skeleton';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Info } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
 import { RecordPlaceholder } from '../../record-placeholder';
-import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useResource } from '../../use-resource';
 import {
   adminRecordPath,
-  libraryPath,
+  LIBRARY_PATH,
   recordPath,
   libraryApi,
   systemLibraryApi,
@@ -39,19 +37,16 @@ export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 export function MemoryPage({ id, variant }: MemoryPageProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
-  const readErrors = useReadErrors();
   const record = useResource(
     () =>
       variant === 'library' ? libraryApi.get(id) : systemLibraryApi.get(id),
     `${variant}:record:${id}`,
     'library',
-    readErrors,
   );
   const memory = useResource(
     () => libraryApi.memory(id),
     `memory:${id}`,
     'library',
-    readErrors,
   );
   useReloadOnReconnect(record);
   useReloadOnReconnect(memory);
@@ -140,11 +135,8 @@ function MemoryHeader({
   variant: MemoryPageProps['variant'];
 }) {
   const titles = useAdminTitles();
-  const logger = useLogger();
   const t = useTranslations('library');
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   const library = variant === 'library';
   return (
@@ -152,7 +144,7 @@ function MemoryHeader({
       title={title}
       parents={[
         library
-          ? { title: t('screen.title'), href: libraryPath() }
+          ? { title: t('screen.title'), href: LIBRARY_PATH }
           : titles.parent('library'),
       ]}
       area={library ? undefined : titles.panel}

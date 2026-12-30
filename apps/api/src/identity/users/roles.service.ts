@@ -309,7 +309,7 @@ export class RolesService {
   }
 
   /** The role with its user count, or 404 ROLE_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
-  private async findOr404(roleId: string): Promise<RoleSummaryRow> {
+  async findOr404(roleId: string): Promise<RoleSummaryRow> {
     const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
     if (role === undefined) throw httpError('ROLE_NOT_FOUND');
     return role;

@@ -4,11 +4,15 @@ import { systemProgram } from './process';
 
 const OUTPUT_LIMIT_BYTES = 512 * 1024;
 const LINE_END = 0x0a;
+const LAST_LINES = 10;
+const LAST_LENGTH = 2000;
 
 /** Keeps the last 512 KB of what a program prints: the server refuses a larger result, and its exit code with it. */
 export function outputTail() {
   const chunks: Buffer[] = [];
   let size = 0;
+  const read = (): Buffer =>
+    Buffer.concat(chunks).subarray(-OUTPUT_LIMIT_BYTES);
   return {
     add: (chunk: Buffer): void => {
       chunks.push(chunk);
@@ -16,7 +20,16 @@ export function outputTail() {
       while (size - (chunks[0]?.length ?? 0) >= OUTPUT_LIMIT_BYTES)
         size -= chunks.shift()?.length ?? 0;
     },
-    read: (): Buffer => Buffer.concat(chunks).subarray(-OUTPUT_LIMIT_BYTES),
+    read,
+    /** The last lines, for the message about a program that has failed. */
+    lastWords: (): string =>
+      read()
+        .toString()
+        .trim()
+        .split(/\r?\n/)
+        .slice(-LAST_LINES)
+        .join('\n')
+        .slice(-LAST_LENGTH),
   };
 }
 

@@ -4,7 +4,7 @@ import { Button, buttonVariants } from '../../button';
 import { builtinDescription, builtinName } from '../../builtin-name';
 import { type Resource } from '../../use-resource';
 import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageContainer } from '../../page-container';
 import { LINK_CLASS } from '../../markdown-classes';
 import { ShellLink } from '../../shell-link';
@@ -27,7 +27,7 @@ import { BLANK_SKILL, blankAgent } from './agent-fields';
 import { AgentScripts } from './agent-script';
 import { PluginPage } from './plugin-page';
 import { RecordEditor, useCreatedHandoff } from './record-editor';
-import { useEffect, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
@@ -40,8 +40,6 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 import { useResource } from '../../use-resource';
-import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useLibraryListRead } from './use-library-list-read';
 import {
@@ -49,7 +47,7 @@ import {
   type FormKind,
   type ModelNames,
   adminRecordPath,
-  libraryPath,
+  LIBRARY_PATH,
   newRecordPath,
   recordPath,
   canUseInChat,
@@ -67,12 +65,7 @@ export type RecordPageProps = { id: string };
  * deleted or missing record — is the one screen RV-02, which names nothing of the record (ADR-0016).
  */
 export function RecordPage({ id }: RecordPageProps) {
-  const record = useResource(
-    () => libraryApi.get(id),
-    id,
-    'library',
-    useReadErrors(),
-  );
+  const record = useResource(() => libraryApi.get(id), id, 'library');
   useReloadOnReconnect(record, { edited: true });
   const created = useCreatedHandoff(recordPath(id));
   useLibraryListRead();
@@ -141,19 +134,14 @@ export function NewRecordPage({ kind }: { kind: FormKind }) {
 
 /** The viewer's systems and default model, read on open. */
 function useChoices(): Resource<LibraryChoices> {
-  const choices = useResource(
-    libraryApi.choices,
-    'choices',
-    'library',
-    useReadErrors(),
-  );
+  const choices = useResource(libraryApi.choices, 'choices', 'library');
   useReloadOnReconnect(choices);
   return choices;
 }
 
 /** The viewer's models, read on open. */
 function useMyModels(): Resource<MyModels> {
-  const models = useResource(readModels, 'models', 'library', useReadErrors());
+  const models = useResource(readModels, 'models', 'library');
   useReloadOnReconnect(models);
   return models;
 }
@@ -221,7 +209,6 @@ function RecordView({ record }: { record: ShownRecord }) {
   const tCli = useTranslations('chat.cli');
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
-  const logger = useLogger();
   const copy = useCopyRecord();
   const errorId = useId();
   const reasonId = useId();
@@ -246,16 +233,13 @@ function RecordView({ record }: { record: ShownRecord }) {
   // A company record changes only in the panel: an administrator gets the way there (RV-01).
   const inPanel = useAdminRight() === 'admin' && record.author === null;
 
-  // UXRD, focus order: once the record is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   return (
     <>
       <PageHeader
         title={name}
-        parents={[{ title: t('screen.title'), href: libraryPath() }]}
+        parents={[{ title: t('screen.title'), href: LIBRARY_PATH }]}
       >
         {usable && (
           <Button

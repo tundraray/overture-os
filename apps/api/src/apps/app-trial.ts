@@ -3,6 +3,7 @@ import { type ASTNode, evaluate, walkAST } from '@openuidev/lang-core';
 import {
   type AppFunctionTrialAnswer,
   type AppToolFailure,
+  isJsonObject,
   mcpToolNameParts,
 } from '@overture-os/agents';
 import type { AppBodyContent, AppFunction } from '@overture-os/contracts';
@@ -77,7 +78,7 @@ function emptyArgumentsOf(
   ast: ASTNode | null,
   input: unknown,
 ): EmptyArgument[] {
-  if (ast?.k !== 'Obj' || !isPlainObject(input)) return [];
+  if (ast?.k !== 'Obj' || !isJsonObject(input)) return [];
   return ast.entries.flatMap(([argument, node]) => {
     const value = input[argument] ?? null;
     const empty =
@@ -129,12 +130,6 @@ export function changedTrialCalls(
   );
 }
 
-export function isPlainObject(
-  value: unknown,
-): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** The longest description of one call's result, or of its failures together, the model reads. */
 const RESULT_MAX_CHARS = 600;
 
@@ -148,7 +143,7 @@ function shapeOf(value: unknown, depth = 0): string {
     return value.length === 0
       ? '[] (empty)'
       : `[${shapeOf(value[0], depth + 1)}] × ${value.length}`;
-  if (isPlainObject(value)) {
+  if (isJsonObject(value)) {
     if (depth >= 2) return '{…}';
     const fields = Object.entries(value).map(
       ([key, field]) => `${key}: ${shapeOf(field, depth + 1)}`,

@@ -39,7 +39,7 @@ import { noteThreadMessageAccepted } from '../../../lib/shell/message-accepted';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { failedText } from '../../../server-text';
 import { useApplePlatform } from '../../../shell-shortcuts';
-import { describeLibraryError } from '../../library/library-errors';
+import { sendRefusalText } from '../../../send-refusal';
 import {
   isAccepted,
   RecipientRows,
@@ -327,8 +327,8 @@ function useSendToThread(): (row: Recipient, text: string) => Promise<void> {
 function RefusalReason({ cause }: { cause: unknown }): ReactNode {
   const t = useTranslations('shell.thread');
   const tErrors = useTranslations('errors');
-  const own = describeLibraryError(tErrors, cause, { where: 'message' });
-  if (own !== null) return own.text;
+  const own = sendRefusalText(tErrors, cause, { where: 'message' });
+  if (own !== null) return own;
   return isApiRequestError(cause) &&
     cause.code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND
     ? t('deleted')

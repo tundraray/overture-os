@@ -10,7 +10,6 @@ import {
   type ScheduleRule,
 } from '@overture-os/contracts';
 
-import { useReadErrors } from './read-errors';
 import { useResource } from './use-resource';
 import { isApiRequestError, schedulesApi } from '@overture-os/client';
 import { Input } from './input';
@@ -202,7 +201,6 @@ export function ScheduleRuleField({
     },
     readKey,
     'schedules',
-    useReadErrors(),
   );
   const past =
     preview.status === 'ready' &&

@@ -2,7 +2,6 @@
 
 import {
   cn,
-  settingsHeading,
   hoursToMinutes,
   minutesToHours,
   signInSettingsRules,
@@ -11,17 +10,15 @@ import {
   AdminForm,
   AdminTextField,
   CAPTION,
-  DataTable,
-  resourceTableState,
 } from '@overture-os/ui';
-import { useId } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { SignInSettings } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
+import { SettingsSection } from '@/features/admin/settings-section';
 import { adminApi } from '@/features/admin/admin-api';
 
 /**
- * DC-7: the form shows hours; until an address is saved, the address the administrator opened the web at,
+ * The form shows hours; until an address is saved, the address the administrator opened the web at,
  * which is also where the browser reaches the API. Runs only on `useResource` data, so in the browser.
  */
 const valuesOf = (
@@ -34,7 +31,7 @@ const valuesOf = (
 });
 
 /**
- * UXRD AD-14: one form, one "Save" — the address and both limits go in one `PUT`, in minutes (FR-26).
+ * One form, one "Save" — the address and both limits go in one `PUT`, in minutes.
  * Called after `signInSettingsRules` passed, so both hours read as numbers.
  */
 async function save({
@@ -42,7 +39,7 @@ async function save({
   idleHours,
   absoluteHours,
 }: SignInSettingsValues): Promise<void> {
-  await adminApi.signInSettings.update({
+  await adminApi.signInSettings.save({
     publicUrl: publicUrl.trim(),
     idleMinutes: minutesOf(idleHours),
     absoluteMinutes: minutesOf(absoluteHours),
@@ -56,34 +53,22 @@ function minutesOf(hours: string): number {
   return minutes;
 }
 
-/** UXRD AD-14 (texts MC-33, `admin.signIn.settings`). */
+/** The address of the web and the limits of a session. */
 export function SignInSettingsForm() {
-  const headingId = useId();
   const t = useTranslations('admin.signIn.settings');
   const format = useFormatter();
   const settings = useResource(adminApi.signInSettings.get, 'sign-in-settings');
-  const data = settings.data;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2
-        id={headingId}
-        {...settingsHeading('sign-in-settings')}
-        className="text-heading font-semibold outline-none"
-      >
-        {t('title')}
-      </h2>
-      {data === undefined ? (
-        <DataTable
-          caption={t('title')}
-          columns={[]}
-          state={resourceTableState(settings, t('loadFailed'))}
-        />
-      ) : (
+    <SettingsSection
+      anchor="sign-in-settings"
+      title={t('title')}
+      loadFailed={t('loadFailed')}
+      settings={settings}
+    >
+      {(data) => (
         <>
-          {/* Every save moves `updatedAt`: the new read starts the form from the values the server now holds. */}
           <AdminForm
-            key={data.updatedAt ?? 'defaults'}
             variant="page"
             initialValues={valuesOf(format, data)}
             validate={signInSettingsRules}
@@ -132,6 +117,6 @@ export function SignInSettingsForm() {
           </p>
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 }

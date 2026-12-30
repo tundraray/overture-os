@@ -7,7 +7,7 @@ import { AppsController } from './apps.controller';
 import { AppsService } from './apps.service';
 import { PluginActionsController } from './plugin-actions.controller';
 import { PluginActionsService } from './plugin-actions.service';
-import { BuildToolsRegistration } from './build-tools';
+import { BuildTools } from './build-tools';
 
 /**
  * The apps' module (port-module-split.md): it imports `AgentsModule` for the tools library, the app's store and the MCP bridge, and
@@ -17,6 +17,6 @@ import { BuildToolsRegistration } from './build-tools';
 @Module({
   imports: [IdentityModule, LibraryModule, AgentsModule, ProjectsModule],
   controllers: [AppsController, PluginActionsController],
-  providers: [BuildToolsRegistration, AppsService, PluginActionsService],
+  providers: [BuildTools, AppsService, PluginActionsService],
 })
 export class AppsModule {}

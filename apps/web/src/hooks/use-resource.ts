@@ -1,25 +1,17 @@
 import {
-  createReadErrors,
   useResource as useSharedResource,
   usePagedResource as useSharedPagedResource,
   type Page,
 } from '@overture-os/ui';
-import { logger } from '@/lib/logger';
 
-const readErrors = createReadErrors(logger);
-
-export function useResource<T>(
+/** The shared hook for the admin panel: a failed read is logged under `admin` unless the screen names another area. */
+export const useResource = <T>(
   load: () => Promise<T>,
   key: string,
   label = 'admin',
-) {
-  return useSharedResource(load, key, label, readErrors);
-}
+) => useSharedResource(load, key, label);
 
-export function usePagedResource<T>(
+export const usePagedResource = <T>(
   loadPage: (cursor: string | null) => Promise<Page<T>>,
   key: string,
-  label = 'admin',
-) {
-  return useSharedPagedResource(loadPage, key, label, readErrors);
-}
+) => useSharedPagedResource(loadPage, key, 'admin');

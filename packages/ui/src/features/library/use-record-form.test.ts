@@ -62,7 +62,6 @@ const THEIRS = agent('Log review', 'Reviews logs and metrics');
 const NAME_TAKEN: LibraryErrorText = {
   place: { at: 'field', field: 'name' },
   text: 'You already have an agent “Log and metrics review”',
-  open: false,
 };
 
 const SHARED: RecordAudience = { everyone: true, roles: [], users: [] };

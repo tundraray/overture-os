@@ -7,22 +7,17 @@ import type {
   ThreadDocumentsView,
   DocumentSummary,
 } from '@overture-os/contracts';
+import { isNotFound } from '../admin-errors';
 import { useAppPlatform } from '../app-platform';
 import { Button } from '../button';
-import { useReloadOnThreadChange } from '../session-task-list';
+import { PanelReadError } from '../panel-read';
 import { Skeleton } from '../skeleton';
 import { TabState } from '../tab-state';
 import { formatListTime } from '../formats';
-import { useResource, type ReadErrors, type Resource } from '../use-resource';
+import type { Resource } from '../use-resource';
 import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
 import { ArrivingArea } from './arriving-area';
-import { useDocumentPlatform } from './document-platform';
-import {
-  useDocumentView,
-  useCopyText,
-  Writing,
-  DocumentError,
-} from './document-view';
+import { useDocumentView, useCopyText, Writing } from './document-view';
 import { ROW_BUTTON } from './document-editor';
 import { writingDirectly, isBeingWritten, isEditable } from './document-access';
 import { useVersionAuthor } from './document-versions';
@@ -32,23 +27,7 @@ import {
   type DocumentCardData,
   type ShownDocument,
 } from '@overture-os/client';
-const noDocuments: ThreadDocumentsView = { documents: [] };
 
-/** The first read waits for a thread; subsequent reads follow changes to that conversation. */
-export function useConversationDocuments(
-  threadId: string | null,
-  read: (id: string) => Promise<ThreadDocumentsView>,
-  errors: ReadErrors,
-) {
-  const resource = useResource(
-    () => (threadId === null ? Promise.resolve(noDocuments) : read(threadId)),
-    threadId ?? '',
-    'documents',
-    errors,
-  );
-  useReloadOnThreadChange(threadId, resource.reload);
-  return resource;
-}
 export function DocumentCard({
   data,
   read,
@@ -141,10 +120,11 @@ export function DocumentsListBody({
   documents: Resource<ThreadDocumentsView>;
   onOpen: (doc: DocumentSummary, button: HTMLElement) => void;
 }) {
+  const t = useTranslations('agents.documents');
   if (documents.status === 'loading' && documents.data === undefined)
     return <TextSkeleton />;
   if (documents.data === undefined)
-    return <DocumentError onRetry={documents.reload} />;
+    return <PanelReadError text={t('loadError')} onRetry={documents.reload} />;
   return <DocumentList documents={documents.data} onOpen={onOpen} />;
 }
 function DocumentList({
@@ -208,9 +188,6 @@ export function DocumentTabBody({
   onClose: () => void;
 }) {
   const t = useTranslations('agents.documents');
-  const {
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
   const tChat = useTranslations('chat');
   const copyText = useCopyText();
   const { navigate } = useAppPlatform();

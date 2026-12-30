@@ -70,7 +70,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentTurnMessage } from '@overture-os/agents';
 import type { LogRecord } from '@overture-os/common';
-import type { RecordTool } from '@overture-os/contracts';
+import { RecordToolSchema } from '@overture-os/contracts';
 import {
   createLatch,
   createLibraryDouble,
@@ -130,12 +130,7 @@ function startAgent(args: {
 }
 
 /** Every built-in tool a record may hold, as the built-in `general-purpose` record has them. */
-const ALL_RECORD_TOOLS: RecordTool[] = [
-  'start_agent',
-  'message_agent',
-  'list_agents',
-  'stop_agent',
-];
+const ALL_RECORD_TOOLS = RecordToolSchema.options;
 
 /** Agents the agent started, in the order of its starting calls (`start_agent`, `start_test_deep_agent`). */
 async function startedChildrenOf(

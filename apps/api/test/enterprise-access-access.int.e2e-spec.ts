@@ -86,9 +86,9 @@ import {
   StartRefusedErrorSchema,
   type AgentNode,
   type ConversationView,
+  type CreateGrantBody,
   type CreateRecordBody,
   type Grant,
-  type GrantTargetBody,
   type HistoryEntry,
   type MyModel,
 } from '@overture-os/contracts';
@@ -409,7 +409,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   const grant = (
     holder: { roleId: string } | { userId: string },
     effect: 'allow' | 'deny',
-    target: GrantTargetBody,
+    target: CreateGrantBody['target'],
     quotaUsd?: number,
   ) =>
     grantTo(harness.app, admin, holder, {

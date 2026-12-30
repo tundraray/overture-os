@@ -82,7 +82,7 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Виды `/tasks`, `/tasks/:id`, пустая страница, ветки `MainView`, `NavRail`, `isPageRoute` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | по образцу `schedules`, `schedule` (KD-1) |
-| `trackerApi`, `describeTrackerError` в `features/tracker/` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `schedulesApi`, `describeSchedulesError`; схемы из `@overture-os/contracts` |
+| `trackerApi` в `@overture-os/client` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `schedulesApi`; схемы из `@overture-os/contracts` |
 | Экран «Задачи» и экран задачи | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | как `schedules-screen.tsx` и `schedule-screen.tsx` (KD-2) |
 | Хук перечитывания по любой беседе | [read-on-open.md](../../code-system/patterns/read-on-open.md) | reused | `useReloadOnAnyChange` (KD-2) |
 | Раскладка списка по группам | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | одна функция рядом с экраном (KD-3) |
@@ -568,7 +568,7 @@ sequenceDiagram
 - **`POST /api/tracker/tasks/:id/delegations`** — диалог; 404 `RECORD_NOT_FOUND` — ошибка поля «Агент» MC-11; 409 `START_REFUSED` и другие — ошибка формы MC-11 с причиной; 404 `TRACKER_TASK_NOT_FOUND` — ошибка формы, а экран при следующем чтении покажет TT-12.
 - **`ConversationView.trackerTask`** — подпись в шапке беседы (KD-5).
 
-`describeTrackerError` переводит код и причину в текст и место показа — поле, форма или уведомление, — как `describeSchedulesError`.
+Текст отказа даёт общая `failedText` по действию, а место показа — поле, форма или уведомление — выбирает экран. Своё правило есть у диалога поручения: недоступный агент — ошибка поля «Агент».
 
 - **Общее поле «Агент»** — выпадающий список с «Агентом чата» первым и переданными агентами со значками вида. Вход — список агентов (`ChipRecord`), выбранное значение (id или «Агент чата»), ошибка поля; выход — новый выбор. Им пользуются окно расписания и диалог поручения.
 
@@ -586,7 +586,7 @@ sequenceDiagram
 | `components/page-header.tsx` | элемент вместо `h1` (KD-6) |
 | `components/thread-notice.tsx` | варианты «задача не найдена» и «не удалось загрузить задачу» |
 | `features/chat/feed/to-feed.ts` | `trackerTask` в `FeedView` и `feedViewOf` (KD-5) |
-| `features/tracker/` | `trackerApi`, `describeTrackerError`; экраны, статус, список, лента, беседы, диалог, раскладка по группам |
+| `features/tracker/` | экраны, статус, список, лента, беседы, диалог, раскладка по группам |
 | `features/schedules/schedule-dialog.tsx` | поле «Агент» — общее поле над `useChatAgents()` (KD-4) |
 | `features/library/agent-field.tsx` | общее поле «Агент» (KD-4) |
 | `i18n/catalog.ts`, `i18n/translations/{en,ru}/tracker.json` | область `tracker`: MC-2 – MC-14 |
@@ -645,3 +645,4 @@ jsdom не показывает раскладку, фокус и переход
 | 1.2 | 2026-11-30 | Из ключей MC-15 убран «шаг {N}» у поручения: поручение `task` со списком задач не связано (UXRD v1.2). Из открытого вопроса убраны ключи `agents.tasksOpen` и `library.taskList`: уведомления об открытых задачах в конце хода и флага списка задач у записи больше нет ([design-task-list.md](../deep-agents/design-task-list.md) v1.2) |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.4 | 2026-12-26 | По коду: чат глубокого агента со вкладкой задач — `agent-chat.tsx` во вкладке правой панели |
+| 1.5 | 2026-12-30 | По коду: текст отказа трекера — общий `failedText` |

@@ -1,6 +1,12 @@
 import type { Assessment } from '@overture-os/contracts';
 
-import { assessOne, assessPair, countedOf, testVerdict } from './assessment';
+import {
+  assessOne,
+  assessPair,
+  countedOf,
+  type JudgeEnd,
+  testVerdict,
+} from './assessment';
 
 const SCORES = {
   correctness: '4',
@@ -28,7 +34,7 @@ const run = (
   );
 };
 
-const done = (fields: Record<string, unknown>) => ({
+const done = (fields: Record<string, unknown>): JudgeEnd => ({
   completed: true,
   report: JSON.stringify(fields),
 });
@@ -59,12 +65,12 @@ describe('assessPair', () => {
       { base: 15 / 6, attempt: 19 / 6 },
     ],
   ])('%s', (_, judge, attemptFirst, quality) => {
-    const { base, attempt } = assessPair(judge, null, attemptFirst);
+    const { base, attempt } = assessPair(judge, attemptFirst);
     expect(countedOf(base)?.quality).toBeCloseTo(quality.base);
     expect(countedOf(attempt)?.quality).toBeCloseTo(quality.attempt);
   });
 
-  it.each<[string, { completed: boolean; report: string }, Assessment]>([
+  it.each<[string, JudgeEnd, Assessment]>([
     [
       'a score out of the scale',
       done({ ...run('first_', { goal_fit: '5' }), ...run('second_') }),
@@ -85,11 +91,11 @@ describe('assessPair', () => {
     ],
     [
       'the judge ended without an answer',
-      { completed: false, report: '' },
+      { completed: false, failure: 'Model failed.' },
       { kind: 'not_assessed', cause: 'judge_ended', reason: 'Model failed.' },
     ],
   ])('%s -> neither side assessed', (_, judge, expected) => {
-    expect(assessPair(judge, 'Model failed.', true)).toEqual({
+    expect(assessPair(judge, true)).toEqual({
       base: expected,
       attempt: expected,
     });
@@ -101,7 +107,6 @@ describe('assessPair', () => {
         ...run('first_', { assessable: 'no', reason: 'No data.' }),
         ...run('second_', { critical: 'Wrong totals.' }),
       }),
-      null,
       false,
     );
     expect(base).toEqual({
@@ -138,7 +143,7 @@ describe('assessOne', () => {
       'no_valid_answer',
     ],
   ])('%s', (_, change, kind, cause) => {
-    const assessment = assessOne(done(run('', change)), null);
+    const assessment = assessOne(done(run('', change)));
     expect(assessment.kind).toBe(kind);
     if (assessment.kind === 'not_assessed')
       expect(assessment.cause).toBe(cause);

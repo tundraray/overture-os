@@ -30,6 +30,7 @@ import {
   APP_CODE_RUNNER,
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
+import { isJsonObject } from '../json-object';
 import { McpApps, type McpAppToolAnswer } from '../mcp/mcp-apps';
 import { answerText, scriptValueOf } from '../mcp/mcp-outcome';
 import { mcpToolNameParts } from '../mcp/mcp-tool';
@@ -142,10 +143,6 @@ async function withArgs<T>(
 function isStoreWrite(name: string): boolean {
   const operation = AppStoreOperationSchema.safeParse(name);
   return operation.success && operation.data !== 'store_list';
-}
-
-function isArgsObject(args: unknown): args is Record<string, unknown> {
-  return typeof args === 'object' && args !== null && !Array.isArray(args);
 }
 
 /**
@@ -353,7 +350,7 @@ export class AppFunctions {
         null,
         `${name} is neither a store operation nor an MCP tool`,
       );
-    if (!isArgsObject(args))
+    if (!isJsonObject(args))
       return scriptError(
         'invalid_arguments',
         null,

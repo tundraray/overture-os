@@ -19,9 +19,10 @@ import { z } from 'zod';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../../common/opaque-cursor';
 import { parseHeadline } from '../search/search-snippet';
+import { strictThenLoose } from '../search/strict-then-loose';
 import { ownedRoot } from '../threads/owned-root';
 import { httpError } from '../../common/api-error';
 
@@ -113,12 +114,11 @@ export class PromptsService {
       loose: position?.l === true,
       limit: SEARCH_PAGE_SIZE,
     };
-    let rows = await this.sentTexts.prompts(input);
-    let loose = input.loose;
-    if (rows.length === 0 && position === undefined && query !== undefined) {
-      rows = await this.sentTexts.prompts({ ...input, loose: true });
-      loose = true;
-    }
+    const { rows, loose } = await strictThenLoose(
+      input,
+      position === undefined && query !== undefined,
+      (attempt) => this.sentTexts.prompts(attempt),
+    );
     if (loose)
       this.logger.info('prompt history answered by the loose query', {
         ownerId,
@@ -126,19 +126,20 @@ export class PromptsService {
         hasCursor: position !== undefined,
         count: Math.min(rows.length, SEARCH_PAGE_SIZE),
       });
-    const page = rows.slice(0, SEARCH_PAGE_SIZE);
-    const last = page.at(-1);
+    const { page, nextCursor } = pageOf(
+      rows,
+      SEARCH_PAGE_SIZE,
+      (row) =>
+        ({
+          s: row.starred,
+          u: new Date(row.at).getTime(),
+          i: row.key,
+          ...(loose ? { l: true } : {}),
+        }) satisfies PromptCursor,
+    );
     return {
       prompts: page.map(toPrompt),
-      nextCursor:
-        rows.length > SEARCH_PAGE_SIZE && last
-          ? encodeCursor({
-              s: last.starred,
-              u: new Date(last.at).getTime(),
-              i: last.key,
-              ...(loose ? { l: true } : {}),
-            } satisfies PromptCursor)
-          : null,
+      nextCursor,
     };
   }
 

@@ -760,7 +760,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
   // - request body of the brief decision: approve true, deepAgent as in the Confirmation, question = edited value
   // - the error line of the failed decision is announced inside the card; the retry button is the same control
   // @category: core-functionality
-  // @dependency: FeedStore.decide, to-feed (decisions placement), DecisionCard, threadsApiClient, MSW
+  // @dependency: FeedStore.decide, to-feed (decisions placement), BriefCard, ActionCard, threadsApiClient, MSW
   // @complexity: medium
   it('AC-24.2 / AC-28.2 / AC-28.3: an edited brief is sent with its deep agent; a failed decline shows MC-19 and the same button retries', async () => {
     const briefArgs = {
@@ -1312,7 +1312,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
   // - the loss and recovery are announced once each (MC-25), through the single polite live region
   // - the draft of the observed agent is reset by the re-read that added entries
   // @category: core-functionality
-  // @dependency: LiveStore (injected source error → ready), FeedStore.refresh, ConnectionBar, Announcer, QueueTray, DecisionCard, MSW
+  // @dependency: LiveStore (injected source error → ready), FeedStore.refresh, ConnectionBar, Announcer, QueueTray, ActionCard, MSW
   // @complexity: medium
   it('DC-3 / AC-12.5: the connection line shows and goes, the re-read after `ready` adds one entry with no repeats, and the tray and the decision card stay', async () => {
     // Arrange: the chat works with a message in the queue and a background agent's open request

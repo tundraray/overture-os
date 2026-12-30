@@ -7,7 +7,7 @@ import {
   type EditorMode,
   libraryClientOf,
   adminLibraryTabPath,
-  libraryPath,
+  LIBRARY_PATH,
   spacePath,
 } from '@overture-os/client';
 import { shellTargetElement } from '../../focus';
@@ -41,7 +41,7 @@ export type DeleteRecordDialogProps = {
 /** The list a deleted record's page leaves to. */
 function listPathOf(kind: RecordKind, mode: EditorMode): string {
   if (mode === 'system') return adminLibraryTabPath('system');
-  return kind === 'app' ? spacePath() : libraryPath();
+  return kind === 'app' ? spacePath() : LIBRARY_PATH;
 }
 
 /**

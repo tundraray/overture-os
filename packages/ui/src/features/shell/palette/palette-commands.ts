@@ -22,12 +22,11 @@ import {
   SquareStackIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
+import { ACCOUNT_PATH, SCHEDULES_PATH } from '@overture-os/contracts';
 import {
   ADMIN_SECTION_IDS,
   adminPath,
-  libraryPath,
-  schedulesPath,
+  LIBRARY_PATH,
   spacePath,
   trackerPath,
   type AdminSection,
@@ -48,21 +47,24 @@ export type GoTarget =
   | 'account'
   | { admin: AdminSection };
 
-/**
- * A command of the palette (history-organisation KD-5): each one is the action of an existing button or menu item, so
- * it carries only which action and, for a toggle, what it does now.
- */
-export type PaletteCommand =
-  | { kind: 'find-in-conversation' }
-  | { kind: 'pin' }
-  | { kind: 'unpin' }
-  | { kind: 'move' }
-  | { kind: 'archive' }
-  | { kind: 'restore' }
-  | { kind: 'rename' }
-  | { kind: 'export' }
-  | { kind: 'copy-link' }
-  | { kind: 'compact' }
+/** A command of the conversation on screen; it carries that conversation. */
+export type ThreadCommand = {
+  kind:
+    | 'find-in-conversation'
+    | 'pin'
+    | 'unpin'
+    | 'move'
+    | 'archive'
+    | 'restore'
+    | 'rename'
+    | 'export'
+    | 'copy-link'
+    | 'compact';
+  threadId: string;
+};
+
+/** A command that needs no conversation. */
+export type GeneralCommand =
   | { kind: 'new-chat' }
   | { kind: 'import' }
   | { kind: 'open-projects' }
@@ -77,6 +79,12 @@ export type PaletteCommand =
   | { kind: 'tour' }
   | { kind: 'go'; target: GoTarget }
   | { kind: 'setting'; label: SettingsLabel };
+
+/**
+ * A command of the palette: each one is the action of an existing button or menu item, so it carries only which action
+ * and, for a toggle, what it does now.
+ */
+export type PaletteCommand = ThreadCommand | GeneralCommand;
 
 type PaletteGroupId = 'thread' | 'general' | 'views' | 'goTo' | 'settings';
 
@@ -93,6 +101,7 @@ export type PaletteContext = {
    * conversation with the assistant, which keeps its place and its name.
    */
   thread: {
+    id: string;
     pinned: boolean;
     archived: boolean;
     compactable: boolean;
@@ -130,11 +139,11 @@ export function goTargetPath(target: GoTarget): string {
     case 'tasks':
       return trackerPath();
     case 'library':
-      return libraryPath();
+      return LIBRARY_PATH;
     case 'space':
       return spacePath();
     case 'schedules':
-      return schedulesPath();
+      return SCHEDULES_PATH;
     case 'account':
       return ACCOUNT_PATH;
   }
@@ -149,6 +158,22 @@ const RAIL_TARGETS: readonly GoTarget[] = [
   'account',
 ];
 
+/** The commands a conversation offers, in the order of the group. */
+function threadCommandKinds({
+  pinned,
+  archived,
+  compactable,
+  assistant,
+}: NonNullable<PaletteContext['thread']>): ThreadCommand['kind'][] {
+  const kinds: ThreadCommand['kind'][] = ['find-in-conversation'];
+  // An archived conversation keeps its place until it is restored: no pin and no section.
+  if (!archived && !assistant) kinds.push(pinned ? 'unpin' : 'pin', 'move');
+  if (!assistant) kinds.push(archived ? 'restore' : 'archive', 'rename');
+  kinds.push('export', 'copy-link');
+  if (compactable) kinds.push('compact');
+  return kinds;
+}
+
 /** The palette's groups for where it was opened (HO-11, AC-10.5, AC-10.6); a group without commands is left out. */
 export function paletteGroups({
   thread,
@@ -159,25 +184,10 @@ export function paletteGroups({
   const threadCommands: PaletteCommand[] =
     thread === null
       ? []
-      : [
-          { kind: 'find-in-conversation' },
-          // An archived conversation keeps its place until it is restored: no pin and no section.
-          ...(thread.archived || thread.assistant
-            ? []
-            : [
-                { kind: thread.pinned ? 'unpin' : 'pin' } as const,
-                { kind: 'move' } as const,
-              ]),
-          ...(thread.assistant
-            ? []
-            : [
-                { kind: thread.archived ? 'restore' : 'archive' } as const,
-                { kind: 'rename' } as const,
-              ]),
-          { kind: 'export' },
-          { kind: 'copy-link' },
-          ...(thread.compactable ? [{ kind: 'compact' } as const] : []),
-        ];
+      : threadCommandKinds(thread).map((kind) => ({
+          kind,
+          threadId: thread.id,
+        }));
   const general: PaletteCommand[] = [
     { kind: 'new-chat' },
     { kind: 'import' },

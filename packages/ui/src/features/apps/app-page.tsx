@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { useAppOwnerActions } from './app-owner-actions';
 import { spacePath } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { useShellServices } from '../../lib/shell/shell-services';
 import type { Resource } from '../../use-resource';
@@ -20,7 +19,7 @@ import {
 import { Skeleton } from '../../skeleton';
 import { PageContainer } from '../../page-container';
 import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { RecordLabelRest } from '../library/record-label';
 import { useAppendInNewChat } from '../library/use-in-chat';
 import { useShellActions } from '../../lib/shell/shell-actions';
@@ -77,7 +76,6 @@ function AppPageView({
   const tShell = useTranslations('shell');
   const recordId = record.id;
   const filter = useSpaceFilter();
-  const logger = useLogger();
   const { newChatWith } = useShellActions();
   const toField = useAppendInNewChat();
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
@@ -87,9 +85,7 @@ function AppPageView({
     [newChatWith, recordId, record.name],
   );
 
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [recordId, logger]);
+  useFocusPageTitle(recordId);
 
   return (
     <PageContainer variant="wide">

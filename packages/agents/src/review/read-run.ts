@@ -4,7 +4,11 @@ import type { SettingsRepository } from '@overture-os/db';
 import { z } from 'zod';
 
 import { agentTaskInputOf } from '../session/sessions';
-import type { OutsideAgentTool, ToolRunResult } from '../tools/tool';
+import {
+  type OutsideAgentTool,
+  refused,
+  type ToolRunResult,
+} from '../tools/tool';
 import {
   type PastRunDeps,
   pastRunTree,
@@ -17,11 +21,7 @@ const RunArgsSchema = z.object({
 });
 type RunArgs = z.infer<typeof RunArgsSchema>;
 
-const NO_SUCH_RUN: ToolRunResult = {
-  kind: 'refused',
-  reason: 'invalid_arguments',
-  text: 'no such run in this review',
-};
+const NO_SUCH_RUN: ToolRunResult = refused('no such run in this review');
 
 /**
  * `read_run` of the nightly review (daily-learning KD-7, Contract Definitions): one run of the review's own list,

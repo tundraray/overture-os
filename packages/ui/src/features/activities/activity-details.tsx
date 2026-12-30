@@ -13,7 +13,6 @@ import { isNotFound } from '../../admin-errors';
 import { Button } from '../../button';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { TabError } from '../../panel-read';
-import { useReadErrors } from '../../read-errors';
 import { ShellLink } from '../../shell-link';
 import { TabLoading, TabReloadError } from '../../tab-state';
 import { useResource, type Resource } from '../../use-resource';
@@ -37,7 +36,6 @@ export function ActivityDetails({
     () => assistantApi.activity(activityId),
     activityId,
     'assistant',
-    useReadErrors(),
   );
   useReloadOnAnyChange(activity.reload, [threadId]);
   return (

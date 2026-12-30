@@ -1,5 +1,10 @@
-import { HistoryEventSchema } from '@overture-os/contracts';
+import {
+  type CompactionFailureReason,
+  CompactionFailureReasonSchema,
+  HistoryEventSchema,
+} from '@overture-os/contracts';
 
+import type { ModelAnswer } from '../../model/model-client';
 import { previewCharsOf, resultText } from '../../model/provider-messages';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
@@ -199,6 +204,20 @@ export function summaryRequestOf(input: {
   const { estimate, askTokens, window, overflowed } = input;
   const fits = window === null || estimate + askTokens <= window;
   return !overflowed && fits ? 'ordinary' : 'separate';
+}
+
+/**
+ * Why a summary may not replace the history; `null` — it may. A cut-off one would replace the history with a part of
+ * itself.
+ */
+export function summaryFailure({
+  text,
+  cutOff,
+}: Pick<ModelAnswer, 'text' | 'cutOff'>): CompactionFailureReason | null {
+  const { empty_summary: emptySummary, call_failed: callFailed } =
+    CompactionFailureReasonSchema.enum;
+  if (text.trim() === '') return emptySummary;
+  return cutOff ? callFailed : null;
 }
 
 /**

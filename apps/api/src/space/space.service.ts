@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { signalConversation } from '@overture-os/agents';
+import { signalChange } from '@overture-os/agents';
 import {
   type ItemAudience,
   type ItemAudienceBody,
@@ -27,7 +27,7 @@ import { httpError } from '../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
+  pageOf,
 } from '../common/opaque-cursor';
 import { personName } from '../common/person-name';
 import { IdentityDirectory } from '../identity/identity-directory';
@@ -81,7 +81,7 @@ export class SpaceService {
     private readonly items: SpaceRepository,
     private readonly documents: DocumentsRepository,
     private readonly files: FilesRepository,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     private readonly signals: RuntimeTasksRepository,
     private readonly access: ItemAccess,
     private readonly audiences: Audiences,
@@ -106,19 +106,16 @@ export class SpaceService {
       this.items.page(query, after, SPACE_PAGE_SIZE + 1),
       this.items.count(query),
     ]);
-    const shown = rows.slice(0, SPACE_PAGE_SIZE);
-    const last = shown.at(-1);
+    const { page, nextCursor } = pageOf(
+      rows,
+      SPACE_PAGE_SIZE,
+      ({ updatedMs, kind, id }) =>
+        ({ at: updatedMs, kind, id }) satisfies SpacePosition,
+    );
     return {
-      items: shown.map((row) => SpaceItemSchema.parse(itemFields(row))),
+      items: page.map((row) => SpaceItemSchema.parse(itemFields(row))),
       total,
-      nextCursor:
-        last === undefined || rows.length === shown.length
-          ? null
-          : encodeCursor({
-              at: last.updatedMs,
-              kind: last.kind,
-              id: last.id,
-            } satisfies SpacePosition),
+      nextCursor,
     };
   }
 
@@ -175,12 +172,10 @@ export class SpaceService {
       else if ('fileId' in item.subject)
         await this.files.delete(item.subject.fileId);
       if (item.liveThreadId !== null)
-        await signalConversation(this.signals, {
+        await signalChange(this.signals, {
           ownerId: item.ownerId,
-          event: {
-            type: 'change',
-            data: { threadId: item.liveThreadId, kind: 'documents' },
-          },
+          threadId: item.liveThreadId,
+          kind: 'documents',
         });
       await this.audit('space_delete', actor.id, item, {
         before,

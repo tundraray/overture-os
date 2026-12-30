@@ -32,6 +32,7 @@ export {
   parseAgentsConfig,
 } from './config';
 export { AgentsModule } from './agents.module';
+export { isJsonObject } from './json-object';
 export {
   type AppStoreAnswer,
   type AppStoreScope,
@@ -105,6 +106,7 @@ export {
 export type {
   AgentConfirmation,
   AgentHistoryEntry,
+  DeepAgentRun,
   ForkResult,
   HistoryWindow,
 } from './operations/agent-sessions';
@@ -138,9 +140,11 @@ export {
   type ConversationExport,
   ConversationOperations,
 } from './operations/conversation-operations';
+export { ConversationCopies } from './operations/conversation-copies';
 export { StartOperations } from './operations/start-operations';
 export {
   CONVERSATION_CHANGE_CHANNEL,
+  signalChange,
   signalConversation,
 } from './session/conversation-signal';
 export {
@@ -191,7 +195,6 @@ export {
   toRootSession,
 } from './session/sessions';
 export { ViewOperations } from './operations/view-operations';
-export type { DeepAgentRun } from './deep/deep-agent-run';
 export type { EmbeddingInputType } from './model/providers/adapters';
 export {
   ModelProviderError,
@@ -214,11 +217,16 @@ export type {
 export type { StartResolution } from './start/resolve-start';
 export { chainModel } from './start/resolve-start';
 export { WAITING_RULE } from './tools/agents/start-agent';
-export type {
-  InCommitAgentTool,
-  OutsideAgentTool,
-  ToolCaller,
-  ToolRunResult,
+export {
+  type Attendance,
+  done,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRefusal,
+  type ToolReview,
+  type ToolRunResult,
 } from './tools/tool';
 export { skillScriptToolName } from './tools/script-tool-name';
 export { ToolRegistry } from './tools/tool-registry';

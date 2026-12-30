@@ -1,8 +1,19 @@
-import { HttpException } from '@nestjs/common';
-import type { InCommitAgentTool } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
-import type { IdentityUsersRepository } from '@overture-os/db';
-import type { Clock } from '@overture-os/runtime';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  type OnModuleInit,
+} from '@nestjs/common';
+import {
+  done,
+  type InCommitAgentTool,
+  refused,
+  ToolRegistry,
+  type ToolRefusal,
+} from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
+import { IdentityUsersRepository } from '@overture-os/db';
+import { CLOCK, type Clock } from '@overture-os/runtime';
 import {
   ApiErrorSchema,
   LIST_SCHEDULES_TOOL,
@@ -10,14 +21,15 @@ import {
   SCHEDULE_ACCESS_DROPPED_LINE,
   ScheduleAccessSchema,
   type ScheduleBody,
+  type ScheduleCall,
+  ScheduleCallSchema,
   SchedulesErrorCodeSchema,
   type ScheduleToolArgs,
   ScheduleToolArgsSchema,
   type ScheduleView,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { z } from 'zod';
-import type { SchedulesService } from './schedules.service';
+import { SchedulesService } from './schedules.service';
 
 // ---------- Descriptions ----------
 
@@ -91,87 +103,65 @@ function scheduleText(view: ScheduleView): string {
 
 // ---------- Refusals ----------
 
-type Refused = {
-  readonly kind: 'refused';
-  readonly reason: ToolRefusalReason;
-  readonly text: string;
-};
-
 /**
- * The refusal of a service error (design-schedules.md, Contract Definitions): the model reads the field and the rule.
+ * The refusal of a service error: the model reads the field and the rule.
  * Anything else than the service's own answer is thrown on.
  */
-function refusalOf(error: unknown): Refused {
+function refusalOf(error: unknown): ToolRefusal {
   if (!(error instanceof HttpException)) throw error;
   const answer = ApiErrorSchema.parse(error.getResponse());
   const code = SchedulesErrorCodeSchema.parse(answer.errorCode);
-  const refused = (reason: ToolRefusalReason, text: string): Refused => ({
-    kind: 'refused',
-    reason,
-    text,
-  });
   switch (code) {
     case 'SCHEDULE_NOT_FOUND':
-      return refused('invalid_arguments', NOT_FOUND_TEXT);
+      return refused(NOT_FOUND_TEXT);
     case 'RECORD_NOT_FOUND':
       return refused(
-        'agent_not_visible',
         'agentId: there is no agent with this id among the agents the user can choose in «+»',
+        'agent_not_visible',
       );
     case 'THREAD_NOT_FOUND':
       return refused(
-        'invalid_arguments',
         'target: this conversation cannot take the runs of a schedule; use new_conversation',
       );
     case 'SCHEDULE_NOT_RUNNABLE':
       return refused(
-        'invalid_arguments',
         'scheduleId: this schedule cannot be resumed: it is completed, or its conversation is deleted and it needs a change first',
       );
     case 'VALIDATION_FAILED':
     case 'INVALID_CURSOR':
-      return refused('invalid_arguments', [answer.message].flat().join('; '));
+      return refused([answer.message].flat().join('; '));
   }
 }
 
 // ---------- Tools ----------
 
-export interface ScheduleToolsOptions {
-  readonly schedules: Pick<
-    SchedulesService,
-    | 'list'
-    | 'get'
-    | 'create'
-    | 'update'
-    | 'pause'
-    | 'resume'
-    | 'delete'
-    | 'savedBody'
-    | 'chatDefaults'
-  >;
-  /** Tells the assistant's conversation: its id is issued to a user. */
-  readonly users: Pick<IdentityUsersRepository, 'assistantOwner'>;
-  readonly clock: Clock;
-  readonly logger: Logger;
-}
-
 /** What the tools read of their caller: the user and the call's conversation. */
 type Caller = { readonly ownerId: string; readonly rootId: string };
+
+/** What a call did: its result, the schedule and whether the change took full access away. */
+interface Acted {
+  readonly text: string;
+  readonly scheduleId: string;
+  readonly accessDropped: boolean;
+}
+
+/** The first line of a result names the schedule. */
+const headLine = ({ id, name }: ScheduleView): string =>
+  `Schedule ${id}: ${name}`;
 
 const ListSchedulesArgsSchema = z.object({});
 
 /**
- * `list_schedules` and `manage_schedule` of the main chat (chat-scheduling design-server.md, KD-1, KD-2, KD-4 –
- * KD-6): built-in, `rootOnly` and `in_commit`, so the schedule row and the call's result commit together with the
- * step. Each is a thin adapter over `SchedulesService`, the methods the form's routes call: the rule, the agent, the
- * conversation, the zone and the access level are checked there. Both act for `caller.ownerId` only. The log never
- * names the instruction.
+ * `list_schedules` and `manage_schedule` of the main chat: built-in, `rootOnly` and `in_commit`, so the schedule row
+ * and the call's result commit together with the step. Each is a thin adapter over `SchedulesService`, the methods the
+ * form's routes call: the rule, the agent, the conversation, the zone and the access level are checked there. Both act
+ * for `caller.ownerId` only. The log never names the instruction.
  */
-export function createScheduleTools(options: ScheduleToolsOptions) {
-  const { schedules } = options;
-  const logger = options.logger.child({ service: 'schedules.chat_tools' });
+@Injectable()
+export class ScheduleTools implements OnModuleInit {
+  private readonly logger: Logger;
 
-  const listSchedules: InCommitAgentTool<
+  private readonly listSchedules: InCommitAgentTool<
     z.infer<typeof ListSchedulesArgsSchema>,
     string
   > = {
@@ -181,174 +171,20 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
     argsSchema: ListSchedulesArgsSchema,
     mode: 'in_commit',
     rootOnly: true,
-    async prepare({ caller }) {
-      const { timeZone } = await schedules.chatDefaults(caller.ownerId);
-      const list = (await schedules.list(caller.ownerId)).schedules;
+    prepare: async ({ caller }) => {
+      const { timeZone } = await this.schedules.chatDefaults(caller.ownerId);
+      const list = (await this.schedules.list(caller.ownerId)).schedules;
       return [
-        `Now: ${localTime(options.clock.now(), timeZone)} (${timeZone})`,
+        `Now: ${localTime(this.clock.now(), timeZone)} (${timeZone})`,
         list.length === 0
           ? 'Schedules: none'
           : `Schedules (${list.length}):\n${list.map(scheduleText).join('\n')}`,
       ].join('\n');
     },
-    async execute({ caller, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${LIST_SCHEDULES_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
-      return { kind: 'done', outcome: 'success', text: prepared };
-    },
+    execute: async ({ prepared }) => done(prepared),
   };
 
-  /**
-   * Where a named target puts the runs: whatever the model named, a schedule made or moved from the assistant's
-   * conversation comes to it.
-   */
-  async function placeOf(
-    named: ScheduleBody['target'],
-    { rootId }: Caller,
-  ): Promise<Pick<ScheduleBody, 'target' | 'conversationId'>> {
-    if (
-      named === 'this_conversation' ||
-      (await options.users.assistantOwner(rootId)) !== undefined
-    )
-      return { target: 'this_conversation', conversationId: rootId };
-    return { target: named, conversationId: null };
-  }
-
-  /** The body of a change: the saved one with the named fields over it (KD-1), always `read` (KD-2). */
-  async function changeBody(
-    args: ScheduleToolArgs & { readonly scheduleId: string },
-    caller: Caller,
-  ): Promise<{ body: ScheduleBody; was: ScheduleBody }> {
-    const saved = await schedules.savedBody(args.scheduleId, caller.ownerId);
-    const was = saved.body;
-    // KD-6: a target names the conversation of the call; without one a deleted conversation moves to it (AC-05.5).
-    const target =
-      args.target ??
-      (was.target === 'this_conversation' && saved.conversationDeleted
-        ? 'this_conversation'
-        : undefined);
-    const place =
-      target === undefined
-        ? { target: was.target, conversationId: was.conversationId }
-        : await placeOf(target, caller);
-    return {
-      was,
-      body: {
-        name: args.name ?? was.name,
-        instruction: args.instruction ?? was.instruction,
-        agentId: args.agentId === undefined ? was.agentId : args.agentId,
-        rule: args.rule ?? was.rule,
-        timeZone: args.timeZone ?? was.timeZone,
-        ...place,
-        language: was.language,
-        access: ScheduleAccessSchema.enum.read,
-      },
-    };
-  }
-
-  /** Runs the action through the service; the result's first line names the schedule. */
-  async function act(
-    args: ScheduleToolArgs,
-    caller: Caller,
-  ): Promise<{ text: string; scheduleId: string; accessDropped: boolean }> {
-    const head = (view: { id: string; name: string }) =>
-      `Schedule ${view.id}: ${view.name}`;
-    if (args.action === 'create') {
-      const { instruction, rule, target } = args;
-      if (
-        instruction === undefined ||
-        rule === undefined ||
-        target === undefined
-      )
-        throw new Error(
-          'create arguments passed the schema without their required fields',
-        );
-      const defaults = await schedules.chatDefaults(caller.ownerId);
-      const view = await schedules.create(
-        caller.ownerId,
-        {
-          ...(args.name === undefined ? {} : { name: args.name }),
-          instruction,
-          agentId: args.agentId ?? null,
-          rule,
-          timeZone: args.timeZone ?? defaults.timeZone,
-          ...(await placeOf(target, caller)),
-          language: defaults.language,
-          access: ScheduleAccessSchema.enum.read,
-        },
-        'chat_tool',
-      );
-      return {
-        text: [
-          head(view),
-          `Created. ${nextRunLine(view)}`,
-          placeLine(view, caller.rootId),
-        ].join('\n'),
-        scheduleId: view.id,
-        accessDropped: false,
-      };
-    }
-    const { scheduleId } = args;
-    if (scheduleId === undefined)
-      throw new Error(
-        `${args.action} arguments passed the schema without scheduleId`,
-      );
-    switch (args.action) {
-      case 'change': {
-        const { body, was } = await changeBody({ ...args, scheduleId }, caller);
-        const view = await schedules.update(
-          scheduleId,
-          caller.ownerId,
-          body,
-          'chat_tool',
-        );
-        const accessDropped = was.access === ScheduleAccessSchema.enum.full;
-        return {
-          text: [
-            head(view),
-            ...(accessDropped ? [SCHEDULE_ACCESS_DROPPED_LINE] : []),
-            `Changed. ${nextRunLine(view)}`,
-            placeLine(view, caller.rootId),
-          ].join('\n'),
-          scheduleId,
-          accessDropped,
-        };
-      }
-      case 'pause': {
-        const view = await schedules.pause(scheduleId, caller.ownerId);
-        return {
-          text: [head(view), 'Paused.'].join('\n'),
-          scheduleId,
-          accessDropped: false,
-        };
-      }
-      case 'resume': {
-        const view = await schedules.resume(scheduleId, caller.ownerId);
-        return {
-          text: [
-            head(view),
-            `Resumed. ${nextRunLine(view)}`,
-            placeLine(view, caller.rootId),
-          ].join('\n'),
-          scheduleId,
-          accessDropped: false,
-        };
-      }
-      case 'delete': {
-        const view = await schedules.get(scheduleId, caller.ownerId);
-        await schedules.delete(scheduleId, caller.ownerId);
-        return {
-          text: [head(view), 'Deleted.'].join('\n'),
-          scheduleId,
-          accessDropped: false,
-        };
-      }
-    }
-  }
-
-  const manageSchedule: InCommitAgentTool<ScheduleToolArgs> = {
+  private readonly manageSchedule: InCommitAgentTool<ScheduleToolArgs> = {
     name: MANAGE_SCHEDULE_TOOL,
     description: MANAGE_DESCRIPTION,
     argsSchema: ScheduleToolArgsSchema,
@@ -363,22 +199,173 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
       ruleKind: rule?.kind,
       target,
     }),
-    async execute({ args, caller, callId }) {
+    execute: async ({ args, caller, callId }) => {
       try {
-        const done = await act(args, caller);
+        const acted = await this.act(ScheduleCallSchema.parse(args), caller);
         // The runner's record of the call has neither the schedule a create made nor the access a change took away.
-        logger.info('schedule tool call', {
+        this.logger.info('schedule tool call', {
           agentId: caller.agentId,
           callId,
-          scheduleId: done.scheduleId,
-          accessDropped: done.accessDropped,
+          scheduleId: acted.scheduleId,
+          accessDropped: acted.accessDropped,
         });
-        return { kind: 'done', outcome: 'success', text: done.text };
+        return done(acted.text);
       } catch (error) {
         return refusalOf(error);
       }
     },
   };
 
-  return [listSchedules, manageSchedule] as const;
+  constructor(
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    private readonly schedules: SchedulesService,
+    /** Tells the assistant's conversation: its id is issued to a user. */
+    private readonly users: IdentityUsersRepository,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'schedules.chat_tools' });
+  }
+
+  onModuleInit(): void {
+    this.registry.register(this.listSchedules);
+    this.registry.register(this.manageSchedule);
+  }
+
+  /**
+   * Where a named target puts the runs: whatever the model named, a schedule made or moved from the assistant's
+   * conversation comes to it.
+   */
+  private async placeOf(
+    named: ScheduleBody['target'],
+    { rootId }: Caller,
+  ): Promise<Pick<ScheduleBody, 'target' | 'conversationId'>> {
+    if (
+      named === 'this_conversation' ||
+      (await this.users.assistantOwner(rootId)) !== undefined
+    )
+      return { target: 'this_conversation', conversationId: rootId };
+    return { target: named, conversationId: null };
+  }
+
+  /** The body of a change: the saved one with the named fields over it, always `read`. */
+  private async changeBody(
+    call: Extract<ScheduleCall, { action: 'change' }>,
+    caller: Caller,
+  ): Promise<{ body: ScheduleBody; was: ScheduleBody }> {
+    const saved = await this.schedules.savedBody(
+      call.scheduleId,
+      caller.ownerId,
+    );
+    const was = saved.body;
+    // A target names the conversation of the call; without one a deleted conversation moves to it.
+    const target =
+      call.target ??
+      (was.target === 'this_conversation' && saved.conversationDeleted
+        ? 'this_conversation'
+        : undefined);
+    const place =
+      target === undefined
+        ? { target: was.target, conversationId: was.conversationId }
+        : await this.placeOf(target, caller);
+    return {
+      was,
+      body: {
+        name: call.name ?? was.name,
+        instruction: call.instruction ?? was.instruction,
+        agentId: call.agentId === undefined ? was.agentId : call.agentId,
+        rule: call.rule ?? was.rule,
+        timeZone: call.timeZone ?? was.timeZone,
+        ...place,
+        language: was.language,
+        access: ScheduleAccessSchema.enum.read,
+      },
+    };
+  }
+
+  /** Runs the action through the service; the result's first line names the schedule. */
+  private async act(call: ScheduleCall, caller: Caller): Promise<Acted> {
+    const { ownerId } = caller;
+    switch (call.action) {
+      case 'create': {
+        const defaults = await this.schedules.chatDefaults(ownerId);
+        const view = await this.schedules.create(
+          ownerId,
+          {
+            ...(call.name === undefined ? {} : { name: call.name }),
+            instruction: call.instruction,
+            agentId: call.agentId ?? null,
+            rule: call.rule,
+            timeZone: call.timeZone ?? defaults.timeZone,
+            ...(await this.placeOf(call.target, caller)),
+            language: defaults.language,
+            access: ScheduleAccessSchema.enum.read,
+          },
+          'chat_tool',
+        );
+        return {
+          text: [
+            headLine(view),
+            `Created. ${nextRunLine(view)}`,
+            placeLine(view, caller.rootId),
+          ].join('\n'),
+          scheduleId: view.id,
+          accessDropped: false,
+        };
+      }
+      case 'change': {
+        const { scheduleId } = call;
+        const { body, was } = await this.changeBody(call, caller);
+        const view = await this.schedules.update(
+          scheduleId,
+          ownerId,
+          body,
+          'chat_tool',
+        );
+        const accessDropped = was.access === ScheduleAccessSchema.enum.full;
+        return {
+          text: [
+            headLine(view),
+            ...(accessDropped ? [SCHEDULE_ACCESS_DROPPED_LINE] : []),
+            `Changed. ${nextRunLine(view)}`,
+            placeLine(view, caller.rootId),
+          ].join('\n'),
+          scheduleId,
+          accessDropped,
+        };
+      }
+      case 'pause': {
+        const { scheduleId } = call;
+        const view = await this.schedules.pause(scheduleId, ownerId);
+        return {
+          text: [headLine(view), 'Paused.'].join('\n'),
+          scheduleId,
+          accessDropped: false,
+        };
+      }
+      case 'resume': {
+        const { scheduleId } = call;
+        const view = await this.schedules.resume(scheduleId, ownerId);
+        return {
+          text: [
+            headLine(view),
+            `Resumed. ${nextRunLine(view)}`,
+            placeLine(view, caller.rootId),
+          ].join('\n'),
+          scheduleId,
+          accessDropped: false,
+        };
+      }
+      case 'delete': {
+        const { scheduleId } = call;
+        const view = await this.schedules.get(scheduleId, ownerId);
+        await this.schedules.delete(scheduleId, ownerId);
+        return {
+          text: [headLine(view), 'Deleted.'].join('\n'),
+          scheduleId,
+          accessDropped: false,
+        };
+      }
+    }
+  }
 }

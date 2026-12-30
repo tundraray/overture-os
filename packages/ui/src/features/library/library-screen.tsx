@@ -1,6 +1,6 @@
 'use client';
 
-import { AppLink, useAppPlatform, useLogger } from '../../app-platform';
+import { AppLink, useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import { cn } from '../../utils';
 import {
@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '../../dropdown-menu';
 import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { PageContainer } from '../../page-container';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { sharedWithViewer, shownInLibrary } from './record-rules';
@@ -19,7 +19,7 @@ import { PageHeader } from '../../page-header';
 import { CardGrid } from './record-card';
 import { LoadingGroups, RecordGroup } from './record-group';
 import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import { useStore } from 'zustand';
@@ -87,7 +87,6 @@ function groupsOf(
 export function LibraryScreen() {
   const { libraryIndex } = useShellServices();
   const { status, records } = useStore(libraryIndex);
-  const logger = useLogger();
   const inChat = useInChat();
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
@@ -98,10 +97,7 @@ export function LibraryScreen() {
 
   useLibraryListRead();
 
-  // After the move to the page, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [logger]);
+  useFocusPageTitle();
 
   return (
     <PageContainer variant="wide">

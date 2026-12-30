@@ -277,9 +277,9 @@ function roundTaskWrite(
  *   the default chat model, checked by `resolveStart` on behalf of the starter for its tests not started; one
  *   decision on one finished run without a verdict — `completed` goes to the judge with the user's
  *   description or else the agent's, any other end fails the test with its outcome.
- * - In the commit: the tests read again, the runs started as children (`test:{n}:{k}`), a refused start failing
- *   its tests, the verdict written into its empty place, the whole list written back, the pool moved. The round's
- *   task is in progress until its last verdict. The last verdict of round 1 closes task 2 and either reopens task 3
+ * - In the commit: the runs started as children (`test:{n}:{k}`), a refused start failing its tests, the whole
+ *   list with this step's verdicts written back, the pool moved. The round's task is in progress until its last
+ *   verdict. The last verdict of round 1 closes task 2 and either reopens task 3
  *   with a notice of the round or, with no failure, skips it; the last verdict of the automatic fix
  *   closes tasks 3 and 4; that of a requested round closes the task it added. A round judged whole hands the turn to
  *   the model, which sums the round up for the user and ends the trainer with that answer.
@@ -393,13 +393,7 @@ export async function runTestRunStep(
 
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
-    const fresh = (await trainer.trainingRows.find(row.id))!;
-    const tests = withVerdicts(
-      withStoppedTestsReset(fresh.tests, round, statuses),
-      round,
-      refusal,
-      judged,
-    );
+    const tests = [...settled];
     if (restarted > 0)
       ctx.logger.info('test run stopped tests restarted', {
         trainingId: row.id,
@@ -451,8 +445,6 @@ export async function runTestRunStep(
       await auditStartRefusal(trainer.audit, resolution);
     if (judgeResolution?.kind === 'started')
       for (const { index, prompt } of starts) {
-        const slot = tests[index]!.rounds[round - 1];
-        if (slot === undefined || slot.judgeRunId !== null) continue;
         const judgeRunId = await startChild(
           { sessions: trainer.sessions, maxDepth: trainer.maxDepth },
           {
@@ -477,14 +469,15 @@ export async function runTestRunStep(
           judgeRunId,
           model: judgeResolution.run.model,
         });
-        tests[index] = withRound(tests[index]!, round, {
-          ...slot,
+        const test = tests[index]!;
+        tests[index] = withRound(test, round, {
+          ...test.rounds[round - 1]!,
           judgeRunId,
         });
       }
     if (judgeResolution?.kind === 'refused')
       await auditStartRefusal(trainer.audit, judgeResolution);
-    await trainer.trainingRows.writeTests(row.id, tests);
+    await trainer.trainingRows.update(row.id, { tests });
     for (const decided of judged)
       ctx.logger.info('test judged', {
         trainingId: row.id,
@@ -642,8 +635,7 @@ async function judgeNext(
     if (slot.judgeRunId !== null) {
       const judge = await trainer.tasks.get(slot.judgeRunId, owner);
       if (!isFinished(judge.status)) continue;
-      const { end, failure } = judgeEndOf(judge);
-      const assessment = assessOne(end, failure);
+      const assessment = assessOne(judgeEndOf(judge));
       // The threshold is read when a judge ends.
       settings ??= selfLearningSettings(trainer.settingsRows);
       judged.push({

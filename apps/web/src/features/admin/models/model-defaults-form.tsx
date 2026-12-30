@@ -2,7 +2,7 @@
 
 import {
   cn,
-  ModelList,
+  ModelFieldList,
   type ModelListRow,
   settingsHeading,
   Field,
@@ -199,7 +199,7 @@ type DefaultModelFieldProps = {
   disabled: boolean;
 };
 
-/** MP-01, MK-07: a default model in `ModelList`, «Not chosen» pinned above the models; hint, warning, field error. */
+/** A default model in `ModelFieldList`, «Not chosen» pinned above the models; hint, warning, field error. */
 function DefaultModelField({
   id,
   label,
@@ -227,8 +227,7 @@ function DefaultModelField({
       <FieldLabel htmlFor={id} className="font-medium text-foreground">
         {label}
       </FieldLabel>
-      <ModelList
-        variant="field"
+      <ModelFieldList
         id={id}
         rows={rows}
         selected={value}

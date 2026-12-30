@@ -8,6 +8,7 @@ import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 
+import { jsonObjectOf } from '../json-object';
 import type { AnswerPart, RequestTool } from '../session/history-entries';
 import {
   type LanguageModel,
@@ -563,15 +564,19 @@ function inUsualOrder(parts: readonly AnswerPart[]): boolean {
   );
 }
 
-/**
- * What the full stream carried: the answer's text, the order of its parts, and each streamed tool call's name and
- * arguments text by call id.
- */
+/** A tool call as the stream carried it so far. */
+interface StreamedCall {
+  /** The name of its streaming start; `undefined` when it had none. */
+  readonly toolName: string | undefined;
+  /** The text of its arguments; `undefined` before their first part. */
+  readonly argsText: string | undefined;
+}
+
+/** What the full stream carried: the answer's text, the order of its parts and each streamed tool call by its id. */
 interface StreamedParts {
   readonly text: string;
   readonly parts: readonly AnswerPart[];
-  readonly argsTexts: Map<string, string>;
-  readonly toolNames: Map<string, string>;
+  readonly calls: ReadonlyMap<string, StreamedCall>;
 }
 
 /**
@@ -588,8 +593,7 @@ async function readParts(
     onToolArgs,
   }: Pick<StreamTurnOptions, 'onText' | 'onReasoning' | 'onToolArgs'>,
 ): Promise<StreamedParts> {
-  const toolNames = new Map<string, string>();
-  const argsTexts = new Map<string, string>();
+  const calls = new Map<string, StreamedCall>();
   const parts: AnswerPart[] = [];
   // The output keeps one reasoning part and one call per id, so an id has one place too.
   const placed = new Set<string>();
@@ -618,19 +622,23 @@ async function readParts(
     } else if (part.type === 'reasoning-delta' && part.payload.text !== '')
       onReasoning?.(part.payload.text);
     else if (part.type === 'tool-call-input-streaming-start')
-      toolNames.set(part.payload.toolCallId, part.payload.toolName);
+      calls.set(part.payload.toolCallId, {
+        toolName: part.payload.toolName,
+        argsText: calls.get(part.payload.toolCallId)?.argsText,
+      });
     else if (part.type === 'tool-call-delta') {
       const { toolCallId, argsTextDelta } = part.payload;
-      const tool = part.payload.toolName ?? toolNames.get(toolCallId);
+      const known = calls.get(toolCallId);
+      const tool = part.payload.toolName ?? known?.toolName;
       if (tool !== undefined)
         onToolArgs?.({ callId: toolCallId, tool, text: argsTextDelta });
-      argsTexts.set(
-        toolCallId,
-        (argsTexts.get(toolCallId) ?? '') + argsTextDelta,
-      );
+      calls.set(toolCallId, {
+        toolName: known?.toolName,
+        argsText: (known?.argsText ?? '') + argsTextDelta,
+      });
     } else if (
       part.type === 'tool-call' &&
-      !argsTexts.has(part.payload.toolCallId) &&
+      calls.get(part.payload.toolCallId)?.argsText === undefined &&
       part.payload.args !== undefined
     )
       // A provider that does not stream the arguments gives the whole call at once: its arguments are one part.
@@ -640,38 +648,37 @@ async function readParts(
         text: JSON.stringify(part.payload.args),
       });
   }
-  return { text, parts, argsTexts, toolNames };
+  return { text, parts, calls };
+}
+
+/** A call with its arguments; without them (`undefined`) it keeps the text the model wrote, and the tool step refuses it. */
+function toolCallOf(
+  call: Pick<AgentToolCall, 'toolCallId' | 'toolName'>,
+  args: unknown,
+  argsText: string,
+): AgentToolCall {
+  const { toolCallId, toolName } = call;
+  return args === undefined
+    ? { toolCallId, toolName, args: null, unparsedArgs: argsText }
+    : { toolCallId, toolName, args };
 }
 
 /**
  * The tool calls of an answer the provider cut, as its stream carried them: each streamed call with a known tool, its
  * arguments parsed when they are a whole JSON object, else `null` with the text, so the tool step refuses it and the model reads why.
  */
-function cutToolCalls({
-  argsTexts,
-  toolNames,
-}: StreamedParts): AgentToolCall[] {
-  return [...argsTexts].flatMap(([toolCallId, text]) => {
-    const toolName = toolNames.get(toolCallId);
-    if (toolName === undefined) return [];
-    const args = jsonObjectOf(text);
-    return [
-      args === null
-        ? { toolCallId, toolName, args: null, unparsedArgs: text }
-        : { toolCallId, toolName, args },
-    ];
-  });
-}
-
-function jsonObjectOf(text: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+function cutToolCalls({ calls }: StreamedParts): AgentToolCall[] {
+  return [...calls].flatMap(([toolCallId, { toolName, argsText }]) =>
+    toolName === undefined || argsText === undefined
+      ? []
+      : [
+          toolCallOf(
+            { toolCallId, toolName },
+            jsonObjectOf(argsText) ?? undefined,
+            argsText,
+          ),
+        ],
+  );
 }
 
 /** The usage of an answer the provider reported none for; `ModelClient` records it by its estimate. */
@@ -808,19 +815,11 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         toolCalls: [
           ...toolCalls.map(({ payload }) =>
             // Mastra leaves `args` out when it cannot parse the model's JSON; null keeps the call, the tool step refuses it.
-            payload.args === undefined
-              ? {
-                  toolCallId: payload.toolCallId,
-                  toolName: payload.toolName,
-                  args: null,
-                  unparsedArgs:
-                    streamed.argsTexts.get(payload.toolCallId) ?? '',
-                }
-              : {
-                  toolCallId: payload.toolCallId,
-                  toolName: payload.toolName,
-                  args: payload.args,
-                },
+            toolCallOf(
+              payload,
+              payload.args,
+              streamed.calls.get(payload.toolCallId)?.argsText ?? '',
+            ),
           ),
           ...lostCalls,
         ],

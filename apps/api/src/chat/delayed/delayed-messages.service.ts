@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  signalConversation,
+  signalChange,
   ConversationOperations,
   ShownMessages,
 } from '@overture-os/agents';
@@ -321,12 +321,9 @@ export class DelayedMessagesService implements OnModuleInit {
     return rootId;
   }
 
-  /** The conversation's live streams reread it with its delayed messages (DC-10), when the transaction commits. */
+  /** The conversation's live streams reread it with its delayed messages, when the transaction commits. */
   private signal(threadId: string, ownerId: string): Promise<void> {
-    return signalConversation(this.taskRows, {
-      ownerId,
-      event: { type: 'change', data: { threadId, kind: 'state' } },
-    });
+    return signalChange(this.taskRows, { ownerId, threadId, kind: 'state' });
   }
 
   private fieldsOf(row: DelayedMessageRow) {

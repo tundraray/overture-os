@@ -59,6 +59,12 @@ export function createCurrentUserStore({
         logger.warn('current user read failed', describeApiError(error)),
     ));
 
+  /** Changes fields of the read user; nothing while he is not read. */
+  const change = (patch: (user: CurrentUser) => Partial<CurrentUser>): void => {
+    const { user } = state.getState();
+    if (user !== null) state.setState({ user: { ...user, ...patch(user) } });
+  };
+
   return Object.assign(state, {
     load: (): void => void load(),
     isAssistant: async (threadId: string): Promise<boolean> => {
@@ -66,47 +72,18 @@ export function createCurrentUserStore({
       return state.getState().user?.assistant.threadId === threadId;
     },
     revokeAdmin: (): void => {
-      const { user } = state.getState();
-      if (user === null || !user.isAdmin) return;
-      state.setState({ user: { ...user, isAdmin: false } });
+      if (state.getState().user?.isAdmin) change(() => ({ isAdmin: false }));
     },
-    setLanguage: (language: Language): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({ user: { ...user, language } });
-    },
-    setNotificationLevel: (notificationLevel: NotificationLevel): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({ user: { ...user, notificationLevel } });
-    },
-    setTheme: (theme: ThemeId | null): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({ user: { ...user, theme } });
-    },
-    setAssistantName: (name: string | null): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({
-        user: { ...user, assistant: { ...user.assistant, name } },
-      });
-    },
-    setOrganizationTheme: (organizationTheme: ThemeId): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({ user: { ...user, organizationTheme } });
-    },
-    setNewsSeen: (newsSeenId: string): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({ user: { ...user, newsSeenId } });
-    },
-    setTourDone: (): void => {
-      const { user } = state.getState();
-      if (user === null) return;
-      state.setState({ user: { ...user, tourDone: true } });
-    },
+    setLanguage: (language: Language): void => change(() => ({ language })),
+    setNotificationLevel: (notificationLevel: NotificationLevel): void =>
+      change(() => ({ notificationLevel })),
+    setTheme: (theme: ThemeId | null): void => change(() => ({ theme })),
+    setAssistantName: (name: string | null): void =>
+      change(({ assistant }) => ({ assistant: { ...assistant, name } })),
+    setOrganizationTheme: (organizationTheme: ThemeId): void =>
+      change(() => ({ organizationTheme })),
+    setNewsSeen: (newsSeenId: string): void => change(() => ({ newsSeenId })),
+    setTourDone: (): void => change(() => ({ tourDone: true })),
   });
 }
 

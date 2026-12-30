@@ -2,19 +2,17 @@
 
 import { useTranslations } from 'use-intl';
 import { FlaskConical } from 'lucide-react';
-import {
-  libraryApi,
-  type TrainingCardPartData,
-  type TrainingRoundPartData,
+import type {
+  TrainingCardPartData,
+  TrainingRoundPartData,
 } from '@overture-os/client';
 import { MarkLine } from '../../history-mark';
-import { useReloadOnThreadChange } from '../../session-task-list';
+import { trainingStatusKey } from '../../agent-status';
 import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
 import { useTaskSubject } from '../../lib/shell/chat-tasks';
-import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
 import { roundLine, roundSummary, type RoundLine } from './round-summary';
+import { useTrainingView } from './use-training-view';
 
 /** A round's line at its end: the recommended attempts, or why there is none. */
 function useLineText(): (line: RoundLine) => string {
@@ -98,18 +96,7 @@ function LatestTrainingCompact({
   const tStatus = useTranslations('agents.trainingStatus');
   const lineText = useLineText();
   const taskSubject = useTaskSubject();
-  const view = useResource(
-    () => libraryApi.training(agentId, trainingId),
-    `training:${agentId}:${trainingId}`,
-    'library',
-    useReadErrors(),
-  );
-  // The training's conversation is its root's: its id is the training's.
-  useReloadOnThreadChange(
-    view.data === undefined ? null : trainingId,
-    view.reload,
-  );
-  const data = view.data;
+  const data = useTrainingView(agentId, trainingId);
   const working = data?.status === 'running';
   const current = data?.pool.find((task) => task.status === 'in_progress');
   const line =
@@ -121,13 +108,7 @@ function LatestTrainingCompact({
           : t('now', { task: taskSubject(current.subject) })
         : data.status === 'done'
           ? lineText(roundSummary(data).line)
-          : tStatus(
-              data.status === 'failed'
-                ? 'failedNoReason'
-                : data.cappedAt !== null
-                  ? 'capped'
-                  : 'stopped',
-            );
+          : tStatus(trainingStatusKey(data.status, data.cappedAt !== null));
   return (
     <CompactCard
       Icon={FlaskConical}

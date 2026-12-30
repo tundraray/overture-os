@@ -1,6 +1,6 @@
 import type { RunNumbers } from '@overture-os/contracts';
 
-import type { RunProfile } from './run-profile';
+import { noErrors, type RunProfile } from './run-profile';
 
 /** How many items each top list of the profile holds. */
 const TOP = 10;
@@ -92,13 +92,7 @@ export function behaviourProfile(
   calls: readonly ProfiledCall[],
   runs: readonly ProfiledRun[],
 ): BehaviourProfile {
-  const errors: RunNumbers['errors'] = {
-    invalidArguments: 0,
-    refusals: 0,
-    connection: 0,
-    limits: 0,
-    procedures: 0,
-  };
+  const errors = noErrors();
   for (const { profile } of runs)
     for (const kind of Object.keys(errors) as (keyof typeof errors)[])
       errors[kind] += profile.errors[kind];

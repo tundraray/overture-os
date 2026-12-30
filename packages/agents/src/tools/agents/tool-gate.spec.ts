@@ -38,19 +38,18 @@ import {
   createMessageAgentTool,
   createStopAgentTool,
 } from './agent-control-tools';
-import { gateStart, type StartTarget } from './tool-gate';
 import {
   type McpSessionTool,
   type SessionTool,
   sessionToolOf,
 } from '../tool-registry';
 import { checkCall } from '../call-check';
+import { CodeCalls } from '../code-call';
+import { McpCalls } from '../tool-execution';
 import { ToolRunner } from '../tool-runner';
 
-// AC-03.1, AC-11.3, DC-6 (a refused call never reaches the server and carries its reason); data-model DC-27
-// (nobody starts a deep agent's name with start_agent, the refusal says why); design-access.md DC-1, DC-4, AC-16.1,
-// AC-17.1, AC-18.1 (the server–tool pair of a call from code, one audit record per refusal); tool-declaration.md (a
-// call runs only from the turn's tools, with no second check of the gate).
+// A refused call never reaches the server and carries its reason; the server–tool pair of a call from code is checked,
+// with one audit record per refusal; a call runs only from the turn's tools, with no second check of the gate.
 const OWNER = 'user-1';
 /** No query is made: the specs stop before any table is read. */
 const DB = new Db({} as Database);
@@ -205,25 +204,27 @@ interface RunnerDoubles {
   readonly listings?: readonly (readonly McpSessionTool[])[];
 }
 
-/** A runner over the gate double whose client sends nothing: a call that reaches a server throws. */
-function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
+/** The step's runner and the calls from code over the gate double; the client throws on a call that reaches a server. */
+interface Runners {
+  readonly runner: ToolRunner;
+  readonly codeCalls: CodeCalls;
+}
+
+function runnersOf(doubles: RunnerDoubles = {}): Runners {
   const listings = [...(doubles.listings ?? [])];
-  const runner = new ToolRunner(
-    new CallRecords(
-      new History(new MessagesRepository(DB)),
-      new CodeCallsRepository(DB),
-      new ToolResultsRepository(DB),
-      new BackgroundRuns(),
-      { after: async (text) => text },
-      () => Promise.resolve(),
-      (text) => text,
-    ),
+  const callRecords = new CallRecords(
+    new History(new MessagesRepository(DB)),
+    new CodeCallsRepository(DB),
+    new ToolResultsRepository(DB),
+    new BackgroundRuns(),
+    { after: async (text) => text },
+    () => Promise.resolve(),
+    (text) => text,
+  );
+  const unread = { holdChangeOf: async () => false };
+  const mcpCalls = new McpCalls(
     { callTool: NO_SERVER_CALLS },
     { credentialsFor: doubles.credentialsFor ?? NO_SERVER_CALLS },
-    gateOf(doubles.pairs ?? []),
-    async (entry) => {
-      doubles.audits?.push(entry);
-    },
     { mcpCallTimeoutMs: 1000 },
     {
       read: async () => ({
@@ -239,14 +240,21 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
     (text) => text,
     { answer: NO_SERVER_CALLS },
     { request: NO_SERVER_CALLS },
+    unread,
+  );
+  const codeCalls = new CodeCalls(
+    gateOf(doubles.pairs ?? []),
+    async (entry) => {
+      doubles.audits?.push(entry);
+    },
+    mcpCalls,
     {
       declaredMcpTools: async () => [
         ...((listings.length > 1 ? listings.shift() : listings[0]) ?? []),
       ],
     },
-    { holdChangeOf: async () => false },
   );
-  return runner;
+  return { runner: new ToolRunner(callRecords, mcpCalls, unread), codeCalls };
 }
 
 /** `checkCall` against the turn's tools; a check calls no server. */
@@ -294,17 +302,7 @@ const INLINE_LINE_BREAKS = [
 ] as const;
 const RUN_CLASSES = ['read', 'write'] as const;
 
-/** DC-27: the text of a refusal of a deep agent's name says who starts it. */
-const DEEP_AGENT_NAME: Gate = {
-  kind: 'refused',
-  reason: 'not_allowed',
-  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
-};
-
-const START: StartTarget = { kind: 'name', recordKind: 'agent' };
-
-type Gate =
-  { kind: 'allowed' } | { kind: 'refused'; reason: string; text?: string };
+type Gate = { kind: 'allowed' } | { kind: 'refused'; reason: string };
 
 function kindOf(gate: { kind: string; reason?: string }): Gate {
   return gate.kind === 'allowed'
@@ -362,13 +360,6 @@ describe('a tool call is refused with its reason or allowed', () => {
         { kind: 'allowed' },
       ],
     ),
-    ['a name of an agent', () => gateStart(START), { kind: 'allowed' }],
-    [
-      "a deep agent's name",
-      () => gateStart({ kind: 'name', recordKind: 'deep_agent' }),
-      DEEP_AGENT_NAME,
-    ],
-    ['a fork', () => gateStart({ kind: 'fork' }), { kind: 'allowed' }],
   ])('%s', async (_, gate, expected) => {
     expect(await gate()).toEqual(expected);
   });
@@ -481,13 +472,13 @@ const DENIED_SEARCH: AccessDeniedEntry = {
 async function admission(
   pairs: readonly string[] | 'owner_disabled',
   act: (
-    runner: ToolRunner,
+    runners: Runners,
     audits: AuditRecord[],
   ) => Promise<{ kind: string; reason?: string } | string>,
 ): Promise<Admission> {
   const audits: AuditRecord[] = [];
   let credentialsRead = 0;
-  const runner = runnerOf({
+  const runners = runnersOf({
     pairs,
     audits,
     listings: [[MCP_TOOL]],
@@ -496,7 +487,7 @@ async function admission(
       return { kind: 'server_gone' };
     },
   });
-  const end = await act(runner, audits).then(
+  const end = await act(runners, audits).then(
     (result) =>
       typeof result === 'string'
         ? result
@@ -525,8 +516,8 @@ describe("a call from code is admitted only when the gate allows its server–to
     [
       'a call from code to a pair the gate does not allow',
       () =>
-        admission(['logs/tail'], (runner) =>
-          runner.callFromCode(
+        admission(['logs/tail'], ({ codeCalls }) =>
+          codeCalls.call(
             { name: MCP_TOOL.name, args: { query: 'error' } },
             {
               caller: CALLER,
@@ -543,13 +534,15 @@ describe("a call from code is admitted only when the gate allows its server–to
       // The pair was taken away after the turn began: the call still reaches the credentials (tool-declaration.md).
       "a direct call of the turn's tools, its pair taken away since",
       () =>
-        admission([], (runner) => runner.runOutside(resolvedSearch(), OUTSIDE)),
+        admission([], ({ runner }) =>
+          runner.runOutside(resolvedSearch(), OUTSIDE),
+        ),
       { end: 'refused tool_not_in_definition', audits: [], credentialsRead: 1 },
     ],
     [
       "a changing tool outside the turn's tools in the tool step: no confirmation request, no audit, the agent goes on",
       () =>
-        admission(['logs/search'], async (runner, audits) => {
+        admission(['logs/search'], async ({ runner }, audits) => {
           // The start and the tool step read only these of the agent's dependencies.
           const deps: Pick<
             BaseAgent,
@@ -803,13 +796,13 @@ describe('the arguments of a call are held against the tool schema: a refusal na
   it('a call from code refused for its arguments carries the same error and one tool_call_refused record, and reaches no server', async () => {
     const audits: AuditRecord[] = [];
     const tool = searchWith(SEARCH_SCHEMA);
-    const runner = runnerOf({
+    const { codeCalls } = runnersOf({
       pairs: ['logs/search'],
       audits,
       listings: [[tool]],
     });
 
-    const execution = await runner.callFromCode(
+    const execution = await codeCalls.call(
       { name: tool.name, args: { limit: 5 } },
       {
         caller: CALLER,
@@ -864,7 +857,7 @@ describe('every call of a script is checked against the tools as they are at tha
 
   it('a tool switched off between two calls of one run', async () => {
     let credentialsRead = 0;
-    const runner = runnerOf({
+    const { codeCalls } = runnersOf({
       pairs: ['logs/search'],
       listings: [
         [MCP_TOOL],
@@ -876,7 +869,7 @@ describe('every call of a script is checked against the tools as they are at tha
       },
     });
     const call = () =>
-      runner.callFromCode({ name: MCP_TOOL.name, args: {} }, scopeOf('read'));
+      codeCalls.call({ name: MCP_TOOL.name, args: {} }, scopeOf('read'));
 
     await call();
     expect(credentialsRead).toBe(1);
@@ -894,29 +887,26 @@ describe('every call of a script is checked against the tools as they are at tha
   ] as const)(
     'a changing tool the confirmed code does not name, in a %s run',
     async (runClass, reason) => {
-      const runner = runnerOf({ pairs: ['logs/purge'], listings: [[PURGE]] });
+      const { codeCalls } = runnersOf({
+        pairs: ['logs/purge'],
+        listings: [[PURGE]],
+      });
 
       expect(
-        await runner.callFromCode(
-          { name: PURGE.name, args: {} },
-          scopeOf(runClass),
-        ),
+        await codeCalls.call({ name: PURGE.name, args: {} }, scopeOf(runClass)),
       ).toMatchObject({ kind: 'refused', reason });
     },
   );
 
   // Catches: a tool the user confirmed as reading that changes data under the same card.
   it('a tool confirmed as reading that became a changing one', async () => {
-    const runner = runnerOf({
+    const { codeCalls } = runnersOf({
       pairs: ['logs/search'],
       listings: [[{ ...MCP_TOOL, mcp: { ...MCP_TOOL.mcp, readOnly: false } }]],
     });
 
     expect(
-      await runner.callFromCode(
-        { name: MCP_TOOL.name, args: {} },
-        scopeOf('write'),
-      ),
+      await codeCalls.call({ name: MCP_TOOL.name, args: {} }, scopeOf('write')),
     ).toMatchObject({ kind: 'refused', reason: 'not_in_confirmed_script' });
   });
 });
@@ -975,6 +965,8 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(stopped).toEqual(expected);
   });
 
+  const REVIVAL_TERMS = { mayTrain: false, trainingCapUsd: 1 };
+
   it('message_agent to its own script', async () => {
     const tool = createMessageAgentTool({
       tasks,
@@ -984,6 +976,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'script-1', message: 'hurry' }),
+        prepared: REVIVAL_TERMS,
         effects: {
           enqueue: NO_SERVER_CALLS,
         } as unknown as Parameters<typeof tool.execute>[0]['effects'],
@@ -1023,6 +1016,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'cli-1', message: 'go on' }),
+        prepared: REVIVAL_TERMS,
         installationId: 'computer-1',
         effects: {
           enqueue: async (message: unknown) => {

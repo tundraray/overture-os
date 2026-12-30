@@ -1,7 +1,11 @@
 'use client';
 
 import { threadPath } from '@overture-os/contracts';
-import { type PanelTab, archivePath, projectsPath } from '@overture-os/client';
+import {
+  type PanelTab,
+  ARCHIVE_PATH,
+  PROJECTS_PATH,
+} from '@overture-os/client';
 import { useSidebar } from '../../../sidebar';
 import type { PaletteStep, PaletteChoice } from './palette-list';
 import { useAppPath, useLogger } from '../../../app-platform';
@@ -16,12 +20,14 @@ import {
   useArchiveThread,
 } from '../history/use-archive-thread';
 import { useRestoreFromArchive } from '../../../lib/shell/use-restore-from-archive';
-import { goTargetPath, type PaletteCommand } from './palette-commands';
+import {
+  goTargetPath,
+  type GeneralCommand,
+  type ThreadCommand,
+} from './palette-commands';
 import { SETTINGS_INDEX, settingsHref } from './settings-index';
 
 type PaletteChoiceInput = {
-  /** The conversation open in the main area; absent outside a conversation. */
-  remoteId: string | undefined;
   /** The runtime's item of the open conversation and its title. */
   itemId: string;
   title: string | undefined;
@@ -36,7 +42,6 @@ type PaletteChoiceInput = {
 
 /** What choosing a row of the palette does (HO-11): a command, a found conversation, a section or a step's name. */
 export function usePaletteChoice({
-  remoteId,
   itemId,
   title,
   views,
@@ -57,117 +62,122 @@ export function usePaletteChoice({
   const pathname = useAppPath();
   const feed = useFeed();
 
-  const runCommand = (command: PaletteCommand): void => {
-    const thread = remoteId;
-    switch (command.kind) {
+  const runThreadCommand = ({ kind, threadId }: ThreadCommand): void => {
+    switch (kind) {
       case 'move':
-        goToStep('move');
+        goToStep({ kind: 'move', threadId });
         return;
       case 'rename':
-        goToStep('rename');
+        goToStep({ kind: 'rename' });
         return;
-      default:
-        break;
+      case 'pin':
+      case 'unpin':
+        onRun(
+          () =>
+            void services.places.place(threadId, {
+              place: kind === 'pin' ? 'pinned' : 'dates',
+            }),
+        );
+        return;
+      case 'archive':
+        onRun(
+          () =>
+            void archiveThread({ id: itemId, remoteId: threadId }).then(
+              (done) => {
+                if (done)
+                  showArchivedNotice(title, () => void restore(threadId));
+              },
+            ),
+        );
+        return;
+      case 'restore':
+        onRun(() => void restore(threadId));
+        return;
+      case 'export':
+        onRun(() => void exportThread(threadId, title));
+        return;
+      case 'copy-link':
+        onRun(() => void copyThreadLink(threadId));
+        return;
+      case 'compact':
+        // A failure is logged by the store; 409 re-reads the view and the command goes.
+        onRun(() => void feed?.compact().catch(() => undefined));
+        return;
+      case 'find-in-conversation':
+        onRun(() => actions.findInConversation());
+        return;
     }
-    onRun(() => {
-      switch (command.kind) {
-        case 'pin':
-        case 'unpin':
-          if (thread !== undefined)
-            void services.places.place(thread, {
-              place: command.kind === 'pin' ? 'pinned' : 'dates',
-            });
-          return;
-        case 'archive':
-          if (thread === undefined) return;
-          void archiveThread({ id: itemId, remoteId: thread }).then((done) => {
-            if (done) showArchivedNotice(title, () => void restore(thread));
-          });
-          return;
-        case 'restore':
-          if (thread !== undefined) void restore(thread);
-          return;
-        case 'export':
-          if (thread !== undefined) void exportThread(thread, title);
-          return;
-        case 'copy-link':
-          if (thread !== undefined) void copyThreadLink(thread);
-          return;
-        case 'compact':
-          // A failure is logged by the store; 409 re-reads the view and the command goes (context-compaction KD-10).
-          feed?.compact().catch(() => undefined);
-          return;
-        case 'find-in-conversation':
-          actions.findInConversation();
-          return;
-        case 'new-chat':
-          actions.newChat();
-          return;
-        case 'import':
-          actions.importFromFile();
-          return;
-        case 'open-projects':
-          actions.leaveTo(projectsPath());
-          return;
-        case 'open-archive':
-          actions.leaveTo(archivePath());
-          return;
-        case 'collapse-list':
-        case 'expand-list':
-          sidebar.toggleSidebar();
-          return;
-        case 'open-panel':
-        case 'hide-panel':
-          services.panel.toggle();
-          return;
-        case 'shortcuts':
-          actions.openShortcuts();
-          return;
-        case 'tour':
-          actions.openTour();
-          return;
-        case 'view': {
-          const tab = views.find((view) => view.kind === command.view);
-          if (tab !== undefined) services.panel.open(panelThreadId, tab);
-          return;
-        }
-        case 'reopen-tab':
-          actions.reopenClosedTab();
-          return;
-        case 'go':
-          actions.leaveTo(goTargetPath(command.target));
-          return;
-        case 'setting': {
-          const entry = SETTINGS_INDEX.find(
-            (candidate) => candidate.label === command.label,
-          );
-          if (entry === undefined) return;
-          // Another page focuses the group from its address once it opens; on its own page the group is focused here.
-          if (pathname !== entry.path) {
-            actions.leaveTo(settingsHref(entry));
-            return;
-          }
-          focusShellTarget(
-            entry.anchor === null
-              ? 'page-title'
-              : anchorFocusTarget(entry.anchor),
-            logger,
-            { byCommand: true },
-          );
-          return;
-        }
-        default:
-          return;
+  };
+
+  const runGeneralCommand = (command: GeneralCommand): void => {
+    switch (command.kind) {
+      case 'new-chat':
+        actions.newChat();
+        return;
+      case 'import':
+        actions.importFromFile();
+        return;
+      case 'open-projects':
+        actions.leaveTo(PROJECTS_PATH);
+        return;
+      case 'open-archive':
+        actions.leaveTo(ARCHIVE_PATH);
+        return;
+      case 'collapse-list':
+      case 'expand-list':
+        sidebar.toggleSidebar();
+        return;
+      case 'open-panel':
+      case 'hide-panel':
+        services.panel.toggle();
+        return;
+      case 'shortcuts':
+        actions.openShortcuts();
+        return;
+      case 'tour':
+        actions.openTour();
+        return;
+      case 'view': {
+        const tab = views.find((view) => view.kind === command.view);
+        if (tab !== undefined) services.panel.open(panelThreadId, tab);
+        return;
       }
-    });
+      case 'reopen-tab':
+        actions.reopenClosedTab();
+        return;
+      case 'go':
+        actions.leaveTo(goTargetPath(command.target));
+        return;
+      case 'setting': {
+        const entry = SETTINGS_INDEX.find(
+          (candidate) => candidate.label === command.label,
+        );
+        if (entry === undefined) return;
+        // Another page focuses the group from its address once it opens; on its own page the group is focused here.
+        if (pathname !== entry.path) {
+          actions.leaveTo(settingsHref(entry));
+          return;
+        }
+        focusShellTarget(
+          entry.anchor === null
+            ? 'page-title'
+            : anchorFocusTarget(entry.anchor),
+          logger,
+          { byCommand: true },
+        );
+        return;
+      }
+    }
   };
 
   return (option: PaletteChoice): void => {
-    const thread = remoteId;
     switch (option.kind) {
-      case 'command':
-        runCommand(option.command);
+      case 'command': {
+        const { command } = option;
+        if ('threadId' in command) runThreadCommand(command);
+        else onRun(() => runGeneralCommand(command));
         return;
+      }
       case 'match': {
         const { match, position } = option;
         onRun(() => {
@@ -180,22 +190,21 @@ export function usePaletteChoice({
         services.paletteSearch.retry();
         return;
       case 'section':
-        onRun(() => {
-          if (thread !== undefined)
-            void services.places.place(thread, {
+        onRun(
+          () =>
+            void services.places.place(option.threadId, {
               place: 'section',
               sectionId: option.sectionId,
-            });
-        });
+            }),
+        );
         return;
       case 'new-section':
-        goToStep('section-name');
+        goToStep({ kind: 'section-name', threadId: option.threadId });
         return;
       case 'remove-from-section':
-        onRun(() => {
-          if (thread !== undefined)
-            void services.places.place(thread, { place: 'dates' });
-        });
+        onRun(
+          () => void services.places.place(option.threadId, { place: 'dates' }),
+        );
         return;
       case 'save':
         saveName();

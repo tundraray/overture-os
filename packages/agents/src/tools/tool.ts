@@ -199,6 +199,26 @@ export type ToolRunResult =
       readonly text?: string;
     };
 
+/** A refusal with the text the model reads. */
+export interface ToolRefusal {
+  readonly kind: 'refused';
+  readonly reason: ToolRefusalReason;
+  readonly text: string;
+}
+
+/** The result of a call that did its work. */
+export function done(text: string): Extract<ToolRunResult, { kind: 'done' }> {
+  return { kind: 'done', outcome: 'success', text };
+}
+
+/** The refusal of a call; without `reason` its arguments are at fault. */
+export function refused(
+  text: string,
+  reason: ToolRefusalReason = 'invalid_arguments',
+): ToolRefusal {
+  return { kind: 'refused', reason, text };
+}
+
 /**
  * A code run that outlived its call and is in `BackgroundRuns` already: the step's commit starts the script's task and
  * closes the call with its id.
@@ -214,8 +234,8 @@ export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly args: Args;
   readonly caller: ToolCaller;
   readonly effects: StepEffects;
-  /** What the tool's `prepare` answered before the commit; absent for a tool without one. */
-  readonly prepared?: Prepared;
+  /** What the tool's `prepare` answered before the commit; `undefined` for a tool without one. */
+  readonly prepared: Prepared;
   /** The user's computer the call was made for; absent for a call that goes to none. */
   readonly installationId?: string;
   /** `content` of the card the user approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */
@@ -254,12 +274,7 @@ export interface OutsideToolInput<Args> {
 
 /** What `review` answers: the call is refused with its reason and text, or the card shows `content`. */
 export type ToolReview =
-  | {
-      readonly kind: 'refused';
-      readonly reason: ToolRefusalReason;
-      readonly text: string;
-    }
-  | { readonly kind: 'card'; readonly content: unknown };
+  ToolRefusal | { readonly kind: 'card'; readonly content: unknown };
 
 /** A tool builds its card directly or reviews the call before asking the user. */
 export type ToolConfirmation<Args> = {

@@ -4,8 +4,6 @@ import {
   Button,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +13,6 @@ import {
   isNotFound,
   CAPTION,
   describeRefusal,
-  RECORD_TABS,
   DataTable,
   type DataTableRow,
   PageHeader,
@@ -24,7 +21,6 @@ import {
   RecordPlaceholder,
 } from '@overture-os/ui';
 import { useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { LoaderCircleIcon, ShieldIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -46,7 +42,7 @@ import type { Locale } from '@/i18n/pick-locale';
 import { logger } from '@/lib/logger';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { GrantsSection } from '../grants/grants-section';
-import { ChangedDot } from '../levels/level-select';
+import { RecordTabList } from '../record-tab-list';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';
@@ -97,7 +93,6 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   const titles = useAdminTitles();
   const t = useTranslations('admin.users.page');
   const tAdmin = useTranslations('admin');
-  const tLevels = useTranslations('admin.levels');
   const tErrors = useTranslations('errors');
   const locale = useLocale();
   const user = useResource(() => adminApi.users.get(id), `user:${id}`);
@@ -236,8 +231,6 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
     };
   };
 
-  const toolsChanged = levels.draft.changedCount > 0;
-
   return (
     <>
       <PageHeader
@@ -288,26 +281,12 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
         </div>
       )}
       <Tabs value={tab} className="gap-4">
-        <TabsList variant="line" className={RECORD_TABS.list}>
-          {USER_TABS.map((value) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              nativeButton={false}
-              className={RECORD_TABS.tab}
-              // Same page: a plain link, so the leave guard does not ask (access-level-editor, leaving with changes).
-              render={<Link href={tabHref(id, value)} />}
-            >
-              {tAdmin(`users.tabs.${value}`)}
-              {value === 'tools' && toolsChanged && (
-                <>
-                  <ChangedDot />
-                  <span className="sr-only"> {tLevels('tabChanged')}</span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <RecordTabList
+          tabs={USER_TABS}
+          label={(value) => tAdmin(`users.tabs.${value}`)}
+          href={(value) => tabHref(id, value)}
+          changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
+        />
         <TabsContent value={tab}>
           {tab === 'tools' && (
             <UserToolsTab userName={detail.name} levels={levels} />

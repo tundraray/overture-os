@@ -5,7 +5,7 @@ import type { McpCallResponse } from '../mcp/mcp-client';
 import type { SignInOutcome } from '../mcp/mcp-sign-in';
 import type { McpCall } from './call-check';
 import type { Attendance, ToolCaller } from './tool';
-import { createMcpCalls } from './tool-execution';
+import { McpCalls } from './tool-execution';
 
 const SERVER = 'tracker';
 const NEEDS_SIGN_IN: McpCallResponse = { kind: 'auth_required' };
@@ -60,8 +60,8 @@ async function directCall(options: {
 }) {
   let sent = 0;
   let asked = 0;
-  const calls = createMcpCalls({
-    client: {
+  const calls = new McpCalls(
+    {
       callTool: async () => {
         const answer = options.answers[sent];
         sent += 1;
@@ -69,7 +69,7 @@ async function directCall(options: {
         return answer;
       },
     },
-    accounts: {
+    {
       credentialsFor: async () => ({
         kind: 'ready',
         url: 'https://tracker.test/mcp',
@@ -77,26 +77,32 @@ async function directCall(options: {
         rejected: async () => {},
       }),
     },
-    callTimeoutMs: 1_000,
-    resultSettings: async () => ({
-      storeFromChars: 50_000,
-      previewChars: 2_000,
-      readMaxTokens: 25_000,
-    }),
-    maskSecrets: (text) => text,
-    unread: { holdChangeOf: async () => false },
-    elicitations: {
+    { mcpCallTimeoutMs: 1_000 },
+    {
+      read: async () => ({
+        key: 'tool_result_settings',
+        value: {
+          storeFromChars: 50_000,
+          previewChars: 2_000,
+          readMaxTokens: 25_000,
+        },
+        updatedAt: null,
+      }),
+    },
+    (text) => text,
+    {
       answer: async () => {
         throw new Error('no server asks for data here');
       },
     },
-    signIn: {
+    {
       request: async () => {
         asked += 1;
         return options.signIn;
       },
     },
-  });
+    { holdChangeOf: async () => false },
+  );
   const execution = await calls.direct(changingCall(options.attendance), {
     signal: new AbortController().signal,
     logger: createLogger({ sinks: [], minLevel: 'error' }),

@@ -16,7 +16,7 @@ import {
   type DataTableRow,
   type ModelsTranslator,
 } from '@overture-os/ui';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { BoxIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -34,6 +34,7 @@ import { describeApiError, isApiRequestError } from '@overture-os/client';
 import { logger } from '@/lib/logger';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ModelDialog } from './model-dialog';
+import { useRecordDialog } from './use-record-dialog';
 
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
   PRICE_FIELDS.map((field) => format.number(prices[field], 'usdPrice'));
@@ -93,11 +94,6 @@ function offConsequence(
   return null;
 }
 
-/** A dialog keeps its model while it closes, so its content does not change during the exit animation. */
-type DialogState = { open: boolean; model: CatalogModel | null };
-
-const CLOSED: DialogState = { open: false, model: null };
-
 type CatalogSectionProps = {
   catalog: Resource<CatalogModel[]>;
   /** `undefined` while the providers' read is loading or failed: then no row is marked "No provider". */
@@ -123,9 +119,9 @@ export function CatalogSection({
   const headingId = useId();
   const format = useFormatter();
   const needsProviderId = useId();
-  const [editing, setEditing] = useState<DialogState>(CLOSED);
-  const [removing, setRemoving] = useState<DialogState>(CLOSED);
-  const [turningOff, setTurningOff] = useState<DialogState>(CLOSED);
+  const editing = useRecordDialog<CatalogModel>();
+  const removing = useRecordDialog<CatalogModel>();
+  const turningOff = useRecordDialog<CatalogModel>();
   const noProviders = providers !== undefined && providers.length === 0;
 
   const removeModel = async (model: CatalogModel): Promise<void> => {
@@ -210,7 +206,7 @@ export function CatalogSection({
       confirmOff={
         offConsequence(t, model, defaults) === null
           ? undefined
-          : () => setTurningOff({ open: true, model })
+          : () => turningOff.show(model)
       }
     />,
   ];
@@ -294,11 +290,11 @@ export function CatalogSection({
     actions: [
       {
         label: t('dialog.edit'),
-        onSelect: () => setEditing({ open: true, model }),
+        onSelect: () => editing.show(model),
       },
       {
         label: t('catalog.remove'),
-        onSelect: () => setRemoving({ open: true, model }),
+        onSelect: () => removing.show(model),
       },
     ],
   });
@@ -318,8 +314,8 @@ export function CatalogSection({
     }),
   );
 
-  const removed = removing.model;
-  const offModel = turningOff.model;
+  const removed = removing.record;
+  const offModel = turningOff.record;
 
   return (
     <section
@@ -344,7 +340,7 @@ export function CatalogSection({
           aria-describedby={noProviders ? needsProviderId : undefined}
           title={noProviders ? t('addModelNeedsProvider') : undefined}
           onClick={() => {
-            if (!noProviders) setEditing({ open: true, model: null });
+            if (!noProviders) editing.show(null);
           }}
         >
           <PlusIcon aria-hidden />
@@ -370,8 +366,8 @@ export function CatalogSection({
       />
       <ModelDialog
         open={editing.open}
-        onOpenChange={(open) => setEditing((current) => ({ ...current, open }))}
-        model={editing.model}
+        onOpenChange={editing.onOpenChange}
+        model={editing.record}
         providers={providers ?? []}
         defaults={defaults}
         reloadAll={reloadAll}
@@ -379,9 +375,7 @@ export function CatalogSection({
       {offModel !== null && (
         <ConfirmDialog
           open={turningOff.open}
-          onOpenChange={(open) =>
-            setTurningOff((current) => ({ ...current, open }))
-          }
+          onOpenChange={turningOff.onOpenChange}
           title={t('catalog.offTitle', { model: offModel.name })}
           body={offConsequence(t, offModel, defaults) ?? ''}
           confirmLabel={t('catalog.off')}
@@ -392,9 +386,7 @@ export function CatalogSection({
       {removed !== null && (
         <ConfirmDialog
           open={removing.open}
-          onOpenChange={(open) =>
-            setRemoving((current) => ({ ...current, open }))
-          }
+          onOpenChange={removing.onOpenChange}
           title={t('catalog.removeTitle', { name: removed.name })}
           body={removeBodyOf(t, removed, defaults)}
           confirmLabel={t('catalog.remove')}

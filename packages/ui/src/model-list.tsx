@@ -120,7 +120,6 @@ export function MenuCheckItem({
 export type ModelListState = 'loading' | 'error' | 'ready';
 
 type MenuListProps = {
-  variant: 'menu';
   rows: readonly ModelListRow[];
   selected: string | null;
   onSelect: (model: string) => void;
@@ -133,7 +132,6 @@ type MenuListProps = {
 };
 
 type FieldListProps = {
-  variant: 'field';
   /** The closed field's id, for its label. */
   id: string;
   rows: readonly ModelListRow[];
@@ -152,24 +150,12 @@ type FieldListProps = {
   describedBy: string | undefined;
 };
 
-export type ModelListProps = MenuListProps | FieldListProps;
-
 /**
- * The model list (model-list.md; model-catalogue KD-1) in one of its two places. In a menu: up to eight rows — radio
- * items of the menu with the provider on the right; from the ninth — a `Combobox` inside the popup with the search
- * field on top and groups by provider; the place saves the choice and the menu stays open. In a form field: up to
- * eight rows — the form's `Select`; from the ninth — a `Combobox` opened under the field with the search field on
- * top; a choice closes it and the form's button saves it. The place gives the rows with their reasons.
+ * The model list in a menu: up to eight rows are radio items of the menu with the provider on the right; from the
+ * ninth it is a `Combobox` inside the popup with the search field on top and groups by provider. The place saves the
+ * choice and the menu stays open.
  */
-export function ModelList(props: ModelListProps) {
-  return props.variant === 'field' ? (
-    <FieldList {...props} />
-  ) : (
-    <MenuList {...props} />
-  );
-}
-
-function MenuList(props: MenuListProps) {
+export function ModelMenuList(props: MenuListProps) {
   const t = useTranslations('common.modelList');
   const { rows, selected, state } = props;
   if (state === 'loading')
@@ -289,18 +275,7 @@ function SearchList({
         onValueChange={(value: string | null) => {
           if (value !== null && value !== selected) onSelect(value);
         }}
-        inputValue={query}
-        onInputValueChange={(value, details) => {
-          // Choosing a row would put its label in the field; only typing changes it.
-          if (
-            details.reason === 'input-change' ||
-            details.reason === 'input-clear'
-          )
-            setQuery(value);
-        }}
-        filter={null}
-        autoHighlight
-        itemToStringLabel={() => ''}
+        {...searchProps(query, setQuery)}
       >
         <ComboboxSearchInput label={t('find')} inputRef={input} />
         <ComboboxList className="max-h-90 overflow-y-auto p-1 max-md:max-h-none">
@@ -311,6 +286,19 @@ function SearchList({
     </div>
   );
 }
+
+/** The `Combobox` props of a long list: the search field holds the query and the first found row is highlighted. */
+const searchProps = (query: string, setQuery: (query: string) => void) => ({
+  inputValue: query,
+  onInputValueChange: (value: string, details: { reason: string }): void => {
+    // Choosing a row would put its label in the field; only typing changes it.
+    if (details.reason === 'input-change' || details.reason === 'input-clear')
+      setQuery(value);
+  },
+  filter: null,
+  autoHighlight: true,
+  itemToStringLabel: () => '',
+});
 
 type SearchView = ReturnType<typeof modelListView>;
 
@@ -422,10 +410,10 @@ function ClosedValue({
 }
 
 /**
- * The list in a form field: its read state, then the form's `Select` up to eight model rows, and from the ninth a
- * search under the field (model-list.md, variant «В поле формы»).
+ * The model list in a form field: its read state, then the form's `Select` up to eight model rows, and from the ninth a
+ * search under the field. A choice closes it and the form's button saves it.
  */
-function FieldList(props: FieldListProps) {
+export function ModelFieldList(props: FieldListProps) {
   const t = useTranslations('common.modelList');
   if (props.state === 'error')
     return (
@@ -549,18 +537,7 @@ function FieldSearch({
       onOpenChange={(open) => {
         if (!open) setQuery('');
       }}
-      inputValue={query}
-      onInputValueChange={(value, details) => {
-        // Choosing a row would put its label in the field; only typing changes it.
-        if (
-          details.reason === 'input-change' ||
-          details.reason === 'input-clear'
-        )
-          setQuery(value);
-      }}
-      filter={null}
-      autoHighlight
-      itemToStringLabel={() => ''}
+      {...searchProps(query, setQuery)}
       disabled={disabled || state === 'loading'}
     >
       <ComboboxTrigger

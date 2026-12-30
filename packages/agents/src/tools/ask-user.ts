@@ -13,7 +13,7 @@ import {
   stepFields,
 } from '@overture-os/contracts';
 
-import type { OutsideAgentTool } from './tool';
+import { done, type OutsideAgentTool } from './tool';
 
 const DESCRIPTION = [
   'Ask the user you work for, when the work depends on a choice or data only they can give and guessing would likely be wrong. Ask only what you cannot find out yourself, and ask all you need in one call.',
@@ -142,11 +142,7 @@ export function createAskUserTool(deps: {
         decided,
         answered: answers == null ? 0 : answeredCount(args, answers),
       });
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: decided ? answersText(args, answers) : NOBODY_TEXT,
-      };
+      return done(decided ? answersText(args, answers) : NOBODY_TEXT);
     },
   };
 }

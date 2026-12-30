@@ -8,7 +8,6 @@ import {
   type ThreadsApiClient,
 } from '@overture-os/client';
 import { isNotFound } from '../../../admin-errors';
-import { useReadErrors } from '../../../read-errors';
 import { TabState } from '../../../tab-state';
 import { useResource, type Resource } from '../../../use-resource';
 import { useShellServices } from '../../../lib/shell/shell-services';
@@ -87,7 +86,6 @@ function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
     () => readBlock(apiClient, key),
     `${sourceKeyOf(source)}|${seq}|${start}|${end}`,
     'chat',
-    useReadErrors(),
   );
 }
 

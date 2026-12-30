@@ -26,6 +26,7 @@ import {
 } from '@overture-os/db';
 import {
   Inbox,
+  RuntimeError,
   TaskControl,
   type TaskFailure,
   withTxRetry,
@@ -39,7 +40,7 @@ import { AgentsError } from '../errors';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { connectMismatch } from '../tools/connect-server';
 import { hasOpenDelegation } from '../session/call-state';
-import { signalConversation } from '../session/conversation-signal';
+import { signalChange } from '../session/conversation-signal';
 import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
 
@@ -166,7 +167,7 @@ export class ControlOperations {
       'grantTool'
     >,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
   ) {
@@ -408,33 +409,28 @@ export class ControlOperations {
     forSession,
     installationId,
   }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
-    // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
-    // checked only against an open question of this owner. For any other task `tasks.answer` answers
-    // `already_answered` (answered or stopped) or `TASK_NOT_FOUND` (missing, another owner's, deleted or
-    // not a question) and writes nothing; `TASK_NOT_FOUND` passes through as the runtime's error.
-    // The question is read on every decision: a connection card is approved only with a token (DC-3).
+    // The decision is the answer to a question task: a missing task, another owner's, a deleted one and one that is not
+    // a question are the runtime's `TASK_NOT_FOUND`. A question answered or stopped is `already_resolved`.
     const question = await this.tasks.get(decisionId, ownerId);
-    const card =
-      question !== undefined && isQuestion(question)
-        ? QuestionInputSchema.parse(question.input)
-        : undefined;
-    if (card !== undefined && answeredElsewhere(card.payload, installationId))
+    if (!isQuestion(question))
+      throw new RuntimeError('TASK_NOT_FOUND', `Task ${decisionId} not found`);
+    const card = QuestionInputSchema.parse(question.input);
+    if (answeredElsewhere(card.payload, installationId))
       return { outcome: 'other_desktop' };
-    // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
-    const connect =
-      card !== undefined
-        ? await this.connectDecision(decisionId, ownerId, card, approve, token)
-        : undefined;
+    // A token on a card that is already closed is still saved, so the card's status is not read here.
+    const connect = await this.connectDecision(
+      decisionId,
+      ownerId,
+      card,
+      approve,
+      token,
+    );
     if (connect !== undefined) return connect;
-    // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
-    // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
-    const pair =
-      allowInConversation === true && card !== undefined
-        ? mcpPairOf(card)
-        : undefined;
+    // The third answer allows a pair, so only a changing MCP tool's card takes it; nothing is written otherwise.
+    const pair = allowInConversation === true ? mcpPairOf(card) : undefined;
     if (pair === null) return { outcome: 'not_mcp_card' };
-    const elicitation = card?.kind === AGENTS_ELICITATION_CONFIRMATION;
-    // A server's request is answered with its form or «Не отправлять», never with a comment (chat-forms «Операции»).
+    const elicitation = card.kind === AGENTS_ELICITATION_CONFIRMATION;
+    // A server's request is answered with its form or a refusal, never with a comment.
     if (elicitation && comment !== undefined)
       return { outcome: 'comment_refused' };
     // The server gets the answers only on an accept, so a refusal keeps none and an accept always has them.
@@ -443,10 +439,10 @@ export class ControlOperations {
         ? (answers ?? NO_ANSWERS)
         : undefined
       : answers;
-    if (forSession === true && card !== undefined && !offersSession(card))
+    if (forSession === true && !offersSession(card))
       return { outcome: 'session_refused' };
-    const open = card !== undefined && question?.status === waiting;
-    // Answers go only on a form card, and on an open one they pass the one check of its form (chat-forms KD-2).
+    const open = question.status === waiting;
+    // Answers go only on a form card, and on an open one they pass the one check of its form.
     if (given !== undefined && open) {
       const checked = this.answersCheck(card, given);
       if (checked !== null) return checked;
@@ -463,7 +459,7 @@ export class ControlOperations {
       ...(comment === undefined ? {} : { comment }),
       ...(forSession === undefined ? {} : { forSession }),
     };
-    if (question !== undefined && pair !== undefined)
+    if (pair !== undefined)
       return this.answerAllowing(decisionId, ownerId, answer, {
         rootId: question.rootId,
         pair,
@@ -504,12 +500,10 @@ export class ControlOperations {
           await this.audit(
             conversationGrantEntry('granted', { ownerId, rootId, pair }),
           );
-          await signalConversation(this.signals, {
+          await signalChange(this.signals, {
             ownerId,
-            event: {
-              type: 'change',
-              data: { threadId: rootId, kind: 'summary' },
-            },
+            threadId: rootId,
+            kind: 'summary',
           });
         }
         return { outcome: 'resolved', allowed: { ...allowed, changed } };

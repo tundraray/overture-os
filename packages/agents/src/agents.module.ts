@@ -38,8 +38,10 @@ import { MidStepQuestions } from './mcp/mid-step-questions';
 import { ServerSchedules } from './mcp/server-schedules';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
+import { AgentStarts } from './operations/agent-starts';
 import { ActionOperations } from './operations/action-operations';
 import { ControlOperations } from './operations/control-operations';
+import { ConversationCopies } from './operations/conversation-copies';
 import { ConversationOperations } from './operations/conversation-operations';
 import { StartOperations } from './operations/start-operations';
 import { ReviewOperations } from './operations/review-operations';
@@ -63,6 +65,8 @@ import { CodeRunTask } from './tools/run-code/code-run-task';
 import { RunCodeTool } from './tools/run-code/run-code';
 import { ToolRegistry } from './tools/tool-registry';
 import { ScriptChanges } from './tools/run-code/script-changes';
+import { CodeCalls } from './tools/code-call';
+import { McpCalls } from './tools/tool-execution';
 import { ToolRunner } from './tools/tool-runner';
 import { UnreadMessages } from './tools/unread-messages';
 import { ReviewTools } from './review/review-tools';
@@ -72,8 +76,8 @@ import { TrainingBudget } from './training/training-budget';
 
 /**
  * Where the composition root gets the agents settings from (parsed by `parseAgentsConfig`), the modules that
- * export the ports it implements (`ACCESS_GATE`, `ACCESS_AUDIT`, `RECORD_LIBRARY` and, when it listens to the
- * text parts, `ON_TEXT_DELTA`), and the logger of the package when it is not the application's `LOGGER`.
+ * export the ports it implements (`ACCESS_GATE`, `ACCESS_AUDIT`, `RECORD_LIBRARY` and
+ * `ON_TEXT_DELTA`), and the logger of the package when it is not the application's `LOGGER`.
  */
 type AgentsModuleOptions = Pick<ModuleMetadata, 'imports'> &
   Pick<
@@ -95,6 +99,8 @@ const PUBLIC_SERVICES = [
   ActionOperations,
   // The operations on a conversation as a whole.
   ConversationOperations,
+  // A new conversation from an existing history: a fork, an import.
+  ConversationCopies,
   // The start of a training (self-learning design-training.md, KD-1).
   TrainingOperations,
   // The start of a nightly review of one pair (daily-learning KD-4).
@@ -190,6 +196,9 @@ export class AgentsModule {
         ServerSchedules,
         ScriptChanges,
         UnreadMessages,
+        // The sending of MCP calls, the check of a script's calls and the runner of a step's calls.
+        McpCalls,
+        CodeCalls,
         ToolRunner,
         // The tools of the plugins' actions, which a step builds from the owner's records.
         PluginActionTools,
@@ -212,6 +221,8 @@ export class AgentsModule {
         // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module (agent-launch.md).
         AgentFactory,
         AgentsRegistration,
+        // The start of an agent outside a step, for the operations below.
+        AgentStarts,
         ...PUBLIC_SERVICES,
       ],
       exports: PUBLIC_SERVICES,

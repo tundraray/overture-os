@@ -23,7 +23,13 @@ import {
   readPage,
 } from '../results/large-result';
 import { REPORT_BLOCK_RULE } from '../presentation/report-block';
-import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
+import {
+  done,
+  type InCommitAgentTool,
+  refused,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
 import { type DocumentEdit, editDocument } from './edit-document';
 import type { NotepadDocuments } from './notepad-documents';
 
@@ -151,19 +157,18 @@ function readsPast(caller: ToolCaller): boolean {
   return !caller.root && caller.run.subagent === null;
 }
 
-/** The log fields of a call's arguments, as the model wrote them: the number, the title, whether a section is named and lengths, never texts. */
-function loggedNotepadArgs(
-  args: Record<string, unknown>,
-): Record<string, unknown> {
-  const lengthOf = (value: unknown) =>
-    typeof value === 'string' ? value.length : null;
+/** The fields of the six tools' arguments the log reads. */
+type LoggedNotepadArgs = Partial<CreateArgs & AppendArgs & ReplaceArgs>;
+
+/** The log fields of a call's arguments: the number, the title, whether a section is named and lengths, never texts. */
+function loggedNotepadArgs(args: LoggedNotepadArgs): Record<string, unknown> {
   return {
-    document: typeof args.document === 'number' ? args.document : null,
-    bySection: typeof args.section === 'string',
-    title: typeof args.title === 'string' ? args.title : null,
-    textLength: lengthOf(args.text),
-    oldLength: lengthOf(args.old),
-    newLength: lengthOf(args.new),
+    document: args.document ?? null,
+    bySection: args.section !== undefined,
+    title: args.title ?? null,
+    textLength: args.text?.length ?? null,
+    oldLength: args.old?.length ?? null,
+    newLength: args.new?.length ?? null,
   };
 }
 
@@ -178,10 +183,6 @@ function replacementOf({
   if (old !== undefined && section === undefined)
     return { kind: 'replace', old, new: text };
   return null;
-}
-
-function refused(text: string): ToolRunResult {
-  return { kind: 'refused', reason: 'invalid_arguments', text };
 }
 
 function notFound(document: number): ToolRunResult {
@@ -199,11 +200,7 @@ function written(
   document: { id: number; title: string },
   text: string,
 ): ToolRunResult {
-  return {
-    kind: 'done',
-    outcome: 'success',
-    text: `${documentLine(document)}\nSize: ${sizeOf(text)}`,
-  };
+  return done(`${documentLine(document)}\nSize: ${sizeOf(text)}`);
 }
 
 /** The answer of a write that landed in the proposal (DC-3): the same first line, then what happened. */
@@ -211,17 +208,15 @@ function proposed(
   document: { id: number; title: string },
   text: string,
 ): ToolRunResult {
-  return {
-    kind: 'done',
-    outcome: 'success',
-    text: [
+  return done(
+    [
       documentLine(document),
       'A person has edited this document, it is open to other people, or a proposal already waits, so the change waits ' +
         "in its proposal for the user's decision; the saved text did not change. Further changes go into " +
         'the same proposal.',
       `Proposal size: ${sizeOf(text)}`,
     ].join('\n'),
-  };
+  );
 }
 
 /**
@@ -245,7 +240,7 @@ export function createNotepadTools(deps: {
   const { documentRows, documents, settingsRows } = deps;
 
   /** A notepad tool: its call runs on the caller's notepad. */
-  function notepadTool<Args extends Record<string, unknown>>(tool: {
+  function notepadTool<Args extends LoggedNotepadArgs>(tool: {
     readonly name: string;
     readonly description: string;
     readonly argsSchema: z.ZodType<Args>;
@@ -385,7 +380,7 @@ export function createNotepadTools(deps: {
             `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the user'}, ${row.chars} characters)`,
         )
         .join('\n');
-      return { kind: 'done', outcome: 'success', text };
+      return done(text);
     },
   });
 
@@ -411,7 +406,7 @@ export function createNotepadTools(deps: {
             `${row.id}. ${row.title} — ${row.description} (changed ${row.updatedAt.toISOString()})`,
         )
         .join('\n');
-      return { kind: 'done', outcome: 'success', text };
+      return done(text);
     },
   });
 

@@ -14,12 +14,11 @@ import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { SpaceCard } from './space-card';
 import { spaceApi, spacePath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { Button } from '../../button';
 import { Segments } from '../../segments';
 import { PageContainer } from '../../page-container';
-import { focusShellTarget } from '../../focus';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useInChat } from '../library/use-in-chat';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { PageHeader } from '../../page-header';
@@ -34,7 +33,6 @@ function useSpaceGroup(group: SpaceGroup, filter: SpaceFilter) {
     (cursor) => spaceApi.page({ group, filter, cursor: cursor ?? undefined }),
     filter,
     'space',
-    useReadErrors(),
   );
   useReloadOnReconnect(resource);
   const { items, total, ...paged } = resource;
@@ -54,17 +52,17 @@ type Group = ReturnType<typeof useSpaceGroup>;
 /** "Space": everything the agents made for the viewer, and what colleagues opened to him. */
 export function SpaceScreen() {
   const t = useTranslations('space');
-  const { navigate, logger } = useAppPlatform();
+  const { navigate } = useAppPlatform();
   const inChat = useInChat();
   const { libraryIndex } = useShellServices();
   const filter = useSpaceFilter();
   const askInChat = () => inChat({ text: t('askTemplate') });
 
+  useFocusPageTitle();
   useEffect(() => {
-    focusShellTarget('page-title', logger);
     // The cards of the viewer's apps take what may be done to them from the library's list.
     void libraryIndex.refresh();
-  }, [libraryIndex, logger]);
+  }, [libraryIndex]);
   useReloadOnReconnect({ reload: libraryIndex.refresh });
 
   return (

@@ -1,25 +1,17 @@
 import {
   CliFailureDetailShape,
   AgentStatusSchema,
-  AppRefSchema,
   CalledActionSchema,
   ConversationNewsSchema,
   HistoryEventSchema,
-  ToolOutcomeSchema,
   DocumentRefSchema,
   type FileSummary,
-  FileSummarySchema,
   type Mention,
-  MentionSchema,
   type MessageContext,
   MessageContextSchema,
-  MessageToolSchema,
-  RefusalDetailSchema,
-  ScheduleMarkSchema,
-  ToolInterruptionSchema,
-  ToolRefusalReasonSchema,
-  ToolSourceSchema,
+  sentMessageFields,
   TrainingRoundSchema,
+  toolResultFields,
   type HistoryEntryKind,
 } from '@overture-os/contracts';
 import { z } from 'zod';
@@ -185,17 +177,7 @@ export const HistoryContentSchemas = {
    * subagent's `sentAt` is `null` (turn-context KD-1).
    */
   task: z.object({
-    text: z.string(),
-    /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
-    tools: z.array(MessageToolSchema),
-    schedule: ScheduleMarkSchema.nullable(),
-    /** The user's words, passed on by their personal assistant; absent on every other message. */
-    fromAssistant: z.literal(true).optional(),
-    sentAt: z.iso.datetime().nullable(),
-    /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
-    files: z.array(FileSummarySchema),
-    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
-    mentions: z.array(MentionSchema),
+    ...sentMessageFields,
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
     /**
@@ -210,17 +192,7 @@ export const HistoryContentSchemas = {
    * when the agent took it (turn-context KD-1).
    */
   user_message: z.object({
-    text: z.string(),
-    /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
-    tools: z.array(MessageToolSchema),
-    schedule: ScheduleMarkSchema.nullable(),
-    /** The user's words, passed on by their personal assistant; absent on every other message. */
-    fromAssistant: z.literal(true).optional(),
-    sentAt: z.iso.datetime().nullable(),
-    /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
-    files: z.array(FileSummarySchema),
-    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
-    mentions: z.array(MentionSchema),
+    ...sentMessageFields,
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
     /** The computer the message was written on: an installation of the desktop app, `null` — the web or a schedule. */
@@ -307,32 +279,8 @@ export const HistoryContentSchemas = {
   }),
   /** The result of one tool call: the record that closes it. */
   tool_result: z.object({
-    callId: z.string(),
-    tool: z.string(),
-    /** MCP server id; null for built-in and registered tools. */
-    server: z.string().nullable(),
-    args: z.unknown(),
-    outcome: ToolOutcomeSchema,
-    refusalReason: ToolRefusalReasonSchema.nullable(),
-    /** What the refusal's text names; `null` when it names nothing. */
-    refusalDetail: RefusalDetailSchema.nullable(),
-    text: z.string().nullable(),
+    ...toolResultFields,
     procedureValue: ProcedureValueSchema.optional(),
-    /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
-    output: z.string().nullable().optional(),
-    /**
-     * Why a started code run, a program on the user's computer or a background command of a CLI was cut off; absent for
-     * every other call.
-     */
-    interruption: ToolInterruptionSchema.optional(),
-    /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
-    cut: z.literal(true).optional(),
-    /** The code a CLI's command ended with; absent when it named none and for every other call. */
-    exitCode: z.number().int().optional(),
-    /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
-    recorded: z.array(z.string()).optional(),
-    startedAt: z.iso.datetime().nullable(),
-    finishedAt: z.iso.datetime().nullable(),
     /**
      * The agent a `start_agent` call started, or the subagent of a single `task` call — the final subagent's
      * answer is read through it (deep-agents/design-task.md KD-6); absent for other calls.
@@ -348,14 +296,6 @@ export const HistoryContentSchemas = {
      * opened none. The tools the start of the request holds for the agent itself are not among them. Not shown to the web.
      */
     tools: z.array(AgentToolDefinitionSchema).min(1).optional(),
-    /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
-    file: FileSummarySchema.nullable(),
-    /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
-    resourceUri: z.string().optional(),
-    /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
-    app: AppRefSchema.optional(),
-    /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
-    sources: z.array(ToolSourceSchema),
   }),
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({
@@ -368,8 +308,6 @@ export const HistoryContentSchemas = {
     goesOn: z.literal(true).optional(),
     /** What a conversation the assistant follows told it; absent for other notices. */
     news: ConversationNewsSchema.optional(),
-    /** The notice asks a deep agent for its report document; absent for other notices. Not shown to the web. */
-    asksReport: z.literal(true).optional(),
     /** The background script whose end the notice tells; absent for other notices. Not shown to the web. */
     scriptId: z.string().min(1).optional(),
   }),

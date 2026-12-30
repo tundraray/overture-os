@@ -14,7 +14,6 @@ import { useShellServices } from '../../../lib/shell/shell-services';
 import { useIsUnstarted } from './use-is-unstarted';
 import { quotaResetDay, quotaWarningOf } from '../../../access-texts';
 import { useResource } from '../../../use-resource';
-import { useReadErrors } from '../../../read-errors';
 
 /**
  * EL-05: the quota of the model chosen in the field — `chat.model` of a started conversation, the new one's choice or
@@ -50,7 +49,6 @@ export const QuotaLine: FC<{
     feedModels,
     `${chatModel ?? seeded ?? ''}:${turnEnds.count}`,
     'composer: quota line',
-    useReadErrors(),
   );
   // The amounts on screen stay while the next read runs; a failed read shows no line until the next.
   const [models, setModels] = useState<MyModels | null>(null);

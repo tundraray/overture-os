@@ -1,9 +1,13 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
+  done,
+  type InCommitAgentTool,
   McpAccounts,
   McpRegistry,
+  refused,
   ToolRegistry,
-  type InCommitAgentTool,
+  type ToolRefusal,
+  type ToolReview,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
@@ -25,21 +29,12 @@ import {
   type LibraryRecordAction,
   type StartableBody,
   type StartableKind,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { z } from 'zod';
 import { LibraryChatService } from './library-chat.service';
 import type { ChatChange, ChatContext, ChatRefusal } from '../library.types';
 import { recordListText, recordText } from '../records/record-listing';
 import { panelServerFacts } from '../server-facts';
-
-type ToolReview = Awaited<
-  ReturnType<
-    NonNullable<
-      NonNullable<InCommitAgentTool<unknown>['confirmation']>['review']
-    >
-  >
->;
 
 // ---------- Arguments ----------
 
@@ -220,96 +215,87 @@ const RECORD_UNAVAILABLE_TEXT =
   'recordId: there is no record with this id among the records you see';
 
 /**
- * The reason and the text of a refused chat change (KD-4): the path of the field and the rule, and the
+ * The reason and the text of a refused chat change: the path of the field and the rule, and the
  * values that broke it — names of servers, models and agents, never a prompt or another record's content.
  */
-export function refusalOf(refusal: ChatRefusal): {
-  reason: ToolRefusalReason;
-  text: string;
-} {
+export function refusalOf(refusal: ChatRefusal): ToolRefusal {
   const path = refusal.field?.path ?? '';
   const values = refusal.field?.values ?? [];
   switch (refusal.refusal) {
     case 'not_found':
-      return { reason: 'record_unavailable', text: RECORD_UNAVAILABLE_TEXT };
+      return refused(RECORD_UNAVAILABLE_TEXT, 'record_unavailable');
     case 'read_only':
-      return {
-        reason: 'read_only',
-        text: 'recordId: the record is not yours; the chat changes only your own records',
-      };
+      return refused(
+        'recordId: the record is not yours; the chat changes only your own records',
+        'read_only',
+      );
     case 'shared':
-      return {
-        reason: 'shared',
-        text: `recordId: the record is open to colleagues; the chat does not change it — close the access in "Who can see it" on the record's page first`,
-      };
+      return refused(
+        `recordId: the record is open to colleagues; the chat does not change it — close the access in "Who can see it" on the record's page first`,
+        'shared',
+      );
     case 'admin_only':
-      return {
-        reason: 'admin_only',
-        text:
-          path === 'system'
-            ? 'system: only an administrator creates a system record; create a record of your own without system'
-            : 'recordId: the record is a system one; only an administrator changes it',
-      };
+      return refused(
+        path === 'system'
+          ? 'system: only an administrator creates a system record; create a record of your own without system'
+          : 'recordId: the record is a system one; only an administrator changes it',
+        'admin_only',
+      );
     case 'builtin':
-      return {
-        reason: 'builtin',
-        text: 'recordId: the record is a built-in one; it can be changed but never deleted',
-      };
+      return refused(
+        'recordId: the record is a built-in one; it can be changed but never deleted',
+        'builtin',
+      );
     case 'version_conflict':
-      return {
-        reason: 'version_conflict',
-        text: 'recordId: the record changed after the card was shown; read it again and propose the change anew',
-      };
+      return refused(
+        'recordId: the record changed after the card was shown; read it again and propose the change anew',
+        'version_conflict',
+      );
     case 'invalid':
-      return {
-        reason: 'invalid_arguments',
-        text: 'kind: a record never changes its kind',
-      };
+      return refused('kind: a record never changes its kind');
     case 'procedure_reference':
-      return {
-        reason: 'invalid_arguments',
-        text: `${path}: ${values.join(', ')}; the chat cannot break a saved procedure's references`,
-      };
+      return refused(
+        `${path}: ${values.join(', ')}; the chat cannot break a saved procedure's references`,
+      );
     case 'script_owner':
-      return {
-        reason: 'invalid_arguments',
-        text: `${path}: ${values.join(', ')} is not a subagent; the chat cannot remove or rename a subagent that owns a saved script`,
-      };
+      return refused(
+        `${path}: ${values.join(', ')} is not a subagent; the chat cannot remove or rename a subagent that owns a saved script`,
+      );
     case 'name_taken':
-      return {
-        reason: 'name_taken',
-        text: `${path}: "${values.join(', ')}" is the name of another of your records`,
-      };
+      return refused(
+        `${path}: "${values.join(', ')}" is the name of another of your records`,
+        'name_taken',
+      );
     case 'system_name':
-      return {
-        reason: 'system_name',
-        text: `${path}: "${values.join(', ')}" is the name of a system record`,
-      };
+      return refused(
+        `${path}: "${values.join(', ')}" is the name of a system record`,
+        'system_name',
+      );
     case 'server_not_allowed':
-      return {
-        reason: 'server_not_allowed',
-        text: `${path}: ${values.join(', ')} — servers you may not use; servers you may use: ${namesOrNone(refusal.allowedServers ?? [])}`,
-      };
+      return refused(
+        `${path}: ${values.join(', ')} — servers you may not use; servers you may use: ${namesOrNone(refusal.allowedServers ?? [])}`,
+        'server_not_allowed',
+      );
     case 'all_servers_not_allowed':
-      return {
-        reason: 'all_servers_not_allowed',
-        text: `${path}: "*" (all servers) is allowed only in a system record; name the servers`,
-      };
+      return refused(
+        `${path}: "*" (all servers) is allowed only in a system record; name the servers`,
+        'all_servers_not_allowed',
+      );
     case 'model_not_allowed':
-      return {
-        reason: 'model_not_allowed',
-        text: `${path}: ${values.join(', ')} — models you may not choose; use null to let the platform choose the model`,
-      };
+      return refused(
+        `${path}: ${values.join(', ')} — models you may not choose; use null to let the platform choose the model`,
+        'model_not_allowed',
+      );
     case 'tools_not_supported':
-      return {
-        reason: 'tools_not_supported',
-        text: `${path}: ${values.join(', ')} — the model can't call tools; choose another model`,
-      };
+      return refused(
+        `${path}: ${values.join(', ')} — the model can't call tools; choose another model`,
+        'tools_not_supported',
+      );
     case 'agent_not_visible':
-      return {
-        reason: 'agent_not_visible',
-        text: `${path}: ${values.join(', ')} — agent records you do not see`,
-      };
+      return refused(
+        `${path}: ${values.join(', ')} — agent records you do not see`,
+        'agent_not_visible',
+      );
     case 'skill_not_visible':
       throw new Error(
         'a chat change was refused for a skill, which the chat never sets',
@@ -327,26 +313,13 @@ function namesOrNone(names: readonly string[]): string {
 
 // ---------- Tools ----------
 
-export interface RecordToolsOptions {
-  readonly library: Pick<
-    LibraryChatService,
-    | 'chatContext'
-    | 'chatRecords'
-    | 'chatRecord'
-    | 'reviewChatChange'
-    | 'saveChatChange'
-  >;
-  readonly accounts: Pick<McpAccounts, 'usable' | 'usableTools'>;
-  readonly registry: Pick<McpRegistry, 'list'>;
-  readonly logger: Logger;
-}
-
 /** The facts for a record change on behalf of the user, read outside the transaction. */
-export async function contextOf(
-  options: Pick<RecordToolsOptions, 'library' | 'accounts' | 'registry'>,
+export async function chatContextOf(
+  library: LibraryChatService,
+  accounts: McpAccounts,
+  registry: McpRegistry,
   ownerId: string,
 ): Promise<ChatContext> {
-  const { library, accounts, registry } = options;
   return library.chatContext(
     ownerId,
     await panelServerFacts(accounts, registry, ownerId),
@@ -360,42 +333,153 @@ const CARD_ACTION: Record<string, LibraryRecordAction> = {
   [DELETE_RECORD_TOOL]: 'delete',
 };
 
+/** What the model reads after an approved card was saved. */
+function savedText(
+  action: LibraryRecordAction,
+  kind: StartableKind,
+  saved: { readonly recordId: string; readonly version: number | null },
+): string {
+  switch (action) {
+    case 'create':
+      return `Saved: the new ${kind} record ${saved.recordId}, version ${saved.version}.`;
+    case 'edit':
+      return `Saved: record ${saved.recordId} is now in version ${saved.version}.`;
+    case 'delete':
+      return `Deleted: record ${saved.recordId}.`;
+  }
+}
+
 /**
- * The five record tools of the main chat (deep-agents KD-3, Flow 1): built-in and `rootOnly`, so only the
- * root of a conversation gets them — a deep agent or a subagent gets `tool_not_in_definition` (AC-06.5).
+ * The five record tools of the main chat: built-in and `rootOnly`, so only the
+ * root of a conversation gets them — a deep agent or a subagent gets `tool_not_in_definition`.
  * Each is a thin adapter: rights and rules live in `LibraryChatService` and `decideSave`. `create_record`,
  * `edit_record` and `delete_record` wait for the user's `library.record` card: `review` asks the
  * library before the card, and a refusal closes the call with its text and no card; `execute` saves the
  * approved card's content in the step's transaction, where the library checks it again.
  * The facts of a call — the servers, the models — are read outside the
- * transaction (`review`, `prepare`). `loggedArgs` name only the record (Security Considerations).
+ * transaction (`review`, `prepare`). `loggedArgs` name only the record.
  */
-function createRecordTools(options: RecordToolsOptions) {
-  const { library, accounts } = options;
-  const logger = options.logger.child({ service: 'library.record_tools' });
+@Injectable()
+export class RecordTools implements OnModuleInit {
+  private readonly logger: Logger;
 
-  function refused(refusal: ChatRefusal): {
-    kind: 'refused';
-    reason: ToolRefusalReason;
-    text: string;
-  } {
-    return { kind: 'refused', ...refusalOf(refusal) };
+  private readonly listRecords: InCommitAgentTool<ListRecordsArgs, string> = {
+    name: LIST_RECORDS_TOOL,
+    readOnly: true,
+    description: LIST_DESCRIPTION,
+    argsSchema: ListRecordsArgsSchema,
+    mode: 'in_commit',
+    rootOnly: true,
+    prepare: async ({ caller }) => {
+      const [records, servers] = await Promise.all([
+        this.library.chatRecords(caller.ownerId),
+        this.accounts.usableTools(caller.ownerId),
+      ]);
+      return recordListText(records, servers);
+    },
+    execute: async ({ prepared }) => done(prepared),
+  };
+
+  private readonly readRecord: InCommitAgentTool<
+    ReadRecordArgs,
+    string | null
+  > = {
+    name: READ_RECORD_TOOL,
+    readOnly: true,
+    description: READ_DESCRIPTION,
+    argsSchema: ReadRecordArgsSchema,
+    mode: 'in_commit',
+    rootOnly: true,
+    prepare: async ({ args, caller }) => {
+      const record = await this.library.chatRecord(
+        caller.ownerId,
+        args.recordId,
+      );
+      return record === null ? null : recordText(record);
+    },
+    execute: async ({ prepared }) =>
+      prepared === null
+        ? refused(RECORD_UNAVAILABLE_TEXT, 'record_unavailable')
+        : done(prepared),
+  };
+
+  private readonly createRecord = this.mutating<CreateRecordArgs>(
+    CREATE_RECORD_TOOL,
+    CREATE_DESCRIPTION,
+    CreateRecordArgsSchema,
+    (args) => ({
+      action: 'create',
+      record: {
+        name: args.name,
+        description: args.description,
+        body: bodyOf(args),
+      },
+      system: args.system,
+    }),
+  );
+
+  private readonly editRecord = this.mutating<EditRecordArgs>(
+    EDIT_RECORD_TOOL,
+    EDIT_DESCRIPTION,
+    EditRecordArgsSchema,
+    (args) => ({
+      action: 'edit',
+      recordId: args.recordId,
+      record: {
+        name: args.name,
+        description: args.description,
+        body: bodyOf(args),
+      },
+    }),
+  );
+
+  private readonly deleteRecord = this.mutating<DeleteRecordArgs>(
+    DELETE_RECORD_TOOL,
+    DELETE_DESCRIPTION,
+    DeleteRecordArgsSchema,
+    (args) => ({
+      action: 'delete',
+      recordId: args.recordId,
+    }),
+  );
+
+  constructor(
+    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
+    private readonly library: LibraryChatService,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'library.record_tools' });
+  }
+
+  onModuleInit(): void {
+    this.registry.register(this.listRecords);
+    this.registry.register(this.readRecord);
+    this.registry.register(this.createRecord);
+    this.registry.register(this.editRecord);
+    this.registry.register(this.deleteRecord);
   }
 
   /** The check before the card of a mutating call. */
-  async function review(
+  private async review(
     change: ChatChange,
     ownerId: string,
   ): Promise<ToolReview> {
-    const context = await contextOf(options, ownerId);
-    const reviewed = await library.reviewChatChange(context, change);
+    const context = await chatContextOf(
+      this.library,
+      this.accounts,
+      this.mcpRegistry,
+      ownerId,
+    );
+    const reviewed = await this.library.reviewChatChange(context, change);
     return reviewed.outcome === 'refused'
-      ? refused(reviewed)
+      ? refusalOf(reviewed)
       : { kind: 'card', content: reviewed.card };
   }
 
   /** The save of the approved card in the step's transaction. */
-  function mutating<
+  private mutating<
     Args extends {
       readonly recordId?: string;
       readonly kind?: string;
@@ -424,11 +508,17 @@ function createRecordTools(options: RecordToolsOptions) {
       confirmation: {
         kind: LIBRARY_RECORD_CONFIRMATION,
         editableArgs: false,
-        review: (args, caller) => review(changeOf(args), caller.ownerId),
+        review: (args, caller) => this.review(changeOf(args), caller.ownerId),
       },
-      prepare: ({ caller }) => contextOf(options, caller.ownerId),
-      async execute({ caller, callId, prepared, confirmed }) {
-        if (prepared === undefined || confirmed === undefined)
+      prepare: ({ caller }) =>
+        chatContextOf(
+          this.library,
+          this.accounts,
+          this.mcpRegistry,
+          caller.ownerId,
+        ),
+      execute: async ({ caller, callId, prepared, confirmed }) => {
+        if (confirmed === undefined)
           throw new Error(
             `${tool} of agent ${caller.agentId} runs without its approved card`,
           );
@@ -437,153 +527,17 @@ function createRecordTools(options: RecordToolsOptions) {
           throw new Error(
             `${tool} of agent ${caller.agentId} got a ${card.action} card`,
           );
-        const saved = await library.saveChatChange(prepared, card);
-        if (saved.outcome === 'refused') return refused(saved);
+        const saved = await this.library.saveChatChange(prepared, card);
+        if (saved.outcome === 'refused') return refusalOf(saved);
         // The runner's record of the call has neither the record a create made nor the version a save made.
-        logger.info('record tool call', {
+        this.logger.info('record tool call', {
           agentId: caller.agentId,
           callId,
           recordId: saved.recordId,
           version: saved.version,
         });
-        return {
-          kind: 'done',
-          outcome: 'success',
-          text: savedText(card.action, card.kind, saved),
-        };
+        return done(savedText(card.action, card.kind, saved));
       },
     };
-  }
-
-  const listRecords: InCommitAgentTool<ListRecordsArgs, string> = {
-    name: LIST_RECORDS_TOOL,
-    readOnly: true,
-    description: LIST_DESCRIPTION,
-    argsSchema: ListRecordsArgsSchema,
-    mode: 'in_commit',
-    rootOnly: true,
-    async prepare({ caller }) {
-      const [records, servers] = await Promise.all([
-        library.chatRecords(caller.ownerId),
-        accounts.usableTools(caller.ownerId),
-      ]);
-      return recordListText(records, servers);
-    },
-    async execute({ caller, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${LIST_RECORDS_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
-      return { kind: 'done', outcome: 'success', text: prepared };
-    },
-  };
-
-  const readRecord: InCommitAgentTool<ReadRecordArgs, string | null> = {
-    name: READ_RECORD_TOOL,
-    readOnly: true,
-    description: READ_DESCRIPTION,
-    argsSchema: ReadRecordArgsSchema,
-    mode: 'in_commit',
-    rootOnly: true,
-    async prepare({ args, caller }) {
-      const record = await library.chatRecord(caller.ownerId, args.recordId);
-      return record === null ? null : recordText(record);
-    },
-    async execute({ caller, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${READ_RECORD_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
-      if (prepared === null)
-        return {
-          kind: 'refused',
-          reason: 'record_unavailable',
-          text: RECORD_UNAVAILABLE_TEXT,
-        };
-      return { kind: 'done', outcome: 'success', text: prepared };
-    },
-  };
-
-  return [
-    listRecords,
-    readRecord,
-    mutating<CreateRecordArgs>(
-      CREATE_RECORD_TOOL,
-      CREATE_DESCRIPTION,
-      CreateRecordArgsSchema,
-      (args) => ({
-        action: 'create',
-        record: {
-          name: args.name,
-          description: args.description,
-          body: bodyOf(args),
-        },
-        system: args.system,
-      }),
-    ),
-    mutating<EditRecordArgs>(
-      EDIT_RECORD_TOOL,
-      EDIT_DESCRIPTION,
-      EditRecordArgsSchema,
-      (args) => ({
-        action: 'edit',
-        recordId: args.recordId,
-        record: {
-          name: args.name,
-          description: args.description,
-          body: bodyOf(args),
-        },
-      }),
-    ),
-    mutating<DeleteRecordArgs>(
-      DELETE_RECORD_TOOL,
-      DELETE_DESCRIPTION,
-      DeleteRecordArgsSchema,
-      (args) => ({
-        action: 'delete',
-        recordId: args.recordId,
-      }),
-    ),
-  ] as const;
-}
-
-/** What the model reads after an approved card was saved. */
-function savedText(
-  action: LibraryRecordAction,
-  kind: StartableKind,
-  saved: { readonly recordId: string; readonly version: number | null },
-): string {
-  switch (action) {
-    case 'create':
-      return `Saved: the new ${kind} record ${saved.recordId}, version ${saved.version}.`;
-    case 'edit':
-      return `Saved: record ${saved.recordId} is now in version ${saved.version}.`;
-    case 'delete':
-      return `Deleted: record ${saved.recordId}.`;
-  }
-}
-
-/**
- * Registers the five record tools of the main chat (deep-agents KD-3) in the tools library of the agents, in
- * `onModuleInit`: the library closes in `onApplicationBootstrap`.
- */
-@Injectable()
-export class RecordToolsRegistration implements OnModuleInit {
-  constructor(
-    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
-    @Inject(McpAccounts) private readonly accounts: McpAccounts,
-    @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
-    private readonly library: LibraryChatService,
-    @Inject(LOGGER) private readonly logger: Logger,
-  ) {}
-
-  onModuleInit(): void {
-    const tools = createRecordTools({
-      library: this.library,
-      accounts: this.accounts,
-      registry: this.mcpRegistry,
-      logger: this.logger,
-    });
-    for (const tool of tools) this.registry.register(tool);
   }
 }

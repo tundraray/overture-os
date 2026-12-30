@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { FlaskConical } from 'lucide-react';
 import type { TrainingStatus } from '@overture-os/contracts';
 import type { TestRunCardPartData } from '@overture-os/client';
+import { trainingStatusKey } from '../../agent-status';
 import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
 import { useTaskSubject } from '../../lib/shell/chat-tasks';
@@ -51,13 +52,7 @@ export function TestRunCompact({
       ? tAgents('trainingStatus.running')
       : t('now', { task: taskSubject(run.step) })
     : judged === undefined || judged.passed === null || judged.total === null
-      ? tAgents(
-          status === 'failed'
-            ? 'trainingStatus.failedNoReason'
-            : status === 'stopped' && run.capped
-              ? 'trainingStatus.capped'
-              : `trainingStatus.${status}`,
-        )
+      ? tAgents(`trainingStatus.${trainingStatusKey(status, run.capped)}`)
       : judged.number === 1
         ? t('firstRound', { passed: judged.passed, total: judged.total })
         : t('fixRound', {

@@ -44,7 +44,6 @@ import { useConversationName } from '../../../lib/shell/use-assistant';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useResource } from '../../../use-resource';
-import { useReadErrors } from '../../../read-errors';
 import { useTakesMessages } from '../thread/thread-context';
 import { useLogger } from '../../../app-platform';
 
@@ -330,7 +329,6 @@ function QuotaFailure({ data }: { data: EventPartData }) {
     () => (model === null ? Promise.resolve(null) : feedModels()),
     model ?? '',
     'feed: quota failure',
-    useReadErrors(),
   );
   const models = read.data ?? null;
   const row =
@@ -371,12 +369,7 @@ function ProviderFailureLine({
   const { createdAt, model } = data;
   const t = useTranslations('errors');
   const { feedModels } = useShellServices();
-  const read = useResource(
-    feedModels,
-    model ?? '',
-    'feed: provider failure',
-    useReadErrors(),
-  );
+  const read = useResource(feedModels, model ?? '', 'feed: provider failure');
   const names: ModelNames | undefined =
     read.data === undefined ? undefined : { models: read.data.models };
 

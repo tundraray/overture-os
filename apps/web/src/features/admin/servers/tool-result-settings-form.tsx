@@ -1,22 +1,19 @@
 'use client';
 
-import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ToolResultSettings } from '@overture-os/contracts';
 import { useResource } from '@/hooks/use-resource';
+import { SettingsSection } from '@/features/admin/settings-section';
 import { adminApi } from '@/features/admin/admin-api';
 import {
-  settingsHeading,
   toolResultSettingsBodyOf,
   toolResultSettingsRules,
   type ToolResultSettingsValues,
   AdminForm,
   AdminTextField,
-  DataTable,
-  resourceTableState,
 } from '@overture-os/ui';
 
-/** tool-result-reading R-5 (no UXRD): each field's label is `admin.servers.toolResults.<key>`, its hint `<key>Hint`. */
+/** Each field's label is `admin.servers.toolResults.<key>`, its hint `<key>Hint`. */
 const FIELDS = ['storeFromChars', 'previewChars', 'readMaxTokens'] as const;
 
 const valuesOf = (settings: ToolResultSettings): ToolResultSettingsValues => ({
@@ -27,7 +24,7 @@ const valuesOf = (settings: ToolResultSettings): ToolResultSettingsValues => ({
 
 /** Called after `toolResultSettingsRules` passed, so every text reads as a number. */
 async function save(values: ToolResultSettingsValues): Promise<void> {
-  await adminApi.toolResults.saveSettings(toolResultSettingsBodyOf(values));
+  await adminApi.toolResults.save(toolResultSettingsBodyOf(values));
 }
 
 /**
@@ -35,33 +32,21 @@ async function save(values: ToolResultSettingsValues): Promise<void> {
  * reading page, one "Save" for the three. The next MCP call reads the saved row.
  */
 export function ToolResultSettingsForm() {
-  const headingId = useId();
   const t = useTranslations('admin.servers.toolResults');
   const settings = useResource(
-    adminApi.toolResults.settings,
+    adminApi.toolResults.get,
     'tool-results:settings',
   );
-  const data = settings.data;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2
-        id={headingId}
-        {...settingsHeading('tool-results')}
-        className="text-heading font-semibold outline-none"
-      >
-        {t('title')}
-      </h2>
-      {data === undefined ? (
-        <DataTable
-          caption={t('title')}
-          columns={[]}
-          state={resourceTableState(settings, t('loadFailed'))}
-        />
-      ) : (
-        // Every save moves `updatedAt`: the new read starts the form from the values the server now holds.
+    <SettingsSection
+      anchor="tool-results"
+      title={t('title')}
+      loadFailed={t('loadFailed')}
+      settings={settings}
+    >
+      {(data) => (
         <AdminForm<ToolResultSettingsValues>
-          key={data.updatedAt ?? 'defaults'}
           variant="page"
           initialValues={valuesOf(data)}
           validate={toolResultSettingsRules}
@@ -93,6 +78,6 @@ export function ToolResultSettingsForm() {
           )}
         </AdminForm>
       )}
-    </section>
+    </SettingsSection>
   );
 }

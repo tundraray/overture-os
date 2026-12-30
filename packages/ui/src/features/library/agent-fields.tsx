@@ -12,12 +12,13 @@ import {
 } from '../../combobox';
 import { StateBadge } from '../../state-badge';
 import { Skeleton } from '../../skeleton';
-import { ModelList } from '../../model-list';
+import { ModelFieldList } from '../../model-list';
 import { Checkbox } from '../../checkbox';
 import { Textarea } from '../../textarea';
 import { Chip } from '../../chip';
 import { CAPTION } from '../../documents/form-parts';
 import { FormWarning } from '../../admin-form';
+import { isWholeIn } from '../../form-rules';
 import {
   Field,
   FieldDescription,
@@ -78,7 +79,6 @@ import {
 } from '@overture-os/contracts';
 import { useResource } from '../../use-resource';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useReadErrors } from '../../read-errors';
 import { SkillScripts } from './agent-script';
 
 /**
@@ -212,13 +212,8 @@ export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   if (values.content.prompt.trim() === '')
     errors.prompt = failed('enterPrompt');
   const { maxTurns } = values.content;
-  if (
-    !Number.isInteger(maxTurns) ||
-    maxTurns < RECORD_MAX_TURNS_MIN ||
-    maxTurns > RECORD_MAX_TURNS_MAX
-  ) {
+  if (!isWholeIn(maxTurns, RECORD_MAX_TURNS_MIN, RECORD_MAX_TURNS_MAX))
     errors.maxTurns = failed('wholeNumber');
-  }
   return errors;
 }
 
@@ -342,6 +337,52 @@ function replacementModel(
   return offered[0]?.value ?? null;
 }
 
+/** The name and the description of an agent or a skill; the ids are the editor's `id` with the field's name. */
+function NameAndDescription({
+  id,
+  values,
+  descriptionLabel,
+  descriptionHint,
+  errors,
+  onChange,
+}: {
+  id: string;
+  values: { name: string; description: string };
+  descriptionLabel: string;
+  descriptionHint: string;
+  errors: AgentFieldErrors;
+  onChange: (
+    next: { name?: string; description?: string },
+    field: 'name' | 'description',
+  ) => void;
+}) {
+  const t = useTranslations('library');
+  return (
+    <>
+      <TextField
+        id={`${id}-name`}
+        label={t('fields.name')}
+        value={values.name}
+        max={RECORD_NAME_MAX_LENGTH}
+        error={errors.name}
+        onChange={(name) => onChange({ name }, 'name')}
+      />
+      <TextField
+        id={`${id}-description`}
+        label={descriptionLabel}
+        hint={descriptionHint}
+        value={values.description}
+        max={RECORD_DESCRIPTION_MAX_LENGTH}
+        // An over-long description may be typed past the limit; the save refuses it with a reason.
+        enforceMax={false}
+        multiline
+        error={errors.description}
+        onChange={(description) => onChange({ description }, 'description')}
+      />
+    </>
+  );
+}
+
 export type AgentFieldsProps = {
   mode: EditorMode;
   /** The record being edited; `null` while new. It is left out of "Can start". */
@@ -391,27 +432,13 @@ export function AgentFields({
         choices={choices}
         onReplace={(model) => setContent({ model }, 'model')}
       />
-      <TextField
-        id={`${id}-name`}
-        label={t('fields.name')}
-        value={values.name}
-        max={RECORD_NAME_MAX_LENGTH}
-        error={errors.name}
-        onChange={(name) => onChange({ ...values, name }, 'name')}
-      />
-      <TextField
-        id={`${id}-description`}
-        label={t('fields.description')}
-        hint={t('agentFields.descriptionHint')}
-        value={values.description}
-        max={RECORD_DESCRIPTION_MAX_LENGTH}
-        // MC-8 names an over-long description, so it may be typed past the limit and is refused on save.
-        enforceMax={false}
-        multiline
-        error={errors.description}
-        onChange={(description) =>
-          onChange({ ...values, description }, 'description')
-        }
+      <NameAndDescription
+        id={id}
+        values={values}
+        descriptionLabel={t('fields.description')}
+        descriptionHint={t('agentFields.descriptionHint')}
+        errors={errors}
+        onChange={(next, field) => onChange({ ...values, ...next }, field)}
       />
       <TextField
         id={`${id}-prompt`}
@@ -515,26 +542,13 @@ export function SkillFields({
     onChange({ ...values, content: { ...values.content, ...next } }, field);
   return (
     <>
-      <TextField
-        id={`${id}-name`}
-        label={t('fields.name')}
-        value={values.name}
-        max={RECORD_NAME_MAX_LENGTH}
-        error={errors.name}
-        onChange={(name) => onChange({ ...values, name }, 'name')}
-      />
-      <TextField
-        id={`${id}-description`}
-        label={t('fields.whenToUse')}
-        hint={t('skillFields.whenToUseHint')}
-        value={values.description}
-        max={RECORD_DESCRIPTION_MAX_LENGTH}
-        enforceMax={false}
-        multiline
-        error={errors.description}
-        onChange={(description) =>
-          onChange({ ...values, description }, 'description')
-        }
+      <NameAndDescription
+        id={id}
+        values={values}
+        descriptionLabel={t('fields.whenToUse')}
+        descriptionHint={t('skillFields.whenToUseHint')}
+        errors={errors}
+        onChange={(next, field) => onChange({ ...values, ...next }, field)}
       />
       <OfferInChatField
         id={`${id}-offer`}
@@ -1022,7 +1036,7 @@ type ModelFieldProps = {
 };
 
 /**
- * "Model" (model-catalogue MK-07, model-providers MP-08): the author's chat models in `ModelList`. The record's own
+ * "Model": the author's chat models in `ModelFieldList`. The record's own
  * model that cannot be chosen comes first with its mark: off, of a broken provider, or without a right at all; a
  * record without its own model shows the default chat model as the pinned row, and choosing another gives it its own.
  */
@@ -1062,8 +1076,7 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
         {tLibrary('fields.model')}
       </FieldLabel>
       <div className="w-full max-w-90">
-        <ModelList
-          variant="field"
+        <ModelFieldList
           id={id}
           rows={rows}
           selected={model}
@@ -1170,7 +1183,6 @@ export function useFieldCandidates(
       pluginId === null ? Promise.resolve(null) : libraryApi.get(pluginId),
     pluginId ?? 'own',
     'library',
-    useReadErrors(),
   );
   useReloadOnReconnect(read);
   const detail = read.data;

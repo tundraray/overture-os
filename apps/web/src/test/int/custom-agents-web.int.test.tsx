@@ -33,7 +33,7 @@
 //   - `parseShellRoute` table (lib/shell-route.test.ts): `/library`, `/library/<id>`, `/library/new/agent` before the id, the
 //     panel's `/admin/library`, `/shared`, `new/...`, `<id>`; a tab is an address (DC-6, AC-24.1 half "the tab survives a
 //     reload and «Back»").
-//   - `describeLibraryError` table (packages/ui, features/library/library-errors.test.ts): every row of the design's errors table -> place and text; unknown code ->
+//   - `describeLibraryError` table (packages/ui, features/library/library-errors.test.ts): the library's refusals -> place and text; unknown code ->
 //     «Couldn't save: {reason}».
 //   - the web rules table (packages/ui, features/library/record-rules.test.ts): «Use in chat» (AC-26.2, `missingRights` with a null subagent and a
 //     model), «changed after the run», «the note for the recipient», the one function comparing two agent definitions into field labels (MC-7).
@@ -690,7 +690,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   // Catches: a label that takes author, version or name from the live record instead of `origin`; an absent record rendered as a broken
   //   link or as a «changed» line; a refused restart that opens a new agent anyway.
   // @category: core-functionality
-  // @dependency: to-feed, FeedStore, libraryIndex, DecisionCard, AgentMeta, AgentTabHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
+  // @dependency: to-feed, FeedStore, libraryIndex, ActionCard, AgentMeta, AgentTabHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
   // @complexity: high
   it('INT-3: record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
     const user = userEvent.setup();

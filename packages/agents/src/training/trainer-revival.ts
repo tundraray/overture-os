@@ -17,7 +17,7 @@ export interface TrainerRevivalDeps {
   readonly history: Pick<History, 'lastMessage'>;
   readonly trainingRows: Pick<
     TrainingsRepository,
-    'find' | 'runningTestRun' | 'openWindow'
+    'find' | 'runningTestRun' | 'update'
   >;
   readonly modelCalls: Pick<RuntimeModelCallsRepository, 'sumTasks'>;
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
@@ -49,7 +49,7 @@ export function testRunRunningText(title: string | null): string {
 /** Opens a new spend window of a training or a test run: what it has spent plus the cap of the settings. */
 export async function openSpendWindow(
   deps: Pick<TrainerRevivalDeps, 'logger'> & {
-    readonly trainingRows: Pick<TrainingsRepository, 'openWindow'>;
+    readonly trainingRows: Pick<TrainingsRepository, 'update'>;
   },
   window: {
     readonly trainingId: string;
@@ -60,7 +60,7 @@ export async function openSpendWindow(
 ): Promise<void> {
   const { trainingId, ownerId, spentUsd, trainingCapUsd } = window;
   const capUsd = spentUsd + trainingCapUsd;
-  await deps.trainingRows.openWindow(trainingId, capUsd);
+  await deps.trainingRows.update(trainingId, { capUsd, cappedAt: null });
   deps.logger.info('trainer spend window opened', {
     trainingId,
     ownerId,

@@ -18,7 +18,7 @@ import { procedureReadTool } from './procedure-read-only';
 import type { RunCodeTool } from './run-code/run-code';
 import { skillScriptToolName } from './script-tool-name';
 import { skillScriptTools } from './skill-script-tools';
-import type { OutsideAgentTool, ToolCaller } from './tool';
+import { type OutsideAgentTool, refused, type ToolCaller } from './tool';
 import { toolDefinitionOf } from './tool-registry';
 
 /** Arguments of `read_skill`. */
@@ -192,11 +192,10 @@ export function createReadSkillTool(
           ...ids,
           reason: 'record_unavailable',
         });
-        return {
-          kind: 'refused',
-          reason: 'record_unavailable',
-          text: `There is no skill "${args.name}" in your catalogue.`,
-        };
+        return refused(
+          `There is no skill "${args.name}" in your catalogue.`,
+          'record_unavailable',
+        );
       }
       const { content } = version;
       const key = args.part?.toLowerCase();
@@ -212,14 +211,11 @@ export function createReadSkillTool(
           reason: 'invalid_arguments',
         });
         const names = content.parts.map((candidate) => `"${candidate.name}"`);
-        return {
-          kind: 'refused',
-          reason: 'invalid_arguments',
-          text:
-            names.length === 0
-              ? `Skill "${version.name}" has no parts.`
-              : `Skill "${version.name}" has no part "${args.part}". Its parts: ${names.join(', ')}.`,
-        };
+        return refused(
+          names.length === 0
+            ? `Skill "${version.name}" has no parts.`
+            : `Skill "${version.name}" has no part "${args.part}". Its parts: ${names.join(', ')}.`,
+        );
       }
       const text = part === undefined ? skillReading(version) : part.text;
       const tools = openedBy(deps.codeRun, caller, version);

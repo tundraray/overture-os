@@ -2,6 +2,7 @@
 
 import { useCopyToClipboard } from '../use-copy-to-clipboard';
 import { Button } from '../button';
+import { PanelReadError } from '../panel-read';
 import {
   useEffect,
   useEffectEvent,
@@ -20,9 +21,8 @@ import {
   DocumentCommentedText,
   type DocumentTextComments,
   DocumentText,
-  useDocumentResource as useResource,
-  useDocumentPlatform,
-} from './document-platform';
+} from './document-parts';
+import { useShellServices } from '../lib/shell/shell-services';
 import { useFollowUp } from '../lib/shell/use-follow-up';
 import { TabReloadError } from '../tab-state';
 import type { BlockEditor } from './block-editor/block-editor';
@@ -39,7 +39,8 @@ import {
   type VersionMode,
 } from './document-versions';
 import type { EditableDocument, ShownDocument } from '@overture-os/client';
-import type { Resource } from '../use-resource';
+import { useResource, type Resource } from '../use-resource';
+import { isNotFound } from '../admin-errors';
 import { useLogger, type AppLogger } from '../app-platform';
 import type { EditDraft } from './edit-drafts';
 import { isHeld } from './leave-guard';
@@ -113,14 +114,9 @@ export function useDocumentView({
 }): DocumentView {
   const t = useTranslations('agents.documents');
 
-  const {
-    apiClient,
-    editDrafts,
-    leaveGuard,
-    announcer,
-    useCommentsUI,
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
+  const { apiClient, editDrafts, leaveGuard, announcer, slots } =
+    useShellServices();
+  const { useCommentsUI } = slots.document;
   const read = useResource(
     () => apiClient.getDocument(documentId),
     String(documentId),
@@ -259,7 +255,7 @@ export function useDocumentView({
     comments,
     openList: wide ? null : () => setView({ name: 'comments' }),
   };
-  const list = comments?.list(
+  const list = comments.list(
     threadId,
     () => setView({ name: 'document' }),
     () => toText('text'),
@@ -285,7 +281,7 @@ export function useDocumentView({
           onGiveUp={giveUp}
         />
       );
-    if (document.access === 'comment' && comments !== null)
+    if (document.access === 'comment')
       return (
         <CommentOnlyText
           key={document.updatedAt}
@@ -297,7 +293,7 @@ export function useDocumentView({
       return <DocumentText text={document.text} />;
     return (
       <>
-        {failed && <DocumentError onRetry={retry} />}
+        {failed && <PanelReadError text={t('loadError')} onRetry={retry} />}
         {/* The editor that comes in place of the text has its blocks' field at the side. */}
         <BlockFieldRoom>
           <DocumentText text={document.text} />
@@ -386,7 +382,7 @@ export function useDocumentView({
                 {textOf(document)}
               </div>
             </div>
-            {wide && commented && comments !== null && (
+            {wide && commented && (
               <aside
                 aria-label={t('comments.title')}
                 className="sticky top-0 max-h-[calc(100dvh-6rem)] w-70 shrink-0 self-start overflow-y-auto"
@@ -424,7 +420,7 @@ export function useDocumentView({
     openVersions: () => setView({ name: 'versions', from: null }),
     leave,
     comments:
-      commented && comments !== null && !wide
+      commented && !wide
         ? {
             count: comments.count,
             open: () => setView({ name: 'comments' }),
@@ -456,7 +452,7 @@ function useCreateEditor(): (
   editable: boolean,
 ) => Promise<BlockEditor> {
   const t = useTranslations('agents.documents');
-  const { announcer } = useDocumentPlatform();
+  const { announcer } = useShellServices();
   const logger = useLogger();
   return async (markdown, editable) => {
     const { createBlockEditor } = await import('./block-editor/block-editor');
@@ -498,7 +494,7 @@ function useDraftEditor({
   /** An editor asked for by the user stands in place. */
   onStarted: () => void;
 }) {
-  const { editDrafts } = useDocumentPlatform();
+  const { editDrafts } = useShellServices();
   const logger = useLogger();
   const createEditor = useCreateEditor();
   const hasDraft = useStore(
@@ -616,19 +612,6 @@ function CommentOnlyText({
   );
 }
 
-/** The document or its editor did not come. */
-export function DocumentError({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations('agents.documents');
-  return (
-    <div className="flex flex-col items-center gap-3 py-6 text-center">
-      <p className="text-foreground text-ui">{t('loadError')}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t('retry')}
-      </Button>
-    </div>
-  );
-}
-
 /** Under the head of a document whose conversation takes no changes. */
 function ReadOnlyLine() {
   const t = useTranslations('agents.documents');
@@ -653,7 +636,7 @@ export function Writing() {
 
 /** Copies the saved text of a document and says so to a screen reader. */
 export function useCopyText(): (text: string) => void {
-  const { announcer } = useDocumentPlatform();
+  const { announcer } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   useEffect(() => {
     if (isCopied) announcer.getState().announce('announce.copied');

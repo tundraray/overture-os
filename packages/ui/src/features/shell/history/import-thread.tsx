@@ -1,12 +1,32 @@
 'use client';
 
 import type { Ref } from 'react';
+import { FileUpIcon } from 'lucide-react';
 import { threadImportSizeRefusal, describeApiError } from '@overture-os/client';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
 import { useThreadTransferErrors } from '../../../thread-transfer-errors';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useLogger } from '../../../app-platform';
+import { SidebarMenuAction } from '../../../sidebar-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
+
+/** The button by "New chat" that opens the file choice. */
+export function ImportThreadAction({ onClick }: { onClick: () => void }) {
+  const t = useTranslations('shell.import');
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <SidebarMenuAction aria-label={t('action')} onClick={onClick} />
+        }
+      >
+        <FileUpIcon aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>{t('action')}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 type ThreadImportInputProps = {
   /** The shell's action "Import conversation from file" clicks it: the button by "New chat" and the palette. */
