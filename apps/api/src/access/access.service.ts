@@ -46,6 +46,13 @@ export type ProviderReadinessOf = (
   names: readonly string[],
 ) => Promise<ReadonlyMap<string, ProviderReadiness>>;
 
+/** A model whose month spend is over the user's quota on it now. */
+export interface OverspentModel {
+  readonly model: string;
+  readonly quotaUsd: number;
+  readonly spentUsd: number;
+}
+
 /** The settings key of the default models; also the `objectType` of their `admin_change`. */
 export const MODEL_DEFAULTS = 'model_defaults';
 
@@ -274,6 +281,26 @@ export class AccessService implements AccessGate {
       durationMs: Date.now() - startedAt,
     });
     return { month, models, startModel };
+  }
+
+  /** Those of the models whose spend this month is over the user's present quota, with both sums. */
+  async overspent(
+    ownerId: string,
+    models: readonly string[],
+  ): Promise<OverspentModel[]> {
+    const month = monthOf(this.clock.now());
+    const [access, spend] = await Promise.all([
+      this.accessOf(ownerId),
+      this.ledger.monthSpendByModel(ownerId, month),
+    ]);
+    return models.flatMap((model) => {
+      const modelAccess = access.model(model);
+      const quotaUsd = modelAccess.allowed ? modelAccess.quotaUsd : null;
+      const spentUsd = spend.get(model) ?? 0;
+      return quotaUsd === null || spentUsd <= quotaUsd
+        ? []
+        : [{ model, quotaUsd, spentUsd }];
+    });
   }
 
   /**

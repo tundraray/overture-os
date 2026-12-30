@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { useStore } from 'zustand';
@@ -32,7 +31,8 @@ import { PageContainer } from '../../page-container';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { PageHeader } from '../../page-header';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { TRACKER_STATUSES, TrackerStatusGlyph } from './tracker-status';
+import { StatusFilter } from './status-filter';
+import { TRACKER_STATUSES } from './tracker-status';
 import { NewTaskField } from './new-task-field';
 import { TrackerLabelFilter } from './tracker-labels';
 
@@ -166,7 +166,16 @@ function TaskLists({ userId }: { userId: string }) {
          */}
         <div className="flex min-w-0 gap-2 max-md:contents md:flex-wrap md:justify-end">
           {view === 'list' && (
-            <FilterSelect value={filter} onChange={setFilter} />
+            <StatusFilter
+              all={{ value: 'open', label: t('list.open') }}
+              statuses={TRACKER_STATUSES.map((value) => ({
+                value,
+                label: t(`status.${value}`),
+              }))}
+              value={filter}
+              onChange={setFilter}
+              className={cn(HEADER_SELECT, 'md:w-48')}
+            />
           )}
           <SortSelect value={sort} onChange={setSort} />
         </div>
@@ -227,54 +236,6 @@ function ViewSegments({
       className="flex shrink-0 gap-1 max-sm:basis-full"
       segmentClassName="max-sm:flex-1"
     />
-  );
-}
-
-/** TT-02: "Show" — "Open", then the six statuses with their icons. */
-function FilterSelect({
-  value,
-  onChange,
-}: {
-  value: Filter;
-  onChange: (filter: Filter) => void;
-}) {
-  const t = useTranslations('tracker');
-  const items: { value: Filter; label: string }[] = [
-    { value: 'open', label: t('list.open') },
-    ...TRACKER_STATUSES.map((status) => ({
-      value: status,
-      label: t(`status.${status}`),
-    })),
-  ];
-  return (
-    <Select
-      value={value}
-      onValueChange={(next) => {
-        const picked = items.find((item) => item.value === next);
-        if (picked !== undefined) onChange(picked.value);
-      }}
-      items={items}
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label={t('list.filter')}
-        className={cn(HEADER_SELECT, 'md:w-48')}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.value === 'open' ? (
-              <ListChecksIcon aria-hidden className="text-muted-foreground" />
-            ) : (
-              <TrackerStatusGlyph status={item.value} />
-            )}
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 

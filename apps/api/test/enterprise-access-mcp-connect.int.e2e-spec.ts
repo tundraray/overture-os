@@ -129,6 +129,8 @@ const BACKOFFICE_TOOLS = [
   ['create_incident_note', false],
   ['get_order', true],
   ['search_orders', true],
+  ['search_sent_mail', true],
+  ['send_mail', false],
 ];
 
 /** One `app.audit_events` row of a registry server as the assertions read it. */
@@ -742,7 +744,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         refreshed.added,
         refreshed.removed,
         refreshed.server.toolCount,
-      ]).toEqual([[ADDED_TOOL], [], 4]);
+      ]).toEqual([[ADDED_TOOL], [], 6]);
       // When: the administrator keeps the added tool as changing and marks the tools as reviewed
       await expectBody(
         call(

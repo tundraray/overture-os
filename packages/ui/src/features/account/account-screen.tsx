@@ -7,6 +7,7 @@ import { useAppPlatform } from '../../app-platform';
 import { focusShellTarget, focusTargetOf, settingsHeading } from '../../focus';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { PageContainer } from '../../page-container';
+import { AssistantSection } from './assistant-section';
 import { ConnectionsSection } from './connections-section';
 import { LanguageSection } from './language-section';
 import { ModelsSection } from './models-section';
@@ -38,6 +39,7 @@ export function AccountScreen() {
       <ModelsSection />
       <MemorySection />
       <PasswordSection hasPassword={user?.hasPassword === true} />
+      <AssistantSection currentUser={currentUser} />
       <ThemeSection currentUser={currentUser} />
       <LanguageSection currentUser={currentUser} />
       <NotificationsSection currentUser={currentUser} />

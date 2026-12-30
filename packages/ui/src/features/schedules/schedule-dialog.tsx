@@ -58,6 +58,7 @@ import {
 import { useChatAgents } from '../chat/thread/composer-actions';
 import { AgentField } from '../library/agent-field';
 import { describeSchedulesError } from './schedules-errors';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 /**
  * SP-04: the schedule dialog (settings-form, dialog form, comfortable density), opened by the schedules pages; the
@@ -192,7 +193,7 @@ export function ScheduleForm({
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
   const logger = useLogger();
-  const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const locale = LanguageSchema.parse(useLocale());
   const format = useFormatter();
   const platform = useAppPlatform();
@@ -416,10 +417,7 @@ export function ScheduleForm({
                       {
                         value: 'this_conversation' as const,
                         label: t('dialog.namedConversation', {
-                          title:
-                            replyConversation.title.trim() === ''
-                              ? tThread('untitled')
-                              : replyConversation.title,
+                          title: conversationName(replyConversation),
                         }),
                         hint: t('dialog.thisConversationHint'),
                         disabled: saving,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AdminActionPageSchema,
   AdminUserDetailSchema,
   AdminUserSummarySchema,
   CatalogModelSchema,
@@ -28,6 +29,7 @@ import {
   SignInSettingsSchema,
   ToolResultSettingsSchema,
   UserLevelsSchema,
+  type AdminActionPage,
   type AdminUserDetail,
   type AdminUserSummary,
   type CatalogModel,
@@ -525,6 +527,15 @@ const appearance = {
     }),
 };
 
+const actions = {
+  /** A page of the journal, last sent first; a null `cursor` reads the first one. */
+  list: (cursor: string | null): Promise<AdminActionPage> =>
+    apiRequest({
+      path: `${apiPath('actions')}${cursor === null ? '' : `?${new URLSearchParams({ cursor }).toString()}`}`,
+      schema: AdminActionPageSchema,
+    }),
+};
+
 export const adminApi = {
   users,
   roles,
@@ -541,4 +552,5 @@ export const adminApi = {
   toolResults,
   instructions,
   appearance,
+  actions,
 };

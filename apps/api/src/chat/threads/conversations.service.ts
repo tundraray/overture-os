@@ -9,7 +9,7 @@ import {
   type ConversationExport,
   conversationGrantEntry,
   inRootLaunchSet,
-  rootDescription,
+  descriptionOf,
   type RootSession,
   signalConversation,
   toRootSession,
@@ -24,6 +24,7 @@ import {
 } from '@overture-os/agents';
 import {
   type AgentNode,
+  ASSISTANT_TASK_TYPE,
   type ChipRecord,
   type ConversationTraining,
   type ConversationView,
@@ -67,6 +68,7 @@ import {
   ConversationsRepository,
   Db,
   DelayedMessagesRepository,
+  IdentityUsersRepository,
   MessagesRepository,
   ProjectsRepository,
   type RootPosition,
@@ -92,6 +94,7 @@ import {
   conversationState,
   conversationStateAt,
   isCompactable,
+  isWorking,
 } from './chat-status';
 import { attentionPage, decodeAttentionCursor } from './attention-page';
 import { exportTooLarge, importFileTooLarge } from '../chat.errors';
@@ -109,7 +112,7 @@ import {
 } from './conversation-view';
 import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
-import { ownedRoot } from './owned-root';
+import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
 import { TrainingService } from '../../training/training.service';
 import { MentionsService } from '../mentions/mentions.service';
@@ -127,14 +130,22 @@ export type OutgoingMessage = Pick<
 >;
 
 /**
- * A message sent: its id (`null` — it started the conversation), whether it did, the title's state and the files the
- * user attached.
+ * A message sent: its id (`null` — it started the conversation), whether it did, whether the conversation waits for a
+ * title and the files the user attached.
  */
 export interface SentMessage {
   readonly messageId: string | null;
   readonly created: boolean;
   readonly untitled: boolean;
   readonly files: readonly FileSummary[];
+}
+
+/** Where a message goes: the conversation, or an id nobody has used, which the message starts it under. */
+interface SendTarget {
+  readonly threadId: string;
+  readonly existing: RootSession | undefined;
+  /** The sender's permanent conversation with the assistant, begun or not. */
+  readonly assistant: boolean;
 }
 
 /** The references of the messages' mentions in these entries but the closed ones, which name nothing. */
@@ -184,7 +195,8 @@ function archivedAtOf(root: RootSession): Date {
 
 /**
  * Conversations over agents (design-chat.md, Flows 1, 2, 6): a conversation is the root session of the
- * library record `chat` (design-runtime.md, KD-7), and its id is the root's. It appears with its first
+ * library record `chat` (design-runtime.md, KD-7), and its id is the root's. The user's permanent conversation with the
+ * assistant is the root session of the record `assistant` under the id issued with his account. It appears with its first
  * message — `create` only hands out an id. Agents are reached only through the operations of the agents package; a
  * message's record chip is checked in the library. An id without a live root session of the user
  * — never used, deleted, or another user's — is `THREAD_NOT_FOUND` on every route; only a never
@@ -226,6 +238,8 @@ export class ConversationsService {
     private readonly trackerTasks: TrackerTasksRepository,
     /** Whether the user sees the project a first message starts the conversation in. */
     private readonly projects: ProjectsRepository,
+    /** Whose assistant conversation an unused id is. */
+    private readonly users: IdentityUsersRepository,
     /** The conversation's delayed messages for its view (composer-context KD-6). */
     @Inject(DelayedMessagesRepository)
     private readonly delayedRows: DelayedMessagesRepository,
@@ -275,6 +289,7 @@ export class ConversationsService {
         sections: null,
         nextCursor,
         counts: null,
+        assistant: null,
       };
     }
     const placed = (await this.conversations.placedRoots(ownerId)).map(
@@ -293,13 +308,15 @@ export class ConversationsService {
       })),
       nextCursor,
       counts: null,
+      assistant: null,
     };
   }
 
   /**
    * GET /api/threads?filter=attention (attention-push KD-1): every conversation the user's list shows, in any place
    * and in the archive, whose state is waiting for him, a new answer or a failure — by group, newest `stateAt` first,
-   * a page of `ATTENTION_PAGE_SIZE` after `cursor` — with each group's count over every page.
+   * a page of `ATTENTION_PAGE_SIZE` after `cursor` — with each group's count over every page and the state of the
+   * assistant's conversation, whichever page it is on.
    */
   private async attention(
     ownerId: string,
@@ -310,7 +327,13 @@ export class ConversationsService {
     const roots = (await this.conversations.roots(ownerId)).map(toRootSession);
     const item = await this.listItems(roots);
     const page = attentionPage(roots.map(item), after, ATTENTION_PAGE_SIZE);
-    return { ...page, pinned: null, sections: null };
+    const assistant = roots.find((root) => root.type === ASSISTANT_TASK_TYPE);
+    return {
+      ...page,
+      pinned: null,
+      sections: null,
+      assistant: assistant === undefined ? null : item(assistant).state,
+    };
   }
 
   /**
@@ -399,7 +422,7 @@ export class ConversationsService {
     ownerId: string,
     { throughSeq, edit }: ForkRequest,
   ): Promise<ThreadSummary> {
-    await this.owned(threadId, ownerId);
+    await this.ownedOrdinary(threadId, ownerId);
     const tools = await this.resolvedTools(ownerId, edit?.tools);
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     // The edit's snapshots are made anew, in new files (DC-4); a refused fork leaves those files unsent (DD Risks).
@@ -508,9 +531,12 @@ export class ConversationsService {
     ownerId: string,
     title: string,
   ): Promise<ThreadSummary> {
-    const root = isUuid(threadId)
-      ? await this.conversationOps.renameRoot(threadId, ownerId, title)
-      : undefined;
+    await this.ownedOrdinary(threadId, ownerId);
+    const root = await this.conversationOps.renameRoot(
+      threadId,
+      ownerId,
+      title,
+    );
     if (root === undefined) throw httpError('THREAD_NOT_FOUND');
     return toThreadSummary(root);
   }
@@ -578,7 +604,8 @@ export class ConversationsService {
    * names are the sender's own and the chosen records ones he may use, all checked before any write: another's or a missing
    * file is 404 `FILE_NOT_FOUND`, a record out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2); so is the right to ask for the
    * test-run trainer (`checkTestRunStart`), also of a delayed message when it goes out. A schedule's
-   * mark goes into the message or the root's `task` entry; `title` names a new conversation, `trackerTask` marks its
+   * mark goes into the message or the root's `task` entry; `fromAssistant` marks the user's words the assistant passes on to
+   * a conversation already begun, which it follows from then on; `title` names a new conversation, `trackerTask` marks its
    * root's input, `choice` is the model of a first message and `projectId` the project of a new conversation, outside
    * projects without it. The mentions' snapshots are made after those checks,
    * each after its owner check; an unavailable one is no error. What the user had open is checked too, and one
@@ -592,13 +619,14 @@ export class ConversationsService {
     { text, files: fileIds, tools: choices, ...referred }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
+      readonly fromAssistant?: true;
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
       readonly projectId?: string;
     } = {},
   ): Promise<SentMessage> {
-    const existing = await this.sendTarget(threadId, ownerId);
+    const target = await this.sendTarget(threadId, ownerId);
     const { files, tools } = await this.checkedParts(ownerId, {
       files: fileIds,
       tools: choices,
@@ -606,14 +634,15 @@ export class ConversationsService {
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     const snapshots = await this.snapshots(ownerId, referred);
     const messageFiles = [...files, ...snapshots.files];
-    const { schedule, ...opening } = options;
+    const { schedule, fromAssistant, ...opening } = options;
     const delivered = await this.deliver(
-      { threadId, existing },
+      target,
       ownerId,
       text,
       {
         tools,
         ...(schedule === undefined ? {} : { schedule }),
+        ...(fromAssistant === undefined ? {} : { fromAssistant }),
         ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
         // A task mention is a snapshot only: no tracker mark, no task link (AC-01.8).
         mentions: snapshots.mentions,
@@ -642,23 +671,36 @@ export class ConversationsService {
   }
 
   /**
-   * The owner's conversation a message goes to, `undefined` for an id nobody has used: the message starts it. An id
-   * taken by a conversation he does not see is `THREAD_NOT_FOUND` before the message itself is checked.
+   * Where the owner's message goes. An id taken by a conversation he does not see, and an unused one issued to another
+   * user for his assistant, is `THREAD_NOT_FOUND` before the message itself is checked.
    */
   private async sendTarget(
     threadId: string,
     ownerId: string,
-  ): Promise<RootSession | undefined> {
+  ): Promise<SendTarget> {
     if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
-    if ((await this.conversations.find(threadId)) === undefined)
-      return undefined;
-    return this.owned(threadId, ownerId);
+    if ((await this.conversations.find(threadId)) === undefined) {
+      const assistantOwner = await this.users.assistantOwner(threadId);
+      if (assistantOwner !== undefined && assistantOwner !== ownerId)
+        throw httpError('THREAD_NOT_FOUND');
+      return {
+        threadId,
+        existing: undefined,
+        assistant: assistantOwner === ownerId,
+      };
+    }
+    const existing = await this.owned(threadId, ownerId);
+    return {
+      threadId,
+      existing,
+      assistant: existing.type === ASSISTANT_TASK_TYPE,
+    };
   }
 
   /**
    * The files and tools of a message, checked before any write (conversation-files DC-2): the sender's own files, else
-   * 404 `FILE_NOT_FOUND`, and records he may use, else 404 `RECORD_NOT_FOUND`. A send and a delayed message's creation
-   * check them alike.
+   * 404 `FILE_NOT_FOUND`, and records he may use, else 404 `RECORD_NOT_FOUND`. A send and a
+   * delayed message's creation check them alike.
    */
   async checkedParts(
     ownerId: string,
@@ -674,27 +716,24 @@ export class ConversationsService {
 
   /**
    * DC-1: the first message creates the root, with the conversation's id and the text as its task (`messageId` null);
-   * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation's title is
-   * empty; `opening` — the title, the tracker mark, the model choice and the project of a new conversation: a running one
-   * refuses a choice and another project than its own with 400 `VALIDATION_FAILED`, a new one checks both first,
-   * and a project the owner does not see is 404 `PROJECT_NOT_FOUND`. A root the start procedure refuses is `START_REFUSED` from `agents`, and
-   * no conversation appears. `existing` is {@link sendTarget}'s: an id taken after it was read makes `start` get
+   * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation has no
+   * title yet and gets one, which the assistant's never does; `opening` — the title, the tracker mark, the model
+   * choice and the project of a new conversation: a running one refuses a choice and another project than its own with 400 `VALIDATION_FAILED`, but the assistant's, which
+   * another device may have begun meanwhile, goes on without the choice; a new one checks both first,
+   * a project the owner does not see is 404 `PROJECT_NOT_FOUND`, and any project of a new conversation with the
+   * assistant 409 `ASSISTANT_CONVERSATION`. A root the start procedure refuses is `START_REFUSED` from `agents`, and
+   * no conversation appears. The target is {@link sendTarget}'s: an id taken after it was read makes `start` get
    * `TASK_EXISTS`, and `owned()` answers. A send to a conversation deleted meanwhile is
    * `AGENT_NOT_FOUND` of `agents`: the delete and the send take turns on the root task's lock.
    */
   private async deliver(
-    {
-      threadId,
-      existing,
-    }: {
-      readonly threadId: string;
-      readonly existing: RootSession | undefined;
-    },
+    { threadId, existing, assistant }: SendTarget,
     ownerId: string,
     text: string,
     parts: {
       readonly tools: readonly MessageTool[];
       readonly schedule?: ScheduleMark;
+      readonly fromAssistant?: true;
       readonly files?: readonly FileSummary[];
       readonly mentions: readonly Mention[];
       readonly screen: MessageContext['screen'];
@@ -710,18 +749,26 @@ export class ConversationsService {
     readonly created: boolean;
     readonly untitled: boolean;
   }> {
-    if (opening.choice !== undefined) {
-      if (existing !== undefined) throw httpError('VALIDATION_FAILED');
-      await this.checkChoice(ownerId, opening.choice);
-    }
+    if (existing !== undefined && opening.choice !== undefined && !assistant)
+      throw httpError('VALIDATION_FAILED');
     if (existing === undefined) {
+      if (opening.choice !== undefined)
+        await this.checkChoice(ownerId, opening.choice);
+      if (assistant && opening.projectId !== undefined)
+        throw httpError('ASSISTANT_CONVERSATION');
       if (
         opening.projectId !== undefined &&
         (await this.projects.find(opening.projectId, ownerId)) === undefined
       )
         throw httpError('PROJECT_NOT_FOUND');
-      if (await this.start(threadId, ownerId, text, { ...parts, ...opening }))
-        return { messageId: null, created: true, untitled: true };
+      if (
+        await this.start(threadId, ownerId, text, {
+          ...parts,
+          ...opening,
+          ...(assistant ? { assistant } : {}),
+        })
+      )
+        return { messageId: null, created: true, untitled: !assistant };
     }
     // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
     // task that is not their conversation, another user's included.
@@ -733,6 +780,8 @@ export class ConversationsService {
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
+      if (parts.fromAssistant)
+        await this.conversations.setFollowedByAssistant(threadId, true);
       const { screen, ...rest } = parts;
       return this.control.send({
         agentId: threadId,
@@ -743,7 +792,11 @@ export class ConversationsService {
       });
     });
     await this.conversations.touchRoot(threadId, ownerId);
-    return { messageId, created: false, untitled: root.title === '' };
+    return {
+      messageId,
+      created: false,
+      untitled: !assistant && root.title === '',
+    };
   }
 
   /**
@@ -887,7 +940,7 @@ export class ConversationsService {
     ownerId: string,
     place: ThreadPlaceRequest,
   ): Promise<void> {
-    if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
+    await this.ownedOrdinary(threadId, ownerId);
     const sectionId = place.place === 'section' ? place.sectionId : null;
     const written = await this.db.transaction(async () => {
       if (
@@ -918,6 +971,7 @@ export class ConversationsService {
     ownerId: string,
     archived: boolean,
   ): Promise<void> {
+    await this.ownedOrdinary(threadId, ownerId);
     await this.updateWithSummary(threadId, ownerId, () =>
       this.conversations.setArchived(threadId, ownerId, archived),
     );
@@ -1000,7 +1054,7 @@ export class ConversationsService {
    * transaction; the rows stay. A conversation deleted meanwhile is `AGENT_NOT_FOUND` of `agents`.
    */
   async delete(threadId: string, ownerId: string): Promise<void> {
-    await this.owned(threadId, ownerId);
+    await this.ownedOrdinary(threadId, ownerId);
     await this.conversationOps.deleteRoot(threadId, ownerId);
   }
 
@@ -1170,7 +1224,7 @@ export class ConversationsService {
   }
 
   /**
-   * The view's `compactable` (context-compaction KD-10): the conversation's state by the list's rule, the root's
+   * The view's `compactable` (context-compaction KD-10): whether its tree works, the root's
    * status, whether it is a training, whether the root answered since its last compaction, and whether a sent `task`
    * call of the root is still open.
    */
@@ -1187,7 +1241,7 @@ export class ConversationsService {
     if (facts === undefined)
       throw new Error(`Conversation ${threadId} has no state facts`);
     return isCompactable({
-      state: conversationState(facts),
+      working: isWorking(facts),
       rootStatus: root.status,
       training,
       answered,
@@ -1226,6 +1280,7 @@ export class ConversationsService {
       readonly files?: readonly FileSummary[];
       readonly mentions: readonly Mention[];
       readonly screen: MessageContext['screen'];
+      readonly assistant?: true;
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;
@@ -1237,7 +1292,7 @@ export class ConversationsService {
         agentId: threadId,
         ownerId,
         prompt: text,
-        description: rootDescription(text),
+        description: descriptionOf(text),
         ...parts,
       });
       return true;
@@ -1283,5 +1338,13 @@ export class ConversationsService {
   /** The owner's conversation; a malformed, missing or foreign id is `THREAD_NOT_FOUND`. */
   private owned(threadId: string, ownerId: string): Promise<RootSession> {
     return ownedRoot(this.conversationOps, threadId, ownerId);
+  }
+
+  /** The same for an operation the permanent conversation with the assistant does not take. */
+  private ownedOrdinary(
+    threadId: string,
+    ownerId: string,
+  ): Promise<RootSession> {
+    return ownedOrdinaryRoot(this.conversationOps, threadId, ownerId);
   }
 }

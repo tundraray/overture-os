@@ -1,13 +1,9 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
 import {
-  AuiIf,
-  ComposerPrimitive,
-  useAui,
-  useAuiState,
-} from '@assistant-ui/react';
-import {
+  hasOwnOpenCard,
   quotedText,
   type ComposerFile,
   type Pill,
@@ -24,7 +20,7 @@ import {
 } from '../../../chat';
 import { ComposerQuote } from '../../../message-actions';
 import { focusShellTarget } from '../../../focus';
-import { useFeedSelector } from '../feed/feed-context';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import type { AttachAction } from './composer-file-row';
 import type { AgentMention } from '../../../composer-triggers';
@@ -303,18 +299,37 @@ export const Composer: FC<{
 /**
  * "Interrupt" next to "Send" while the feed's own agent works or waits for a decision (UXRD KD-2, CV-05, MC-13): the library's cancel, whose
  * `onCancel` interrupts this place's agent (agent-platform KD-1). The text in the field stays, and focus goes back to it.
+ * It also stands while the assistant is idle with its card open: the library cancels only a running thread, so there it
+ * asks the feed itself.
  */
 const ComposerInterrupt: FC = () => {
   const t = useTranslations('agents');
   const field = useComposerFocusTarget();
   const logger = useLogger();
-  return (
-    <AuiIf condition={(s) => s.thread.isRunning}>
+  const feed = useFeed();
+  const running = useAuiState((s) => s.thread.isRunning);
+  const cardOpen = useFeedSelector(
+    (state) => hasOwnOpenCard(state.view),
+    false,
+  );
+  if (running)
+    return (
       <ComposerPrimitive.Cancel
         onClick={() => focusShellTarget(field, logger)}
         render={<ComposerInterruptButton label={t('interrupt')} />}
       />
-    </AuiIf>
+    );
+  if (feed === null || !cardOpen) return null;
+  return (
+    <ComposerInterruptButton
+      type="button"
+      label={t('interrupt')}
+      onClick={() => {
+        // The store logs a refused interrupt.
+        feed.interrupt().catch(() => undefined);
+        focusShellTarget(field, logger);
+      }}
+    />
   );
 };
 

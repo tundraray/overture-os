@@ -24,6 +24,7 @@ async function taskOf(
         agentId: 'parent-1',
         ownerId: 'owner-1',
         depth: 0,
+        attendance: { kind: 'user' },
       } as ToolCaller,
       callId: 'call-1',
     },

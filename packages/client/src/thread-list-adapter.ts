@@ -42,6 +42,8 @@ export type ThreadListAdapterDeps = {
     | 'forget'
     | 'setArchived'
   >;
+  /** Whether the conversation is the user's own with the assistant. */
+  isAssistant: (threadId: string) => Promise<boolean>;
 };
 
 /**
@@ -70,6 +72,24 @@ const toRemoteMetadata = (thread: ReadThread): RemoteThreadMetadata => ({
   title: thread.title ?? undefined,
   lastMessageAt: new Date(thread.updatedAt),
   custom: customOf(thread),
+});
+
+/** The assistant's conversation before its first message: the server does not know it yet, and the page still opens it. */
+const unstartedAssistant = (threadId: string): RemoteThreadMetadata => ({
+  status: 'regular',
+  remoteId: threadId,
+  title: undefined,
+  lastMessageAt: new Date(),
+  custom: {
+    forkable: false,
+    origin: null,
+    state: null,
+    answered: false,
+    titleSetByHand: false,
+    projectId: null,
+    notificationLevel: null,
+    archivedAt: null,
+  },
 });
 
 /** The list adapter assistant-ui's runtime takes, and what the shell tells it besides. */
@@ -116,6 +136,7 @@ export function createThreadListAdapter({
   status,
   live,
   places,
+  isAssistant,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   let newChat: SeedTarget = NEW_THREAD_TARGET;
   const empty = new Set<string>();
@@ -180,7 +201,16 @@ export function createThreadListAdapter({
       return { remoteId: thread.id };
     },
     async fetch(threadId) {
-      return toRemoteMetadata(await api.getThread(threadId));
+      try {
+        return toRemoteMetadata(await api.getThread(threadId));
+      } catch (error) {
+        if (
+          describeApiError(error).kind === 'not_found' &&
+          (await isAssistant(threadId))
+        )
+          return unstartedAssistant(threadId);
+        throw error;
+      }
     },
     rename: (remoteId, newTitle) => places.rename(remoteId, newTitle),
     async delete(remoteId) {

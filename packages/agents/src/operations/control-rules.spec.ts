@@ -67,6 +67,12 @@ describe('interruptActionOf', () => {
       'nothing',
     ],
     [
+      'an agent waiting for messages beside its open request gets the interrupt message',
+      root('waiting', 'messages'),
+      [question('waiting'), subagent],
+      'interrupt',
+    ],
+    [
       'an agent waiting for the answer to its request is stopped',
       root('waiting', 'children'),
       [question('waiting'), subagent],

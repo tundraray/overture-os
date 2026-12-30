@@ -36,6 +36,20 @@
       "when": 1798583051619,
       "tag": "0004_message_context",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798637429724,
+      "tag": "0005_assistant_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798637446491,
+      "tag": "0006_assistant_record",
+      "breakpoints": true
     }
   ]
 }

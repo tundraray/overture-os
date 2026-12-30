@@ -1,4 +1,9 @@
-import { HistoryEventSchema, type ModelChoice } from '@overture-os/contracts';
+import {
+  AgentMessageKindSchema,
+  type AgentVersion,
+  HistoryEventSchema,
+  type ModelChoice,
+} from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
   StepContext,
@@ -6,14 +11,16 @@ import type {
   StepMessage,
 } from '@overture-os/runtime';
 
-import type { CallState } from '../../session/call-state';
+import { type CallState, isDelegated } from '../../session/call-state';
 import { stopEvent, type ResumeMark } from '../../session/resume';
-import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
+import { isDecided, type ParkedCall } from './parked-calls';
 import { stepLogFields, type StepPrelude } from './step-common';
 import { resumeMarkOf, startsTurn } from './deliver';
+
+const { user_message: userMessage } = AgentMessageKindSchema.enum;
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
@@ -45,10 +52,14 @@ export interface StepPlan {
   readonly compact: boolean;
   /** A message of another kind than `interrupt` is delivered: the `interrupted` mark goes (KD-3). */
   readonly otherMessages: boolean;
-  /** Open calls of the agent before the step. */
+  /** Open calls of the agent before the step, without the parked ones. */
   readonly open: readonly CallState[];
+  /** The calls whose cards do not hold the agent; empty for an agent whose cards do (`BaseAgent.cardHolds`). */
+  readonly parked: readonly ParkedCall[];
   /** The saved choice this step starts its turn on (`turnChoiceOf`); `null` — the turn's model goes on. */
   readonly choice: ModelChoice | null;
+  /** The version this step starts its turn on (`turnVersionOf`); `null` — the conversation's version goes on. */
+  readonly version: AgentVersion | null;
 }
 
 /**
@@ -64,15 +75,56 @@ export function turnChoiceOf(
 }
 
 /**
- * A stop, an interrupt or a `compact` closes the open calls in the prelude: they are never run, so a manual
- * compaction summarizes whole steps (context-compaction KD-8, KD-9).
+ * The version a step goes over to when it delivers a message of the user: the active one of the record the agent
+ * follows; `null` — the agent follows none, or is on it already.
  */
-export function closesOpen(plan: StepPlan): boolean {
-  return (
-    plan.interrupted ||
-    plan.compact ||
-    (plan.continuation?.stop ?? null) !== null
-  );
+export async function turnVersionOf(
+  { followedRecord, library }: Pick<BaseAgent, 'followedRecord' | 'library'>,
+  session: Pick<Session, 'versionId'>,
+  messages: readonly StepMessage[],
+): Promise<AgentVersion | null> {
+  if (
+    followedRecord === null ||
+    !messages.some(({ kind }) => kind === userMessage)
+  )
+    return null;
+  const { versionId } = await library.resolveBuiltin(followedRecord);
+  return versionId === session.versionId ? null : library.version(versionId);
+}
+
+type PlanEnds = Pick<StepPlan, 'interrupted' | 'compact' | 'continuation'>;
+
+/** A stop or an interrupt: whatever the agent was doing is cut off, a call the user has approved included. */
+function cutsOff(
+  plan: Pick<StepPlan, 'interrupted' | 'continuation'>,
+): boolean {
+  return plan.interrupted || (plan.continuation?.stop ?? null) !== null;
+}
+
+/**
+ * A stop, an interrupt or a `compact` closes the open calls in the prelude: they are never run, so a manual
+ * compaction summarizes whole steps. The step runs no parked call either.
+ */
+export function closesOpen(plan: PlanEnds): boolean {
+  return cutsOff(plan) || plan.compact;
+}
+
+/**
+ * The calls the prelude closes: the parked ones whose card was dropped, always, and the decided ones on a stop or an
+ * interrupt; the open ones when the step runs none of them, but a sent `task` call, which the tool step closes. A
+ * parked call whose card is open stays, and a decided one waits for the step after a compaction.
+ */
+export function closingCalls(
+  plan: PlanEnds & Pick<StepPlan, 'open' | 'parked'>,
+): CallState[] {
+  return [
+    ...plan.parked.flatMap((parked) =>
+      parked.card === 'dropped' || (cutsOff(plan) && isDecided(parked))
+        ? [parked.call]
+        : [],
+    ),
+    ...(closesOpen(plan) ? plan.open.filter((call) => !isDelegated(call)) : []),
+  ];
 }
 
 /**
@@ -91,20 +143,20 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
 
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
- * finished agent, then on an `interrupt` the open calls closed and the `interrupted` event; the
- * `interrupted` mark cleared by a message of another kind; the turn's choice adopted (turn-context KD-2). The model sees the open calls as the commit
+ * finished agent, then the calls it closes (`closingCalls`) and on an `interrupt` the `interrupted` event; the
+ * `interrupted` mark cleared by a message of another kind; the turn's choice adopted (turn-context KD-2) and its version. The model sees the open calls as the commit
  * will close them. `undefined` when there is nothing to write.
  */
-export function preludeOf(
+export async function preludeOf(
   agent: Pick<BaseAgent, 'callRecords'>,
   ctx: StepContext,
   session: Session,
   plan: StepPlan,
-): StepPrelude | undefined {
-  const closes = closesOpen(plan);
+): Promise<StepPrelude | undefined> {
+  const closing = closingCalls(plan);
   const events = preludeEvents(plan);
   const entries = [
-    ...(closes ? interruptedResults(plan.open, new Date()) : []),
+    ...(await agent.callRecords.interruptedPreview(ctx.taskId, closing)),
     ...events,
   ];
 
@@ -113,6 +165,10 @@ export function preludeOf(
     ...(plan.continuation === undefined ? {} : CONTINUATION_PATCH),
     ...(clearsMark ? { interrupted: false } : {}),
     ...(plan.choice === null ? {} : { adoptedChoice: plan.choice }),
+    // The start holds the prompt and the tools of the version, so both go in one patch.
+    ...(plan.version === null
+      ? {}
+      : { agentVersionId: plan.version.id, requestStart: null }),
   };
   if (entries.length === 0 && Object.keys(patch).length === 0) return undefined;
 
@@ -121,7 +177,7 @@ export function preludeOf(
     patch,
     write: async () => {
       // The results are appended here, ahead of the events the caller appends.
-      if (closes) await agent.callRecords.closeOpen(ctx.taskId);
+      await agent.callRecords.closeInterrupted(ctx.taskId, closing);
       return events;
     },
   };
@@ -171,6 +227,28 @@ export function interruptWait(
       await agent.sessions.interrupted(ctx.taskId, prelude.patch);
     },
   };
+}
+
+/**
+ * A step with nothing to answer: every call left waits for the user, and nothing came since the model's last answer. The
+ * agent waits for a message; the model is not called.
+ */
+export function parkedWait(
+  agent: Pick<BaseAgent, 'history' | 'conversationRows'>,
+  ctx: StepContext,
+  prelude: StepPrelude | undefined,
+  startedAt: number,
+): StepResult {
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, 'parked', startedAt, 'wait'),
+  );
+  return withPrelude(
+    agent,
+    ctx,
+    { outcome: 'wait', commit: async () => {} },
+    prelude,
+  );
 }
 
 /** A finished agent continues with this step (Flow 6); `stop` is set when the runtime had stopped it (Flow 7). */

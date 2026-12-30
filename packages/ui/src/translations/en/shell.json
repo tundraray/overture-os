@@ -223,7 +223,8 @@
   "connectionLost": "No connection to the server. Reconnecting…",
   "welcome": {
     "title": "How can I help?",
-    "hint": "Ask a question, request a text or a breakdown of a task."
+    "hint": "Ask a question, request a text or a breakdown of a task.",
+    "assistantHint": "One conversation for everything you do. Hand over work: it goes on even when the tab is closed."
   },
   "schema": {
     "openInLibrary": "Open in library",
@@ -320,6 +321,7 @@
   },
   "panel": {
     "name": "Panel",
+    "agentTab": "Agent",
     "open": "Open panel",
     "hide": "Hide panel",
     "resize": "Resize panel",
@@ -387,7 +389,24 @@
       "plan": "Plan",
       "offer": "Similar agent",
       "schedule": "Schedule",
-      "memory": "Memory"
+      "memory": "Memory",
+      "activity": "Activity"
+    },
+    "activity": {
+      "status": {
+        "in_progress": "In progress",
+        "needs_decision": "Waiting for you",
+        "done": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "scheduled": "In progress · next run {time}",
+      "hideScheduled": "Hide scheduled",
+      "hint": "To reply or correct something, write in the conversation",
+      "empty": "No activities yet. They appear when you give the assistant something to do",
+      "gone": "This activity no longer exists",
+      "deletedLink": "{kind, select, document {document deleted} task {task deleted} schedule {schedule deleted} other {chat deleted}}",
+      "closedLink": "{kind, select, document {document unavailable} other {chat unavailable}}"
     }
   },
   "section": {

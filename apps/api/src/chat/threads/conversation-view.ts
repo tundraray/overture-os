@@ -332,6 +332,7 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
 /** Payloads of the queue messages of an agent (the agents package, `agent/step/deliver.ts`). */
 const TextPayloadSchema = z.object({ text: z.string() });
 const UserPayloadSchema = TextPayloadSchema.extend({
+  fromAssistant: z.literal(true).optional(),
   files: z.array(FileSummarySchema),
   mentions: z.array(MentionSchema),
   context: MessageContextSchema.nullable(),
@@ -344,6 +345,7 @@ const {
   retry,
   compact,
   child_waiting: childWaiting,
+  conversation_news: conversationNews,
 } = AgentMessageKindSchema.enum;
 
 /**
@@ -352,9 +354,9 @@ const {
  * `interrupt` is left out: it carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
  * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row
  * shows done; so is a subagent's `child_waiting` (turn-context KD-6), which its
- * card shows; so is the end of a question (data-model/design-runtime.md): the decision shows it. `confirmations` —
+ * card shows; so is a followed conversation's `conversation_news`; so is the end of a question (data-model/design-runtime.md): the decision shows it. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
- * holds only these seven.
+ * holds only these eight.
  */
 export function toPending(
   messages: readonly StepMessage[],
@@ -379,6 +381,7 @@ export function toPending(
         message.kind !== retry &&
         message.kind !== compact &&
         message.kind !== childWaiting &&
+        message.kind !== conversationNews &&
         !isQuestionEnd(message),
     )
     .sort((left, right) => left.seq - right.seq)

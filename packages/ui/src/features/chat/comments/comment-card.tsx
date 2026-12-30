@@ -1,11 +1,11 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle, MoreHorizontalIcon, Unlink } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { CommentReply, DocumentComment } from '@overture-os/contracts';
 
-import { threadPath } from '@overture-os/client';
 import { Button } from '../../../button';
 import { cn } from '../../../utils';
 import {

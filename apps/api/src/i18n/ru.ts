@@ -2,6 +2,7 @@ import { TRACKER_REPORT_TOOL } from '@overture-os/contracts';
 import type { ApiTexts } from './en';
 
 export const ru: ApiTexts = {
+  assistant: 'Ассистент',
   task: {
     task: 'Задача из трекера',
     title: 'Название',

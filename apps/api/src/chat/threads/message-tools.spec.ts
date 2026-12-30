@@ -4,7 +4,10 @@ import {
   StartOperations,
 } from '@overture-os/agents';
 import { LOGGER } from '@overture-os/common';
-import { ConversationsRepository } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  IdentityUsersRepository,
+} from '@overture-os/db';
 import type { ToolChoice } from '@overture-os/contracts';
 import { Test } from '@nestjs/testing';
 import { HttpException } from '@nestjs/common';
@@ -44,9 +47,13 @@ const DEEP: ToolChoice = { kind: 'agent', id: 'deep' };
 const SKILL: ToolChoice = { kind: 'skill', id: 'skill' };
 const PLAN: ToolChoice = { kind: 'plan' };
 
-/** Sends a first message with `tools`, the owner without the right to train: the tools each started root got, and the code of a refusal. */
-async function send(tools: ToolChoice[]) {
+/**
+ * Sends a first message with `tools`, the owner without the right to train, to an id issued to `assistantOwner` for his
+ * assistant, or to nobody: the tools each started root got, how many of the roots are the assistant's, and the refusal.
+ */
+async function send(tools: ToolChoice[], assistantOwner?: string) {
   const started: unknown[] = [];
+  let assistants = 0;
   const module = await Test.createTestingModule({
     providers: [
       ConversationsService,
@@ -83,10 +90,16 @@ async function send(tools: ToolChoice[]) {
         useValue: { find: async () => undefined },
       },
       {
+        provide: IdentityUsersRepository,
+        useValue: { assistantOwner: async () => assistantOwner },
+      },
+      {
         provide: StartOperations,
         useValue: {
-          start: async (request: { tools: unknown }) =>
-            void started.push(request.tools),
+          start: async (request: { tools: unknown; assistant?: true }) => {
+            started.push(request.tools);
+            if (request.assistant) assistants += 1;
+          },
         },
       },
       { provide: LOGGER, useValue: { child: () => ({}) } },
@@ -102,7 +115,7 @@ async function send(tools: ToolChoice[]) {
       (error: unknown) =>
         error instanceof HttpException ? error.getResponse() : error,
     );
-  return { started, refusal };
+  return { started, assistants, refusal };
 }
 
 // Every record of a message passes the access check on its own, and one that fails refuses the whole send.
@@ -118,6 +131,7 @@ describe('the tools of a message', () => {
           { kind: 'plan' },
         ],
       ],
+      assistants: 0,
       refusal: null,
     });
   });
@@ -126,6 +140,7 @@ describe('the tools of a message', () => {
   it('the trainer without the right to train refuses the whole send', async () => {
     expect(await send([AGENT, { kind: 'trainer' }])).toEqual({
       started: [],
+      assistants: 0,
       refusal: expect.objectContaining({ errorCode: 'TRAINING_FORBIDDEN' }),
     });
   });
@@ -138,7 +153,33 @@ describe('the tools of a message', () => {
   ])('%s among the others refuses the whole send', async (_, outOfReach) => {
     expect(await send([AGENT, outOfReach, DEEP])).toEqual({
       started: [],
+      assistants: 0,
       refusal: expect.objectContaining({ errorCode: 'RECORD_NOT_FOUND' }),
     });
+  });
+});
+
+// Catches: a colleague's send taking the id of another's assistant for good, the assistant started as an ordinary
+// chat.
+describe('the first message under an id issued for an assistant', () => {
+  it.each<[string, string, ToolChoice, object]>([
+    [
+      'its owner starts his assistant',
+      OWNER,
+      PLAN,
+      { started: [[{ kind: 'plan' }]], assistants: 1, refusal: null },
+    ],
+    [
+      'another user finds no conversation',
+      'owner-2',
+      PLAN,
+      {
+        started: [],
+        assistants: 0,
+        refusal: expect.objectContaining({ errorCode: 'THREAD_NOT_FOUND' }),
+      },
+    ],
+  ])('%s', async (_, assistantOwner, tool, expected) => {
+    expect(await send([tool], assistantOwner)).toEqual(expected);
   });
 });

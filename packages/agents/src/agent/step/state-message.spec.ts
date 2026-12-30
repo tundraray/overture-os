@@ -36,7 +36,13 @@ function child(
   };
 }
 
-const NOTHING: CurrentState = { tasks: [], files: [], agents: [], scripts: [] };
+const NOTHING: CurrentState = {
+  tasks: [],
+  activities: null,
+  files: [],
+  agents: [],
+  scripts: [],
+};
 
 const list = (source: string, heading: string, lines: string): string =>
   `${heading}\n<data source="${source}" author="agent model">\n${lines}\n</data>`;
@@ -63,6 +69,7 @@ describe('the task list, the files, the descendants and the scripts are sections
           task(1, 'Read the page', 'completed'),
           task(2, 'Write the report', 'pending'),
         ],
+        activities: null,
         files: [FILE],
         agents: [child('agent-1', 'working'), child('agent-2', 'completed')],
         scripts: [],
@@ -120,6 +127,7 @@ describe('the task list, the files, the descendants and the scripts are sections
       'a line break in a file name cannot start a line of its own',
       {
         ...NOTHING,
+        activities: null,
         files: [{ ...FILE, name: 'a.txt\n- file-2 "b.txt"' }],
       },
       [

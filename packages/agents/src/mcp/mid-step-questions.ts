@@ -9,6 +9,7 @@ import {
 } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { ConversationNews } from '../session/conversation-news';
 import { signalConversation } from '../session/conversation-signal';
 
 /** The direct MCP call that needs the user in the middle of its step, and until when it may wait for him. */
@@ -68,6 +69,8 @@ export class MidStepQuestions {
     /** The sender of the attention event that tells an absent user about the card. */
     @Inject(RuntimeTasksRepository)
     private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
+    @Inject(ConversationNews)
+    private readonly news: Pick<ConversationNews, 'needsDecision'>,
   ) {}
 
   /**
@@ -118,7 +121,7 @@ export class MidStepQuestions {
     }
   }
 
-  /** Writes the question, then tells the owner's streams that the conversation waits for his decision. */
+  /** Writes the question, then tells the owner's streams, and the assistant that follows the conversation, that it waits for him. */
   private async ask(
     scope: McpCallScope,
     kind: string,
@@ -145,6 +148,7 @@ export class MidStepQuestions {
         data: { threadId: rootId, event: 'decision' },
       },
     });
+    await this.news.needsDecision({ rootId, ownerId });
     scope.logger.info('attention event sent for a question asked in the step', {
       agentId,
       callId,

@@ -41,11 +41,13 @@ export function useAgentMention(target: SeedTarget): AgentMention {
     (s) => s.view?.kind === 'thread' && s.view.chat.compactable,
     false,
   );
+  const { agents, skills } = useChatRecords(target);
   const triggers = useComposerTriggers({
     enabled: true,
     text,
     threadId: isNewChatTarget(target) ? undefined : target,
-    ...useChatRecords(),
+    agents,
+    skills: skills ?? [],
     agentCommands: useAgentCommands(target),
     mentionOptions: apiClient.mentionOptions,
     errors: useReadErrors(),

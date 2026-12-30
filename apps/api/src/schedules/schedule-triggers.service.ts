@@ -6,6 +6,7 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  CONVERSATION_TASK_TYPES,
   schedulePath,
   ScheduleRuleSchema,
   type SendRefusal,
@@ -38,15 +39,15 @@ export const ruleInput = (row: ScheduleRow): RuleInput => ({
   ruleSetAt: row.ruleSetAt,
 });
 
-/** The id is the owner's live root of a chat (`forkable` marks a chat root, not a trainer or a test run). */
-export async function isLiveChat(
+/** The id is the owner's live conversation: a chat or the assistant's, not a training. */
+export async function isLiveConversation(
   conversationOps: Pick<ConversationOperations, 'root'>,
   conversationId: string,
   ownerId: string,
 ): Promise<boolean> {
   if (!isUuid(conversationId)) return false;
   const root = await conversationOps.root(conversationId, ownerId);
-  return root?.forkable === true;
+  return root !== undefined && CONVERSATION_TASK_TYPES.includes(root.type);
 }
 
 /** The title of a trigger's new conversation: «{name} · {day}», the day in the schedule's zone and language. */
@@ -338,12 +339,12 @@ export class ScheduleTriggersService {
     return run;
   }
 
-  /** A `this_conversation` schedule needs its conversation alive as a chat; a new-conversation one always runs. */
+  /** A `this_conversation` schedule needs its conversation alive; a new-conversation one always runs. */
   private async targetAlive(schedule: ScheduleRow): Promise<boolean> {
     if (schedule.target !== 'this_conversation') return true;
     return (
       schedule.conversationId !== null &&
-      isLiveChat(
+      isLiveConversation(
         this.conversationOps,
         schedule.conversationId,
         schedule.ownerId,

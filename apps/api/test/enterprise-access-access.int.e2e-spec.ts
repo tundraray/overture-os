@@ -192,6 +192,8 @@ const mcpTool = (server: string, tool: string) => `mcp__${server}__${tool}`;
 const CREATE_NOTE = mcpTool(BACKOFFICE_SERVER, 'create_incident_note');
 const GET_ORDER = mcpTool(BACKOFFICE_SERVER, 'get_order');
 const SEARCH_ORDERS = mcpTool(BACKOFFICE_SERVER, 'search_orders');
+const SEARCH_SENT_MAIL = mcpTool(BACKOFFICE_SERVER, 'search_sent_mail');
+const SEND_MAIL = mcpTool(BACKOFFICE_SERVER, 'send_mail');
 const AGGREGATE_LOGS = mcpTool(LOGS_SERVER, 'aggregate_logs');
 const GET_TRACE = mcpTool(LOGS_SERVER, 'get_trace');
 const SEARCH_LOGS = mcpTool(LOGS_SERVER, 'search_logs');
@@ -601,8 +603,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   // Behavior: the administrator makes rights through the admin operations -> the users' agents run (workers on, scripted model) -> the set offered
   //   to the model, the check at the call (direct, after confirmation, from `run_code`, from a workflow agent) and the changes made while agents run all
   //   answer from the rights of that moment -> the fixture journal, tool calls in `messages` / `code_calls` rows and the audit.
-  // Steps (one story, literal expectations; the registry holds `backoffice` with the mutating tool `create_incident_note` and the read tools
-  //   `get_order`, `search_orders`, `logs` with `aggregate_logs`, `get_trace`, `search_logs`, and `tracker` with `search_tickets`,
+  // Steps (one story, literal expectations; the registry holds `backoffice` with the mutating tools `create_incident_note`, `send_mail` and the read
+  //   tools `get_order`, `search_orders`, `search_sent_mail`, `logs` with `aggregate_logs`, `get_trace`, `search_logs`, and `tracker` with `search_tickets`,
   //   `suggest_meeting_slots`, `show_ticket_card`, `get_ticket` and the mutating `close_ticket`; shared-token servers, so no account of a user
   //   is involved):
   //   1. DC-2, before any right exists: `POST /api/admin/grants` for a model deny to a role -> 422 `GRANT_INVALID`; a right on a model outside
@@ -898,6 +900,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect(offered(anyaChat.calls[0])).toEqual([
         GET_ORDER,
         SEARCH_ORDERS,
+        SEARCH_SENT_MAIL,
+        SEND_MAIL,
         RUN_CODE,
       ]);
       expect(offered(borisChat.calls[0])).toEqual([SEARCH_TICKETS, RUN_CODE]);

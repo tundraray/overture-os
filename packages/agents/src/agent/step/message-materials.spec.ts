@@ -59,7 +59,12 @@ it('each message is read with the version of the document open when it was sent'
   const read = providerMessagesOf(
     { entries: [], lastSeq: 0 },
     previewEntries(0, entries),
-    { timeZone: 'UTC', startSeq: 0, startTools: [] },
+    {
+      timeZone: 'UTC',
+      startSeq: 0,
+      startTools: [],
+      reportPathOf: () => null,
+    },
   );
 
   const open = (version: number, text: string): string =>

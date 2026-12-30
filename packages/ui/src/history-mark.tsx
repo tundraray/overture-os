@@ -5,6 +5,7 @@ import {
   HistoryIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { StatusGlyph } from './status-glyph';
 import { formatListTime } from './formats';
@@ -29,7 +30,7 @@ export function MarkLine({
   at,
 }: {
   Icon: LucideIcon;
-  text: string;
+  text: ReactNode;
   at: string;
 }) {
   const format = useFormatter();

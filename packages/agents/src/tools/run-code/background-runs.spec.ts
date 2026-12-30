@@ -129,6 +129,7 @@ function setUp() {
     (text) => text,
     {} as ConversationFiles,
     runs,
+    { holdChangeOf: async () => false },
   ).runCodeTool as OutsideAgentTool<unknown>;
 
   /** The agent's step: once it has ended, its `guard` is `fenced`. */
@@ -140,6 +141,7 @@ function setUp() {
         agentId: 'agent',
         ownerId: 'owner',
         servers: [],
+        attendance: { kind: 'user' },
         run: { version: { number: 1 } },
       } as unknown as ToolCaller,
       callId: 'call',

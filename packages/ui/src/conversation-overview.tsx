@@ -15,7 +15,7 @@ import type {
 } from '@overture-os/contracts';
 import type { PanelTab } from '@overture-os/client';
 import { askedByChat, waitingSource } from './waiting-title';
-import { useWaitingTitle, useAgentDescription } from './use-waiting-title';
+import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { WAITING_GLYPH } from './tool-outcome';
 import { ApprovalCardSummary } from './approval-card';
 import { formatListTime, formatComingTime, formatFileSize } from './formats';
@@ -84,9 +84,8 @@ function WaitingRow({
   const format = useFormatter();
   const title = useWaitingTitle(decision);
   const source = waitingSource(
-    askedByChat(decision, rootAgentId),
+    useWaitingAsker(decision, askedByChat(decision, rootAgentId)),
     decision,
-    useAgentDescription(decision),
   );
   const at = formatListTime(format, decision.createdAt);
   const asks =

@@ -257,6 +257,7 @@ export class AgentsEmbeddings {
       model: call.model,
       price: call.price,
       usage: inputUsage(inputTokens),
+      purpose: 'turn',
     });
     const fields = {
       model: call.model,

@@ -85,6 +85,7 @@ function firstPage({
     })),
     nextCursor: null,
     counts: null,
+    assistant: null,
   };
 }
 

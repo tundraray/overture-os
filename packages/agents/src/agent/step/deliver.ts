@@ -12,6 +12,9 @@ import {
   MentionSchema,
   MessageContextSchema,
   ScheduleMarkSchema,
+  type ConversationNews,
+  ConversationNewsSchema,
+  threadPath,
 } from '@overture-os/contracts';
 import type {
   StepContext,
@@ -44,6 +47,8 @@ const MessagePayloadSchemas = {
     tools: z.array(MessageToolSchema),
     /** The schedule that sent the message (schedules KD-5). */
     schedule: ScheduleMarkSchema.optional(),
+    /** The user's words, passed on by their personal assistant. */
+    fromAssistant: z.literal(true).optional(),
     /** The message's attachments, carried into its entry as they are (conversation-files KD-2). */
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, carried into its entry as they are (composer-context KD-1). */
@@ -65,6 +70,11 @@ const MessagePayloadSchemas = {
   child_waiting: z.object({
     agentId: z.string(),
     waitsFor: z.enum(['confirmation', 'answer', 'instructions']),
+  }),
+  /** What happened in a conversation the assistant follows. */
+  conversation_news: z.object({
+    news: ConversationNewsSchema,
+    resume: ResumeMarkSchema.optional(),
   }),
 } as const;
 
@@ -97,6 +107,18 @@ function childWaitingText(
   );
 }
 
+const NEWS_TEXT: Record<ConversationNews['event'], string> = {
+  finished: 'has finished its work: its answer is ready',
+  failed: 'has failed',
+  needs_decision: 'is waiting for the user to decide on a card in it',
+};
+
+/** The text of the `notice` the assistant gets about a conversation it follows. */
+function newsText({ conversationId, title, event }: ConversationNews): string {
+  const name = title === null ? '' : ` "${title}"`;
+  return `The conversation${name} (${threadPath(conversationId)}) ${NEWS_TEXT[event]}.`;
+}
+
 /**
  * The `complete` result of an agent: its last answer and, for a deep agent, its report document; `null` for
  * every other agent (self-learning design-notepad.md KD-4).
@@ -118,9 +140,10 @@ const {
   retry,
   compact,
   child_waiting: childWaiting,
+  conversation_news: conversationNews,
 } = AgentMessageKindSchema.enum;
 
-/** The `resume` mark of a message, if it carries one: a message of the user, of an agent or a `compact`. */
+/** The `resume` mark of a message, if it carries one: a message of the user or of an agent, a `compact` or news. */
 export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   if (message.kind === userMessage) {
     return MessagePayloadSchemas.user_message.parse(message.payload).resume;
@@ -130,6 +153,10 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   }
   if (message.kind === compact) {
     return MessagePayloadSchemas.compact.parse(message.payload).resume;
+  }
+  if (message.kind === conversationNews) {
+    return MessagePayloadSchemas.conversation_news.parse(message.payload)
+      .resume;
   }
   return undefined;
 }
@@ -163,18 +190,29 @@ async function childReport(
 }
 
 /**
- * The `notice` of a background script's end: its title, its outcome and what a call's result would say, in the data
+ * The `notice` of a background script's end: its title, its outcome and what a call's result would say, the script's
+ * external changes included, in the data
  * envelope — a script's title and result are text a model or a server wrote.
  */
-function scriptNotice(
+async function scriptNotice(
+  agent: Pick<BaseAgent, 'scriptChanges'>,
+  agentId: string,
   task: Pick<Task, 'taskId' | 'input'>,
   notice: ChildFinishedPayload,
-): NewHistoryEntry {
-  const { title } = ScriptTaskInputSchema.parse(task.input);
-  const { outcome, interruption, text } = scriptEndingOf({
+): Promise<NewHistoryEntry> {
+  const { title, callId } = ScriptTaskInputSchema.parse(task.input);
+  const {
+    outcome,
+    interruption,
+    text: ended,
+  } = scriptEndingOf({
     status: notice.status,
     result: notice.result ?? null,
     failure: notice.failure ?? null,
+  });
+  const text = await agent.scriptChanges.after(ended, {
+    taskId: agentId,
+    callId,
   });
   const ending =
     interruption === undefined ? outcome : `${outcome} (${interruption})`;
@@ -186,6 +224,7 @@ function scriptNotice(
         notice.taskId,
         `Script "${title}" ended: ${ending}.\n${text === '' ? '(no result)' : text}`,
       )}`,
+      scriptId: notice.taskId,
     },
   };
 }
@@ -202,11 +241,14 @@ function scriptNotice(
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
  * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
- * it waits for (turn-context KD-6). A question and a script have no session, so only a
- * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
+ * it waits for (turn-context KD-6). A `conversation_news` is a `notice` with the news. A question and a script have no session, so only a
+ * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
 export async function entriesOf(
-  agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
+  agent: Pick<
+    BaseAgent,
+    'sessions' | 'messageRows' | 'tasks' | 'scriptChanges'
+  >,
   ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'type' | 'input' | 'messages'>,
   closedChildren: ReadonlySet<string> = new Set(),
 ): Promise<NewHistoryEntry[]> {
@@ -238,7 +280,7 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, tools, schedule, files, mentions, context } =
+      const { text, tools, schedule, fromAssistant, files, mentions, context } =
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
@@ -246,6 +288,7 @@ export async function entriesOf(
           text,
           tools,
           schedule: schedule ?? null,
+          ...(fromAssistant === undefined ? {} : { fromAssistant }),
           // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
           sentAt: message.createdAt.toISOString(),
           files,
@@ -271,7 +314,7 @@ export async function entriesOf(
         const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
         if (isQuestion(task)) continue;
         if (isScript(task)) {
-          entries.push(scriptNotice(task, notice));
+          entries.push(await scriptNotice(agent, ctx.taskId, task, notice));
           continue;
         }
       }
@@ -287,6 +330,14 @@ export async function entriesOf(
       entries.push({
         kind: 'notice',
         content: { text: childWaitingText(notice, description) },
+      });
+    } else if (message.kind === conversationNews) {
+      const { news } = MessagePayloadSchemas.conversation_news.parse(
+        message.payload,
+      );
+      entries.push({
+        kind: 'notice',
+        content: { text: newsText(news), news },
       });
     } else if (
       message.kind !== interrupt &&
@@ -308,7 +359,10 @@ export async function entriesOf(
  * event after them; an agent's own failure has written its event in its step.
  */
 export async function writeDelivered(
-  agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'> & {
+  agent: Pick<
+    BaseAgent,
+    'sessions' | 'messageRows' | 'tasks' | 'scriptChanges'
+  > & {
     readonly history: Pick<BaseAgent['history'], 'append'>;
   },
   end: Pick<TaskEndHookInput, 'taskId' | 'ownerId' | 'failure' | 'delivered'>,
@@ -351,11 +405,12 @@ export async function hasOtherMessages(
 
 /**
  * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the user — a `user_message` —
- * or the user's `retry` of a failed turn; a `compact` starts none (context-compaction KD-9).
+ * the user's `retry` of a failed turn or news of a followed conversation; a `compact` starts none (context-compaction KD-9).
  */
 export function startsTurn(messages: readonly StepMessage[]): boolean {
   return messages.some(
-    (message) => message.kind === userMessage || message.kind === retry,
+    ({ kind }) =>
+      kind === userMessage || kind === retry || kind === conversationNews,
   );
 }
 

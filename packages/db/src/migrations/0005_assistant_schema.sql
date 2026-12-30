@@ -1,0 +1,21 @@
+ALTER TABLE "app"."code_calls" DROP CONSTRAINT "code_calls_refusal_reason_check";--> statement-breakpoint
+ALTER TABLE "app"."agents" DROP CONSTRAINT "agents_builtin_key_check";--> statement-breakpoint
+ALTER TABLE "app"."tracker_tasks" DROP CONSTRAINT "tracker_tasks_status_check";--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" DROP CONSTRAINT "tracker_task_events_kind_check";--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" DROP CONSTRAINT "tracker_task_events_status_check";--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" DROP CONSTRAINT "tracker_task_events_content_check";--> statement-breakpoint
+ALTER TABLE "app"."runtime_model_calls" ADD COLUMN "purpose" text DEFAULT 'turn' NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."conversations" ADD COLUMN "followed_by_assistant" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."identity_users" ADD COLUMN "assistant_thread_id" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."identity_users" ADD COLUMN "assistant_name" text;--> statement-breakpoint
+ALTER TABLE "app"."tracker_tasks" ADD COLUMN "led_by" text DEFAULT 'user' NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" ADD COLUMN "links" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+CREATE INDEX "messages_sent_idx" ON "app"."messages" USING btree ("created_at") WHERE "app"."messages"."kind" = 'tool_sent';--> statement-breakpoint
+CREATE UNIQUE INDEX "identity_users_assistant_thread_id_idx" ON "app"."identity_users" USING btree ("assistant_thread_id");--> statement-breakpoint
+ALTER TABLE "app"."runtime_model_calls" ADD CONSTRAINT "runtime_model_calls_purpose_check" CHECK ("app"."runtime_model_calls"."purpose" in ('turn', 'compaction', 'schedule'));--> statement-breakpoint
+ALTER TABLE "app"."code_calls" ADD CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'code_run_limit', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved', 'unread_message'));--> statement-breakpoint
+ALTER TABLE "app"."agents" ADD CONSTRAINT "agents_builtin_key_check" CHECK ("app"."agents"."builtin_key" is null or ("app"."agents"."owner_id" is null and "app"."agents"."builtin_key" in ('chat', 'assistant', 'agent', 'deep_agent', 'trainer', 'judge')));--> statement-breakpoint
+ALTER TABLE "app"."tracker_tasks" ADD CONSTRAINT "tracker_tasks_status_check" CHECK ("app"."tracker_tasks"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled', 'failed'));--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_kind_check" CHECK ("app"."tracker_task_events"."kind" in ('comment', 'status', 'progress'));--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_status_check" CHECK ("app"."tracker_task_events"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled', 'failed'));--> statement-breakpoint
+ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_content_check" CHECK (case "app"."tracker_task_events"."kind" when 'comment' then "app"."tracker_task_events"."text" is not null and "app"."tracker_task_events"."status" is null when 'status' then "app"."tracker_task_events"."text" is null and "app"."tracker_task_events"."status" is not null when 'progress' then "app"."tracker_task_events"."text" is not null end);

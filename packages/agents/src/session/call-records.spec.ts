@@ -1,5 +1,17 @@
+import type {
+  CodeCallsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
+
+import type { BackgroundRuns } from '../tools/run-code/background-runs';
+import {
+  type CallEnding,
+  CallRecords,
+  interruptedResults,
+  lostEnding,
+} from './call-records';
 import type { CallState } from './call-state';
-import { interruptedResults, lostEnding } from './call-records';
+import type { History, NewHistoryEntry } from './history';
 
 const SENT_AT = '2026-11-20T10:00:05.000Z';
 
@@ -70,5 +82,54 @@ describe('a sent call without a result closes by its kind and by what cut it off
       text: null,
     });
     expect(closed?.content.interruption).toBeUndefined();
+  });
+});
+
+// Red if a script that failed or was stopped ends without the list of its changes, or if one that goes on in the
+// background gets it before its end.
+describe('the end of a code run tells the changes it made', () => {
+  const run = sent('run_code', null, { class: 'write' });
+  it.each<[string, CallState, CallEnding, string | null]>([
+    [
+      'a failed run',
+      run,
+      { outcome: 'tool_error', resultText: 'boom' },
+      'boom + changes of c1',
+    ],
+    [
+      'a stopped run',
+      run,
+      lostEnding(run, 'stopped'),
+      `the run was stopped. ${PARTLY} + changes of c1`,
+    ],
+    [
+      'a run that goes on in the background',
+      run,
+      { outcome: 'success', resultText: 'later', background: true },
+      'later',
+    ],
+    [
+      'a call that is not a run',
+      sent('send_mail', 'mail'),
+      { outcome: 'success', resultText: 'sent' },
+      'sent',
+    ],
+  ])('%s', async (_, call, ending, expected) => {
+    const history = {
+      callRecords: async () => [],
+      append: async (_taskId: string, entries: readonly NewHistoryEntry[]) =>
+        entries,
+    } as unknown as History;
+    const records = new CallRecords(
+      history,
+      { closeOpenOfRun: async () => {} } as unknown as CodeCallsRepository,
+      {} as ToolResultsRepository,
+      { drop: () => false } as unknown as BackgroundRuns,
+      { after: async (text, { callId }) => `${text} + changes of ${callId}` },
+    );
+
+    const closed = await records.close('agent-1', call, ending);
+
+    expect(closed?.content.text).toBe(expected);
   });
 });

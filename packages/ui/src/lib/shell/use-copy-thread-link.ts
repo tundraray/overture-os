@@ -1,8 +1,8 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { threadPath } from '@overture-os/client';
 import { copyLink } from './copy-link';
 import { useLogger } from '../../app-platform';
 

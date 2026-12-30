@@ -22,6 +22,7 @@ import { useThreadDocuments } from '../../chat/cards/notepad-document';
 import { useMainViewState } from '../../../lib/shell/main-view-state';
 import { useShownSearch } from '../../../lib/shell/use-shown-search';
 import { useAdminTitles } from '../../../lib/shell/use-admin-titles';
+import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { menuViews } from '../workspace/panel-tabs';
 import { selectRun } from '../workspace/schema-panel';
 import { useShellDialog } from '../shell-actions-provider';
@@ -127,13 +128,14 @@ function PaletteBody({
   const inChat = placeShown && isChatRoute(route);
   const remoteId =
     placeShown && route.kind === 'chat' ? mainRemoteId : undefined;
+  const assistant = useIsAssistant(remoteId);
   const sectionId =
     remoteId === undefined
       ? null
       : (sections.find((section) => section.threadIds.includes(remoteId))?.id ??
         null);
   const views: PanelTab[] = inChat
-    ? menuViews({ chatTasks, documents, run: runOfThread })
+    ? menuViews({ chatTasks, documents, run: runOfThread, assistant })
     : [];
   const sidebarOpen = sidebar.isMobile ? sidebar.openMobile : sidebar.open;
 
@@ -141,7 +143,12 @@ function PaletteBody({
     thread:
       remoteId === undefined
         ? null
-        : { pinned: pinnedIds.includes(remoteId), archived, compactable },
+        : {
+            pinned: pinnedIds.includes(remoteId),
+            archived,
+            compactable,
+            assistant,
+          },
     panel: inChat
       ? {
           open: panelOpen,
@@ -164,6 +171,7 @@ function PaletteBody({
           case 'documents':
           case 'files':
           case 'memory':
+          case 'activity':
             return t(`panel.views.${command.view}`);
           case 'run':
             return tLibrary(

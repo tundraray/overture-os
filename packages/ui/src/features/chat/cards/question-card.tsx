@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  useAgentDescription,
-  useWaitingTitle,
-} from '../../../use-waiting-title';
+import { useWaitingAsker, useWaitingTitle } from '../../../use-waiting-title';
 import { useIsMobile } from '../../../sidebar';
 import { Button } from '../../../button';
 import { cn } from '../../../utils';
@@ -119,7 +116,7 @@ export function QuestionCard({
   onDecide,
 }: WaitingCardProps) {
   const t = useTranslations('agents.question');
-  const description = useAgentDescription(confirmation);
+  const asker = useWaitingAsker(confirmation, byChat);
   if (confirmation.kind !== AGENTS_QUESTION_CONFIRMATION) return null;
   return (
     <FormCard
@@ -128,10 +125,7 @@ export function QuestionCard({
       onDecide={onDecide}
       variant={{
         kind: 'question',
-        label: t('group', {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        }),
+        label: t('group', asker),
         pinned: null,
         intro: <OriginLabel confirmation={confirmation} byChat={byChat} />,
         outro: null,

@@ -1,5 +1,6 @@
 'use client';
 
+import { trackerTaskPath } from '@overture-os/contracts';
 import {
   useId,
   useLayoutEffect,
@@ -17,12 +18,7 @@ import type {
   TrackerTaskStatus,
   TrackerTaskSummary,
 } from '@overture-os/contracts';
-import {
-  describeApiError,
-  trackerTaskPath,
-  startTimer,
-  trackerApi,
-} from '@overture-os/client';
+import { describeApiError, startTimer, trackerApi } from '@overture-os/client';
 import { useLogger } from '../../app-platform';
 import { boardColumns, type PendingMove } from './board-columns';
 import {

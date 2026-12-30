@@ -87,8 +87,14 @@ export type TrackerTaskListFilter = {
   readonly sort: TrackerTaskSort;
 };
 
+/** The user's own tasks; an activity of the assistant is as absent here as a missing row. */
+const isUserTask = eq(trackerTasks.ledBy, 'user');
+
+const ownedBy = (ownerId: string) =>
+  and(eq(trackerTasks.ownerId, ownerId), isUserTask);
+
 const ownedTask = (id: string, ownerId: string) =>
-  and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId));
+  and(eq(trackerTasks.id, id), ownedBy(ownerId));
 
 /** The joined conversation while the task's owner sees its project. */
 const seenConversation = seesRootProject(
@@ -115,7 +121,7 @@ const SORT_ORDER: Record<TrackerTaskSort, readonly SQL[]> = {
 /**
  * Drizzle queries of `tracker_tasks`, `tracker_task_conversations` and `tracker_task_events` (task-tracker
  * design-server.md, Data Model). Every read and write of a task is under its owner; a feed row is only inserted
- * (rule 3).
+ * (rule 3). The activities of the assistant in the same tables belong to `AssistantActivitiesRepository`.
  */
 export class TrackerTasksRepository {
   constructor(private readonly db: Db) {}
@@ -195,7 +201,7 @@ export class TrackerTasksRepository {
       .from(trackerTasks)
       .where(
         and(
-          eq(trackerTasks.ownerId, query.ownerId),
+          ownedBy(query.ownerId),
           query.titleFragment === undefined
             ? undefined
             : ilike(trackerTasks.title, containsPattern(query.titleFragment)),
@@ -234,6 +240,7 @@ export class TrackerTasksRepository {
       .where(
         and(
           eq(trackerTasks.id, id),
+          isUserTask,
           notInArray(trackerTasks.status, [...unless]),
         ),
       )
@@ -312,6 +319,32 @@ export class TrackerTasksRepository {
     return row;
   }
 
+  /** The owner's tasks these conversations were delegated by, whatever their status; a conversation of no task is absent. */
+  tasksOfConversations(
+    conversationIds: readonly string[],
+    ownerId: string,
+  ): Promise<{ conversationId: string; taskId: string }[]> {
+    if (conversationIds.length === 0) return Promise.resolve([]);
+    return this.db.client
+      .select({
+        conversationId: trackerTaskConversations.conversationId,
+        taskId: trackerTasks.id,
+      })
+      .from(trackerTaskConversations)
+      .innerJoin(
+        trackerTasks,
+        eq(trackerTasks.id, trackerTaskConversations.taskId),
+      )
+      .where(
+        and(
+          inArray(trackerTaskConversations.conversationId, [
+            ...conversationIds,
+          ]),
+          ownedBy(ownerId),
+        ),
+      );
+  }
+
   async insertLink(row: NewTrackerTaskLinkRow): Promise<void> {
     await this.db.client.insert(trackerTaskConversations).values(row);
   }
@@ -332,7 +365,7 @@ export class TrackerTasksRepository {
           seenConversation,
         ),
       )
-      .where(eq(trackerTaskEvents.taskId, taskId))
+      .where(and(eq(trackerTaskEvents.taskId, taskId), isUserTask))
       .orderBy(asc(trackerTaskEvents.createdAt));
   }
 
@@ -370,7 +403,7 @@ export class TrackerTasksRepository {
       .from(trackerTasks)
       .leftJoin(parentTask, eq(parentTask.id, trackerTasks.parentId))
       .leftJoin(counts, eq(counts.parentId, trackerTasks.id))
-      .where(and(eq(trackerTasks.ownerId, ownerId), where))
+      .where(and(ownedBy(ownerId), where))
       .$dynamic();
   }
 }

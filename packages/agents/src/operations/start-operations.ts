@@ -1,5 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
+  ASSISTANT_BUILTIN_KEY,
+  ASSISTANT_TASK_TYPE,
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
@@ -101,7 +103,7 @@ export class StartOperations {
   }
 
   /**
-   * Starts a conversation's root — a chat, on the user's choice of model and level when the first message
+   * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the first message
    * carries one (turn-context KD-2). A schedule's start carries its mark, which goes to the root's `task`
    * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
    * delegation's start puts its mark into the root's task input (task-tracker KD-4).
@@ -109,6 +111,7 @@ export class StartOperations {
   async start({
     agentId,
     ownerId,
+    assistant,
     prompt,
     description,
     tools,
@@ -121,12 +124,15 @@ export class StartOperations {
     choice,
     projectId,
   }: StartRequest): Promise<{ agentId: string }> {
+    const { type, builtinKey } = assistant
+      ? { type: ASSISTANT_TASK_TYPE, builtinKey: ASSISTANT_BUILTIN_KEY }
+      : { type: CHAT_TASK_TYPE, builtinKey: CHAT_BUILTIN_KEY };
     const started = await startRun(
       this.starting,
       ownerId,
       {
         kind: 'builtin',
-        builtinKey: CHAT_BUILTIN_KEY,
+        builtinKey,
         ...(choice === undefined ? {} : { model: choice.model }),
       },
       { parentId: null, callerModel: null },
@@ -146,6 +152,7 @@ export class StartOperations {
         ...(projectId === undefined ? {} : { projectId }),
       },
       {
+        type,
         ...(agentId === undefined ? {} : { agentId }),
         ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
         ...(title === undefined
@@ -214,13 +221,14 @@ export class StartOperations {
     };
     const created =
       task.parentId === null
-        ? await this.createRoot(ownerId, restartStart)
+        ? await this.createRoot(ownerId, restartStart, { type: CHAT_TASK_TYPE })
         : await this.createChild(
             ownerId,
             task.parentId,
             restartStart,
-            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too.
-            agentTaskInputOf(task.input),
+            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too. The user
+            // restarts it himself, so it has no schedule's permission.
+            { ...agentTaskInputOf(task.input), scheduleId: undefined },
           );
     started.done(created.agentId, task.rootId);
     return created;
@@ -236,22 +244,23 @@ export class StartOperations {
   }
 
   /**
-   * Creates a root — a chat: of two starts with one `agentId` the second waits for the first and is `TASK_EXISTS`;
+   * Creates a root of the task type `type`: of two starts with one `agentId` the second waits for the first and is `TASK_EXISTS`;
    * `after` writes in the same transaction.
    */
   private createRoot(
     ownerId: string,
     start: SessionStart,
     options: {
+      readonly type: string;
       readonly agentId?: string;
       readonly input?: AgentTaskInput;
       readonly after?: (rootId: string) => Promise<void>;
-    } = {},
+    },
   ): Promise<{ agentId: string }> {
-    const { agentId, input, after } = options;
+    const { type, agentId, input, after } = options;
     return createAgent(this.creation, {
       task: {
-        type: CHAT_TASK_TYPE,
+        type,
         ownerId,
         ...(agentId === undefined ? {} : { taskId: agentId }),
       },

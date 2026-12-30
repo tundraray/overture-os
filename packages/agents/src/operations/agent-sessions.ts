@@ -24,11 +24,13 @@ import type { ToolDisplay } from '../tools/tool';
  * operation is logged with its ids and outcome.
  */
 
-/** The root of a conversation (design-runtime.md): it runs the `chat` record. */
+/** The root of a conversation (design-runtime.md): it runs the `chat` record, the assistant's the `assistant` one. */
 export interface StartRequest {
   /** The id of the new root, a UUID; a new one when absent. A taken id is the runtime's `TASK_EXISTS`. */
   readonly agentId?: string;
   readonly ownerId: string;
+  /** The root of the owner's assistant conversation; an ordinary chat when absent. */
+  readonly assistant?: true;
   readonly prompt: string;
   readonly description: string;
   /** What the user chose for the conversation's first message: it stays on the root's `task` entry; none when absent. */
@@ -130,6 +132,8 @@ export interface SendRequest extends AgentRef {
   readonly tools?: readonly MessageTool[];
   /** The schedule that sends the message: only the history gets it (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** The user's personal assistant passes the user's words on: the message says so to the model and in the feed. */
+  readonly fromAssistant?: true;
   /** The message's files, the sender's own, checked by the caller (conversation-files KD-2); none when absent. */
   readonly files?: readonly FileSummary[];
   /** The message's mentions with their snapshots, made by the caller (composer-context KD-1); none when absent. */

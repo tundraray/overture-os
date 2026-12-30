@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import { useRef, useState } from 'react';
 import {
   Columns2Icon,
@@ -13,7 +14,6 @@ import {
 import { useTranslations } from 'use-intl';
 import type { ConversationState } from '@overture-os/contracts';
 import {
-  threadPath,
   type ThreadListEntry,
   type Mark,
   type MarkItems,

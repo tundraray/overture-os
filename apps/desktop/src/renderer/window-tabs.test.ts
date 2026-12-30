@@ -1,10 +1,10 @@
+import { threadPath } from '@overture-os/contracts';
 import { expect, it } from 'vitest';
 import {
   createShellStatusStore,
   NEW_THREAD_TARGET,
   projectPath,
   projectTarget,
-  threadPath,
 } from '@overture-os/client';
 import {
   activeAddress,

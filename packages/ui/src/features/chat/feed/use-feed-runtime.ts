@@ -111,7 +111,7 @@ const isRecordNotFound = (error: unknown): boolean =>
 
 /** What a composer's message carries besides its text and the seat's tools and pills. */
 type SeatExtras = {
-  /** The model choice of a new conversation's first message (turn-context KD-1). */
+  /** The model choice of a conversation's first message (turn-context KD-1). */
   choice?: ModelChoice;
   /** The tiles the send took from the seat (conversation-files KD-1): uploaded or still uploading. */
   files?: readonly ComposerFile[];
@@ -220,10 +220,19 @@ export function sendFromSeat(
   screen?: Screen,
 ): Promise<void> {
   // conversation-files KD-2: the tiles are taken where the chips are read.
-  const files = seat.composerSeed.takeFiles(seat.target);
+  const { composerSeed, target } = seat;
+  const files = composerSeed.takeFiles(target);
   if (text === '' && files.length === 0) return Promise.resolve();
-  return seat.composerSeed.sending(
-    sendToFeed(feed, text, seat, { files, screen }),
+  // Only the assistant's conversation has a field, with a choice kept in it, before its first message.
+  const choice = composerSeed.getState().choices.get(target);
+  const sent = sendToFeed(feed, text, seat, { choice, files, screen });
+  return composerSeed.sending(
+    choice === undefined
+      ? sent
+      : sent.then(() => {
+          if (feed.getState().sendFailure === null)
+            composerSeed.choose(target, null);
+        }),
   );
 }
 
@@ -491,12 +500,20 @@ export function useThreadFeedRuntime(
         .view?.entries.some((entry) => entry.kind === 'model_answer') ?? false,
     () => false,
   );
+  // The assistant's conversation is called by the assistant's name and gets no title.
+  const askTitle = useCallback(async (): Promise<void> => {
+    if (
+      remoteId !== undefined &&
+      !(await services.currentUser.isAssistant(remoteId))
+    )
+      aui.threadListItem.generateTitle();
+  }, [aui, remoteId, services]);
   const titleRequestedRef = useRef(false);
   useEffect(() => {
     if (!hasModelAnswer || titled || titleRequestedRef.current) return;
     titleRequestedRef.current = true;
-    aui.threadListItem.generateTitle();
-  }, [aui, hasModelAnswer, titled]);
+    void askTitle();
+  }, [askTitle, hasModelAnswer, titled]);
 
   // A test run's agent created or renamed: the server has renamed the conversation and the library holds the agent.
   // `undefined` until the first read, so opening a conversation re-reads nothing.
@@ -515,9 +532,9 @@ export function useThreadFeedRuntime(
     const seen = seenAgentRef.current;
     seenAgentRef.current = agentName;
     if (seen === undefined || agentName == null || agentName === seen) return;
-    aui.threadListItem.generateTitle();
+    void askTitle();
     void services.libraryIndex.refresh();
-  }, [aui, agentName, services]);
+  }, [askTitle, agentName, services]);
 
   return useFeedRuntime(feed, services.slots.feedWidgets.tools, send);
 }

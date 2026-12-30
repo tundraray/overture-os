@@ -11,7 +11,7 @@ import { descriptionLine } from '../../start/chat-listing';
 import type { StartResolution, StartSource } from '../../start/resolve-start';
 import type { RunStart } from '../../start/run-definition';
 import type { AgentTaskInput, Sessions } from '../../session/sessions';
-import type { ToolCaller } from '../tool';
+import { inheritedSchedule, type ToolCaller } from '../tool';
 
 /**
  * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, any other run
@@ -79,7 +79,7 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
 /**
  * The one start of a child agent inside its parent's step commit (agent-launch.md) — by a start tool, by the
  * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
- * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields as input, then its session
+ * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the schedule of the caller's turn as input, then its session
  * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8): the prompt, then the rule of the
  * answer when it has fields. After the commit the child exists whole; its object is built by `AgentFactory` for each
  * of its steps. Answers the child's id at once.
@@ -99,6 +99,7 @@ export async function startChild(
   }
   const answerFields = request.answerFields ?? [];
   const input: AgentTaskInput = {
+    ...inheritedSchedule(caller.attendance),
     ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
     ...(testRun === undefined ? {} : { testRun }),
     ...(request.procedureReadOnly === true ? { procedureReadOnly: true } : {}),

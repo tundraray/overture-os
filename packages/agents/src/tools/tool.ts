@@ -54,12 +54,23 @@ export type Attendance =
   | { readonly kind: 'user' }
   | {
       readonly kind: 'schedule';
-      /** The schedule whose mark the root's last message carries; it grants the calls it sends. */
+      /** The schedule whose message started the turn, or the subagent's own start; it grants the calls it sends. */
       readonly scheduleId: string;
-      /** Its access level, read by its id and the owner: `read` for a deleted or another's schedule. */
+      /** Its access level, read by its id and the owner: `read` for a deleted or another's schedule, and when `mixed`. */
       readonly access: ScheduleAccess;
+      /** The turn holds messages of other schedules too. */
+      readonly mixed?: true;
     }
   | { readonly kind: 'nobody' };
+
+/** The schedule a subagent or a background script started by the caller carries; of schedules mixed in one turn none. */
+export function inheritedSchedule(attendance: Attendance): {
+  readonly scheduleId?: string;
+} {
+  return attendance.kind === 'schedule' && attendance.mixed !== true
+    ? { scheduleId: attendance.scheduleId }
+    : {};
+}
 
 /** Whose memory a run sees (design-memory.md KD-4): built by the agent's kind; `null` — the run has no memory. */
 export interface MemoryTarget {
@@ -267,7 +278,7 @@ export type ToolConfirmation<Args> = {
 
 /**
  * How a tool call reads for the user: for an MCP tool the server's title of the tool and the labels of
- * its arguments by key; for a saved script its description and its code. Built when a view is read, never
+ * its arguments by key, a nested one by its dotted path without list indexes (`message.to`); for a saved script its description and its code. Built when a view is read, never
  * stored; a tool or an argument without a title has none. Another built-in tool has none: the web takes its
  * labels from its catalogue by the tool's name.
  */

@@ -23,7 +23,12 @@ const shape = (groups: ReturnType<typeof paletteGroups>) =>
   groups.map((group) => [group.id, group.commands.map(commandKey)]);
 
 const IN_CONVERSATION: PaletteContext = {
-  thread: { pinned: false, archived: false, compactable: false },
+  thread: {
+    pinned: false,
+    archived: false,
+    compactable: false,
+    assistant: false,
+  },
   panel: { open: false, views: ['schema', 'files'], hasClosedTab: false },
   sidebarOpen: true,
   admin: false,
@@ -48,7 +53,12 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'a pinned conversation, the panel open with a closed tab, the list collapsed',
       context: {
         ...IN_CONVERSATION,
-        thread: { pinned: true, archived: false, compactable: false },
+        thread: {
+          pinned: true,
+          archived: false,
+          compactable: false,
+          assistant: false,
+        },
         panel: { open: true, views: ['schema'], hasClosedTab: true },
         sidebarOpen: false,
       },
@@ -60,7 +70,12 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'a conversation the view calls compactable offers "Compact context"',
       context: {
         ...IN_CONVERSATION,
-        thread: { pinned: false, archived: false, compactable: true },
+        thread: {
+          pinned: false,
+          archived: false,
+          compactable: true,
+          assistant: false,
+        },
       },
       present: ['compact'],
       absent: [],
@@ -69,7 +84,12 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'an archived conversation: no pin and no section',
       context: {
         ...IN_CONVERSATION,
-        thread: { pinned: false, archived: true, compactable: false },
+        thread: {
+          pinned: false,
+          archived: true,
+          compactable: false,
+          assistant: false,
+        },
       },
       present: ['restore'],
       absent: ['pin', 'move', 'archive'],

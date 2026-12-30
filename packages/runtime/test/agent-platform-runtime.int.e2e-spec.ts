@@ -634,6 +634,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
               cacheReadTokens: 0,
               cacheWriteTokens: 0,
             },
+            purpose: 'turn',
           }),
       });
       const message = {
@@ -1094,7 +1095,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
       try {
         for (const { at, ...call } of calls) {
           clock.set(new Date(at));
-          await harness.ledger.record({ ...call, usage });
+          await harness.ledger.record({ ...call, usage, purpose: 'turn' });
         }
 
         expect(await harness.ledger.monthSpend(ownerA, '2026-11')).toEqual({
@@ -1201,6 +1202,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
           model: TEST_MODEL_ONE,
           price: TEST_MODEL_ONE_PRICE,
           usage,
+          purpose: 'turn',
         });
         const two = await harness.ledger.record({
           ownerId,
@@ -1208,6 +1210,7 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
           model: TEST_MODEL_TWO,
           price: TEST_MODEL_TWO_PRICE,
           usage,
+          purpose: 'turn',
         });
         expect(await harness.ledger.monthSpend(ownerId, '2026-11')).toEqual({
           costUsd: 0.00855,

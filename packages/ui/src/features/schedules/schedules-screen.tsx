@@ -3,8 +3,11 @@
 import { useEffect, useState } from 'react';
 import { ClockIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { schedulePath, type ScheduleView } from '@overture-os/contracts';
-import { threadPath } from '@overture-os/client';
+import {
+  schedulePath,
+  type ScheduleView,
+  threadPath,
+} from '@overture-os/contracts';
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
 import {

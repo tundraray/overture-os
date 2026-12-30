@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
-import { threadPath } from '@overture-os/client';
+import { conversationName } from '@overture-os/client';
 import {
   levelAllows,
   levelAllowsNotice,
@@ -10,8 +10,10 @@ import {
   type LiveEvent,
   type Notice,
   type ThreadSummary,
+  threadPath,
 } from '@overture-os/contracts';
 import { useAppPlatform } from './app-platform';
+import { namedAssistant } from './lib/shell/use-assistant';
 
 type LiveAttention = Extract<LiveEvent, { type: 'attention' }>['data'];
 
@@ -90,7 +92,7 @@ function useNoticeTexts() {
 
 /**
  * Mounted once in the shell, it turns `attention` into a system notification keyed by the conversation, so a new event
- * of the conversation replaces the previous one. The title is the conversation's title or "New chat", the body the
+ * of the conversation replaces the previous one. The title is the conversation's name, the body the
  * event, nothing of the reply. A click brings the app forward and opens the conversation; opening a conversation closes
  * the notification shown about it. A `notice` becomes a notification keyed by its page's address, shown even with that
  * page on view; its click leads to the page, and opening the page leaves the notification. Every decision is logged
@@ -104,9 +106,10 @@ export function useAttentionNotifications(
   const { notifications } = platform;
   const t = useTranslations('shell');
   const noticeTexts = useNoticeTexts();
+  const tBuiltin = useTranslations('common.builtinNames');
 
   // The listeners are subscribed once; this ref gives them the current screen, person, language and app.
-  const current = { ...input, platform, t, noticeTexts };
+  const current = { ...input, platform, t, tBuiltin, noticeTexts };
   const latest = useRef(current);
   useEffect(() => {
     latest.current = current;
@@ -169,10 +172,14 @@ export function useAttentionNotifications(
           });
           return;
         }
-        const { t: translate } = latest.current;
+        const { t: translate, tBuiltin: builtinName } = latest.current;
         await notifications.show({
           key: threadId,
-          title: thread.title ?? translate('thread.untitled'),
+          title: conversationName(
+            { id: threadId, title: thread.title },
+            namedAssistant(user.assistant, builtinName('assistant')),
+            translate('thread.untitled'),
+          ),
           body: translate(`notifications.event.${event}`),
         });
         logger.info('attention: shown', { threadId, event });

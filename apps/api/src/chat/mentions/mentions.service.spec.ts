@@ -10,6 +10,7 @@ import type { MentionRef } from '@overture-os/contracts';
 import type {
   ConversationsRepository,
   DocumentsRepository,
+  IdentityUsersRepository,
   TrackerTaskRow,
   TrackerTasksRepository,
 } from '@overture-os/db';
@@ -87,6 +88,7 @@ function service(): MentionsService {
               labels: [],
               parentId: null,
               ownerId,
+              ledBy: 'user',
               createdAt: new Date(),
               updatedAt: new Date(),
             } satisfies TrackerTaskRow)
@@ -106,6 +108,7 @@ function service(): MentionsService {
     {} as ConversationsRepository,
     documents,
     trackerTasks,
+    {} as IdentityUsersRepository,
     files,
     stubLogger(),
   );

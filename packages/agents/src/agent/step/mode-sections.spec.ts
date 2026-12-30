@@ -14,7 +14,11 @@ describe('each mode of the turn is a section that starts with its own line', () 
   it.each<[string, Modes, [string, string][]]>([
     [
       'an ordinary turn',
-      { planMode: false, awaitsTrainer: false, attendance: USER },
+      {
+        planMode: false,
+        awaitsTrainer: false,
+        attendance: USER,
+      },
       [],
     ],
     [
@@ -28,7 +32,11 @@ describe('each mode of the turn is a section that starts with its own line', () 
     ],
     [
       'plan mode and the trainer together',
-      { planMode: true, awaitsTrainer: true, attendance: USER },
+      {
+        planMode: true,
+        awaitsTrainer: true,
+        attendance: USER,
+      },
       [
         ['mode:plan', MODE_HEADINGS.plan],
         ['mode:trainer', MODE_HEADINGS.trainer],
@@ -36,7 +44,11 @@ describe('each mode of the turn is a section that starts with its own line', () 
     ],
     [
       'a run of a schedule',
-      { planMode: false, awaitsTrainer: false, attendance: schedule('read') },
+      {
+        planMode: false,
+        awaitsTrainer: false,
+        attendance: schedule('read'),
+      },
       [['mode:schedule', MODE_HEADINGS.schedule]],
     ],
   ])('%s', (_, modes, expected) => {

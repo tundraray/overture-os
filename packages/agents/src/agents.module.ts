@@ -45,6 +45,7 @@ import { ViewOperations } from './operations/view-operations';
 import { AgentsProviders } from './model/providers/provider-registry';
 import { PromptBlocks } from './agent/prompt-blocks';
 import { CallRecords } from './session/call-records';
+import { ConversationNews } from './session/conversation-news';
 import { History } from './session/history';
 import { ConversationFiles } from './files/conversation-files';
 import { MemoryRecords } from './tools/memory/memory-records';
@@ -58,7 +59,9 @@ import { BackgroundRuns } from './tools/run-code/background-runs';
 import { CodeRunTask } from './tools/run-code/code-run-task';
 import { RunCodeTool } from './tools/run-code/run-code';
 import { ToolRegistry } from './tools/tool-registry';
+import { ScriptChanges } from './tools/run-code/script-changes';
 import { ToolRunner } from './tools/tool-runner';
+import { UnreadMessages } from './tools/unread-messages';
 import { ReviewTools } from './review/review-tools';
 import { StartTrainer } from './training/start-trainer';
 import { TrainerTools } from './training/trainer-tool-set';
@@ -171,6 +174,7 @@ export class AgentsModule {
         History,
         ShownMessages,
         CallRecords,
+        ConversationNews,
         // The data of the blocks of every model and compaction call (step-prompt-block.md).
         PromptBlocks,
         McpClient,
@@ -179,6 +183,8 @@ export class AgentsModule {
         McpSignIn,
         ConnectRequests,
         ServerSchedules,
+        ScriptChanges,
+        UnreadMessages,
         ToolRunner,
         // The vector store in Qdrant, the only code that calls it; a test replaces it whole (outbound-call.md).
         MemorySearch,

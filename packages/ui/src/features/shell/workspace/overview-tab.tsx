@@ -1,14 +1,11 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import type { SessionTaskView, ThreadSummary } from '@overture-os/contracts';
 import type { PanelTab, PanelTabKind } from '@overture-os/client';
-import {
-  threadPath,
-  type FeedState,
-  waitingDecisions,
-} from '@overture-os/client';
+import { type FeedState, waitingDecisions } from '@overture-os/client';
 import { ForksOverview } from '../../../conversation-forks';
 import {
   AgentsWidget,

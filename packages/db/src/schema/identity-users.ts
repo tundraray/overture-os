@@ -47,11 +47,21 @@ export const identityUsers = app.table(
     newsSeenId: text('news_seen_id'),
     /** When the user finished or skipped the first-run tour; null — not yet (news-and-tour KD-1). */
     tourDoneAt: timestamp('tour_done_at', { withTimezone: true }),
+    /**
+     * Id of the user's permanent assistant conversation. No foreign key: the id is issued before its row, the
+     * conversation appears with the first message.
+     */
+    assistantThreadId: uuid('assistant_thread_id').notNull().defaultRandom(),
+    /** The name the user gave the assistant; null — the default one in the language of the interface. */
+    assistantName: externalText('assistant_name'),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('identity_users_email_idx').on(t.email),
     uniqueIndex('identity_users_login_idx').on(t.login),
+    uniqueIndex('identity_users_assistant_thread_id_idx').on(
+      t.assistantThreadId,
+    ),
     check(
       'identity_users_status_check',
       isOneOf(t.status, UserStatusSchema.options),

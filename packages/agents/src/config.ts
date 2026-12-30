@@ -1,4 +1,5 @@
 import type { RunBudgets } from '@overture-os/code-runner';
+import { type Language, LanguageSchema } from '@overture-os/contracts';
 import { z } from 'zod';
 
 const KIB = 1024;
@@ -51,6 +52,20 @@ export interface AgentsConfig {
   readonly allowHttpUrls: boolean;
   /** `CODE_RUN_*` and the run's result limit. */
   readonly codeRun: CodeRunConfig;
+  /** What the assistant is called while its user gave it no name, by the language of his profile. */
+  readonly assistantNames: Readonly<Record<Language, string>>;
+}
+
+/** What a user calls his assistant: the name he gave it, else the default one in the language, English without one. */
+export function assistantNameOf(
+  naming: {
+    readonly assistantName: string | null;
+    readonly language: string | null;
+  },
+  names: AgentsConfig['assistantNames'],
+): string {
+  const language = LanguageSchema.nullable().parse(naming.language) ?? 'en';
+  return naming.assistantName ?? names[language];
 }
 
 /** `CODE_RUN_*` (design-code-execution.md, Runtime settings). */
@@ -73,13 +88,13 @@ export interface CodeRunConfig {
 
 /**
  * Parses Runtime settings of the agents package. `variables` are the environment variables the
- * composition root hands over, `NODE_ENV` among them (ADR-0004: the package reads no environment). An
+ * composition root hands over, `NODE_ENV` among them; it adds the assistant's names itself (ADR-0004: the package reads no environment). An
  * invalid value throws naming the variable — the start stops. Rights and model prices are not settings: they
  * come from the access gate (design-access.md KD-1).
  */
 export function parseAgentsConfig(
   variables: Readonly<Record<string, unknown>>,
-): AgentsConfig {
+): Omit<AgentsConfig, 'assistantNames'> {
   const env = parseOrThrow(
     AgentsEnvSchema,
     variables,

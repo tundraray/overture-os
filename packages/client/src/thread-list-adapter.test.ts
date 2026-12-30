@@ -24,6 +24,7 @@ function setup() {
       forget: vi.fn(),
       setArchived: vi.fn(),
     },
+    isAssistant: () => Promise.resolve(false),
   });
   return { adapter, status };
 }

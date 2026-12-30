@@ -14,6 +14,7 @@ export {
   type Logger,
   type LoggerOptions,
 } from './logger';
+export { isSecretLabel } from './secret-label';
 export {
   consoleSink,
   SENTRY_DATA_COLLECTION,

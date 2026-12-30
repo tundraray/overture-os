@@ -1,7 +1,5 @@
-import { CHAT_BUILTIN_KEY, nameWinners } from '@overture-os/contracts';
+import { isPlatformStarted, nameWinners } from '@overture-os/contracts';
 import { type RecordHeader } from './record-library';
-
-import { isTrainerRecord } from '../training/training-tree';
 
 /**
  * Characters the lines of the chat listing may take (design-runtime.md, Runtime settings). Names
@@ -17,13 +15,12 @@ const SYSTEM_MARK = 'system';
 /**
  * Whether the catalogue offers the record (KD-4; plugins design-skills.md, KD-3): an agent of the user's own
  * always, another's only with its offer in the main chat; a skill only with its flag, his own too, so its author
- * can turn the model's own use off; the `chat` and `trainer` records and an app never. It decides whom the chat lists, which
+ * can turn the model's own use off; a record only the platform starts and an app never. It decides whom the chat lists, which
  * skills any catalogue lists and which agent a message's chip may name (a skill chip takes any flag, KD-6); a
  * start by name is not limited by it (data-model KD-5, rule 1).
  */
 export function inRootLaunchSet(header: RecordHeader): boolean {
-  if (header.builtinKey === CHAT_BUILTIN_KEY || isTrainerRecord(header))
-    return false;
+  if (isPlatformStarted(header.builtinKey)) return false;
   if (header.kind === 'app') return false;
   if (header.kind === 'skill') return header.offerInChat;
   return header.mine || header.offerInChat;

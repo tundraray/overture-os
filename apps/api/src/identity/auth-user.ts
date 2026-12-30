@@ -1,4 +1,5 @@
 import type {
+  CurrentUser,
   Language,
   NotificationLevel,
   SessionSource,
@@ -37,6 +38,8 @@ export interface AuthUser {
   newsSeenId: string | null;
   /** The user finished or skipped the first-run tour. */
   tourDone: boolean;
+  /** The permanent assistant conversation and the name the user gave it (`CurrentUser.assistant`). */
+  assistant: CurrentUser['assistant'];
   sessionId: string;
   sessionSource: SessionSource;
 }

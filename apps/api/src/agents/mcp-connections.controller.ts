@@ -19,6 +19,7 @@ import {
 import {
   ACCOUNT_PATH,
   SaveMcpTokenBodySchema,
+  threadPath,
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
@@ -45,7 +46,7 @@ function conversationPage(
   conversationId: string,
   query: Record<string, string>,
 ): string {
-  return `${frontendOrigin()}/chat/${encodeURIComponent(conversationId)}?${new URLSearchParams(query).toString()}`;
+  return `${frontendOrigin()}${threadPath(conversationId)}?${new URLSearchParams(query).toString()}`;
 }
 
 /** Where a failed connection of a user leads: the card's conversation, otherwise "My access". */

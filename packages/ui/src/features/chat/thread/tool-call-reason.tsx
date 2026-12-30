@@ -20,6 +20,7 @@ import {
 import { useCardThread, useRecordNamed } from '../cards/launch-context';
 import { useLiveRecord } from '../../library/record-label';
 import { useInChat } from '../../library/use-in-chat';
+import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { ShellLink } from '../../../shell-link';
 import {
   describeRefusal,
@@ -110,6 +111,7 @@ export function SavedRecordActions({ record }: { record: ChipRecord }) {
   const tLibrary = useTranslations('library');
   const inChat = useInChat();
   const thread = useCardThread();
+  const inAssistant = useIsAssistant(thread);
   const live = useLiveRecord(record.id);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -118,7 +120,12 @@ export function SavedRecordActions({ record }: { record: ChipRecord }) {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => inChat({ record }, thread)}
+          onClick={() =>
+            // The assistant takes no skills: a skill goes to a new conversation.
+            record.kind === 'skill' && inAssistant
+              ? inChat({ record })
+              : inChat({ record }, thread)
+          }
         >
           {tLibrary('row.useInChat')}
         </Button>

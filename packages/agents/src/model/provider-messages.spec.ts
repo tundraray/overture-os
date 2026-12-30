@@ -10,7 +10,9 @@ import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
+  LATE_RESULT_HEADING,
   OPENED_RESULT_HEADING,
+  PARKED_CALL_TEXT,
   PLATFORM_MESSAGE_HEADING,
   SUMMARY_HEADING,
   type ProviderMessagesInput,
@@ -138,6 +140,14 @@ const sent = (seq: number, callId: string, args?: unknown): HistoryEntry => ({
   },
 });
 
+/** The card of a call that parks only its own call. */
+const parkedCard = (seq: number, callId: string): HistoryEntry => ({
+  seq,
+  kind: 'tool_confirmation',
+  createdAt: AT,
+  content: { callId, questionId: `q-${callId}`, parked: true },
+});
+
 const user = (content: string): AgentTurnMessage => ({ role: 'user', content });
 const resultMessage = (callId: string, text: string) => ({
   toolCallId: callId,
@@ -257,6 +267,42 @@ describe("history becomes provider messages with every message after its answer'
             'Agent "supplier B" ended: failed (model_error). Tool calls: 3, duration: 1200 ms.\n' +
               'Error: provider answered 529 overloaded',
           ),
+        },
+      ],
+    ],
+    [
+      // Catches: the assistant tells the outcome of its agent without a link to it, or the link changes the report.
+      'a report comes with the address of its agent where the agent has one',
+      {
+        entries: [
+          {
+            seq: 1,
+            kind: 'child_report',
+            createdAt: AT,
+            content: {
+              agentId: 'child-2',
+              description: 'supplier B',
+              status: 'completed',
+              reason: null,
+              message: null,
+              text: 'B is cheaper',
+              document: null,
+              toolCalls: 3,
+              durationMs: 1200,
+            },
+          },
+        ],
+        reportPathOf: (agentId) => `/chat/root-1?agent=${agentId}`,
+      },
+      [
+        {
+          role: 'user',
+          content: `${envelope(
+            'child agent report',
+            'child-2',
+            'Agent "supplier B" ended: completed. Tool calls: 3, duration: 1200 ms.\n' +
+              'B is cheaper',
+          )}\nLink of this agent: /chat/root-1?agent=child-2`,
         },
       ],
     ],
@@ -908,5 +954,56 @@ describe('a result refers only to the tools the request holds as loaded', () => 
     expect(text.content).not.toContain('<platform-message>');
     expect(text.content.match(/<\/data>/g)).toHaveLength(1);
     expect(text.content.endsWith('\n</data>')).toBe(true);
+  });
+});
+
+describe('a parked call keeps its place, and the request already sent never changes', () => {
+  const built = (entries: HistoryEntry[]) =>
+    buildProviderMessages({ entries, startSeq: 0, startTools: [] });
+  const placeholder = (callId: string) => ({
+    toolCallId: callId,
+    toolName: 'mcp__logs__search_logs',
+    output: envelope('tool mcp__logs__search_logs', 'agents', PARKED_CALL_TEXT),
+  });
+  const late = (callId: string, text: string) =>
+    user(
+      [
+        LATE_RESULT_HEADING,
+        envelope(
+          `arguments of tool mcp__logs__search_logs, call ${callId}`,
+          'agent model',
+          '{}',
+        ),
+        envelope(`tool mcp__logs__search_logs, call ${callId}`, 'logs', text),
+      ].join('\n'),
+    );
+  const asked = [
+    task(1, 'clean up'),
+    answer(2, '', [call('c1'), call('c2')]),
+    parkedCard(3, 'c1'),
+    result(4, 'c2', 'second'),
+  ];
+
+  it('a card nobody answered has the placeholder, and the late result comes after what was already sent', () => {
+    const sentBefore = built([...asked, userMessage(5, 'and today?')]);
+    expect(sentBefore.slice(2)).toEqual([
+      {
+        role: 'tool',
+        results: [resultMessage('c2', 'second'), placeholder('c1')],
+      },
+      user('and today?'),
+    ]);
+
+    const sentAfter = built([
+      ...asked,
+      userMessage(5, 'and today?'),
+      answer(6, 'nothing today'),
+      result(7, 'c1', 'first'),
+    ]);
+    expect(sentAfter).toEqual([
+      ...sentBefore,
+      { role: 'assistant', content: 'nothing today', toolCalls: [] },
+      late('c1', 'first'),
+    ]);
   });
 });

@@ -57,6 +57,11 @@ export const AgentTaskInputSchema = z.object({
   /** A trainer task that runs a test run, not a training (design-test-run.md, KD-1). */
   testRun: z.literal(true).optional(),
   /**
+   * The schedule whose turn started this subagent: its permission holds here until the user writes in the root
+   * conversation. A subagent started in the user's own turn never has it.
+   */
+  scheduleId: z.string().min(1).optional(),
+  /**
    * A chat root a tracker delegation opened (task-tracker KD-4): its chat declares `tracker_report`. Set once at the
    * start and never removed; a fork and a restart start without it.
    */
@@ -80,12 +85,23 @@ export function agentTaskInputOf(input: unknown): AgentTaskInput {
   return AgentTaskInputSchema.parse(input);
 }
 
-/** The longest description of a root, in characters: the start of its first message. */
-const ROOT_DESCRIPTION_LENGTH = 80;
+/** The longest description made of a text, in characters. */
+const DESCRIPTION_LENGTH = 80;
 
-/** A root's description: the first characters of its first message (code points, never half a pair). */
-export function rootDescription(text: string): string {
-  return Array.from(text).slice(0, ROOT_DESCRIPTION_LENGTH).join('');
+/** The start of a text, at most `maxLength` characters (code points, never half a pair); a cut one ends with an ellipsis. */
+export function startOfText(text: string, maxLength: number): string {
+  const characters = Array.from(text);
+  return characters.length > maxLength
+    ? `${characters.slice(0, maxLength - 1).join('')}…`
+    : text;
+}
+
+/**
+ * The description a text gives: its start. Of a root — of its first message;
+ * of a card of the assistant — of what its turn began with.
+ */
+export function descriptionOf(text: string): string {
+  return startOfText(text, DESCRIPTION_LENGTH);
 }
 
 /** The request of a start: what the conversation's row and its `task` entry are written from (KD-8). */
@@ -127,7 +143,7 @@ export interface Session {
   /** `null` for a root session. */
   readonly parentId: string | null;
   readonly ownerId: string;
-  /** The version the run is on: the one copy of its definition, never changed (design-agents.md KD-6). */
+  /** The version the run is on: the one copy of its definition; only the assistant goes over to another at the start of a turn. */
   readonly versionId: string;
   /** The run's name, as its start gave it. */
   readonly name: string;
@@ -168,6 +184,8 @@ export interface RootSession {
   readonly createdAt: Date;
   /** The last change, in milliseconds: the key of the owner's list. */
   readonly updatedAt: Date;
+  /** The type of the root's task: an ordinary chat, the assistant or a training. */
+  readonly type: string;
   /** The root is a chat, which a fork may copy (create-and-test design-fork.md, KD-4). */
   readonly forkable: boolean;
   /**
@@ -207,6 +225,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     titleSetByHand: row.titleSetByHand,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    type: row.type,
     forkable: row.type === CHAT_TASK_TYPE,
     forkedFrom:
       row.forkedThroughSeq === null

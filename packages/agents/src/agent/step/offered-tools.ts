@@ -2,7 +2,9 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   choosesTrainer,
   inPlanMode,
+  type ModelCallPurpose,
   PROPOSE_STEPS_TOOL,
+  ScheduleAccessSchema,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
@@ -13,51 +15,49 @@ import { procedureReadTool } from '../../tools/procedure-read-only';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { answeredByTheUser, type ToolFacts } from '../rules/call-rule';
+import { schedulesOfTurn } from './schedule-grant';
 
-/** The marks of the root's last message as a step reads them (message-mark.md). */
+/** The marks of the root's last message as its own step reads them (message-mark.md); a subagent's step has none. */
 export interface MessageMarks {
-  /** The schedule that sent the message (chat-scheduling KD-4); `null` — the user wrote it. Binds the whole tree. */
-  readonly scheduleId: string | null;
-  /**
-   * The step is the root's own, the message is in plan mode and no order of steps was approved after it
-   * (turn-context KD-4, Invariant 1). A subagent's step never is (AC-03.7).
-   */
+  /** The message is in plan mode and no order of steps proposed after it was approved. */
   readonly planMode: boolean;
-  /** The step is the root's own, and the message asks for the trainer none was started for yet (`awaitsTrainer`). */
+  /** The message asks for the trainer none was started for yet (`awaitsTrainer`). */
   readonly awaitsTrainer: boolean;
-  /** The message itself, when the step is the root's own and the message is already in the history. */
+  /** The message itself, when it is already in the history. */
   readonly written: UserMessageEntry | null;
 }
+
+const NO_MARKS: MessageMarks = {
+  planMode: false,
+  awaitsTrainer: false,
+  written: null,
+};
 
 /**
  * The marks of the root's last message, straight from the table in one read, and the approval plan mode waits for,
  * read from the table too: compaction may have hidden the loaded part of the history. A message among `delivered`, the
- * entries the root's step has not written yet, is the last one, and nothing was approved or started after it.
+ * entries the root's step has not written yet, is the last one, and nothing was proposed or started after it.
  */
 export async function messageMarksOf(
   agent: Pick<BaseAgent, 'history' | 'messageRows'>,
   ctx: Pick<StepContext, 'taskId' | 'rootId'>,
   delivered: readonly NewHistoryEntry[],
 ): Promise<MessageMarks> {
-  const isRoot = ctx.taskId === ctx.rootId;
-  const unwritten = isRoot
-    ? delivered.findLast((entry) => entry.kind === 'user_message')
-    : undefined;
+  if (ctx.taskId !== ctx.rootId) return NO_MARKS;
+  const unwritten = delivered.findLast(
+    (entry) => entry.kind === 'user_message',
+  );
   if (unwritten !== undefined) {
-    const { schedule, tools } = unwritten.content;
+    const { tools } = unwritten.content;
     return {
-      scheduleId: schedule?.scheduleId ?? null,
       planMode: inPlanMode(tools),
       awaitsTrainer: choosesTrainer(tools),
       written: null,
     };
   }
   const last = await agent.history.lastMessage(ctx.rootId);
-  const scheduleId = last?.content.schedule?.scheduleId ?? null;
-  if (last === undefined || !isRoot)
-    return { scheduleId, planMode: false, awaitsTrainer: false, written: null };
+  if (last === undefined) return NO_MARKS;
   return {
-    scheduleId,
     planMode:
       inPlanMode(last.content.tools) &&
       !(await agent.messageRows.succeededSinceLastMessage(
@@ -71,21 +71,42 @@ export async function messageMarksOf(
 
 /**
  * Who answers the step's cards (`Attendance`): nobody when the agent's own caller says so (a training, a nightly
- * review), whatever the mark; otherwise a schedule's run at the level read by the mark's id and the owner (`read`
- * for a deleted or another's schedule, chat-scheduling KD-3), or the user when the message carries no mark.
+ * review); in a turn a schedule opened (`schedulesOfTurn`) that schedule, at the level read now by its id and the owner,
+ * `read` when the turn has messages of another one too; the user otherwise.
  */
 export async function attendanceOf(
-  agent: Pick<BaseAgent, 'promptBlocks' | 'caller'>,
-  scheduleId: string | null,
+  agent: Pick<
+    BaseAgent,
+    'promptBlocks' | 'caller' | 'history' | 'tasks' | 'input'
+  >,
+  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId'>,
+  delivered: readonly NewHistoryEntry[],
 ): Promise<Attendance> {
   const { caller } = agent;
   if (caller.attendance.kind === 'nobody') return caller.attendance;
-  if (scheduleId === null) return { kind: 'user' };
+  const [scheduleId, ...others] = await schedulesOfTurn(agent, ctx, delivered);
+  if (scheduleId === undefined) return { kind: 'user' };
+  if (others.length > 0)
+    return {
+      kind: 'schedule',
+      scheduleId,
+      access: ScheduleAccessSchema.enum.read,
+      mixed: true,
+    };
   return {
     kind: 'schedule',
     scheduleId,
     access: await agent.promptBlocks.scheduleAccess(scheduleId, caller.ownerId),
   };
+}
+
+/** What the call of a step is spent on: a schedule's turn counts as the schedule's at either access level. */
+export function callPurposeOf(
+  step: 'model' | 'compaction',
+  attendance: Attendance,
+): ModelCallPurpose {
+  if (step === 'compaction') return 'compaction';
+  return attendance.kind === 'schedule' ? 'schedule' : 'turn';
 }
 
 /**

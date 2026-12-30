@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 import { z } from 'zod';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
-import { threadPath, NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
+import { ACCOUNT_PATH, threadPath } from '@overture-os/contracts';
+import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
 import { useAppPlatform, useShellServices, useOpenPath } from '@overture-os/ui';
 import { logger } from '@/lib/logger';
 

@@ -57,6 +57,7 @@ async function openConversation({ closed }: { closed: boolean }) {
     status,
     feedOf: (threadId) => (threadId === THREAD ? feed : undefined),
     openThreadIds: () => ['main', THREAD],
+    isAssistant: () => Promise.resolve(false),
     refreshProjects: vi.fn(),
   });
   return { status, feed, reads: () => reads };

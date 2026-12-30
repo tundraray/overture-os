@@ -1,8 +1,8 @@
+import { threadPath } from '@overture-os/contracts';
 import { useContext, useEffect } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { threadPath } from '@overture-os/client';
 import {
   AnswerLinkContext,
   createShellServices,

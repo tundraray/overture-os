@@ -99,6 +99,7 @@ const caller = {
   rootId: 'chat-1',
   root: true,
   depth: 0,
+  attendance: { kind: 'user' },
   run: { model: CHAT_MODEL },
 };
 

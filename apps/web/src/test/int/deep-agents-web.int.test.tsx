@@ -489,7 +489,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
 
     // Assert 1 (AC-04.1, DA-04): «Plan · 2» chosen - the count is the tasks only -, the tasks with their statuses, the composer stays
     expect(tasksTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Work log' })).toHaveAttribute(
       'aria-selected',
       'false',
     );

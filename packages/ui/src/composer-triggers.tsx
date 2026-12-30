@@ -23,6 +23,7 @@ import { useResource, type ReadErrors } from './use-resource';
 import { MENTION_KIND_ICON, mentionKey } from './mention-pill';
 import { StateBadge } from './state-badge';
 import { formatListTime } from './formats';
+import { useConversationName } from './lib/shell/use-assistant';
 /** GET /api/mentions takes at most this many characters of the text after `@`. */
 const MENTION_QUERY_MAX = 200;
 
@@ -279,7 +280,7 @@ function useMentionOptions(
 /** The rows of the three mention groups with their notes (MC-3); none before the first answer. */
 function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
   const t = useTranslations('chat.mention');
-  const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const tStatus = useTranslations('tracker.status');
   const format = useFormatter();
   if (data === null) return [];
@@ -306,7 +307,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
         {
           ref: { kind: 'conversation', id: conversation.id },
           // mention.md, Content Rules: a conversation without a title as in the conversation list.
-          title: conversation.title ?? tThread('untitled'),
+          title: conversationName(conversation),
         },
         t('conversationNote', {
           time: formatListTime(format, conversation.updatedAt),
@@ -325,7 +326,10 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
           title: document.title,
         },
         t('documentNote', {
-          conversation: document.threadTitle ?? tThread('untitled'),
+          conversation: conversationName({
+            id: document.threadId,
+            title: document.threadTitle,
+          }),
         }),
       ),
     ),

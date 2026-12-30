@@ -19,6 +19,7 @@ import { useNow } from './use-now';
 import { nearestSurvivingKey } from './history-focus';
 import { ConversationStateGlyph } from './conversation-state';
 import { formatListTime } from './formats';
+import { useConversationName } from './lib/shell/use-assistant';
 
 const ATTENTION_ROW_ATTRIBUTE = 'data-attention-row';
 
@@ -241,6 +242,7 @@ function GroupSection({
   const now = useNow();
   const format = useFormatter();
   const tThread = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   if (rows.length === 0) return null;
   const name = t(`groups.${group}`);
   return (
@@ -259,7 +261,7 @@ function GroupSection({
       </h2>
       <ul className="flex flex-col gap-0.5">
         {rows.map((thread) => {
-          const label = thread.title ?? tThread('untitled');
+          const label = conversationName(thread);
           const time = formatListTime(format, thread.stateAt, now);
           return (
             <li key={thread.id}>

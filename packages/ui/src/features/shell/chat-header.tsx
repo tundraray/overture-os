@@ -1,5 +1,6 @@
 'use client';
 
+import { threadPath, trackerTaskPath } from '@overture-os/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { useAuiState } from '@assistant-ui/react';
 import {
@@ -19,8 +20,6 @@ import {
   parseShellRoute,
   projectPath,
   recordPath,
-  threadPath,
-  trackerTaskPath,
   type ShellRoute,
 } from '@overture-os/client';
 import { useSidebar, ShellHeader } from '../../sidebar';
@@ -59,6 +58,7 @@ import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { TRACKER_ICON } from '../../tracker-icon';
 import { PROJECT_ICON } from '../../project-icon';
 import { useConversationProject } from '../projects/use-conversation-project';
+import { useConversationName } from '../../lib/shell/use-assistant';
 import { useProjectName } from '../../lib/shell/use-project-name';
 import { PageHeaderSlot } from '../../page-header';
 import { NotificationBell } from './notification-bell';
@@ -545,11 +545,11 @@ const ROUTE_TITLES: Partial<Record<ShellRoute['kind'], 'account' | 'archive'>> =
 
 /**
  * `/` → hidden. `/chat/<id>` → empty on TH-06 / TH-07; loading while the main view is switching or until
- * the open thread's list metadata is known (a direct link resolves before its item exists); then its title
- * or the pending placeholder.
+ * the open thread's list metadata is known (a direct link resolves before its item exists); then its name, the
+ * assistant's included, or the pending placeholder.
  */
 function useHeaderTitle(): HeaderTitle {
-  const t = useTranslations('shell.thread');
+  const conversationName = useConversationName();
   const { view, routeThreadId } = useMainViewState();
   const mainItem = useAuiState(selectMainItem);
   const remoteId = mainItem?.remoteId;
@@ -566,7 +566,10 @@ function useHeaderTitle(): HeaderTitle {
     remoteId !== routeThreadId
   )
     return { kind: 'loading' };
-  const text = mainItem.title?.trim() ?? '';
-  if (text !== '') return { kind: 'text', text, pending: false };
-  return { kind: 'text', text: t('untitled'), pending: titleWaiting };
+  const title = mainItem.title?.trim() ?? '';
+  return {
+    kind: 'text',
+    text: conversationName({ id: remoteId, title }),
+    pending: title === '' && titleWaiting,
+  };
 }

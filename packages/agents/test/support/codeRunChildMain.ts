@@ -91,17 +91,23 @@ async function main(): Promise<void> {
         connectionString,
         parseRuntimeConfig(process.env),
       ),
-      agentsModule(parseAgentsConfig(scenario.variables), {
-        // Every owner of these tests is active; the audit hook is not asserted in the child.
-        access: createAccessGateDouble({
-          servers: scenario.access,
-          prices: CHILD_MODEL_PRICES,
-          defaultChatModel: CHILD_MODEL,
-        }),
-        audit: async () => {},
-        // Only the test process starts runs.
-        library,
-      }),
+      agentsModule(
+        {
+          ...parseAgentsConfig(scenario.variables),
+          assistantNames: { en: 'Assistant', ru: 'Assistant' },
+        },
+        {
+          // Every owner of these tests is active; the audit hook is not asserted in the child.
+          access: createAccessGateDouble({
+            servers: scenario.access,
+            prices: CHILD_MODEL_PRICES,
+            defaultChatModel: CHILD_MODEL,
+          }),
+          audit: async () => {},
+          // Only the test process starts runs.
+          library,
+        },
+      ),
     ],
   })
     .overrideProvider(AGENT_TURN_CLIENT)

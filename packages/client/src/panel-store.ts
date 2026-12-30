@@ -31,6 +31,8 @@ const TabSchema = z.discriminatedUnion('kind', [
   /** The user's own memory (chat-elements EL-12): shared by all conversations, so it has no param. */
   z.object({ kind: z.literal('memory') }),
   z.object({ kind: z.literal('run') }),
+  /** What the assistant works on, in its own conversation only: the list, or one activity by its id. */
+  z.object({ kind: z.literal('activity'), activityId: z.string().nullable() }),
   /**
    * Another conversation of the user beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
    * its key is its kind. No name: the pill reads the conversation's current title.
@@ -110,6 +112,7 @@ const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
   'files',
   'memory',
   'run',
+  'activity',
   'beside',
 ]);
 

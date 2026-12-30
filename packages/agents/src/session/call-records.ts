@@ -18,8 +18,9 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 
 import { BackgroundRuns } from '../tools/run-code/background-runs';
+import { ScriptChanges } from '../tools/run-code/script-changes';
 import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
-import { type CallState, isDelegated, openCalls } from './call-state';
+import { type CallState, isDelegated } from './call-state';
 import type {
   AgentToolDefinition,
   AnswerCall,
@@ -192,8 +193,8 @@ function interruptedEnding(
 }
 
 /**
- * The open calls as an interrupt or a stop closes them at `finishedAt`, before the write or without
- * one: the preview of a step and the derived view of a stopped agent's history. A sent `task` call is
+ * The open calls as an interrupt or a stop closes them at `finishedAt`, without the changes of their scripts: a copied
+ * history and the derived view of a stopped agent's one. A sent `task` call is
  * not among them: the agent's next step closes it from its subagents' `child_finished`
  * (data-model/design-runtime.md).
  */
@@ -223,6 +224,8 @@ export class CallRecords {
     private readonly toolResultRows: ToolResultsRepository,
     @Inject(BackgroundRuns)
     private readonly backgroundRuns: Pick<BackgroundRuns, 'drop'>,
+    @Inject(ScriptChanges)
+    private readonly scriptChanges: Pick<ScriptChanges, 'after'>,
   ) {}
 
   /** Writes the full result of a closed call, which the reading tools page through (tool-result-reading R-1). */
@@ -238,7 +241,7 @@ export class CallRecords {
    * Closes the call with its result and returns the appended `tool_result`; `undefined` when the call
    * is closed already. `decision` is written first unless the call has one. Closing a code run also kills a process
    * that a lost step left behind and closes the open calls from code of a dead one as `unknown`, however the run itself
-   * ended; a run that goes on in the background is left alone.
+   * ended, and the result of the run lists its external changes; a run that goes on in the background is left alone.
    */
   async close(
     taskId: string,
@@ -265,7 +268,11 @@ export class CallRecords {
       ...(decision === undefined || decided
         ? []
         : [decisionEntry(call.callId, decision)]),
-      resultEntry(closing, ending, ending.finishedAt ?? new Date()),
+      resultEntry(
+        closing,
+        await this.withChanges(taskId, call, ending),
+        ending.finishedAt ?? new Date(),
+      ),
     ]);
     const result = appended.at(-1);
     if (result?.kind !== 'tool_result')
@@ -273,19 +280,45 @@ export class CallRecords {
     return result;
   }
 
-  /**
-   * Closes the agent's open calls in answer and position order as an interrupt or a stop does and
-   * returns their results; a sent `task` call stays open for its subagents' `child_finished`. The only closing of
-   * open calls (overview, Common Processing Points).
-   */
-  async closeOpen(taskId: string): Promise<HistoryEntry[]> {
-    const closed: HistoryEntry[] = [];
-    for (const call of openCalls(await this.history.visible(taskId))) {
-      if (isDelegated(call)) continue;
-      const result = await this.close(taskId, call, interruptedEnding(call));
-      if (result !== undefined) closed.push(result);
-    }
-    return closed;
+  /** The ending of a code run with its external changes listed after its text; any other ending as it is. */
+  private async withChanges(
+    taskId: string,
+    { callId, tool, server }: AnswerCall,
+    ending: CallEnding,
+  ): Promise<CallEnding> {
+    if (!isCodeRunCall(tool, server) || ending.background === true)
+      return ending;
+    const run = { taskId, callId };
+    const text = await this.scriptChanges.after(ending.resultText ?? '', run);
+    return text === '' ? ending : { ...ending, resultText: text };
+  }
+
+  /** The results `closeInterrupted` is about to write, for the model call that goes before the write. */
+  interruptedPreview(
+    taskId: string,
+    calls: readonly CallState[],
+  ): Promise<ResultEntry[]> {
+    const finishedAt = new Date();
+    return Promise.all(
+      calls
+        .filter((call) => !isDelegated(call))
+        .map(async (call) =>
+          resultEntry(
+            call,
+            await this.withChanges(taskId, call, interruptedEnding(call)),
+            finishedAt,
+          ),
+        ),
+    );
+  }
+
+  /** Closes the given open calls in their order as an interrupt or a stop does. */
+  async closeInterrupted(
+    taskId: string,
+    calls: readonly CallState[],
+  ): Promise<void> {
+    for (const call of calls)
+      await this.close(taskId, call, interruptedEnding(call));
   }
 
   /**

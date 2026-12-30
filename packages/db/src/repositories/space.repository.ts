@@ -1,5 +1,5 @@
 import {
-  CHAT_TASK_TYPE,
+  CONVERSATION_TASK_TYPES,
   type ItemAccessLevel,
   ItemLevelSchema,
   type SharedItemKind,
@@ -9,7 +9,7 @@ import {
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import { type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
   agents,
@@ -21,7 +21,7 @@ import {
   identityUsers,
   runtimeTasks,
 } from '../schema';
-import { literal } from '../schema/helpers';
+import { isOneOf, literal } from '../schema/helpers';
 import { seesTree } from './project-visibility';
 import { holdsViewer, type LibraryViewer } from './shares.repository';
 
@@ -72,8 +72,11 @@ const milliseconds = (time: AnyPgColumn): SQL =>
 const openRoot = (ownerId: AnyPgColumn): SQL =>
   sql`case when ${runtimeTasks.deletedAt} is null and ${seesTree(runtimeTasks.rootId, ownerId)} then ${runtimeTasks.rootId} end`;
 
-/** The joined task belongs to a chat's tree and neither it nor a task above it is a trainer. */
-const inChat = sql`exists (select 1 from ${runtimeTasks} root_task where root_task.task_id = ${runtimeTasks.rootId} and root_task.type = ${CHAT_TASK_TYPE})
+/** The root of the joined task's tree. */
+const rootTask = alias(runtimeTasks, 'root_task');
+
+/** The joined task belongs to the tree of a user's conversation and neither it nor a task above it is a trainer. */
+const inConversation = sql`exists (select 1 from ${runtimeTasks} ${rootTask} where ${rootTask.taskId} = ${runtimeTasks.rootId} and ${isOneOf(rootTask.type, CONVERSATION_TASK_TYPES)})
   and ${runtimeTasks.taskId} not in (select task_id from under_trainer)`;
 
 /** The joined task belongs to a conversation of the project. */
@@ -174,9 +177,9 @@ export class SpaceRepository {
     const access = sql`'owner'`;
     return {
       documents: sql`${this.documentItems(access)}
-        where ${conversations.ownerId} = ${ownerId} and ${inChat}`,
+        where ${conversations.ownerId} = ${ownerId} and ${inConversation}`,
       files: sql`${this.fileItems(access)}
-        where ${files.ownerId} = ${ownerId} and ${inChat}`,
+        where ${files.ownerId} = ${ownerId} and ${inConversation}`,
       apps: sql`${this.appItems(access)}
         where ${agents.ownerId} = ${ownerId} and ${personalApp}`,
     };

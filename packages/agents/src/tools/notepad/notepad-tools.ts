@@ -109,9 +109,9 @@ const CREATE_DESCRIPTION = [
   REPORT_BLOCK_RULE,
 ].join(' ');
 
-/** How a write behaves once the user edited the document (KD-3). */
+/** How a write behaves when its change waits for a decision. */
 const PROPOSAL_RULE =
-  'Once the user has edited a document, a change goes into its proposal, which waits for their decision.';
+  'Once a person has edited a document or it is open to other people, a change goes into its proposal, which waits for a decision.';
 
 const APPEND_DESCRIPTION = `Add text to a document of your notepad by its number: to its end, or right after a section with its subsections when section names its heading. ${PART_RULE} The answer gives the new size, never the text. ${PROPOSAL_RULE} ${REPORT_BLOCK_RULE}`;
 
@@ -216,8 +216,9 @@ function proposed(
     outcome: 'success',
     text: [
       documentLine(document),
-      "The user has edited this document, so the change waits in its proposal for the user's decision; " +
-        'the saved text did not change.',
+      'A person has edited this document, it is open to other people, or a proposal already waits, so the change waits ' +
+        "in its proposal for the user's decision; the saved text did not change. Further changes go into " +
+        'the same proposal.',
       `Proposal size: ${sizeOf(text)}`,
     ].join('\n'),
   };

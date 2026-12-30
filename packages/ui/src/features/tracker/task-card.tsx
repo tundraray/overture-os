@@ -1,12 +1,9 @@
 'use client';
 
+import { trackerTaskPath } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
 import type { TrackerTaskView } from '@overture-os/contracts';
-import {
-  trackerApi,
-  trackerTaskPath,
-  type TaskCardData,
-} from '@overture-os/client';
+import { trackerApi, type TaskCardData } from '@overture-os/client';
 import { useReadErrors } from '../../read-errors';
 import { TabState } from '../../tab-state';
 import { isNotFound } from '../../admin-errors';

@@ -353,6 +353,7 @@ describe('a provider rejection is a named reason after one request, with its led
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      purpose: 'turn',
       verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,

@@ -32,6 +32,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { usePagedResource, type PagedResource } from '../../use-resource';
 import { formatListTime } from '../../formats';
+import { useConversationName } from '../../lib/shell/use-assistant';
 
 /**
  * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the
@@ -348,14 +349,16 @@ function PromptRow({
 }) {
   const t = useTranslations('chat.prompts');
   const tStar = useTranslations('chat.star');
-  const tShell = useTranslations('shell');
+  const conversationName = useConversationName();
   const format = useFormatter();
   const setStar = useSetStar();
   const [starred, setStarred] = useState(row.starred);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const title =
-    row.threadTitle === '' ? tShell('thread.untitled') : row.threadTitle;
+  const title = conversationName({
+    id: row.threadId,
+    title: row.threadTitle,
+  });
   const time = formatListTime(format, row.sentAt);
   // The list shows the text on its lines' room: line breaks as spaces, one character each, so the marks stay in place.
   const flat = row.text.replace(/[\r\n]/g, ' ');

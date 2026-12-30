@@ -1,21 +1,10 @@
 'use client';
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import {
-  trackerApi,
-  createCoalescedRunner,
-  describeApiError,
-  startTimer,
-} from '@overture-os/client';
+import { trackerApi, describeApiError, startTimer } from '@overture-os/client';
 import type {
   ChipRecord,
   TrackerTaskPatchBody,
@@ -37,6 +26,7 @@ import {
 import { ThreadTitleField } from '../../thread-title-field';
 import { formatDay } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import { useChatAgents } from '../chat/thread/composer-actions';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { useResource } from '../../use-resource';
@@ -63,16 +53,13 @@ import { TaskFeed } from './task-feed';
 import { TaskSubtasks } from './task-subtasks';
 import { TrackerStatusSelect } from './tracker-status';
 
-/** Re-reads by live changes no more often than once a second, like the schedules' pages. */
-const REREAD_INTERVAL_MS = 1000;
 /** How much of an agent's comment the announcement reads (MC-8). */
 const ANNOUNCED_TEXT_LENGTH = 120;
 
 /**
- * The task as both frames show it (tracker-chat KD-5): read on open, after every own change and on the changes of
- * its own conversations — the root's records, their state, row and deletion — and on every reconnect (KD-2, Flow 5),
- * so an agent's report shows while it is open. `conversationId` — the conversation whose panel shows the task: its new
- * records re-read it too, so a change the chat made in words shows.
+ * The task as both frames show it: read on open, after every own change, on the records of its own conversations and
+ * on any conversation's state, row or deletion, so an agent's report shows while it is open. `conversationId` — the
+ * conversation whose panel shows the task: its new records re-read it too, so a change the chat made in words shows.
  */
 export function useLiveTask(id: string, conversationId: string | null) {
   const { libraryIndex } = useShellServices();
@@ -88,57 +75,12 @@ export function useLiveTask(id: string, conversationId: string | null) {
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex]);
-  useReloadOnOwnConversations(resource.data, conversationId, resource.reload);
+  useReloadOnAnyChange(resource.reload, [
+    ...(resource.data?.conversations.map(({ id: own }) => own) ?? []),
+    ...(conversationId === null ? [] : [conversationId]),
+  ]);
   useAnnounceAgentComments(resource.data);
   return { resource, agents };
-}
-
-/** KD-2: the own conversations' `entries` of their root, `state`, `summary`, `deleted`, and `ready`, coalesced. */
-function useReloadOnOwnConversations(
-  task: TrackerTaskView | undefined,
-  conversationId: string | null,
-  reload: () => void,
-): void {
-  const { live } = useShellServices();
-  const reloadRef = useRef(reload);
-  useLayoutEffect(() => {
-    reloadRef.current = reload;
-  });
-  const conversationIds = [
-    ...(task?.conversations.map((conversation) => conversation.id) ?? []),
-    ...(conversationId === null ? [] : [conversationId]),
-  ].join(' ');
-  useEffect(() => {
-    // `reload` only starts reads; it never rejects, so the runner never hands a rejection on.
-    const runner = createCoalescedRunner(
-      async () => {
-        reloadRef.current();
-      },
-      { minIntervalMs: REREAD_INTERVAL_MS },
-    );
-    const request = (): void => {
-      void runner.request();
-    };
-    const ids = conversationIds === '' ? [] : conversationIds.split(' ');
-    // The root agent's id is the conversation's: `agentId` leaves out the records of its subagents.
-    const unsubscribers = [
-      ...ids.map((threadId) =>
-        live.onChange(
-          {
-            kinds: ['entries', 'state', 'summary', 'deleted'],
-            threadId,
-            agentId: threadId,
-          },
-          request,
-        ),
-      ),
-      live.onReady(request),
-    ];
-    return () => {
-      for (const unsubscribe of unsubscribers) unsubscribe();
-      runner.cancel();
-    };
-  }, [live, conversationIds]);
 }
 
 /** MC-8: a new agent comment, found by its id against the previous read; the first read announces nothing. */

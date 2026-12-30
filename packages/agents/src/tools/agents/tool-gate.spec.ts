@@ -176,6 +176,7 @@ const OUTSIDE = {
   yieldSlot: () => {},
   description: 'Agent',
   authRequiredServers: new Set<string>(),
+  signInHolds: true,
 };
 
 /** The gate double: the owner is on and has `pairs`, or is disabled. */
@@ -211,6 +212,7 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
       new CodeCallsRepository(DB),
       new ToolResultsRepository(DB),
       new BackgroundRuns(),
+      { after: async (text) => text },
     ),
     { callTool: NO_SERVER_CALLS },
     { credentialsFor: doubles.credentialsFor ?? NO_SERVER_CALLS },
@@ -238,6 +240,7 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
         ...((listings.length > 1 ? listings.shift() : listings[0]) ?? []),
       ],
     },
+    { holdChangeOf: async () => false },
   );
   return runner;
 }
@@ -566,6 +569,7 @@ describe("a call from code is admitted only when the gate allows its server–to
             } as unknown as BaseAgent['conversationRows'],
             history: {
               lastMessage: async () => undefined,
+              cardsPageBefore: async () => [],
               visible: async () => [],
             } as unknown as BaseAgent['history'],
             ownTools: {} as BaseAgent['ownTools'],

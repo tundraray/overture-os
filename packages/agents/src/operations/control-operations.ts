@@ -169,6 +169,7 @@ export class ControlOperations {
     text,
     tools = [],
     schedule,
+    fromAssistant,
     files = [],
     mentions = [],
     context,
@@ -190,6 +191,7 @@ export class ControlOperations {
           ...messagePayload(text, target, parent),
           tools,
           ...(schedule === undefined ? {} : { schedule }),
+          ...(fromAssistant === undefined ? {} : { fromAssistant }),
           files,
           mentions,
           context: context ?? null,
@@ -300,8 +302,9 @@ export class ControlOperations {
   }
 
   /**
-   * Interrupts the agent: an agent waiting for the user's answer is stopped with its tree, which ends its open request
-   * unanswered; any other active agent closes its open calls on its next step and waits for a message.
+   * Interrupts the agent: an agent held by its request to the user is stopped with its tree, which ends the request
+   * unanswered; one that waits for messages with its requests open has them dropped, its subagents going on; any other
+   * active agent closes its open calls on its next step and waits for a message.
    */
   async interrupt({
     agentId,

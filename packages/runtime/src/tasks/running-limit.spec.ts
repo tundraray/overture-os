@@ -19,8 +19,8 @@ describe('waitsForSlot', () => {
       false,
     ],
   ] as const)('%s', (_, status, ownerId, ownerRunning, perOwner, expected) => {
-    expect(waitsForSlot({ status, ownerId }, ownerRunning, perOwner)).toBe(
-      expected,
-    );
+    expect(
+      waitsForSlot({ type: 'agent', status, ownerId }, ownerRunning, perOwner),
+    ).toBe(expected);
   });
 });

@@ -28,6 +28,7 @@
   },
   "builtinNames": {
     "chat": "Main chat",
+    "assistant": "Assistant",
     "deep_agent": "Deep agent",
     "trainer": "Trainer",
     "judge": "Judge",

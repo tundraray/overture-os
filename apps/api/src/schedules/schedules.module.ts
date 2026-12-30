@@ -1,6 +1,7 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { ToolRegistry } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
+import { IdentityUsersRepository } from '@overture-os/db';
 import { BackgroundPasses, CLOCK, type Clock } from '@overture-os/runtime';
 import { AgentsModule } from '../agents/agents.module';
 import { ChatModule } from '../chat/chat.module';
@@ -31,6 +32,7 @@ export class SchedulesModule implements OnModuleInit {
     private readonly triggers: ScheduleTriggersService,
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly schedules: SchedulesService,
+    private readonly users: IdentityUsersRepository,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
@@ -43,6 +45,7 @@ export class SchedulesModule implements OnModuleInit {
     });
     const tools = createScheduleTools({
       schedules: this.schedules,
+      users: this.users,
       clock: this.clock,
       logger: this.logger,
     });

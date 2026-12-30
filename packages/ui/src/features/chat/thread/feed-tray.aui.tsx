@@ -24,7 +24,8 @@ import { useShellServices } from '../../../lib/shell/shell-services';
 /**
  * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
  * «Scheduled» (composer-context LT-02), the tree of its agents, the queue tray (CV-04)
- * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
+ * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the
+ * visible height below, or up to 29rem while a card waits, never more than the room over the composer; nothing without a feed.
  */
 export const FeedTray: FC = () =>
   useFeed() === null ? null : <FeedTrayArea />;
@@ -50,12 +51,11 @@ const FeedTrayArea: FC = () => {
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
   const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
-  // The 8 px down to the composer stands outside the height limit, which the waiting stack's step fills to the pixel
-  // at 360 × 780 (question-card.md, «Ширина < 480 px»).
+  // The limit is a ceiling: on a short window the footer gives the area only what the composer leaves.
   return (
     <div
       ref={area}
-      className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
+      className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden max-md:has-data-[slot=waiting-stack]:max-h-[max(40dvh,29rem)] md:max-h-[50dvh]"
     >
       <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
       {/* Another conversation's tree starts collapsed. */}

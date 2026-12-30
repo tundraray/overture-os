@@ -149,10 +149,12 @@ export type AttentionCounts = z.infer<typeof AttentionCountsSchema>;
  * Response of GET /api/threads (history-organisation design-server.md, KD-3): `threads` — a page of the dates groups,
  * newest `updatedAt` first, at most THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a
  * cursor `pinned` holds every pinned conversation outside the archive, last pinned first, and `sections` every section
- * of the user in his order; with a cursor both are `null`; `counts` is `null`.
+ * of the user in his order; with a cursor both are `null`; `counts` and `assistant` are `null`. The assistant's
+ * conversation is in none of them.
  * With `filter=attention` (attention-push KD-1): `threads` — the conversations waiting for the user, with a new
  * answer, then failed, each group newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are
- * `null`, and `counts` counts each group over every page.
+ * `null`, `counts` counts each group over every page, and `assistant` is the state of the assistant's conversation,
+ * whichever page its row is on.
  */
 export const ThreadListResponseSchema = z
   .object({
@@ -161,6 +163,8 @@ export const ThreadListResponseSchema = z
     sections: z.array(ThreadListSectionSchema).nullable(),
     nextCursor: z.string().min(1).nullable(),
     counts: AttentionCountsSchema.nullable(),
+    /** The state of the user's assistant conversation; `null` — read, idle or not begun. */
+    assistant: ConversationStateSchema.nullable(),
   })
   .refine(
     (page) => page.counts !== null || page.threads.length <= THREAD_PAGE_SIZE,
@@ -374,6 +378,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'SEND_AT_PASSED',
   'SECTION_NOT_FOUND',
   'PROJECT_NOT_FOUND',
+  'ASSISTANT_CONVERSATION',
   'EXPORT_TOO_LARGE',
   'IMPORT_INVALID',
   'IMPORT_FILE_TOO_LARGE',

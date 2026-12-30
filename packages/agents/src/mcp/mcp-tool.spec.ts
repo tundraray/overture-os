@@ -8,6 +8,7 @@ import {
   mcpAppCallVerdict,
   newToolsAfterRefresh,
   storedMcpTools,
+  toMcpTool,
 } from './mcp-tool';
 
 // Catches: the server's mark winning over the admin's correction, a tool without a mark not read as changing, a
@@ -137,6 +138,42 @@ describe('storedMcpTools', () => {
         newTools,
       }) ?? [];
     expect(tool).toMatchObject(expected);
+  });
+});
+
+// Catches: a nested argument whose title the card loses, a list index or an untitled level in the way of the title.
+describe('toMcpTool', () => {
+  it('labels nested arguments by their dotted path, without the items of a list', () => {
+    const { display } = toMcpTool('mail', {
+      name: 'send',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          note: { type: 'string', title: 'Note' },
+          message: {
+            type: 'object',
+            title: 'Message',
+            properties: {
+              to: { type: 'string', title: 'To' },
+              copy: { type: 'string' },
+            },
+          },
+          recipients: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { email: { type: 'string', title: 'Email' } },
+            },
+          },
+        },
+      },
+    });
+    expect(display.argLabels).toEqual({
+      note: 'Note',
+      message: 'Message',
+      'message.to': 'To',
+      'recipients.email': 'Email',
+    });
   });
 });
 

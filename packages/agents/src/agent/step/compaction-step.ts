@@ -11,6 +11,7 @@ import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
+import { callPurposeOf } from './offered-tools';
 import type { StepRequest } from './step-request';
 import {
   auditRefusal,
@@ -206,12 +207,14 @@ export async function runCompactionStep(
     reasoning: session.reasoning,
     previewChars: summaryRequest === 'separate' ? previewChars : null,
   });
+  const reportPathOf = (agentId: string) => agent.reportPath(agentId);
   const messages =
     summaryRequest === 'ordinary'
       ? providerMessagesOf(view, shown, {
           timeZone: start.timeZone,
           startSeq: start.seq,
           startTools: start.tools,
+          reportPathOf,
         })
       : providerMessagesOf(view, shown, {
           timeZone: start.timeZone,
@@ -219,6 +222,7 @@ export async function runCompactionStep(
           // all of them count as older than the start.
           startSeq: view.lastSeq,
           startTools: start.tools,
+          reportPathOf,
           toolResultPreviewChars: previewChars,
           throughSeq: tail.throughSeq,
         });
@@ -241,6 +245,7 @@ export async function runCompactionStep(
     signal: ctx.signal,
     logger: ctx.logger,
     payerId: agent.caller.payerId,
+    purpose: callPurposeOf(STEP_KIND, request.attendance),
     verdict: agent.compaction.verdict,
   });
   const { manual } = agent.compaction;

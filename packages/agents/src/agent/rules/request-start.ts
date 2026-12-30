@@ -50,6 +50,7 @@ const SECTION_ORDER = [
   'memory',
   'turn',
   'tasks',
+  'activities',
   'files',
   'agents',
   'scripts',

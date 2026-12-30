@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
-  CHAT_BUILTIN_KEY,
-  isTrainingBuiltin,
+  isPlatformStarted,
   MentionRefSchema,
   sameMentionRef,
   type ChipRecord,
@@ -20,11 +19,7 @@ export function canUseInChat(
 ): boolean {
   if (record.kind === 'skill') return true;
   if (record.kind === 'app') return false;
-  if (
-    record.builtinKey === CHAT_BUILTIN_KEY ||
-    isTrainingBuiltin(record.builtinKey)
-  )
-    return false;
+  if (isPlatformStarted(record.builtinKey)) return false;
   if (!record.mine && !record.offerInChat) return false;
   return !record.missingRights.some(
     (right) => right.subagent === null && Boolean(right.model),

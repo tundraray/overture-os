@@ -4,6 +4,8 @@ import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
 import { builtinToolLabels } from './tool-labels';
 import { agentDescription } from './builtin-name';
 import { waitingTitleOf } from '@overture-os/client';
+import { useConversationName, useIsAssistant } from './lib/shell/use-assistant';
+import type { WaitingAsker } from './waiting-title';
 
 export function useWaitingTitle(decision: Confirmation) {
   const title = waitingTitleOf(decision);
@@ -17,6 +19,17 @@ export function useWaitingTitle(decision: Confirmation) {
   return t(title.message, title.values);
 }
 
-export function useAgentDescription(decision: Confirmation) {
-  return agentDescription(decision, LanguageSchema.parse(useLocale()));
+/** Who asks for the decision; `byChat` — the root of the conversation does. */
+export function useWaitingAsker(
+  decision: Confirmation,
+  byChat: boolean,
+): WaitingAsker {
+  const locale = LanguageSchema.parse(useLocale());
+  const isAssistant = useIsAssistant(decision.agentId);
+  const conversationName = useConversationName();
+  return {
+    who: byChat ? (isAssistant ? 'assistant' : 'chat') : 'agent',
+    name: conversationName({ id: decision.agentId, title: null }),
+    description: agentDescription(decision, locale),
+  };
 }

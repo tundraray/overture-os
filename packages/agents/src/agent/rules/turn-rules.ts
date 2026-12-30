@@ -1,7 +1,12 @@
-import { endsTurn } from '@overture-os/contracts';
+import {
+  endsTurn,
+  type HistoryEntryKind,
+  HistoryEventSchema,
+} from '@overture-os/contracts';
 
 import type { FinalSubagentReport } from '../step/delegation';
 import type { CallState } from '../../session/call-state';
+import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryContent,
   HistoryEntry,
@@ -46,22 +51,65 @@ export function remindedOfReport(entries: readonly HistoryEntry[]): boolean {
   );
 }
 
+/** What the model has to answer: words, reports, results, and a summary that took the place of them. */
+const ANSWERED_KINDS: ReadonlySet<HistoryEntryKind> = new Set([
+  'task',
+  'user_message',
+  'agent_message',
+  'child_report',
+  'notice',
+  'tool_result',
+  'compaction',
+]);
+
 /**
- * The closed calls of the agent's current turn, which the repeat rule counts and the source numbers go on from:
- * the calls requested after the last entry of the visible history that ends a turn. A cut-off answer the chat goes on
- * from ends none: the user reads it and the rest as one answer.
+ * Whether something came that the model has not answered: since its last answer, or since the interrupt after which the
+ * agent only waits.
+ */
+export function owesAnswer(entries: readonly NewHistoryEntry[]): boolean {
+  const last = entries.findLastIndex(
+    (entry) =>
+      entry.kind === 'model_answer' ||
+      (entry.kind === 'event' &&
+        entry.content.event === HistoryEventSchema.enum.interrupted),
+  );
+  return entries.slice(last + 1).some(({ kind }) => ANSWERED_KINDS.has(kind));
+}
+
+/** `seq` of the last entry that ended a turn; 0 without one. */
+export function lastTurnEnd(entries: readonly HistoryEntry[]): number {
+  return (
+    entries.findLast(
+      (entry, index) =>
+        entry.kind !== 'platform_message' &&
+        endsTurn(entry) &&
+        !asksToGoOn(entries[index + 1]),
+    )?.seq ?? 0
+  );
+}
+
+/** The sources numbered in the current turn: of every result written in it, a parked call of an earlier turn included. */
+export function sourcesOfTurn(entries: readonly HistoryEntry[]): number {
+  const turnEnd = lastTurnEnd(entries);
+  return entries.reduce(
+    (count, entry) =>
+      entry.kind === 'tool_result' && entry.seq > turnEnd
+        ? count + entry.content.sources.length
+        : count,
+    0,
+  );
+}
+
+/**
+ * The closed calls of the agent's current turn, which the repeat rule counts: the calls requested after the last entry
+ * of the visible history that ends a turn. A cut-off answer the chat goes on from ends none: the user reads it and the
+ * rest as one answer.
  */
 export function closedCallsOfTurn(state: {
   readonly entries: readonly HistoryEntry[];
   readonly calls: readonly CallState[];
 }): ClosedCall[] {
-  const turnEnd =
-    state.entries.findLast(
-      (entry, index) =>
-        entry.kind !== 'platform_message' &&
-        endsTurn(entry) &&
-        !asksToGoOn(state.entries[index + 1]),
-    )?.seq ?? 0;
+  const turnEnd = lastTurnEnd(state.entries);
   return state.calls.filter(
     (call): call is ClosedCall =>
       call.answerSeq > turnEnd && call.result !== null,

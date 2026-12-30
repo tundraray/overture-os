@@ -590,12 +590,15 @@ function resultEntryOf(
   return entry.content;
 }
 
-/** The value a successful run returned, as the history keeps it (JSON text). */
+/** The value a successful run returned, as the history keeps it: JSON text, then the list of the changes it made. */
 function returnedBy(
   history: readonly AgentHistoryEntry[],
   runCallId: string | undefined,
 ): unknown {
-  return JSON.parse(resultEntryOf(history, runCallId).text ?? '') as unknown;
+  const [returned] = (resultEntryOf(history, runCallId).text ?? '').split(
+    '\n\nExternal changes of this script:\n',
+  );
+  return JSON.parse(returned ?? '') as unknown;
 }
 
 /** The audit rows of a run's calls from code as `<seq> <server>/<tool> <outcome> <refusal reason>`. */
@@ -1319,11 +1322,11 @@ async function heldRunOf(held: HeldRunner, script: string): Promise<HeldRun> {
 describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-user limit', () => {
   // AC-10.1: "Given a run goes, when the user interrupts or stops the agent, then the run ends, and no further tool call leaves it."
   // Design v1.3 (UC-E6, Flow 4, Invariants 4, 6): a cut-off run of either class is `sending` and closes "interrupted" with the cause "stopped"; its cancelled call closes
-  // "interrupted" in a `read` run and "unknown" in a `write` run at once, and the run row closes in the first step after the stopped agent continues (`closeOpen`).
+  // "interrupted" in a `read` run and "unknown" in a `write` run at once, and the run row of a stopped agent closes with the stop itself.
   // Behavior: row A - a read script calls `search_logs` in a loop, the fixture holds its third call, the agent is interrupted -> no new call reaches the fixture journal after the command
   //   (also once the held call is released and the agent continues), the executor process is gone, the run and its open audit row end "interrupted".
-  //   Row B - a confirmed write script's first `create_incident_note` is held, the agent is stopped -> no new call, no process, the open audit row "unknown", the run row stays
-  //   `sending` and closes "interrupted" after the agent continues, without running the script again.
+  //   Row B - a confirmed write script's first `create_incident_note` is held, the agent is stopped -> no new call, no process, the open audit row "unknown", the run row
+  //   "interrupted" at once and still so after the agent continues, without running the script again.
   // Catches: a run that keeps calling tools after the user said stop (side effects already refused), or an executor process left behind
   // @category: core-functionality
   // @dependency: run_code tool, CodeRunner (real process), runtime interrupt and stop, tool calls in `messages`, MCP fixture (held call)
@@ -1425,7 +1428,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
   );
 
   it(
-    'INT-4 row B: AC-10.1 stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row "interrupted" once the agent continues',
+    'INT-4 row B: AC-10.1 stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row "interrupted"',
     async () => {
       // Given: a confirmed write run of three notes; the fixture holds the first note
       const prompt = 'Write three notes, then be stopped';
@@ -1474,7 +1477,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
         await untilExecutorExited(harness, runCallId);
         expect(() => process.kill(pid, 0)).toThrow();
 
-        // Then: the note that may have reached the server is "unknown" (Invariant 4); the run row stays `sending` until the agent continues
+        // Then: the note that may have reached the server is "unknown" (Invariant 4); the stop closed the run row too
         const closedCalls = await waitFor(
           () => codeCallRowsOf(harness.db, agentId, runCallId),
           (rows) => rows.every((row) => row.outcome !== null),
@@ -1487,14 +1490,14 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
           (await toolCallRowsOf(harness.db, agentId)).map(
             (row) => `${row.tool} ${row.state} ${row.outcome}`,
           ),
-        ).toEqual(['run_code sending null']);
+        ).toEqual(['run_code done interrupted']);
 
         // When: the server answers the held note late, and a message makes the stopped agent continue
         firstNoteHeld.release();
         await harness.sessions.send({ agentId, ownerId, text: 'Continue' });
         await untilTurnEnds(writer, writerScript, 2);
 
-        // Then: the run row closed "interrupted" by the stop in the first step after the agent continued (Flow 4), and the script did not run again
+        // Then: the run row is still the one the stop closed (Flow 4), and the script did not run again
         expect(
           (await toolCallRowsOf(harness.db, agentId)).map(
             (row) => `${row.tool} ${row.state} ${row.outcome}`,

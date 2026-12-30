@@ -1,6 +1,9 @@
 import {
   OUTLINE_TEXT_MAX_CHARS,
+  RUN_CODE_TOOL,
+  SCRIPT_TOOL_PREFIX,
   ToolOutcomeSchema,
+  type ToolSource,
 } from '@overture-os/contracts';
 import {
   and,
@@ -23,7 +26,18 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { USER_MESSAGE_KINDS, files, messages, messageText } from '../schema';
+import {
+  USER_MESSAGE_KINDS,
+  agents,
+  agentVersions,
+  conversations,
+  files,
+  identityUsers,
+  messages,
+  messageText,
+  runtimeTasks,
+} from '../schema';
+import { literal } from '../schema/helpers';
 import { isHiddenSnapshot } from './project-visibility';
 
 /** One group of a run's ended calls (`runEntryCounts`). */
@@ -50,6 +64,33 @@ export interface OutlineEntryRow {
   readonly fileNames: string[];
   readonly createdAt: Date;
 }
+
+/** The place of a send in the order of all of them: its time in microseconds, its conversation and its number there. */
+export type SentChangePosition = {
+  readonly sentMicros: number;
+  readonly conversationId: string;
+  readonly seq: number;
+};
+
+/** An external change or the run of a changing script an agent sent, with the decision it went by and its outcome. */
+export type SentChangeRow = SentChangePosition & {
+  readonly callId: string;
+  readonly tool: string;
+  readonly server: string | null;
+  readonly args: unknown;
+  /** The permission the call went by; `null` — the user's answer on its card. */
+  readonly grant: unknown;
+  /** `null` while the call runs. */
+  readonly outcome: string | null;
+  readonly refusalReason: string | null;
+  readonly userId: string;
+  readonly userName: string;
+  readonly userEmail: string;
+  readonly rootId: string;
+  readonly rootType: string;
+  /** The name of the agent's record. */
+  readonly agent: string;
+};
 
 /** The entries an outline reads: the user's messages and the agent's answers. */
 const OUTLINE_KINDS = [...USER_MESSAGE_KINDS, 'model_answer'];
@@ -308,6 +349,77 @@ export class MessagesRepository {
       .limit(limit);
   }
 
+  /** The text of the last message the user wrote himself, not a schedule; `undefined` — none. */
+  async lastTypedText(taskId: string): Promise<string | undefined> {
+    const [row] = await this.db.client
+      .select({ text: sql<string>`${messageText(messages.content)}` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.kind, USER_MESSAGE_KINDS),
+          sql`${messages.content} ->> 'schedule' is null`,
+        ),
+      )
+      .orderBy(desc(messages.seq))
+      .limit(1);
+    return row?.text;
+  }
+
+  /** The last `limit` sources the tools of these sessions gave, newest first, each address once. */
+  async lastSources(
+    taskIds: readonly string[],
+    limit: number,
+  ): Promise<Pick<ToolSource, 'title' | 'url'>[]> {
+    if (taskIds.length === 0) return [];
+    const url = sql<string>`source.value ->> 'url'`;
+    const found = this.db.client
+      .selectDistinctOn([url], {
+        url: url.as('url'),
+        title: sql<string>`source.value ->> 'title'`.as('title'),
+        createdAt: messages.createdAt,
+        seq: messages.seq,
+      })
+      .from(messages)
+      .innerJoin(
+        sql`jsonb_array_elements(${messages.content} -> 'sources') as source(value)`,
+        sql`true`,
+      )
+      .where(and(inArray(messages.conversationId, [...taskIds]), isResult))
+      .orderBy(url, desc(messages.createdAt), desc(messages.seq))
+      .as('found');
+    return this.db.client
+      .select({ title: found.title, url: found.url })
+      .from(found)
+      .orderBy(desc(found.createdAt), desc(found.seq))
+      .limit(limit);
+  }
+
+  /** The start of the last answer with a text of each of these agents: `maxChars` characters, a cut one with an ellipsis after them. */
+  lastAnswerStarts(
+    taskIds: readonly string[],
+    maxChars: number,
+  ): Promise<{ taskId: string; text: string; createdAt: Date }[]> {
+    if (taskIds.length === 0) return Promise.resolve([]);
+    const text = messageText(messages.content);
+    return this.db.client
+      .selectDistinctOn([messages.conversationId], {
+        taskId: messages.conversationId,
+        text: sql<string>`left(${text}, ${maxChars}::int) || case when length(${text}) > ${maxChars}::int then '…' else '' end`,
+        createdAt: messages.createdAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          inArray(messages.conversationId, [...taskIds]),
+          eq(messages.kind, 'model_answer'),
+          sql`jsonb_array_length(${messages.content} -> 'toolCalls') = 0`,
+          sql`${text} <> ''`,
+        ),
+      )
+      .orderBy(messages.conversationId, desc(messages.seq));
+  }
+
   /**
    * The outline of a session (history-organisation KD-7): its user messages and the answers with text or
    * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
@@ -379,8 +491,8 @@ export class MessagesRepository {
   }
 
   /**
-   * Whether a call of the built-in tool succeeded after the session's last message (turn-context KD-4): read from
-   * the table, whatever was compacted since.
+   * Whether a call of the built-in tool made after the session's last message succeeded: read from the table, whatever
+   * was compacted since. The place of a call put before the user is its card's, not that of the late result.
    */
   async succeededSinceLastMessage(
     taskId: string,
@@ -395,6 +507,17 @@ export class MessagesRepository {
           inArray(messages.kind, ['task', 'user_message']),
         ),
       );
+    const card = alias(messages, 'card');
+    const cardSeq = this.db.client
+      .select({ seq: min(card.seq) })
+      .from(card)
+      .where(
+        and(
+          eq(card.conversationId, messages.conversationId),
+          eq(card.callId, messages.callId),
+          eq(card.kind, 'tool_confirmation'),
+        ),
+      );
     const [row] = await this.db.client
       .select({ seq: messages.seq })
       .from(messages)
@@ -405,11 +528,30 @@ export class MessagesRepository {
           sql`${messages.content} ->> 'tool' = ${tool}`,
           sql`${messages.content} ->> 'server' is null`,
           sql`${messages.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
-          sql`${messages.seq} > (${lastMessageSeq})`,
+          sql`coalesce((${cardSeq}), ${messages.seq}) > (${lastMessageSeq})`,
         ),
       )
       .limit(1);
     return row !== undefined;
+  }
+
+  /** When the last successful call of the built-in tool ended; `null` — there was none. */
+  async lastSuccessAt(taskId: string, tool: string): Promise<Date | null> {
+    const [row] = await this.db.client
+      .select({ createdAt: messages.createdAt })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          eq(messages.kind, 'tool_result'),
+          sql`${messages.content} ->> 'tool' = ${tool}`,
+          sql`${messages.content} ->> 'server' is null`,
+          sql`${messages.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
+        ),
+      )
+      .orderBy(desc(messages.seq))
+      .limit(1);
+    return row?.createdAt ?? null;
   }
 
   /**
@@ -462,6 +604,113 @@ export class MessagesRepository {
         and(
           eq(messages.conversationId, taskId),
           inArray(messages.callId, [...callIds]),
+        ),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
+  /**
+   * The external changes and the runs of changing scripts the agents of every user sent, deleted conversations included,
+   * last sent first, at most `limit` after `after`. Only a call that needs a consent has a decision, so a reading run and
+   * a training's call are not among them. A copy in another history
+   * is not one.
+   */
+  async sentChanges(
+    after: SentChangePosition | undefined,
+    limit: number,
+  ): Promise<SentChangeRow[]> {
+    const sent = alias(messages, 'sent');
+    const decision = alias(messages, 'decision');
+    const result = alias(messages, 'result');
+    const entry = alias(messages, 'entry');
+    const root = alias(runtimeTasks, 'root_task');
+    const start =
+      after === undefined
+        ? sql`true`
+        : sql`(${sent.createdAt}, ${sent.conversationId}, ${sent.seq}) < (timestamptz 'epoch' + ${after.sentMicros}::float8 * interval '1 microsecond', ${after.conversationId}::uuid, ${after.seq}::int)`;
+    // The page is cut before the names and the outcomes are joined: they are read for its rows alone.
+    const { rows } = await this.db.client.execute<SentChangeRow>(sql`
+      with page as (
+        select ${sent.createdAt} as sent_at, ${sent.conversationId} as conversation_id, ${sent.seq} as seq,
+            ${sent.callId} as call_id, ${conversations.ownerId} as owner_id,
+            ${conversations.agentVersionId} as agent_version_id, call.item,
+            case when ${sent.content} ? 'args' then ${sent.content} -> 'args' else call.item -> 'args' end as args,
+            ${decision.content} -> 'grant' as granted
+          from ${messages} ${sent}
+          join ${conversations} on ${conversations.id} = ${sent.conversationId}
+          join ${messages} ${decision} on ${decision.conversationId} = ${sent.conversationId}
+            and ${decision.callId} = ${sent.callId} and ${decision.kind} = 'tool_decision'
+            and ${decision.content} @> '{"approved": true}'
+          join lateral (
+            select item from ${messages} ${entry}
+              cross join lateral jsonb_array_elements(case ${entry.kind}
+                when 'model_answer' then ${entry.content} -> 'toolCalls'
+                else jsonb_build_array(${entry.content} -> 'call') end) item
+              where ${entry.conversationId} = ${sent.conversationId} and ${entry.seq} < ${sent.seq}
+                and ${entry.kind} in ('model_answer', 'procedure_operation') and item ->> 'callId' = ${sent.callId}
+              order by ${entry.seq} desc limit 1
+          ) call on true
+          where ${sent.kind} = 'tool_sent'
+            and (${conversations.parentId} is not null or ${sent.seq} > coalesce(${conversations.forkedThroughSeq}, 0))
+            and (call.item ->> 'server' is not null or call.item ->> 'tool' = ${literal(RUN_CODE_TOOL)}
+              or starts_with(call.item ->> 'tool', ${literal(SCRIPT_TOOL_PREFIX)}))
+            and ${start}
+          order by ${sent.createdAt} desc, ${sent.conversationId} desc, ${sent.seq} desc
+          limit ${limit}
+      )
+      select (extract(epoch from page.sent_at) * 1000000)::float8 as "sentMicros",
+          page.conversation_id as "conversationId", page.seq, page.call_id as "callId",
+          page.item ->> 'tool' as tool, page.item ->> 'server' as server, page.args, page.granted as grant,
+          ${result.content} ->> 'outcome' as outcome, ${result.content} ->> 'refusalReason' as "refusalReason",
+          ${identityUsers.id} as "userId", ${identityUsers.name} as "userName", ${identityUsers.email} as "userEmail",
+          ${root.taskId} as "rootId", ${root.type} as "rootType", ${agents.name} as agent
+        from page
+        left join ${messages} ${result} on ${result.conversationId} = page.conversation_id
+          and ${result.callId} = page.call_id and ${result.kind} = 'tool_result'
+        join ${identityUsers} on ${identityUsers.id} = page.owner_id
+        join ${agentVersions} on ${agentVersions.id} = page.agent_version_id
+        join ${agents} on ${agents.id} = ${agentVersions.agentId}
+        join ${runtimeTasks} on ${runtimeTasks.taskId} = page.conversation_id
+        join ${runtimeTasks} ${root} on ${root.taskId} = ${runtimeTasks.rootId}
+        order by page.sent_at desc, page.conversation_id desc, page.seq desc`);
+    return rows;
+  }
+
+  /**
+   * Every record of the calls put before the user that have no result yet, in order, whatever was compacted since: a
+   * call and its records share the `call_id`.
+   */
+  unansweredCards(taskId: string): Promise<MessageRow[]> {
+    const card = alias(messages, 'card');
+    const result = alias(messages, 'result');
+    const callIds = this.db.client
+      .select({ callId: card.callId })
+      .from(card)
+      .where(
+        and(
+          eq(card.conversationId, taskId),
+          eq(card.kind, 'tool_confirmation'),
+          notExists(
+            this.db.client
+              .select({ seq: result.seq })
+              .from(result)
+              .where(
+                and(
+                  eq(result.conversationId, taskId),
+                  eq(result.callId, card.callId),
+                  eq(result.kind, 'tool_result'),
+                ),
+              ),
+          ),
+        ),
+      );
+    return this.db.client
+      .select(ENTRY_COLUMNS)
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.callId, callIds),
         ),
       )
       .orderBy(asc(messages.seq));

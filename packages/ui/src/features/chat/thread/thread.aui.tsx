@@ -210,13 +210,15 @@ const ThreadRoot: FC<{
                   <ThreadPrimitive.Viewport
                     turnAnchor="top"
                     data-slot="aui_thread-viewport"
-                    className="overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
+                    className="[container-type:size] overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
                   />
                 }
                 welcome={isEmpty && !EmptyPage && <Welcome />}
                 overlay={takesQuote && <FeedSelectionActions />}
                 footer={
-                  <ThreadPrimitive.ViewportFooter>
+                  // While a card waits the footer is no higher than the feed's visible height, so the area over
+                  // the composer gets what the composer leaves and scrolls.
+                  <ThreadPrimitive.ViewportFooter className="has-data-[slot=waiting-stack]:max-h-[100cqh]">
                     {!(isEmpty && EmptyPage) && <ThreadScrollToBottom />}
                     {DeletedNotice ? (
                       <DeletedNotice />

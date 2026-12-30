@@ -73,6 +73,25 @@ export class DelayedMessagesRepository {
       .orderBy(...termOrder);
   }
 
+  /** The nearest term of the owner's messages that still wait for theirs, one row per conversation. */
+  nextTerms(
+    ownerId: string,
+  ): Promise<{ conversationId: string; sendAt: Date }[]> {
+    return this.db.client
+      .selectDistinctOn([delayedMessages.conversationId], {
+        conversationId: delayedMessages.conversationId,
+        sendAt: delayedMessages.sendAt,
+      })
+      .from(delayedMessages)
+      .where(
+        and(
+          eq(delayedMessages.ownerId, ownerId),
+          isNull(delayedMessages.refusal),
+        ),
+      )
+      .orderBy(delayedMessages.conversationId, asc(delayedMessages.sendAt));
+  }
+
   /** Writes the refusal on the row. */
   async refuse(id: string, refusal: SendRefusal): Promise<void> {
     await this.db.client

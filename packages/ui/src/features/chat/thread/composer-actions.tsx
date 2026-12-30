@@ -22,6 +22,7 @@ import {
 } from '../../../composer-records';
 import { focusShellTarget, shellTargetElement } from '../../../focus';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import { ShellLink } from '../../../shell-link';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useFeedSelector } from '../feed/feed-context';
@@ -41,7 +42,7 @@ import { useLogger } from '../../../app-platform';
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
   const { composerSeed } = useShellServices();
-  const { agents, skills } = useChatRecords();
+  const { agents, skills } = useChatRecords(target);
   const commands = useAgentCommands(target);
   const { currentUser } = useShellServices();
   // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
@@ -167,12 +168,18 @@ export function useAgentCommands(target: SeedTarget) {
   );
 }
 
-export function useChatRecords() {
+function useLibraryRecords() {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
   return useComposerRecords(records?.values() ?? []);
 }
 
+/** The records the target's composer offers; the assistant works without skills, so there `skills` is `null`. */
+export function useChatRecords(target: SeedTarget) {
+  const { agents, skills } = useLibraryRecords();
+  return { agents, skills: useIsAssistant(target) ? null : skills };
+}
+
 export function useChatAgents() {
-  return useChatRecords().agents;
+  return useLibraryRecords().agents;
 }

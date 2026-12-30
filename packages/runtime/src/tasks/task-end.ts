@@ -167,7 +167,7 @@ export async function writeHeld(
 
 /**
  * A question asked in the middle of its asker's step (step-handler.md, chat-forms KD-4): the only question
- * no step waits for. The step that asked learns of its end from the tree's signal.
+ * whose end is not sent to the asker. The step that asked learns of it from the tree's signal.
  */
 const isMidStepQuestion = (task: RuntimeTaskRow): boolean =>
   task.type === QUESTION_TASK_TYPE && task.awaitedStep === null;
@@ -318,6 +318,23 @@ export function stopTree(
   why?: TaskFailure,
 ): Promise<StoppedTree> {
   return stopLevels(deps, [top], 'stop', why);
+}
+
+/**
+ * Stops the open questions of `asker` and nothing else of its tree, in the caller's transaction, which holds the
+ * asker's row; returns their ends.
+ */
+export async function stopQuestions(
+  deps: TaskEndDeps,
+  asker: RuntimeTaskRow,
+): Promise<readonly TaskEndRecord[]> {
+  const children = await deps.taskRows.listChildren([asker.taskId]);
+  const { ends } = await stopLevels(
+    deps,
+    children.filter((child) => child.type === QUESTION_TASK_TYPE),
+    'stop',
+  );
+  return ends;
 }
 
 /** {@link stopTree} from a first level of tasks down. */

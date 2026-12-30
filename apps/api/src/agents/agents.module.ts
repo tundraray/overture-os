@@ -10,6 +10,7 @@ import { BackgroundPasses } from '@overture-os/runtime';
 import { AccessModule } from '../access/access.module';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
 import { IdentityModule } from '../identity/identity.module';
+import { ASSISTANT_NAMES } from '../i18n/texts';
 import { createAppLogger } from '../logging/app-logger';
 import { SettingsModule } from '../settings/settings.module';
 import { AdminMcpServersController } from './admin-mcp-servers.controller';
@@ -36,14 +37,17 @@ const AGENTS_VARIABLES = [
 /**
  * Reads the agents settings through `read` (the application's environment) and parses them with
  * `parseAgentsConfig` (ADR-0004: only `apps/api` reads the environment). An invalid value throws naming
- * the variable, which stops the start.
+ * the variable, which stops the start. The assistant's default names come from the server's texts.
  */
 function readAgentsSettings(
   read: (name: string) => string | undefined,
 ): AgentsConfig {
-  return parseAgentsConfig(
-    Object.fromEntries(AGENTS_VARIABLES.map((name) => [name, read(name)])),
-  );
+  return {
+    ...parseAgentsConfig(
+      Object.fromEntries(AGENTS_VARIABLES.map((name) => [name, read(name)])),
+    ),
+    assistantNames: ASSISTANT_NAMES,
+  };
 }
 
 /**

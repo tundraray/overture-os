@@ -29,10 +29,12 @@ import { useFeedSelector } from '../../chat/feed/feed-context';
 import { FilesTab } from '../../chat/files-tab';
 import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useIsAssistant } from '../../../lib/shell/use-assistant';
 import type { ChatTasks } from '../../../lib/shell/chat-tasks';
 import { DocumentTab, DocumentsTab } from '../../chat/cards/notepad-document';
 import { FileTab } from '../../chat/file-tab';
 import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
+import { ActivityTab } from '../../activities/activity-tab';
 import { AppTab } from '../../apps/app-tab';
 import { ScheduleTab } from '../../schedules/schedule-card';
 import { TaskTab } from '../../tracker/task-card';
@@ -89,7 +91,14 @@ type AnyTabView = {
 function ViewName({
   view,
 }: {
-  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files' | 'memory';
+  view:
+    | 'schema'
+    | 'outline'
+    | 'tasks'
+    | 'documents'
+    | 'files'
+    | 'memory'
+    | 'activity';
 }) {
   const t = useTranslations('shell.panel.views');
   return t(view);
@@ -203,6 +212,15 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       );
     },
   },
+  activity: {
+    Label: () => <ViewName view="activity" />,
+    Body: function ActivityBody({ tab }) {
+      const { threadId } = usePanelData();
+      return threadId === null ? null : (
+        <ActivityTab threadId={threadId} activityId={tab.activityId} />
+      );
+    },
+  },
   beside: {
     Label: ({ tab }) => <BesideName threadId={tab.threadId} />,
     // Another conversation mounts a fresh runtime and field (design-beside.md, KD-1).
@@ -312,8 +330,13 @@ export function menuViews({
   chatTasks,
   documents,
   run,
-}: Pick<PanelData, 'chatTasks' | 'documents' | 'run'>): PanelTab[] {
+  assistant,
+}: Pick<PanelData, 'chatTasks' | 'documents' | 'run'> & {
+  /** Whether the conversation is the user's own with the assistant. */
+  assistant: boolean;
+}): PanelTab[] {
   const views: PanelTab[] = [{ kind: 'schema' }, { kind: 'outline' }];
+  if (assistant) views.unshift({ kind: 'activity', activityId: null });
   if (run === null && chatTasks.tabShown) views.push({ kind: 'tasks' });
   if ((documents.data?.documents.length ?? 0) > 0)
     views.push({ kind: 'documents' });
@@ -346,7 +369,8 @@ export function PanelTabs({
     () => focusShellTarget('beside-composer', logger),
     [logger],
   );
-  const views = menuViews(data);
+  const assistant = useIsAssistant(data.threadId);
+  const views = menuViews({ ...data, assistant });
   const closeTab = (key: string): void => {
     const close = (): void => {
       panel.close(key);

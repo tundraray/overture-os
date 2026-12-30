@@ -6,11 +6,12 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import type { MyModels } from '@overture-os/contracts';
 
-import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
+import type { SeedTarget } from '@overture-os/client';
 import { Button } from '../../../button';
 import { formatDay, formatQuota } from '../../../formats';
 import { useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useIsUnstarted } from './use-is-unstarted';
 import { quotaResetDay, quotaWarningOf } from '../../../access-texts';
 import { useResource } from '../../../use-resource';
 import { useReadErrors } from '../../../read-errors';
@@ -28,7 +29,7 @@ export const QuotaLine: FC<{
   const t = useTranslations('chat.composer.quota');
   const format = useFormatter();
   const { feedModels, composerSeed, announcer } = useShellServices();
-  const fresh = isNewChatTarget(target);
+  const fresh = useIsUnstarted(target);
   const chat = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.chat : null),
     null,

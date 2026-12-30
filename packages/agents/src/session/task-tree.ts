@@ -20,6 +20,8 @@ export const ScriptTaskInputSchema = z.object({
   /** The saved script's name; `null` for `run_code`. */
   script: z.string().nullable(),
   startedAt: z.iso.datetime(),
+  /** The schedule whose permission the turn that started the script had; absent for the user's own turn. */
+  scheduleId: z.string().min(1).optional(),
 });
 export type ScriptTaskInput = z.infer<typeof ScriptTaskInputSchema>;
 

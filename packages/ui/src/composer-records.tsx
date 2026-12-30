@@ -117,7 +117,8 @@ export function RecordChoices({
   chooseRecord,
 }: {
   agents: readonly ChatRecordRow[];
-  skills: readonly ChatRecordRow[];
+  /** `null` — the conversation takes no skills, and their group is absent. */
+  skills: readonly ChatRecordRow[] | null;
   commands: readonly ComposerCommand[];
   chooseRecord: (chip: ChipRecord) => void;
 }) {
@@ -143,25 +144,27 @@ export function RecordChoices({
           ))
         )}
       </DropdownMenuGroup>
-      <DropdownMenuGroup>
-        <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
-        {skills.length === 0 ? (
-          <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
-        ) : (
-          skills.map((skill) => (
-            <ComposerActionRow
-              key={skill.chip.id}
-              icon={skill.icon}
-              name={skill.chip.name}
-              source={skill.source}
-              hint={skill.hint}
-              // CM-01: a skill agents do not take by themselves says so.
-              mark={skill.manual ? t('manual') : null}
-              onClick={() => chooseRecord(skill.chip)}
-            />
-          ))
-        )}
-      </DropdownMenuGroup>
+      {skills !== null && (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
+          {skills.length === 0 ? (
+            <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
+          ) : (
+            skills.map((skill) => (
+              <ComposerActionRow
+                key={skill.chip.id}
+                icon={skill.icon}
+                name={skill.chip.name}
+                source={skill.source}
+                hint={skill.hint}
+                // CM-01: a skill agents do not take by themselves says so.
+                mark={skill.manual ? t('manual') : null}
+                onClick={() => chooseRecord(skill.chip)}
+              />
+            ))
+          )}
+        </DropdownMenuGroup>
+      )}
       <DropdownMenuSeparator />
       {commands.map((command) => (
         <ComposerActionRow

@@ -118,7 +118,7 @@ function asModelReads(
  * zone the send times are shown in from the start (turn-context KD-1); `startSeq` — the last own entry older than the
  * start the request goes with, `startTools` — the tools of that start; `toolResultPreviewChars` — a separate summary
  * request shows long tool results by their start; `throughSeq` — a separate summary request takes the own entries through
- * it and the previous summary. What the model declined to answer is left out before anything is cut.
+ * it and the previous summary; `reportPathOf` — the address put after a subagent's report (`BaseAgent.reportPath`). What the model declined to answer is left out before anything is cut.
  */
 export function providerMessagesOf(
   view: SessionHistory,
@@ -129,6 +129,7 @@ export function providerMessagesOf(
     readonly startTools: readonly RequestTool[];
     readonly toolResultPreviewChars?: number;
     readonly throughSeq?: number;
+    readonly reportPathOf: (agentId: string) => string | null;
   },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
@@ -137,6 +138,7 @@ export function providerMessagesOf(
     startSeq,
     startTools,
     toolResultPreviewChars,
+    reportPathOf,
     throughSeq = Number.POSITIVE_INFINITY,
   } = options;
   const inherited = forkPrefix?.entries ?? [];
@@ -148,6 +150,7 @@ export function providerMessagesOf(
   return buildProviderMessages({
     startSeq,
     startTools,
+    reportPathOf,
     ...(toolResultPreviewChars === undefined ? {} : { toolResultPreviewChars }),
     ...(forkPrefix === undefined
       ? {}

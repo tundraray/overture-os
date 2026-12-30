@@ -1,10 +1,10 @@
+import { threadPath } from '@overture-os/contracts';
 import {
   ARCHIVE_PATH,
   NOTIFICATIONS_PATH,
   newChatPath,
   pathOf,
   threadIdOf,
-  threadPath,
   type ShellStatusStore,
 } from '@overture-os/client';
 import { hasSectionScreen } from '@overture-os/ui';

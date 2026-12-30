@@ -56,6 +56,7 @@ import { ConnectCard } from '../chat/cards/connect-card';
 import { DecisionCard } from '../chat/cards/decision/decision-card';
 import {
   AnswerRefusedLine,
+  NewsLine,
   EventLine,
   QueuedLine,
 } from '../chat/cards/event-line';
@@ -124,6 +125,7 @@ const APP_CARD = {
 const FEED_WIDGETS = {
   [FEED_PART.event]: { class: 'row', Row: EventLine },
   [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
+  [FEED_PART.news]: { class: 'row', Row: NewsLine },
   [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
   [FEED_PART.document]: {
     class: 'card',

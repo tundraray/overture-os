@@ -1,17 +1,17 @@
 import {
   ACCOUNT_PATH,
   CONNECTIONS_SECTION_ID,
+  DOCUMENT_PATH_PREFIX,
+  documentPagePath,
   SCHEDULES_PATH,
+  SPACE_PATH,
+  SPACE_PATH_PREFIX,
+  TRACKER_PATH,
+  TRACKER_PATH_PREFIX,
   type SpaceFilter,
 } from '@overture-os/contracts';
 
 import {
-  DOCUMENT_PATH_PREFIX,
-  SPACE_PATH_PREFIX,
-  SPACE_PATH,
-  TRACKER_PATH,
-  TRACKER_PATH_PREFIX,
-  documentPagePath,
   ARCHIVE_PATH,
   NOTIFICATIONS_PATH,
   LIBRARY_PATH,
@@ -100,16 +100,18 @@ export const ADMIN_SECTION_IDS = [
   'library',
   'instructions',
   'appearance',
+  'actions',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTION_IDS)[number];
 /**
- * The model catalogue is edited in dialogs on its list, the organisation's instruction is one text and "Appearance"
- * one choice of theme; every other section's records have their own page.
+ * The model catalogue is edited in dialogs on its list, the organisation's instruction is one text, "Appearance"
+ * one choice of theme and "External actions" a journal; every other section's records have their own page.
  */
 const hasRecordPages = (section: AdminSection): boolean =>
   section !== 'models' &&
   section !== 'instructions' &&
-  section !== 'appearance';
+  section !== 'appearance' &&
+  section !== 'actions';
 
 /** The tabs of the panel's "Library" (plugins KD-9); "Built-in" is the section's own address. */
 export const LIBRARY_TABS = ['system', 'plugins'] as const;

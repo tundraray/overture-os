@@ -1,11 +1,11 @@
 'use client';
 
+import { threadPath } from '@overture-os/contracts';
 import {
   fileContentUrl,
   appPath,
   documentPath,
   filePath,
-  threadPath,
 } from '@overture-os/client';
 import { useState, type ReactNode } from 'react';
 import { FileTextIcon, ImageIcon, ImageOffIcon } from 'lucide-react';

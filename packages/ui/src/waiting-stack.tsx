@@ -1,20 +1,27 @@
 'use client';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useId,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useTranslations, useFormatter } from 'use-intl';
+import { useTranslations, useFormatter, useLocale } from 'use-intl';
 import { ChevronDownIcon } from 'lucide-react';
-import type { Confirmation } from '@overture-os/contracts';
+import {
+  AGENTS_ELICITATION_CONFIRMATION,
+  LanguageSchema,
+  type Confirmation,
+} from '@overture-os/contracts';
+import { agentDescription } from './builtin-name';
+import { useIsAssistant } from './lib/shell/use-assistant';
 import { WaitingFrameContext } from './card-parts';
 import { useHeightFollow } from './use-height-follow';
 import { prefersReducedMotion } from './motion';
 import { askedByChat, waitingSource } from './waiting-title';
-import { useAgentDescription, useWaitingTitle } from './use-waiting-title';
+import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { formatListTime } from './formats';
 import { WAITING_GLYPH } from './tool-outcome';
 import { StatusGlyph } from './status-glyph';
@@ -226,18 +233,29 @@ function StackRow({
   children,
 }: {
   leaving: boolean;
-  /** The open card shrinks to the stack's height and scrolls its body; the heads keep theirs. */
+  /**
+   * The open card scrolls its body and the heads keep their height. From 768 px the card shrinks to the stack's height;
+   * below, it keeps its own height up to a cap and the stack scrolls, so the body and the buttons are never squeezed.
+   */
   open: boolean;
   children: ReactNode;
 }) {
   const row = useRef<HTMLDivElement>(null);
   useHeightFollow(row, leaving, leaving ? 0 : 'content');
+  // A stack that scrolls shows an opened card from its head, so no button comes into view before what it decides.
+  useLayoutEffect(() => {
+    const card = row.current;
+    const stack = card?.parentElement;
+    if (!open || !card || !stack) return;
+    stack.scrollTop +=
+      card.getBoundingClientRect().top - stack.getBoundingClientRect().top;
+  }, [open]);
   return (
     <div
       ref={row}
       inert={leaving}
       className={cn(
-        open && 'flex min-h-0 flex-col',
+        open && 'flex min-h-0 flex-col max-md:max-h-80 max-md:shrink-0',
         leaving &&
           'overflow-hidden opacity-0 transition-[height,opacity] duration-(--duration-fast) ease-out',
       )}
@@ -265,7 +283,7 @@ function WaitingHead({
 }) {
   const t = useTranslations();
   const format = useFormatter();
-  const source = waitingSource(byChat, decision, useAgentDescription(decision));
+  const source = waitingSource(useWaitingAsker(decision, byChat), decision);
   const title = useWaitingTitle(decision);
   const look = WAITING_GLYPH;
   return (
@@ -311,23 +329,34 @@ function WaitingHead({
 /** One card of the stack: the stack gives the head and the opening, the registry entry of its kind the rest. */
 function WaitingItem({
   byChat,
+  inAssistant,
   item,
   stack,
   renderCard,
 }: {
   byChat: boolean;
+  /** The stack stands in the assistant's conversation. */
+  inAssistant: boolean;
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
   item: StackItem;
   stack: WaitingStackModel;
 }) {
   const bodyId = useId();
+  const t = useTranslations('agents.decision');
+  const locale = LanguageSchema.parse(useLocale());
   const { decision } = item;
+  // A sub-agent's card names its task in its head; a server's request names the server there instead.
+  const matter =
+    inAssistant && (byChat || decision.kind === AGENTS_ELICITATION_CONFIRMATION)
+      ? t('matter', { matter: agentDescription(decision, locale) })
+      : null;
   const expanded = item.leaving
     ? item.expanded
     : stack.expanded === decision.decisionId;
   return (
     <WaitingFrameContext.Provider
       value={{
+        matter,
         expanded,
         bodyId,
         fold: () => stack.fold(decision.decisionId),
@@ -363,12 +392,13 @@ export function WaitingStackView({
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
 }) {
   const t = useTranslations('chat.waitingStack');
+  const inAssistant = useIsAssistant(rootAgentId);
   if (stack.items.length === 0) return null;
   return (
     <section
       aria-label={t('region')}
       data-slot="waiting-stack"
-      className="bg-approval-subtle border-approval-border animate-in fade-in-0 flex min-h-0 w-full min-w-0 flex-col divide-y divide-approval-border rounded-lg border px-3 duration-(--duration-fast)"
+      className="bg-approval-subtle border-approval-border animate-in fade-in-0 flex min-h-0 w-full min-w-0 flex-col divide-y divide-approval-border rounded-lg border px-3 duration-(--duration-fast) max-md:overflow-y-auto"
     >
       {stack.items.map((item) => (
         <StackRow
@@ -378,6 +408,7 @@ export function WaitingStackView({
         >
           <WaitingItem
             byChat={askedByChat(item.decision, rootAgentId)}
+            inAssistant={inAssistant}
             item={item}
             stack={stack}
             renderCard={renderCard}

@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  AssistantNameBodySchema,
   DesktopAuthorizeBodySchema,
   DesktopExchangeBodySchema,
   LanguageBodySchema,
@@ -24,6 +25,7 @@ import {
   SignOutBodySchema,
   ThemeBodySchema,
   TimeZoneBodySchema,
+  type AssistantNameBody,
   type CurrentUser,
   type DesktopAuthorization,
   type DesktopAuthorizeBody,
@@ -215,6 +217,7 @@ export class AuthController {
       createdAt,
       newsSeenId,
       tourDone,
+      assistant,
     } = req.user;
     const { trainingCapUsd } = (
       await this.settings.read('self_learning_settings')
@@ -241,6 +244,7 @@ export class AuthController {
       createdAt: createdAt.toISOString(),
       newsSeenId,
       tourDone,
+      assistant,
     };
   }
 
@@ -311,6 +315,17 @@ export class AuthController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     return this.users.setOwnNotificationLevel(req.user.id, body.level);
+  }
+
+  /** 204; the user of `req.user` names the assistant, an empty name resets it. The name stays out of the route's log. */
+  @Put('me/assistant-name')
+  @HttpCode(204)
+  changeAssistantName(
+    @Body(new ZodValidationPipe(AssistantNameBodySchema))
+    body: AssistantNameBody,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    return this.users.setOwnAssistantName(req.user.id, body.name);
   }
 
   /** 204; the newest "What's new" entry the user of `req.user` has seen (news-and-tour KD-1). */

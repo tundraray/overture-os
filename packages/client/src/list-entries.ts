@@ -30,6 +30,8 @@ export type ListEntriesInput = {
   savedLevels: Readonly<Record<string, SavedLevel>>;
   /** What was found closed since the rows were read. */
   shown: AccessState;
+  /** The assistant's conversation has its own place in the shell and no row; `null` until the user is read. */
+  assistantThreadId: string | null;
   /** The `custom` of a conversation made in this tab before the library holds it (the list adapter's). */
   createdCustom: (remoteId: string) => Record<string, unknown> | undefined;
   now: Date;
@@ -61,6 +63,7 @@ export function listEntriesOf({
   activityAt,
   savedLevels,
   shown,
+  assistantThreadId,
   createdCustom,
   now,
 }: ListEntriesInput): {
@@ -70,6 +73,8 @@ export function listEntriesOf({
   const listedLevels = new Map<string, NotificationLevel | null>();
   const entries = items.flatMap((item): ThreadListEntry[] => {
     if (item.status !== 'regular') return [];
+    if (item.remoteId !== undefined && item.remoteId === assistantThreadId)
+      return [];
     // `toRemoteMetadata` puts both flags in `custom`; a thread made in this tab has them from its create.
     const custom =
       item.custom ??

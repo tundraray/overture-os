@@ -68,6 +68,10 @@ export const messages = app.table(
     index('messages_text_search_idx')
       .using('gin', searchVector(messageText(t.content)))
       .where(isOneOf(t.kind, SEARCHED_MESSAGE_KINDS)),
+    /** The sends of every conversation by time. */
+    index('messages_sent_idx')
+      .on(t.createdAt)
+      .where(sql`${t.kind} = 'tool_sent'`),
     check(
       'messages_kind_check',
       isOneOf(t.kind, HistoryEntryKindSchema.options),

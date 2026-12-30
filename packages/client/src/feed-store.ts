@@ -146,7 +146,7 @@ export type FeedState = {
    */
   reasoningTimes: ReadonlyMap<number, ReasoningTime>;
   optimistic: readonly OptimisticEntry[];
-  /** The first read succeeded, or the conversation was created in this tab and has nothing to load. */
+  /** The first read succeeded, or the conversation has nothing to load: it was created in this tab or is the assistant's without messages. */
   loaded: boolean;
   /** The screen's error state: the first read failed, or a read or command found nothing. */
   loadError: 'not_found' | 'failed' | null;
@@ -328,6 +328,8 @@ export type CreateFeedStoreInput = {
   onNotSent?: (message: Pick<MessageContent, 'text' | 'files'>) => void;
   /** The project of a conversation started here: each message names it, since the first one the server takes creates the conversation. */
   projectId?: () => string | undefined;
+  /** Whether the conversation is the user's own with the assistant: "not found" about it means that it has no messages yet. */
+  isAssistant?: (threadId: string) => Promise<boolean>;
 };
 
 export function createFeedStore({
@@ -339,6 +341,7 @@ export function createFeedStore({
   onActivity,
   onNotSent,
   projectId = () => undefined,
+  isAssistant = () => Promise.resolve(false),
 }: CreateFeedStoreInput): FeedStore {
   const ids =
     source.kind === 'thread'
@@ -446,7 +449,15 @@ export function createFeedStore({
       updated = await readOpenToolEntries(readPage, before.view?.entries ?? []);
     } catch (error) {
       const description = describeApiError(error);
-      if (description.kind === 'not_found') {
+      if (
+        description.kind === 'not_found' &&
+        source.kind === 'thread' &&
+        (await isAssistant(source.threadId))
+      ) {
+        logger.info('feed of the assistant has no messages yet', ids);
+        set({ loaded: true, loadError: null });
+        setHistory('ready');
+      } else if (description.kind === 'not_found') {
         logger.warn('feed view not found', { ...description, ...ids });
         setHistory('not_found');
         set({ loadError: 'not_found' });
@@ -884,7 +895,8 @@ export function createFeedStore({
     return source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
           ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
-          ...choice,
+          // Only the message that starts the conversation may carry a choice.
+          ...(firstMessage() && choice),
           // Each tile is uploaded by now: the message waited for its files.
           ...(files.length > 0 && {
             files: summariesOf(files).map((summary) => summary.id),

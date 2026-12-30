@@ -22,6 +22,7 @@ import { findRunbooksTool } from './tools/find-runbooks';
 import type { FixtureTool } from './tools/fixture-tool';
 import { getOrderTool } from './tools/get-order';
 import { getTraceTool } from './tools/get-trace';
+import { createMailTools } from './tools/mail';
 import { searchLogsTool } from './tools/search-logs';
 import { searchOrdersTool } from './tools/search-orders';
 import { searchTicketsTool } from './tools/search-tickets';
@@ -60,7 +61,12 @@ export type FixtureSource = z.infer<typeof FixtureSourceSchema>;
 
 const TOOLS: Readonly<Record<FixtureSource, readonly FixtureTool[]>> = {
   logs: [searchLogsTool, aggregateLogsTool, getTraceTool],
-  backoffice: [searchOrdersTool, getOrderTool, createIncidentNoteTool],
+  backoffice: [
+    searchOrdersTool,
+    getOrderTool,
+    createIncidentNoteTool,
+    ...createMailTools(),
+  ],
   tracker: [
     searchTicketsTool,
     suggestMeetingSlotsTool,
@@ -96,7 +102,7 @@ function declaresElicitation(body: unknown): boolean {
  * `Server` so the fixture controls every result byte: results are canonical JSON, but for `find_runbooks`, which answers
  * with its own content blocks. `search_tickets`, `search_orders`, `get_order` and
  * `get_trace` list an `outputSchema` built from their result schema; the other tools declare none. Reading tools are
- * listed with `readOnlyHint: true`; the changing `create_incident_note` has no annotations (KD-4). Every source
+ * listed with `readOnlyHint: true`; the changing `create_incident_note` and `send_mail` have no annotations. Every source
  * reports the dataset's snapshot.
  */
 export class FixtureServer {

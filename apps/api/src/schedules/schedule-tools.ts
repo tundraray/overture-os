@@ -1,6 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import type { InCommitAgentTool } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
+import type { IdentityUsersRepository } from '@overture-os/db';
 import type { Clock } from '@overture-os/runtime';
 import {
   ApiErrorSchema,
@@ -33,7 +34,7 @@ const MANAGE_DESCRIPTION = [
   'A new schedule takes the time zone list_schedules shows unless the user named another; a change keeps the zone unless you pass timeZone.',
   'change: pass scheduleId and only the fields that change. pause, resume, delete: pass only scheduleId.',
   'A schedule made or changed here only reads when it runs: a change it would make is described in its answer. Full access, where a run makes changes without a person, is given only by the user in the schedule form; a change here sets a schedule back to read.',
-  'The result starts with "Schedule <id>: <name>"; tell the user the name and the next run.',
+  'The result starts with "Schedule <id>: <name>"; tell the user the name, the next run and where the runs write, as the result says it.',
 ].join('\n');
 
 /** One text for a malformed, missing, another's and deleted id: the chat learns nothing of other schedules. */
@@ -65,6 +66,13 @@ function nextRunLine(view: ScheduleView): string {
   if (view.nextRunAt === null)
     return `No next run: the schedule is ${view.state}.`;
   return `Next run: ${localTime(new Date(view.nextRunAt), view.timeZone)} (${view.timeZone}).`;
+}
+
+/** Where the saved schedule's runs write, as the conversation of the call sees it. */
+function placeLine({ target, conversation }: ScheduleView, rootId: string) {
+  if (target === 'new_conversation')
+    return 'Runs write to a new conversation each time.';
+  return `Runs write to ${conversation?.id === rootId ? 'this' : 'another'} conversation.`;
 }
 
 function scheduleText(view: ScheduleView): string {
@@ -141,6 +149,8 @@ export interface ScheduleToolsOptions {
     | 'savedBody'
     | 'chatDefaults'
   >;
+  /** Tells the assistant's conversation: its id is issued to a user. */
+  readonly users: Pick<IdentityUsersRepository, 'assistantOwner'>;
   readonly clock: Clock;
   readonly logger: Logger;
 }
@@ -190,6 +200,22 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
     },
   };
 
+  /**
+   * Where a named target puts the runs: whatever the model named, a schedule made or moved from the assistant's
+   * conversation comes to it.
+   */
+  async function placeOf(
+    named: ScheduleBody['target'],
+    { rootId }: Caller,
+  ): Promise<Pick<ScheduleBody, 'target' | 'conversationId'>> {
+    if (
+      named === 'this_conversation' ||
+      (await options.users.assistantOwner(rootId)) !== undefined
+    )
+      return { target: 'this_conversation', conversationId: rootId };
+    return { target: named, conversationId: null };
+  }
+
   /** The body of a change: the saved one with the named fields over it (KD-1), always `read` (KD-2). */
   async function changeBody(
     args: ScheduleToolArgs & { readonly scheduleId: string },
@@ -206,11 +232,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
     const place =
       target === undefined
         ? { target: was.target, conversationId: was.conversationId }
-        : {
-            target,
-            conversationId:
-              target === 'this_conversation' ? caller.rootId : null,
-          };
+        : await placeOf(target, caller);
     return {
       was,
       body: {
@@ -252,15 +274,18 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
           agentId: args.agentId ?? null,
           rule,
           timeZone: args.timeZone ?? defaults.timeZone,
-          target,
-          conversationId: target === 'this_conversation' ? caller.rootId : null,
+          ...(await placeOf(target, caller)),
           language: defaults.language,
           access: ScheduleAccessSchema.enum.read,
         },
         'chat_tool',
       );
       return {
-        text: [head(view), `Created. ${nextRunLine(view)}`].join('\n'),
+        text: [
+          head(view),
+          `Created. ${nextRunLine(view)}`,
+          placeLine(view, caller.rootId),
+        ].join('\n'),
         scheduleId: view.id,
         accessDropped: false,
       };
@@ -285,6 +310,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
             head(view),
             ...(accessDropped ? [SCHEDULE_ACCESS_DROPPED_LINE] : []),
             `Changed. ${nextRunLine(view)}`,
+            placeLine(view, caller.rootId),
           ].join('\n'),
           scheduleId,
           accessDropped,
@@ -301,7 +327,11 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
       case 'resume': {
         const view = await schedules.resume(scheduleId, caller.ownerId);
         return {
-          text: [head(view), `Resumed. ${nextRunLine(view)}`].join('\n'),
+          text: [
+            head(view),
+            `Resumed. ${nextRunLine(view)}`,
+            placeLine(view, caller.rootId),
+          ].join('\n'),
           scheduleId,
           accessDropped: false,
         };

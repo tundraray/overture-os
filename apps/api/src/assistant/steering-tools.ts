@@ -1,0 +1,198 @@
+import {
+  type ControlOperations,
+  type ConversationOperations,
+  type InCommitAgentTool,
+  isQuestion,
+  type OutsideAgentTool,
+  type RootSession,
+  type ToolCaller,
+  type ToolRunResult,
+} from '@overture-os/agents';
+import type { Logger } from '@overture-os/common';
+import {
+  CHAT_TASK_TYPE,
+  ChatTextSchema,
+  FOLLOW_CONVERSATION_TOOL,
+  LIST_WORK_TOOL,
+  MESSAGE_CONVERSATION_TOOL,
+  parsePath,
+  READ_WORK_TOOL,
+  STOP_CONVERSATION_TOOL,
+} from '@overture-os/contracts';
+import type {
+  ConversationsRepository,
+  RuntimeTasksRepository,
+} from '@overture-os/db';
+import { z } from 'zod';
+import { refusalOf } from '../chat/send-refusal';
+import type { ConversationsService } from '../chat/threads/conversations.service';
+import { counted, linkTo } from './work-overview-text';
+import { conversationPlace, isRootAtRest } from './work-state';
+
+const MESSAGE_DESCRIPTION = [
+  "Pass the user's words to another conversation of theirs. The message is sent at once, without a card, and the agent there works on it with the rights of that conversation.",
+  'Write the message so that it is clear without this conversation, with every condition that stays in force.',
+  `The answer says that the message is accepted, not that it is read: ${READ_WORK_TOOL} shows whether it still waits unread.`,
+  'From then on you follow the conversation: it tells you when its work ends, fails or needs the user.',
+].join('\n');
+
+const STOP_DESCRIPTION =
+  'Stop the work of another conversation of the user: its agent, all its sub-agents and scripts, its open cards included. The conversation stays, and a new message starts it again.';
+
+const FOLLOW_DESCRIPTION =
+  'Follow another conversation of the user, or stop following it. A conversation you follow tells you once when its work ends or fails, and each time it needs the user.';
+
+const LinkSchema = z
+  .string()
+  .describe(
+    `The link of the conversation, /chat/{id}, as ${LIST_WORK_TOOL}, ${READ_WORK_TOOL} or a mention of the user writes it`,
+  );
+const MessageArgsSchema = z.object({
+  link: LinkSchema,
+  message: ChatTextSchema.describe('The text of the message'),
+});
+const StopArgsSchema = z.object({ link: LinkSchema });
+const FollowArgsSchema = z.object({
+  link: LinkSchema,
+  follow: z.boolean().describe('true to follow, false to stop following'),
+});
+
+type Refused = Extract<ToolRunResult, { kind: 'refused' }>;
+
+const NO_CONVERSATION: Refused = {
+  kind: 'refused',
+  reason: 'invalid_arguments',
+  text: `The user has no such conversation. Take the link from ${LIST_WORK_TOOL} or ask the user which conversation they mean.`,
+};
+
+const done = (text: string): ToolRunResult => ({
+  kind: 'done',
+  outcome: 'success',
+  text,
+});
+
+const nameOf = (root: RootSession): string => linkTo(conversationPlace(root));
+
+/**
+ * The assistant's tools for the user's other conversations: pass words, stop the work, follow it. Only the assistant's
+ * class names them. The log holds ids, lengths and outcomes, never the text of a message.
+ */
+export function createSteeringTools(options: {
+  readonly conversationOps: Pick<ConversationOperations, 'root'>;
+  readonly chats: Pick<ConversationsService, 'sendWithoutKey'>;
+  readonly control: Pick<ControlOperations, 'stop'>;
+  readonly conversations: Pick<
+    ConversationsRepository,
+    'setFollowedByAssistant'
+  >;
+  readonly tasks: Pick<RuntimeTasksRepository, 'listUnfinished'>;
+  readonly logger: Logger;
+}) {
+  const { conversationOps, chats, control, conversations, tasks } = options;
+  const logger = options.logger.child({ service: 'assistant.steering' });
+
+  /** The user's ordinary conversation at the link; any other link gets one answer, so it tells nothing of its record. */
+  async function targetOf(
+    address: string,
+    { ownerId, attendance }: ToolCaller,
+  ): Promise<RootSession | Refused> {
+    if (attendance.kind === 'schedule' && attendance.access !== 'full')
+      return {
+        kind: 'refused',
+        reason: 'unattended',
+        text: 'This schedule may only read, so it does not act on other conversations. Say in your answer what you would do there.',
+      };
+    const link = parsePath(address);
+    const root =
+      link?.kind === 'chat'
+        ? await conversationOps.root(link.rootId, ownerId)
+        : undefined;
+    return root?.type === CHAT_TASK_TYPE ? root : NO_CONVERSATION;
+  }
+
+  const message: InCommitAgentTool<z.infer<typeof MessageArgsSchema>> = {
+    name: MESSAGE_CONVERSATION_TOOL,
+    description: MESSAGE_DESCRIPTION,
+    argsSchema: MessageArgsSchema,
+    mode: 'in_commit',
+    loggedArgs: ({ link, message: text }) => ({ link, chars: text.length }),
+    async execute({ args, caller, callId }) {
+      const target = await targetOf(args.link, caller);
+      if ('kind' in target) return target;
+      const sent = await chats
+        .sendWithoutKey(
+          target.rootId,
+          caller.ownerId,
+          { text: args.message },
+          { fromAssistant: true },
+        )
+        .catch((error: unknown) => {
+          if (refusalOf(error) === 'conversation_closed')
+            return NO_CONVERSATION;
+          throw error;
+        });
+      if ('kind' in sent) return sent;
+      logger.info('message passed to a conversation', {
+        agentId: caller.agentId,
+        callId,
+        conversationId: target.rootId,
+        messageId: sent.messageId,
+        chars: args.message.length,
+      });
+      return done(
+        `Accepted by ${nameOf(target)}, not read yet. You follow this conversation now.`,
+      );
+    },
+  };
+
+  const stop: OutsideAgentTool<z.infer<typeof StopArgsSchema>> = {
+    name: STOP_CONVERSATION_TOOL,
+    description: STOP_DESCRIPTION,
+    argsSchema: StopArgsSchema,
+    mode: 'outside',
+    async execute({ args, caller, callId }) {
+      const target = await targetOf(args.link, caller);
+      if ('kind' in target) return target;
+      const { rootId, ownerId } = target;
+      const unfinished = await tasks.listUnfinished([rootId], ownerId);
+      const stoppedIds = new Set(
+        await control.stop({ agentId: rootId, ownerId }),
+      );
+      await conversations.setFollowedByAssistant(rootId, false);
+      const stopped = unfinished.filter(
+        (task) =>
+          stoppedIds.has(task.taskId) &&
+          !isQuestion(task) &&
+          !isRootAtRest(task),
+      ).length;
+      logger.info('conversation stopped', {
+        agentId: caller.agentId,
+        callId,
+        conversationId: rootId,
+        stopped,
+      });
+      return done(
+        stopped === 0
+          ? `Nothing was working in ${nameOf(target)}.`
+          : `Stopped in ${nameOf(target)}: ${counted(stopped, 'agent or script', 'agents and scripts')}.`,
+      );
+    },
+  };
+
+  const follow: InCommitAgentTool<z.infer<typeof FollowArgsSchema>> = {
+    name: FOLLOW_CONVERSATION_TOOL,
+    description: FOLLOW_DESCRIPTION,
+    argsSchema: FollowArgsSchema,
+    mode: 'in_commit',
+    async execute({ args, caller }) {
+      const target = await targetOf(args.link, caller);
+      if ('kind' in target) return target;
+      await conversations.setFollowedByAssistant(target.rootId, args.follow);
+      return done(
+        `You ${args.follow ? 'follow' : 'do not follow'} ${nameOf(target)} now.`,
+      );
+    },
+  };
+
+  return [message, stop, follow] as const;
+}

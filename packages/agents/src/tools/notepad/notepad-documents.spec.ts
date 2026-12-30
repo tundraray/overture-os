@@ -4,6 +4,8 @@ import type {
   DocumentsRepository,
   NewDocumentVersionRow,
   NotepadDocumentRow,
+  ShareRow,
+  SharesRepository,
 } from '@overture-os/db';
 import { describe, expect, it } from 'vitest';
 
@@ -134,7 +136,19 @@ function documentStore() {
       userId: USER,
     };
   };
-  return { rows: rows as unknown as DocumentsRepository, row, versions, read };
+  /** The holders the document is open to. */
+  const holders: ShareRow[] = [];
+  const shares: Pick<SharesRepository, 'holders'> = {
+    holders: async () => holders,
+  };
+  return {
+    rows: rows as unknown as DocumentsRepository,
+    row,
+    versions,
+    read,
+    shares,
+    holders,
+  };
 }
 
 function loggerDouble(): Logger {
@@ -151,7 +165,11 @@ function loggerDouble(): Logger {
 /** A document created by the deep agent with the text `Intro.` and the service over it. */
 async function createdDocument() {
   const store = documentStore();
-  const documents = new NotepadDocuments(store.rows, loggerDouble());
+  const documents = new NotepadDocuments(
+    store.rows,
+    store.shares,
+    loggerDouble(),
+  );
   await documents.create({
     conversationId: RUN,
     title: 'Report',
@@ -213,6 +231,17 @@ const EDITED_VERSIONS = [
     userId: USER,
   },
 ];
+
+/** The document is opened to a colleague who may only view it, then the agent's write `Body.` is a proposal on base 1. */
+async function proposedOverShared(document: CreatedDocument) {
+  document.holders.push({
+    everyone: false,
+    roleId: null,
+    userId: 'colleague',
+    level: 'view',
+  });
+  return agentWrote(document);
+}
 
 const PROPOSAL = { text: 'Edited.\n\nBody.', authorId: WRITER, base: 2 };
 
@@ -395,6 +424,36 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
       versions: EDITED_VERSIONS,
       pointer: 2,
       proposal: PROPOSAL,
+    },
+    {
+      case: 'an agent writes into a document open to a colleague — a proposal, the saved text and pointer stay',
+      act: proposedOverShared,
+      outcome: { kind: 'proposed', text: 'Intro.\n\nBody.' },
+      versions: AGENT_VERSIONS.slice(0, 1),
+      pointer: 1,
+      proposal: { text: 'Intro.\n\nBody.', authorId: WRITER, base: 1 },
+      locked: true,
+    },
+    {
+      case: 'an agent writes while a proposal waits after the document was closed to colleagues — into the same proposal',
+      act: async (document: CreatedDocument) => {
+        await proposedOverShared(document);
+        document.holders.length = 0;
+        return document.documents.writeByAgent(
+          document.read(),
+          append('More.'),
+          SECOND_WRITER,
+        );
+      },
+      outcome: { kind: 'proposed', text: 'Intro.\n\nBody.\n\nMore.' },
+      versions: AGENT_VERSIONS.slice(0, 1),
+      pointer: 1,
+      proposal: {
+        text: 'Intro.\n\nBody.\n\nMore.',
+        authorId: SECOND_WRITER,
+        base: 1,
+      },
+      locked: true,
     },
     {
       case: 'a second write — over the proposal, its author the new writer, the base kept',

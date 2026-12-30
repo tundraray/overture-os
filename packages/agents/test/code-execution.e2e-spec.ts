@@ -329,7 +329,9 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
           `1 ${BACKOFFICE_SERVER}/create_incident_note unknown`,
         ]);
         expect(await runLine(scene, agentId)).toBe(
-          `run_code interrupted ${RESTARTED_RUN}`,
+          `run_code interrupted ${RESTARTED_RUN}\n\n` +
+            'External changes of this script:\n' +
+            `- unknown, mcp__${BACKOFFICE_SERVER}__create_incident_note: orderId=${FIRST_NOTE.orderId}`,
         );
         expect(
           historyLines(await historyOf(scene.control, agentId, scene.ownerId)),

@@ -1,10 +1,10 @@
+import { threadPath } from '@overture-os/contracts';
 import {
   NEW_THREAD_TARGET,
   newChatPath,
   newChatTargetOf,
   parseShellRoute,
   pathOf,
-  threadPath,
   type ShellStatusStore,
 } from '@overture-os/client';
 import type { AppPlatform } from '../../app-platform';

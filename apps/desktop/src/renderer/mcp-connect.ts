@@ -12,11 +12,10 @@ import { useStore } from 'zustand';
 import {
   mcpConnectKey,
   pathOf,
-  threadPath,
   type McpConnectionsStore,
   type McpConnectTarget,
 } from '@overture-os/client';
-import { connectionPath } from '@overture-os/contracts';
+import { connectionPath, threadPath } from '@overture-os/contracts';
 import type { McpSignIn } from '@overture-os/ui';
 import type { WindowTabs } from './window-tabs';
 

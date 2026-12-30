@@ -110,6 +110,8 @@ export interface ProviderMessagesInput {
    * compaction is cut so by its `tailPreviewChars` (context-compaction KD-5, AC-03.3).
    */
   readonly toolResultPreviewChars?: number;
+  /** The address of a subagent, put after its report; `null` or absent — the report stands alone. */
+  readonly reportPathOf?: (agentId: string) => string | null;
 }
 
 function lastCompactionOf(
@@ -202,6 +204,19 @@ function toolReading({
 export const OPENED_RESULT_HEADING =
   'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
 
+/** The platform's line before a result that came after the conversation had gone on without it. */
+export const LATE_RESULT_HEADING =
+  'From the platform, not from the user: your earlier tool call named below is over. ' +
+  'Nothing waits for the user on it any more, whatever you read about it before.';
+
+/** The most characters of the arguments that name a late call. */
+const LATE_ARGS_MAX_CHARS = 1_000;
+
+/** What stands for good in the place of a result that waited for the user while the conversation went on. */
+export const PARKED_CALL_TEXT =
+  '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
+  'Go on with what does not depend on it, and do not repeat the call.';
+
 /** The author of a call's result. */
 function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
   const byModel = [
@@ -216,6 +231,48 @@ function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
 /** A card the user declined: the platform's own refusals have the outcome `refused`. */
 const DECLINED_BY_USER = 'The user declined this call, so it did not run.';
 
+/** What a result says, without the tools it opened: how the call ended when it did not succeed, its text, its sources. */
+function resultData(
+  result: HistoryContent<'tool_result'>,
+  previewChars: number | undefined,
+): string {
+  const text = withSourceLines(
+    resultText(result.text ?? '', previewChars),
+    result.sources,
+  );
+  if (result.outcome === 'success') return text;
+  return [
+    `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
+    result.outcome === 'rejected' ? DECLINED_BY_USER : '',
+    text,
+  ]
+    .filter((part) => part !== '')
+    .join('\n');
+}
+
+/**
+ * The result of a parked call the conversation did not wait for, as a message of its own: the call by its arguments, and
+ * its result.
+ */
+function lateResultOf(
+  result: HistoryContent<'tool_result'>,
+  previewChars: number | undefined,
+): AgentTurnMessage {
+  const source = `tool ${requestedName(result)}, call ${result.callId}`;
+  return {
+    role: 'user',
+    content: [
+      LATE_RESULT_HEADING,
+      envelope(
+        `arguments of ${source}`,
+        MODEL_AUTHOR,
+        cutText(JSON.stringify(result.args), LATE_ARGS_MAX_CHARS),
+      ),
+      envelope(source, resultAuthor(result), resultData(result, previewChars)),
+    ].join('\n'),
+  };
+}
+
 /**
  * A call's result in the data envelope. The tools it opened are read after its text, whole even in a preview, and
  * `opened` holds the other form of the result, by references: `withToolReferences` chooses between them.
@@ -226,20 +283,7 @@ function toolResultOf(
   /** Whether a reference to the tool finds its description in the request. */
   isHeld: (name: string) => boolean,
 ): AgentToolResult {
-  const text = withSourceLines(
-    resultText(result.text ?? '', previewChars),
-    result.sources,
-  );
-  const data =
-    result.outcome === 'success'
-      ? text
-      : [
-          `[${result.outcome}${result.refusalReason === null ? '' : `: ${result.refusalReason}`}]`,
-          result.outcome === 'rejected' ? DECLINED_BY_USER : '',
-          text,
-        ]
-          .filter((part) => part !== '')
-          .join('\n');
+  const data = resultData(result, previewChars);
   const { tools = [] } = result;
   const source = `tool ${result.tool}`;
   const author = resultAuthor(result);
@@ -291,6 +335,10 @@ type MessageEntry = Extract<
   }
 >;
 
+/** What stands before the text of a message the user's personal assistant passed on. */
+const PASSED_ON_TEXT =
+  "The user's personal assistant passed on these words at the user's request:";
+
 /**
  * A user's message as the model sees it: its text, after a reference to each attachment that `ModelClient`
  * resolves on the call (conversation-files KD-4); no bytes are read here. The platform tag is escaped in the text
@@ -299,7 +347,11 @@ type MessageEntry = Extract<
 function userMessage(
   content: HistoryContent<'task' | 'user_message'>,
 ): AgentTurnMessage {
-  const text = escapePlatformTag(content.text);
+  const words = escapePlatformTag(content.text);
+  const text =
+    content.fromAssistant === undefined
+      ? words
+      : `${PASSED_ON_TEXT}\n\n${words}`;
   if (content.files.length === 0) return { role: 'user', content: text };
   return {
     role: 'user',
@@ -325,7 +377,10 @@ function platformMessageText(
  * A message entry as the model sees it: user text, notices and events go as they are with the platform tag escaped,
  * data in the envelope, which escapes every tag, and a platform message in its own wrapper.
  */
-function messageOf(entry: MessageEntry): AgentTurnMessage {
+function messageOf(
+  entry: MessageEntry,
+  reportPathOf: ProviderMessagesInput['reportPathOf'],
+): AgentTurnMessage {
   switch (entry.kind) {
     case 'task':
     case 'user_message':
@@ -339,15 +394,20 @@ function messageOf(entry: MessageEntry): AgentTurnMessage {
           entry.content.text,
         ),
       };
-    case 'child_report':
+    case 'child_report': {
+      const { agentId } = entry.content;
+      const report = envelope(
+        'child agent report',
+        agentId,
+        childReportText(entry.content),
+      );
+      const path = reportPathOf?.(agentId) ?? null;
       return {
         role: 'user',
-        content: envelope(
-          'child agent report',
-          entry.content.agentId,
-          childReportText(entry.content),
-        ),
+        content:
+          path === null ? report : `${report}\nLink of this agent: ${path}`,
       };
+    }
     case 'notice':
       return {
         role: 'user',
@@ -445,6 +505,8 @@ export function withoutProcedureOperations<T extends NewHistoryEntry>(
  * The provider messages of a history (KD-1, Invariant 3): a model answer is followed by the results of all
  * its calls in one `tool` message, and a message written while some calls of the answer were still open
  * goes after the answer's last result, so no message stands between a call and its result.
+ * A parked call holds no message: `PARKED_CALL_TEXT` stands in its place for good, and its result is a message of its
+ * own, so an answer to a card changes nothing already sent.
  * Records of state are not messages: the model sees a call and its result, not the call's state records, and
  * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
  * message (turn-context KD-5).
@@ -453,7 +515,9 @@ export function buildProviderMessages(
   input: ProviderMessagesInput,
 ): AgentTurnMessage[] {
   const messages: AgentTurnMessage[] = [];
-  let openCalls = new Set<string>();
+  /** The calls of the last answer without a result, with the names they were called by. */
+  let openCalls = new Map<string, string>();
+  const parkedCalls = new Set<string>();
   let results: AgentToolResult[] = [];
   let deferred: AgentTurnMessage[] = [];
   const previewChars = previewCharsOf(input);
@@ -461,12 +525,37 @@ export function buildProviderMessages(
     input.startTools.map(({ name, loaded }) => [name, loaded]),
   );
 
+  /** Puts the placeholder in the place of every parked call still without a result. */
+  const passParked = (): void => {
+    for (const [toolCallId, toolName] of openCalls) {
+      if (!parkedCalls.has(toolCallId)) continue;
+      openCalls.delete(toolCallId);
+      results.push({
+        toolCallId,
+        toolName,
+        output: envelope(`tool ${toolName}`, PACKAGE_AUTHOR, PARKED_CALL_TEXT),
+      });
+    }
+  };
+
   const closeAnswer = (): void => {
+    passParked();
     if (results.length > 0) messages.push({ role: 'tool', results });
     messages.push(...deferred);
-    openCalls = new Set();
+    openCalls = new Map();
     results = [];
     deferred = [];
+  };
+
+  /** Adds a message after the results of the last answer, deferred while a call of it is still open. */
+  const say = (message: AgentTurnMessage): void => {
+    passParked();
+    if (openCalls.size > 0) {
+      deferred.push(message);
+      return;
+    }
+    closeAnswer();
+    messages.push(message);
   };
 
   for (const { entries, startSeq } of visibleSegments(input)) {
@@ -494,10 +583,20 @@ export function buildProviderMessages(
                 }),
             ...(parts === undefined ? {} : { parts }),
           });
-          openCalls = new Set(toolCalls.map((call) => call.toolCallId));
+          openCalls = new Map(
+            toolCalls.map(({ toolCallId, toolName }) => [toolCallId, toolName]),
+          );
           break;
         }
+        case 'tool_confirmation':
+          if (entry.content.parked === true)
+            parkedCalls.add(entry.content.callId);
+          break;
         case 'tool_result':
+          if (!openCalls.has(entry.content.callId)) {
+            say(lateResultOf(entry.content, previewChars(entry)));
+            break;
+          }
           results.push(
             toolResultOf(entry.content, previewChars(entry), (name) =>
               // The request holds as loaded whatever was opened after its start, but what the start gives without
@@ -510,14 +609,12 @@ export function buildProviderMessages(
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
-        case 'procedure_operation':
-        case 'tool_confirmation':
         case 'tool_decision':
+        case 'procedure_operation':
         case 'tool_sent':
           break;
         default:
-          if (openCalls.size > 0) deferred.push(messageOf(entry));
-          else messages.push(messageOf(entry));
+          say(messageOf(entry, input.reportPathOf));
       }
     }
   }

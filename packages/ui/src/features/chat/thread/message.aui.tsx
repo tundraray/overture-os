@@ -49,6 +49,7 @@ import { CallFile } from './call-file';
 import { useMessageMarkProps, useSeqMarkProps } from '../feed/search-target';
 import { ToolFallback } from './tool-fallback.aui';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useAssistant } from '../../../lib/shell/use-assistant';
 import { useFeedSelector, useOpenTab } from '../feed/feed-context';
 import {
   ChainSteps,
@@ -205,6 +206,17 @@ function useFocusFollowsAnsweredCall() {
   return { rootRef, onFocus };
 }
 
+/** The assistant's name over what it did in a turn, one message per turn; any other conversation's answers have none. */
+const AssistantCaption: FC = () => {
+  const assistant = useAssistant();
+  const threadId = useFeedSelector(
+    (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
+    null,
+  );
+  if (assistant === null || assistant.threadId !== threadId) return null;
+  return <SourceCaption text={assistant.name} className="mb-1" />;
+};
+
 const messageThinking = (s: AssistantState) => thinkingOf(s.message);
 
 /** A `data-*` part of a turn (an event line, a document or a card): the registry's view of its name. */
@@ -256,6 +268,7 @@ export const AssistantMessage: FC = () => {
               onFocus={onContentFocus}
               data-slot="aui_assistant-message-content"
             >
+              <AssistantCaption />
               <MessagePrimitive.GroupedParts groupBy={groupBy}>
                 {({ part, children }) => {
                   if (isLaunchGroup(part.type) && 'indices' in part)

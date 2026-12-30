@@ -53,6 +53,7 @@ export const INSTRUCTIONS_MAX_LENGTH = 4_000;
  */
 export const BuiltinKeySchema = z.enum([
   'chat',
+  'assistant',
   'agent',
   'deep_agent',
   'trainer',
@@ -60,16 +61,28 @@ export const BuiltinKeySchema = z.enum([
 ]);
 export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
 
-/** Built-in key of the main-chat agent, the root of every conversation. */
+/** Built-in key of the main-chat agent, the root of every ordinary conversation. */
 export const CHAT_BUILTIN_KEY = BuiltinKeySchema.enum.chat;
+/** Built-in key of the assistant agent, the root of a user's permanent conversation. */
+export const ASSISTANT_BUILTIN_KEY = BuiltinKeySchema.enum.assistant;
 /** Built-in key of the trainer agent, which runs every training and test run. */
 export const TRAINER_BUILTIN_KEY = BuiltinKeySchema.enum.trainer;
 /** Built-in key of the judge agent, a child of the trainer that judges a test run or a pair of replays (judge-agent KD-1). */
 export const JUDGE_BUILTIN_KEY = BuiltinKeySchema.enum.judge;
 
-/** The trainer and the judge: started only by a training, never listed, never started by name or chip. */
-export function isTrainingBuiltin(builtinKey: string | null): boolean {
-  return builtinKey === TRAINER_BUILTIN_KEY || builtinKey === JUDGE_BUILTIN_KEY;
+const PLATFORM_STARTED_KEYS: ReadonlySet<string | null> = new Set([
+  CHAT_BUILTIN_KEY,
+  ASSISTANT_BUILTIN_KEY,
+  TRAINER_BUILTIN_KEY,
+  JUDGE_BUILTIN_KEY,
+]);
+
+/**
+ * Whether only the platform starts the record of this key — the main chat and the assistant as roots of their
+ * conversations, the trainer and the judge in a training: it is never listed, never started by name or chip.
+ */
+export function isPlatformStarted(builtinKey: string | null): boolean {
+  return PLATFORM_STARTED_KEYS.has(builtinKey);
 }
 /** Key of the super administrator role in `BUILTIN_NAMES`: a role has no `builtinKey`, it is known by its name. */
 export const BUILTIN_ROLE_KEY = BuiltinRoleKindSchema.enum.super_admin;
@@ -83,6 +96,7 @@ export const EVERYONE_ROLE_KEY = BuiltinRoleKindSchema.enum.everyone;
  */
 export const BUILTIN_NAMES = {
   [CHAT_BUILTIN_KEY]: 'Main chat',
+  [ASSISTANT_BUILTIN_KEY]: 'Assistant',
   [BuiltinKeySchema.enum.deep_agent]: 'Deep agent',
   [TRAINER_BUILTIN_KEY]: 'Trainer',
   [JUDGE_BUILTIN_KEY]: 'Judge',
@@ -1187,18 +1201,14 @@ function nameRank(record: NameCandidate): number {
  * The agents a name starts (data-model design-agents.md, KD-5) — the one place of the rule for the start, the
  * tool listings and the web: of the records of one kind and one name without case, the viewer's own, else the
  * colleague's that comes first, else the system one. `records` come in the order of the library list, agents
- * of one name earliest created first. The chat, the trainer and the judge are never started by name.
+ * of one name earliest created first. A record only the platform starts (`isPlatformStarted`) never wins a name.
  */
 export function nameWinners<T extends NameCandidate>(
   records: Iterable<T>,
 ): T[] {
   const winners = new Map<string, T>();
   for (const record of records) {
-    if (
-      record.builtinKey === CHAT_BUILTIN_KEY ||
-      isTrainingBuiltin(record.builtinKey)
-    )
-      continue;
+    if (isPlatformStarted(record.builtinKey)) continue;
     const key = `${record.kind}:${record.name.toLowerCase()}`;
     const current = winners.get(key);
     if (current === undefined || nameRank(record) < nameRank(current))

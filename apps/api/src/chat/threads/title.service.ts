@@ -11,7 +11,7 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
-import { ownedRoot } from './owned-root';
+import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { toThreadSummary } from './thread-summary';
 import {
   buildTitlePrompt,
@@ -164,11 +164,15 @@ export class TitleService {
    * user messages of its root, written like a rename — the activity time goes up and `summary` is sent. Messages
    * without text are titled by the file names of the last one with files. Any failure — no model, a refusal, the
    * provider, the time limit or nothing usable left — is 502 `TITLE_NOT_GENERATED` and the title stays; a malformed,
-   * missing or foreign id is `THREAD_NOT_FOUND` and a title the owner set by hand 409 `TITLE_SET_BY_HAND`, both
-   * before any model call. A rename by hand during the call wins: the generated title is not written then.
+   * missing or foreign id is `THREAD_NOT_FOUND` and a title the owner set by hand 409 `TITLE_SET_BY_HAND`, the
+   * assistant's conversation 409 `ASSISTANT_CONVERSATION`, all before any model call. A rename by hand during the call wins: the generated title is not written then.
    */
   async retitle(threadId: string, ownerId: string): Promise<ThreadSummary> {
-    const owned = await ownedRoot(this.conversationOps, threadId, ownerId);
+    const owned = await ownedOrdinaryRoot(
+      this.conversationOps,
+      threadId,
+      ownerId,
+    );
     if (owned.titleSetByHand) throw this.setByHand(threadId, ownerId);
     const messages = await this.conversationOps.lastMessages(
       owned,

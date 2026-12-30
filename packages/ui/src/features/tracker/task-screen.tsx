@@ -1,8 +1,9 @@
 'use client';
 
+import { trackerTaskPath } from '@overture-os/contracts';
 import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
-import { trackerPath, trackerTaskPath } from '@overture-os/client';
+import { trackerPath } from '@overture-os/client';
 import { useAppPlatform } from '../../app-platform';
 import { isNotFound } from '../../admin-errors';
 import { focusShellTarget } from '../../focus';

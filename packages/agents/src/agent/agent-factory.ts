@@ -1,5 +1,6 @@
 import {
   AGENT_TASK_TYPE,
+  ASSISTANT_TASK_TYPE,
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
@@ -15,12 +16,14 @@ import { DeepAgent } from '../deep/deep-agent';
 import { MemoryReview } from '../review/memory-review';
 import { Trainer } from '../training/trainer';
 import { Agent } from './agent';
+import { AssistantAgent } from './assistant-agent';
 import type { BaseAgent } from './base-agent';
 import { ChatAgent } from './chat-agent';
 
 /** The agent class of each agent task type. */
 const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {
   [CHAT_TASK_TYPE]: ChatAgent,
+  [ASSISTANT_TASK_TYPE]: AssistantAgent,
   [AGENT_TASK_TYPE]: Agent,
   [DEEP_AGENT_TASK_TYPE]: DeepAgent,
   [TRAINER_TASK_TYPE]: Trainer,

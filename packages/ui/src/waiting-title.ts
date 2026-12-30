@@ -19,50 +19,37 @@ type WaitingKey = MessageKeys<
   NestedKeyOf<typeof uiMessages.en>
 >;
 
+/** Who asks: the assistant under its name, an ordinary chat, or an agent under it by its description. */
+export type WaitingAsker = {
+  who: 'assistant' | 'chat' | 'agent';
+  name: string;
+  description: string;
+};
+
 export function waitingSource(
-  byChat: boolean,
+  asker: WaitingAsker,
   decision: Confirmation,
-  description: string,
 ): { key: WaitingKey; values?: TranslationValues } | null {
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:
-      return byChat
-        ? { key: 'agents.decision.byChat' }
-        : {
-            key: 'agents.decision.byAgent',
-            values: { description },
-          };
-    // MC-5: "Chat proposes:", "Agent “{name}” proposes:".
+      return {
+        key:
+          asker.who === 'agent'
+            ? 'agents.decision.byAgent'
+            : 'agents.decision.byChat',
+        values: asker,
+      };
     case AGENTS_ACTION_PLAN_CONFIRMATION:
-      return {
-        key: 'agents.actionPlan.source',
-        values: {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        },
-      };
-    // MC-44: "The chat asks you to connect:", "Agent “{description}” asks you to connect:".
+      return { key: 'agents.actionPlan.source', values: asker };
     case AGENTS_CONNECT_CONFIRMATION:
-      return {
-        key: 'agents.connect.source',
-        values: {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        },
-      };
-    // The trainer asks as the chat's sub-agent does (create-and-test KD-3).
+      return { key: 'agents.connect.source', values: asker };
+    // The trainer asks as the chat's sub-agent does.
     case AGENTS_QUESTION_CONFIRMATION:
     case TRAINER_PLAN_CONFIRMATION:
     case TRAINER_OFFER_CONFIRMATION:
-      return {
-        key: 'agents.question.source',
-        values: {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        },
-      };
-    // question-card.md, part 3: the server asks, not the agent — "Server {name} asks for data:".
+      return { key: 'agents.question.source', values: asker };
+    // The server asks, not the agent — "Server {name} asks for data:".
     case AGENTS_ELICITATION_CONFIRMATION:
       return decision.server === null
         ? null

@@ -111,7 +111,8 @@ export class ItemAccess {
     return { access, item };
   }
 
-  private async accessTo(
+  /** What the viewer may do with a found item; `null` — it is closed to him. */
+  async accessTo(
     viewerId: string,
     item: { readonly ownerId: string },
     subject: SharedSubject,

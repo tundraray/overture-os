@@ -1,6 +1,7 @@
 import { AccessGrantsRepository } from './access-grants.repository';
 import { AppConsentsRepository } from './app-consents.repository';
 import { AppRecordsRepository } from './app-records.repository';
+import { AssistantActivitiesRepository } from './assistant-activities.repository';
 import { ModelsRepository } from './models.repository';
 import { CodeCallsRepository } from './code-calls.repository';
 import { MemoriesRepository } from './memories.repository';
@@ -41,6 +42,7 @@ import { TrainingsRepository } from './trainings.repository';
 export * from './access-grants.repository';
 export * from './app-consents.repository';
 export * from './app-records.repository';
+export * from './assistant-activities.repository';
 export * from './models.repository';
 export * from './code-calls.repository';
 export * from './memories.repository';
@@ -83,6 +85,7 @@ export const REPOSITORIES = [
   AccessGrantsRepository,
   AppConsentsRepository,
   AppRecordsRepository,
+  AssistantActivitiesRepository,
   ModelsRepository,
   CodeCallsRepository,
   MemoriesRepository,

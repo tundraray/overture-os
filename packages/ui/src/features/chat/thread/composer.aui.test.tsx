@@ -11,7 +11,11 @@ import userEvent from '@testing-library/user-event';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
 import type { ChipRecord, ConversationView } from '@overture-os/contracts';
 import type { ThreadsApiClient } from '@overture-os/client';
-import { currentUser, conversationView } from '@overture-os/contracts/testing';
+import {
+  confirmation,
+  currentUser,
+  conversationView,
+} from '@overture-os/contracts/testing';
 
 import {
   NEW_THREAD_TARGET,
@@ -104,9 +108,11 @@ function Place({
 async function renderPlace(
   status: 'working' | 'idle',
   services = createTestShellServices(),
+  decisions: ConversationView['decisions'] = [],
 ) {
   const view = conversationView({
     chat: { ...conversationView().chat, status },
+    decisions,
   });
   const api = stubApi(view);
   const feed = await loadedFeed(view, api);
@@ -151,8 +157,25 @@ describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, A
     expect(api.sendThreadMessage).not.toHaveBeenCalled();
   });
 
-  it('an idle agent has no «Interrupt»', async () => {
-    await renderPlace('idle');
+  // Catches: the button missing over the idle assistant's own open card, or doing nothing because the thread is not running.
+  it('an idle agent with its own card open is interrupted too', async () => {
+    const user = userEvent.setup();
+    const { api, threadId } = await renderPlace('idle', undefined, [
+      confirmation({
+        decisionId: 'd1',
+        agentId: conversationView().chat.rootAgentId,
+      }),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Interrupt' }));
+
+    expect(api.interruptThread).toHaveBeenCalledWith(threadId);
+  });
+
+  it('an idle agent has no «Interrupt», a card of its sub-agent included', async () => {
+    await renderPlace('idle', undefined, [
+      confirmation({ decisionId: 'd1', agentId: 'sub-agent' }),
+    ]);
     expect(
       screen.getByRole('textbox', { name: 'Message' }),
     ).toBeInTheDocument();

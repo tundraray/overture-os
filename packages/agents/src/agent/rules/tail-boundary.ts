@@ -33,7 +33,7 @@ function ownEntries(entries: readonly HistoryEntry[]): HistoryEntry[] {
 
 /**
  * The entries in whole steps: a step ends when every call of its model answer has its result, an answer without
- * calls at once; what comes before an answer goes with its step, what follows the last closed step goes with it.
+ * calls at once, one with a parked call with the next answer; what comes before an answer goes with its step, what follows the last closed step goes with it.
  */
 function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
   const steps: HistoryEntry[][] = [];
@@ -71,7 +71,7 @@ function tokensOf(entries: readonly HistoryEntry[]): number {
  * The tail of a compaction (context-compaction KD-5, AC-03.2): the longest end of the history the model reads
  * verbatim, in whole steps, that fits a quarter of the room the threshold leaves after the answer room. The last
  * step is always in it, even when larger than the room (then `oversized`), but the summary covers at least one
- * step: with a single step the tail is empty. A call and its result are never on different sides.
+ * step: with a single step the tail is empty. Only a parked call and its late result can be on different sides.
  */
 export function tailBoundary(input: {
   /** The history the step sees, in `seq` order: the own entries and the entries the step writes first. */

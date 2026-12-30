@@ -7,6 +7,7 @@ import { ArrowDownIcon, InfoIcon } from 'lucide-react';
 import type { Tray, TrayEntry } from '@overture-os/client';
 import { cn } from '../../../utils';
 import { agentDescription } from '../../../builtin-name';
+import { AssistantSource } from '../thread/source-caption';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   entryText,
@@ -83,9 +84,23 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
                     'transition-[grid-template-rows] duration-(--duration-fast) starting:grid-rows-[0fr]',
                 )}
               >
-                <div className="flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5">
-                  <span className="text-muted-foreground w-20 shrink-0 text-caption font-medium">
-                    {t(`source.${entry.source}`)}
+                <div
+                  className={cn(
+                    'flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5',
+                    entry.fromAssistant && 'flex-col gap-0',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'text-muted-foreground shrink-0 text-caption font-medium',
+                      !entry.fromAssistant && 'w-20',
+                    )}
+                  >
+                    {entry.fromAssistant ? (
+                      <AssistantSource />
+                    ) : (
+                      t(`source.${entry.source}`)
+                    )}
                   </span>
                   <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-ui break-words">
                     {entry.source === 'report'

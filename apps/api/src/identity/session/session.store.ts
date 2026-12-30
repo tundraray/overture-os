@@ -96,6 +96,7 @@ export class SessionStore {
         createdAt: row.userCreatedAt,
         newsSeenId: row.newsSeenId,
         tourDone: row.tourDoneAt !== null,
+        assistant: { threadId: row.assistantThreadId, name: row.assistantName },
       },
     };
   }
