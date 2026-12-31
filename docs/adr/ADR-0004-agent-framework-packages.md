@@ -13,7 +13,7 @@
 | Item | Content |
 |------|---------|
 | **Why now** | Runtime уже связан с Nest, а `mcp-source` и движок ещё не собраны: позже переносить пришлось бы и их |
-| **Known unknowns** | Нужен ли агентам движка экземпляр `Mastra` из `apps/api` — решает Design Doc `engine`; как матрица убийств запускает runtime без `nest build` — решает обновление `design-runtime.md` |
+| **Known unknowns** | Нужен ли агентам движка экземпляр `Mastra` из `apps/api` — решает Design Doc `engine`; как тесты с убийством процесса запускают runtime без `nest build` — решает обновление `design-runtime.md` |
 | **Kill criteria** | Два пакета меняются вместе в большинстве изменений — граница ложная, пакеты сливаются |
 
 ### Раскладка пакетов
@@ -23,7 +23,7 @@
 | Пакет | Чем владеет | Зависит от |
 |---|---|---|
 | `@overture-os/contracts` (есть) | zod-контракты API и данных runtime | — |
-| `@overture-os/db` | пул `pg`, клиент Drizzle, модель схемы `app` всех фич, миграции и их проверка | contracts |
+| `@overture-os/db` | пул `pg`, клиент Drizzle, модель схемы `app` всех фич и миграции | contracts |
 | `@overture-os/runtime` | задачи, события, outbox, восстановление; порт обработчика (`TaskHandler`) | contracts, db |
 | `@overture-os/mcp-fixture` | тестовый MCP-сервер | — (только в devDependencies) |
 | `apps/api` | HTTP, аутентификация, чат и беседы, модули Nest над пакетами, чтение окружения | рабочие пакеты |
@@ -73,7 +73,7 @@
 ### Positive Consequences
 
 - Запрет Mastra в db и runtime проверяют и объявленные зависимости (knip в CI), и lint
-- Тесты runtime с Postgres и матрица убийств поднимают только runtime и db
+- Тесты runtime с Postgres, в том числе с убийством процесса, поднимают только runtime и db
 
 ### Negative Consequences
 

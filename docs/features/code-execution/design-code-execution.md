@@ -188,7 +188,7 @@ Follows the [code system](../../code-system/README.md). Пакет `code-runner`
 | `scriptEndingOf` | — | new — KD-14 | чистая функция: конец задачи скрипта → исход, причина и текст; одна на представления, доставку и профиль запуска тренера |
 | Доставка (`packages/agents/src/agent/step/deliver.ts`) | — | extended — KD-14 | конец задачи `code_run` пишет запись `notice`, а не `child_report` |
 | `stop_agent`, `list_agents`, раздел `scripts` состояния, `ControlOperations.stop` | — | extended — KD-12 | видят и останавливают скрипт по id его задачи; `message_agent` и остальные операции отвечают на него как на отсутствующего агента |
-| `callRecords.close`, `closeOpen`, `markIntent` (`packages/agents/src/session/call-records.ts`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-6, KD-7 | `tool_result` вызова `run_code` закрывает и его открытые строки вызовов из кода, кроме вызова, который ушёл в фон (Invariant 4); `markIntent` пишет намерение и читающего запуска |
+| `callRecords.close`, `closeOpen`, `markIntent` (`packages/agents/src/tools/call-records.ts`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-6, KD-7 | `tool_result` вызова `run_code` закрывает и его открытые строки вызовов из кода, кроме вызова, который ушёл в фон (Invariant 4); `markIntent` пишет намерение и читающего запуска |
 | `kindTools` вида агента (`FILES_AND_CODE`) | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended — KD-3 | называет `run_code` среди собственных инструментов агента |
 | `ToolRegistry.toolsFor` | — | reused — KD-15 | даёт набор для `searchTools` |
 | Схема аргументов инструмента (`inputSchema`) | — | reused — KD-15 | модель и скрипт видят одну и ту же схему |
@@ -1360,3 +1360,4 @@ stateDiagram-v2
 | 1.19 | 2026-12-26 | По коду: скрипты дочерних агентов видны в их вкладках правой панели |
 | 1.20 | 2026-12-26 | По коду: скрипты показывает плашка над полем ввода вместе с деревом агентов |
 | 1.21 | 2026-12-30 | Вызов из кода проверяет и исполняет `CodeCalls.call` (KD-2, C3, Contract Definitions) |
+| 1.22 | 2026-12-31 | По коду: путь `call-records.ts` |
