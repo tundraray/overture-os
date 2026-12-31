@@ -17,6 +17,7 @@ import {
   formatQuota,
   resourceTableState,
   StateBadge,
+  useRecordDialog,
   type DataTableColumn,
   type DataTableRow,
 } from '@overture-os/ui';
@@ -25,13 +26,8 @@ import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
 
-import { GrantDialog, type GrantHolderRef } from './grant-dialog';
+import { GrantDialog, holderQuery, type GrantHolderRef } from './grant-dialog';
 import { QuotaDialog } from './quota-dialog';
-
-const holderQuery = (
-  holder: GrantHolderRef,
-): { roleId: string } | { userId: string } =>
-  holder.kind === 'role' ? { roleId: holder.id } : { userId: holder.id };
 
 /** The grants whose "Remove" is running, and the refusals shown under their rows. */
 type RowState = {
@@ -59,8 +55,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
 
   const [adding, setAdding] = useState(false);
   const [addEffect, setAddEffect] = useState<GrantEffect>('allow');
-  const [quotaOpen, setQuotaOpen] = useState(false);
-  const [quotaGrant, setQuotaGrant] = useState<Grant | null>(null);
+  const quota = useRecordDialog<Grant>();
 
   const setRowError = (id: string, text: ReactNode): void =>
     setRowState((current) => {
@@ -122,11 +117,6 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
     if (!open) grants.reload();
   };
 
-  const openQuota = (grant: Grant): void => {
-    setQuotaGrant(grant);
-    setQuotaOpen(true);
-  };
-
   const saved = (close: (open: boolean) => void) => (): void => {
     close(false);
     grants.reload();
@@ -175,7 +165,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
       actions:
         grant.effect === 'allow'
           ? [
-              { label: t('changeQuota'), onSelect: () => openQuota(grant) },
+              { label: t('changeQuota'), onSelect: () => quota.show(grant) },
               removeAction,
             ]
           : [removeAction],
@@ -219,10 +209,10 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
         onSaved={saved(setAdding)}
       />
       <QuotaDialog
-        open={quotaOpen}
-        onOpenChange={setQuotaOpen}
-        grant={quotaGrant}
-        onSaved={saved(setQuotaOpen)}
+        open={quota.open}
+        onOpenChange={quota.onOpenChange}
+        grant={quota.record}
+        onSaved={saved(quota.onOpenChange)}
       />
     </section>
   );

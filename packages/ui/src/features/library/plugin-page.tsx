@@ -32,6 +32,7 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  AdminTextField,
   Button,
   buttonVariants,
   CAPTION,
@@ -72,7 +73,7 @@ import { RecipientNoteView, RecordNote } from './definition-view';
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { describeLibraryError } from './library-errors';
 import { PluginActionList } from './plugin-action-list';
-import { AddToPluginDialog, droppedNames, TextInput } from './plugin-dialogs';
+import { AddToPluginDialog, droppedNames } from './plugin-dialogs';
 import { useRecordAction } from './record-action';
 import { MenuTrigger } from './record-card';
 import { RecordLabel } from './record-label';
@@ -379,6 +380,7 @@ function LeadPlugin({
   const activeRef = useRef<HTMLParagraphElement>(null);
   const baseRef = useRef<HTMLDivElement>(null);
   const reasonId = useId();
+  const fieldsId = useId();
   useFocusWhen(focusVersion === plugin.version, activeRef);
 
   const heldName = builtinName(plugin, locale);
@@ -481,7 +483,8 @@ function LeadPlugin({
   return (
     <>
       <div ref={baseRef} className="flex flex-col gap-4">
-        <TextInput
+        <AdminTextField
+          id={`${fieldsId}-name`}
           label={t('fields.name')}
           value={form.name}
           maxLength={RECORD_NAME_MAX_LENGTH}
@@ -491,7 +494,8 @@ function LeadPlugin({
             setErrors((current) => ({ ...current, name: undefined }));
           }}
         />
-        <TextInput
+        <AdminTextField
+          id={`${fieldsId}-description`}
           label={t('fields.description')}
           value={form.description}
           maxLength={RECORD_DESCRIPTION_MAX_LENGTH}

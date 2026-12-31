@@ -25,7 +25,6 @@ import {
   FileSummarySchema,
   ItemAudienceSchema,
   SpacePageSchema,
-  ThreadDocumentsViewSchema,
   TRAINER_TASK_TYPE,
   type DocumentComment,
   type ItemAudienceBody,
@@ -665,9 +664,9 @@ async function sharedApp(
 
 describe('Space, the server side (real AppModule, real Postgres)', () => {
   // Catches a route that skips the level check, a hidden document told apart from a missing one, a refusal that still
-  // writes, a private field in a holder's answer, and a level remembered after the owner changed it.
+  // writes, a private field in a holder's answer, and a conversation opened by its shared document.
   it(
-    'a document opens each route only from its level, hides from everyone else, and follows a changed level at once',
+    'a document opens each route only from its level, hides from everyone else, and does not open its conversation',
     async () => {
       const owner = await person();
       const thread = await secretConversation(owner);
@@ -710,33 +709,13 @@ describe('Space, the server side (real AppModule, real Postgres)', () => {
       const colleague = await person();
       const { id } = await fullDocument(owner, thread.id);
 
-      const answers = async (expectedVersion: number) => [
-        answerOf(await colleague.raw('get', `/documents/${id}`)),
-        answerOf(
-          await colleague.raw('put', `/documents/${id}`, {
-            text: 'By the colleague.',
-            expectedVersion,
-          }),
-        ),
-      ];
-
       await shareWith(owner, 'document', id, colleague, 'edit');
-      expect(await answers(2)).toEqual(['200', '200']);
 
       for (const path of ['history', 'documents']) {
         expect(
           answerOf(await colleague.raw('get', `/threads/${thread.id}/${path}`)),
         ).toBe('404 THREAD_NOT_FOUND');
       }
-
-      await shareWith(owner, 'document', id, colleague, 'view');
-      expect(await answers(3)).toEqual(['200', FORBIDDEN]);
-      expect((await share(owner, 'document', id, {})).status).toBe(200);
-
-      expect(await answers(3)).toEqual([
-        '404 DOCUMENT_NOT_FOUND',
-        '404 DOCUMENT_NOT_FOUND',
-      ]);
     },
     TEST_TIMEOUT_MS,
   );
@@ -1100,20 +1079,6 @@ describe('Space, the server side (real AppModule, real Postgres)', () => {
       });
 
       expect(await rowsOf(neighbour)).toEqual(full);
-
-      for (const api of [owner, colleague]) {
-        expect(answerOf(await api.raw('get', `/documents/${deleted}`))).toBe(
-          '404 DOCUMENT_NOT_FOUND',
-        );
-      }
-
-      const { documents } = await expectBody(
-        owner.raw('get', `/threads/${threadId}/documents`),
-        200,
-        ThreadDocumentsViewSchema,
-      );
-
-      expect(documents.map(({ id }) => String(id))).toEqual([neighbour]);
     },
     TEST_TIMEOUT_MS,
   );

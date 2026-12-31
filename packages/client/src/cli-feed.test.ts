@@ -27,13 +27,11 @@ const task = historyEntry({ kind: 'task', seq: 1 });
 const cliFeed = ({
   entries,
   status = 'idle',
-  offline = false,
   hasOlder = false,
   decisions = [],
 }: {
   entries: HistoryEntry[];
   status?: 'idle' | 'working' | 'awaiting_confirmation';
-  offline?: boolean;
   hasOlder?: boolean;
   decisions?: ReturnType<typeof confirmation>[];
 }): FeedMessage[] =>
@@ -51,7 +49,7 @@ const cliFeed = ({
             placeId: 'p1',
             model: null,
             effort: null,
-            offline,
+            offline: false,
             closed: null,
           },
         },
@@ -164,17 +162,6 @@ describe('the feed of a CLI', () => {
     }).at(-1);
 
     expect(turn?.status).toEqual({ type: 'running' });
-  });
-
-  // Catches: the line of the lost connection above the turn it speaks of.
-  it('ends with the lost connection', () => {
-    const last = cliFeed({
-      entries: [task, startsSubagent],
-      status: 'working',
-      offline: true,
-    }).at(-1);
-
-    expect(last && partsOf(last)).toMatchObject([{ type: 'data-cli-offline' }]);
   });
 
   // Catches: a failure that loses the time the limit is lifted, or a blocked message shown as a failed reply.

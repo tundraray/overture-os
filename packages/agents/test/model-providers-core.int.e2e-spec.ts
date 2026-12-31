@@ -14,7 +14,6 @@ import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
 import { runtimeModelCalls } from '@overture-os/db';
 import { newUser, waitFor, type Database } from '@overture-os/db/testing';
 import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { monthOf } from '@overture-os/runtime';
 
 import {
   createAgentsHarness,
@@ -80,9 +79,6 @@ const ROWS: Readonly<Record<ModelProviderKind, KindRow>> = {
     turnPath: '/v1/chat/completions',
   },
 };
-
-/** The key stored on the first provider between two calls. */
-const REPLACED_KEY = 'mp-fake-anthropic-key-2';
 
 /** The catalogue price of every model of the test: input 1, cache read 0.125, output 5 USD per million tokens. */
 const MODEL_PRICE: ModelPrice = {
@@ -337,7 +333,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
     readonly harness: AgentsHarness;
     readonly fakes: FakeProviders;
   } {
-    if (suite === undefined) throw new Error('The INT-1 harness did not start');
+    if (suite === undefined) throw new Error('The harness did not start');
 
     return suite;
   }
@@ -420,7 +416,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
     }
 
     if (failures.length > 0) {
-      throw new AggregateError(failures, 'INT-1 cleanup failed');
+      throw new AggregateError(failures, 'The cleanup failed');
     }
   }, TEST_TIMEOUT_MS);
 
@@ -574,66 +570,6 @@ describe('model providers: agents integration (real Postgres, provider faked on 
   );
 
   it(
-    'a key the administrator replaces between two calls of the same agent goes with the next call, without a restart',
-    async () => {
-      const { harness, fakes } = opened();
-      const row = ROWS.anthropic;
-      const ownerId = await newUser();
-      const sent = requestsFromNow(fakes);
-      fakes.anthropic.reply({ kind: 'answer', text: ['First answer'] });
-      fakes.anthropic.reply({ kind: 'answer', text: ['Second answer'] });
-      await setRootRecord(harness.library, readerRecord('anthropic'));
-
-      try {
-        const { agentId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'First question',
-          description: 'reader',
-        });
-
-        await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-
-        // When: the administrator stores a new key, and the same agent gets its next message
-        await harness.agents.providers.update(row.provider, {
-          apiKey: REPLACED_KEY,
-        });
-
-        await harness.sessions.send({
-          agentId,
-          ownerId,
-          text: 'Second question',
-        });
-
-        const lines = await waitFor(
-          async () => historyLines(await historyOf(harness, agentId, ownerId)),
-          (history) => history.length === 4,
-          'the answer to the second question',
-        );
-
-        // Then: both calls answered, the first with the first key, the second with the new one, on one instance
-        expect(lines).toEqual([
-          'task: First question',
-          'model_answer: First answer []',
-          'user_message: Second question',
-          'model_answer: Second answer []',
-        ]);
-
-        expect(sent().anthropic.map((request) => request.key)).toEqual([
-          row.key,
-          REPLACED_KEY,
-        ]);
-
-        expect(JSON.stringify(harness.logs)).not.toContain(REPLACED_KEY);
-      } finally {
-        await harness.agents.providers.update(row.provider, {
-          apiKey: row.key,
-        });
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
     'a stop while a `gemini` provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
     async () => {
       const { harness, fakes } = opened();
@@ -711,54 +647,6 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       expect(byKind((other) => sent()[other].length)).toEqual(
         byKind((other) => (other === kind ? 1 : 0)),
       );
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'a call that only reasons up to the output limit fails, and its reported usage is one ledger row at the catalogue price in the month spend',
-    async () => {
-      const { harness, fakes } = opened();
-      const row = ROWS.anthropic;
-      const ownerId = await newUser();
-      const sent = requestsFromNow(fakes);
-
-      fakes.anthropic.reply({
-        kind: 'reasoning_cut',
-        reasoning: ['Let me ', 'think'],
-      });
-
-      await setRootRecord(harness.library, readerRecord('anthropic'));
-
-      const { agentId } = await harness.sessions.start({
-        ownerId,
-        prompt: 'Think it over',
-        description: 'reader',
-      });
-
-      await waitForTaskStatus(harness, agentId, ownerId, 'failed');
-
-      // Then: one request, no retry; the call's row carries the reported usage, not an estimate
-      expect(sent().anthropic).toHaveLength(1);
-
-      const [logged, ...moreLogged] = harness.logs.filter(
-        (record) =>
-          record.message ===
-            'failed model request recorded with reported usage' &&
-          record.fields.model === row.model,
-      );
-
-      expect(moreLogged).toEqual([]);
-      expect(logged?.fields).toMatchObject({ estimated: false });
-
-      expect(await ledgerOf(harness.db, ownerId)).toEqual([
-        { ...answeredCallRow(row.model), callId: logged?.fields.callId },
-      ]);
-
-      // Then: the user's month spend includes it
-      expect(
-        await harness.runtime.ledger.monthSpend(ownerId, monthOf(new Date())),
-      ).toEqual({ costUsd: ANSWERED_CALL_COST_USD, calls: 1 });
     },
     TEST_TIMEOUT_MS,
   );

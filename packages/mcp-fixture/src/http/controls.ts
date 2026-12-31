@@ -11,13 +11,11 @@ import type { FixtureAuthorizationServer } from './authorization-server';
 import type { PersonalTokens } from './personal-tokens';
 
 /**
- * What the test controls change: the authorization server, the sources, the shared token per source and the
- * personal tokens.
+ * What the test controls change: the authorization server, the sources and the personal tokens.
  */
 export interface ControlTargets {
   readonly auth: FixtureAuthorizationServer;
   readonly sources: Readonly<Record<FixtureSource, FixtureServer>>;
-  readonly revokedShared: Set<FixtureSource>;
   readonly personalTokens: PersonalTokens;
 }
 
@@ -27,8 +25,6 @@ const RevokeSchema = z.strictObject({
   account: z.string().min(1),
   which: z.enum(['access', 'refresh', 'all']),
 });
-
-const RevokeSharedSchema = z.strictObject({ source: FixtureSourceSchema });
 
 const AddToolSchema = z.strictObject({
   source: FixtureSourceSchema,
@@ -71,9 +67,6 @@ export async function handleControl(
         targets.auth.revoke(account, which);
         break;
       }
-      case 'revoke-shared':
-        targets.revokedShared.add(RevokeSharedSchema.parse(body).source);
-        break;
       case 'add-tool': {
         const { source, name: toolName } = AddToolSchema.parse(body);
         targets.sources[source].addTool(addedTool(toolName));

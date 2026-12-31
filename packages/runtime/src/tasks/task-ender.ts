@@ -221,7 +221,8 @@ export class TaskEnder {
       status: TaskEndStatusSchema.parse(ended.status),
       failure: ended.failure as TaskFailure | null,
       delivered,
-      finishedAt: ended.finishedAt ?? new Date(),
+      // The write that ended the task set it.
+      finishedAt: ended.finishedAt!,
     };
 
     for (const { name, hook } of this.endHooks.list()) {
@@ -253,7 +254,6 @@ export class TaskEnder {
   ): Promise<InsertedMessage | undefined> {
     if (child.parentId === null || isMidStepQuestion(child)) return undefined;
 
-    const finishedAt = child.finishedAt ?? new Date();
     const status = TaskEndStatusSchema.parse(child.status);
 
     const payload: ChildFinishedPayload = {
@@ -261,7 +261,11 @@ export class TaskEnder {
       status,
       ...(status === completed && { result: child.result }),
       ...(child.failure !== null && { failure: child.failure as TaskFailure }),
-      durationMs: Math.max(0, finishedAt.getTime() - child.createdAt.getTime()),
+      durationMs: Math.max(
+        0,
+        // The write that ended the child set it.
+        child.finishedAt!.getTime() - child.createdAt.getTime(),
+      ),
     };
 
     return this.inbox.insertMessage({

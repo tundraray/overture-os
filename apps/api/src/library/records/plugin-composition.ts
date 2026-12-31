@@ -19,17 +19,14 @@ import { compareCodeUnits } from '../../common';
 export interface PluginRecordFact {
   readonly id: string;
   readonly name: string;
-  readonly description: string;
   readonly deleted: boolean;
   readonly versionId: string;
-  readonly version: number;
   readonly body: RecordBody;
 }
 
 /** A version the active release names. */
 export interface ReleaseVersionFact {
   readonly id: string;
-  readonly number: number;
   readonly body: RecordBody;
 }
 
@@ -51,8 +48,6 @@ export type CompositionView = 'release' | 'draft';
 interface ShownRecord {
   readonly id: string;
   readonly name: string;
-  readonly description: string;
-  readonly version: number;
   readonly draft: PluginDraft | null;
   readonly body: RecordBody;
 }
@@ -104,8 +99,6 @@ function releaseRecords(
     .map(({ record, version }) => ({
       id: record.id,
       name: record.name,
-      description: record.description,
-      version: version.number,
       draft: null,
       body: version.body,
     }));
@@ -130,8 +123,6 @@ function draftRecords(
       {
         id: record.id,
         name: record.name,
-        description: record.description,
-        version: record.version,
         draft,
         body: record.body,
       },
@@ -142,10 +133,10 @@ function draftRecords(
 /** The servers the records need, with the names of those records, and the ones the lead added himself, by name. */
 function compositionServers(
   shown: readonly ShownRecord[],
-  manual: readonly string[],
+  added: readonly string[],
 ): PluginComposition['servers'] {
-  const byName = new Map<string, { records: string[]; manual: boolean }>(
-    manual.map((server) => [server, { records: [], manual: true }]),
+  const recordsOf = new Map<string, string[]>(
+    added.map((server) => [server, []]),
   );
 
   for (const record of shown) {
@@ -156,18 +147,13 @@ function compositionServers(
     for (const server of servers) {
       if (server === ALL_SERVERS) continue;
 
-      const entry = byName.get(server) ?? { records: [], manual: false };
-
-      byName.set(server, {
-        ...entry,
-        records: [...entry.records, record.name],
-      });
+      recordsOf.set(server, [...(recordsOf.get(server) ?? []), record.name]);
     }
   }
 
-  return [...byName]
+  return [...recordsOf]
     .sort(([a], [b]) => compareCodeUnits(a, b))
-    .map(([name, entry]) => ({ name, ...entry }));
+    .map(([name, records]) => ({ name, records }));
 }
 
 /** The composition of the plugin; `versions` only to the one who leads it. */
@@ -187,8 +173,6 @@ export function pluginComposition(input: {
       id: record.id,
       kind: record.body.kind,
       name: record.name,
-      description: record.description,
-      version: record.version,
       draft: record.draft,
     })),
     servers: compositionServers(shown, input.release.servers),

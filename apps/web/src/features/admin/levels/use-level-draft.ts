@@ -10,6 +10,13 @@ import { logger } from '@/lib/logger';
 /** A row's level and its marks; the marks count only while the level is `pick`. */
 export type LevelValue<L extends string, M> = { level: L; marks: M };
 
+/** The marks a save sends: those of a level left behind stay in the draft's memory, only `pick` sends them. */
+export const sentMarks = <Mark>({
+  level,
+  marks,
+}: LevelValue<string, readonly Mark[]>): Mark[] =>
+  level === 'pick' ? [...marks] : [];
+
 /** One row of a level tab: a server of a role or a user, or a role of a server. */
 export type DraftRow<L extends string, M> = {
   key: string;

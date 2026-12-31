@@ -267,11 +267,10 @@ export class LibraryService {
     actor: LibraryActor,
     viewer: LibraryViewer,
     id: string,
-    operation: string,
   ): Promise<PluginRecord> {
     if (!viewer.active) throw notFound();
 
-    const record = await this.records.ledOne(actor, viewer, id, operation);
+    const record = await this.records.ledOne(actor, viewer, id);
     if (record === undefined || !isPlugin(record)) throw notFound();
 
     return record;
@@ -388,12 +387,7 @@ export class LibraryService {
   ): Promise<PluginRecord> {
     if (!viewer.active) throw notFound();
 
-    const record = await this.records.changeableOr403(
-      actor,
-      viewer,
-      id,
-      'release',
-    );
+    const record = await this.records.changeableOr403(actor, viewer, id);
 
     if (!isPlugin(record)) throw kindChangedError();
 
@@ -454,12 +448,7 @@ export class LibraryService {
   ): Promise<LibraryRecord> {
     if (!viewer.active) throw notFound();
 
-    const record = await this.records.changeableOr403(
-      actor,
-      viewer,
-      id,
-      'rollback',
-    );
+    const record = await this.records.changeableOr403(actor, viewer, id);
 
     if (!isPlugin(record) && record.body.kind !== 'app') throw notFound();
 
@@ -495,7 +484,7 @@ export class LibraryService {
       const row = isUuid(id) ? await this.repository.findAny(id) : undefined;
       if (row?.pluginId == null) throw notFound();
 
-      await this.ledPlugin(actor, viewer, row.pluginId, 'restore');
+      await this.ledPlugin(actor, viewer, row.pluginId);
       if (row.deletedAt === null) throw notFound();
       if ((await this.repository.restore(id)) === 'name_taken') {
         throw httpError('RECORD_NAME_TAKEN', 'own');
@@ -579,12 +568,7 @@ export class LibraryService {
   ): Promise<LibraryRecord> {
     if (!viewer.active) throw notFound();
 
-    const record = await this.records.changeableOr403(
-      actor,
-      viewer,
-      id,
-      'audience',
-    );
+    const record = await this.records.changeableOr403(actor, viewer, id);
 
     if (record.plugin !== null) throw readOnly();
 
@@ -618,7 +602,7 @@ export class LibraryService {
     const plugin =
       pluginId === undefined
         ? undefined
-        : await this.ledPlugin(actor, viewer, pluginId, 'copy');
+        : await this.ledPlugin(actor, viewer, pluginId);
 
     const [
       allowedModels,
@@ -661,7 +645,7 @@ export class LibraryService {
     const copied = await this.db.transaction(async () => {
       const inserted = await this.repository.insert({
         ownerId,
-        ...(plugin === undefined ? {} : { pluginId: plugin.id }),
+        pluginId: plugin?.id,
         // Into a plugin the copy keeps the source's name, without the copy mark.
         name: plugin === undefined ? plan.name : source.name,
         description: source.description,
@@ -716,12 +700,7 @@ export class LibraryService {
     const viewer = await this.identity.viewerOf(actor.id);
 
     await this.db.transaction(async () => {
-      const found = await this.records.changeableOr403(
-        actor,
-        viewer,
-        id,
-        'delete',
-      );
+      const found = await this.records.changeableOr403(actor, viewer, id);
 
       await this.records.deleteChecked(actor.id, found);
     });

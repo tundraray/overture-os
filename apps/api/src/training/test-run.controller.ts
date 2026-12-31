@@ -39,7 +39,7 @@ export class TestRunController {
   }
 
   /**
-   * 200 `{ version, activatedAt }`; 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_BASE_CHANGED,
+   * 200 `{ version }`; 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_BASE_CHANGED,
    * TRAINING_SKILL_UNAVAILABLE.
    */
   @RouteOutcome((activated: TrainingActivated) => ({

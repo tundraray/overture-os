@@ -56,7 +56,7 @@ import {
   type RunText,
 } from './judge';
 import { selfLearningSettings } from './mark';
-import { runsOf } from './past-run';
+import { answerOf, runsOf } from './past-run';
 import {
   attemptTaskNumbers,
   attemptTasks,
@@ -75,9 +75,9 @@ import {
 import { enoughTasks, nextAttempt } from './round-rules';
 import { readRunProfile } from './run-profile';
 import {
+  runStatuses,
   withStoppedBaseReset,
   withStoppedPairsReset,
-  type RunStatuses,
 } from './stopped-runs';
 import type { Trainer } from './trainer';
 import { reAsksOf } from './training-reads';
@@ -299,13 +299,7 @@ async function withRunsReset(
 
   if (ids.length === 0) return training;
 
-  const runs = await Promise.all(
-    ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
-  );
-
-  const statuses: RunStatuses = new Map(
-    runs.map((run) => [run.taskId, run.status]),
-  );
+  const statuses = await runStatuses(trainer.tasks, ids, agentOwner(ctx));
 
   if (open === undefined) {
     return {
@@ -1126,11 +1120,7 @@ async function pastOf(
   const task = await trainer.tasks.get(pastId, past.ownerId);
   return {
     task: await trainer.history.taskText(pastId),
-    original:
-      (await reportDocument(trainer, pastId)) ??
-      (task.status === 'completed'
-        ? reportOf(task.result)
-        : (task.failure?.message ?? '')),
+    original: (await reportDocument(trainer, pastId)) ?? answerOf(task) ?? '',
     reAsks:
       past.parentId === null
         ? []

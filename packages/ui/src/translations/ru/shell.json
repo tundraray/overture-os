@@ -1,7 +1,5 @@
 {
   "sidebar": {
-    "show": "Показать боковую панель",
-    "hide": "Скрыть боковую панель",
     "newChat": "Новый чат",
     "newChatTooltip": "Новый чат · {shortcut}",
     "panel": "Панель",
@@ -373,8 +371,6 @@
       "documents": "Документы",
       "files": "Файлы",
       "document": "Документ",
-      "plan": "План",
-      "offer": "Похожий агент",
       "memory": "Память",
       "activity": "Активность"
     },
@@ -438,7 +434,6 @@
     "restore": "Вернуть",
     "restoreName": "Вернуть «{title}» из архива",
     "actions": "Действия с чатом «{title}»",
-    "delete": "Удалить",
     "rowName": "{title}, в архиве с {date}",
     "foundRowName": "{title}, в архиве с {date}, {where}: {snippet}",
     "empty": "В архиве пока пусто",

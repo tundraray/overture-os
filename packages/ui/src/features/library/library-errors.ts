@@ -280,8 +280,6 @@ export function describeLibraryError(
 
 /** What the tool-call block knows about the refused call. */
 export type RefusalContext = {
-  /** `start_agent` or `start_deep_agent`. */
-  tool: string;
   kind: RecordKind;
   /** `refusalDetail.model` of the result, never the call's arguments. */
   model: string | null;

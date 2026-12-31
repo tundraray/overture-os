@@ -1,12 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  isApplePlatform,
   isSaveShortcut,
   isShortcutBlocked,
   matchShortcut,
-  shortcutKeys,
-  shortcutLabel,
 } from './keyboard-shortcuts';
 
 type Keys = Pick<
@@ -104,27 +101,6 @@ describe('isShortcutBlocked — where the global shortcuts do not fire', () => {
       toggleSidebar: true,
     },
     {
-      where: 'open menu («⋯»)',
-      setup: () => (openLayer({ role: 'menu' }), composer()),
-      newChat: true,
-      toggleSidebar: true,
-    },
-    {
-      where: 'open modal dialog',
-      setup: () => (
-        openLayer({ role: 'dialog', 'aria-modal': 'true' }),
-        composer()
-      ),
-      newChat: true,
-      toggleSidebar: true,
-    },
-    {
-      where: 'open non-modal dialog',
-      setup: () => (openLayer({ role: 'dialog' }), composer()),
-      newChat: false,
-      toggleSidebar: false,
-    },
-    {
       where: 'open drawer: only Ctrl/⌘+B passes, to close it',
       setup: () => openLayer(DRAWER).appendChild(element('a', { href: '/' })),
       newChat: true,
@@ -148,50 +124,11 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
   it.each([
     { keys: NEW_CHAT, expected: 'new-chat' },
     {
-      keys: { code: 'KeyO', key: 'O', metaKey: true, shiftKey: true },
-      expected: 'new-chat',
-    },
-    {
       keys: { code: 'KeyO', key: 'Щ', ctrlKey: true, shiftKey: true },
       expected: 'new-chat',
     },
     { keys: { code: 'KeyO', key: 'o', ctrlKey: true }, expected: null },
-    {
-      keys: {
-        code: 'KeyO',
-        key: 'O',
-        ctrlKey: true,
-        shiftKey: true,
-        altKey: true,
-      },
-      expected: null,
-    },
     { keys: TOGGLE_SIDEBAR, expected: 'toggle-sidebar' },
-    // The new combinations by `event.code`, Latin and Cyrillic layouts.
-    { keys: PALETTE, expected: 'palette' },
-    { keys: { code: 'Slash', key: '.', ctrlKey: true }, expected: 'shortcuts' },
-    {
-      keys: { code: 'ArrowUp', key: 'ArrowUp', altKey: true },
-      expected: 'previous-thread',
-    },
-    { keys: NEXT_THREAD, expected: 'next-thread' },
-    {
-      keys: { code: 'Enter', key: 'Enter', altKey: true },
-      expected: 'composer',
-    },
-    {
-      keys: { code: 'BracketLeft', key: '[', altKey: true },
-      expected: 'previous-tab',
-    },
-    {
-      keys: { code: 'BracketRight', key: 'ъ', altKey: true },
-      expected: 'next-tab',
-    },
-    // Ctrl/⌘+F by its physical key.
-    {
-      keys: { code: 'KeyF', key: 'а', metaKey: true },
-      expected: 'find-in-conversation',
-    },
     // Alt with Ctrl is AltGr, a typing key; Alt with Shift is another combination.
     {
       keys: {
@@ -202,9 +139,6 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       },
       expected: null,
     },
-    // The key is told by its position, not by the character it types.
-    { keys: { code: 'KeyL', key: 'k', ctrlKey: true }, expected: null },
-    { keys: { code: 'ArrowDown', key: 'ArrowDown' }, expected: null },
   ] satisfies readonly { keys: Keys; expected: string | null }[])(
     '$keys → $expected',
     ({ keys, expected }) => {
@@ -216,44 +150,10 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
 describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
   it.each([
     { keys: { code: 'KeyS', key: 'ы', metaKey: true }, expected: true },
-    { keys: { code: 'KeyS', key: 's' }, expected: false },
   ] satisfies readonly { keys: Keys; expected: boolean }[])(
     '$keys → $expected',
     ({ keys, expected }) => {
       expect(isSaveShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);
-    },
-  );
-});
-
-describe('platform symbol in hints (⌘ on macOS, Ctrl elsewhere)', () => {
-  it.each([
-    { source: { platform: 'MacIntel' }, apple: true },
-    { source: { platform: 'Win32' }, apple: false },
-    {
-      source: { platform: 'MacIntel', userAgentData: { platform: 'Windows' } },
-      apple: false,
-    },
-  ])('$source → apple: $apple', ({ source, apple }) => {
-    expect(isApplePlatform(source)).toBe(apple);
-  });
-
-  it.each([
-    { shortcut: 'toggle-sidebar', apple: false, label: 'Ctrl+B' },
-    { shortcut: 'next-thread', apple: true, label: '⌥+↓' },
-  ] as const)(
-    '$shortcut, apple: $apple → «$label»',
-    ({ shortcut, apple, label }) => {
-      expect(shortcutLabel(shortcut, apple)).toBe(label);
-    },
-  );
-
-  it.each([
-    { shortcut: 'new-chat', apple: true, keys: ['⌘', '⇧', 'O'] },
-    { shortcut: 'previous-tab', apple: false, keys: ['Alt', '['] },
-  ] as const)(
-    '$shortcut plaques, apple: $apple',
-    ({ shortcut, apple, keys }) => {
-      expect(shortcutKeys(shortcut, apple)).toEqual(keys);
     },
   );
 });

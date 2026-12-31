@@ -335,16 +335,8 @@ export class Dispatcher {
     handle: RunningStepHandle,
   ): Promise<Execution> {
     const run: Promise<HandlerEnd> = Promise.resolve()
-      .then(() => {
-        const handler = this.handlers.get(step.type);
-        if (!handler) {
-          throw new Error(
-            `No handler is registered for task type "${step.type}"`,
-          );
-        }
-
-        return handler.step(step);
-      })
+      // Only tasks of registered types are claimed.
+      .then(() => this.handlers.get(step.type)!.step(step))
       .then(
         (result): HandlerEnd => ({ kind: 'returned', result }),
         (error: unknown): HandlerEnd => ({ kind: 'threw', error }),

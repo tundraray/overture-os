@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import type { SetupServer } from 'msw/node';
-import { afterEach, expect, onTestFinished, vi, type Mock } from 'vitest';
+import { afterEach, expect, onTestFinished } from 'vitest';
 
 import type { LogFields, Logger, LogLevel } from '@overture-os/common';
 
@@ -86,7 +86,7 @@ export type LogEntry = { level: LogLevel; message: string; fields: LogFields };
 const entries: LogEntry[] = [];
 
 /** What the code under test wrote through `logger.*` during the current test. */
-export const logRecords: readonly LogEntry[] = entries;
+const logRecords: readonly LogEntry[] = entries;
 
 afterEach(() => {
   entries.length = 0;
@@ -205,26 +205,6 @@ export function expectNowhere(
       expect(text, 'arguments of a navigation').not.toContain(value);
     }
   }
-}
-
-// ---------------------------------------------------------------------------------------------------
-// Clipboard
-
-/**
- * Puts a spy at `navigator.clipboard.writeText` (jsdom has no clipboard). Call it after `userEvent.setup()`, which
- * installs its own clipboard on `navigator`.
- */
-export function stubClipboard(): Mock<Clipboard['writeText']> {
-  const writeText = vi
-    .fn<Clipboard['writeText']>()
-    .mockResolvedValue(undefined);
-
-  Object.defineProperty(navigator, 'clipboard', {
-    value: { writeText },
-    configurable: true,
-  });
-
-  return writeText;
 }
 
 // ---------------------------------------------------------------------------------------------------

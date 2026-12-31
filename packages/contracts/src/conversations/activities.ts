@@ -54,13 +54,7 @@ export const ActivityListSchema = z.object({
 export type ActivityList = z.infer<typeof ActivityListSchema>;
 
 /** What a progress entry links to. */
-export const ActivityLinkKindSchema = z.enum([
-  'chat',
-  'agent',
-  'document',
-  'task',
-]);
-export type ActivityLinkKind = z.infer<typeof ActivityLinkKindSchema>;
+const ActivityLinkKindSchema = z.enum(['chat', 'agent', 'document', 'task']);
 
 /**
  * A link of an entry, its record looked up at every read: `open` — the user sees it; `deleted` — it is gone;

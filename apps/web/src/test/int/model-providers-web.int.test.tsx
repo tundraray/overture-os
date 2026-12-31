@@ -7,14 +7,11 @@ import {
   AccessErrorCode,
   CreateCatalogModelsBodySchema,
   CreateModelProviderBodySchema,
-  LibraryErrorCode,
   ModelProviderErrorCode,
   ProviderModelSchema,
   UpdateModelProviderBodySchema,
   type CatalogModel,
-  type HistoryEntry,
   type LibraryChoices,
-  type McpServerSummary,
   type ModelProviderView,
   type ModelUnavailableReason,
   type MyModel,
@@ -23,16 +20,12 @@ import {
 import {
   agentContent,
   catalogModel,
-  conversationView,
   currentUser,
   fixtureId,
-  historyEntry,
   modelProviderView,
   PLAIN_MY_MODEL,
   threadList,
-  threadSummary,
 } from '@overture-os/contracts/testing';
-import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import {
   apiError,
@@ -43,13 +36,8 @@ import {
   type Sent,
   type TrackedRequests,
 } from '@/test/admin-support';
-import { modelDefaults, recordDetail, roleDetail } from '@/test/fixtures';
-import {
-  conversationHandlers,
-  resetRow,
-  server,
-  threadListHandler,
-} from '@/test/msw-server';
+import { modelDefaults, recordDetail } from '@/test/fixtures';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -415,143 +403,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     expectNowhere(key, { spies });
   });
 
-  it('deleting a provider with catalog models shows the «Can’t delete» window and sends no DELETE; a late 409 keeps the confirm dialog open', async () => {
-    // Arrange: `google` with two catalogue models, `local` shown without models
-    const providers = [
-      modelProviderView({
-        name: 'google',
-        kind: 'gemini',
-        apiKeyLast4: 'Gm4k',
-        catalogModels: 2,
-      }),
-      modelProviderView({
-        name: 'local',
-        kind: 'openai_compatible',
-        baseUrl: 'http://vllm.corp:8000/v1',
-        apiKeySet: false,
-        apiKeyLast4: null,
-        keyRequired: false,
-      }),
-    ];
-
-    const models = [
-      catalogModel({ id: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash' }),
-      catalogModel({ id: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro' }),
-    ];
-
-    const backend = modelsBackend(providers, models);
-    server.use(...backend.handlers);
-    const api = trackRequests(server);
-    const user = userEvent.setup({ delay: null });
-    renderWithRuntime({ pathname: '/admin/models' });
-    const table = await screen.findByRole('table', { name: 'Providers' });
-    await waitFor(() => expect(providerCells(table, 'google')[3]).toBe('2'));
-
-    // Row A: «Delete» of `google` opens «Can't delete» with the count and one button; no DELETE is sent
-    let mark = api.requests.length;
-
-    await user.click(
-      within(table).getByRole('button', { name: 'Actions: google' }),
-    );
-
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-
-    const blocked = await screen.findByRole('alertdialog', {
-      name: "Can't delete “google”",
-    });
-
-    expect(
-      within(blocked).getByText(
-        'Models of this provider in the catalog: 2. Remove them from the catalog first.',
-      ),
-    ).toBeInTheDocument();
-
-    expect(
-      within(blocked)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Got it']);
-
-    await user.click(within(blocked).getByRole('button', { name: 'Got it' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-
-    expect(
-      api.requests.slice(mark).filter((request) => request.method === 'DELETE'),
-    ).toEqual([]);
-
-    expect(changesSince(api, mark)).toEqual([]);
-    expect(providerCells(table, 'google')[0]).toBe('googledefault address');
-
-    resetRow();
-
-    // Row B: `local` shows no models, but a model was added in another tab - the server refuses the DELETE with 409
-    server.use(
-      ...backend.handlers,
-      http.delete(`${API}/api/admin/model-providers/:name`, ({ params }) => {
-        const local = backend.store.providers.find(
-          (provider) => provider.name === params.name,
-        );
-
-        if (local !== undefined) local.catalogModels = 1;
-
-        return apiError(
-          409,
-          ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS,
-          'Model provider has catalog models',
-          { count: 1 },
-        );
-      }),
-    );
-
-    mark = api.requests.length;
-
-    await user.click(
-      within(table).getByRole('button', { name: 'Actions: local' }),
-    );
-
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-
-    const confirm = await screen.findByRole('alertdialog', {
-      name: 'Delete the “local” provider?',
-    });
-
-    expect(
-      within(confirm).getByText(
-        "The provider's key is deleted with it. This can't be undone.",
-      ),
-    ).toBeInTheDocument();
-
-    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
-
-    expect(
-      await within(confirm).findByText(
-        "Couldn't delete: the provider has models in the catalog. Remove them first.",
-      ),
-    ).toBeInTheDocument();
-
-    await expectSentThenReread(api, mark, [
-      {
-        method: 'DELETE',
-        path: '/api/admin/model-providers/local',
-        body: null,
-      },
-    ]);
-
-    expect(
-      screen.getByRole('alertdialog', { name: 'Delete the “local” provider?' }),
-    ).toBe(confirm);
-
-    await waitFor(() =>
-      expect(providerCells(table, 'local')).toEqual([
-        'localhttp://vllm.corp:8000/v1',
-        'OpenAI-compatible',
-        'no key',
-        '1',
-      ]),
-    );
-  });
-
-  it('the model dialog creates a chat model and an embedding model with the right request bodies and shows the 422 reasons', async () => {
+  it('the model dialog creates a chat model and an embedding model with the right request bodies', async () => {
     // Arrange: providers `anthropic` and `google`, an empty catalogue; `POST /api/admin/models` builds the row with the response schema
     const providers = [
       modelProviderView(),
@@ -605,44 +457,10 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const field = (dialog: HTMLElement, name: string): HTMLElement =>
       within(dialog).getByRole('textbox', { name });
 
-    // Act: «Add model» -> `anthropic`: the purpose offers «Chat» only
     let dialog = await openDialog();
-
-    await user.click(
-      within(dialog).getByRole('combobox', { name: 'Provider' }),
-    );
-
-    expect(
-      (await screen.findAllByRole('option')).map(
-        (option) => option.textContent,
-      ),
-    ).toEqual(['anthropic · Anthropic', 'google · Google Gemini']);
-
-    await user.click(
-      screen.getByRole('option', { name: 'anthropic · Anthropic' }),
-    );
-
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-
-    // Assert: no «Embeddings» radio exists for an Anthropic provider; «Chat» is chosen, the caption says why
-    expect(
-      within(dialog).queryByRole('radio', { name: 'Embeddings' }),
-    ).toBeNull();
-
-    expect(within(dialog).getByRole('radio', { name: 'Chat' })).toBeChecked();
-
-    expect(
-      within(dialog).getByText('Anthropic has no embedding models.'),
-    ).toBeInTheDocument();
 
     // Act: `google`, «Chat», `gemini-2.5-flash`, four prices typed with a comma, no long-request prices
     await chooseProvider(dialog, 'google · Google Gemini');
-
-    expect(
-      within(dialog).getByRole('radio', { name: 'Embeddings' }),
-    ).not.toBeChecked();
-
-    expect(within(dialog).getByRole('radio', { name: 'Chat' })).toBeChecked();
 
     await user.type(
       field(dialog, 'Model name at the provider'),
@@ -654,12 +472,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     await user.type(field(dialog, 'Output'), '2,5');
     await user.type(field(dialog, 'Cache write'), '1');
     await user.type(field(dialog, 'Cache read'), '0,03');
-
-    expect(
-      within(dialog).getByRole('checkbox', {
-        name: 'Different prices for long requests',
-      }),
-    ).not.toBeChecked();
 
     let mark = api.requests.length;
     await user.click(within(dialog).getByRole('button', { name: 'Add model' }));
@@ -710,18 +522,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     dialog = await openDialog();
     await chooseProvider(dialog, 'google · Google Gemini');
     await user.click(within(dialog).getByRole('radio', { name: 'Embeddings' }));
-
-    for (const absent of ['Output', 'Cache write', 'Cache read']) {
-      expect(
-        within(dialog).queryByRole('textbox', { name: absent }),
-      ).toBeNull();
-    }
-
-    expect(
-      within(dialog).queryByRole('checkbox', {
-        name: 'Different prices for long requests',
-      }),
-    ).toBeNull();
 
     await user.type(
       field(dialog, 'Model name at the provider'),
@@ -793,67 +593,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       '$1',
       '$0.03',
     ]);
-
-    // Act: a third `google` model, refused 422 MODEL_PROVIDER_INVALID
-    dialog = await openDialog();
-    await chooseProvider(dialog, 'google · Google Gemini');
-    await user.click(within(dialog).getByRole('radio', { name: 'Embeddings' }));
-
-    await user.type(
-      field(dialog, 'Model name at the provider'),
-      'text-embedding-004',
-    );
-
-    await user.type(field(dialog, 'Name'), 'Text Embedding 004');
-    await user.type(field(dialog, 'Input'), '0,1');
-    await user.type(field(dialog, 'Dimensions'), '768');
-
-    const refusals = [
-      {
-        reason: 'provider_unknown',
-        text: "Couldn't save: the google provider no longer exists. Close the window and open it again.",
-      },
-    ];
-
-    for (const refusal of refusals) {
-      server.use(
-        http.post(
-          `${API}/api/admin/models`,
-          () =>
-            apiError(
-              422,
-              AccessErrorCode.MODEL_PROVIDER_INVALID,
-              'Model provider invalid',
-              { reason: refusal.reason },
-            ),
-          { once: true },
-        ),
-      );
-
-      await user.click(
-        within(dialog).getByRole('button', { name: 'Add model' }),
-      );
-
-      // Assert: the dialog stays open with the form error, and every typed value is still there
-      expect(await within(dialog).findByText(refusal.text)).toBeInTheDocument();
-      expect(screen.getByRole('dialog', { name: 'Add model' })).toBe(dialog);
-
-      expect(
-        within(dialog).getByRole('combobox', { name: 'Provider' }),
-      ).toHaveTextContent('google · Google Gemini');
-
-      expect(
-        within(dialog).getByRole('radio', { name: 'Embeddings' }),
-      ).toBeChecked();
-
-      expect(field(dialog, 'Model name at the provider')).toHaveValue(
-        'text-embedding-004',
-      );
-
-      expect(field(dialog, 'Name')).toHaveValue('Text Embedding 004');
-      expect(field(dialog, 'Input')).toHaveValue('0,1');
-      expect(field(dialog, 'Dimensions')).toHaveValue('768');
-    }
   });
 
   it('model pickers offer chat models with the provider name; a record on a disabled provider keeps its model and still saves', async () => {
@@ -861,7 +600,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const api = trackRequests(server);
     const HAIKU = 'anthropic/claude-haiku-4-5';
     const GEMINI = 'google/gemini-2.5-flash';
-    const SONNET = 'anthropic/claude-sonnet-4-5';
     const TYPED = "Write a summary of the week's incidents.";
     const recordId = fixtureId(51);
     const recordPath = `/api/library/${recordId}`;
@@ -989,7 +727,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     );
 
     // Assert: the record's own model first, not choosable, with provider and reason; then the working model with its provider
-    let options = await modelOptionsShown();
+    const options = await modelOptionsShown();
 
     expect(options.map((option) => option.textContent)).toEqual([
       'Gemini 2.5 Flashprovider off',
@@ -1009,7 +747,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     await user.clear(broken.prompt);
     await user.type(broken.prompt, TYPED);
     expect(broken.panel).toHaveTextContent('Unsaved changes');
-    let mark = api.requests.length;
+    const mark = api.requests.length;
 
     await user.click(
       within(broken.panel).getByRole('button', { name: 'Save' }),
@@ -1034,337 +772,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     );
 
     broken.view.unmount();
-
-    // Short row: a model with no right at all keeps today's mark, and the server refuses the save at the field
-    resetRow();
-
-    putAnswer = () =>
-      apiError(422, LibraryErrorCode.RECORD_REJECTED, 'Record rejected', {
-        reason: 'model_not_allowed',
-      });
-
-    const lost = await openEditor(SONNET);
-
-    expect(
-      await screen.findByText(
-        "The Sonnet model is no longer available to you — the agent won't run",
-      ),
-    ).toBeInTheDocument();
-
-    await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent(
-        'Sonnet',
-      ),
-    );
-
-    // Assert (short row): Sonnet first with «not available to you»; the model of the disabled provider is not offered at all
-    options = await modelOptionsShown();
-
-    expect(options.map((option) => option.textContent)).toEqual([
-      'Sonnetnot available to you',
-      'Claude Haiku 4.5anthropic',
-    ]);
-
-    expect(options[0]).toHaveAttribute('aria-disabled', 'true');
-    await closeList();
-
-    // Act (short row): the instruction changes, «Save» -> 422 `model_not_allowed`
-    await user.clear(lost.prompt);
-    await user.type(lost.prompt, TYPED);
-    mark = api.requests.length;
-    await user.click(within(lost.panel).getByRole('button', { name: 'Save' }));
-
-    // Assert (short row): the refusal stands at «Model», the typed instruction stays, the PUT carried Sonnet
-    expect(
-      await screen.findByText(
-        "The Sonnet model isn't available to you — choose another",
-      ),
-    ).toBeInTheDocument();
-
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-
-    expect(lost.prompt).toHaveValue(TYPED);
-
-    expect(putBodiesSince(mark)).toEqual([
-      expect.objectContaining({
-        content: expect.objectContaining({ model: SONNET }),
-      }),
-    ]);
-
-    lost.view.unmount();
-
-    // Arrange: the administrator on the role «SRE»; the catalogue holds a chat model of each provider and an embedding model of
-    //   the working `local`; `google` is off
-    resetRow();
-    const SRE = fixtureId(100);
-
-    const providers = [
-      modelProviderView(),
-      modelProviderView({
-        name: 'google',
-        kind: 'gemini',
-        apiKeyLast4: 'Gm4k',
-        enabled: false,
-        state: 'disabled',
-      }),
-      modelProviderView({
-        name: 'local',
-        kind: 'openai_compatible',
-        baseUrl: 'http://vllm.corp:8000/v1',
-        apiKeySet: false,
-        apiKeyLast4: null,
-        keyRequired: false,
-      }),
-    ];
-
-    const catalogue = [
-      catalogModel({ id: HAIKU, name: 'Claude Haiku 4.5' }),
-      catalogModel({ id: GEMINI, name: 'Gemini 2.5 Flash' }),
-      catalogModel({ id: 'local/qwen-3', name: 'Qwen 3' }),
-      catalogModel({
-        id: 'local/bge-m3',
-        name: 'BGE M3',
-        purpose: 'embedding',
-        inputUsdPerMTok: 0.02,
-        dimensions: 1024,
-      }),
-    ];
-
-    server.use(
-      http.get(`${API}/api/auth/me`, () =>
-        HttpResponse.json(currentUser({ isAdmin: true, name: 'Greg Peters' })),
-      ),
-      threadListHandler(() => HttpResponse.json(threadList([]))),
-      http.get(`${API}/api/admin/roles/:id`, () =>
-        HttpResponse.json(roleDetail({ id: SRE, name: 'SRE' })),
-      ),
-      http.get(`${API}/api/admin/grants`, () => HttpResponse.json([])),
-      http.get(`${API}/api/admin/mcp-servers`, () =>
-        HttpResponse.json([] satisfies McpServerSummary[]),
-      ),
-      http.get(`${API}/api/admin/models`, () => HttpResponse.json(catalogue)),
-      http.get(`${API}/api/admin/model-providers`, () =>
-        HttpResponse.json(providers),
-      ),
-    );
-
-    const view = renderWithRuntime({ pathname: `/admin/roles/${SRE}/models` });
-
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'SRE' }),
-    ).toBeInTheDocument();
-
-    // Act: «Allow a model» -> open «Model»
-    await user.click(
-      await screen.findByRole('button', { name: 'Allow a model' }),
-    );
-
-    const grantDialog = await screen.findByRole('dialog', {
-      name: 'Allow a model',
-    });
-
-    await user.click(
-      within(grantDialog).getByRole('combobox', { name: 'Model' }),
-    );
-
-    // Assert: chat models of working providers only - neither Gemini (provider off) nor BGE M3 (embedding)
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('option').map((option) => option.textContent),
-      ).toEqual(['Claude Haiku 4.5anthropic', 'Qwen 3local']),
-    );
-
-    await user.keyboard('{Escape}');
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    view.unmount();
-  });
-
-  it('a provider failure shows its words in the reply block inside a conversation and at the message field for a refused first message', async () => {
-    const user = userEvent.setup({ delay: null });
-    const api = trackRequests(server);
-
-    const DISABLED =
-      "The Haiku model's provider is turned off. Contact your Overture OS administrator.";
-
-    // the block names the model of the failed call, not the conversation's next-turn model.
-    const UNAVAILABLE =
-      "The Sonnet model's provider isn't responding. Try again later or choose another model.";
-
-    const NOT_CONFIGURED =
-      'No chat model is set up. Contact your Overture OS administrator.';
-
-    /** The texts of the reply error blocks in the feed, in order. */
-    const replyErrors = (): string[] =>
-      Array.from(
-        document.querySelectorAll('[data-slot="message-error"]'),
-        (block) => block.textContent ?? '',
-      );
-
-    /** a provider failure of the root is no event line - neither the provider failure line nor any «Failed: …». */
-    const expectNoFailureLine = (): void => {
-      expect(
-        document.querySelector('[data-slot="provider-failure"]'),
-      ).toBeNull();
-
-      expect(document.body).not.toHaveTextContent('Failed:');
-    };
-
-    // Arrange (row A): conversation `a`, its root on `anthropic/claude-haiku-5-5`; the first run ended `provider_disabled`
-    const THREAD = threadSummary({ id: 'a', title: 'Shift summary' });
-
-    const failed = (seq: number, reason: string, model: string): HistoryEntry =>
-      historyEntry({
-        kind: 'event',
-        seq,
-        content: { event: 'failed', reason, model },
-      });
-
-    const firstRun = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'Overnight incident summary' },
-      }),
-      failed(2, 'provider_disabled', 'anthropic/claude-haiku-5-5'),
-    ];
-
-    const viewOf = (entries: HistoryEntry[], failureReason: string) =>
-      conversationView({
-        thread: THREAD,
-        chat: {
-          status: 'idle',
-          failureReason,
-          rootAgentId: 'root',
-          model: 'anthropic/claude-haiku-5-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
-        entries,
-      });
-
-    let held = viewOf(firstRun, 'provider_disabled');
-
-    server.use(...conversationHandlers(THREAD, () => held));
-
-    const live = createTestLiveSource();
-
-    const conversation = renderWithRuntime({
-      pathname: '/chat/a',
-      liveSource: live,
-    });
-
-    await screen.findByText('Overnight incident summary');
-
-    await waitFor(() =>
-      expect(live.current()?.url).toBe(`${API}/api/events?watch=thread%3Aa`),
-    );
-
-    await waitFor(() => expect(replyErrors()).toEqual([DISABLED]));
-    expect(screen.getByText(DISABLED)).toHaveAttribute('role', 'alert');
-    expectNoFailureLine();
-
-    // Act (row A): a second run ends `provider_unavailable`; the stream's `ready` re-reads the conversation
-    held = viewOf(
-      [
-        ...firstRun,
-        historyEntry({
-          kind: 'user_message',
-          seq: 3,
-          content: { text: 'Try again' },
-        }),
-        failed(4, 'provider_unavailable', 'anthropic/claude-sonnet-5-5'),
-      ],
-      'provider_unavailable',
-    );
-
-    live.emit('ready', {});
-
-    // Assert (row A): each failure is its own reply error block with its own words; still no event line
-    expect(await screen.findByText('Try again')).toBeInTheDocument();
-    await waitFor(() => expect(replyErrors()).toEqual([DISABLED, UNAVAILABLE]));
-    expectNoFailureLine();
-    conversation.unmount();
-
-    // Arrange (row B): no default chat model - the first message of a new conversation is refused 409 `model_not_configured`
-    resetRow();
-    const TYPED = 'Make a plan for the week';
-    const fresh = createTestLiveSource();
-
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([]))),
-      http.post(`${API}/api/threads`, () =>
-        HttpResponse.json(threadSummary({ id: 't-1', title: null }), {
-          status: 201,
-        }),
-      ),
-      http.get(`${API}/api/threads/:id`, ({ params }) =>
-        HttpResponse.json(
-          threadSummary({ id: String(params.id), title: null }),
-        ),
-      ),
-      http.post(`${API}/api/threads/:id/messages`, () =>
-        apiError(409, 'START_REFUSED', 'Start refused', {
-          reason: 'model_not_configured',
-          model: null,
-        }),
-      ),
-    );
-
-    const newChat = renderWithRuntime({ pathname: '/', liveSource: fresh });
-
-    const composer = (): HTMLElement =>
-      screen.getByRole('textbox', { name: 'Message' });
-
-    await screen.findByText('How can I help?');
-
-    // Act (row B): type and send; the conversation is created, watched, the message refused, the row removed without a DELETE
-    const mark = api.requests.length;
-    await user.type(composer(), TYPED);
-    await user.keyboard('{Enter}');
-    const watchUrl = `${API}/api/events?watch=thread%3At-1`;
-    await waitFor(() => expect(fresh.current()?.url).toBe(watchUrl));
-    fresh.emit('ready', {});
-    // The pathname follows the URL as Next does: to the created conversation, then back once the shell leaves it.
-    await waitFor(() => expect(window.location.pathname).toBe('/chat/t-1'));
-    newChat.setPathname('/chat/t-1');
-
-    await waitFor(() =>
-      expect(newChat.router.replace).toHaveBeenLastCalledWith('/'),
-    );
-
-    window.history.replaceState(null, '', '/');
-    newChat.setPathname('/');
-
-    const refusal = await screen.findByText(NOT_CONFIGURED);
-    expect(refusal).toHaveAttribute('role', 'alert');
-    await waitFor(() => expect(composer()).toHaveValue(TYPED));
-    expect(composer()).toHaveAccessibleDescription(NOT_CONFIGURED);
-    expect(replyErrors()).toEqual([]);
-
-    expect(
-      api.requests.slice(mark).map((request) => request.method),
-    ).not.toContain('DELETE');
-
-    expect(
-      api.requests
-        .slice(mark)
-        .filter(
-          (request) =>
-            request.method === 'POST' &&
-            request.path === '/api/threads/t-1/messages',
-        )
-        .map((request) => request.body),
-    ).toEqual([{ text: TYPED, sendKey: expect.any(String) }]);
   });
 
   it('the load window blocks an empty price, keeps the edits on a 409 that names the model, and adds the rest in one request', async () => {

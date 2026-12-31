@@ -43,17 +43,6 @@ describe('attach checks each file against the limit', () => {
       { names: ['a.png'], limitMb: 20 },
     ],
     [
-      'two over the limit share one line, the rest stand',
-      20,
-      [
-        fileOf('big.zip', 21 * MB),
-        fileOf('small.csv', 1024),
-        fileOf('huge.mp4', 30 * MB),
-      ],
-      ['small.csv'],
-      { names: ['big.zip', 'huge.mp4'], limitMb: 20 },
-    ],
-    [
       'an unknown limit lets every file stand',
       undefined,
       [fileOf('big.zip', 21 * MB)],

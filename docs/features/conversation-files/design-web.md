@@ -48,7 +48,7 @@
 
 Диалог модели получает в значениях формы поле `vision` рядом с `reasoning`, которое добавляет turn-context web, и это поле в телах создания и правки. Обе отметки рисует один компонент `CapabilityMark`, которому передают способность: рассуждение или `vision`. Смена назначения на «Эмбеддинги» сбрасывает `vision` тем же путём. Каталог пишет в колонке «Назначение» способности модели одной строкой MC-10.
 
-Предел — новая форма `FileSettingsForm` последним блоком страницы «Модели» со своим чтением `adminApi.files`, как `ToolResultSettingsForm`: блок грузится и падает сам по себе (CF-10). Форма — поле и «Сохранить» в одном ряду по варианту «Сохранение на месте» [формы настроек](../../design-system/components/settings-form.md). `AdminForm` не подошёл: его действия стоят под формой, а третий вариант ради одного места заводить не стоит. Поле — `AdminTextField`, который получает необязательное свойство `action`: кнопку в ряду поля. Остальные поля панели его не передают и выглядят как раньше. Правило поля — целое число от 1 до 25 (`MAX_FILE_MB_MAX` из contracts), ключ ошибки MC-11. Верхняя граница идёт от пересылки `/api`: сервер Next пропускает тело не больше 30 МБ, а файлу нужен запас на обёртку `multipart/form-data`.
+Предел — новая форма `FileSettingsForm` последним блоком страницы «Модели» со своим чтением `adminApi.files`, как `ToolResultSettingsForm`: блок грузится и падает сам по себе (CF-10). Форма — общий `AdminForm` в варианте страницы с одним полем `AdminTextField`; «Сохранить» стоит под полем. После сохранения появляется уведомление, и блок читает предел заново. Правило поля — целое число от 1 до 25 (`MAX_FILE_MB_MAX` из contracts), ключ ошибки MC-11. Верхняя граница идёт от пересылки `/api`: сервер Next пропускает тело не больше 30 МБ, а файлу нужен запас на обёртку `multipart/form-data`.
 
 ## Terms
 
@@ -99,8 +99,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | вид «Файлы» | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | Пробовали тело «Документов»: оно читает документы блокнота, а не файлы; новый вид устроен как оно, загрузка и ошибка — общие `TabLoading` и `TabError` (KD-6) |
 | поле правки сообщения | — | extended | Плитки сообщения и отправка без текста (CF-11) |
 | диалог и каталог моделей | — | extended | Отметка `vision` и подпись назначения; `CapabilityMark` — отметка рассуждения и `vision` (KD-7) |
-| `AdminTextField` | — | extended | Свойство `action` — кнопка в ряду поля (KD-7) |
-| `FileSettingsForm` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | Пробовали `AdminForm`: действия под формой, а спецификация ставит «Сохранить» рядом с полем (KD-7) |
+| `FileSettingsForm` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | Формы предела файла в панели нет; собрана из `SettingsSection`, `AdminForm` и `AdminTextField` (KD-7) |
 | `formats.fileSize` и форматер размера | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | Форматер выходит из `content/file.tsx` в общий модуль форматов; килобайты целыми по Content Rules спецификации; мегабайт — `MEGABYTE` из contracts |
 
 ## Acceptance Criteria
@@ -666,3 +665,4 @@ stateDiagram-v2
 | 1.10 | 2026-12-26 | По коду: чат сабагента — вкладка правой панели (Snapshot, KD-2, KD-5, Acceptance Criteria, Contract Definitions) |
 | 1.11 | 2026-12-26 | По коду: байты файла — по адресу `/api/files/:fileId/content` без беседы (KD-5, C3, Flow 2, Contract Definitions) |
 | 1.12 | 2026-12-30 | По коду: вид «Файлы» объявлен в `TabSchema`, перечитывание — `useReloadOnThreadChange` |
+| 1.13 | 2026-12-31 | По коду: форма предела файла — `AdminForm`, «Сохранить» под полем (KD-7, Building-block Inventory) |

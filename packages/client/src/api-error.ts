@@ -41,25 +41,3 @@ export function apiErrorFields(data: unknown) {
     ...(invalid.success && { violations: invalid.data.violations }),
   };
 }
-
-/** The fields that explain a refusal. */
-const ThreadRefusalSchema = z.object({
-  code: ApiErrorSchema.shape.errorCode.unwrap(),
-  reason: ApiErrorSchema.shape.reason,
-  model: ErrorModelSchema.shape.model.optional(),
-  limitMb: FileTooLargeErrorSchema.shape.limitMb.optional(),
-  fileName: ImportFileTooLargeErrorSchema.shape.fileName.optional(),
-  violations: AnswersInvalidErrorSchema.shape.violations.optional(),
-  testRun: z
-    .object({
-      id: TestRunRunningErrorSchema.shape.threadId,
-      title: TestRunRunningErrorSchema.shape.threadTitle,
-    })
-    .optional(),
-});
-
-export type ThreadRefusal = z.infer<typeof ThreadRefusalSchema>;
-
-export function threadRefusal(error: unknown): ThreadRefusal | undefined {
-  return ThreadRefusalSchema.safeParse(error).data;
-}

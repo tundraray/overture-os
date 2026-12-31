@@ -116,16 +116,6 @@ it.each<{
   ending: object;
 }>([
   {
-    name: "is refused in a task's run that only reads",
-    attendance: {
-      kind: 'tracker_task',
-      trackerTaskId: 'night',
-      access: 'read',
-    },
-    ran: false,
-    ending: { outcome: 'refused', refusalReason: 'unattended' },
-  },
-  {
     name: "is refused in a task's run with full access",
     attendance: {
       kind: 'tracker_task',

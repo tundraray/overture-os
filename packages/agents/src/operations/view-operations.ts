@@ -68,7 +68,6 @@ import type {
   AgentHistoryEntry,
   AnswerToolCall,
   DeepAgentRun,
-  HistoryRequest,
   HistoryTreeRequest,
   HistoryWindow,
   HistoryWindowRequest,
@@ -262,19 +261,9 @@ export class ViewOperations {
     );
   }
 
-  async history({
-    agentId,
-    ownerId,
-    afterSeq = 0,
-    limit,
-  }: HistoryRequest): Promise<AgentHistoryEntry[]> {
-    const task = await agentTask(this.tasks, agentId, ownerId);
-    return this.pageAfter(task, ownerId, afterSeq, limit);
-  }
-
   /**
    * A window of the user's history: the last `limit` shown entries, the `limit` before
-   * `beforeSeq`, or the page after `afterSeq` as `history` reads it. One more stored entry is read to tell
+   * `beforeSeq`, or the page after `afterSeq`. One more stored entry is read to tell
    * `hasOlder`; the derived stop entries come last, so only a window that reaches the end holds them.
    */
   async window({
@@ -747,7 +736,7 @@ export interface StopEntriesInput {
 }
 
 /**
- * The stop records of a stopped agent that `history` shows derived: the end hook has closed the calls it had
+ * The stop records of a stopped agent that `window` shows derived: the end hook has closed the calls it had
  * sent, and the calls that never went out are shown closed «interrupted» — followed by the `stopped` event, or
  * `stopped_with_parent` when the same command
  * stopped its parent (`stoppedTogether`). The records are the ones the first step after a continuation

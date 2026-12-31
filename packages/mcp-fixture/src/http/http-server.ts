@@ -80,7 +80,6 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
   const targets: ControlTargets = {
     auth: new FixtureAuthorizationServer(),
     sources,
-    revokedShared: new Set(),
     personalTokens: new PersonalTokens(),
   };
 
@@ -171,20 +170,15 @@ function protectedResourceMetadata(
   });
 }
 
-/** The shared token while the source's token is not revoked; 401 without OAuth metadata otherwise. */
-function sharedCaller(
-  request: Request,
-  source: FixtureSource,
-  revoked: ReadonlySet<FixtureSource>,
-): Caller | Response {
+/** The shared token; 401 without OAuth metadata otherwise. */
+function sharedCaller(request: Request): Caller | Response {
   if (
-    request.headers.get('authorization') === `Bearer ${FIXTURE_SHARED_TOKEN}` &&
-    !revoked.has(source)
+    request.headers.get('authorization') === `Bearer ${FIXTURE_SHARED_TOKEN}`
   ) {
     return { account: 'shared', tokenId: null };
   }
 
-  return invalidToken('missing, wrong or revoked shared token');
+  return invalidToken('missing or wrong shared token');
 }
 
 /** The account of a live personal token; 401 without OAuth metadata otherwise. */
@@ -225,7 +219,7 @@ function tokenCaller(
 ): Caller | Response {
   return scheme === 'token'
     ? personalCaller(request, targets.personalTokens)
-    : sharedCaller(request, source, targets.revokedShared);
+    : sharedCaller(request);
 }
 
 async function oauthCaller(

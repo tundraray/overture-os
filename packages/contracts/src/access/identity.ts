@@ -270,7 +270,6 @@ export type ProviderType = z.infer<typeof ProviderTypeSchema>;
 const ProviderButtonSchema = z.object({
   id: IdSchema,
   name: z.string(),
-  type: ProviderTypeSchema,
 });
 
 export const ProviderButtonListSchema = z.array(ProviderButtonSchema);
@@ -308,12 +307,11 @@ export const AdminUserPageSchema = z.object({
 });
 export type AdminUserPage = z.infer<typeof AdminUserPageSchema>;
 
-/** GET /api/admin/users for a user who is not an administrator: active users as "Share" picks them. */
+/** GET /api/admin/users for a user who is not an administrator: the first active users found, as "Share" picks them. */
 export const ShareUserPageSchema = z.object({
   users: z
     .array(AdminUserSummarySchema.pick({ id: true, name: true, email: true }))
     .max(ADMIN_USER_PAGE_SIZE),
-  nextCursor: z.string().min(1).nullable(),
 });
 export type ShareUserPage = z.infer<typeof ShareUserPageSchema>;
 
@@ -372,9 +370,7 @@ export type RoleList = z.infer<typeof RoleListSchema>;
 
 /** Response of GET /api/admin/roles/:id. */
 export const RoleDetailSchema = RoleSummarySchema.extend({
-  members: z.array(
-    z.object({ id: IdSchema, name: z.string(), email: z.string() }),
-  ),
+  members: z.array(z.object({ id: IdSchema, name: z.string() })),
 });
 export type RoleDetail = z.infer<typeof RoleDetailSchema>;
 
@@ -439,8 +435,6 @@ export const ProviderListSchema = z.array(ProviderSummarySchema);
 export type ProviderList = z.infer<typeof ProviderListSchema>;
 
 export const ProviderViewSchema = ProviderSummarySchema.extend({
-  /** All settings of the type are set. */
-  complete: z.boolean(),
   options: ProviderOptionsViewSchema,
   providerData: ProviderDataSchema,
 });

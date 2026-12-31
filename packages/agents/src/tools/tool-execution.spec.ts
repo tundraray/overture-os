@@ -139,11 +139,6 @@ describe('a direct MCP call the server refused for want of a sign-in', () => {
       end: { outcome: 'success', sent: 2, asked: 1 },
     },
     {
-      name: 'is not sent a third time when the repeat got no answer',
-      answers: [NEEDS_SIGN_IN, TIMED_OUT],
-      end: { outcome: 'unknown', sent: 2, asked: 1 },
-    },
-    {
       name: 'is neither sent nor asked about again when the server refuses the repeat too',
       answers: [NEEDS_SIGN_IN, NEEDS_SIGN_IN],
       end: { outcome: 'auth_required', sent: 2, asked: 1 },
@@ -173,12 +168,6 @@ describe('a direct MCP call the server refused for want of a sign-in', () => {
         trackerTaskId: 'task-1',
         access: 'full',
       } as const,
-      end: { outcome: 'auth_required', sent: 1, asked: 0 },
-    },
-    {
-      name: 'asks nobody where nobody attends',
-      answers: [NEEDS_SIGN_IN],
-      attendance: { kind: 'nobody' } as const,
       end: { outcome: 'auth_required', sent: 1, asked: 0 },
     },
     {

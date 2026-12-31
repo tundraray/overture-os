@@ -66,7 +66,6 @@ const DEFAULT_MODEL = runModel('haiku');
 /** The title every first message gets. */
 const TITLE = 'Data model title';
 const START_AGENT = 'start_agent';
-const START_DEEP_AGENT = 'start_deep_agent';
 
 // ---------------------------------------------------------------------------------------------------------------
 // The model double: the scripted model behind a recorder of each call's instructions and messages
@@ -297,8 +296,6 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
   // active
   //   version of `general-purpose` (for `start_deep_agent`, of the default deep agent), carries the called name, and
   //   nothing appears in the catalogue.
-  // AC: `start_agent` with the name of a visible deep agent and `start_deep_agent` with the name of a visible ordinary
-  // agent answer `not_allowed`.
   // Behavior: the scripted chat step of Anya calls `start_agent` with a name -> the tool resolves the name through the
   // catalogue's visibility
   //   procedure for Anya (not for the author) -> the child conversation stands on the version and the name shown below;
@@ -309,10 +306,9 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
   //   differs between "exists but hidden" and "does not exist"); a temporary agent that copies the hidden agent's
   //   definition; a plugin's record
   //   started in its active version (the lead's draft) instead of the released one; a start still limited by "offered
-  //   in the chat"; a chat that
-  //   launches a deep agent by `start_agent`.
+  //   in the chat".
   it(
-    'a call by name starts a visible agent - a plugin record by its composite name in the released version - whatever the chat offers, anything invisible or unknown becomes a temporary general agent under that name without leaking or creating anything, and a wrong-kind name is not_allowed',
+    'a call by name starts a visible agent - a plugin record by its composite name in the released version - whatever the chat offers, anything invisible or unknown becomes a temporary general agent under that name without leaking or creating anything',
     async () => {
       // Row "invisible": Boris's private agent, Anya with no roles
       const leads = await newRole('dm-agents-leads');
@@ -407,9 +403,6 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         visible.origin?.version,
       ]).toEqual([composite, inPlugin.id, 1]);
 
-      // The plugin's record is called by its composite name only: its bare name is no visible record of Anya
-      const bare = await startedByName(anya, 'DM visible: bare name', hidden);
-      expect(bare.origin?.recordId).toBe(BUILTIN.generalPurpose.id);
       // The next release takes the edit: the next start runs version 2
       await releasePlugin(liveApp, boris, plugin.id);
 
@@ -417,29 +410,6 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         (await startedByName(anya, 'DM visible: released', composite)).origin
           ?.version,
       ).toBe(2);
-
-      // Row "wrong kind": the default deep agent by start_agent
-      const vera = await newUser('Vera', []);
-      const conversationsBefore = await conversationsOf(vera.id);
-
-      const deepByStartAgent = await chatCalls(vera, 'DM wrong kind', [
-        startAgent(BUILTIN.deepAgent.name, 'DM deep by start_agent'),
-      ]);
-
-      const [wrongTool] = toolResultsOf(
-        deepByStartAgent.view.entries,
-        START_AGENT,
-      );
-
-      expect([wrongTool?.outcome, wrongTool?.refusalReason]).toEqual([
-        'refused',
-        'not_allowed',
-      ]);
-
-      expect(wrongTool?.text ?? '').toContain(START_DEEP_AGENT);
-      expect(treeOf(deepByStartAgent.view.agents)).toEqual([]);
-      // Only the root was written
-      expect(await conversationsOf(vera.id)).toBe(conversationsBefore + 1);
     },
     TEST_TIMEOUT_MS,
   );

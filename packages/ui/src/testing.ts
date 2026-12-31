@@ -6,7 +6,6 @@ export { shellHandlers } from './testing/shell-handlers';
 export { createTestLiveSource } from './testing/live-source';
 
 export { sendFromSeat } from './features/chat/feed/use-feed-runtime';
-export { Thread } from './features/chat/thread/thread.aui';
 export { UserMenu } from './features/shell/user-menu';
 export {
   type ShellActions,

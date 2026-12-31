@@ -19,7 +19,6 @@ import { AGENT_TURN_CLIENT, EMBEDDING_CLIENT } from '../../src/shared/tokens';
 import {
   CHILD_MODEL,
   CHILD_SCENARIO_ENV,
-  readRun,
   writeRun,
   type ChildScenario,
   type ScenarioServers,
@@ -27,7 +26,7 @@ import {
 import { agentsModule } from './runtimeContext';
 
 /**
- * Entry of the code-execution E2E-1 child process, run from source through `tsx`. It plays the API process: a Nest context of `DbModule`,
+ * Entry of the child process of the code run kill test, run from source through `tsx`. It plays the API process: a Nest context of `DbModule`,
  * `RuntimeModule` and `AgentsModule` with the REAL code executor (`createCodeRunner`, the default of the package), the
  * scripted model and the MCP fixture servers the test registered in the database at its own fixture
  * process. It reads its environment — `DATABASE_URL`, the Runtime
@@ -59,20 +58,19 @@ function readScenario(): ChildScenario {
 }
 
 /**
- * The model of every run of the scenario, computed from the input so a fresh process continues where
+ * The model of the scenario's run, computed from the input so a fresh process continues where
  * the killed one stopped: no tool result yet → the `run_code` call; a tool result → the report.
  */
 function scenarioModel(servers: ScenarioServers): ScriptedModel {
   const model = createScriptedModel();
+  const run = writeRun(servers);
 
-  for (const run of [readRun(servers), writeRun(servers)]) {
-    model.script({ task: run.task }, [], {
-      thereafter: (messages) =>
-        messages.some((message) => message.role === 'tool')
-          ? { text: run.report }
-          : { calls: [{ tool: RUN_CODE_TOOL, args: run.args }] },
-    });
-  }
+  model.script({ task: run.task }, [], {
+    thereafter: (messages) =>
+      messages.some((message) => message.role === 'tool')
+        ? { text: run.report }
+        : { calls: [{ tool: RUN_CODE_TOOL, args: run.args }] },
+  });
 
   return model;
 }

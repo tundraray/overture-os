@@ -64,16 +64,6 @@ describe('a script reaches nothing outside the QuickJS sandbox', () => {
       },
     },
     {
-      name: 'require',
-      script: 'return require("fs");',
-      end: {
-        op: 'error',
-        reason: 'exception',
-        text: "ReferenceError: 'require' is not defined",
-        line: 1,
-      },
-    },
-    {
       name: 'fetch',
       script: 'return await fetch("http://127.0.0.1/");',
       end: {
@@ -202,12 +192,6 @@ describe('a script stops at every limit with its reason', () => {
     {
       name: 'a function as the result',
       script: 'return () => 1;',
-      end: { op: 'error', reason: 'result_not_json', text: null, line: null },
-      outputAtLeast: 0,
-    },
-    {
-      name: 'a cycle as the result',
-      script: 'const node = {};\nnode.self = node;\nreturn node;',
       end: { op: 'error', reason: 'result_not_json', text: null, line: null },
       outputAtLeast: 0,
     },

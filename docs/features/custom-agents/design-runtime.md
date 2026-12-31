@@ -22,7 +22,7 @@
 
 #### KD-3: Запуск пишут `createAgent` службы `AgentStarts` — корень вне шага, и `startChild` — ребёнка в коммите шага родителя
 
-Обе в одной транзакции создают задачу и строку беседы с версией, именем, моделью и первой записью журнала `task` ([agent-launch.md](../../code-system/patterns/agent-launch.md)). `createAgent` зовут старт и перезапуск корня, расписание и обучение; `startChild` — инструменты старта, `task` глубокого агента, повтор тренера и пробный запуск. Строка беседы держит то, что читают виды и счёт запусков: имя, версию и метку первого запуска (`first_run`).
+Обе в одной транзакции создают задачу и строку беседы с версией, именем, моделью и первой записью журнала `task` ([agent-launch.md](../../code-system/patterns/agent-launch.md)). `createAgent` зовут старт и перезапуск корня, расписание и обучение; `startChild` — инструменты старта, `task` глубокого агента, повтор тренера и пробный запуск. Строка беседы держит то, что читают виды и счёт запусков: имя и версию.
 
 #### KD-4: Главный чат получает список видимых записей на каждом шаге модели корня и запускает запись по имени; чип приходит полем сообщения
 
@@ -167,7 +167,7 @@ flowchart LR
     class e6 r6
 ```
 
-`api` строит список чата и разрешает старты через библиотеку. `Postgres` хранит у беседы ссылку на версию, имя и метку первого запуска.
+`api` строит список чата и разрешает старты через библиотеку. `Postgres` хранит у беседы ссылку на версию и имя.
 
 #### C3 · Components: api
 
@@ -288,7 +288,7 @@ sequenceDiagram
     Note over A: prepare — чип выигрывает имя, модель по цепочке
     alt агент виден, модель разрешена
         A->>DB: задача ребёнка и беседа на версии 2
-        Note over A,DB: беседа с именем и меткой первого запуска
+        Note over A,DB: беседа с именем на этой версии
         A-->>W: узел агента с origin записи и версией
     else модель не разрешена
         A-->>W: отказ model_not_allowed с id модели
@@ -327,7 +327,7 @@ sequenceDiagram
 **Данные для `web`** (`packages/contracts`)
 
 - **`RunOrigin`** — форму описывает [data-model design-agents.md](../data-model/design-agents.md#contract-definitions). Живые данные записи — активную версию, держателей, доступность — веб берёт из `GET /api/library` по `recordId`; записи там нет — она смотрящему недоступна.
-- **`AgentView`** (и `AgentNode`): `name` — имя запуска; `origin` (`null` у корня беседы); `firstRun` — у владельца не было более ранней беседы с этой записью.
+- **`AgentView`** (и `AgentNode`): `name` — имя запуска; `origin` (`null` у корня беседы).
 - **`Confirmation`**: `origin` агента, который просит (`null` у корня).
 - **`HistoryEntry`**: у `user_message` и `task` — `record` чипа (`{ id, kind, name }` или `null`); у `task` он бывает только у корня беседы. У `tool_result` — `refusalDetail` (`{ model }` или `null`): id модели при отказе по модели.
 
@@ -342,7 +342,7 @@ sequenceDiagram
 
 ### Data Model
 
-- **`conversations`**: `agent_version_id`, `name`, `subagent`, `model`, `first_run` ([data-model design-agents.md](../data-model/design-agents.md#contract-definitions), «Беседа»). Корень беседы ссылается на версию агента `chat`, а вид API отдаёт ему `origin: null`.
+- **`conversations`**: `agent_version_id`, `name`, `subagent`, `model` ([data-model design-agents.md](../data-model/design-agents.md#contract-definitions), «Беседа»). Корень беседы ссылается на версию агента `chat`, а вид API отдаёт ему `origin: null`.
 - **Запись `tool_result`** в истории (`messages`): `refusalDetail` — id модели отказа по модели или пусто.
 
 ### Invariants
@@ -425,7 +425,7 @@ sequenceDiagram
 - **UC-N1: Список из ста записей** — covers NFR-04
   - Given: сотруднику видны сто записей
   - When: он пишет в чат
-  - Then: время до первого токена — в бюджете «Performance Requirements» `project-context`; замер — отдельный скрипт по запросу
+  - Then: время до первого токена — в бюджете «Performance Requirements» `project-context`
 
 ## Security Considerations
 
@@ -457,3 +457,5 @@ sequenceDiagram
 | 1.13 | 2026-12-24 | Списки агентов и глубоких агентов — разделы начала запроса `start:agents` и `start:deep` (KD-4) |
 | 1.14 | 2026-12-26 | По коду: своей страницы у запущенного агента нет — его историю читает вкладка правой панели |
 | 1.15 | 2026-12-30 | Корень пишет `createAgent` службы `AgentStarts`; отказ в запуске делает сам `start_agent` (KD-3, C3) |
+| 1.16 | 2026-12-31 | По коду: замер времени до первого токена без скрипта (UC-N1) |
+| 1.17 | 2026-12-31 | По коду: поля строки беседы и `AgentView` |

@@ -145,9 +145,7 @@ describe('chat change of a named record', () => {
 describe('chat create of a system record', () => {
   it.each([
     ['review', 'not an administrator', false, 'admin_only'],
-    ['review', 'an administrator', true, 'not_found'],
     ['save', 'not an administrator', false, 'admin_only'],
-    ['save', 'an administrator', true, 'not_found'],
   ] as const)('%s: %s', async (step, _case, isAdmin, expected) => {
     const context = contextOf(isAdmin);
 

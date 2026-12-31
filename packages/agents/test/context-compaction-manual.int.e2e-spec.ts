@@ -12,14 +12,12 @@ import { runtimeInbox } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
 
 import {
-  closeAll,
   createAgentsHarness,
   historyLines,
   historyOf,
   setRootRecord,
   testRecord,
   waitForTaskStatus,
-  ZOMBIE_RUNTIME,
   type AgentsHarness,
 } from './support/agentsHarness';
 
@@ -81,7 +79,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
       try {
         const { agentId } = await harness.sessions.start({
           ownerId,
-          prompt: 'INT-1: talk, then compact',
+          prompt: 'Talk, then compact',
           description: 'manually compacted agent',
         });
 
@@ -136,7 +134,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
         await harness.sessions.send({
           agentId,
           ownerId,
-          text: 'INT-1: one more question',
+          text: 'One more question',
         });
 
         await script.called(3);
@@ -207,7 +205,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
 
           const { agentId } = await harness.sessions.start({
             ownerId,
-            prompt: `INT-2 ${row.name}: answer once`,
+            prompt: `${row.name}: answer once`,
             description: `${row.name} root`,
           });
 
@@ -216,7 +214,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
           await harness.sessions.send({
             agentId,
             ownerId,
-            text: `INT-2 ${row.name}: second message`,
+            text: `${row.name}: second message`,
           });
 
           await row.reached();
@@ -264,95 +262,6 @@ describe('context-compaction / manual compaction - agents integration', () => {
       } finally {
         held.open();
         await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'a manual compaction cut by a restart is repeated whole and leaves one compaction',
-    async () => {
-      const ownerId = await newUser();
-      const agent = 'manual-compaction int-3';
-      const summary = scriptedSummary('the talk before the restart');
-      const held = createLatch();
-      const model = createScriptedModel();
-
-      const script = model.script({ agent }, [
-        { text: 'First answer.' },
-        { text: summary, latch: held },
-        { text: summary },
-      ]);
-
-      const options = {
-        model,
-        library: createLibraryDouble(),
-        access: {},
-        root: testRecord(agent),
-      };
-
-      const harnesses: AgentsHarness[] = [];
-
-      try {
-        // Given: on the zombie the root answered and waits; the command's compaction call is held
-        const zombie = await createAgentsHarness({
-          ...options,
-          runtimeConfig: ZOMBIE_RUNTIME,
-        });
-
-        harnesses.push(zombie);
-
-        const { agentId } = await zombie.sessions.start({
-          ownerId,
-          prompt: 'INT-3: answer, then compact across a restart',
-          description: 'restarted compaction',
-        });
-
-        await waitForTaskStatus(zombie, agentId, ownerId, 'waiting');
-        await zombie.sessions.compact({ agentId, ownerId });
-        await held.reached();
-
-        // When: the second instance starts and repeats the lost step
-        const restarted = await createAgentsHarness(options);
-        harnesses.push(restarted);
-        await script.called(3);
-
-        await waitFor(
-          () => compactionLines(restarted, agentId, ownerId),
-          (lines) => lines.length === 1,
-          'the repeated manual compaction',
-        );
-
-        await waitForTaskStatus(restarted, agentId, ownerId, 'waiting');
-
-        // When: the zombie's held call answers; its result is rejected
-        held.open();
-
-        await waitFor(
-          async () =>
-            zombie.logs.filter(
-              (record) =>
-                record.message ===
-                  'step result rejected: the attempt is no longer current' &&
-                record.fields.taskId === agentId,
-            ),
-          (records) => records.length === 1,
-          'the zombie step result to be rejected',
-        );
-
-        // Then: one compaction, the command delivered once, no further model call
-        expect(await compactionLines(restarted, agentId, ownerId)).toEqual([
-          `compaction: ${summary}`,
-        ]);
-
-        expect(await compactMessages(restarted, agentId)).toEqual([
-          { delivered: true },
-        ]);
-
-        expect(script.calls).toHaveLength(3);
-      } finally {
-        held.open();
-        await closeAll(harnesses);
       }
     },
     TEST_TIMEOUT_MS,

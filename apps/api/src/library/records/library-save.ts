@@ -294,7 +294,7 @@ export class LibrarySave {
     const { scope, author, body } = request;
 
     const inserted = await this.repository.insert({
-      ...(request.newId === undefined ? {} : { id: request.newId }),
+      id: request.newId,
       // A system record has no owner; the plugin scope always edits (`SaveRequest`).
       ownerId: scope === 'system' ? null : author.id,
       name: body.name,

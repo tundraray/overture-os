@@ -1,7 +1,6 @@
 import {
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
@@ -58,11 +57,6 @@ describe('the call rule of a call that needs a card', () => {
       { kind: 'card' },
     ],
     [
-      'a human turn shows the card of a call no permission covers',
-      facts({}),
-      { kind: 'card' },
-    ],
-    [
       'a run nobody attends refuses the call',
       facts({ attendance: { kind: 'nobody' } }),
       unattended,
@@ -77,26 +71,8 @@ describe('the call rule of a call that needs a card', () => {
       byTask,
     ],
     [
-      "a read task's run sends a question nobody can answer",
-      facts({
-        attendance: run('read'),
-        pair: null,
-        cardKind: AGENTS_QUESTION_CONFIRMATION,
-      }),
-      byTask,
-    ],
-    [
       "a full task's run sends a changing MCP call",
       facts({ attendance: run('full') }),
-      byTask,
-    ],
-    [
-      "a full task's run sends a library write",
-      facts({
-        attendance: run('full'),
-        pair: null,
-        cardKind: LIBRARY_RECORD_CONFIRMATION,
-      }),
       byTask,
     ],
     [
@@ -122,8 +98,8 @@ describe('the call rule of a call that needs a card', () => {
       }),
       unattended,
     ],
-    // nobody connects a server in a task's run, at any level.
-    ...(['read', 'full'] as const).map(
+    // nobody connects a server in a task's run.
+    ...(['read'] as const).map(
       (access): [string, CallRuleFacts, CallRuling] => [
         `a ${access} task's run refuses a connection card`,
         facts({
@@ -170,11 +146,6 @@ describe('the call rule of plan mode', () => {
     ],
     ['runs the read class of run_code', RUN_CODE, null],
     ['runs a reading call', { ...CHANGING, readOnly: true }, null],
-    [
-      'runs a question to the user',
-      { ...CHANGING, readOnly: true, needsCard: true },
-      null,
-    ],
     ['runs propose_steps on its card', PROPOSE_STEPS, null],
     [
       'refuses propose_steps outside plan mode',

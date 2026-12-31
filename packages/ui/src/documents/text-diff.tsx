@@ -1,12 +1,13 @@
 'use client';
 
-import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
+import { ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
 import { useId, useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { Button, CAPTION, Checkbox, FormChoice, FormError } from '../elements';
 import { cn } from '../lib';
 
+import { BackButton, focusOnAttach } from './document-parts';
 import type { DiffLine, LineDiff } from './line-diff';
 
 /** The decision the proposal variant «Предложение» carries. */
@@ -44,11 +45,6 @@ type TextDiffProps = {
   decision?: TextDiffDecision;
   /** The marks «Keep»: only with two changed places or more. */
   selection?: TextDiffSelection;
-};
-
-/** The opened view and the first line of an opened fold take focus once drawn. */
-const focusOnAttach = (element: HTMLElement | null): void => {
-  element?.focus();
 };
 
 /** The summary «+{n} −{m}», read as a phrase; the proposal block shows the same one. */
@@ -315,12 +311,7 @@ export function TextDiff({
   return (
     <section aria-labelledby={headingId} className="flex flex-1 flex-col gap-2">
       {back !== undefined && (
-        <div>
-          <Button variant="ghost" size="sm" onClick={back.onBack}>
-            <ArrowLeft aria-hidden className="size-3.5" />
-            {back.label}
-          </Button>
-        </div>
+        <BackButton label={back.label} onClick={back.onBack} />
       )}
       <div className="flex min-w-0 items-start justify-between gap-3">
         {/* The opened view takes focus on its heading; inside the view «Version» focus stays on its switch. */}

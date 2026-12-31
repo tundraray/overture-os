@@ -25,10 +25,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  isNotFound,
   MemoryPage,
   PageHeader,
-  RecordPlaceholder,
   resourceTableState,
   ShellLink,
   shownInLibrary,
@@ -48,6 +46,7 @@ import {
 
 import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
+import { RecordPage } from '../record-page';
 
 import { LibrarySettingsForm } from './library-settings-form';
 import { RunningAgentsSettingsForm } from './running-agents-settings-form';
@@ -104,25 +103,20 @@ function LibraryRecord({ id }: { id: string }) {
   const record = useResource(() => systemLibraryApi.get(id), `library:${id}`);
   // Taken on mount, before the record is read: leaving during the read must not leave the handoff behind.
   const created = useCreatedHandoff(adminRecordPath('library', id));
-  if (isNotFound(record.error)) {
-    return <ThreadNotice variant="record-not-found" section="library" />;
-  }
-  if (record.data === undefined) {
-    return (
-      <RecordPlaceholder
-        section="library"
-        resource={record}
-        loadFailed={t('loadFailed')}
-      />
-    );
-  }
-  // A plugin and an app have pages of their own in the library, never in the panel.
-  if (record.data.kind === 'plugin' || record.data.kind === 'app') {
-    return <ThreadNotice variant="record-not-found" section="library" />;
-  }
 
-  // A system record: the administrator edits it.
-  return <SystemRecordPage record={record.data} created={created} />;
+  return (
+    <RecordPage section="library" record={record} loadFailed={t('loadFailed')}>
+      {(data) => {
+        // A plugin and an app have pages of their own in the library, never in the panel.
+        if (data.kind === 'plugin' || data.kind === 'app') {
+          return <ThreadNotice variant="record-not-found" section="library" />;
+        }
+
+        // A system record: the administrator edits it.
+        return <SystemRecordPage record={data} created={created} />;
+      }}
+    </RecordPage>
+  );
 }
 
 function LibraryTabs({ tab }: { tab: LibraryTab }) {

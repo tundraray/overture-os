@@ -58,17 +58,11 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
-  side = 'bottom',
-  sideOffset = 4,
   align = 'center',
-  alignOffset = 0,
   alignItemWithTrigger = true,
   ...props
 }: SelectPrimitive.Popup.Props &
-  Pick<
-    SelectPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-  >) {
+  Pick<SelectPrimitive.Positioner.Props, 'align' | 'alignItemWithTrigger'>) {
   // In the bottom sheet the chosen option is not lined up with the trigger: the sheet has its own place.
   const sheet = useIsMobile();
   const alignToTrigger = alignItemWithTrigger && !sheet;
@@ -76,10 +70,8 @@ function SelectContent({
     <SelectPrimitive.Portal>
       <SelectPrimitive.Backdrop className={SHEET_BACKDROP} />
       <SelectPrimitive.Positioner
-        side={side}
-        sideOffset={sideOffset}
+        sideOffset={4}
         align={align}
-        alignOffset={alignOffset}
         alignItemWithTrigger={alignToTrigger}
         className={cn('isolate z-50', SHEET_POSITIONER)}
       >

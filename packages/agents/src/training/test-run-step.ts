@@ -33,6 +33,8 @@ import { agentOwner } from '../session';
 import {
   auditStartRefusal,
   briefJson,
+  chainModel,
+  MODEL_NOT_CONFIGURED,
   resolveStart,
   type StartResolution,
 } from '../start';
@@ -50,7 +52,7 @@ import { selfLearningSettings } from './mark';
 import { runsOf } from './past-run';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
 import { readRunProfile } from './run-profile';
-import { withStoppedTestsReset, type RunStatuses } from './stopped-runs';
+import { runStatuses, withStoppedTestsReset } from './stopped-runs';
 import { roundFailed, roundJudged, roundName } from './test-run-phase';
 import type { Trainer } from './trainer';
 import {
@@ -374,7 +376,11 @@ export async function runTestRunStep(
     ctx.messages.some(
       (message) => message.kind === AgentMessageKindSchema.enum.agent_message,
     )
-      ? await runStatuses(trainer, ctx, row.tests, round)
+      ? await runStatuses(
+          trainer.tasks,
+          openRunIds(row.tests, round),
+          agentOwner(ctx),
+        )
       : new Map<string, never>();
 
   const current = {
@@ -615,25 +621,14 @@ export async function runTestRunStep(
   );
 }
 
-/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off. */
-async function runStatuses(
-  trainer: Pick<Trainer, 'tasks'>,
-  ctx: StepContext,
-  tests: readonly TestRunTest[],
-  round: number,
-): Promise<RunStatuses> {
-  const ids = tests.flatMap((test) => {
+/** The runs of the round without a verdict, whose statuses decide which tests to reset. */
+function openRunIds(tests: readonly TestRunTest[], round: number): string[] {
+  return tests.flatMap((test) => {
     const slot = test.rounds[round - 1];
     if (slot?.runId == null || slot.verdict !== null) return [];
 
     return slot.judgeRunId === null ? [slot.runId] : [slot.judgeRunId];
   });
-
-  const runs = await Promise.all(
-    ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
-  );
-
-  return new Map(runs.map((run) => [run.taskId, run.status]));
 }
 
 /**
@@ -648,18 +643,13 @@ async function roundStart(
 ): Promise<StartResolution> {
   const roundVersion = await trainer.startDeps.library.version(versionId);
 
-  const model =
-    roundVersion.content.model ??
-    (await trainer.startDeps.access.defaultChatModel());
+  const model = await chainModel({
+    versionModel: roundVersion.content.model,
+    callerModel: null,
+    defaultChatModel: () => trainer.startDeps.access.defaultChatModel(),
+  });
 
-  if (model === null) {
-    return {
-      kind: 'refused',
-      reason: 'model_not_configured',
-      model: null,
-      denied: null,
-    };
-  }
+  if (model === null) return MODEL_NOT_CONFIGURED;
 
   return resolveStart(
     {

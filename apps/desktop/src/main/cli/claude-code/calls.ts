@@ -1,21 +1,11 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
-import {
-  FormSchema,
-  type CliCall,
-  type Form,
-  type FormAnswers,
-} from '@overture-os/contracts';
+import type { CliCall, FormAnswers } from '@overture-os/contracts';
 
 import type { CallBody } from '../adapter';
-import {
-  clipped,
-  optionLabel,
-  shown,
-  shownPath,
-  textPart,
-} from '../event-text';
+import { shown, shownPath, textPart } from '../event-text';
+import { answersOf, formOf } from '../question-form';
 
 type Task = Extract<CliCall, { name: 'cli_tasks' }>['args']['items'][number];
 
@@ -78,49 +68,17 @@ const INPUTS = {
   }),
 } as const;
 
-type Question = z.infer<typeof INPUTS.AskUserQuestion>['questions'][number];
-
-const questionId = (index: number) => `question-${index + 1}`;
-
-/** The question as a form of Overture; `undefined` — a form cannot hold it. */
-function formOf(questions: readonly Question[]): Form | undefined {
-  return FormSchema.safeParse({
-    steps: questions.map(
-      ({ question, header, multiSelect, options }, index) => ({
-        kind: 'choice',
-        id: questionId(index),
-        header: clipped(header || question, 16),
-        question: clipped(question, 500),
-        options: options.map(({ label, description }) => ({
-          label: optionLabel(label),
-          ...(description && { description: clipped(description, 300) }),
-        })),
-        multiSelect,
-      }),
-    ),
-  }).data;
-}
-
 /** The answers as the program reads them: by the text of the question, the chosen labels in one line. */
-export function answersOf(
+export function answersByQuestion(
   input: Record<string, unknown>,
-  { values, other }: FormAnswers,
+  given: FormAnswers,
 ): Record<string, string> {
   const { questions } = INPUTS.AskUserQuestion.parse(input);
+  const answers = answersOf(questions, given).map((parts) => parts.join(', '));
   return Object.fromEntries(
-    questions.flatMap(({ question, options }, index) => {
-      const id = questionId(index);
-      const chosen = [values[id] ?? []].flat();
-
-      const answer = [
-        ...options.flatMap(({ label }) =>
-          chosen.includes(optionLabel(label)) ? [label] : [],
-        ),
-        ...(other[id] === undefined ? [] : [other[id]]),
-      ].join(', ');
-
-      return answer === '' ? [] : [[question, answer]];
-    }),
+    questions.flatMap(({ question }, index) =>
+      answers[index] === '' ? [] : [[question, answers[index]]],
+    ),
   );
 }
 

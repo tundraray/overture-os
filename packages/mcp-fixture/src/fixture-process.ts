@@ -18,10 +18,6 @@ export interface FixtureControl {
   /** Lifetime of access tokens issued from now on. */
   tokenLifetime(seconds: number): Promise<void>;
   revoke(input: { account: string; which: RevokeWhich }): Promise<void>;
-  /** The shared token of `source` stops working (401). */
-  revokeShared(source: FixtureSource): Promise<void>;
-  /** A reading tool without arguments appears in the source's `tools/list`. */
-  addTool(input: { source: FixtureSource; name: string }): Promise<void>;
   /** Refreshes, code exchanges and `authorize` requests of `account` so far. */
   stats(account: string): Promise<AccountStats>;
   /** Every refresh of `account` waits until the file at `path` exists; without `path` the hold is lifted. */
@@ -153,8 +149,6 @@ function fixtureControl(baseUrl: string): FixtureControl {
   return {
     tokenLifetime: (seconds) => send('token-lifetime', { seconds }),
     revoke: (input) => send('revoke', input),
-    revokeShared: (source) => send('revoke-shared', { source }),
-    addTool: (input) => send('add-tool', input),
     holdRefresh: (input) => send('hold-refresh', input),
     personalToken: async (account) => {
       const response = await post('personal-token', { account });

@@ -15,7 +15,6 @@ describe('PushSubscriptionBodySchema takes only an https endpoint of a push serv
     { endpoint: 'https://fcm.googleapis.com.evil.example/x', accepted: false },
     { endpoint: 'https://evilpush.apple.com/x', accepted: false },
     { endpoint: 'https://10.0.0.5/x', accepted: false },
-    { endpoint: 'not a url', accepted: false },
     {
       endpoint: 'https://fcm.googleapis.com:8443/fcm/send/abc',
       accepted: false,

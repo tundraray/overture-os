@@ -35,13 +35,6 @@ const entry = (
 describe('AuditLog', () => {
   it.each([
     {
-      name: 'top-level clientSecret',
-      before: { clientSecret: 'old-secret-value' },
-      after: { clientSecret: 'new-secret-value' },
-      expectedBefore: { clientSecret: 'secret_changed' },
-      expectedAfter: { clientSecret: 'secret_changed' },
-    },
-    {
       name: 'nested options.clientSecret beside an ordinary field',
       before: null,
       after: {

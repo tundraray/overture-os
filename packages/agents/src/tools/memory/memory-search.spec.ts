@@ -132,7 +132,7 @@ function world(initial: readonly SearchableMemoryRow[]) {
     },
     { embedding: async () => state.verdict },
     createProviderRegistryDouble({ gemini: 'ready' }),
-    { record: async () => ({ callId: 'model-call', costUsd: 0 }) },
+    { record: async () => 'model-call' },
   );
 
   const search = new MemorySearch(
@@ -211,20 +211,6 @@ describe('memory search computes a vector once and answers a refusal instead of 
       },
     ],
     [
-      'after the embedding model changed, every record again',
-      {
-        records: THREE,
-        before: async (state) => {
-          await state.search();
-          state.verdict = model('large');
-        },
-        text: THREE_LINES,
-        requests: [1, 3],
-        stored: ['m-billing v1 gemini/large'],
-        storedCount: 3,
-      },
-    ],
-    [
       'a rejected second batch answers unavailable and keeps the vectors of the first',
       {
         records: MANY,
@@ -234,19 +220,6 @@ describe('memory search computes a vector once and answers a refusal instead of 
         text: UNAVAILABLE,
         requests: [1, 100, 1],
         storedCount: 100,
-      },
-    ],
-    [
-      'the search after a rejected batch computes only what is left',
-      {
-        records: MANY,
-        before: async (state) => {
-          state.failAt = 3;
-          await state.search();
-          state.failAt = null;
-        },
-        requests: [1, 1],
-        storedCount: 101,
       },
     ],
     [

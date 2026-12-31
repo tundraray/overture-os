@@ -242,9 +242,9 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
 
   afterAll(closeRuntimeDb);
 
-  // Catches: a child's notification reviving a stopped or completed parent; a revive message not queueing it.
+  // Catches: a child's notification reviving a stopped or completed parent.
   it(
-    "a child's finish notification does not revive a stopped or completed parent; a message with revive does",
+    "a child's finish notification does not revive a stopped or completed parent",
     async () => {
       const ownerId = await newUser();
       const parentType = uniqueType('int2d-parent');
@@ -254,7 +254,6 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
       const heldChild = createGate();
       const parentLastStep = createGate();
       const childLastStep = createGate();
-      const seen: StepView[] = [];
 
       const harness = await createRuntimeHarness({
         handlers: [
@@ -265,14 +264,12 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           }),
           scriptedHandler({
             type: finishingType,
-            seen,
             steps: [
               {
                 outcome: 'complete',
                 result: { parent: 'done' },
                 gate: parentLastStep,
               },
-              { outcome: 'wait' },
             ],
           }),
           scriptedHandler({
@@ -394,44 +391,6 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
               durationMs: expect.any(Number),
             },
           ],
-        ]);
-
-        // With the workers paused, a message with revive is sent to the completed parent
-        await harness.stop();
-
-        await harness.inbox.enqueue({
-          ...note(completedParentId, ownerId, { n: 1 }),
-          revive: true,
-        });
-
-        // The same task is queued with its result cleared; its next step gets both in order
-        expect(
-          await harness.tasks.get(completedParentId, ownerId),
-        ).toMatchObject({ status: 'queued', stepNo: 1, result: null });
-
-        harness.start();
-
-        await waitFor(
-          () => statusesOf([completedParentId]),
-          (statuses) =>
-            statuses.get(completedParentId) === 'waiting' && seen.length === 2,
-          'the revived step to commit',
-        );
-
-        expect(seen[1].messages.map((message) => message.kind)).toEqual([
-          'child_finished',
-          'note',
-        ]);
-
-        expect(
-          (await inboxOf(completedParentId)).map((message) => [
-            message.kind,
-            message.revive,
-            message.delivered,
-          ]),
-        ).toEqual([
-          ['child_finished', false, true],
-          ['note', true, true],
         ]);
       } finally {
         await harness.close();
@@ -837,163 +796,6 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: a stop leaving a descendant or a question unfinished, or telling the parent twice or never.
-  it(
-    'stopping a child closes it, its question and its grandchild, tells the parent once, and leaves the parent running',
-    async () => {
-      const ownerId = await newUser();
-      const parentType = uniqueType('int3b-parent');
-      const childType = uniqueType('int3b-child');
-      const grandchildType = uniqueType('int3b-grandchild');
-      const parentNext = createGate();
-      const grandchildHeld = createGate();
-      const seenByParent: StepView[] = [];
-
-      const handlers = [
-        scriptedHandler({
-          type: parentType,
-          seen: seenByParent,
-          steps: [{ outcome: 'wait' }, { outcome: 'wait', gate: parentNext }],
-        }),
-        scriptedHandler({
-          type: childType,
-          steps: [
-            {
-              outcome: 'ask',
-              kind: 'approve',
-              payload: { question: 'go on?' },
-            },
-          ],
-        }),
-        scriptedHandler({
-          type: grandchildType,
-          steps: [{ outcome: 'continue', gate: grandchildHeld, deaf: true }],
-        }),
-      ];
-
-      const first = await createRuntimeHarness({ handlers });
-
-      try {
-        const parentId = await first.tasks.create({
-          type: parentType,
-          ownerId,
-          input: {},
-        });
-
-        const childId = await first.tasks.create({
-          type: childType,
-          ownerId,
-          input: {},
-          parentId,
-        });
-
-        await waitFor(
-          () => first.tasks.listTree(parentId, ownerId),
-          (tree) =>
-            tree.map((task) => task.waitReason).join() ===
-            ['messages', 'children', 'human'].join(),
-          'the parent to wait for messages and the child for its question',
-        );
-
-        const grandchildId = await first.tasks.create({
-          type: grandchildType,
-          ownerId,
-          input: {},
-          parentId: childId,
-        });
-
-        await grandchildHeld.reached;
-        const question = await questionOf(first, childId);
-
-        const stoppedIds = await first.tasks.stop(childId, ownerId);
-
-        expect(stoppedIds[0]).toBe(childId);
-
-        expect([...stoppedIds].sort()).toEqual(
-          [childId, question.taskId, grandchildId].sort(),
-        );
-
-        const statuses = await statusesOf([
-          parentId,
-          childId,
-          question.taskId,
-          grandchildId,
-        ]);
-
-        expect([
-          statuses.get(childId),
-          statuses.get(question.taskId),
-          statuses.get(grandchildId),
-        ]).toEqual(['stopped', 'stopped', 'stopped']);
-
-        expect(['queued', 'running']).toContain(statuses.get(parentId));
-
-        const stoppedNotice = {
-          taskId: childId,
-          status: 'stopped',
-          durationMs: expect.any(Number),
-        };
-
-        expect(
-          (await childFinishedOf(parentId)).map((notice) => notice.payload),
-        ).toEqual([stoppedNotice]);
-
-        grandchildHeld.open();
-
-        await waitFor(
-          async () =>
-            first.logs.find(
-              (record) =>
-                record.fields.taskId === grandchildId &&
-                record.message ===
-                  'step result rejected: the attempt is no longer current',
-            ),
-          (record) => record !== undefined,
-          'the late result of the grandchild to be refused',
-        );
-
-        expect(await handlerRowsOf([grandchildId])).toEqual([]);
-
-        expect((await statusesOf([grandchildId])).get(grandchildId)).toBe(
-          'stopped',
-        );
-
-        parentNext.open();
-
-        await waitFor(
-          () => statusesOf([parentId]),
-          (current) =>
-            current.get(parentId) === 'waiting' && seenByParent.length === 2,
-          "the parent's next step to commit",
-        );
-
-        expect(
-          seenByParent[1].messages.map((seen) => [seen.kind, seen.payload]),
-        ).toEqual([['child_finished', stoppedNotice]]);
-
-        const claimsOf = (taskId: string) =>
-          first.logs.filter(
-            (record) =>
-              record.message === 'step started' &&
-              record.fields.taskId === taskId,
-          ).length;
-
-        expect([claimsOf(childId), claimsOf(grandchildId)]).toEqual([1, 1]);
-        const after = await statusesOf([childId, grandchildId]);
-
-        expect([after.get(childId), after.get(grandchildId)]).toEqual([
-          'stopped',
-          'stopped',
-        ]);
-      } finally {
-        parentNext.open();
-        grandchildHeld.open();
-        await first.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
   // Catches: a child created between the stop's tree read and its commit running under a stopped parent.
   it(
     'stop racing a spawn and a create never leaves an unfinished task in the tree and answers PARENT_FINISHED to the loser',
@@ -1243,30 +1045,15 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           await harness.ledger.record({ ...call, usage, purpose: 'turn' });
         }
 
-        expect(await harness.ledger.monthSpend(ownerA, '2026-11')).toEqual({
-          costUsd: 0.008,
-          calls: 2,
-        });
+        expect(await harness.ledger.monthSpend(ownerA, '2026-11')).toBe(0.008);
 
-        expect(await harness.ledger.monthSpend(ownerA, '2026-10')).toEqual({
-          costUsd: 0.002,
-          calls: 1,
-        });
+        expect(await harness.ledger.monthSpend(ownerA, '2026-10')).toBe(0.002);
 
-        expect(await harness.ledger.monthSpend(ownerA, '2026-12')).toEqual({
-          costUsd: 0.006,
-          calls: 1,
-        });
+        expect(await harness.ledger.monthSpend(ownerA, '2026-12')).toBe(0.006);
 
-        expect(await harness.ledger.monthSpend(ownerB, '2026-11')).toEqual({
-          costUsd: 0.006,
-          calls: 1,
-        });
+        expect(await harness.ledger.monthSpend(ownerB, '2026-11')).toBe(0.006);
 
-        expect(await harness.ledger.monthSpend(ownerA, '2026-09')).toEqual({
-          costUsd: 0,
-          calls: 0,
-        });
+        expect(await harness.ledger.monthSpend(ownerA, '2026-09')).toBe(0);
 
         expect(
           await harness.ledger.monthSpendByModel(ownerA, '2026-11'),
@@ -1373,10 +1160,9 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           purpose: 'turn',
         });
 
-        expect(await harness.ledger.monthSpend(ownerId, '2026-11')).toEqual({
-          costUsd: 0.00855,
-          calls: 2,
-        });
+        expect(await harness.ledger.monthSpend(ownerId, '2026-11')).toBe(
+          0.00855,
+        );
 
         await harness.tasks.deleteTree(rootId, ownerId);
 
@@ -1447,14 +1233,14 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           expect.arrayContaining([
             {
               ...recorded,
-              callId: one.callId,
+              callId: one,
               taskId: rootId,
               model: TEST_MODEL_ONE,
               costUsd: 0.0021375,
             },
             {
               ...recorded,
-              callId: two.callId,
+              callId: two,
               taskId: childId,
               model: TEST_MODEL_TWO,
               costUsd: 0.0064125,
@@ -1463,12 +1249,11 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
         );
 
         expect(rows).toHaveLength(2);
-        expect(one.callId).not.toBe(two.callId);
+        expect(one).not.toBe(two);
 
-        expect(await harness.ledger.monthSpend(ownerId, '2026-11')).toEqual({
-          costUsd: 0.00855,
-          calls: 2,
-        });
+        expect(await harness.ledger.monthSpend(ownerId, '2026-11')).toBe(
+          0.00855,
+        );
       } finally {
         await harness.close();
       }

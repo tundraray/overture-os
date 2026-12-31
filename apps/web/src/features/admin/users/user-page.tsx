@@ -6,7 +6,6 @@ import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import {
-  adminRecordPath,
   adminRecordTabPath,
   audienceApi,
   isApiRequestError,
@@ -29,7 +28,6 @@ import {
   DropdownMenuTrigger,
   isNotFound,
   PageHeader,
-  RecordPlaceholder,
   Tabs,
   TabsContent,
   ThreadNotice,
@@ -43,6 +41,7 @@ import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
 import { logger } from '@/lib/logger';
 import { GrantsSection } from '../grants/grants-section';
+import { RecordPage } from '../record-page';
 import { RecordTabList } from '../record-tab-list';
 
 import { ResetPasswordDialog } from './reset-password-dialog';
@@ -54,11 +53,6 @@ const PERSONAL_ADMIN_LOG_EVENT = 'admin: user personal admin';
 /** "Tools" lives at the user's own address; the others after it (access-levels C3 web, addresses). */
 type UserTab = 'tools' | AdminRecordTab<'users'>;
 const USER_TABS: readonly UserTab[] = ['tools', 'models', 'rights', 'roles'];
-
-const tabHref = (id: string, tab: UserTab): string =>
-  tab === 'tools'
-    ? adminRecordPath('users', id)
-    : adminRecordTabPath('users', id, tab);
 
 type PageTranslator = ReturnType<typeof useTranslations<'admin.users.page'>>;
 
@@ -170,31 +164,10 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
     }
   };
 
-  if (gone || isNotFound(user.error)) {
-    return <ThreadNotice variant="record-not-found" section="users" />;
-  }
+  if (gone) return <ThreadNotice variant="record-not-found" section="users" />;
 
-  if (user.data === undefined) {
-    return (
-      <RecordPlaceholder
-        section="users"
-        resource={user}
-        loadFailed={t('loadFailed')}
-      />
-    );
-  }
-
-  const detail = user.data;
-  const active = detail.status === 'active';
-  const personalAdmin = detail.adminRight.personal;
   // "All users" is every user's role: shown first, never offered, never removed.
   const everyone = roles.data?.find((role) => role.builtinKind === 'everyone');
-  const ownRoles = detail.roles.filter((role) => role.id !== everyone?.id);
-  const held = new Set(detail.roles.map((role) => role.id));
-
-  const assignable = (roles.data ?? []).filter(
-    (role) => !held.has(role.id) && role.builtinKind !== 'everyone',
-  );
 
   const errorAt = (place: ActionPlace): ReactNode =>
     failure?.place === place ? failure.text : undefined;
@@ -247,184 +220,219 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   };
 
   return (
-    <>
-      <PageHeader
-        area={titles.panel}
-        title={detail.name}
-        parents={[titles.parent('users')]}
-        badge={
-          <>
-            {/* The email gives way before the name does: the title stays readable in a narrow header. */}
-            <span
-              className="min-w-0 shrink-[100] truncate text-caption text-muted-foreground"
-              title={detail.email}
-            >
-              {detail.email}
-            </span>
-            <UserStatusBadge status={detail.status} />
-          </>
-        }
-      >
-        {isLocalAccount(detail) && (
-          <ActionButton disabled={busy} onClick={() => setResetting(true)}>
-            {t('resetPassword')}
-          </ActionButton>
-        )}
-        {/* One button for both states, so focus returned to it after the confirmation stays on "Reactivate". */}
-        <ActionButton
-          disabled={busy}
-          pending={pending === 'status'}
-          onClick={
-            active
-              ? () => setBlocking(true)
-              : () =>
-                  void act(
-                    'status',
-                    'admin: user unblock',
-                    () => adminApi.users.unblock(id),
-                    t('unblocked'),
-                  )
-          }
-        >
-          {active ? t('block') : t('unblock')}
-        </ActionButton>
-      </PageHeader>
+    <RecordPage section="users" record={user} loadFailed={t('loadFailed')}>
+      {(detail) => {
+        const active = detail.status === 'active';
+        const personalAdmin = detail.adminRight.personal;
 
-      {errorAt('status') !== undefined && (
-        <div className="mb-4">
-          <ActionError>{errorAt('status')}</ActionError>
-        </div>
-      )}
-      <Tabs value={tab} className="gap-4">
-        <RecordTabList
-          tabs={USER_TABS}
-          label={(value) => tAdmin(`users.tabs.${value}`)}
-          href={(value) => tabHref(id, value)}
-          changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
-        />
-        <TabsContent value={tab}>
-          {tab === 'tools' && (
-            <UserToolsTab userName={detail.name} levels={levels} />
-          )}
-          {tab === 'models' && <GrantsSection holder={{ kind: 'user', id }} />}
-          {tab === 'roles' && (
-            <div className="flex flex-col gap-3">
-              <DataTable
-                caption={tAdmin('users.roles')}
-                columns={[{ header: tAdmin('roles.role') }]}
-                state={{
-                  status: 'ready',
-                  rows: [
-                    ...(everyone === undefined ? [] : [everyoneRow(everyone)]),
-                    ...ownRoles.map(roleRow),
-                  ],
-                  empty: { Icon: ShieldIcon, title: t('noOtherRoles') },
-                }}
-              />
-              {everyone !== undefined && ownRoles.length === 0 && (
-                <p className={cn(CAPTION, 'text-muted-foreground')}>
-                  {t('noOtherRoles')}
-                </p>
-              )}
-              <div className="flex flex-col items-start gap-1.5">
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    disabled={
-                      busy ||
-                      roles.status !== 'ready' ||
-                      assignable.length === 0
-                    }
-                    render={<Button variant="outline" size="sm" />}
+        const ownRoles = detail.roles.filter(
+          (role) => role.id !== everyone?.id,
+        );
+
+        const held = new Set(detail.roles.map((role) => role.id));
+
+        const assignable = (roles.data ?? []).filter(
+          (role) => !held.has(role.id) && role.builtinKind !== 'everyone',
+        );
+
+        return (
+          <>
+            <PageHeader
+              area={titles.panel}
+              title={detail.name}
+              parents={[titles.parent('users')]}
+              badge={
+                <>
+                  {/* The email gives way before the name does: the title stays readable in a narrow header. */}
+                  <span
+                    className="min-w-0 shrink-[100] truncate text-caption text-muted-foreground"
+                    title={detail.email}
                   >
-                    {pending === 'assign' && <Spinner />}
-                    {t('assignRole')}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="w-auto min-w-40"
-                  >
-                    {assignable.map((role) => (
-                      <DropdownMenuItem
-                        key={role.id}
-                        onClick={() =>
-                          void act('assign', 'admin: user role assign', () =>
-                            adminApi.users.assignRole(id, role.id),
-                          )
-                        }
-                      >
-                        {builtinRoleName(role.name, locale)}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {errorAt('assign') !== undefined && (
-                  <ActionError>{errorAt('assign')}</ActionError>
-                )}
-              </div>
-            </div>
-          )}
-          {tab === 'rights' && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-heading font-semibold">
-                  {tAdmin('roles.adminRight')}
-                </h2>
-                <span className="text-ui">
-                  {adminRightText(detail.adminRight, { t, locale })}
-                </span>
+                    {detail.email}
+                  </span>
+                  <UserStatusBadge status={detail.status} />
+                </>
+              }
+            >
+              {isLocalAccount(detail) && (
                 <ActionButton
                   disabled={busy}
-                  pending={pending === 'admin'}
-                  onClick={
-                    personalAdmin
-                      ? () =>
-                          void act('admin', PERSONAL_ADMIN_LOG_EVENT, () =>
-                            adminApi.users.setPersonalAdmin(id, false),
-                          )
-                      : () => setGranting(true)
-                  }
+                  onClick={() => setResetting(true)}
                 >
-                  {personalAdmin ? t('revokePersonal') : t('grantPersonal')}
+                  {t('resetPassword')}
                 </ActionButton>
-              </div>
-              {errorAt('admin') !== undefined && (
-                <ActionError>{errorAt('admin')}</ActionError>
               )}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+              {/* One button for both states, so focus returned to it after the confirmation stays on "Reactivate". */}
+              <ActionButton
+                disabled={busy}
+                pending={pending === 'status'}
+                onClick={
+                  active
+                    ? () => setBlocking(true)
+                    : () =>
+                        void act(
+                          'status',
+                          'admin: user unblock',
+                          () => adminApi.users.unblock(id),
+                          t('unblocked'),
+                        )
+                }
+              >
+                {active ? t('block') : t('unblock')}
+              </ActionButton>
+            </PageHeader>
 
-      <ConfirmDialog
-        open={blocking}
-        onOpenChange={setBlocking}
-        title={t('blockTitle', { name: detail.name })}
-        body={t('blockBody')}
-        confirmLabel={t('block')}
-        onConfirm={async () => {
-          await track(() => adminApi.users.block(id));
-          toast.success(t('blocked'));
-        }}
-        logEvent="admin: user block"
-      />
-      <ConfirmDialog
-        open={granting}
-        onOpenChange={setGranting}
-        title={t('grantTitle', { name: detail.name })}
-        body={t('grantBody')}
-        confirmLabel={t('grantConfirm')}
-        onConfirm={() => track(() => adminApi.users.setPersonalAdmin(id, true))}
-        logEvent={PERSONAL_ADMIN_LOG_EVENT}
-      />
-      {isLocalAccount(detail) && (
-        <ResetPasswordDialog
-          open={resetting}
-          onOpenChange={setResetting}
-          user={{ id, name: detail.name }}
-          track={track}
-        />
-      )}
-    </>
+            {errorAt('status') !== undefined && (
+              <div className="mb-4">
+                <ActionError>{errorAt('status')}</ActionError>
+              </div>
+            )}
+            <Tabs value={tab} className="gap-4">
+              <RecordTabList
+                tabs={USER_TABS}
+                label={(value) => tAdmin(`users.tabs.${value}`)}
+                href={(value) => adminRecordTabPath('users', id, value)}
+                changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
+              />
+              <TabsContent value={tab}>
+                {tab === 'tools' && (
+                  <UserToolsTab userName={detail.name} levels={levels} />
+                )}
+                {tab === 'models' && (
+                  <GrantsSection holder={{ kind: 'user', id }} />
+                )}
+                {tab === 'roles' && (
+                  <div className="flex flex-col gap-3">
+                    <DataTable
+                      caption={tAdmin('users.roles')}
+                      columns={[{ header: tAdmin('roles.role') }]}
+                      state={{
+                        status: 'ready',
+                        rows: [
+                          ...(everyone === undefined
+                            ? []
+                            : [everyoneRow(everyone)]),
+                          ...ownRoles.map(roleRow),
+                        ],
+                        empty: { Icon: ShieldIcon, title: t('noOtherRoles') },
+                      }}
+                    />
+                    {everyone !== undefined && ownRoles.length === 0 && (
+                      <p className={cn(CAPTION, 'text-muted-foreground')}>
+                        {t('noOtherRoles')}
+                      </p>
+                    )}
+                    <div className="flex flex-col items-start gap-1.5">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          disabled={
+                            busy ||
+                            roles.status !== 'ready' ||
+                            assignable.length === 0
+                          }
+                          render={<Button variant="outline" size="sm" />}
+                        >
+                          {pending === 'assign' && <Spinner />}
+                          {t('assignRole')}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="start"
+                          className="w-auto min-w-40"
+                        >
+                          {assignable.map((role) => (
+                            <DropdownMenuItem
+                              key={role.id}
+                              onClick={() =>
+                                void act(
+                                  'assign',
+                                  'admin: user role assign',
+                                  () => adminApi.users.assignRole(id, role.id),
+                                )
+                              }
+                            >
+                              {builtinRoleName(role.name, locale)}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      {errorAt('assign') !== undefined && (
+                        <ActionError>{errorAt('assign')}</ActionError>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {tab === 'rights' && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h2 className="text-heading font-semibold">
+                        {tAdmin('roles.adminRight')}
+                      </h2>
+                      <span className="text-ui">
+                        {adminRightText(detail.adminRight, { t, locale })}
+                      </span>
+                      <ActionButton
+                        disabled={busy}
+                        pending={pending === 'admin'}
+                        onClick={
+                          personalAdmin
+                            ? () =>
+                                void act(
+                                  'admin',
+                                  PERSONAL_ADMIN_LOG_EVENT,
+                                  () =>
+                                    adminApi.users.setPersonalAdmin(id, false),
+                                )
+                            : () => setGranting(true)
+                        }
+                      >
+                        {personalAdmin
+                          ? t('revokePersonal')
+                          : t('grantPersonal')}
+                      </ActionButton>
+                    </div>
+                    {errorAt('admin') !== undefined && (
+                      <ActionError>{errorAt('admin')}</ActionError>
+                    )}
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
+
+            <ConfirmDialog
+              open={blocking}
+              onOpenChange={setBlocking}
+              title={t('blockTitle', { name: detail.name })}
+              body={t('blockBody')}
+              confirmLabel={t('block')}
+              onConfirm={async () => {
+                await track(() => adminApi.users.block(id));
+                toast.success(t('blocked'));
+              }}
+              logEvent="admin: user block"
+            />
+            <ConfirmDialog
+              open={granting}
+              onOpenChange={setGranting}
+              title={t('grantTitle', { name: detail.name })}
+              body={t('grantBody')}
+              confirmLabel={t('grantConfirm')}
+              onConfirm={() =>
+                track(() => adminApi.users.setPersonalAdmin(id, true))
+              }
+              logEvent={PERSONAL_ADMIN_LOG_EVENT}
+            />
+            {isLocalAccount(detail) && (
+              <ResetPasswordDialog
+                open={resetting}
+                onOpenChange={setResetting}
+                user={{ id, name: detail.name }}
+                track={track}
+              />
+            )}
+          </>
+        );
+      }}
+    </RecordPage>
   );
 }
 

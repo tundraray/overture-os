@@ -1,4 +1,3 @@
-import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
 import type { ModelCallRow, RunEntryCount } from '@overture-os/db';
 import type { Task } from '@overture-os/runtime';
 
@@ -119,21 +118,12 @@ describe('the profile of a run', () => {
       'invalidArguments',
     ],
     ['refused run_limit', result('refused', 'run_limit'), 'limits'],
-    ['refused depth_limit', result('refused', 'depth_limit'), 'limits'],
     ['refused no_access', result('refused', 'no_access'), 'refusals'],
-    ['rejected', result('rejected'), 'refusals'],
     [
       'transport_failure',
       result('transport_failure', null, true),
       'connection',
     ],
-    ['auth_required', result('auth_required', null, true), 'connection'],
-    [
-      'tool_error of an MCP tool',
-      result('tool_error', null, true),
-      'connection',
-    ],
-    ['tool_error of a script', result('tool_error'), 'procedures'],
     ['success', result('success'), null],
   ])('%s -> %s', async (_name, entry, kind) => {
     const { errors, toolCalls } = await profile([entry]);
@@ -146,29 +136,5 @@ describe('the profile of a run', () => {
       limits: kind === 'limits' ? 1 : 0,
       procedures: kind === 'procedures' ? 1 : 0,
     });
-  });
-
-  // The answer «in the background» counts as a success, so only the script's task tells the failure.
-  it("a background script's own failure -> procedures, a stopped one -> nothing", async () => {
-    const script = (taskId: string, end: Partial<Task>) => ({
-      ...task(taskId, 'first', 3, 1),
-      type: CODE_RUN_TASK_TYPE,
-      ...end,
-    });
-
-    const { errors, subagents } = await profile(
-      [],
-      [
-        ...TREE,
-        script('broken', {
-          status: 'failed',
-          failure: { reason: 'script_failed', message: 'exception: boom' },
-        }),
-        script('stopped', { status: 'stopped' }),
-      ],
-    );
-
-    expect(errors.procedures).toBe(1);
-    expect(subagents).toBe(3);
   });
 });

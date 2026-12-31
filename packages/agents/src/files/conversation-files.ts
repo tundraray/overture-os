@@ -265,7 +265,7 @@ export class ConversationFiles {
         ? []
         : await this.history.through(parentId, forkedThroughSeq);
 
-    return agentFiles({ own: await this.history.after(agentId, 0), inherited });
+    return agentFiles({ own: await this.history.all(agentId), inherited });
   }
 
   /**

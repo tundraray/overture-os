@@ -1,4 +1,4 @@
-// A broken executor entry for E2E-2 group B (UC-E5): after the same preparation as `executor-main.ts`, it
+// A broken executor entry: after the same preparation as `executor-main.ts`, it
 // breaks the protocol the way the `script` of the `start` frame names. `answer` is the honest control: one
 // `done` frame, so the test can show the host still runs the next start. Run under the production flags,
 // so it imports only `node:` built-ins and the executor-side modules of the package.

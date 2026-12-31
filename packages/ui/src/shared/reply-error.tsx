@@ -9,7 +9,7 @@ import {
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { threadRefusal, type ThreadRefusal } from '@overture-os/client';
+import { isApiRequestError, type ApiRequestError } from '@overture-os/client';
 import {
   threadPath,
   ThreadsErrorCodeSchema,
@@ -36,7 +36,7 @@ export const runningLink = (id: string, children: ReactNode): ReactNode => (
  */
 export function trainerRefusal(
   t: ErrorsTranslator,
-  error: Pick<ThreadRefusal, 'code' | 'reason' | 'testRun'>,
+  error: Pick<ApiRequestError, 'code' | 'reason' | 'testRun'>,
   action: 'send' | 'retry',
   name: string | undefined,
 ): ReactNode {
@@ -138,7 +138,7 @@ export function ReplyError({
       await onRetry();
       setState('started');
     } catch (cause) {
-      const failure = threadRefusal(cause);
+      const failure = isApiRequestError(cause) ? cause : undefined;
       const code = failure?.code;
       // A closed trainer's conversation — the store re-read the view, the button leaves with it.
       if (code === TrainingErrorCode.TRAINER_NOT_ACCEPTING) {

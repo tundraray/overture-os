@@ -18,12 +18,6 @@ export const ResumeMarkSchema = z.object({
 });
 export type ResumeMark = z.infer<typeof ResumeMarkSchema>;
 
-/** The payload of a `user_message` or, with `fromAgentId` added by the caller, an `agent_message`. */
-export interface MessagePayload {
-  readonly text: string;
-  readonly resume?: ResumeMark;
-}
-
 /**
  * The `resume` mark of a message to `target`, empty for one that was not stopped (plan Notes 5). The runtime stops an agent without a write
  * of `agents`, so whoever sends the message reads the target's status (`tasks.get`) and marks a message to a stopped
@@ -35,7 +29,7 @@ export interface MessagePayload {
 export function resumeOf(
   target: Task,
   targetParent?: Task | null,
-): Pick<MessagePayload, 'resume'> {
+): { readonly resume?: ResumeMark } {
   if (target.status !== stopped) return {};
 
   return {
@@ -44,15 +38,6 @@ export function resumeOf(
       withParent: stoppedTogether(target, targetParent),
     },
   };
-}
-
-/** The payload of a message with `text` to `target` (plan Notes 3); `targetParent` as in {@link resumeOf}. */
-export function messagePayload(
-  text: string,
-  target: Task,
-  targetParent?: Task | null,
-): MessagePayload {
-  return { text, ...resumeOf(target, targetParent) };
 }
 
 /** Whether the command that stopped `target` stopped its `parent` too. */

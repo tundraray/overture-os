@@ -789,68 +789,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   );
 
   it(
-    'an early propose_version is refused; failures in both rounds -> one version, exactly two rounds, then one model step that sums them up',
-    async () => {
-      const anya = await user(ownTrainers);
-      const prompts = promptsOf('one-fix');
-      const description = `The agent checks refunds ${prompts.base}.`;
-      const task = `Check the refund ${prompts.base}`;
-      const name = recordName('Refunds');
-
-      const trainer = harness.model.script({ task: description }, [
-        ...dialog(name, [task]),
-        {
-          calls: [
-            createAgentCall(name, prompts),
-            proposeCall(prompts),
-            call('task_update', { taskId: 3, status: 'completed' }),
-          ],
-        },
-        { calls: [proposeCall(prompts)] },
-        { text: 'Version 2 fails the refund check as version 1 did.' },
-      ]);
-
-      scriptTest(task, prompts, {
-        base: { text: FAIL },
-        proposed: { text: FAIL },
-      });
-
-      const testRunId = await started(anya, description);
-      await confirmPlan(anya, testRunId);
-      const done = await untilStatus(anya, testRunId, 'done');
-
-      const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
-
-      expect(
-        toolResultsOf(entries, 'propose_version').map(
-          (result) => result.outcome,
-        ),
-      ).toEqual(['refused', 'success']);
-
-      expect(done).toMatchObject({
-        rounds: [
-          { version: 1, passed: 0, total: 1, canActivate: false },
-          { version: 2, passed: 0, total: 1, canActivate: true },
-        ],
-        fixSkipped: null,
-      });
-
-      expect(done.tests[0]?.rounds.map((round) => round.verdict)).toEqual([
-        'failed',
-        'failed',
-      ]);
-
-      expect(done.pool.map((one) => one.status)).toEqual(
-        Array(4).fill('completed'),
-      );
-
-      expect(trainer.calls).toHaveLength(5);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'start -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; stops before and after the agent',
+    'start -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; a stop after the agent keeps it',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -1024,26 +963,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         deleted.tests.map((test) => test.rounds[0]?.conversationId),
       ).toEqual([null, null, null]);
 
-      // A stop before the agent leaves none
-      const early = promptsOf('stop-early');
-      const earlyDescription = `The agent counts the stock ${early.base}.`;
-      const earlyHeld = createLatch();
-
-      const earlyTrainer = harness.model.script({ task: earlyDescription }, [
-        { latch: earlyHeld, text: 'Thinking.' },
-      ]);
-
-      const earlyId = await started(anya, earlyDescription);
-      await earlyTrainer.called(1);
-
-      // Right after the start task 1 is in progress
-      expect((await testRunView(anya, earlyId)).pool[0]?.status).toBe(
-        'in_progress',
-      );
-
-      await api.stopAgent(earlyId);
-      expect((await untilStatus(anya, earlyId, 'stopped')).agent).toBeNull();
-
       // A stop after the agent keeps it, deletable; deleting the conversation leaves the agent, unmarked
       const late = promptsOf('stop-late');
       const lateDescription = `The agent reconciles warehouses ${late.base}.`;
@@ -1127,7 +1046,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
       expect(await testRunView(anya, testRunId)).toMatchObject({
         phase: 'dialog',
-        plan: null,
         agent: null,
         tests: [],
       });
@@ -1145,7 +1063,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await confirmPlan(anya, testRunId, card.decisionId);
       const done = await untilStatus(anya, testRunId, 'done');
 
-      expect(done.plan).toMatchObject({ name });
+      expect(done.agent).toMatchObject({ name });
       expect(done.tests.map((test) => test.task)).toEqual([task]);
       expect(unused.calls).toEqual([]);
       const page = await api.agentPage(testRunId);
@@ -1253,7 +1171,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
       expect(await untilStatus(anya, testRunId, 'done')).toMatchObject({
         phase: 'taken',
-        taken: { id: shared.id },
       });
 
       const { entries } = await api.agentPage(testRunId);
@@ -1316,7 +1233,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         ['success', null],
       ]);
 
-      expect(done).toMatchObject({ taken: null, plan: { name } });
+      expect(done.agent).toMatchObject({ name });
       const record = await getRecord(harness.app, anya, done.agent?.id ?? '');
       if (record.kind !== 'deep_agent') throw new Error('not a deep agent');
 

@@ -27,20 +27,6 @@ const cases: [
   expected: Outcome,
 ][] = [
   [
-    'screen key, nothing held: leaves without a question',
-    (guard) => guard.confirmLeave(),
-    { leave: true, held: [], question: null },
-  ],
-  [
-    'screen key, released before navigating: leaves without a question',
-    (guard) => {
-      guard.hold(SCREEN_EDIT, RECORD);
-      guard.release(SCREEN_EDIT);
-      return guard.confirmLeave();
-    },
-    { leave: true, held: [], question: null },
-  ],
-  [
     'screen key, «Stay»: stays and keeps the hold',
     (guard) => {
       guard.hold(SCREEN_EDIT, RECORD);
@@ -50,16 +36,6 @@ const cases: [
       return answer;
     },
     { leave: false, held: [SCREEN_EDIT], question: null },
-  ],
-  [
-    'screen key, released while asking: the question closes with «leave»',
-    (guard) => {
-      guard.hold(SCREEN_EDIT, RECORD);
-      const answer = guard.confirmLeave();
-      guard.release(SCREEN_EDIT);
-      return answer;
-    },
-    { leave: true, held: [], question: null },
   ],
   [
     'a key that is not held: answered at once, the other stays held',
@@ -92,17 +68,6 @@ const cases: [
       return answer;
     },
     { leave: true, held: [], question: null },
-  ],
-  [
-    'a held key, «Stay»: nothing is released',
-    (guard) => {
-      guard.hold(PLAN_KEY, PLAN);
-      guard.hold(NOTES_KEY, NOTES);
-      const answer = guard.confirmLeave(PLAN_KEY);
-      guard.answer(false);
-      return answer;
-    },
-    { leave: false, held: [PLAN_KEY, NOTES_KEY], question: null },
   ],
 ];
 

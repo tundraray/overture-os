@@ -144,10 +144,7 @@ export class AppsService {
     appId: string,
   ): Promise<AppConsentState> {
     const app = await this.visibleApp(viewerId, appId);
-    return {
-      version: app.version,
-      consented: await this.consented(viewerId, app),
-    };
+    return { consented: await this.consented(viewerId, app) };
   }
 
   /**
@@ -166,7 +163,7 @@ export class AppsService {
       await this.consents.insert({ viewerId, appId: app.id, version });
     }
 
-    return { version: app.version, consented: true };
+    return { consented: true };
   }
 
   /**

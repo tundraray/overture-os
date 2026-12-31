@@ -103,7 +103,6 @@ const SESSION: Session = {
     builtinKey: null,
     subagent: null,
   },
-  firstRun: true,
   description: 'Look up',
   model: MODEL,
   reasoning: 'off',
@@ -259,7 +258,7 @@ async function agentOver(access: AccessGate, session: Session) {
 
   const modelClient = new ModelClient(
     model.turnClient,
-    { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+    { record: async () => 'model-call-1' },
     logger,
     access,
     createProviderRegistryDouble({ anthropic: 'ready' }),
@@ -467,13 +466,6 @@ describe('the model call goes at the level of the turn, only on a model the cata
       [MODEL],
       false,
       'medium',
-    ],
-    [
-      'a model without the mark goes without reasoning',
-      { ...SESSION, reasoning: 'high' },
-      [],
-      false,
-      'off',
     ],
   ])('%s', async (_, session, reasoningModels, startsTurn, sent) => {
     const agent = await agentOver(

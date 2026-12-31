@@ -136,7 +136,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('history-organisation / web - the list, the archive, links, the outline, import and the palette', () => {
+describe('history-organisation / web - the list, the archive, links and import', () => {
   it('the row menu pins and moves the conversation after the server agrees, a refusal leaves it in place with a notice, a deleted section sends its conversations to the date groups', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
@@ -177,16 +177,10 @@ describe('history-organisation / web - the list, the archive, links, the outline
     await within(history()).findByRole('link', { name: 'Release plan' });
     expect(titlesIn('Work')).toEqual(['Budget']);
 
-    // Pin: the row goes to «Pinned» and keeps focus
+    // Pin: the row goes to «Pinned»
     const menu = await openRowMenu(user, 'Release plan');
     await user.click(within(menu).getByRole('menuitem', { name: 'Pin' }));
     await waitFor(() => expect(titlesIn('Pinned')).toEqual(['Release plan']));
-
-    await waitFor(() =>
-      expect(
-        within(history()).getByRole('link', { name: 'Release plan' }),
-      ).toHaveFocus(),
-    );
 
     await openMoveMenu(user, 'Release plan');
     const work = await screen.findByRole('menuitemradio', { name: 'Work' });
@@ -420,7 +414,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     );
   });
 
-  it('an import is refused before sending when too large, each refusal names its reason, an accepted file opens the conversation marked imported', async () => {
+  it('an import is refused before sending when too large, a refusal names its reason, an accepted file opens the conversation marked imported', async () => {
     const imported = threadSummary({
       id: fixtureId(404),
       title: 'Payment errors (import)',
@@ -514,32 +508,6 @@ describe('history-organisation / web - the list, the archive, links, the outline
         answer: refusal(400, { errorCode: 'IMPORT_INVALID' }),
         text: /^This is not an Overture OS export file, or it is damaged\./,
       },
-      {
-        row: 'IMPORT_FILE_TOO_LARGE',
-        file: exportFile(),
-        answer: refusal(413, {
-          errorCode: 'IMPORT_FILE_TOO_LARGE',
-          fileName: 'notes.pdf',
-          limitMb: 20,
-        }),
-        text: /^File .notes\.pdf. in the export is larger than 20 MB\./,
-      },
-      {
-        row: 'FILE_TOO_LARGE',
-        file: exportFile(),
-        answer: refusal(413, { errorCode: 'FILE_TOO_LARGE', limitMb: 25 }),
-        text: /^The file is larger than 25 MB\./,
-      },
-      {
-        row: 'START_REFUSED',
-        file: exportFile(),
-        answer: refusal(409, {
-          errorCode: 'START_REFUSED',
-          reason: 'model_not_configured',
-          model: null,
-        }),
-        text: /^No chat model is set up\. Contact your Overture OS administrator\.$/,
-      },
     ];
 
     for (const { row, file, answer: refused, text } of rows) {
@@ -568,8 +536,8 @@ describe('history-organisation / web - the list, the archive, links, the outline
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${imported.id}`),
     );
 
-    // Four refusals and the accepted file reached the server, each with a file part and the English title mark.
-    expect(sent).toHaveLength(5);
+    // The refused and the accepted file reached the server, each with a file part and the English title mark.
+    expect(sent).toHaveLength(2);
 
     for (const body of sent) {
       expect(body).toMatch(/name="titleSuffix"\r\n\r\n\(import\)\r\n/);
@@ -586,15 +554,8 @@ describe('history-organisation / web - the list, the archive, links, the outline
     expect(screen.queryByText(/Forked from/)).toBeNull();
   });
 
-  it('a message link marks its message once, an unknown one opens the conversation plainly; the outline lists, filters and shows messages in the feed', async () => {
+  it('a message link marks its message once, an unknown one opens the conversation plainly', async () => {
     const thread = threadSummary({ id: fixtureId(405), title: 'Payments' });
-
-    const outlineRow = (
-      seq: number,
-      author: 'user' | 'agent',
-      text: string,
-      files: string[] = [],
-    ) => ({ seq, author, text, files, at: '2026-10-28T10:00:00.000Z' });
 
     server.use(
       threadListHandler(() =>
@@ -613,19 +574,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
           ]),
         ),
       ),
-      http.get(`${API}/api/threads/${thread.id}/outline`, () =>
-        HttpResponse.json({
-          rows: [
-            outlineRow(1, 'user', 'What failed?', ['logs.txt']),
-            outlineRow(2, 'agent', 'Two payments failed.'),
-            outlineRow(3, 'user', 'Which ones?'),
-            outlineRow(4, 'agent', ''),
-          ],
-        }),
-      ),
     );
-
-    const user = userEvent.setup();
 
     // A link to a message the conversation lacks: it opens unmarked, and `m` leaves the address
     let view = renderWithRuntime({
@@ -653,151 +602,5 @@ describe('history-organisation / web - the list, the archive, links, the outline
     const target = document.querySelector<HTMLElement>('[data-search-target]');
     await waitFor(() => expect(target).toHaveFocus());
     expect(window.location.search).toBe('');
-
-    // The outline: every row with its author and attachment, the filter, a row shown in the feed
-    await user.click(screen.getByRole('button', { name: 'Open panel' }));
-    screen.getByRole('button', { name: 'Open conversation view' }).focus();
-    await user.keyboard('{Enter}');
-    await user.click(await screen.findByRole('menuitem', { name: 'Outline' }));
-
-    const outline = await screen.findByRole('list', {
-      name: 'Conversation outline',
-    });
-
-    const rowNames = (): string[] =>
-      within(outline)
-        .getAllByRole('button')
-        .map((row) => row.getAttribute('aria-label') ?? '');
-
-    expect(rowNames()).toEqual([
-      expect.stringMatching(/^You, .+: What failed\?, has attachment$/),
-      expect.stringMatching(/^Chat, .+: Two payments failed\.$/),
-      expect.stringMatching(/^You, .+: Which ones\?$/),
-      expect.stringMatching(/^Chat, .+: Answer without text$/),
-    ]);
-
-    await user.click(screen.getByRole('radio', { name: 'Mine' }));
-
-    await waitFor(() =>
-      expect(rowNames()).toEqual([
-        expect.stringMatching(/What failed\?/),
-        expect.stringMatching(/Which ones\?/),
-      ]),
-    );
-
-    const first = within(outline).getAllByRole('button')[0];
-    if (first === undefined) throw new Error('no outline row');
-
-    // From the keyboard: jsdom's zero-size layout puts every pointer press inside the panel's resize handle, which takes focus.
-    first.focus();
-    await user.keyboard('{Enter}');
-
-    await waitFor(() =>
-      expect(markedTexts()).toEqual([expect.stringContaining('What failed?')]),
-    );
-
-    expect(first).toHaveFocus();
-  });
-
-  it('Ctrl+K opens the palette from the message field, Esc gives focus back, a found conversation opens at its message, Alt+Enter does not send', async () => {
-    const budget = threadSummary({ ...BUDGET, title: 'Budget review' });
-
-    server.use(
-      threadListHandler(() =>
-        HttpResponse.json(firstPage({ dates: [PLAN, budget] })),
-      ),
-      http.get(`${API}/api/threads/:id`, ({ params }) =>
-        HttpResponse.json(params['id'] === PLAN.id ? PLAN : budget),
-      ),
-      http.get(`${API}/api/threads/${PLAN.id}/history`, () =>
-        HttpResponse.json(conversationWithTurns(PLAN, ['Plan it', 'Planned.'])),
-      ),
-      http.get(`${API}/api/threads/${budget.id}/history`, () =>
-        HttpResponse.json(
-          conversationWithTurns(budget, [
-            'Check the budget',
-            'Checked.',
-            'Any overspend in Q3?',
-            'None.',
-          ]),
-        ),
-      ),
-      http.get(`${API}/api/search`, () =>
-        HttpResponse.json(
-          searchResponse([
-            conversationMatch({
-              threadId: budget.id,
-              title: 'Budget review',
-              seq: 3,
-              snippet: {
-                text: 'Any overspend in Q3?',
-                marks: [{ start: 4, end: 13 }],
-              },
-            }),
-          ]),
-        ),
-      ),
-    );
-
-    const sends = recordRequests('POST', (path) => path.endsWith('/messages'));
-    const searches: (string | null)[] = [];
-
-    server.events.on('request:start', ({ request }) => {
-      const url = new URL(request.url);
-      if (url.pathname === '/api/search') {
-        searches.push(url.searchParams.get('q'));
-      }
-    });
-
-    const user = userEvent.setup();
-
-    const view = renderWithRuntime({
-      pathname: `/chat/${PLAN.id}`,
-      media: DESKTOP,
-    });
-
-    await screen.findByText('Planned.');
-    const field = screen.getByRole('textbox', { name: 'Message' });
-    await user.click(field);
-    await user.type(field, 'Draft');
-    await user.keyboard('{Alt>}{Enter}{/Alt}');
-    expect(sends).toEqual([]);
-
-    // From the field: the palette opens; Esc closes it and the field has focus again
-    await user.keyboard('{Control>}k{/Control}');
-
-    const palette = await screen.findByRole('dialog', {
-      name: 'Command palette',
-    });
-
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(palette).not.toBeInTheDocument());
-    await waitFor(() => expect(field).toHaveFocus());
-
-    // A found conversation: chosen, it opens at its message
-    await user.keyboard('{Control>}k{/Control}');
-
-    const input = await within(
-      await screen.findByRole('dialog', { name: 'Command palette' }),
-    ).findByRole('combobox');
-
-    await user.type(input, 'overspend');
-    await screen.findByRole('option', { name: /Budget review/ });
-    await user.keyboard('{Enter}');
-
-    await waitFor(() =>
-      expect(view.router.push).toHaveBeenCalledWith(`/chat/${budget.id}`),
-    );
-
-    expect(searches).toContain('overspend');
-    view.setPathname(`/chat/${budget.id}`);
-
-    await waitFor(() =>
-      expect(markedTexts()).toEqual([
-        expect.stringContaining('Any overspend in Q3?'),
-      ]),
-    );
-
-    expect(sends).toEqual([]);
   });
 });

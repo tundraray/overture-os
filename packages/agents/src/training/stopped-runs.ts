@@ -5,11 +5,22 @@ import {
   type TaskStatus,
   type TestRunTest,
 } from '@overture-os/contracts';
+import type { TaskControl } from '@overture-os/runtime';
 
 /** The statuses of a round's runs by their ids; a run missing here is left as it is. */
 export type RunStatuses = ReadonlyMap<string, TaskStatus>;
 
 const { stopped } = TaskStatusSchema.enum;
+
+/** The statuses of the owner's runs `ids`. */
+export async function runStatuses(
+  tasks: Pick<TaskControl, 'get'>,
+  ids: readonly string[],
+  ownerId: string,
+): Promise<RunStatuses> {
+  const runs = await Promise.all(ids.map((id) => tasks.get(id, ownerId)));
+  return new Map(runs.map((run) => [run.taskId, run.status]));
+}
 
 /**
  * The base's replays of a round with every replay a stop cut off reset to its start: a replay that ended `stopped`

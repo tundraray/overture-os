@@ -275,7 +275,7 @@
     "args": { "query": "Запрос", "path": "Путь" }
   },
   "cli_web": { "title": "Веб", "args": { "query": "Запрос", "url": "Адрес" } },
-  "cli_edit": { "title": "Правка файла", "args": { "path": "Файл" } },
+  "cli_edit": { "title": "Правка файла", "args": {} },
   "cli_tasks": { "title": "Список дел", "args": {} },
   "cli_mcp": { "title": "MCP", "args": {} },
   "cli_plan": { "title": "План", "args": {} },

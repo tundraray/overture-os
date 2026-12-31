@@ -152,17 +152,6 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'an empty list: vectors without a request',
-      {
-        verdict: SMALL,
-        ownerId: 'owner-1',
-        texts: [],
-        outcome: 'vectors 0',
-        requests: [],
-        ledger: [],
-      },
-    ],
-    [
       'no token count: the row is an estimate by bytes, `estimated` in the log',
       {
         verdict: SMALL,
@@ -194,7 +183,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       {
         record: async (call) => {
           ledgerRows.push(call);
-          return { callId: `model-call-${ledgerRows.length}`, costUsd: 0 };
+          return `model-call-${ledgerRows.length}`;
         },
       },
     );

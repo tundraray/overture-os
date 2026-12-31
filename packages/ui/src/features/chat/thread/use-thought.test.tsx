@@ -3,7 +3,7 @@ import {
   ThreadPrimitive,
   useAuiState,
 } from '@assistant-ui/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createFeedStore,
@@ -22,7 +22,6 @@ import {
   act,
   createTestShellServices,
   render,
-  renderHook,
   waitFor,
 } from '../../../test-support';
 import { FeedProvider } from '../feed/feed-context';
@@ -30,91 +29,6 @@ import { useFeedRuntime } from '../feed/use-feed-runtime';
 
 import { AssistantMessage } from './message.aui';
 import { ThoughtAnnouncer } from './thought-announcer';
-import { useHeldThought, useThoughtAnnouncements } from './use-thought';
-
-type Props = { thought: string | null };
-
-const wait = (ms: number): void =>
-  act(() => {
-    vi.advanceTimersByTime(ms);
-  });
-
-describe('the time between thoughts', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  // Catches: a thought replaced before it can be read, or a thought that stays after a call or the answer has begun.
-  it('the line holds a thought two seconds before the latest one, and lets it go at once', () => {
-    const { result, rerender } = renderHook(
-      ({ thought }: Props) => useHeldThought(thought),
-      { initialProps: { thought: 'first' } as Props },
-    );
-
-    expect(result.current).toBe('first');
-
-    rerender({ thought: 'second' });
-    wait(1000);
-    rerender({ thought: 'third' });
-    wait(999);
-    expect(result.current).toBe('first');
-    wait(1);
-    expect(result.current).toBe('third');
-
-    rerender({ thought: null });
-    expect(result.current).toBeNull();
-    rerender({ thought: 'after a call' });
-    expect(result.current).toBe('after a call');
-  });
-
-  // Catches: announcements closer than ten seconds when a call or a new turn stood between the thoughts, a thought
-  //   announced after it is gone, or one announced by a feed that has left the screen.
-  it('announces the latest thought at most once in ten seconds, whatever stood between', () => {
-    const announcer = createAnnouncerStore();
-    const spoken: unknown[] = [];
-
-    announcer.subscribe(({ queue }) =>
-      spoken.push(queue.at(-1)?.announcement.values?.thought),
-    );
-
-    const { rerender, unmount } = renderHook(
-      ({ thought }: Props) => useThoughtAnnouncements(announcer, thought),
-      { initialProps: { thought: null } as Props },
-    );
-
-    expect(spoken).toEqual([]);
-
-    rerender({ thought: 'first' });
-    expect(spoken).toEqual(['first']);
-    wait(3000);
-    rerender({ thought: null });
-    rerender({ thought: 'second' });
-    wait(3000);
-    rerender({ thought: 'third' });
-    wait(3999);
-    expect(spoken).toEqual(['first']);
-    wait(1);
-    expect(spoken).toEqual(['first', 'third']);
-
-    rerender({ thought: 'gone' });
-    wait(5000);
-    rerender({ thought: null });
-    wait(20_000);
-    expect(spoken).toEqual(['first', 'third']);
-    rerender({ thought: 'third' });
-    expect(spoken).toEqual(['first', 'third']);
-
-    rerender({ thought: 'fourth' });
-    rerender({ thought: 'fifth' });
-    unmount();
-    wait(20_000);
-    expect(spoken).toEqual(['first', 'third', 'fourth']);
-  });
-});
 
 function Turn() {
   const role = useAuiState((s) => s.message.role);

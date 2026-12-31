@@ -10,7 +10,7 @@ import { formatFileSize } from '../../lib';
 
 import { CompactCard } from './cards/compact-card';
 import { useFeedSelector } from './feed/feed-context';
-import { useThreadFiles } from './files-tab';
+import { isFileGone, useThreadFiles } from './files-tab';
 import { useOpenFile } from './open-file';
 
 /**
@@ -36,9 +36,7 @@ export function FileCompact({ file }: { file: FileSummary }) {
   const Icon = fileKindIcon(file.name);
   const files = useThreadFiles(threadId);
 
-  const gone =
-    threadId !== null &&
-    files.data?.files.every((one) => one.id !== file.id) === true;
+  const gone = threadId !== null && isFileGone(files.data, file.id);
 
   if (threadId === null || gone) {
     return (

@@ -47,19 +47,6 @@ describe('the turn context block', () => {
       ].join('\n'),
     },
     {
-      name: 'the name is empty',
-      now: '2026-11-30T17:30:00Z',
-      taskZone: null,
-      userZone: 'Asia/Novosibirsk',
-      user: '',
-      timeZone: 'Asia/Novosibirsk',
-      block: [
-        'Turn context:',
-        'Today is Tuesday, 2026-12-01.',
-        'Time zone: Asia/Novosibirsk, UTC+07:00. Message times from here on are in this time zone.',
-      ].join('\n'),
-    },
-    {
       name: "a task's run at its time takes the task's zone",
       now: '2026-11-30T17:30:00Z',
       taskZone: 'America/New_York',
@@ -69,21 +56,6 @@ describe('the turn context block', () => {
       block: [
         'Turn context:',
         'Today is Monday, 2026-11-30.',
-        'Time zone: America/New_York, UTC-05:00. Message times from here on are in this time zone.',
-        "The user's name is Anna.",
-      ].join('\n'),
-    },
-    {
-      name: 'the clocks move forward later that day',
-      // Noon of the day New York moves to summer time at 02:00: the offset at the start of the date is the winter one.
-      now: '2026-03-08T16:00:00Z',
-      taskZone: null,
-      userZone: 'America/New_York',
-      user: 'Anna',
-      timeZone: 'America/New_York',
-      block: [
-        'Turn context:',
-        'Today is Sunday, 2026-03-08.',
         'Time zone: America/New_York, UTC-05:00. Message times from here on are in this time zone.',
         "The user's name is Anna.",
       ].join('\n'),

@@ -1,13 +1,13 @@
 'use client';
 
 import { ChevronRightIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { describeApiError, type ChatApi } from '@overture-os/client';
+import type { ChatApi } from '@overture-os/client';
 import type { HistoryEntry } from '@overture-os/contracts';
 
-import { cn, useLogger } from '../../lib';
+import { cn, useResource } from '../../lib';
 import { useShellServices } from '../../lib/shell';
 
 /** A message of the parent's history as the block shows it; `caption` is a `chat.caption` key. */
@@ -17,11 +17,6 @@ type InheritedMessage = {
   caption: 'assignment' | 'report' | null;
   text: string;
 };
-
-type Read =
-  | { status: 'loading' }
-  | { status: 'ready'; messages: InheritedMessage[] }
-  | { status: 'failed' };
 
 /**
  * The entries that read as messages: what was sent to the parent and what it answered. Tool calls,
@@ -93,35 +88,19 @@ async function readInherited(
  * collapsed with the caption without a count.
  */
 export function InheritedHistory({ agentId }: { agentId: string }) {
-  const logger = useLogger();
   const { apiClient } = useShellServices();
   const t = useTranslations('formats');
   const tChat = useTranslations('chat.caption');
-  const [read, setRead] = useState<Read>({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  // A remount under StrictMode keeps the ref: the history is still read once.
-  const requested = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (requested.current === agentId) return;
+  const read = useResource(
+    () => readInherited(apiClient, agentId),
+    agentId,
+    'agents',
+  );
 
-    requested.current = agentId;
-
-    readInherited(apiClient, agentId).then(
-      (messages) => setRead({ status: 'ready', messages }),
-      (error: unknown) => {
-        logger.warn('inherited history read failed', {
-          ...describeApiError(error),
-          agentId,
-        });
-
-        setRead({ status: 'failed' });
-      },
-    );
-  }, [apiClient, agentId, logger]);
-
-  if (read.status !== 'ready') {
+  if (read.data === undefined) {
     return (
       <p
         data-slot="inherited-history"
@@ -146,14 +125,14 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
           aria-hidden
           className={cn('size-3.5', open && 'rotate-90')}
         />
-        {t('inheritedHistoryCount', { count: read.messages.length })}
+        {t('inheritedHistoryCount', { count: read.data.length })}
       </button>
       {open && (
         <ol
           id={panelId}
           className="border-border mt-2 flex flex-col gap-3 border-s ps-3 text-reading"
         >
-          {read.messages.map((message) => (
+          {read.data.map((message) => (
             <li
               key={message.seq}
               className={cn(

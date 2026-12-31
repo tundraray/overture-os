@@ -19,6 +19,7 @@ import {
   Checkbox,
   cn,
   DataTable,
+  foldForMatch,
   Input,
   Label,
   LoadError,
@@ -49,6 +50,7 @@ import {
 } from '../levels/role-coverage';
 import { SaveBar, saveOnShortcut } from '../levels/save-bar';
 import {
+  sentMarks,
   useLevelDraft,
   type DraftRow,
   type LevelDraft,
@@ -101,11 +103,10 @@ export function useServerAccess(server: string): ServerAccessState {
       rolePickStart(access?.tools ?? null, from.level),
     save: (changed) =>
       adminApi.servers.saveAccess(server, {
-        // Marks of a level left behind stay in the draft's memory; only `pick` sends them.
         roles: changed.map(({ key, value }) => ({
           roleId: key,
           level: value.level,
-          picked: value.level === 'pick' ? [...value.marks] : [],
+          picked: sentMarks(value),
         })),
       }),
     logEvent: 'admin: server access',
@@ -193,10 +194,10 @@ export function ServerAccessTab({
     (role) => role.builtinKind !== 'super_admin' && !shownIds.has(role.id),
   );
 
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
 
   const found = (role: AccessRole): boolean =>
-    nameOf(role).toLocaleLowerCase().includes(needle);
+    foldForMatch(nameOf(role)).includes(needle);
 
   const visible = rows.filter(found);
   const superAdminShown = superAdmin !== undefined && found(superAdmin);
@@ -402,10 +403,10 @@ function GrantRoles({
   const [query, setQuery] = useState('');
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const none = roles.length === 0;
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
 
   const shown = roles.filter((role) =>
-    role.name.toLocaleLowerCase().includes(needle),
+    foldForMatch(role.name).includes(needle),
   );
 
   const picked = roles.filter((role) => checked.has(role.id));

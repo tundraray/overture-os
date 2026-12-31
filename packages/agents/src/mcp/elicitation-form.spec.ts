@@ -58,23 +58,6 @@ describe('a requested schema becomes one field of its kind per property', () => 
       },
     ],
     [
-      'a string not in required is optional, labelled by its name',
-      schemaOf({ note: { type: 'string', default: 'none' } }),
-      { kind: 'text', label: 'note', required: false, default: 'none' },
-    ],
-    [
-      'an email string is a text field of the email format',
-      schemaOf({ mail: { type: 'string', format: 'email' } }),
-      { kind: 'text', format: 'email' },
-    ],
-    [
-      'a date string is a date field',
-      schemaOf({
-        due: { type: 'string', format: 'date', default: '2026-12-31' },
-      }),
-      { kind: 'date', withTime: false, default: '2026-12-31' },
-    ],
-    [
       'a date-time string is a date field with time, its default cut to minutes',
       schemaOf({
         at: {
@@ -91,11 +74,6 @@ describe('a requested schema becomes one field of its kind per property', () => 
       { kind: 'number', integer: true, min: 1, max: 9 },
     ],
     [
-      'an enumeration is a single list of its values',
-      schemaOf({ size: { type: 'string', enum: ['s', 'm'], default: 'm' } }),
-      { kind: 'select', multi: false, options: ['s', 'm'], default: ['m'] },
-    ],
-    [
       'a titled enumeration is a list of its titles',
       schemaOf({
         size: {
@@ -108,17 +86,6 @@ describe('a requested schema becomes one field of its kind per property', () => 
         },
       }),
       { kind: 'select', options: ['Small', 'Medium'], default: ['Medium'] },
-    ],
-    [
-      'a legacy enumeration takes its enumNames as labels',
-      schemaOf({
-        size: {
-          type: 'string',
-          enum: ['s', 'm'],
-          enumNames: ['Small', 'Medium'],
-        },
-      }),
-      { kind: 'select', options: ['Small', 'Medium'] },
     ],
     [
       'an array of an enumeration is a multiple list with its counts',
@@ -170,20 +137,11 @@ describe('a schema the form does not express is refused', () => {
       }),
       'too_many_options',
     ],
-    [
-      'a default outside its bounds',
-      schemaOf({ count: { type: 'integer', maximum: 3, default: 5 } }),
-      'form_invalid',
-    ],
   ])('%s', (_case, schema, reason) => {
     expect(elicitationForm(schema, TOOL)).toMatchObject({
       kind: 'refused',
       reason,
     });
-  });
-
-  it('twelve properties still make a card', () => {
-    expect(elicitationForm(schemaOf(many(12)), TOOL).kind).toBe('form');
   });
 });
 

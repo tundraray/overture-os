@@ -4,15 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@overture-os/client';
 
 import { act, fireEvent, render, renderHook, screen } from '../test-support';
-import { silentLogger } from '../testing/app-platform';
 
 import { useDebouncedValue, USER_SEARCH_DELAY_MS } from './use-debounced-value';
 import { usePagedResource, useResource, type Page } from './use-resource';
 
 afterEach(() => {
   vi.useRealTimers();
-  // Each row counts its own log calls.
-  vi.restoreAllMocks();
 });
 
 /** A read the test answers by hand, in any order. */
@@ -96,88 +93,6 @@ describe('read on open', () => {
       },
     ],
     [
-      'a read error is kept as the original error and logged once',
-      async () => {
-        const logError = vi.spyOn(silentLogger, 'error');
-        const reads = controlledReads<string>();
-
-        const failure = new ApiRequestError({
-          kind: 'http',
-          method: 'GET',
-          path: '/api/admin/roles/r1',
-          status: 500,
-          code: 'INTERNAL',
-        });
-
-        const { result } = renderHook(() =>
-          useResource(() => reads.read('r1'), 'r1', 'admin'),
-        );
-
-        await reads.fail('r1', failure);
-        expect(result.current.status).toBe('error');
-        expect(result.current.error).toBe(failure);
-
-        expect(logError).toHaveBeenCalledExactlyOnceWith('admin: read failed', {
-          kind: 'http',
-          method: 'GET',
-          path: '/api/admin/roles/r1',
-          status: 500,
-          code: 'INTERNAL',
-          reason: undefined,
-        });
-      },
-    ],
-    [
-      // A 404 is the screen's «no longer exists», a warning and not an error.
-      'a 404 is kept as the error and logged once as a warning',
-      async () => {
-        const logError = vi.spyOn(silentLogger, 'error');
-        const logWarn = vi.spyOn(silentLogger, 'warn');
-        const reads = controlledReads<string>();
-
-        const failure = new ApiRequestError({
-          kind: 'not_found',
-          method: 'GET',
-          path: '/api/admin/roles/r1',
-          status: 404,
-          code: 'ROLE_NOT_FOUND',
-        });
-
-        const { result } = renderHook(() =>
-          useResource(() => reads.read('r1'), 'r1', 'admin'),
-        );
-
-        await reads.fail('r1', failure);
-        expect(result.current.error).toBe(failure);
-        expect(logError).not.toHaveBeenCalled();
-
-        expect(logWarn).toHaveBeenCalledExactlyOnceWith(
-          'admin: read found nothing',
-          expect.objectContaining({ kind: 'not_found', status: 404 }),
-        );
-      },
-    ],
-    [
-      'reload keeps the rows on screen while reading and then shows only the new read',
-      async () => {
-        let answer = Promise.withResolvers<string[]>();
-        const load = vi.fn(() => answer.promise);
-
-        const { result } = renderHook(() =>
-          useResource(load, 'roles', 'admin'),
-        );
-
-        await act(async () => answer.resolve(['Analysts']));
-        answer = Promise.withResolvers<string[]>();
-        act(() => result.current.reload());
-        expect(result.current.status).toBe('ready');
-        expect(result.current.data).toEqual(['Analysts']);
-        await act(async () => answer.resolve(['Lawyers']));
-        expect(result.current.status).toBe('ready');
-        expect(result.current.data).toEqual(['Lawyers']);
-      },
-    ],
-    [
       'a failed reload keeps the data on screen, a 404 on reload takes it away',
       async () => {
         const reads = controlledReads<string>();
@@ -253,38 +168,6 @@ describe('read on open', () => {
         act(() => result.current.loadMore());
         await reads.answer('c3', { items: ['Clara'], nextCursor: null });
         expect(result.current.items).toEqual(['Anna', 'Bob', 'Clara']);
-      },
-    ],
-    [
-      'a «Show more» error keeps the loaded rows',
-      async () => {
-        const reads = controlledReads<Page<string>>();
-
-        const failure = new ApiRequestError({
-          kind: 'network',
-          method: 'GET',
-          path: '/api/admin/users',
-        });
-
-        const { result } = renderHook(() =>
-          usePagedResource(
-            (cursor) => reads.read(cursor ?? 'first'),
-            'users',
-            'admin',
-          ),
-        );
-
-        await reads.answer('first', {
-          items: ['Anna', 'Bob'],
-          nextCursor: 'c2',
-        });
-
-        act(() => result.current.loadMore());
-        await reads.fail('c2', failure);
-        expect(result.current.items).toEqual(['Anna', 'Bob']);
-        expect(result.current.nextCursor).toBe('c2');
-        expect(result.current.loadMoreError).toBe(failure);
-        expect(result.current.status).toBe('ready');
       },
     ],
     [

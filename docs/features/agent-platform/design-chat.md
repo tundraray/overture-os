@@ -71,7 +71,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 
 - **Part**: `chat` — четвёртая часть Delivery Parts в PRD.
 - **Covers**: FR-14, FR-15, FR-16, FR-17; API для FR-21–FR-24 и FR-29; NFR-06 на каждой точке доступа этого API; NFR-02 и NFR-03 в доле беседы.
-- **Depends on**: [design-agents.md, Contract Definitions](./design-agents.md#contract-definitions) — `AgentsModule`, операции агентов `start`, `send`, `interrupt`, `stop`, `restart`, `get`, `list`, `history`, `resolveConfirmation` и операции корня из KD-6, `AgentView`, `HistoryEntry`. Операции агентов — сервисы `StartOperations`, `ControlOperations` и `ViewOperations`, которые `apps/api` внедряет; [design-runtime.md, Contract Definitions](./design-runtime.md#contract-definitions) — `tasks.get`, `inbox.listPending`, канал `runtime_tree`, `ledger.monthSpend`, логгер `common`.
+- **Depends on**: [design-agents.md, Contract Definitions](./design-agents.md#contract-definitions) — `AgentsModule`, операции агентов `start`, `send`, `interrupt`, `stop`, `restart`, `get`, `list`, `window`, `resolveConfirmation` и операции корня из KD-6, `AgentView`, `HistoryEntry`. Операции агентов — сервисы `StartOperations`, `ControlOperations` и `ViewOperations`, которые `apps/api` внедряет; [design-runtime.md, Contract Definitions](./design-runtime.md#contract-definitions) — `tasks.get`, `inbox.listPending`, канал `runtime_tree`, `ledger.monthSpend`, логгер `common`.
 - **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md) (состояние только в Postgres), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md) (Drizzle, миграции вперёд), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) (правила пакетов).
 - **Sibling parts**: `runtime`, `agents` — контракты выше; `web` — экраны поверх этого API.
 
@@ -678,7 +678,7 @@ sequenceDiagram
 
 **Outcome:** беседа и её агенты для всех маршрутов не существуют, но ничего не стёрто: задачи, очереди, запросы, события и их доставки, сессии, журнал агентов с записями вызовов, сохранённые результаты, вызовы кода и проходы знаний остаются в базе (KD-1). Строки журнала токенов не тронуты, расход месяца не уменьшился. Отправка и удаление по очереди берут замок задачи корня, а отметку отправка читает из этой же заблокированной строки. Поэтому отправка, которая ждала удаления, видит беседу несуществующей, отвечает 404 `THREAD_NOT_FOUND` и не оживляет корень; отправка после удаления отвечает так же (KD-1).
 
-Остальные части видят удалённое дерево по своим правилам: счёт `firstRun` — [design-agents.md, Data Model](./design-agents.md#data-model).
+Остальные части видят удалённое дерево по своим правилам: число запусков записи — [design-agents.md, Data Model](./design-agents.md#data-model).
 
 **Failure handling:**
 
@@ -766,7 +766,7 @@ sequenceDiagram
 
 - `THREAD_PAGE_SIZE` 20, `THREAD_TITLE_MAX_LENGTH` 200, `GENERATED_THREAD_TITLE_MAX_LENGTH` 80.
 - `CHAT_MESSAGE_MAX_LENGTH` — 20000 символов.
-- `HISTORY_PAGE_SIZE` — 500, предел `history` агентов.
+- `HISTORY_PAGE_SIZE` — 500, предел окна `window` агентов.
 
 ### Data Model
 
@@ -897,3 +897,5 @@ stateDiagram-v2
 | 1.11 | 2026-12-24 | `completeText` отклоняется, когда провайдер закрыл поток до конца текста |
 | 1.12 | 2026-12-26 | По коду: маршрута списка агентов всех бесед нет — агентов отдаёт дерево беседы, остаётся счётчик ждущих решений `GET /agents/awaiting`; `AgentPageView.agent` без `threadTitle` (KD-7, API, Terms) |
 | 1.13 | 2026-12-30 | Корень беседы `apps/api` поднимает и переименовывает через `ConversationsRepository.updateRoot` |
+| 1.14 | 2026-12-31 | По коду: историю читает `ViewOperations.window` |
+| 1.15 | 2026-12-31 | По коду: что по удалённому дереву считают остальные части |

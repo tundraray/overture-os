@@ -1,4 +1,4 @@
-import type { AssistantStream } from 'assistant-stream';
+import { createAssistantStream, type AssistantStream } from 'assistant-stream';
 
 import type {
   CliExecutor,
@@ -15,7 +15,7 @@ import type { PlacesStore } from './places-store';
 import type { ShellStatusStore } from './shell-status-store';
 import { startThread } from './start-thread';
 import type { ThreadsApiClient } from './threads-api-client';
-import { createTitlePollStream, type TitlePollInput } from './title-poller';
+import { createTitleStream } from './title-stream';
 
 /** A conversation of the list, in the shape assistant-ui's list keeps its rows. */
 type RemoteThreadMetadata = {
@@ -33,8 +33,8 @@ export type ThreadListAdapterDeps = {
     (message: string, fields: Record<string, unknown>) => void
   >;
   status: ShellStatusStore;
-  /** The stream a conversation created here is watched on before its first message. */
-  live: Pick<LiveStore, 'watch'>;
+  /** The stream a conversation created here is watched on before its first message, and which tells that its title is written. */
+  live: Pick<LiveStore, 'watch' | 'onChange'>;
   /**
    * Page 1's pinned ones and sections go there, and the mark that a later page was loaded; rename, delete and
    * archive are its operations.
@@ -120,7 +120,7 @@ export type ThreadListAdapter = {
   ) => Promise<void>;
   generateTitle: (
     remoteId: string,
-    messages: TitlePollInput['messages'],
+    messages: readonly { readonly role: string }[],
   ) => Promise<AssistantStream>;
   /**
    * The conversation was created for a first message that may not have reached the server: its coming delete is a
@@ -255,14 +255,12 @@ export function createThreadListAdapter({
         archived: typeof custom?.['archivedAt'] === 'string',
         silent: quiet.delete(remoteId),
       }),
-    // The library asks once, right after `initialize()` and before any answer, which the poll closes at
-    // once; the conversation's runtime asks again after the first model answer (spike S-1, c).
+    // The library asks right after `initialize()`, before any answer: there is no title to wait for yet, so the
+    // stream is empty. The conversation's runtime asks again after the first model answer.
     async generateTitle(remoteId, messages) {
-      return createTitlePollStream({
-        remoteId,
-        messages,
-        deps: { api, status, logger },
-      });
+      return messages.some((message) => message.role === 'assistant')
+        ? createTitleStream(remoteId, { api, live, status, logger })
+        : createAssistantStream(() => {});
     },
   };
 }

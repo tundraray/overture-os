@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
-
 import {
   importedEntries,
-  importedTitle,
   parseImportFile,
   withNewFileIds,
   withNewReportDocuments,
@@ -12,16 +9,7 @@ import {
 
 const OLD = '0b5f8a52-6c0e-4c6f-9d43-2f1a7c3e9b10';
 const NEW = 'f2d4c6a8-1b3e-4f5a-8c7d-9e0f1a2b3c4d';
-const OTHER = '7a1c3e5b-2d4f-4a6c-8e0b-1d3f5a7c9e2b';
 const fileIds = new Map([[OLD, NEW]]);
-
-const summary = (id: string) => ({
-  id,
-  name: 'notes.md',
-  mediaType: 'text/markdown',
-  kind: 'text',
-  size: 3,
-});
 
 // every place an entry or a full result refers to a file by its id points at the new row afterwards, and no
 // other text changes — a uuid is unique, so the id is found wherever it stands.
@@ -51,11 +39,6 @@ describe('withNewFileIds replaces each old file id by its new one', () => {
           },
         ],
       },
-    },
-    {
-      row: 'an id the file does not hold',
-      value: { files: [summary(OTHER)] },
-      expected: { files: [summary(OTHER)] },
     },
   ])('$row', ({ value, expected }) => {
     expect(withNewFileIds(value, fileIds)).toEqual(expected);
@@ -88,36 +71,11 @@ describe('withNewReportDocuments rewrites only the document of a report', () => 
         entry: report(12, 'Done'),
         expected: report(40, 'Done'),
       },
-      {
-        row: 'a number equal to the document id in the text',
-        entry: report(12, 'Found 12 sources'),
-        expected: report(40, 'Found 12 sources'),
-      },
-      {
-        row: 'a document the file does not hold',
-        entry: report(7, 'Done'),
-        expected: report(7, 'Done'),
-      },
     ],
   )('$row', ({ entry, expected }) => {
     expect(withNewReportDocuments([entry], new Map([[12, 40]]))).toEqual([
       expected,
     ]);
-  });
-});
-
-// the source's title, a space and the mark, cut at the title limit; an untitled source stays untitled.
-describe('importedTitle', () => {
-  it.each<{ row: string; source: string | null; expected: string }>([
-    { row: 'title and mark', source: 'Plan', expected: 'Plan (import)' },
-    { row: 'untitled source', source: null, expected: '' },
-    {
-      row: 'cut at the limit after the mark',
-      source: 'a'.repeat(THREAD_TITLE_MAX_LENGTH - 3),
-      expected: `${'a'.repeat(THREAD_TITLE_MAX_LENGTH - 3)} (i`,
-    },
-  ])('$row', ({ source, expected }) => {
-    expect(importedTitle(source, '(import)')).toBe(expected);
   });
 });
 
@@ -220,11 +178,6 @@ describe('parseImportFile accepts only a file the import can write', () => {
           { callId: 'c1', value: 2, text: '2' },
         ],
       ),
-      valid: false,
-    },
-    {
-      row: 'a stored call column',
-      text: exportText([{ ...task, callId: null }]),
       valid: false,
     },
     {

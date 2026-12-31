@@ -483,13 +483,10 @@ export const AppConsentBodySchema = z.strictObject({
 export type AppConsentBody = z.infer<typeof AppConsentBodySchema>;
 
 /**
- * The answer of `GET` and `POST /api/apps/:appId/consent`: the app's active version and whether the viewer consented
- * to it; always `true` for the app's owner.
+ * The answer of `GET` and `POST /api/apps/:appId/consent`: whether the viewer consented to the app's active version;
+ * always `true` for the app's owner.
  */
-export const AppConsentStateSchema = z.object({
-  version: z.number().int(),
-  consented: z.boolean(),
-});
+export const AppConsentStateSchema = z.object({ consented: z.boolean() });
 export type AppConsentState = z.infer<typeof AppConsentStateSchema>;
 
 /** The answer of `POST /api/apps/:appId/code/:functionName`: what the function returned, `null` when nothing. */

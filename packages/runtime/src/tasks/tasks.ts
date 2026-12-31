@@ -82,7 +82,10 @@ export class Tasks {
   async insert(task: NewRuntimeTaskRow): Promise<RuntimeTaskRow | null> {
     const row = await this.rows.insert(task);
     if (row === undefined) {
-      if (task.exclusiveKey == null || (await this.rows.exists(task.taskId))) {
+      if (
+        task.exclusiveKey == null ||
+        (await this.rows.find(task.taskId)) !== undefined
+      ) {
         throw new RuntimeError('TASK_EXISTS', `Task ${task.taskId} exists`);
       }
 

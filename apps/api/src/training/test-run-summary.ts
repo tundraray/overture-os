@@ -36,7 +36,6 @@ export function testRunSummary(run: {
   /** The created agent's row, deleted or not; `undefined` without one. */
   readonly agent:
     { readonly name: string; readonly deletedAt: Date | null } | undefined;
-  readonly takenAgent: { readonly name: string } | undefined;
   readonly entries: readonly HistoryEntry[];
 }): TestRunSummary {
   const { row, status, pool, proposed } = run;
@@ -55,10 +54,6 @@ export function testRunSummary(run: {
             deleted: run.agent.deletedAt !== null,
           },
     rounds: roundsOf(run),
-    taken:
-      row.takenAgentId === null || run.takenAgent === undefined
-        ? null
-        : { agentId: row.takenAgentId, name: run.takenAgent.name },
   };
 }
 

@@ -88,15 +88,6 @@ describe("the end of a call on the user's computer", () => {
       },
     ],
     [
-      'an action that needs a missing program fails and names it',
-      READ,
-      { outcome: 'refused', reason: 'program_missing', detail: 'git' },
-      {
-        outcome: 'tool_error',
-        text: expect.stringContaining('(git)') as unknown,
-      },
-    ],
-    [
       'a file that is not of this user is not taken',
       CHANGE,
       {

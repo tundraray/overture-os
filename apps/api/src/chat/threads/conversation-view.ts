@@ -4,7 +4,6 @@ import {
   type AgentConfirmation,
   type AgentHistoryEntry,
   type AgentView as AgentsAgentView,
-  type DeepAgentRun,
   type HistoryWindow,
   type ShownMessages,
   type ViewOperations,
@@ -30,14 +29,12 @@ import {
   type BackgroundScript,
   type Confirmation,
   type ConversationView,
-  type DeepAgentRunView,
   type HistoryEntry,
   type HistoryQuery,
   type ModelChoice,
   type PendingMessage,
   type RecordFocus,
   type RecordFocusAction,
-  type RunOrigin,
   type TestRunSummary,
 } from '@overture-os/contracts';
 import type { ConversationRow, TrainingRow } from '@overture-os/db';
@@ -58,25 +55,6 @@ const isoOrNull = (date: Date | null): string | null =>
   date === null ? null : iso(date);
 
 /**
- * The record a run started from, field by field: an origin read from a snapshot may carry more than
- * the contract (such as the author's `disabled`), and none of it reaches the web.
- */
-function toRunOrigin(origin: RunOrigin): RunOrigin {
-  return {
-    recordId: origin.recordId,
-    kind: origin.kind,
-    version: origin.version,
-    name: origin.name,
-    author:
-      origin.author === null
-        ? null
-        : { id: origin.author.id, name: origin.author.name },
-    builtinKey: origin.builtinKey,
-    subagent: origin.subagent,
-  };
-}
-
-/**
  * The model and reasoning level of a conversation's next turn (turn-context «Вид беседы `chat`»): the saved choice, else
  * the conversation's own.
  */
@@ -92,22 +70,10 @@ export function nextTurnOf(
   };
 }
 
-/** An agent with the run's name, the record it started from (`null` at a root) and its first-run mark. */
+/** An agent with the run's name and the record it started from (`null` at a root). */
 export function toAgentView(view: AgentsAgentView): AgentView {
   return {
-    agentId: view.agentId,
-    parentId: view.parentId,
-    rootId: view.rootId,
-    depth: view.depth,
-    name: view.name,
-    origin: view.origin === null ? null : toRunOrigin(view.origin),
-    firstRun: view.firstRun,
-    description: view.description,
-    model: view.model,
-    status: view.status,
-    failureReason: view.failureReason,
-    waitReason: view.waitReason,
-    forkedFrom: view.forkedFrom === null ? null : { ...view.forkedFrom },
+    ...view,
     createdAt: iso(view.createdAt),
     finishedAt: isoOrNull(view.finishedAt),
   };
@@ -151,29 +117,18 @@ function shownMessage<
 }
 
 /**
- * A history entry as stored; a `model_answer` keeps its tool calls. The chip of a `task` or a
+ * A history entry as stored. The chip of a `task` or a
  * `user_message` and the `refusalDetail` of a `tool_result` pass as stored.
  */
 export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
   const createdAt = iso(entry.createdAt);
 
   switch (entry.kind) {
-    case 'model_answer':
-      return {
-        seq: entry.seq,
-        kind: entry.kind,
-        createdAt,
-        content: {
-          generationId: entry.content.generationId,
-          text: entry.content.text,
-          toolCalls: entry.content.toolCalls.map((call) => ({ ...call })),
-          reasoning: entry.content.reasoning,
-          firstTokenAt: entry.content.firstTokenAt,
-          ...(entry.content.parentCallId === undefined
-            ? {}
-            : { parentCallId: entry.content.parentCallId }),
-        },
-      };
+    case 'model_answer': {
+      // A copy: the contract's list is not `readonly`.
+      const toolCalls = [...entry.content.toolCalls];
+      return { ...entry, createdAt, content: { ...entry.content, toolCalls } };
+    }
     case 'task':
       return { ...entry, createdAt, content: shownMessage(entry.content) };
     case 'user_message':
@@ -218,21 +173,9 @@ export function toConfirmation(
 
   return {
     ...confirmation,
-    origin: origin === null ? null : toRunOrigin(origin),
+    origin,
     createdAt: iso(confirmation.createdAt),
     resolvedAt: isoOrNull(confirmation.resolvedAt),
-  };
-}
-
-/** A deep agent run (`GET /agents/:agentId/run`). */
-export function toDeepAgentRunView(run: DeepAgentRun): DeepAgentRunView {
-  return {
-    origin: toRunOrigin(run.origin),
-    brief: {
-      question: run.brief.question,
-      boundaries: run.brief.boundaries,
-      result: run.brief.result,
-    },
   };
 }
 
@@ -445,7 +388,6 @@ export function toPending(
             source: 'report',
             // A child may end before its session is written: the report has no description then.
             agentDescription: descriptions.get(notice.taskId) ?? '',
-            status: notice.status,
           };
         }
         default:

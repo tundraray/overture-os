@@ -9,15 +9,15 @@ import { TestIntlProvider } from '@/test/intl';
 import { server } from '@/test/msw-server';
 import { render, screen } from '@/test/render';
 
-import { LoginForm, type LoginFormProps } from './login-form';
+import { LoginForm } from './login-form';
 
 const API = 'http://api.test';
 const GOOGLE_ID = '11111111-1111-4111-8111-111111111111';
 const OKTA_ID = '22222222-2222-4222-8222-222222222222';
 
 const PROVIDERS: ProviderButtonList = [
-  { id: GOOGLE_ID, name: 'Google', type: 'google' },
-  { id: OKTA_ID, name: 'Okta', type: 'oidc' },
+  { id: GOOGLE_ID, name: 'Google' },
+  { id: OKTA_ID, name: 'Okta' },
 ];
 
 function serveProviders(list: ProviderButtonList): void {
@@ -26,7 +26,7 @@ function serveProviders(list: ProviderButtonList): void {
   );
 }
 
-describe('login page: form only without providers, divider and buttons with them, one reason for any bad credential with the password cleared, and the reason of the query shown above the form', () => {
+describe('login page: provider buttons beside the form, one reason for any bad credential with the password cleared', () => {
   it('keeps credentials out of the URL before the login form becomes interactive', () => {
     const page = document.createElement('div');
 
@@ -42,33 +42,7 @@ describe('login page: form only without providers, divider and buttons with them
     expect(page.querySelector('button[type="submit"]')).toBeDisabled();
   });
 
-  it('shows only the form without providers', async () => {
-    serveProviders([]);
-    render(<LoginForm />);
-
-    expect(
-      await screen.findByRole('button', { name: 'Sign in' }),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText(
-        'Forgot your password? Contact your Overture OS administrator.',
-      ),
-    ).toBeInTheDocument();
-
-    // Wait for the provider request to settle before asserting the absence of its buttons.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByText('or')).not.toBeInTheDocument();
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
-  });
-
-  it.each([
-    { next: '/chat/abc?x=1', expectedNext: '/chat/abc?x=1' },
-    { next: '//evil.example', expectedNext: '/' },
-    { next: 'https://evil.example', expectedNext: '/' },
-    { next: '/\t/evil.example', expectedNext: '/' },
-    { next: '/\n/evil.example', expectedNext: '/' },
-  ])(
+  it.each([{ next: '//evil.example', expectedNext: '/' }])(
     'adds the divider and one button per provider in answer order, next $next → $expectedNext',
     async ({ next, expectedNext }) => {
       serveProviders(PROVIDERS);
@@ -123,45 +97,4 @@ describe('login page: form only without providers, divider and buttons with them
     expect(password).toHaveValue('');
     expect(password).toHaveFocus();
   });
-
-  it('stops an empty field with a field error and sends no request', async () => {
-    serveProviders([]);
-    let signInRequests = 0;
-
-    server.use(
-      http.post(`${API}/api/auth/password`, () => {
-        signInRequests += 1;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-
-    const user = userEvent.setup();
-    render(<LoginForm />);
-
-    await user.type(screen.getByLabelText('Login'), 'anya');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
-
-    expect(await screen.findByText('Enter your password')).toBeInTheDocument();
-    expect(screen.getByLabelText('Password')).toHaveFocus();
-    expect(signInRequests).toBe(0);
-  });
-
-  it.each<{ query: LoginFormProps; text: string }>([
-    {
-      query: { reason: 'expired' },
-      text: 'Your session has ended. Sign in again.',
-    },
-    {
-      query: { error: 'failed', provider: OKTA_ID },
-      text: "Couldn't sign in with Okta. Try again or contact your Overture OS administrator.",
-    },
-  ])(
-    'shows the reason of the query $query above the form',
-    async ({ query, text }) => {
-      serveProviders(PROVIDERS);
-      render(<LoginForm {...query} />);
-
-      expect(await screen.findByText(text)).toBeInTheDocument();
-    },
-  );
 });

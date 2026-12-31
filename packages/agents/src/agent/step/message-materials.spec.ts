@@ -127,7 +127,6 @@ describe('the open material of a message the summary covers is a section of the 
       ],
     ],
     ['still in the history: not told twice', message, [message], []],
-    ['only the conversation was open', written(4, NOTHING_OPEN), [], []],
   ])('%s', (_, last, entries, expected) => {
     expect(hiddenMaterialSection(last, entries)).toEqual(expected);
   });

@@ -1,5 +1,8 @@
 'use client';
 
+import { ArrowLeft } from 'lucide-react';
+
+import { Button } from '../elements';
 import { isNotFound, type Resource } from '../lib';
 import {
   useReloadOnReconnect,
@@ -31,6 +34,29 @@ export function useRetryRead({ error, reload }: Resource<unknown>) {
   useReloadOnReconnect(
     { reload },
     { enabled: error !== undefined && !isNotFound(error) },
+  );
+}
+
+/** A view takes focus on its heading, message or row once that element is drawn. */
+export const focusOnAttach = (element: HTMLElement | null): void => {
+  element?.focus();
+};
+
+/** The way back from a view of a document. */
+export function BackButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <div>
+      <Button variant="ghost" size="sm" onClick={onClick}>
+        <ArrowLeft aria-hidden className="size-3.5" />
+        {label}
+      </Button>
+    </div>
   );
 }
 

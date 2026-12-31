@@ -45,10 +45,22 @@ const numberOf = (match: readonly string[]): number =>
 
 /** The source of a range without the quote marks and the indent its later lines repeat from the block around it. */
 function sourceOf(text: string, range: TextRange, blockFrom: number): string {
-  const indent = blockFrom - (text.lastIndexOf('\n', blockFrom - 1) + 1);
+  const start = text.slice(
+    text.lastIndexOf('\n', blockFrom - 1) + 1,
+    blockFrom,
+  );
+
+  const quotes = start.split('>').length - 1;
   const [first = '', ...rest] = text.slice(range.from, range.to).split('\n');
-  const prefix = new RegExp(`^[ \\t>]{0,${indent}}`);
-  return [first, ...rest.map((line) => line.replace(prefix, ''))].join('\n');
+  // A `>` past the quotes the block stands in is its own.
+  const prefix = new RegExp(`^[ \\t]*(?:>[ \\t]*){0,${quotes}}`);
+
+  const inner = rest.map((line) => {
+    const repeated = prefix.exec(line.slice(0, start.length))?.[0] ?? '';
+    return line.slice(repeated.length);
+  });
+
+  return [first, ...inner].join('\n');
 }
 
 /** The tree with each formula, drawn code block and HTML block as one node that carries its source. */
@@ -107,7 +119,7 @@ function withVerbatimNodes(
     ];
   };
 
-  const block = (node: SourceNode): SourceNode => {
+  const block = (node: SourceNode, parent: SourceNode): SourceNode => {
     const range = rangeOf(node);
     if (range === null) return node;
     if (
@@ -130,17 +142,23 @@ function withVerbatimNodes(
       );
 
       const only = children.length === 1 ? children[0] : undefined;
-      return node.type === 'paragraph' && only?.type === 'formula'
+      // The checkbox of a task is written before a text, so the formula of a task stays in its line.
+      return node.type === 'paragraph' &&
+        only?.type === 'formula' &&
+        typeof parent.checked !== 'boolean'
         ? { type: 'verbatim', raw: only.raw, position: node.position }
         : { ...node, children };
     }
 
     return node.children === undefined
       ? node
-      : { ...node, children: node.children.map(block) };
+      : { ...node, children: node.children.map((child) => block(child, node)) };
   };
 
-  return { ...tree, children: tree.children?.map(block) };
+  return {
+    ...tree,
+    children: tree.children?.map((child) => block(child, tree)),
+  };
 }
 
 /**
@@ -182,8 +200,11 @@ export const verbatimSource = $remark(
     },
 );
 
-/** The Markdown node of a drawn code block for the serializer: its value is written as it is. */
-export const DRAWN_CODE = 'drawnCode';
+/**
+ * The Markdown node of a drawn code block or a formula in a line for the serializer: its value is written as it is. The
+ * serializer joins a line that starts with an `html` node to the line above.
+ */
+export const EXACT_SOURCE = 'exactSource';
 
 const rawOf = (node: MarkdownNode): string =>
   typeof node.raw === 'string' ? node.raw : '';
@@ -216,7 +237,7 @@ export const verbatimSchema = $nodeSchema('verbatim', () => ({
       const { raw } = node.attrs;
 
       state.addNode(
-        /^(?:`{3}|~{3})/.test(raw) ? DRAWN_CODE : 'html',
+        /^(?:`{3}|~{3})/.test(raw) ? EXACT_SOURCE : 'html',
         undefined,
         raw,
       );
@@ -247,7 +268,7 @@ export const formulaSchema = $nodeSchema('formula', () => ({
   toMarkdown: {
     match: (node) => node.type.name === 'formula',
     runner: (state, node) => {
-      state.addNode('html', undefined, node.attrs.raw);
+      state.addNode(EXACT_SOURCE, undefined, node.attrs.raw);
     },
   },
 }));

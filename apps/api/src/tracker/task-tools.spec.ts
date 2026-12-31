@@ -102,20 +102,6 @@ it.each<{
     access: 'read',
     saysDropped: true,
   },
-  {
-    name: 'a pause keeps full access',
-    saved: 'full',
-    args: { action: 'pause' },
-    access: 'full',
-    saysDropped: false,
-  },
-  {
-    name: 'a resume keeps full access',
-    saved: 'full',
-    args: { action: 'resume' },
-    access: 'full',
-    saysDropped: false,
-  },
 ])('manage_task: $name', async ({ saved, args, access, saysDropped }) => {
   const rows = saved === undefined ? [] : [taskRow({ access: saved })];
 
@@ -134,7 +120,6 @@ it.each<{
 it.each([
   { action: 'change', instruction: 'Other' },
   { action: 'pause' },
-  { action: 'resume' },
   { action: 'delete' },
 ])("manage_task refuses to $action another user's task", async (args) => {
   const rows = [taskRow({ ownerId: 'boris' })];

@@ -133,16 +133,6 @@ export type NewRuntimeTaskRow = Pick<
 export class RuntimeTasksRepository {
   constructor(private readonly db: Db) {}
 
-  /** Whether the task row exists, deleted or not. */
-  async exists(taskId: string): Promise<boolean> {
-    const rows = await this.db.client
-      .select({ taskId: runtimeTasks.taskId })
-      .from(runtimeTasks)
-      .where(eq(runtimeTasks.taskId, taskId));
-
-    return rows.length > 0;
-  }
-
   /** Every child of the given tasks, finished or not, in `task_id` order. */
   async listChildren(parentIds: readonly string[]): Promise<RuntimeTaskRow[]> {
     if (parentIds.length === 0) return [];

@@ -113,7 +113,7 @@ function formErrorOf(error: LibraryErrorText | null): ReactNode {
 /**
  * Whether the record was just created on the previous address, read when the page component
  * mounts, before the page's data is read, so leaving during loading or after a failed read still drops it. The
- * read has no side effect (a StrictMode double mount runs it twice); the handoff is taken once in an effect. A
+ * read has no side effect (a StrictMode double mount runs it twice); the handoff is cleared once in an effect. A
  * handoff of another page is dropped there too: that page was left.
  */
 export function useCreatedHandoff(page: string | null): boolean {
@@ -129,7 +129,7 @@ export function useCreatedHandoff(page: string | null): boolean {
     if (taken.current || page === null) return;
 
     taken.current = true;
-    createdHandoff.take(page);
+    createdHandoff.clear();
   }, [page, createdHandoff]);
 
   return created;

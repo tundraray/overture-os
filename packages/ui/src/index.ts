@@ -77,6 +77,7 @@ export {
   useAppPlatform,
   useDebouncedValue,
   usePagedResource,
+  useRecordDialog,
   USER_SEARCH_DELAY_MS,
   useResource,
   sameSet,

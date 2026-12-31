@@ -8,7 +8,6 @@ import type {
 import {
   requestStateOf,
   startText,
-  withoutOldState,
   type NewPlatformMessage,
   type RequestState,
 } from './request-start';
@@ -165,17 +164,6 @@ describe('a step tells the model only what differs from what it read last', () =
       { kind: 'stored', start: start([MEMORY, TURN]), change: null },
     ],
     [
-      'a section that came back is told whole, even with its old text',
-      start([MEMORY, TURN]),
-      [message(3, [MEMORY_GONE])],
-      [MEMORY, TURN],
-      {
-        kind: 'stored',
-        start: start([MEMORY, TURN]),
-        change: change([told(MEMORY)]),
-      },
-    ],
-    [
       'the latest of two messages outweighs the start: back to the text of the start is a change',
       start([TASKS]),
       [
@@ -210,33 +198,6 @@ describe('a step tells the model only what differs from what it read last', () =
         },
       }),
     ).toEqual(expected);
-  });
-});
-
-// Red if a branch, a fork or a conversation after its compaction reads a state older than its start or another's.
-describe('the model reads only the platform messages newer than the start', () => {
-  const event = (seq: number): HistoryEntry => ({
-    seq,
-    kind: 'event',
-    createdAt: AT,
-    content: { event: 'continued', reason: null, model: null },
-  });
-
-  const entries = [
-    message(1, [told(TASKS)]),
-    event(2),
-    message(3, [told(TASKS_DONE)]),
-    event(4),
-    message(5, [told(TASKS)]),
-  ];
-
-  it.each<[string, RequestStart | null, number[]]>([
-    ['a start in the middle hides the ones up to it', start([], 3), [2, 4, 5]],
-    ['without a start none is read', null, [2, 4]],
-  ])('%s', (_, stored, seqs) => {
-    expect(withoutOldState(entries, stored).map(({ seq }) => seq)).toEqual(
-      seqs,
-    );
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
+import type { FileSummary } from '@overture-os/contracts';
 import {
   conversationView,
   fixtureId,
@@ -171,58 +171,6 @@ describe('feed-store - send key', () => {
       expect(store.getState().sendFailure).toBeNull();
     },
   );
-});
-
-describe('feed-store - queue announcement', () => {
-  it('announces the queue once when the root moves from no wait reason to agent_limit, and not on the next re-read', async () => {
-    const reasons: (AgentWaitReason | null)[] = [
-      null,
-      'agent_limit',
-      'agent_limit',
-    ];
-
-    let read = 0;
-
-    const api = {
-      getConversation: vi.fn(async () => {
-        const waitReason = reasons[read];
-        read += 1;
-        return conversationView({
-          chat: {
-            status: 'working',
-            failureReason: null,
-            rootAgentId: 'root',
-            model: 'claude-haiku-4-5',
-            reasoning: 'off',
-            retryable: false,
-            compactable: false,
-            waitReason,
-            contextTokens: null,
-            compactionThreshold: 180_000,
-            cli: null,
-            costUsd: 0,
-          },
-        });
-      }),
-    } as unknown as ThreadsApiClient;
-
-    const announce = vi.fn();
-
-    const store = createFeedStore({
-      source: thread,
-      api,
-      announcer: { getState: () => ({ announce }) },
-      logger: { info: vi.fn(), warn: vi.fn() },
-    });
-
-    // The first load, then two re-reads that both find the root queued.
-    await store.load();
-    await store.load();
-    await store.load();
-
-    expect(read).toBe(3);
-    expect(announce.mock.calls).toEqual([['announce.agentQueued']]);
-  });
 });
 
 describe('feed-store - re-read after a closed trainer conversation', () => {

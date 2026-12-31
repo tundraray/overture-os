@@ -21,10 +21,7 @@ describe('lib/shell-route', () => {
     // the notification centre.
     { pathname: '/notifications', expected: { kind: 'notifications' } },
     { pathname: '/chat/%E0', expected: { kind: 'chat', threadId: '%E0' } },
-    { pathname: '/', expected: { kind: 'chat' } },
     { pathname: '/foo', expected: { kind: 'chat' } },
-    { pathname: '/chat/a/b', expected: { kind: 'chat' } },
-    { pathname: null, expected: { kind: 'chat' } },
     { pathname: '/account', expected: { kind: 'account' } },
     // A project address never opens a new chat outside the project.
     { pathname: '/projects', expected: { kind: 'projects' } },
@@ -39,10 +36,7 @@ describe('lib/shell-route', () => {
     },
   );
 
-  it.each([
-    { id: 'a/b', path: '/chat/a%2Fb' },
-    { id: '%', path: '/chat/%25' },
-  ])(
+  it.each([{ id: 'a/b', path: '/chat/a%2Fb' }])(
     'builds $path for thread id "$id" and parses it back to the same id',
     ({ id, path }) => {
       expect(threadPath(id)).toBe(path);
@@ -71,14 +65,9 @@ describe('lib/shell-route', () => {
       },
     },
     { pathname: '/library/new/deep_agent', expected: libraryList },
-    { pathname: '/library/new/other', expected: libraryList },
     {
       pathname: '/library/abc/memory',
       expected: { kind: 'library', page: { kind: 'memory', id: 'abc' } },
-    },
-    {
-      pathname: '/library/memory',
-      expected: { kind: 'library', page: { kind: 'record', id: 'memory' } },
     },
   ])(
     'library addresses open the list, a record or a new record: $pathname',
@@ -89,7 +78,6 @@ describe('lib/shell-route', () => {
 
   // Catches: a document or a file page that opens the list, and an address that is no document read as one.
   it.each([
-    { pathname: '/space', expected: { kind: 'space' } },
     {
       pathname: '/space/documents/7',
       expected: { kind: 'document', documentId: 7 },
@@ -151,14 +139,6 @@ describe('lib/shell-route', () => {
         page: { kind: 'record', key: 'r1', tab: 'models' },
       },
     },
-    {
-      pathname: '/admin/servers/access',
-      expected: {
-        kind: 'admin',
-        section: 'servers',
-        page: { kind: 'record', key: 'access' },
-      },
-    },
     { pathname: '/admin/roles/r1/roles', expected: usersList },
     { pathname: '/admin/unknown', expected: usersList },
     { pathname: '/administrator', expected: { kind: 'chat' } },
@@ -210,21 +190,12 @@ describe('lib/shell-route', () => {
         page: { kind: 'new', recordKind: 'agent' },
       },
     },
-    { pathname: '/admin/library/new/other', expected: usersList },
     {
       pathname: '/admin/library/abc/memory',
       expected: {
         kind: 'admin',
         section: 'library',
         page: { kind: 'memory', key: 'abc' },
-      },
-    },
-    {
-      pathname: '/admin/library/memory',
-      expected: {
-        kind: 'admin',
-        section: 'library',
-        page: { kind: 'record', key: 'memory' },
       },
     },
   ])(

@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { Db } from '../db';
 import { pushSubscriptions } from '../schema';
@@ -7,7 +7,7 @@ export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 
 export type NewPushSubscriptionRow = Omit<
   typeof pushSubscriptions.$inferInsert,
-  'id' | 'writtenAt'
+  'id'
 >;
 
 /** Drizzle queries of `push_subscriptions`. */
@@ -26,7 +26,6 @@ export class PushSubscriptionsRepository {
           p256dh: row.p256dh,
           auth: row.auth,
           language: row.language,
-          writtenAt: sql`now()`,
         },
       });
   }

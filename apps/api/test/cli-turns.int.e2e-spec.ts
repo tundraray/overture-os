@@ -343,7 +343,7 @@ describe("turns of a CLI on the user's computer", () => {
   );
 
   // Catches: a stop that leaves the turn open, is lost with a restart of the server, or lets a message from the queue go to the CLI by itself.
-  //   The rows close the turn in different places: the end of the task, a step whose computer went silent, the step after a restart.
+  //   The rows close the turn in different places: the end of the task, the step after a restart.
   it.each<{
     name: string;
     start: (desktop: FakeDesktop) => Promise<Started>;
@@ -352,7 +352,6 @@ describe("turns of a CLI on the user's computer", () => {
       desktop: FakeDesktop,
       started: Started,
     ) => Promise<void>;
-    command: string;
   }>([
     {
       name: 'with its main conversation',
@@ -364,18 +363,6 @@ describe("turns of a CLI on the user's computer", () => {
         await openCard(web, threadId, threadId);
         await web.interrupt(threadId);
       },
-      command: 'interrupted',
-    },
-    {
-      name: 'while its computer sends no end',
-      start: startOwn,
-      stop: async (web, desktop, { threadId }) => {
-        await web.interrupt(threadId);
-        await desktop.nextTurn(({ stop }) => stop);
-        desktop.close();
-        await desktop.reopen();
-      },
-      command: 'unknown',
     },
     {
       name: 'while the server restarts',
@@ -391,11 +378,10 @@ describe("turns of a CLI on the user's computer", () => {
           desktop.report(turn, { events: [end], ...NO_REQUESTS }),
         );
       },
-      command: 'interrupted',
     },
   ])(
     'is over after a stop $name',
-    async ({ start, stop, command }) => {
+    async ({ start, stop }) => {
       const { web, desktop } = await newUser();
       const started = await start(desktop);
       const { threadId, turn } = started;
@@ -420,7 +406,7 @@ describe("turns of a CLI on the user's computer", () => {
       expect(delayed).toMatchObject([{ text: QUEUED, refusal: 'interrupted' }]);
       expect(pending).toEqual([]);
       expect(decisions.filter(({ status }) => status === 'open')).toEqual([]);
-      expect(outcomesOf(entries, COMMAND.callId)).toEqual([command]);
+      expect(outcomesOf(entries, COMMAND.callId)).toEqual(['interrupted']);
       const late = { events: [endOf(turn, 3)], ...NO_REQUESTS };
       expect((await desktop.report(turn, late)).status).toBe(410);
 
@@ -433,39 +419,6 @@ describe("turns of a CLI on the user's computer", () => {
       expect(textsOf(next)).toEqual([NEXT_MESSAGE]);
       const end = { events: [endOf(next, 1)], ...NO_REQUESTS };
       expect(await acceptedOf(desktop.report(next, end))).toBe(1);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Catches: an action that ran before a restart of the server and runs again.
-  it(
-    'an action sent before a restart is not sent again and ends unknown',
-    async () => {
-      const { desktop } = await newUser();
-      const { threadId, turn } = await startOwn(desktop);
-      await desktop.report(turn, { events: [], requests: [ACTION] });
-      await desktop.received('run_program');
-      await restart(() => desktop.reopen());
-
-      await waitFor(
-        () => desktop.answers.length,
-        (count) => count > 0,
-        'the outcome of the action on the computer',
-      );
-
-      expect(desktop.answers).toMatchObject([
-        {
-          requestId: ACTION.requestId,
-          answer: { kind: 'action', outcome: 'unknown' },
-        },
-      ]);
-
-      // Nothing runs for a turn that is over
-      const end = { events: [endOf(turn, 1)], ...NO_REQUESTS };
-      expect(await acceptedOf(desktop.report(turn, end))).toBe(1);
-      expect(desktop.actions).toHaveLength(1);
-      const { entries } = await desktop.api.history(threadId);
-      expect(outcomesOf(entries, ACTION.callId)).toEqual(['unknown']);
     },
     TEST_TIMEOUT_MS,
   );

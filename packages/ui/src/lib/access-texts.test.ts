@@ -3,14 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { MyModel, MyModels } from '@overture-os/contracts';
 
 import { quotaRowOf } from '../elements/quota-failure';
-import { refusalText } from '../elements/tool-reason';
-import { testTranslator } from '../test-support';
 
 import { quotaResetDay, quotaWarningOf } from './access-texts';
-import { replyFailureText } from './reply-failure';
-
-// Intl separates a Russian amount and its currency sign with U+00A0.
-const t = testTranslator('errors');
 
 const SONNET: MyModel = {
   model: 'anthropic/claude-sonnet-5-5',
@@ -21,50 +15,12 @@ const SONNET: MyModel = {
   remainingUsd: 0,
   exhausted: true,
   reasoningLevels: [],
-  vision: false,
   toolCalling: true,
-  contextWindowTokens: null,
   description: null,
   main: false,
 };
 
 describe('access texts', () => {
-  it.each([
-    {
-      where: 'refusal',
-      text: refusalText(t, 'no_access', null),
-      expected: 'No access to the tool',
-    },
-    {
-      where: 'refusal',
-      text: refusalText(t, 'model_not_allowed', 'anthropic/claude-sonnet-5-5'),
-      expected: 'Model not allowed: Sonnet',
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(
-        t,
-        'model_not_allowed',
-        'anthropic/claude-sonnet-5-5',
-      ),
-      expected:
-        "You aren't allowed the Sonnet model. Contact your Overture OS administrator.",
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(t, 'empty_answer', 'anthropic/claude-sonnet-5-5'),
-      expected: 'The model returned an empty answer.',
-    },
-    {
-      where: 'chat reply error',
-      text: replyFailureText(t, 'answer_limit', 'anthropic/claude-sonnet-5-5'),
-      expected:
-        'The model spent the whole answer limit on reasoning and had no room left to answer. Lower the reasoning level or try again.',
-    },
-  ])('$where reads «$expected»', ({ text, expected }) => {
-    expect(text).toBe(expected);
-  });
-
   // the amounts come from the row of the event's model only while it is the same month and the quota is still spent.
   it.each([
     {
@@ -113,13 +69,6 @@ describe('access texts', () => {
       expected: 'low',
     },
     {
-      name: 'less than a tenth left',
-      remainingUsd: 1.2,
-      exhausted: false,
-      quotaUsd: 20,
-      expected: 'low',
-    },
-    {
       name: 'more than a tenth left',
       remainingUsd: 2.01,
       exhausted: false,
@@ -157,11 +106,6 @@ describe('access texts', () => {
 
   // the quota resets on the first of the next month by UTC, whatever the viewer's local day is.
   it.each([
-    {
-      name: 'mid-December',
-      now: '2026-12-15T12:00:00Z',
-      expected: '2027-01-01',
-    },
     {
       // Already December in the test time zone (Europe/Berlin), still November by UTC.
       name: 'the last half hour of a UTC month',

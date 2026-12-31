@@ -60,20 +60,16 @@ export class RuntimeModelCallsRepository {
     await this.db.client.insert(runtimeModelCalls).values(call);
   }
 
-  /** Cost and number of the owner's calls in the window; an empty window gives zeros. */
-  async sumOwned(
-    ownerId: string,
-    window: CalledWindow,
-  ): Promise<{ costUsd: string; calls: number } | undefined> {
+  /** Cost of the owner's calls in the window; an empty window gives zero. */
+  async sumOwned(ownerId: string, window: CalledWindow): Promise<string> {
     const [row] = await this.db.client
       .select({
         costUsd: sql<string>`coalesce(sum(${runtimeModelCalls.costUsd}), 0)`,
-        calls: sql<number>`count(*)::int`,
       })
       .from(runtimeModelCalls)
       .where(ownedIn(ownerId, window));
 
-    return row;
+    return row!.costUsd;
   }
 
   /** Cost of the owner's calls in the window by model; a model with no call in it is absent. */

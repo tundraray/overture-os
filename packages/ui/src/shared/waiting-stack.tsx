@@ -105,7 +105,6 @@ function settle(
 }
 
 export type WaitingStackModel = {
-  decisions: readonly Confirmation[];
   /** What the stack draws: the open decisions and the answered ones still collapsing. */
   items: readonly StackItem[];
   expanded: string | null;
@@ -214,7 +213,6 @@ export function useWaitingStack(
   });
 
   return {
-    decisions,
     items: drawn,
     expanded,
     headId,

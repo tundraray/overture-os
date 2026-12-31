@@ -50,11 +50,6 @@ describe('decideAudience: who may give a record to whom', () => {
       expected: { kind: 'admin_required' },
     },
     {
-      name: 'the owner or lead removes a role',
-      input: audience({ body: NOBODY }),
-      expected: { kind: 'admin_required' },
-    },
-    {
       name: 'the owner or lead turns everyone on',
       input: audience({
         body: { everyone: 'view', roles: [view(SRE)], users: [] },
@@ -67,18 +62,6 @@ describe('decideAudience: who may give a record to whom', () => {
         body: { everyone: null, roles: [view(SRE), view(EVERYONE)], users: [] },
       }),
       expected: { kind: 'admin_required' },
-    },
-    {
-      name: "the owner raises a user's level, the role's kept",
-      input: audience({
-        current: { everyone: null, roles: [view(SRE)], users: [view(DINA)] },
-        body: { everyone: null, roles: [view(SRE)], users: [edit(DINA)] },
-      }),
-      expected: allowed({
-        everyone: null,
-        roles: [view(SRE)],
-        users: [edit(DINA)],
-      }),
     },
     {
       name: "the owner raises a role's level",

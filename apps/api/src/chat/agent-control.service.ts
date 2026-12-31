@@ -62,7 +62,7 @@ import { apiError, httpError, httpErrorWith, isUuid } from '../common';
 import { TrainingService } from '../training';
 
 import { CliAccessService } from './cli';
-import { shownDelayed } from './delayed/delayed-message';
+import { toDelayedMessage } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
   shownPending,
@@ -70,7 +70,6 @@ import {
   toAgentTree,
   toAgentView,
   toConfirmation,
-  toDeepAgentRunView,
   toHistoryEntry,
   toPending,
   toWindowFields,
@@ -186,7 +185,7 @@ export class AgentControlService {
       agent: {
         ...toAgentView(view),
         threadId: task.rootId,
-        ...(parentDescription === undefined ? {} : { parentDescription }),
+        parentDescription,
       },
       ...toWindowFields(window, query),
       pending: await shownPending(
@@ -216,7 +215,7 @@ export class AgentControlService {
             : await this.training.closedReason(training),
       }),
       cli: await this.cliAccess.view(conversation, installationId),
-      delayed: await shownDelayed(this.shownMessages, ownerId, delayed),
+      delayed: delayed.map(toDelayedMessage),
     };
   }
 
@@ -229,7 +228,7 @@ export class AgentControlService {
     const { forkedFrom } = await this.agent(agentId, ownerId);
     if (forkedFrom === null) return { entries: [], nextAfterSeq: null };
 
-    const page = await this.views.history({
+    const { entries: page } = await this.views.window({
       agentId: forkedFrom.agentId,
       ownerId,
       afterSeq,
@@ -254,7 +253,7 @@ export class AgentControlService {
   /** A deep agent's run (`DeepAgentRunView`); any other agent is `RUN_NOT_FOUND` (from `agents`). */
   async run(agentId: string, ownerId: string): Promise<DeepAgentRunView> {
     await this.agent(agentId, ownerId);
-    return toDeepAgentRunView(await this.views.run(agentId, ownerId));
+    return this.views.run(agentId, ownerId);
   }
 
   /**
@@ -393,21 +392,7 @@ export class AgentControlService {
         decisionId,
         ownerId,
         installationId,
-        approve: decision.approve,
-        ...(decision.args === undefined ? {} : { args: decision.args }),
-        ...(decision.allowInConversation === true
-          ? { allowInConversation: true }
-          : {}),
-        ...(decision.answers === undefined
-          ? {}
-          : { answers: decision.answers }),
-        ...(decision.token === undefined ? {} : { token: decision.token }),
-        ...(decision.comment === undefined
-          ? {}
-          : { comment: decision.comment }),
-        ...(decision.forSession === undefined
-          ? {}
-          : { forSession: decision.forSession }),
+        ...decision,
       }),
     );
 
@@ -454,7 +439,7 @@ export class AgentControlService {
     const scope: McpAppScope = {
       ownerId,
       server: request.params.serverId,
-      source: { kind: 'widget', agentId },
+      source: { kind: 'widget' },
     };
 
     if (request.method === 'tools/call') {
@@ -475,8 +460,7 @@ export class AgentControlService {
   /** The owner's spend in the current UTC month. */
   async spend(ownerId: string): Promise<SpendResponse> {
     const month = monthOf(new Date());
-    const { costUsd } = await this.ledger.monthSpend(ownerId, month);
-    return { month, costUsd };
+    return { month, costUsd: await this.ledger.monthSpend(ownerId, month) };
   }
 
   /**

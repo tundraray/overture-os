@@ -4,7 +4,6 @@ import {
   mentionedRootOf,
   type FileSummary,
   type Mention,
-  type MentionRef,
   type ShownMentionRef,
 } from '@overture-os/contracts';
 import { ConversationsRepository, FilesRepository } from '@overture-os/db';
@@ -92,16 +91,6 @@ export class ShownMessages {
           : mention,
       ),
     });
-  }
-
-  /** How `readerId` sees each of these references, which carry no snapshots. */
-  async refs(
-    readerId: string,
-    refs: readonly MentionRef[],
-  ): Promise<(ref: MentionRef) => ShownMentionRef> {
-    const isClosed = await this.closedMentions(readerId, refs);
-    return (ref) =>
-      ref.kind !== 'task' && isClosed(ref) ? { kind: ref.kind, id: null } : ref;
   }
 
   /** Which of these mentions lead to a conversation whose project is closed to `readerId`. */

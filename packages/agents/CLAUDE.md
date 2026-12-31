@@ -35,7 +35,7 @@ The agents of the platform: agent classes and their step, the tools library, sta
 - `pnpm --filter @overture-os/agents lint`
 - `pnpm --filter @overture-os/agents typecheck`
 - `pnpm --filter @overture-os/agents test`
-- `pnpm --filter @overture-os/agents test:e2e` and `test:verify` — CI only, not run locally; these configs migrate the database in `DATABASE_URL` as soon as they load; point them only at a test database.
+- `pnpm --filter @overture-os/agents test:e2e` — CI only, not run locally; its config migrates the database in `DATABASE_URL` as soon as it loads; point it only at a test database.
 
 ## More
 

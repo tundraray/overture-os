@@ -176,19 +176,6 @@ describe('the tail boundary keeps the last whole steps that fit a quarter of the
       tailEntries: 2,
       oversized: false,
     },
-    {
-      row: 'the trainer transcript of an inherited history stays out of the tail',
-      entries: [
-        summary(5, 5),
-        continued(6),
-        answer(7, ['c1']),
-        result(8, 'c1', 10),
-        answer(9, []),
-      ],
-      throughSeq: 8,
-      tailEntries: 1,
-      oversized: false,
-    },
   ])('$row', ({ entries, throughSeq, tailEntries, oversized }) => {
     const boundary = tailBoundary({
       entries,

@@ -47,15 +47,6 @@ export class AccessGrantsRepository {
     return this.withModelName(holderIs(holder));
   }
 
-  /** Every grant of the role, the copy of a role starts from them. */
-  ofRole(roleId: string): Promise<AccessGrantRow[]> {
-    return this.db.client
-      .select()
-      .from(accessGrants)
-      .where(eq(accessGrants.roleId, roleId))
-      .orderBy(asc(accessGrants.createdAt), asc(accessGrants.id));
-  }
-
   /** The holder's grants on servers and tools, on the servers named or, without them, on every server. */
   mcpOf(
     holder: GrantHolderQuery,

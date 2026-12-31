@@ -253,7 +253,7 @@ export class ToolRunner {
   sendConfirmed(
     call: ResolvedCall,
     ctx: ConfirmContext,
-    decision: ConfirmedDecision = {},
+    decision: ConfirmedDecision,
   ): Promise<ConfirmedSend> {
     return this.sendOnce(
       call,

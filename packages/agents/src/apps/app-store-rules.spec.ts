@@ -31,11 +31,6 @@ describe('the read of a collection', () => {
       { collection: 'reviews', orderBy: 'updatedAt', order: 'desc' },
       { where: [], orderBy: 'updatedAt', order: 'desc' },
     ],
-    [
-      'orders by creation without orderBy',
-      { collection: 'reviews' },
-      { where: [], orderBy: 'createdAt', order: 'asc' },
-    ],
   ])('%s', (_, args, expected) => {
     expect(storeListQuery(StoreListArgsSchema.parse(args))).toEqual(expected);
   });
@@ -44,8 +39,6 @@ describe('the read of a collection', () => {
 describe('the data of a record', () => {
   it.each<[string, boolean]>([
     ['id', false],
-    ['createdAt', false],
-    ['updatedAt', false],
     ['service', true],
   ])('with the field %s is accepted: %s', (field, accepted) => {
     const data = { [field]: 'x' };

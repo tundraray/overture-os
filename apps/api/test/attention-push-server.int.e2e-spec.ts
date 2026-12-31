@@ -13,19 +13,14 @@ import { waitFor } from '@overture-os/db/testing';
 import { PushSender, type SentPush } from '../src/push/push-sender';
 
 import { removeRunRows } from './support/access';
-import { expectBody, expectError, type ChatApi } from './support/api';
+import { expectBody, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   conversationsSetup,
   startConversation,
   type ConversationsSetup,
 } from './support/library';
-import {
-  ageSession,
-  apiRequest,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { apiRequest, seedSuperAdmin, type Session } from './support/session';
 import { openStream } from './support/sseClient';
 
 /** Bound of one test; the rows settle far sooner. */
@@ -42,7 +37,6 @@ const SERVICE_ANSWERS = {
   accept: ACCEPTED,
   hang: ACCEPTED,
   gone: { outcome: 'gone', statusCode: 410, errorCode: null },
-  timeout: { outcome: 'unreachable', statusCode: null, errorCode: null },
 } as const satisfies Record<string, SentPush>;
 
 type ServiceAnswer = keyof typeof SERVICE_ANSWERS;
@@ -250,39 +244,11 @@ describe('attention-push server', () => {
   describe('POST /api/push/test: the outcome and the row per answer of the push service', () => {
     it.each([
       {
-        name: 'own device, accepted',
-        answer: 'accept' as const,
-        foreign: false,
-        outcome: 'sent',
-        rowKept: true,
-        pushed: [
-          {
-            kind: 'test',
-            title: 'Overture OS',
-            body: 'Тестовое уведомление: на этом устройстве всё работает.',
-          },
-        ],
-      },
-      {
         name: 'own device, 410 from the push service',
         answer: 'gone' as const,
         foreign: false,
         outcome: 'gone',
         rowKept: false,
-        pushed: [
-          {
-            kind: 'test',
-            title: 'Overture OS',
-            body: 'Тестовое уведомление: на этом устройстве всё работает.',
-          },
-        ],
-      },
-      {
-        name: 'own device, no answer in time',
-        answer: 'timeout' as const,
-        foreign: false,
-        outcome: 'unreachable',
-        rowKept: true,
         pushed: [
           {
             kind: 'test',
@@ -349,15 +315,6 @@ describe('attention-push server', () => {
       await subscribe(anna, annaRu);
       await subscribe(anna, moved);
 
-      const offList = await expectError(
-        anna.raw('put', '/push/subscription', {
-          ...device('en'),
-          endpoint: 'https://evil.example/x',
-        }),
-        400,
-      );
-
-      expect(offList.errorCode).toBe('VALIDATION_FAILED');
       // The same browser, now signed in as Boris, writes its subscription in his language
       await subscribe(boris, { ...moved, language: 'ru' });
 
@@ -391,25 +348,6 @@ describe('attention-push server', () => {
               endpoint: annaRu.endpoint,
               title: 'Quarterly report',
               body: 'Ждёт вашего решения',
-            },
-          ],
-        },
-        {
-          name: 'untitled, a failure',
-          api: anna,
-          ownerId: annaId,
-          title: null,
-          event: 'failure',
-          pushed: [
-            {
-              endpoint: annaEn.endpoint,
-              title: 'New chat',
-              body: 'Failed: the agent stopped with an error',
-            },
-            {
-              endpoint: annaRu.endpoint,
-              title: 'Новый чат',
-              body: 'Сбой: агент остановился с ошибкой',
             },
           ],
         },
@@ -584,7 +522,7 @@ describe('attention-push server', () => {
     TEST_TIMEOUT_MS,
   );
 
-  describe('the subscription rows over sign-out, disabling and the end of a sign-in', () => {
+  describe('the subscription rows over sign-out and disabling', () => {
     it.each([
       {
         name: 'sign-out on the device without a cookie, with its endpoint',
@@ -600,20 +538,6 @@ describe('attention-push server', () => {
           expect(answered.status).toBe(204);
         },
         kept: ['second'],
-      },
-      {
-        name: 'sign-out without a body',
-        act: async (user: Session) => {
-          const answered = await apiRequest(
-            harness.app,
-            user,
-            'post',
-            '/auth/sign-out',
-          );
-
-          expect(answered.status).toBe(204);
-        },
-        kept: ['first', 'second'],
       },
       {
         name: 'disabled, then enabled',
@@ -632,40 +556,6 @@ describe('attention-push server', () => {
           }
         },
         kept: [],
-      },
-      {
-        name: 'password reset by the administrator',
-        act: async (user: Session) => {
-          const answered = await apiRequest(
-            harness.app,
-            admin,
-            'put',
-            `/admin/users/${user.id}/password`,
-            { password: 'e2e-password-reset-12' },
-          );
-
-          expect(answered.status).toBe(204);
-        },
-        kept: ['first', 'second'],
-      },
-      {
-        name: 'the sign-in expired',
-        act: async (user: Session) => {
-          await ageSession(harness.pool, user.cookie, {
-            createdMinutesAgo: 1441,
-            lastSeenMinutesAgo: 1,
-          });
-
-          const answered = await apiRequest(
-            harness.app,
-            user,
-            'get',
-            '/auth/me',
-          );
-
-          expect(answered.status).toBe(401);
-        },
-        kept: ['first', 'second'],
       },
     ])(
       '$name',

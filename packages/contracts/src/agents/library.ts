@@ -1032,12 +1032,8 @@ export type PluginEnabled = z.infer<typeof PluginEnabledSchema>;
 
 // ---------- Responses ----------
 
-/** Owner of a user record; `disabled` — the account is disabled. */
-const RecordAuthorSchema = z.object({
-  id: IdSchema,
-  name: z.string(),
-  disabled: z.boolean(),
-});
+/** Owner of a user record. */
+const RecordAuthorSchema = z.object({ id: IdSchema, name: z.string() });
 
 export type RecordAuthor = z.infer<typeof RecordAuthorSchema>;
 
@@ -1075,18 +1071,12 @@ const PluginCompositionSchema = z.object({
       id: IdSchema,
       kind: RecordKindSchema,
       name: z.string(),
-      description: z.string(),
-      version: VersionSchema,
       draft: PluginDraftSchema.nullable(),
     }),
   ),
-  /** `records` — the names of the plugin's records that need the server; `manual` — the lead added it himself. */
+  /** `records` — the names of the plugin's records that need the server. */
   servers: z.array(
-    z.object({
-      name: McpServerNameSchema,
-      records: z.array(z.string()),
-      manual: z.boolean(),
-    }),
+    z.object({ name: McpServerNameSchema, records: z.array(z.string()) }),
   ),
   /** Newest first; `null` — the viewer does not lead the plugin. */
   versions: z

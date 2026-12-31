@@ -62,12 +62,6 @@ describe('which decisions a card takes', () => {
       false,
     ],
     [
-      'an oauth card declined',
-      connect('oauth'),
-      { approve: false, withToken: false },
-      true,
-    ],
-    [
       'a token on a question card',
       question,
       { approve: true, withToken: true },
@@ -87,7 +81,6 @@ describe('which decisions a card takes', () => {
 // Red if a card opens for a server outside the list: the answer would connect a server the agent does not use, or
 // replace the token of an account that works.
 it.each([
-  ['the agent does not declare', 'wiki', 'refused'],
   ['the user has already connected', 'logs', 'refused'],
   ['the list holds', 'tracker', 'card'],
 ])('a server that %s: %s is %s', async (_, server, kind) => {

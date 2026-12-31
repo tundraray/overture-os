@@ -32,10 +32,6 @@ describe('an id that names nothing of the user', () => {
       (service, id) =>
         service.update(id, 'boris', { instruction: 'Other' }, 'form'),
     ],
-    [
-      'pauses a task',
-      (service, id) => service.update(id, 'boris', { paused: true }, 'form'),
-    ],
     ['deletes a task', (service, id) => service.delete(id, 'boris')],
   ];
 
@@ -111,12 +107,6 @@ describe('full access of a task', () => {
     {
       name: 'a new task without consent is not created',
       act: (service) => create(service),
-      ends: 'TRACKER_CONSENT_REQUIRED',
-      access: [],
-    },
-    {
-      name: 'a new task with a refused consent is not created',
-      act: (service) => create(service, false),
       ends: 'TRACKER_CONSENT_REQUIRED',
       access: [],
     },

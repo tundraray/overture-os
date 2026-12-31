@@ -1,13 +1,12 @@
 'use client';
 
-import { ArrowLeft, type LucideIcon } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { assistantApi } from '@overture-os/client';
 import type {
   ActivityEntry,
   ActivityLink,
-  ActivityLinkKind,
   ActivityTime,
   ActivityView,
 } from '@overture-os/contracts';
@@ -158,19 +157,10 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   );
 }
 
-function linkIcon(kind: ActivityLinkKind): LucideIcon {
-  switch (kind) {
-    case 'chat':
-      return PANEL_TAB_ICON.beside;
-    default:
-      return PANEL_TAB_ICON[kind];
-  }
-}
-
 /** What the entry is about; a record that is gone or closed to the user is named in words, without a link. */
 function EntryLink({ link }: { link: ActivityLink }) {
   const t = useTranslations('shell');
-  const Icon = linkIcon(link.kind);
+  const Icon = PANEL_TAB_ICON[link.kind === 'chat' ? 'beside' : link.kind];
   const icon = <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />;
   if (link.state !== 'open') {
     return (

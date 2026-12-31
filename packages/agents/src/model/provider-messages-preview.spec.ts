@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
-import {
-  agentMessageEntry,
-  SUMMARY_HEADING,
-  userMessageEntry,
-} from '../testing';
+import { SUMMARY_HEADING } from '../testing';
 import { resultForModel } from '../tools/results/large-result';
 
 import type { AgentTurnMessage } from './mastra-turn';
@@ -98,13 +94,6 @@ const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
   };
 };
 
-const compaction = (seq: number, summary: string): HistoryEntry => ({
-  seq,
-  kind: 'compaction',
-  createdAt: AT,
-  content: { summary, throughSeq: 0, tailPreviewChars: null },
-});
-
 const mcp = call('c1', 'search_logs', 'logs');
 const page = call('c2', 'read_tool_result', null);
 const mcpName = 'mcp__logs__search_logs';
@@ -155,7 +144,7 @@ const wrapped = resultForModel(
 ).text;
 
 describe('with the overflow mark set, the compaction step shows tool results by their start', () => {
-  // Catches: the cut applied to every record or to the stored history; the cut when the mark is clear, which would shorten every ordinary summary input.
+  // Catches: the cut applied to every record or to the stored history.
   it.each<{
     readonly row: string;
     readonly previewChars: number | undefined;
@@ -204,32 +193,6 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       entries: twoResults(wrapped, 'short'),
       expected: toolMessages(wrapped, 'short'),
     },
-    {
-      row: 'mark set: a long user message, agent message and summary stay whole',
-      previewChars: PREVIEW_CHARS,
-      entries: [
-        compaction(4, long),
-        userMessageEntry(5, long, AT),
-        agentMessageEntry(6, long, AT),
-      ],
-      expected: [
-        {
-          role: 'user',
-          content: `${SUMMARY_HEADING}\n${envelope('summary of the earlier history', 'agents', long)}`,
-        },
-        { role: 'user', content: long },
-        {
-          role: 'user',
-          content: envelope('parent agent message', 'parent-1', long),
-        },
-      ],
-    },
-    {
-      row: 'mark clear: the same long results stay whole',
-      previewChars: undefined,
-      entries: twoResults(long, `${long}xy`),
-      expected: toolMessages(long, `${long}xy`),
-    },
   ])('$row', ({ previewChars, entries, expected }) => {
     const before = structuredClone(entries);
 
@@ -238,6 +201,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
         entries,
         startSeq: 0,
         startTools: [],
+        reportPathOf: () => null,
         ...(previewChars === undefined
           ? {}
           : { toolResultPreviewChars: previewChars }),
@@ -277,6 +241,7 @@ describe('the tail of a compaction with tailPreviewChars shows long tool results
       entries,
       startSeq: 0,
       startTools: [],
+      reportPathOf: () => null,
     });
 
     expect(messages).toEqual([

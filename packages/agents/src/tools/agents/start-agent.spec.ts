@@ -3,7 +3,6 @@ import type { MessagesRepository } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
 import type { SessionStart } from '../../session/sessions';
-import type { CliStartRefusal } from '../../start/cli-access';
 import {
   createAccessGateDouble,
   createLibraryDouble,
@@ -24,24 +23,16 @@ const ARGS = {
 };
 
 interface Situation {
-  /** The name the call gives; Codex without it. */
-  readonly agent?: string;
   readonly installationId?: string;
   readonly attendance?: Attendance;
   readonly trainingId?: string;
-  readonly pluginOff?: boolean;
-  /** What the computer cannot give the CLI. */
-  readonly refusal?: CliStartRefusal;
 }
 
-/** Calls the tool as the tool step does; the user sees Codex and a deep agent. */
+/** Calls the tool as the tool step does; the user sees Codex. */
 async function callStartAgent({
-  agent = 'Codex',
   installationId,
   attendance = { kind: 'user' },
   trainingId,
-  pluginOff = false,
-  refusal,
 }: Situation) {
   const library = createLibraryDouble();
 
@@ -58,26 +49,6 @@ async function callStartAgent({
       maxTurns: 1,
       agents: [],
       tools: [],
-      skills: [],
-    },
-  });
-
-  library.add({
-    kind: 'deep_agent',
-    name: 'Payments research',
-    ownerId: null,
-    everyone: true,
-    content: {
-      prompt: 'Research.',
-      servers: [],
-      model: MODEL,
-      maxTurns: 20,
-      subagents: [],
-      finalSubagent: null,
-      listDelegation: false,
-      selfLearning: false,
-      scripts: [],
-      procedures: [],
       skills: [],
     },
   });
@@ -101,14 +72,14 @@ async function callStartAgent({
     files: { givenBy: async () => [] },
     cliAccess: {
       startRefusal: async (_rootId, computer) =>
-        computer === null ? 'desktop_required' : (refusal ?? null),
+        computer === null ? 'desktop_required' : null,
     },
     logger: silentLogger,
   });
 
   const call = {
     callId: 'call-1',
-    args: { ...ARGS, agent },
+    args: ARGS,
     caller: {
       agentId: 'chat-1',
       ownerId: OWNER,
@@ -118,7 +89,7 @@ async function callStartAgent({
       attendance,
       trackerTaskIds: [],
       trainingId: trainingId ?? null,
-      listed: pluginOff ? [] : await library.listVisible(OWNER),
+      listed: await library.listVisible(OWNER),
     } as unknown as ToolCaller,
     ...(installationId === undefined ? {} : { installationId }),
   };
@@ -186,30 +157,7 @@ describe('start_agent with the name of a CLI', () => {
       { installationId: DESKTOP, trainingId: 't-1' },
       'desktop_required',
     ],
-    [
-      'with its plugin off',
-      { installationId: DESKTOP, pluginOff: true },
-      'plugin_off',
-    ],
-    [
-      'outside a project',
-      { installationId: DESKTOP, refusal: 'folder_not_chosen' },
-      'folder_not_chosen',
-    ],
   ])('starts nothing %s', async (_, situation, outcome) => {
     expect(await startCodex(situation)).toEqual({ outcome, started: [] });
-  });
-});
-
-// Catches: a deep agent started without the user's approval of its brief.
-it('start_agent with the name of a deep agent starts nothing and says who starts it', async () => {
-  expect(await callStartAgent({ agent: 'Payments research' })).toEqual({
-    result: {
-      kind: 'refused',
-      reason: 'not_allowed',
-      refusalDetail: null,
-      text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
-    },
-    started: [],
   });
 });

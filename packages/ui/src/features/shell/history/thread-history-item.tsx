@@ -41,7 +41,7 @@ type ThreadHistoryItemProps = Omit<
 > & {
   /** The state mark the row shows: the list hides "new answer" and "failed" of a conversation on screen. */
   state: ConversationState | null;
-  /** The title is still awaited (reply running or title poll pending): "New chat" shimmers. */
+  /** The title is still awaited (the reply runs or the title is not written yet): "New chat" shimmers. */
   titlePending?: boolean;
   /** A trimmed, non-empty, changed title from the field; failures are reported and rolled back by the list adapter. */
   onRename: (title: string) => void;

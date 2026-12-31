@@ -60,7 +60,7 @@ export * from './entry-activity';
 export * from './list-entries';
 export * from './places-store';
 export * from './thread-list-adapter';
-export * from './title-poller';
+export * from './title-stream';
 export * from './mcp-api';
 export * from './mcp-connections';
 export * from './conversation-name';

@@ -65,11 +65,11 @@ const RESULT: Content<'tool_result'> = {
   file: null,
 };
 
-/** What the table compares: `<callId> <answer seq>/<position> <state> <args> sent=<…>`. */
+/** What the table compares: `<callId> <answer seq> <state> <args> sent=<…>`. */
 function lines(entries: readonly HistoryEntry[]): string[] {
   return foldCalls(entries).map(
     (call) =>
-      `${call.callId} ${call.answerSeq}/${call.position} ${call.state} ${JSON.stringify(call.args)} ` +
+      `${call.callId} ${call.answerSeq} ${call.state} ${JSON.stringify(call.args)} ` +
       `sent=${call.sentAt ?? '-'} result=${call.result?.outcome ?? '-'}`,
   );
 }
@@ -77,22 +77,22 @@ function lines(entries: readonly HistoryEntry[]): string[] {
 describe('the state of a tool call is derived from the records its history holds', () => {
   it.each<[string, HistoryEntry[], string[]]>([
     [
-      'a call with no record is requested, in answer and position order',
+      'a call with no record is requested, in the order the answer made the calls',
       [answer(2, 'c1', 'c2')],
       [
-        'c1 2/0 requested {"days":30} sent=- result=-',
-        'c2 2/1 requested {"days":30} sent=- result=-',
+        'c1 2 requested {"days":30} sent=- result=-',
+        'c2 2 requested {"days":30} sent=- result=-',
       ],
     ],
     [
       'a confirmation request without the intent awaits the user',
       [answer(2, 'c1'), confirmation(3, 'c1')],
-      ['c1 2/0 awaiting_confirmation {"days":30} sent=- result=-'],
+      ['c1 2 awaiting_confirmation {"days":30} sent=- result=-'],
     ],
     [
       'a decision alone sends nothing: the call still awaits',
       [answer(2, 'c1'), confirmation(3, 'c1'), decision(4, 'c1', { days: 7 })],
-      ['c1 2/0 awaiting_confirmation {"days":30} sent=- result=-'],
+      ['c1 2 awaiting_confirmation {"days":30} sent=- result=-'],
     ],
     [
       'the intent without a result is sending, with the time it went out',
@@ -102,7 +102,7 @@ describe('the state of a tool call is derived from the records its history holds
         decision(4, 'c1'),
         sent(5, 'c1'),
       ],
-      [`c1 2/0 sending {"days":30} sent=${SENT_AT} result=-`],
+      [`c1 2 sending {"days":30} sent=${SENT_AT} result=-`],
     ],
     [
       'the intent of an edited call carries the arguments that went out',
@@ -112,7 +112,7 @@ describe('the state of a tool call is derived from the records its history holds
         decision(4, 'c1', { days: 7 }),
         sent(5, 'c1', { days: 7 }),
       ],
-      [`c1 2/0 sending {"days":7} sent=${SENT_AT} result=-`],
+      [`c1 2 sending {"days":7} sent=${SENT_AT} result=-`],
     ],
     [
       'a result closes the call whatever came before, and the other call of the answer stays open',
@@ -123,14 +123,9 @@ describe('the state of a tool call is derived from the records its history holds
         entry(5, 'tool_result', RESULT),
       ],
       [
-        `c1 2/0 done {"days":30} sent=${SENT_AT} result=success`,
-        'c2 2/1 requested {"days":30} sent=- result=-',
+        `c1 2 done {"days":30} sent=${SENT_AT} result=success`,
+        'c2 2 requested {"days":30} sent=- result=-',
       ],
-    ],
-    [
-      'a record whose answer is not among the entries is skipped',
-      [entry(1, 'tool_result', RESULT), sent(2, 'c9'), answer(3, 'c2')],
-      ['c2 3/0 requested {"days":30} sent=- result=-'],
     ],
   ])('%s', (_, entries, expected) => {
     expect(lines(entries)).toEqual(expected);
@@ -221,19 +216,6 @@ describe('the agents a call launched', () => {
         entry(3, 'tool_result', RESULT),
       ],
       ['item-3', 'item-1', 'item-2'],
-    ],
-    [
-      'a delegation that sent no subagent names none',
-      [answer(1, 'c1'), sentTask(2, 'c1', [])],
-      undefined,
-    ],
-    [
-      'another tool, or a launch refused before the start, names none',
-      [
-        answer(1, 'c1'),
-        entry(2, 'tool_result', { ...RESULT, outcome: 'refused', text: null }),
-      ],
-      undefined,
     ],
   ])('%s', (_title, entries, expected) => {
     const [call] = foldCalls(entries);

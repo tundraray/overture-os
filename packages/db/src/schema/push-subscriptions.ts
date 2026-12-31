@@ -1,11 +1,4 @@
-import {
-  check,
-  index,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { LanguageSchema, type Language } from '@overture-os/contracts';
 
@@ -32,10 +25,6 @@ export const pushSubscriptions = app.table(
     auth: text('auth').notNull(),
     /** The interface language of the tab that last wrote the subscription; the language of the push texts. */
     language: text('language').$type<Language>().notNull(),
-    /** The time of the last write. */
-    writtenAt: timestamp('written_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
   },
   (t) => [
     uniqueIndex('push_subscriptions_endpoint_key').on(t.endpoint),

@@ -346,15 +346,10 @@ export class AccessLevelsService {
 
         const saved = await this.savedLevel(holder, server.server);
         const level = roleLevel(row.level, row.picked);
-        const reason = invalidReason({ server, level, saved });
-        if (reason !== null) throw this.levelsRefused(actorId, holder, reason);
 
-        changes.push({
-          holder,
-          server: server.server,
-          before: saved,
-          after: storedLevel(server.server, level),
-        });
+        changes.push(
+          this.checkedChange(actorId, holder, { server, level, saved }),
+        );
       }
 
       return changes;
@@ -391,17 +386,31 @@ export class AccessLevelsService {
         throw this.levelsRefused(actorId, holder, 'server_unknown');
       }
 
-      const before = saved.get(row.server) ?? NO_LEVEL;
-      const reason = invalidReason({ server, level: row.level, saved: before });
-      if (reason !== null) throw this.levelsRefused(actorId, holder, reason);
-
-      return {
-        holder,
-        server: row.server,
-        before,
-        after: storedLevel(row.server, row.level),
-      };
+      return this.checkedChange(actorId, holder, {
+        server,
+        level: row.level,
+        saved: saved.get(row.server) ?? NO_LEVEL,
+      });
     });
+  }
+
+  /** One asked level of the holder checked against the server's tools and his saved marks, as a level change. */
+  private checkedChange(
+    actorId: string,
+    holder: GrantHolderQuery,
+    asked: AskedLevel,
+  ): LevelChange {
+    const reason = invalidReason(asked);
+    if (reason !== null) throw this.levelsRefused(actorId, holder, reason);
+
+    const { server, level, saved } = asked;
+
+    return {
+      holder,
+      server: server.server,
+      before: saved,
+      after: storedLevel(server.server, level),
+    };
   }
 
   /**

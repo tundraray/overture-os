@@ -23,7 +23,7 @@ The durable task engine: tasks that run in steps and survive a server restart, t
 - `pnpm --filter @overture-os/runtime lint`
 - `pnpm --filter @overture-os/runtime typecheck`
 - `pnpm --filter @overture-os/runtime test`
-- `pnpm --filter @overture-os/runtime test:e2e` and `test:verify` — CI only, not run locally; these configs migrate the database in `DATABASE_URL` as soon as they load; point them only at a test database.
+- `pnpm --filter @overture-os/runtime test:e2e` — CI only, not run locally; its config migrates the database in `DATABASE_URL` as soon as it loads; point it only at a test database.
 
 ## More
 

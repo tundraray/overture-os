@@ -60,7 +60,7 @@ export function createRetrainTool(deps: {
   readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list' | 'write'>;
   readonly modelCallRows: Pick<RuntimeModelCallsRepository, 'sumRuns'>;
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
-  readonly history: Pick<History, 'after' | 'lastMessage'>;
+  readonly history: Pick<History, 'all' | 'lastMessage'>;
   readonly access: Pick<AccessGate, 'tools'>;
   readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
   readonly logger: Logger;

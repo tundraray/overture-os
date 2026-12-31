@@ -225,7 +225,6 @@ export type UpdateMcpServerBody = z.infer<typeof UpdateMcpServerBodySchema>;
 
 /** Response of POST /api/admin/mcp-servers/:name/tools/refresh: names of new and removed tools. */
 export const RefreshMcpToolsResponseSchema = z.object({
-  server: McpServerViewSchema,
   added: z.array(z.string()),
   removed: z.array(z.string()),
 });

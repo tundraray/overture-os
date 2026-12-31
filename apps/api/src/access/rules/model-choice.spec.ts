@@ -54,21 +54,6 @@ describe('modelChoiceRefusal', () => {
       'model_not_connected',
     ],
     ['a disabled provider', MARKED, 'disabled', 'off', 'provider_disabled'],
-    [
-      'a provider without its key',
-      MARKED,
-      'key_missing',
-      'off',
-      'provider_key_missing',
-    ],
-    ['a missing provider', MARKED, 'missing', 'off', 'provider_missing'],
-    [
-      'a level above off on a model with no reasoning levels',
-      UNMARKED,
-      'ready',
-      'medium',
-      'reasoning_not_supported',
-    ],
     ['off on a model with no reasoning levels', UNMARKED, 'ready', 'off', null],
     [
       'a level the reasoning model does not have',

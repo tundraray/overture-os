@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type {
-  ModelReasoningLevel,
-  MyModel,
-  ReasoningLevel,
-} from '@overture-os/contracts';
+import type { MyModel, ReasoningLevel } from '@overture-os/contracts';
 
-import { choiceFor, depthItems, modelMenu } from './model-choice';
+import { choiceFor, modelMenu } from './model-choice';
 
 const row = (model: string, reasoning: boolean): MyModel => ({
   model,
@@ -16,9 +12,7 @@ const row = (model: string, reasoning: boolean): MyModel => ({
   quotaUsd: null,
   remainingUsd: null,
   exhausted: false,
-  vision: false,
   toolCalling: true,
-  contextWindowTokens: null,
   description: null,
   main: false,
   reasoningLevels: reasoning ? ['low', 'medium', 'high'] : [],
@@ -48,18 +42,6 @@ describe('choiceFor', () => {
       'anthropic/claude-sonnet-4-5',
       'max',
       'medium',
-    ],
-    [
-      'off on a reasoning model takes its recommended level',
-      'anthropic/claude-sonnet-4-5',
-      'off',
-      'medium',
-    ],
-    [
-      'a model missing from the list is off',
-      'google/gemini-2.5-flash',
-      'high',
-      'off',
     ],
   ])('%s', (_, model, level, expected) => {
     expect(choiceFor(MODELS, model, level)).toEqual({
@@ -155,31 +137,5 @@ describe('modelMenu', () => {
     ],
   ])('%s', (_, models, current, expected) => {
     expect(menuNames(models, current)).toEqual(expected);
-  });
-});
-
-// only the model's levels, ascending; «recommended» on medium, else on the
-// lowest; «costliest» on the last of two or more.
-describe('depthItems', () => {
-  const marks = (levels: ModelReasoningLevel[]) =>
-    depthItems(levels).map(
-      ({ level, recommended, costliest }) =>
-        `${level}${recommended ? ' recommended' : ''}${costliest ? ' costliest' : ''}`,
-    );
-
-  it.each<[string, ModelReasoningLevel[], string[]]>([
-    [
-      'levels go up, medium is recommended, the last is costliest',
-      ['high', 'medium', 'low'],
-      ['low', 'medium recommended', 'high costliest'],
-    ],
-    [
-      'without medium the lowest is recommended',
-      ['high', 'low'],
-      ['low recommended', 'high costliest'],
-    ],
-    ['one level is not marked costliest', ['max'], ['max recommended']],
-  ])('%s', (_, levels, expected) => {
-    expect(marks(levels)).toEqual(expected);
   });
 });

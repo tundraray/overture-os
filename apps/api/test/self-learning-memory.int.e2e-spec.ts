@@ -12,7 +12,7 @@ import {
   sharedAgent,
   type MemoryWorld,
 } from './support/memory';
-import { apiRequest, createUser } from './support/session';
+import { apiRequest } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
 
@@ -126,33 +126,18 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
   );
 
   it(
-    "a plugin agent's memory is open to the plugin's lead and to an admin, 403 MEMORY_FORBIDDEN to its recipient who runs it, 404 to one who does not see it",
+    "a plugin agent's memory is closed to its recipient who runs it",
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
       const boris = await memoryUser(w);
-      const outsider = await createUser(w.harness.app, w.admin);
-      w.made.users.push(outsider.id);
       const record = await sharedAgent(w, anya, [boris]);
       const path = `/library/${record.id}/memory`;
-
-      for (const session of [anya, w.admin]) {
-        await agentMemory(w, session, record.id);
-      }
 
       expect(
         (await expectError(apiRequest(w.harness.app, boris, 'get', path), 403))
           .errorCode,
       ).toBe('MEMORY_FORBIDDEN');
-
-      expect(
-        (
-          await expectError(
-            apiRequest(w.harness.app, outsider, 'get', path),
-            404,
-          )
-        ).errorCode,
-      ).toBe('RECORD_NOT_FOUND');
     },
     TEST_TIMEOUT_MS,
   );

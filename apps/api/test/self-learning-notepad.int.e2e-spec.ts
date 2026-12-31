@@ -201,14 +201,8 @@ describe("self-learning / notepad - a deep agent's report is a document of its r
       );
 
       expect(
-        listed.documents.map(({ id, agentId, report: isReport }) => ({
-          id,
-          agentId,
-          isReport,
-        })),
-      ).toEqual([
-        { id: report.document.id, agentId: first.deepAgentId, isReport: true },
-      ]);
+        listed.documents.map(({ id, report: isReport }) => ({ id, isReport })),
+      ).toEqual([{ id: report.document.id, isReport: true }]);
 
       const documentPath = `/documents/${report.document.id}`;
 

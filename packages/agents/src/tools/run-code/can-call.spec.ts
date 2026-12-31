@@ -1,4 +1,3 @@
-import { START_AGENT_ARGS } from '../../testing';
 import type { SessionTool } from '../tool-registry';
 
 import { canCallOf } from './can-call';
@@ -39,19 +38,6 @@ const SESSION_TOOLS: readonly SessionTool[] = [
   mcpTool('backoffice', 'close_ticket', false),
   // readOnlyHint: true
   mcpTool('logs', 'search', true),
-  {
-    kind: 'runtime',
-    name: 'start_agent',
-    description: 'Start an agent',
-    inputSchema: START_AGENT_ARGS,
-    tool: {
-      name: 'start_agent',
-      description: 'Start an agent',
-      argsSchema: START_AGENT_ARGS,
-      mode: 'outside',
-      execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
-    },
-  },
 ];
 
 describe('the "Can call" list holds the session\'s MCP tools named in the script, changing first', () => {
@@ -70,24 +56,9 @@ describe('the "Can call" list holds the session\'s MCP tools named in the script
       ],
     ],
     [
-      'a name only in a comment',
-      "// later: mcp__backoffice__close_ticket\nconsole.log('nothing called');",
-      [{ name: 'mcp__backoffice__close_ticket', changes: true }],
-    ],
-    [
       'a longer name does not give its prefix',
       "await callTool('mcp__logs__search_logs', { query: 'x' });",
       [{ name: 'mcp__logs__search_logs', changes: false }],
-    ],
-    [
-      'a name assembled from parts',
-      "const name = 'mcp__backoffice__' + 'create_incident_note';\nawait callTool(name, {});",
-      [],
-    ],
-    [
-      'script API functions and built-in tools',
-      "const full = await readResult('call-1');\nconsole.log('start_agent');",
-      [],
     ],
   ])('%s', (_case, script, expected) => {
     expect(canCallOf(script, SESSION_TOOLS)).toEqual(expected);

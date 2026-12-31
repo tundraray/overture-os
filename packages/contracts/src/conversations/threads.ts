@@ -556,8 +556,6 @@ const DocumentProposalSchema = z.object({
 /** A document in the lists of a conversation (GET /api/threads/:threadId/documents). */
 export const DocumentSummarySchema = z.object({
   id: DocumentIdSchema,
-  /** The conversation the document belongs to: a deep agent's run, or the conversation's root for the chat agent's. */
-  agentId: z.string().min(1),
   title: z.string(),
   description: z.string(),
   report: z.boolean(),
@@ -614,8 +612,6 @@ export const DocumentSchema = z.discriminatedUnion('access', [
     ...readerFields,
     ...editorFields,
     access: z.literal('owner'),
-    /** `null` — the conversation's project is closed to the owner. */
-    agentId: DocumentSummarySchema.shape.agentId.nullable(),
     threadId: ItemThreadIdSchema,
     /** The document's conversation takes no changes: the writing routes answer DOCUMENT_READ_ONLY. */
     readOnly: z.boolean(),

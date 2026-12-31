@@ -42,8 +42,7 @@ const TEXT = {
   childTask: 'RF-INT-1 B: the helper assignment',
   t1: 'RF-INT-1 A: message T1',
   b1: 'RF-INT-1 B: message to the agent',
-  t2: 'RF-INT-1 C: the same text twice',
-  t3: 'RF-INT-1 D: B with the key of A',
+  t2: 'RF-INT-1 B: B with the key of A',
   first2: 'RF-INT-2: first message',
   t4: 'RF-INT-2: the corrected send',
   t5: 'RF-INT-3: one first message, one key',
@@ -125,7 +124,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   }
 
   it(
-    'a repeat with the same key creates nothing; another key or another user sends anew',
+    'a repeat with the same key creates nothing; another user sends anew with it',
     async () => {
       const a = await user();
       const b = await user();
@@ -140,10 +139,6 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
 
       harness.model.script({ task: TEXT.t2 }, [], {
         thereafter: { text: 'Answer to T2.' },
-      });
-
-      harness.model.script({ task: TEXT.t3 }, [], {
-        thereafter: { text: 'Answer to T3.' },
       });
 
       const k1 = randomUUID();
@@ -172,55 +167,26 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       expect(textsOf(afterT1, 'user_message')).toEqual([TEXT.t1]);
       expect(answerT1.calls).toHaveLength(1);
 
-      // Row C: the same text with two different keys is two sends
-      const sentT2 = await Promise.all(
-        [randomUUID(), randomUUID()].map((sendKey) =>
-          postMessage(apiA, `/threads/${threadA}/messages`, {
-            text: TEXT.t2,
-            sendKey,
-          }),
-        ),
-      );
-
-      const messageIds = sentT2.map((sent) => sent.messageId);
-      expect(messageIds).toEqual([expect.any(String), expect.any(String)]);
-      expect(new Set(messageIds).size).toBe(2);
-
-      const afterT2 = await untilIdle(
-        apiA,
-        threadA,
-        (view) =>
-          textsOf(view, 'user_message').filter((text) => text === TEXT.t2)
-            .length === 2,
-        'both T2 delivered',
-      );
-
-      expect(textsOf(afterT2, 'user_message')).toEqual([
-        TEXT.t1,
-        TEXT.t2,
-        TEXT.t2,
-      ]);
-
-      // Row D: B sends with A's key into B's own conversation, and A's conversation is untouched
-      const sentT3 = await postMessage(apiB, `/threads/${threadB}/messages`, {
-        text: TEXT.t3,
+      // Row B: B sends with A's key into B's own conversation, and A's conversation is untouched
+      const sentT2 = await postMessage(apiB, `/threads/${threadB}/messages`, {
+        text: TEXT.t2,
         sendKey: k1,
       });
 
-      expect(typeof sentT3.messageId).toBe('string');
+      expect(typeof sentT2.messageId).toBe('string');
 
-      const afterT3 = await untilIdle(
+      const afterT2 = await untilIdle(
         apiB,
         threadB,
-        (view) => textsOf(view, 'user_message').includes(TEXT.t3),
-        "B's T3 delivered",
+        (view) => textsOf(view, 'user_message').includes(TEXT.t2),
+        "B's T2 delivered",
       );
 
-      expect(textsOf(afterT3, 'user_message')).toEqual([TEXT.t3]);
+      expect(textsOf(afterT2, 'user_message')).toEqual([TEXT.t2]);
 
       expect(
         textsOf(await apiA.history(threadA), 'user_message'),
-      ).not.toContain(TEXT.t3);
+      ).not.toContain(TEXT.t2);
     },
     TEST_TIMEOUT_MS,
   );

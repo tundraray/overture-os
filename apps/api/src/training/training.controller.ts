@@ -71,7 +71,7 @@ export class TrainingController {
   }
 
   /**
-   * 200 `{ version, activatedAt }`; 400 VALIDATION_FAILED, 404, 403, 409 TRAINING_NOT_ACTIVATABLE,
+   * 200 `{ version }`; 400 VALIDATION_FAILED, 404, 403, 409 TRAINING_NOT_ACTIVATABLE,
    * TRAINING_BASE_CHANGED, TRAINING_SKILL_UNAVAILABLE.
    */
   @RouteOutcome((activated: TrainingActivated) => ({

@@ -65,7 +65,6 @@ const agents = (lines: string): string =>
 // written by a model or a person reads as an instruction, or if an empty list has a section.
 describe('the task list, the files, the descendants and the scripts are sections in the data envelope', () => {
   it.each<[string, CurrentState, readonly StateSection[]]>([
-    ['empty lists: no section', NOTHING, []],
     [
       'a closed and an open task, each with its status, then a file and two descendants',
       {

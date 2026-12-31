@@ -132,19 +132,16 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
       logger.info('login: password sign-in succeeded');
       window.location.assign(returnPath);
     } catch (cause) {
-      const refused =
-        isApiRequestError(cause) &&
-        (cause.code === IdentityErrorCode.INVALID_CREDENTIALS ||
-          cause.code === IdentityErrorCode.ACCOUNT_DISABLED);
+      const refusal = passwordRefusal(cause);
 
-      if (refused) {
+      if (refusal !== null) {
         logger.warn('login: password sign-in refused', describeApiError(cause));
       } else {
         logger.error('login: password sign-in failed', describeApiError(cause));
       }
 
       setSubmitting(false);
-      setFormReason(passwordFailureReason(cause));
+      setFormReason(refusal ?? signInFailedReason(undefined));
       setPassword('');
     }
   }
@@ -262,20 +259,19 @@ function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   );
 }
 
-/** One text for a wrong login and a wrong password; the disabled account only after a right password. */
-function passwordFailureReason(cause: unknown): LoginReasonView {
-  if (
-    isApiRequestError(cause) &&
-    cause.code === IdentityErrorCode.INVALID_CREDENTIALS
-  ) {
-    return { key: 'invalidCredentials', tone: 'error' };
-  }
-  if (
-    isApiRequestError(cause) &&
-    cause.code === IdentityErrorCode.ACCOUNT_DISABLED
-  ) {
-    return { key: 'accountDisabled', tone: 'error' };
-  }
+/**
+ * The reason of a refused sign-in, `null` for any other failure: one text for a wrong login and a wrong password; the
+ * disabled account only after a right password.
+ */
+function passwordRefusal(cause: unknown): LoginReasonView | null {
+  if (!isApiRequestError(cause)) return null;
 
-  return signInFailedReason(undefined);
+  switch (cause.code) {
+    case IdentityErrorCode.INVALID_CREDENTIALS:
+      return { key: 'invalidCredentials', tone: 'error' };
+    case IdentityErrorCode.ACCOUNT_DISABLED:
+      return { key: 'accountDisabled', tone: 'error' };
+    default:
+      return null;
+  }
 }

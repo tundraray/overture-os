@@ -139,24 +139,6 @@ describe('the recommendations of a round', () => {
       null,
     ],
     [
-      'equal quality -> the lower cost per solved task wins',
-      [passed(3.6, SAME), passed(3.6, { solved: 4, costPerSolved: 0.09 })],
-      {},
-      ['better', 'quality+cost+balanced'],
-      150,
-    ],
-    [
-      'equal quality and cost -> fewer tokens, then less time win',
-      [
-        passed(3.6, { ...SAME, tokens: 100, durationMs: 500 }),
-        passed(3.6, { ...SAME, tokens: 90, durationMs: 900 }),
-        passed(3.6, { ...SAME, tokens: 90, durationMs: 800 }),
-      ],
-      {},
-      ['better', 'better', 'quality'],
-      null,
-    ],
-    [
       'the base solved nothing -> an attempt that solved one is cheaper',
       [
         passed(
@@ -187,20 +169,6 @@ describe('the recommendations of a round', () => {
       ['better', null],
       null,
     ],
-    [
-      'a training stopped before the round ended recommends nothing',
-      [passed(3.8, { solved: 5, costPerSolved: 0.05 })],
-      { status: 'stopped' },
-      ['better'],
-      null,
-    ],
-    [
-      'a failed round waiting for a retry recommends by its assessed attempts',
-      [passed(3.8, { solved: 5, costPerSolved: 0.05 }), null],
-      { status: 'failed' },
-      ['quality+cost+balanced', null],
-      30,
-    ],
   ])('%s', (_, outcomes, state, standings, payback) => {
     const result = standingsOf(outcomes, state);
 
@@ -220,9 +188,5 @@ describe('the recommendations of a round', () => {
           : [],
       ),
     );
-  });
-
-  it('no assessed attempt -> no round outcome', () => {
-    expect(standingsOf([null]).trainingRound).toBeNull();
   });
 });

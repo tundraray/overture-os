@@ -254,7 +254,7 @@ export class AgentsEmbeddings {
     const estimated = reported === null;
     const inputTokens = reported ?? tokensOfBytes(totalBytes(texts));
 
-    const { callId } = await this.ledger.record({
+    const callId = await this.ledger.record({
       ownerId: call.owner,
       ...(call.request.taskId === null ? {} : { taskId: call.request.taskId }),
       model: call.model,

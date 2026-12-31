@@ -27,7 +27,6 @@ import {
 import { agentOwner } from '../session';
 import { AGENTS_LOGGER } from '../shared';
 import {
-  CHAT_LISTING_BUDGET,
   chatListing,
   NOTEPAD_TOOLS_WITHOUT_PAST,
   type CatalogueLines,
@@ -96,7 +95,6 @@ export class ChatAgent extends BaseAgent {
     const listing = chatListing({
       headers,
       sessionCounts,
-      budget: CHAT_LISTING_BUDGET,
     });
 
     this.logger.child({ service: 'agents.tools' }).info('chat listing built', {

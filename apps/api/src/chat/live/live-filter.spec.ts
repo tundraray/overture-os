@@ -3,7 +3,6 @@ import type { RuntimeTreeSignal } from '@overture-os/contracts';
 import {
   deltaTargets,
   noteTargets,
-  parseWatch,
   runtimeChanges,
   type DeltaAddress,
   type LiveChangeEvent,
@@ -80,12 +79,6 @@ const names = (targets: NamedStream[]): string[] =>
   targets.map((target) => target.name).sort();
 
 type Row =
-  | {
-      name: string;
-      rule: 'watch';
-      value: string;
-      expected: Watch | null;
-    }
   | { name: string; rule: 'note'; expected: string[] }
   | {
       name: string;
@@ -111,11 +104,6 @@ describe('a runtime signal becomes the change events of its task by the status i
     expected: LiveChangeEvent[];
   }>([
     {
-      name: 'running gives nothing',
-      signal: { status: 'running' },
-      expected: [],
-    },
-    {
       name: "queued gives the agent's entries only",
       signal: { status: 'queued' },
       expected: [childEntries],
@@ -123,16 +111,6 @@ describe('a runtime signal becomes the change events of its task by the status i
     {
       name: 'waiting gives entries and state',
       signal: { status: 'waiting' },
-      expected: [childEntries, state],
-    },
-    {
-      name: 'completed gives entries and state',
-      signal: { status: 'completed' },
-      expected: [childEntries, state],
-    },
-    {
-      name: 'a signal without a status (a new task, a message, a delivery) gives entries and state',
-      signal: {},
       expected: [childEntries, state],
     },
   ])('$name', ({ signal, expected }) => {
@@ -144,24 +122,6 @@ describe('a runtime signal becomes the change events of its task by the status i
 
 describe("live events go to the owner's streams and text parts only to the owner's stream that watches the agent", () => {
   it.each<Row>([
-    {
-      name: 'thread:<uuid> watches the conversation',
-      rule: 'watch',
-      value: `thread:${THREAD}`,
-      expected: { kind: 'thread', threadId: THREAD },
-    },
-    {
-      name: 'agent:<uuid> watches the agent',
-      rule: 'watch',
-      value: `agent:${CHILD}`,
-      expected: { kind: 'agent', agentId: CHILD },
-    },
-    {
-      name: 'thread: without an id watches nothing',
-      rule: 'watch',
-      value: 'thread:',
-      expected: null,
-    },
     {
       name: "a conversation's event reaches every stream of the owner and none of a stranger",
       rule: 'note',
@@ -191,18 +151,12 @@ describe("live events go to the owner's streams and text parts only to the owner
       expected: [],
     },
   ])('$name', (row) => {
-    if (row.rule === 'watch') {
-      expect(parseWatch(row.value)).toStrictEqual(row.expected);
-    } else if (row.rule === 'note') {
+    if (row.rule === 'note') {
       expect(names(noteTargets('owner', streams))).toStrictEqual(row.expected);
     } else {
       expect(names(deltaTargets(row.delta, streams))).toStrictEqual(
         row.expected,
       );
     }
-  });
-
-  it('an unknown, an empty and an absent value watch nothing', () => {
-    expect(['foo', '', undefined].map(parseWatch)).toEqual([null, null, null]);
   });
 });

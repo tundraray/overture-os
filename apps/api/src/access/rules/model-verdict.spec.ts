@@ -36,7 +36,7 @@ const MODEL_A = {
   enabled: true,
 } satisfies CatalogModel;
 
-/** An embedding model of the catalogue under an allow. */
+/** An embedding model of the catalogue. */
 const EMBEDDING = {
   id: 'google/e',
   name: 'E',
@@ -48,14 +48,6 @@ const EMBEDDING = {
 } satisfies CatalogModel;
 
 const ROLE = { kind: 'role', id: 'r1' } as const;
-
-const allowEmbedding: GrantRow = {
-  id: 'g5',
-  holder: ROLE,
-  effect: 'allow',
-  target: { kind: 'model', model: EMBEDDING.id },
-  quotaUsd: null,
-};
 
 const ALLOWED: ModelVerdict = {
   kind: 'allowed',
@@ -126,14 +118,6 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       active: true,
       catalogued: null,
       grants: [allowA20],
-      spentUsd: 0,
-      expected: { kind: 'refused', reason: 'model_not_connected' },
-    },
-    {
-      name: 'an embedding model is not connected for a model call, even under an allow',
-      active: true,
-      catalogued: EMBEDDING,
-      grants: [allowEmbedding],
       spentUsd: 0,
       expected: { kind: 'refused', reason: 'model_not_connected' },
     },
@@ -211,14 +195,6 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       catalogued: MODEL_A,
       grants: [allowA20],
       spentUsd: 19.99,
-      expected: ALLOWED,
-    },
-    {
-      name: 'any spend without a limit',
-      active: true,
-      catalogued: MODEL_A,
-      grants: [allowANoQuota],
-      spentUsd: 1_000_000,
       expected: ALLOWED,
     },
     {

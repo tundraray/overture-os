@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useTransition } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { userApi, type CurrentUserStore } from '@overture-os/client';
+import { userApi } from '@overture-os/client';
 import { LanguageSchema, type Language } from '@overture-os/contracts';
 
 import { Label, RadioGroupItem } from '../../elements';
@@ -24,14 +24,10 @@ const OPTION_LABEL = {
  * nothing itself. After the API confirms, the app redraws every text in the new language and mounted state — this
  * group's focus included — stays; the group is unavailable until the redraw ends.
  */
-export function LanguageSection({
-  currentUser,
-}: {
-  currentUser: CurrentUserStore;
-}) {
+export function LanguageSection() {
   const t = useTranslations('account.language');
   const { applyLanguage, logger } = useAppPlatform();
-  const { announcer } = useShellServices();
+  const { announcer, currentUser } = useShellServices();
   const headingId = useId();
   const user = useStore(currentUser, (state) => state.user);
   const [refreshing, startRefresh] = useTransition();

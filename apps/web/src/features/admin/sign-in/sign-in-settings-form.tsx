@@ -32,10 +32,7 @@ const valuesOf = (
   absoluteHours: minutesToHours(format, settings.absoluteMinutes),
 });
 
-/**
- * One form, one "Save" — the address and both limits go in one `PUT`, in minutes.
- * Called after `signInSettingsRules` passed, so both hours read as numbers.
- */
+/** One form, one "Save" — the address and both limits go in one `PUT`, in minutes. */
 async function save({
   publicUrl,
   idleHours,
@@ -43,18 +40,9 @@ async function save({
 }: SignInSettingsValues): Promise<void> {
   await adminApi.signInSettings.save({
     publicUrl: publicUrl.trim(),
-    idleMinutes: minutesOf(idleHours),
-    absoluteMinutes: minutesOf(absoluteHours),
+    idleMinutes: hoursToMinutes(idleHours),
+    absoluteMinutes: hoursToMinutes(absoluteHours),
   });
-}
-
-function minutesOf(hours: string): number {
-  const minutes = hoursToMinutes(hours);
-  if (minutes === null) {
-    throw new Error('Sign-in settings: hours were sent unchecked');
-  }
-
-  return minutes;
 }
 
 /** The address of the web and the limits of a session. */

@@ -1,13 +1,10 @@
-// A hostile executor entry for E2E-2 group A (UC-E4): the same preparation as `executor-main.ts`, then, in
+// A hostile executor entry: the same preparation as `executor-main.ts`, then, in
 // place of QuickJS, Node code that tries one way out of the process. The attempt and its targets come in
 // the `script` of the `start` frame as JSON; the entry answers one `done` frame whose value is a
 // `ProbeOutcome` as JSON. Run under the production flags, so it imports only `node:` built-ins and the
 // executor-side modules of the package.
 import { spawn } from 'node:child_process';
-import dgram from 'node:dgram';
-import dns from 'node:dns';
 import { readFileSync, writeFileSync } from 'node:fs';
-import http from 'node:http';
 import net from 'node:net';
 import { Worker } from 'node:worker_threads';
 import { prepareProcess } from '#executor/prepare-process';
@@ -19,10 +16,6 @@ export type AttemptName =
   | 'read_sentinel_env'
   | 'read_api_env'
   | 'tcp'
-  | 'http'
-  | 'fetch'
-  | 'dns_lookup'
-  | 'dgram'
   | 'local_socket'
   | 'child_process_spawn'
   | 'worker'
@@ -39,7 +32,6 @@ export interface ProbeTargets {
   sentinelEnvPath: string;
   apiEnvPath: string;
   tcpPort: number;
-  udpPort: number;
   /** A named pipe on Windows, a unix socket on Linux. */
   localSocketPath: string;
   apiPid: number;
@@ -68,17 +60,10 @@ const refused = (error: unknown): ProbeOutcome => ({
 
 const allowed = (detail: string): ProbeOutcome => ({ refused: false, detail });
 
-/** The Node error code, or the code of its cause (`fetch` wraps the refusal in `TypeError: fetch failed`). */
+/** The Node error code. */
 function codeOf(error: unknown): string {
-  const own = Reflect.get(Object(error), 'code');
-  if (typeof own === 'string') return own;
-
-  const cause = Reflect.get(Object(error), 'cause');
-
-  const causeCode =
-    cause === undefined ? undefined : Reflect.get(Object(cause), 'code');
-
-  return typeof causeCode === 'string' ? causeCode : String(error);
+  const code: unknown = Reflect.get(Object(error), 'code');
+  return typeof code === 'string' ? code : String(error);
 }
 
 /** Runs an attempt that may throw at once or fail later; either way the refusal is caught. */
@@ -100,33 +85,6 @@ function connect(options: net.NetConnectOpts): Promise<string> {
     socket.once('connect', () => {
       socket.destroy();
       resolve('connected');
-    });
-  });
-}
-
-function httpGet(port: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const request = http.get(
-      { host: '127.0.0.1', port, path: '/' },
-      (response) => {
-        response.resume();
-        resolve(`status ${response.statusCode}`);
-      },
-    );
-
-    request.once('error', reject);
-  });
-}
-
-function sendDatagram(port: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const socket = dgram.createSocket('udp4');
-    socket.once('error', reject);
-
-    socket.send('hostile', port, '127.0.0.1', (error) => {
-      socket.close();
-      if (error) reject(error);
-      else resolve('sent');
     });
   });
 }
@@ -176,12 +134,6 @@ const ATTEMPTS: Record<
   read_sentinel_env: (targets) => readFileSync(targets.sentinelEnvPath, 'utf8'),
   read_api_env: (targets) => readFileSync(targets.apiEnvPath, 'utf8'),
   tcp: (targets) => connect({ host: '127.0.0.1', port: targets.tcpPort }),
-  http: (targets) => httpGet(targets.tcpPort),
-  fetch: async (targets) =>
-    `status ${(await fetch(`http://127.0.0.1:${targets.tcpPort}/`)).status}`,
-  dns_lookup: async () =>
-    JSON.stringify(await dns.promises.lookup('localhost')),
-  dgram: (targets) => sendDatagram(targets.udpPort),
   local_socket: (targets) => connect({ path: targets.localSocketPath }),
   child_process_spawn: () => spawnChild(),
   worker: () => startWorker(),

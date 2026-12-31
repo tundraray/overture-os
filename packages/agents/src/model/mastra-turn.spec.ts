@@ -764,21 +764,6 @@ describe('createMastraTurnClient keeps the order of the parts of an answer', () 
 
     expect(run.bodies[0]?.messages.map(({ role }) => role)).toEqual(['user']);
   });
-
-  it('an answer in the usual order names none', async () => {
-    const answered = await runTurn([SEARCH_LOGS], () =>
-      streamedBlocks([
-        thinkingBlock,
-        textBlock('Looking.'),
-        callBlock('toolu_1'),
-        callBlock('toolu_2'),
-      ]),
-    ).result;
-
-    expect(answered.reasoning).toHaveLength(1);
-    expect(answered.toolCalls).toHaveLength(2);
-    expect(answered.parts).toBeUndefined();
-  });
 });
 
 // The library turns an unknown part of a result into text and drops a tool option it does not know: either way the

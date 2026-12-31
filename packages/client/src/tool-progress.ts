@@ -8,8 +8,6 @@ import {
   type HistoryEntry,
 } from '@overture-os/contracts';
 
-import type { DraftCall } from './draft';
-
 /** A saved file belongs immediately after its call in the answer. */
 export const savesFile = (call: AnswerToolCall): boolean =>
   call.server === null && call.tool === SAVE_FILE_TOOL;
@@ -143,33 +141,11 @@ export function toolProgress(
   } as const;
 
   return {
-    callId: call.callId,
-    toolName: call.tool,
     args: ranArgs,
     argsText: JSON.stringify(ranArgs ?? null),
     result: result?.text ?? undefined,
     artifact,
     approval: decision === undefined ? undefined : approvalOf(decision),
-  };
-}
-
-export function draftToolProgress({ callId, tool, args }: DraftCall) {
-  return {
-    callId,
-    toolName: tool,
-    args: undefined,
-    argsText: args,
-    result: undefined,
-    artifact: {
-      state: 'requested',
-      outcome: null,
-      server: null,
-      refusalReason: null,
-      output: null,
-      startedAt: null,
-      finishedAt: null,
-    } as const,
-    approval: undefined,
   };
 }
 

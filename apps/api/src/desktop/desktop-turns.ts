@@ -42,7 +42,7 @@ function endOf(end: CommandEnd): CliAttachmentEnd {
       return {
         status: 'refused',
         reason: end.reason,
-        ...(end.detail === undefined ? {} : { detail: end.detail }),
+        detail: end.detail,
       };
     case 'tool_error':
       return { status: 'refused', reason: 'cli_failed', detail: end.text };

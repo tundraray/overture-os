@@ -93,11 +93,11 @@ type ChatHeaderViewProps = {
   /** Content of the title slot in place of the title, with its own `h1`; a row of its own under `tabs`. */
   heading?: ReactNode;
   /** With `tabs` the heading's title stands on the tab: it is hidden here, and its actions stay in the row of tabs. */
-  titleOnTab?: boolean;
+  titleOnTab: boolean;
   /** The app's row of open screens: it takes the title's place, and «+» closes the header at any width. */
   tabs?: ReactNode;
   /** The panel button: the panel from 1024 px, the drawer below it; only a conversation has it. */
-  showWorkspaceToggle?: boolean;
+  showWorkspaceToggle: boolean;
   /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome". */
   action?: ReactNode;
   /** «Find in conversation» before the panel button; none without an open conversation. */
@@ -105,7 +105,7 @@ type ChatHeaderViewProps = {
   /** The notification bell before «New chat», below 768 px only. */
   bell?: ReactNode;
   /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px. */
-  hasNews?: boolean;
+  hasNews: boolean;
 };
 
 /**
@@ -132,13 +132,13 @@ function ChatHeaderView({
   onToggleWorkspace,
   onNewChat,
   heading,
-  titleOnTab = false,
+  titleOnTab,
   tabs,
-  showWorkspaceToggle = true,
+  showWorkspaceToggle,
   action,
   onFind,
   bell,
-  hasNews = false,
+  hasNews,
 }: ChatHeaderViewProps) {
   const t = useTranslations('shell');
   const { toggleSidebar } = useSidebar();

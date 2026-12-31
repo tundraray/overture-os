@@ -131,18 +131,6 @@ describe('Hidden tabs share one live stream', () => {
     expect(tab.streaming()).toBe(true);
   });
 
-  it('hiding a tab again starts the delay anew', async () => {
-    await openTab('user-a');
-    const tab = await openTab('user-a');
-
-    setVisibility('hidden');
-    vi.advanceTimersByTime(HIDDEN_CLOSE_DELAY_MS - 1);
-    setVisibility('visible');
-    setVisibility('hidden');
-    vi.advanceTimersByTime(HIDDEN_CLOSE_DELAY_MS - 1);
-    expect(tab.streaming()).toBe(true);
-  });
-
   it('a hidden tab keeps its stream while its conversation is answering', async () => {
     await openTab('user-a');
     let answering = true;

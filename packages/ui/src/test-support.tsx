@@ -23,7 +23,7 @@ export { createTestLiveSource };
 export { server } from './testing/server';
 
 const { TestIntlProvider, testTranslator } = createTestIntl(uiMessages);
-export { TestIntlProvider, testTranslator };
+export { testTranslator };
 export const { render, renderHook } = createTestRender(TestIntlProvider);
 
 /** Notifications of a browser that shows none, as of a page without https. */

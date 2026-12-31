@@ -42,12 +42,3 @@ export function spyLogger() {
 
   return logger;
 }
-
-/** The nearest-rank percentile `fraction` (0.5, 0.95); `NaN` of no values. */
-export function percentile(
-  values: readonly number[],
-  fraction: number,
-): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
-}

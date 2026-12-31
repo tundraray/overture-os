@@ -115,9 +115,9 @@ export class History {
     return (await this.rows.visible(taskId)).map(toEntry);
   }
 
-  /** The entries appended after `seq`, in order: what a kept agent takes in after its step's commit. */
-  async after(taskId: string, seq: number): Promise<HistoryEntry[]> {
-    return (await this.rows.after(taskId, seq)).map(toEntry);
+  /** Every entry, in order. */
+  async all(taskId: string): Promise<HistoryEntry[]> {
+    return (await this.rows.all(taskId)).map(toEntry);
   }
 
   /** A page for the user: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */

@@ -30,7 +30,6 @@ import { useShellServices } from '../../../lib/shell';
 import {
   ShellLink,
   useCliReadiness,
-  useCliUnavailable,
   type CliUnavailable,
 } from '../../../shared';
 import { useLiveRecord } from '../../library/record-label';
@@ -64,12 +63,6 @@ export function CliPicker({
       onChoose={(choice) => composerSeed.chooseCli(target, choice)}
     />
   );
-}
-
-/** Why the chosen CLI cannot start a new chat here; null — it can, or none is chosen. */
-export function useCliBlocked(executor: CliExecutor | undefined) {
-  const unavailable = useCliUnavailable();
-  return executor === undefined ? null : unavailable(executor);
 }
 
 /** The chosen CLI cannot start here: the reason, and the way to its plugin's page, which tells what to do. */

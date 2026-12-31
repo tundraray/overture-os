@@ -18,7 +18,6 @@
     "train": "Couldn't start training: no connection to the server",
     "activate": "Couldn't activate: no connection to the server",
     "test_run": "Couldn't start: no connection to the server",
-    "take": "Couldn't take the agent: no connection to the server",
     "send": "Couldn't send: no connection to the server",
     "restore": "Couldn't restore: no connection to the server",
     "action": "Couldn't do it: no connection to the server",

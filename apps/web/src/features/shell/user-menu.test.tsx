@@ -2,12 +2,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { McpConnection } from '@overture-os/contracts';
-import {
-  currentUser,
-  JIRA_CONNECTION,
-  SENTRY_CONNECTION,
-} from '@overture-os/contracts/testing';
 import { TooltipProvider, type ShellServices } from '@overture-os/ui';
 import {
   createTestLiveSource,
@@ -92,15 +86,6 @@ function renderUserMenu(assign: (url: string) => void = vi.fn()) {
 
 const MENU_BUTTON = 'User menu Anna Smith';
 
-const LINEAR: McpConnection = {
-  server: 'linear',
-  url: 'https://mcp.linear.app/mcp',
-  mode: 'oauth',
-  status: 'ended',
-  endedAt: '2026-12-22T14:32:00.000Z',
-  tasks: [],
-};
-
 afterEach(() => {
   localStorage.clear();
   document.documentElement.className = '';
@@ -144,101 +129,5 @@ describe('UserMenu — the signed-in user', () => {
     await waitFor(() =>
       expect(steps).toEqual(['sign-out', 'assign /login?reason=signed_out']),
     );
-  });
-
-  // Rows to connect, for the first time or again, count and a connected one does not; the count goes to the trigger's
-  // name and next to «My access».
-  it.each([
-    {
-      name: 'nothing waits → no count',
-      list: [JIRA_CONNECTION],
-      label: MENU_BUTTON,
-      count: null,
-    },
-    {
-      name: 'one needs_auth → dot and «1»',
-      list: [SENTRY_CONNECTION, JIRA_CONNECTION],
-      label: `${MENU_BUTTON}, to connect: 1`,
-      count: '1',
-    },
-    {
-      name: 'an ended connection counts too → «2»',
-      list: [SENTRY_CONNECTION, JIRA_CONNECTION, LINEAR],
-      label: `${MENU_BUTTON}, to connect: 2`,
-      count: '2',
-    },
-  ] as const)('$name', async ({ list, label, count }) => {
-    let served = false;
-
-    server.use(
-      http.get('/api/mcp/connections', () => {
-        served = true;
-        return HttpResponse.json([...list]);
-      }),
-    );
-
-    const user = userEvent.setup();
-    renderUserMenu();
-
-    // The «nothing» row must look after the read, not before it.
-    await waitFor(() => expect(served).toBe(true));
-    const trigger = await screen.findByRole('button', { name: label });
-    await user.click(trigger);
-
-    const access = within(await screen.findByRole('menu')).getByRole(
-      'menuitem',
-      { name: 'My access' },
-    );
-
-    if (count === null) expect(access).toHaveTextContent(/^My access$/);
-    else expect(access).toHaveTextContent(`My access${count}`);
-  });
-
-  // The menu lives in the shell, «Disconnect» on the page: the count must come back without a page reload.
-  it('a disconnect brings the count back without a reload', async () => {
-    let list: McpConnection[] = [JIRA_CONNECTION];
-
-    server.use(
-      http.get('/api/mcp/connections', () => HttpResponse.json(list)),
-      http.delete('/api/mcp/connections/jira', () => {
-        list = [
-          {
-            server: JIRA_CONNECTION.server,
-            url: JIRA_CONNECTION.url,
-            mode: JIRA_CONNECTION.mode,
-            status: 'needs_auth',
-          },
-          // Known only to the server: the count of two proves that the list was read again.
-          SENTRY_CONNECTION,
-        ];
-
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-
-    const { services } = renderUserMenu();
-    await screen.findByRole('button', { name: MENU_BUTTON });
-
-    await services.mcpConnections.disconnect('jira');
-
-    expect(
-      await screen.findByRole('button', {
-        name: `${MENU_BUTTON}, to connect: 2`,
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('without a name the block shows the email up to «@»', async () => {
-    server.use(
-      http.get('/api/auth/me', () =>
-        HttpResponse.json(currentUser({ name: '' })),
-      ),
-    );
-
-    renderUserMenu();
-
-    expect(
-      await screen.findByRole('button', { name: 'User menu anya' }),
-    ).toBeInTheDocument();
   });
 });

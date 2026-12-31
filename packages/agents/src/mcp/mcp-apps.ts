@@ -41,7 +41,7 @@ import {
  * the owner sees — both checked by the caller. Only the audit record depends on it.
  */
 export type McpAppSource =
-  | { readonly kind: 'widget'; readonly agentId: string }
+  | { readonly kind: 'widget' }
   | { readonly kind: 'app'; readonly appId: string };
 
 /** Who asks, from where, and which server: the owner is the user whose rights and credentials the call takes. */

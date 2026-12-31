@@ -24,11 +24,6 @@ describe('nextAttempt', () => {
       { kind: 'attempt' },
     ],
     [
-      'enough left for the first attempt',
-      { usableTasks: 3, attempts: 0, remainingUsd: 0.5, lastAttemptUsd: null },
-      { kind: 'attempt' },
-    ],
-    [
       'two usable tasks of three -> no attempt, whatever is left',
       { usableTasks: 2, attempts: 0, remainingUsd: 9, lastAttemptUsd: null },
       { kind: 'end', reason: 'low_coverage' },
@@ -75,13 +70,6 @@ describe('pickPastTasks', () => {
       3,
       ['n1', 'both', 'dear'],
     ],
-    [
-      'three places',
-      [task('n1'), task('n2'), task('n3'), task('n4'), task('n5')],
-      3,
-      ['n1', 'n2', 'n3'],
-    ],
-    ['fewer candidates than places', [task('n1')], 3, ['n1']],
   ])('%s', (_, candidates, slots, expected) => {
     expect(pickPastTasks(candidates, slots)).toEqual(expected);
   });

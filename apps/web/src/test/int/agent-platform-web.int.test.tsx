@@ -13,7 +13,6 @@ import {
   type ConversationView,
   type DecisionRequest,
   type DecisionResponse,
-  type InterruptResponse,
   type RestartResponse,
   type SendMessageRequest,
   type SendMessageResponse,
@@ -598,7 +597,7 @@ const REPORT_ENTRIES = [
 ];
 
 describe('Agent platform web: the queue tray and "Interrupt"', () => {
-  it('an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with the send error', async () => {
+  it('an accepted message stands in the tray then in the feed; a 500 returns the text with the send error', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
     const conversation = serveConversation(
       THREAD,
@@ -612,7 +611,6 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
     const queued = 'Add the quarter totals';
     const refused = 'One more question';
     const sendBodies: SendMessageRequest[] = [];
-    const interruptBodies: string[] = [];
 
     server.use(
       http.post(`${API}/api/threads/a/messages`, async ({ request }) => {
@@ -641,25 +639,6 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
           { messageId: 'm1' } satisfies SendMessageResponse,
           { status: 202 },
         );
-      }),
-      http.post(`${API}/api/threads/a/interrupt`, async ({ request }) => {
-        interruptBodies.push(await request.text());
-
-        conversation.view = {
-          ...conversation.view,
-          entries: [
-            ...conversation.view.entries,
-            historyEntry({
-              kind: 'event',
-              seq: 4,
-              content: { event: 'interrupted', reason: null, model: null },
-            }),
-          ],
-        };
-
-        return HttpResponse.json({
-          outcome: 'interrupted',
-        } satisfies InterruptResponse);
       }),
     );
 
@@ -718,23 +697,7 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
 
     expect(breaches).toEqual([]);
 
-    // Act 2: «Interrupt»; that it keeps the typed text is proven in composer.aui.test.tsx
-    await user.click(screen.getByRole('button', { name: 'Interrupt' }));
-
-    // Assert 2: the request has no body; the re-read adds the event
-    await waitFor(() =>
-      expect(feedItems()).toEqual([
-        'You: Build a sales report',
-        'Answer: Starting.',
-        `You: ${queued}`,
-        // The interrupt ends the turn the queued message opened: its event line is that turn's message.
-        'Answer: Event: Interrupted by you',
-      ]),
-    );
-
-    expect(interruptBodies).toEqual(['']);
-
-    // Act 3: the server refuses the next message
+    // Act 2: the server refuses the next message
     await user.clear(composer);
     await user.type(composer, refused);
     await user.click(screen.getByRole('button', { name: 'Send' }));
@@ -752,7 +715,7 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
       { text: refused, sendKey: expect.any(String) },
     ]);
 
-    expect(conversation.afterSeqs).toEqual([0, 2, 2, 3]);
+    expect(conversation.afterSeqs).toEqual([0, 2, 2]);
   });
 });
 
@@ -932,40 +895,8 @@ describe('Agent platform web: the decision card', () => {
     });
 
     expect(ticketCard).toHaveTextContent('Agent “Ticket review” wants to run:');
-    // The action reads as the tool's title over «name · server», its arguments as rows «label — value»
-    // (the schema title, or the key as is); the exact JSON opens only by its disclosure, focus stays on it
+    // The action reads as the tool's title over «name · server»
     expect(ticketCard).toHaveTextContent('create_ticket · backoffice');
-
-    const ticketArgs = within(ticketCard).getByRole('region', {
-      name: 'Arguments',
-    });
-
-    expect(
-      [...ticketArgs.querySelectorAll('dt')].map(
-        (term) =>
-          `${term.textContent} — ${term.nextElementSibling?.textContent}`,
-      ),
-    ).toEqual(['Title — Export failure', 'urgent — yes']);
-
-    expect(ticketArgs).not.toHaveTextContent('{');
-
-    const showJson = within(ticketArgs).getByRole('button', {
-      name: 'Show as JSON',
-    });
-
-    expect(showJson).toHaveAttribute('aria-expanded', 'false');
-    await user.click(showJson);
-
-    expect(within(ticketArgs).getByRole('button', { name: 'Hide JSON' })).toBe(
-      showJson,
-    );
-
-    expect(showJson).toHaveAttribute('aria-expanded', 'true');
-    expect(showJson).toHaveFocus();
-
-    expect(
-      within(ticketArgs).getByRole('region', { name: 'JSON' }),
-    ).toHaveTextContent('"urgent": true');
 
     await user.click(reject);
 

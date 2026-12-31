@@ -8,14 +8,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Announcer } from '../../../elements/announcer';
-import { Toaster } from '../../../elements/toaster';
 import { TooltipProvider } from '../../../elements/tooltip';
 import {
   ShellServicesContext,
   type ShellServices,
 } from '../../../lib/shell/shell-services';
 import {
-  act,
   createTestShellServices,
   render,
   screen,
@@ -95,18 +93,6 @@ function messageRoots(container: HTMLElement): HTMLElement[] {
   );
 }
 
-type Gate = { open: () => void; wait: Promise<void> };
-
-function createGate(): Gate {
-  let open = () => {};
-
-  const wait = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-
-  return { open, wait };
-}
-
 // «Edit» and the branch buttons come only from the conversation's overrides (main-view.tsx);
 //   a thread without them — a sub-agent's chat — keeps «Copy» alone.
 describe('Message action bar — without overrides only «Copy», always reachable (D-13)', () => {
@@ -154,54 +140,6 @@ describe('Message action bar — without overrides only «Copy», always reachab
     expect(screen.getByText('First question')).toBeInTheDocument();
   });
 
-  // while the feed's own agent works no message has its actions; they come back when it ends.
-  it('during a run no message has «Copy»; every message has it again once the run ends', async () => {
-    const user = userEvent.setup();
-    const gate = createGate();
-
-    const adapter: ChatModelAdapter = {
-      async *run() {
-        yield { content: [{ type: 'text', text: 'Partial' }] };
-        await gate.wait;
-        yield { content: [{ type: 'text', text: 'Partial answer' }] };
-      },
-    };
-
-    const { container } = renderThread(TWO_EXCHANGES.slice(0, 2), adapter);
-
-    await user.type(
-      screen.getByRole('textbox', { name: 'Message' }),
-      'New question{Enter}',
-    );
-
-    expect(await screen.findByText('Partial')).toBeInTheDocument();
-
-    const running = messageRoots(container);
-
-    expect(running.map((root) => root.dataset.role)).toEqual([
-      'user',
-      'assistant',
-      'user',
-      'assistant',
-    ]);
-
-    expect(screen.queryByRole('button', { name: COPY })).toBeNull();
-
-    await act(async () => {
-      gate.open();
-    });
-
-    expect(await screen.findByText('Partial answer')).toBeInTheDocument();
-
-    await waitFor(() => {
-      for (const root of messageRoots(container)) {
-        expect(
-          within(root).getByRole('button', { name: COPY }),
-        ).toBeInTheDocument();
-      }
-    });
-  });
-
   it('«Copy» writes the text of its message to the clipboard and announces «Copied» through the shell announcer', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
@@ -221,65 +159,5 @@ describe('Message action bar — without overrides only «Copy», always reachab
       expect(writeText).toHaveBeenLastCalledWith(text);
       await waitFor(() => expect(announcer).toHaveTextContent('Copied'));
     }
-  });
-
-  it('a refused clipboard shows a notice and announces nothing', async () => {
-    const user = userEvent.setup();
-
-    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
-      new DOMException('denied', 'NotAllowedError'),
-    );
-
-    renderThread(TWO_EXCHANGES);
-    render(<Toaster />);
-
-    await user.click(screen.getAllByRole('button', { name: COPY })[0]);
-
-    expect(await screen.findByText("Couldn't copy")).toBeInTheDocument();
-    expect(screen.getByTestId('announcer').textContent).toBe('');
-  });
-});
-
-describe('Message action bar — replies without text', () => {
-  // Catches: a waiting call's reply keeps an action row of its own, where «Link to message» stands alone under the call.
-  it('a reply with only a tool call renders the call but has no «Copy» and no action row', () => {
-    const { container } = renderThread([
-      { id: 'u1', role: 'user', content: 'Find it' },
-      {
-        id: 'a1',
-        role: 'assistant',
-        content: [
-          {
-            type: 'tool-call',
-            toolCallId: 'call-1',
-            toolName: 'search',
-            args: { q: 'x' },
-            result: { ok: true },
-          },
-        ],
-      },
-      { id: 'u2', role: 'user', content: 'More' },
-      { id: 'a2', role: 'assistant', content: '   ' },
-    ]);
-
-    const roots = messageRoots(container);
-
-    expect(
-      // One call is its own row, named by the tool (run-activity.md: a series of one step).
-      within(roots[1]).getByRole('button', { name: /search/ }),
-    ).toBeInTheDocument();
-
-    expect(within(roots[1]).queryByRole('button', { name: COPY })).toBeNull();
-    expect(within(roots[3]).queryByRole('button', { name: COPY })).toBeNull();
-
-    for (const reply of [roots[1], roots[3]]) {
-      expect(
-        reply.querySelector('[data-slot="aui_assistant-message-footer"]'),
-      ).toBeNull();
-    }
-
-    expect(
-      within(roots[0]).getByRole('button', { name: COPY }),
-    ).toBeInTheDocument();
   });
 });

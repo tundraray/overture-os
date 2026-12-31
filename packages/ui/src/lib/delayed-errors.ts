@@ -1,6 +1,6 @@
 import type { useTranslations } from 'use-intl';
 
-import { threadRefusal } from '@overture-os/client';
+import { describeApiError } from '@overture-os/client';
 import {
   chosenRecords,
   LibraryErrorCode,
@@ -19,7 +19,7 @@ type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
 
 /** The reason a refused delay names: a chosen record is gone, the conversation is gone, or anything else. */
 function delayRefusalOf(error: unknown): SendRefusal {
-  const code = threadRefusal(error)?.code;
+  const { code } = describeApiError(error);
   if (code === LibraryErrorCode.RECORD_NOT_FOUND) return 'agent_unavailable';
   if (code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND) {
     return 'conversation_closed';
@@ -30,7 +30,7 @@ function delayRefusalOf(error: unknown): SendRefusal {
 
 /** A 400 `SEND_AT_PASSED`: the term passed by the server's clock; the dialog shows it at the field «Time». */
 export const isSendAtPassed = (error: unknown): boolean =>
-  threadRefusal(error)?.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
+  describeApiError(error).code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
 
 /**
  * The reason under a refused row. «Agent unavailable» names the message's one record, and none of several: the refusal
@@ -84,7 +84,8 @@ export function delayedActionErrorText(
   error: unknown,
 ): string | null {
   if (
-    threadRefusal(error)?.code === ThreadsErrorCodeSchema.enum.DELAYED_NOT_FOUND
+    describeApiError(error).code ===
+    ThreadsErrorCodeSchema.enum.DELAYED_NOT_FOUND
   ) {
     return null;
   }

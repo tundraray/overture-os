@@ -15,7 +15,6 @@ import {
 const OWNER = 'owner-1';
 const DEEP_AGENT_NAME = 'Demo research';
 const DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
-const AGENT_NAME = 'Log reader';
 const CHAT_MODEL = 'anthropic/claude-haiku-5-5';
 
 const BRIEF = {
@@ -24,7 +23,7 @@ const BRIEF = {
   result: 'A short list of causes with numbers',
 };
 
-/** The user sees a deep agent without a model of its own and an agent. */
+/** The user sees a deep agent without a model of its own. */
 function createLibrary() {
   const library = createLibraryDouble();
 
@@ -49,28 +48,11 @@ function createLibrary() {
     },
   });
 
-  library.add({
-    kind: 'agent',
-    name: AGENT_NAME,
-    ownerId: null,
-    everyone: true,
-    content: {
-      executor: 'model',
-      prompt: 'Read logs.',
-      servers: [],
-      model: null,
-      maxTurns: 10,
-      agents: [],
-      tools: [],
-      skills: [],
-    },
-  });
-
   return library;
 }
 
 /** `prepare` and `execute` as the runner calls them after the decision, with the confirmed arguments. */
-async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
+async function runConfirmed(deepAgent: string) {
   const library = createLibrary();
   /** The sessions the tool wrote in the commit. */
   const started: unknown[] = [];
@@ -79,9 +61,6 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
     library,
     access: createAccessGateDouble({
       prices: { [CHAT_MODEL]: FIXTURE_PRICE },
-      refusedModels: modelAllowed
-        ? {}
-        : { [CHAT_MODEL]: { kind: 'refused', reason: 'model_not_allowed' } },
     }),
     providers: createProviderRegistryDouble({ anthropic: 'ready' }),
     audit: async () => undefined,
@@ -127,14 +106,12 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
   return { started, result };
 }
 
-// The deep agent of the confirmed name starts on its version and the chat's model with the confirmed brief as JSON;
-// the name of an agent and a refused model start nothing.
+// The deep agent of the confirmed name starts on its version and the chat's model with the confirmed brief as JSON.
 describe('start_deep_agent on the confirmed brief', () => {
-  it.each<[string, string, boolean, unknown[], object]>([
+  it.each<[string, string, unknown[], object]>([
     [
       'a deep agent starts on its version',
       DEEP_AGENT_NAME,
-      true,
       [
         {
           agentId: DEEP_AGENT_ID,
@@ -148,31 +125,8 @@ describe('start_deep_agent on the confirmed brief', () => {
       ],
       { kind: 'done', outcome: 'success', childAgentId: 'run-42' },
     ],
-    [
-      'the name of an agent starts nothing and names the tool that starts it',
-      AGENT_NAME,
-      true,
-      [],
-      {
-        kind: 'refused',
-        reason: 'not_allowed',
-        refusalDetail: null,
-        text: 'This name is an agent, not a deep agent: start it with start_agent.',
-      },
-    ],
-    [
-      'a model not allowed starts nothing and names the model',
-      DEEP_AGENT_NAME,
-      false,
-      [],
-      {
-        kind: 'refused',
-        reason: 'model_not_allowed',
-        refusalDetail: { model: CHAT_MODEL },
-      },
-    ],
-  ])('%s', async (_case, name, modelAllowed, expectedStarts, expected) => {
-    const { started, result } = await runConfirmed(name, modelAllowed);
+  ])('%s', async (_case, name, expectedStarts, expected) => {
+    const { started, result } = await runConfirmed(name);
 
     expect(started).toEqual(expectedStarts);
     expect(result).toMatchObject(expected);

@@ -125,18 +125,14 @@ function readDecimal(text: string): Decimal | null {
   };
 }
 
-/** «0,29» and «0.29» → 0.29; anything that is not a number → `null`. */
-export function parseDecimal(text: string): number | null {
-  return readDecimal(text)?.value ?? null;
+/** «0,29» and «0.29» → 0.29; anything that is not a number → `NaN`, which every rule here refuses. */
+export function parseDecimal(text: string): number {
+  return readDecimal(text)?.value ?? Number.NaN;
 }
 
 /** A whole number from `min` to `max`. */
-export const isWholeIn = (
-  value: number | null,
-  min: number,
-  max: number,
-): value is number =>
-  value !== null && Number.isInteger(value) && value >= min && value <= max;
+export const isWholeIn = (value: number, min: number, max: number): boolean =>
+  Number.isInteger(value) && value >= min && value <= max;
 
 const isBlank = (text: string): boolean => text.trim() === '';
 
@@ -250,10 +246,9 @@ export function providerRules({
 
 // ---------- Sign-in settings ----------
 
-/** Hours as typed → minutes the server stores (×60): «0,25» → 15; not a number → `null`. */
-export function hoursToMinutes(text: string): number | null {
-  const hours = parseDecimal(text);
-  return hours === null ? null : hours * MINUTES_PER_HOUR;
+/** Hours as typed → minutes the server stores (×60): «0,25» → 15; not a number → `NaN`. */
+export function hoursToMinutes(text: string): number {
+  return parseDecimal(text) * MINUTES_PER_HOUR;
 }
 
 /** Minutes the server stores → hours the field shows, the page's decimal mark, no grouping: 480 → «8», 15 → «0,25» on `ru`. */
@@ -282,7 +277,6 @@ export function signInSettingsRules({
   const idleMinutes = hoursToMinutes(idleHours);
 
   const idleValid =
-    idleMinutes !== null &&
     idleMinutes % IDLE_STEP_MINUTES === 0 &&
     isWholeIn(idleMinutes, IDLE_MINUTES_MIN, IDLE_MINUTES_MAX);
 
@@ -333,18 +327,15 @@ export function runningAgentsSettingsRules({
 
 // ---------- Conversation files ----------
 
-/** "Largest file size, MB": a whole number from 1 to `MAX_FILE_MB_MAX`; the parsed limit when it holds. */
+/** "Largest file size, MB": a whole number from 1 to `MAX_FILE_MB_MAX`. */
 export function fileSettingsRules({
   maxFileMb,
 }: {
   maxFileMb: string;
-}):
-  | { ok: true; maxFileMb: number }
-  | { ok: false; errors: FieldErrors<'maxFileMb'> } {
-  const limit = parseDecimal(maxFileMb);
-  return isWholeIn(limit, 1, MAX_FILE_MB_MAX)
-    ? { ok: true, maxFileMb: limit }
-    : { ok: false, errors: { maxFileMb: 'maxFileMb' } };
+}): FieldErrors<'maxFileMb'> {
+  return isWholeIn(parseDecimal(maxFileMb), 1, MAX_FILE_MB_MAX)
+    ? {}
+    : { maxFileMb: 'maxFileMb' };
 }
 
 // ---------- Self-learning settings ----------
@@ -366,9 +357,7 @@ export type SelfLearningSettingsValues = {
 
 const isQualityScore = (text: string): boolean => {
   const score = parseDecimal(text);
-  return (
-    score !== null && score >= QUALITY_SCORE_MIN && score <= QUALITY_SCORE_MAX
-  );
+  return score >= QUALITY_SCORE_MIN && score <= QUALITY_SCORE_MAX;
 };
 
 /**
@@ -400,11 +389,7 @@ export function selfLearningSettingsRules({
   }
 
   const cap = parseDecimal(trainingCapUsd);
-  if (
-    cap === null ||
-    cap < TRAINING_CAP_USD_MIN ||
-    cap > TRAINING_CAP_USD_MAX
-  ) {
+  if (!(cap >= TRAINING_CAP_USD_MIN && cap <= TRAINING_CAP_USD_MAX)) {
     errors.trainingCapUsd = 'trainingCapUsd';
   }
   if (
@@ -418,7 +403,7 @@ export function selfLearningSettingsRules({
   }
 
   const pastTasks = parseDecimal(trainingPastTasks);
-  if (pastTasks !== null && pastTasks < ASSESSED_TASKS_MIN) {
+  if (pastTasks < ASSESSED_TASKS_MIN) {
     errors.trainingPastTasks = 'trainingPastTasksTooFew';
   } else if (
     !isWholeIn(pastTasks, ASSESSED_TASKS_MIN, TRAINING_PAST_TASKS_MAX)
@@ -461,15 +446,14 @@ const isToolResultField = (
 ): key is keyof ToolResultSettingsValues =>
   typeof key === 'string' && key in TOOL_RESULT_RANGE_TEXT;
 
-/** The typed texts as the request body; a text that is not a number becomes `NaN`, which the schema refuses. */
+/** The typed texts as the request body; the schema refuses a `NaN`. */
 export function toolResultSettingsBodyOf(
   values: ToolResultSettingsValues,
 ): UpdateToolResultSettingsBody {
-  const numberOf = (text: string): number => parseDecimal(text) ?? Number.NaN;
   return {
-    storeFromChars: numberOf(values.storeFromChars),
-    previewChars: numberOf(values.previewChars),
-    readMaxTokens: numberOf(values.readMaxTokens),
+    storeFromChars: parseDecimal(values.storeFromChars),
+    previewChars: parseDecimal(values.previewChars),
+    readMaxTokens: parseDecimal(values.readMaxTokens),
   };
 }
 
@@ -691,10 +675,7 @@ type ModelField =
   | 'aboveInputTokens'
   | `long.${PriceField}`;
 
-const isPrice = (text: string): boolean => {
-  const price = parseDecimal(text);
-  return price !== null && price >= 0;
-};
+const isPrice = (text: string): boolean => parseDecimal(text) >= 0;
 
 /** The name at the provider makes a valid id with it: not empty, no whitespace (the id rule of `contracts`). */
 function isModelName(provider: string | null, modelName: string): boolean {

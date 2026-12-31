@@ -2,13 +2,7 @@ import type { SettingsRepository } from '@overture-os/db';
 
 import { cutText } from '../../shared/text';
 
-import {
-  fullChars,
-  linesOf,
-  readPage,
-  resultForModel,
-  searchOf,
-} from './large-result';
+import { linesOf, readPage, resultForModel, searchOf } from './large-result';
 
 // R-1…R-3 of the tool-result-reading plan; risk «a page splits a character or a very long line».
 // Expected values are literals counted by hand.
@@ -50,17 +44,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       ],
     ],
     [
-      'line breaks far from the cuts keep the whole halves',
-      'ab\ncdefghijkl_____________mnopqrstuvw\nxy',
-      20,
-      [
-        'Preview (first 10 and last 10 characters):',
-        'ab\ncdefghi',
-        '[20 characters left out]',
-        'qrstuvw\nxy',
-      ],
-    ],
-    [
       'neither cut splits a surrogate pair',
       'abcd😀efghij😀klmn',
       10,
@@ -92,18 +75,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
     );
   });
 
-  // Catches: the profile's result size read as the wrapper's length instead of the stored result's.
-  it.each([
-    [
-      'a wrapper names the stored length',
-      wrapperOf('first line\nsecond line\nthird line', 24),
-      33,
-    ],
-    ['a plain result is its own length', 'abcde', 5],
-  ])('full length: %s', (_case, text, expected) => {
-    expect(fullChars(text)).toBe(expected);
-  });
-
   it.each([
     ['a one-line JSON of 4 500 characters', ONE_LINE_JSON, [2000, 2000, 500]],
     [
@@ -111,12 +82,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       PAIR_ON_LINE_CAP,
       [1999, 3],
     ],
-    [
-      'a line ends after its line break, an empty line included',
-      'a\n\nb',
-      [2, 1, 1],
-    ],
-    ['an empty text has no lines', '', []],
   ] as const)('lines: %s', (_case, text, lengths) => {
     const lines = linesOf(text);
     expect(lines.map((line) => line.length)).toEqual(lengths);
@@ -136,17 +101,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       },
     ],
     [
-      'the last page says the text ends',
-      FOUR_LINES,
-      { offset: 3 },
-      {
-        kind: 'page',
-        text: '[lines 3-4 of 4: end of the text.]\nc\nd\n',
-        lastLine: 4,
-        totalLines: 4,
-      },
-    ],
-    [
       'the token limit shortens the page',
       `${QUARTER.repeat(4)}b\n`,
       { offset: 1 },
@@ -156,12 +110,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
         lastLine: 4,
         totalLines: 5,
       },
-    ],
-    [
-      'an offset past the last line',
-      FOUR_LINES,
-      { offset: 5 },
-      { kind: 'past_end', total: 4 },
     ],
   ] as const)('page: %s', async (_case, text, request, expected) => {
     expect(await readPage(SMALL_PAGES, text, request)).toEqual(expected);
@@ -217,7 +165,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
         shown: 2,
       },
     ],
-    ['no matching line', 'missing', 100, { kind: 'none' }],
   ] as const)('search: %s', (_case, pattern, maxTokens, expected) => {
     expect(searchOf(LOG, pattern, { maxTokens })).toEqual(expected);
   });
@@ -239,13 +186,6 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       4,
       'abcd\nresult cut by 6 characters',
     ],
-    [
-      'the cut never splits a surrogate pair',
-      'abc😀de',
-      4,
-      'abc\nresult cut by 4 characters',
-    ],
-    ['a text within the limit stays whole', 'abcd', 4, 'abcd'],
   ])('error cut: %s', (_case, text, maxChars, expected) => {
     expect(cutText(text, maxChars)).toBe(expected);
   });

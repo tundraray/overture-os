@@ -125,8 +125,8 @@ export class ThreadsController {
   @RouteOutcome((thread: ThreadSummary) => ({ threadId: thread.id }))
   @Post()
   @HttpCode(201)
-  create(): Promise<ThreadSummary> {
-    return Promise.resolve(this.conversations.create());
+  create(): ThreadSummary {
+    return this.conversations.create();
   }
 
   /**
@@ -404,13 +404,9 @@ export class ThreadsController {
   @RouteRequest((body) =>
     validFields(SendThreadMessageRequestSchema, body, (request) => ({
       tools: request.tools ?? [],
-      ...(request.model === undefined ? {} : { model: request.model }),
-      ...(request.reasoning === undefined
-        ? {}
-        : { reasoning: request.reasoning }),
-      ...(request.projectId === undefined
-        ? {}
-        : { projectId: request.projectId }),
+      model: request.model,
+      reasoning: request.reasoning,
+      projectId: request.projectId,
     })),
   )
   @RouteOutcome((sent: SendMessageResponse) => ({ messageId: sent.messageId }))

@@ -100,7 +100,7 @@ export interface TrainerToolsDeps {
     'listNotepad' | 'findInNotepad' | 'latestReport'
   >;
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
-  readonly history: Pick<History, 'after' | 'taskText'>;
+  readonly history: Pick<History, 'all' | 'taskText'>;
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
   readonly access: Pick<AccessGate, 'tools' | 'chatModels'>;
   readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;

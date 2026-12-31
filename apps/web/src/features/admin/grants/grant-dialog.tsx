@@ -10,30 +10,31 @@ import type {
 import {
   AdminForm,
   AdminTextField,
-  CAPTION,
   catalogueReadiness,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  Field,
-  FieldError,
-  FieldLabel,
   grantRules,
-  ModelFieldList,
   modelListRow,
   modelOptions,
   quotaUsdOf,
   type GrantValues,
-  type ModelListRow,
   type ModelListState,
 } from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
+import { ModelField } from '../models/model-field';
 
 export type GrantHolderRef =
   { kind: 'role'; id: string } | { kind: 'user'; id: string };
+
+/** The holder as the grants' requests name it. */
+export const holderQuery = (
+  holder: GrantHolderRef,
+): { roleId: string } | { userId: string } =>
+  holder.kind === 'role' ? { roleId: holder.id } : { userId: holder.id };
 
 /** The models the holder already has with this effect; the dialog offers them as "already given". */
 function heldModels(
@@ -53,12 +54,9 @@ function grantBody(
   effect: GrantEffect,
   values: GrantValues,
 ): CreateGrantBody {
-  const holderId =
-    holder.kind === 'role' ? { roleId: holder.id } : { userId: holder.id };
-
   const quotaUsd = values.quota === null ? null : quotaUsdOf(values.quota);
   return {
-    ...holderId,
+    ...holderQuery(holder),
     effect,
     target: { kind: 'model', model: values.model },
     ...(quotaUsd === null ? {} : { quotaUsd }),
@@ -169,8 +167,9 @@ function GrantForm({
           <ModelField
             {...form.field('model')}
             label={t('dialog.model')}
-            value={form.values.model}
-            onChange={(model) => form.set('model', model)}
+            value={form.values.model === '' ? null : form.values.model}
+            pinned={null}
+            onChange={(model) => form.set('model', model ?? '')}
             rows={modelRows}
             state={listState}
             onRetry={() => failed.forEach((resource) => resource.reload())}
@@ -189,55 +188,5 @@ function GrantForm({
         </>
       )}
     </AdminForm>
-  );
-}
-
-type ModelFieldProps = {
-  id: string;
-  label: string;
-  error: string | undefined;
-  /** `''` — nothing chosen yet. */
-  value: string;
-  onChange: (value: string) => void;
-  rows: readonly ModelListRow[];
-  state: ModelListState;
-  onRetry: () => void;
-  disabled: boolean;
-};
-
-/** «Model» of the grant: label, `ModelFieldList`, field error. */
-function ModelField({
-  id,
-  label,
-  error,
-  value,
-  onChange,
-  rows,
-  state,
-  onRetry,
-  disabled,
-}: ModelFieldProps) {
-  const errorId = `${id}-error`;
-  return (
-    <Field data-invalid={error !== undefined} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-ui font-medium text-foreground">
-        {label}
-      </FieldLabel>
-      <ModelFieldList
-        id={id}
-        rows={rows}
-        selected={value === '' ? null : value}
-        pinned={null}
-        onSelect={(next) => onChange(next ?? '')}
-        state={state}
-        onRetry={onRetry}
-        disabled={disabled}
-        invalid={error !== undefined}
-        describedBy={error !== undefined ? errorId : undefined}
-      />
-      <FieldError id={errorId} className={CAPTION}>
-        {error}
-      </FieldError>
-    </Field>
   );
 }

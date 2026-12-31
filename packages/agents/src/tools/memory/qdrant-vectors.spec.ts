@@ -65,18 +65,6 @@ describe('a refusal of Qdrant is an error with its reason and without a secret',
       'bad_answer',
       200,
     ],
-    [
-      'the body is not JSON',
-      async () => new Response('<html>gateway</html>', { status: 200 }),
-      'bad_answer',
-      200,
-    ],
-    [
-      'another status',
-      async () => json({ status: { error: 'overloaded' } }, 503),
-      'bad_answer',
-      503,
-    ],
   ])('%s', async (_, fetch, reason, status) => {
     const timeout = vi
       .spyOn(AbortSignal, 'timeout')

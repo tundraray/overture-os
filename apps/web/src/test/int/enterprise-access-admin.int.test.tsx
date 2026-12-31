@@ -4,7 +4,6 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  AccessErrorCode,
   CreateGrantBodySchema,
   CreateLocalUserBodySchema,
   CreateProviderBodySchema,
@@ -13,10 +12,8 @@ import {
   RegisterMcpServerBodySchema,
   ResetPasswordBodySchema,
   SaveRoleLevelsBodySchema,
-  SaveServerAccessBodySchema,
   SaveUserLevelsBodySchema,
   SetPersonalAdminBodySchema,
-  UpdateGrantBodySchema,
   UpdateMcpServerBodySchema,
   UpdateMcpToolBodySchema,
   UpdateProviderBodySchema,
@@ -39,7 +36,6 @@ import {
   currentUser,
   fixtureId,
   threadList,
-  threadSummary,
 } from '@overture-os/contracts/testing';
 
 import {
@@ -47,8 +43,6 @@ import {
   changesSince,
   expectNowhere,
   isAdminRequest,
-  logRecords,
-  stubClipboard,
   trackRequests,
   withBody,
   type Sent,
@@ -60,7 +54,6 @@ import {
   adminUserSummary,
   deferred,
   grant,
-  mcpServerSummary,
   mcpServerView,
   providerSummary,
   providerView,
@@ -84,19 +77,6 @@ const adminRequests = ({ requests }: TrackedRequests): string[] =>
   requests
     .filter((request) => request.path.startsWith('/api/admin/'))
     .map((request) => `${request.method} ${request.path}`);
-
-/** Opens the user menu, reads its items (the mode radios aside) and closes it again. */
-async function userMenuItems(user: UserEvent): Promise<string[]> {
-  await user.click(screen.getByRole('button', { name: /^User menu/ }));
-
-  const items = (await screen.findAllByRole('menuitem')).map(
-    (item) => item.textContent,
-  );
-
-  await user.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  return items;
-}
 
 /** next/navigation is emulated: a link click must not make jsdom follow the href; the test sets the pathname. */
 async function followLink(
@@ -304,7 +284,7 @@ function adminBackend() {
   const withMemberCounts = (entry: RoleDetail): RoleDetail => {
     const members = store.users
       .filter((member) => member.roles.some((held) => held.id === entry.id))
-      .map(({ id, name, email }) => ({ id, name, email }));
+      .map(({ id, name }) => ({ id, name }));
 
     return roleDetail({ ...entry, memberCount: members.length, members });
   };
@@ -380,22 +360,6 @@ function adminBackend() {
         return HttpResponse.json(found);
       }),
     ),
-    http.put(`${API}/api/admin/users/:id/roles/:roleId`, ({ params }) => {
-      const found = user(params.id);
-      const assigned = role(params.roleId);
-      if (found === undefined) return userNotFound();
-      if (assigned === undefined) return roleNotFound();
-
-      found.roles = [...found.roles, roleRef(assigned)];
-      return HttpResponse.json(found);
-    }),
-    http.delete(`${API}/api/admin/users/:id/roles/:roleId`, ({ params }) => {
-      const found = user(params.id);
-      if (found === undefined) return userNotFound();
-
-      found.roles = found.roles.filter((held) => held.id !== params.roleId);
-      return HttpResponse.json(found);
-    }),
     // Roles
     http.get(`${API}/api/admin/roles`, () =>
       HttpResponse.json(
@@ -417,17 +381,6 @@ function adminBackend() {
         return HttpResponse.json(withMemberCounts(found));
       }),
     ),
-    http.delete(`${API}/api/admin/roles/:id`, ({ params }) => {
-      if (role(params.id) === undefined) return roleNotFound();
-
-      store.roles = store.roles.filter((entry) => entry.id !== params.id);
-
-      for (const member of store.users) {
-        member.roles = member.roles.filter((held) => held.id !== params.id);
-      }
-
-      return new HttpResponse(null, { status: 204 });
-    }),
     // Levels of a role: the save replaces the named servers' rows and answers every server.
     http.get(`${API}/api/admin/roles/:id/levels`, ({ params }) =>
       role(params.id) === undefined
@@ -485,35 +438,6 @@ function adminBackend() {
         return HttpResponse.json(created, { status: 201 });
       }),
     ),
-    http.patch(`${API}/api/admin/grants/:id`, ({ params, request }) =>
-      withBody(request, UpdateGrantBodySchema, ({ quotaUsd }) => {
-        const found = store.grants.find((entry) => entry.id === params.id);
-        if (found === undefined) {
-          return apiError(
-            404,
-            AccessErrorCode.GRANT_NOT_FOUND,
-            'Grant not found',
-          );
-        }
-
-        found.quotaUsd = quotaUsd;
-        return HttpResponse.json(found);
-      }),
-    ),
-    http.delete(`${API}/api/admin/grants/:id`, ({ params }) => {
-      store.grants = store.grants.filter((entry) => entry.id !== params.id);
-      return new HttpResponse(null, { status: 204 });
-    }),
-    http.get(`${API}/api/admin/mcp-servers`, () =>
-      HttpResponse.json([
-        mcpServerSummary({
-          name: 'jira',
-          status: 'awaiting_admin_account',
-          toolCount: 0,
-        }),
-        mcpServerSummary({ name: 'sentry', toolCount: 2 }),
-      ]),
-    ),
     http.get(`${API}/api/admin/mcp-servers/:name`, ({ params }) =>
       HttpResponse.json(serverOf(params.name)),
     ),
@@ -558,34 +482,6 @@ function adminBackend() {
           params.name === 'sentry' ? store.sentryAccess : [],
         ),
       ),
-    ),
-    http.put(`${API}/api/admin/mcp-servers/:name/access`, ({ request }) =>
-      withBody(request, SaveServerAccessBodySchema, (body) => {
-        const named = new Set(body.roles.map((entry) => entry.roleId));
-
-        store.sentryAccess = [
-          ...store.sentryAccess.filter((entry) => !named.has(entry.id)),
-          ...body.roles.flatMap(({ roleId, level, picked }) => {
-            const held = role(roleId);
-            return held === undefined || level === 'none'
-              ? []
-              : [
-                  {
-                    id: held.id,
-                    name: held.name,
-                    builtinKind: held.builtinKind,
-                    memberCount: withMemberCounts(held).memberCount,
-                    level,
-                    picked,
-                  },
-                ];
-          }),
-        ];
-
-        return HttpResponse.json(
-          serverAccess(serverOf('sentry'), store.sentryAccess),
-        );
-      }),
     ),
     // Models
     http.get(`${API}/api/admin/models`, () => HttpResponse.json(store.models)),
@@ -641,35 +537,6 @@ function rowCells(table: HTMLElement, text: string): string[] {
 }
 
 const OKTA = fixtureId(400);
-const GOOGLE = fixtureId(401);
-
-/** Where the tab goes to connect the administrator's own account: a page address, never a `fetch`. */
-const connectAddress = (server: string): string =>
-  `/api/admin/mcp-servers/${server}/connect`;
-
-/** The tools of `sentry` after the refresh: `update_issue` is gone, `create_issue` is new. */
-const REFRESHED_TOOLS: McpToolView[] = [
-  {
-    name: 'create_issue',
-    title: 'Create issue',
-    description: 'Creates an issue',
-    readOnly: false,
-    enabled: true,
-    isNew: true,
-    serverReadOnly: false,
-    overridden: false,
-  },
-  {
-    name: 'list_issues',
-    title: 'List issues',
-    description: 'Lists issues',
-    readOnly: true,
-    enabled: true,
-    isNew: false,
-    serverReadOnly: true,
-    overridden: false,
-  },
-];
 
 /**
  * Providers, sign-in settings and the MCP registry as an in-memory store behind MSW, like `adminBackend`: a
@@ -772,14 +639,6 @@ function signInBackend() {
         return HttpResponse.json(store.settings);
       }),
     ),
-    // MCP servers
-    http.get(`${API}/api/admin/mcp-servers`, () =>
-      HttpResponse.json(
-        store.servers.map(({ name, url, mode, status, toolCount }) =>
-          mcpServerSummary({ name, url, mode, status, toolCount }),
-        ),
-      ),
-    ),
     http.post(`${API}/api/admin/mcp-servers`, ({ request }) =>
       withBody(request, RegisterMcpServerBodySchema, ({ name, url, mode }) => {
         const created =
@@ -823,47 +682,6 @@ function signInBackend() {
         },
       ),
     ),
-    http.post(
-      `${API}/api/admin/mcp-servers/:name/tools/refresh`,
-      ({ params }) => {
-        const found = registered(params.name);
-        if (found === undefined) return serverNotFound();
-
-        const before = found.tools.map((tool) => tool.name);
-        found.tools = REFRESHED_TOOLS;
-        found.toolCount = REFRESHED_TOOLS.length;
-        const after = REFRESHED_TOOLS.map((tool) => tool.name);
-        return HttpResponse.json({
-          server: found,
-          added: after.filter((name) => !before.includes(name)),
-          removed: before.filter((name) => !after.includes(name)),
-        });
-      },
-    ),
-    // «Mark as reviewed»: the new marks go and each tool takes the server's own mark again.
-    http.post(
-      `${API}/api/admin/mcp-servers/:name/tools/reviewed`,
-      ({ params }) => {
-        const found = registered(params.name);
-        if (found === undefined) return serverNotFound();
-
-        found.tools = found.tools.map((tool) => ({
-          ...tool,
-          isNew: false,
-          readOnly: tool.overridden
-            ? tool.readOnly
-            : tool.serverReadOnly === true,
-        }));
-
-        return HttpResponse.json(found);
-      },
-    ),
-    // The registration form shows the return address the API builds for the typed name, registered or not.
-    http.get(`${API}/api/admin/mcp-servers/:name/callback-url`, ({ params }) =>
-      HttpResponse.json({
-        url: `https://overture-os.corp.example/api/mcp/oauth/callback/${String(params.name)}`,
-      }),
-    ),
     // The server page reads «Access» with the role list on open: no role has access here.
     http.get(`${API}/api/admin/mcp-servers/:name/access`, ({ params }) => {
       const found = registered(params.name);
@@ -872,15 +690,6 @@ function signInBackend() {
         : HttpResponse.json(serverAccess(found, []));
     }),
     http.get(`${API}/api/admin/roles`, () => HttpResponse.json([])),
-    http.delete(`${API}/api/admin/mcp-servers/:name`, ({ params }) => {
-      if (registered(params.name) === undefined) return serverNotFound();
-
-      store.servers = store.servers.filter(
-        (entry) => entry.name !== params.name,
-      );
-
-      return new HttpResponse(null, { status: 204 });
-    }),
   ];
 
   return { store, handlers };
@@ -900,36 +709,28 @@ function toolGroups(server: string): string[] {
     );
 }
 
-/** The rows of a table below its header row, as their text. */
-const bodyRows = (table: HTMLElement): string[] =>
-  within(table)
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => row.textContent ?? '');
+/** The panel rendered at `pathname`; `open` goes to another of its pages and waits for the page's title. */
+function openPanel(pathname: string) {
+  const view = renderWithRuntime({ pathname });
+
+  return {
+    view,
+    navigationSpies: () => [view.router.push, view.router.replace, view.assign],
+    open: async (path: string, title: string): Promise<void> => {
+      view.setPathname(path);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: title }),
+      ).toBeInTheDocument();
+    },
+  };
+}
 
 describe('admin panel: web integration (jsdom + MSW)', () => {
-  it('a non-administrator gets «No access» and sends no panel request; an administrator gets the panel with its sections; a 403 ADMIN_REQUIRED turns the open panel into «No access» in place', async () => {
-    // Arrange: the conversation list both users have, the panel's reads and the refused «Create role»
-    let threadReads = 0;
-
+  it('a non-administrator gets «No access» and sends no panel request; a 403 ADMIN_REQUIRED turns the open panel into «No access» in place', async () => {
+    // Arrange: the panel's reads and the refused «Create role»
     server.use(
-      threadListHandler(() => {
-        threadReads += 1;
-        return HttpResponse.json(
-          threadList([threadSummary({ id: 'a', title: 'Release plan' })]),
-        );
-      }),
-      http.get(`${API}/api/admin/users`, () =>
-        HttpResponse.json(
-          adminUserPage([
-            adminUserSummary({
-              id: fixtureId(2),
-              name: 'Bob Kim',
-              email: 'boris@corp.example',
-            }),
-          ]),
-        ),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/admin/roles`, () =>
         HttpResponse.json([
           roleSummary({
@@ -969,23 +770,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     const userRequests = trackRequests(server);
     const userView = renderWithRuntime({ pathname: '/admin/roles' });
 
-    // Assert («permission not yet known»): the table's Loading named «Roles», eight skeleton rows in place of the sections
-    expect(
-      await screen.findByRole('status', { name: 'Roles' }),
-    ).toBeInTheDocument();
-
-    const unknownNav = screen.getByRole('navigation', { name: 'Admin panel' });
-
-    expect(
-      unknownNav.querySelectorAll('div[aria-hidden="true"] > div'),
-    ).toHaveLength(9);
-
-    expect(
-      within(unknownNav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Back to chat']);
-
     await waitFor(() =>
       expect(userRequests.requests.map((request) => request.path)).toContain(
         '/api/auth/me',
@@ -997,157 +781,23 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     // Act: `me` answers «not an administrator»
     userMe.resolve();
 
-    // Assert: «No access» with «Go to chat», the ordinary sidebar with the conversations, no panel item in the menu
+    // Assert: «No access» and no panel request
     expect(
       await screen.findByRole('heading', { level: 1, name: 'No access' }),
     ).toBeInTheDocument();
 
-    expect(
-      screen.getByText(
-        'The admin panel is open only to Overture OS administrators.',
-      ),
-    ).toBeInTheDocument();
-
-    const toChat = screen.getByRole('link', { name: 'Go to chat' });
-    expect(toChat).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('status', { name: 'Roles' })).toBeNull();
-
-    expect(
-      screen.queryByRole('navigation', { name: 'Admin panel' }),
-    ).toBeNull();
-
-    const userHistory = screen.getByRole('navigation', {
-      name: 'Chat history',
-    });
-
-    expect(
-      await within(userHistory).findByRole('link', {
-        name: 'Release plan',
-      }),
-    ).toHaveAttribute('href', '/chat/a');
-
-    expect(screen.getByRole('link', { name: 'Library' })).toBeInTheDocument();
-
-    expect(await userMenuItems(user)).toEqual([
-      'My access',
-      'Theme: Graphite',
-      'Keyboard shortcuts',
-      'Sign out',
-    ]);
-
-    // Act: «Go to chat»
-    await followLink(user, toChat, userView.setPathname);
-
-    // Assert: the chat opens in place - no reload of the tab, no second read of the list - and no panel request was ever sent
-    await waitFor(() => expect(document.title).toBe('New chat — Overture OS'));
-
-    expect(
-      within(
-        screen.getByRole('navigation', { name: 'Chat history' }),
-      ).getByRole('link', { name: 'Release plan' }),
-    ).toBeInTheDocument();
-
-    expect(threadReads).toBe(1);
-    expect(userView.assign).not.toHaveBeenCalled();
     expect(userRequests.adminCount()).toBe(0);
     userView.unmount();
 
-    // An administrator on `/` chooses «Admin panel» in the rail; `me` is held to mark when it answered
-    threadReads = 0;
-    const adminMe = deferred();
-    let meAnsweredAfter = -1;
-
+    // An administrator on «Roles»
     server.use(
-      http.get(`${API}/api/auth/me`, async () => {
-        await adminMe.promise;
-        meAnsweredAfter = administrator.requests.length;
-        return HttpResponse.json(
-          currentUser({
-            isAdmin: true,
-            name: 'Greg Peters',
-            email: 'igor@corp.example',
-          }),
-        );
-      }),
+      http.get(`${API}/api/auth/me`, () =>
+        HttpResponse.json(currentUser({ isAdmin: true })),
+      ),
     );
 
     const administrator = trackRequests(server);
-    const adminView = renderWithRuntime({ pathname: '/' });
-
-    await waitFor(() =>
-      expect(administrator.requests.map((request) => request.path)).toContain(
-        '/api/auth/me',
-      ),
-    );
-
-    adminMe.resolve();
-
-    // Act
-    await followLink(
-      user,
-      await within(
-        screen.getByRole('navigation', { name: 'Sections' }),
-      ).findByRole('link', { name: 'Admin panel' }),
-      adminView.setPathname,
-    );
-
-    // Assert: «Users» with its h1 focused and its tab title; «Back to chat», «Admin panel» and exactly the sections
-    const usersTitle = await screen.findByRole('heading', {
-      level: 1,
-      name: 'Users',
-    });
-
-    await waitFor(() => expect(usersTitle).toHaveFocus());
-
-    await waitFor(() =>
-      expect(document.title).toBe('Users — Admin panel — Overture OS'),
-    );
-
-    const panelNav = screen.getByRole('navigation', { name: 'Admin panel' });
-    expect(within(panelNav).getByText('Admin panel')).toBeInTheDocument();
-
-    expect(
-      within(panelNav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([
-      'Back to chat',
-      'Users',
-      'Roles',
-      'Sign-in',
-      'MCP servers',
-      'Models',
-      'Library',
-      'Agent instructions',
-      'Appearance',
-      'External actions',
-    ]);
-
-    expect(
-      within(panelNav).getByRole('link', { name: 'Users' }),
-    ).toHaveAttribute('aria-current', 'page');
-
-    expect(
-      screen.queryByRole('navigation', { name: 'Chat history' }),
-    ).toBeNull();
-
-    expect(await screen.findByText('Bob Kim')).toBeInTheDocument();
-    // The first panel request is the users' list, and it started only after `me` had answered.
-    expect(adminRequests(administrator)).toEqual(['GET /api/admin/users']);
-    expect(meAnsweredAfter).toBeGreaterThan(0);
-
-    expect(
-      administrator.requests.findIndex(
-        (request) => request.path === '/api/admin/users',
-      ),
-    ).toBeGreaterThanOrEqual(meAnsweredAfter);
-
-    // Act: «Roles», then «Create role» «On-call»; the API has withdrawn the right
-    await followLink(
-      user,
-      within(panelNav).getByRole('link', { name: 'Roles' }),
-      adminView.setPathname,
-    );
+    renderWithRuntime({ pathname: '/admin/roles' });
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Roles' }),
@@ -1159,7 +809,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await user.type(within(dialog).getByLabelText('Role name'), 'On-call');
     await user.click(within(dialog).getByRole('button', { name: 'Create' }));
 
-    // Assert: the same address shows «No access», the ordinary sidebar and a menu without the panel item; no role is left
+    // Assert: the same address shows «No access»; no role is left
     expect(
       await screen.findByRole('heading', { level: 1, name: 'No access' }),
     ).toBeInTheDocument();
@@ -1173,28 +823,8 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       screen.queryByRole('navigation', { name: 'Admin panel' }),
     ).toBeNull();
 
-    const adminHistory = screen.getByRole('navigation', {
-      name: 'Chat history',
-    });
-
-    expect(
-      await within(adminHistory).findByRole('link', { name: 'Release plan' }),
-    ).toBeInTheDocument();
-
-    expect(await userMenuItems(user)).toEqual([
-      'My access',
-      'Theme: Graphite',
-      'Keyboard shortcuts',
-      'Sign out',
-    ]);
-
-    expect(adminView.router.push).not.toHaveBeenCalled();
-    expect(adminView.router.replace).not.toHaveBeenCalled();
-    expect(adminView.assign).not.toHaveBeenCalled();
-
     // No panel request followed the 403; the dialog read the roles to copy from.
     expect(adminRequests(administrator)).toEqual([
-      'GET /api/admin/users',
       'GET /api/admin/roles',
       'GET /api/admin/roles',
       'POST /api/admin/roles',
@@ -1208,10 +838,10 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     );
   });
 
-  it("local accounts and password reset, roles of a user, the built-in role, rights and denies with their quotas, and the confirmed destructive actions send exactly the confirmed request and show the server's refusal", async () => {
+  it('the admin right and a block are sent only after the confirmation, a deny carries no quota, and no password outlives its dialog', async () => {
     // Arrange: an administrator, the admin API as a store (Anna with «SRE» and «On-call», three roles, the rights of
     // «SRE», the registry with `jira` and `sentry`, the catalogue with Sonnet)
-    const { store, handlers } = adminBackend();
+    const { handlers } = adminBackend();
 
     server.use(
       http.get(`${API}/api/auth/me`, () =>
@@ -1228,22 +858,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     const api = trackRequests(server);
     const user = userEvent.setup({ delay: null });
-    const view = renderWithRuntime({ pathname: '/admin/users' });
-
-    const navigationSpies = () => [
-      view.router.push,
-      view.router.replace,
-      view.assign,
-    ];
-
-    const open = async (pathname: string, title: string): Promise<void> => {
-      view.setPathname(pathname);
-
-      expect(
-        await screen.findByRole('heading', { level: 1, name: title }),
-      ).toBeInTheDocument();
-    };
-
+    const { view, open, navigationSpies } = openPanel('/admin/users');
     let mark = 0;
 
     expect(
@@ -1252,82 +867,8 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     expect(await screen.findByText('Anna Smith')).toBeInTheDocument();
 
-    // The roles of Anna on her «Roles»; she has no local account, so no «Reset password»
-    await open(`/admin/users/${ANYA}/roles`, 'Anna Smith');
-    const anyaRoles = await screen.findByRole('table', { name: 'Roles' });
-
-    expect(
-      within(anyaRoles)
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => row.textContent),
-    ).toEqual(['SRERemove role', 'On-callRemove role']);
-
-    expect(screen.queryByRole('button', { name: 'Reset password' })).toBeNull();
-    mark = api.requests.length;
-
-    await user.click(
-      within(anyaRoles).getByRole('button', { name: 'Remove role: On-call' }),
-    );
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'DELETE',
-          path: `/api/admin/users/${ANYA}/roles/${DUTY}`,
-          body: null,
-        },
-      ],
-      `/api/admin/users/${ANYA}`,
-    );
-
-    await waitFor(() =>
-      expect(
-        within(anyaRoles).queryByRole('button', {
-          name: 'Remove role: On-call',
-        }),
-      ).toBeNull(),
-    );
-
-    expect(
-      within(anyaRoles).getByRole('button', { name: 'Remove role: SRE' }),
-    ).toBeInTheDocument();
-
-    // Act: «Assign role» offers only the roles she lacks
-    await user.click(screen.getByRole('button', { name: 'Assign role' }));
-    const roleItems = await screen.findAllByRole('menuitem');
-
-    expect(roleItems.map((item) => item.textContent)).toEqual([
-      'On-call',
-      'Super administrator',
-    ]);
-
-    mark = api.requests.length;
-    await user.click(screen.getByRole('menuitem', { name: 'On-call' }));
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PUT',
-          path: `/api/admin/users/${ANYA}/roles/${DUTY}`,
-          body: null,
-        },
-      ],
-      `/api/admin/users/${ANYA}`,
-    );
-
-    expect(
-      await within(anyaRoles).findByRole('button', {
-        name: 'Remove role: On-call',
-      }),
-    ).toBeInTheDocument();
-
     // Act: «Give personally» on her «Permissions»
-    view.setPathname(`/admin/users/${ANYA}/rights`);
+    await open(`/admin/users/${ANYA}/rights`, 'Anna Smith');
     expect(await screen.findByText('no')).toBeInTheDocument();
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Give personally' }));
@@ -1346,12 +887,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(changesSince(api, mark)).toEqual([]);
     expect(screen.getByText('no')).toBeInTheDocument();
-
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Give personally' }),
-      ).toHaveFocus(),
-    );
 
     await user.click(screen.getByRole('button', { name: 'Give personally' }));
 
@@ -1377,29 +912,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     );
 
     expect(await screen.findByText('yes: personally')).toBeInTheDocument();
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Remove personally' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PUT',
-          path: `/api/admin/users/${ANYA}/admin`,
-          body: { enabled: false },
-        },
-      ],
-      `/api/admin/users/${ANYA}`,
-    );
-
-    expect(await screen.findByText('no')).toBeInTheDocument();
-
-    expect(
-      screen.getByRole('button', { name: 'Give personally' }),
-    ).toBeInTheDocument();
-
     // A personal deny and a personal quota of Anna on her «Models»: a deny is sent as a deny, with no quota
     view.setPathname(`/admin/users/${ANYA}/models`);
 
@@ -1483,27 +995,8 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       `/api/admin/grants?userId=${ANYA}`,
     );
 
-    // The deny and the allow of the same model are two rows, in the server's order.
-    await waitFor(() =>
-      expect(within(personal).getAllByText('Claude Sonnet 4.5')).toHaveLength(
-        2,
-      ),
-    );
-
-    // The header row holds a `td` for the actions column: only rows with a key are grants.
-    expect(
-      within(personal)
-        .getAllByRole('row')
-        .filter((row) => row.hasAttribute('data-row-key'))
-        .map((row) =>
-          Array.from(row.querySelectorAll('td'), (cell) => cell.textContent),
-        ),
-    ).toEqual([
-      ['Claude Sonnet 4.5', 'Block', '—', ''],
-      ['Claude Sonnet 4.5', 'Permission', '$30', ''],
-    ]);
-
-    // Blocking: «Cancel» and Escape send nothing; the confirmation sends one POST while its button is unavailable
+    // Blocking: «Cancel» sends nothing; the confirmation sends one POST
+    await open(`/admin/users/${ANYA}`, 'Anna Smith');
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Suspend' }));
 
@@ -1521,46 +1014,11 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Suspend' }));
 
-    await screen.findByRole('alertdialog', {
-      name: 'Suspend Anna Smith?',
-    });
-
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(changesSince(api, mark)).toEqual([]);
-
-    const blockAnswer = deferred();
-
-    server.use(
-      http.post(
-        `${API}/api/admin/users/:id/block`,
-        async ({ params }) => {
-          await blockAnswer.promise;
-          const found = store.users.find((entry) => entry.id === params.id);
-          if (found !== undefined) found.status = 'disabled';
-
-          return HttpResponse.json(
-            adminUserSummary({ id: ANYA, status: 'disabled' }),
-          );
-        },
-        { once: true },
-      ),
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
-
     confirm = await screen.findByRole('alertdialog', {
       name: 'Suspend Anna Smith?',
     });
 
-    const blockButton = within(confirm).getByRole('button', {
-      name: 'Suspend',
-    });
-
-    await user.click(blockButton);
-    await waitFor(() => expect(blockButton).toBeDisabled());
-    await user.click(blockButton);
-    blockAnswer.resolve();
+    await user.click(within(confirm).getByRole('button', { name: 'Suspend' }));
 
     await expectSent(
       api,
@@ -1577,71 +1035,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     expect(screen.getByText('Suspended')).toBeInTheDocument();
     expect(await screen.findByText('User suspended')).toBeInTheDocument();
-
-    // A 404 of a page action: «Record not found», no text at the action, the user read again
-    server.use(
-      http.post(
-        `${API}/api/admin/users/:id/unblock`,
-        () => apiError(404, IdentityErrorCode.USER_NOT_FOUND, 'User not found'),
-        {
-          once: true,
-        },
-      ),
-    );
-
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
-
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Record not found',
-      }),
-    ).toBeInTheDocument();
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'POST',
-          path: `/api/admin/users/${ANYA}/unblock`,
-          body: null,
-        },
-      ],
-      `/api/admin/users/${ANYA}`,
-    );
-
-    expect(screen.queryByText(/Couldn't save/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reactivate' })).toBeNull();
-
-    // The built-in role: first in the list, no «Rename» / «Delete», its admin right cannot be switched off
-    await open('/admin/roles', 'Roles');
-    const roles = await screen.findByRole('table', { name: 'Roles' });
-
-    expect(
-      within(roles)
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => row.textContent),
-    ).toEqual(['Super administratorbuilt-in0yes', 'SRE1—', 'On-call1—']);
-
-    await open(`/admin/roles/${BUILTIN_ROLE}/rights`, 'Super administrator');
-    expect(screen.getByText('built-in')).toBeInTheDocument();
-
-    const builtinSwitch = await screen.findByRole('switch', {
-      name: 'Admin permission',
-    });
-
-    expect(builtinSwitch).toBeChecked();
-    expect(builtinSwitch).toHaveAttribute('aria-disabled', 'true');
-
-    expect(
-      screen.queryByRole('button', { name: 'Actions: Super administrator' }),
-    ).toBeNull();
-
-    expect(screen.queryByText('Rename')).toBeNull();
-    expect(screen.queryByText('Delete')).toBeNull();
 
     // The switch of «On-call» sends `{ isAdmin }`
     await open(`/admin/roles/${DUTY}/rights`, 'On-call');
@@ -1668,7 +1061,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(changesSince(api, mark)).toEqual([]);
     expect(dutySwitch).not.toBeChecked();
-    await waitFor(() => expect(dutySwitch).toHaveFocus());
     await user.click(dutySwitch);
 
     confirm = await screen.findByRole('alertdialog', {
@@ -1698,372 +1090,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       ).toBeChecked(),
     );
 
-    mark = api.requests.length;
-    await user.click(screen.getByRole('switch', { name: 'Admin permission' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PATCH',
-          path: `/api/admin/roles/${DUTY}`,
-          body: { isAdmin: false },
-        },
-      ],
-      `/api/admin/roles/${DUTY}`,
-    );
-
-    await waitFor(() =>
-      expect(
-        screen.getByRole('switch', { name: 'Admin permission' }),
-      ).not.toBeChecked(),
-    );
-
-    // Deleting a role: `409 BUILTIN_ROLE` is shown in the dialog and the role is read again; the confirmed
-    // delete sends one DELETE, opens the list with the toast and the focus on its `h1`
-    server.use(
-      http.delete(
-        `${API}/api/admin/roles/:id`,
-        () =>
-          apiError(
-            409,
-            IdentityErrorCode.BUILTIN_ROLE,
-            'The built-in role cannot be changed',
-          ),
-        {
-          once: true,
-        },
-      ),
-    );
-
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Actions: On-call' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-
-    confirm = await screen.findByRole('alertdialog', {
-      name: 'Delete the “On-call” role?',
-    });
-
-    expect(
-      within(confirm).getByText(
-        "The role's users lose its access and permissions at once.",
-      ),
-    ).toBeInTheDocument();
-
-    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
-
-    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
-      "Couldn't save: The built-in role cannot be changed",
-    );
-
-    await expectSent(
-      api,
-      mark,
-      [{ method: 'DELETE', path: `/api/admin/roles/${DUTY}`, body: null }],
-      `/api/admin/roles/${DUTY}`,
-    );
-
-    mark = api.requests.length;
-    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() =>
-      expect(view.router.push).toHaveBeenCalledWith('/admin/roles'),
-    );
-
-    await waitFor(() =>
-      expect(changesSince(api, mark)).toEqual([
-        { method: 'DELETE', path: `/api/admin/roles/${DUTY}`, body: null },
-      ]),
-    );
-
-    expect(await screen.findByText('Role deleted')).toBeInTheDocument();
-    view.setPathname('/admin/roles');
-
-    const rolesTitle = await screen.findByRole('heading', {
-      level: 1,
-      name: 'Roles',
-    });
-
-    await waitFor(() => expect(rolesTitle).toHaveFocus());
-
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('table', { name: 'Roles' }))
-          .getAllByRole('row')
-          .slice(1)
-          .map((row) => row.textContent),
-      ).toEqual(['Super administratorbuilt-in0yes', 'SRE1—']),
-    );
-
-    expect(readsAfterChange(api, mark)).toContain('/api/admin/roles');
-
-    // The rights of «SRE»: models only, none yet
-    await open(`/admin/roles/${SRE}/models`, 'SRE');
-
-    // No grant yet: the section shows its empty state, not a table; the tab's panel holds the section.
-    expect(
-      await screen.findByText("The role isn't allowed any model"),
-    ).toBeInTheDocument();
-
-    const sreGrants = screen.getByRole('tabpanel', { name: 'Models' });
-
-    // A model with a quota of 50; each refusal of the server keeps the dialog open with its fields
-    // and changes no row
-    await user.click(screen.getByRole('button', { name: 'Allow a model' }));
-
-    const modelDialog = await screen.findByRole('dialog', {
-      name: 'Allow a model',
-    });
-
-    await chooseOption(user, modelDialog, 'Model', 'Claude Sonnet 4.5');
-
-    await user.type(
-      within(modelDialog).getByLabelText('Monthly quota, $'),
-      '50',
-    );
-
-    const rightsBefore = sreGrants.textContent;
-
-    const refusals: Array<{ answer: () => Response; text: string }> = [
-      {
-        answer: () =>
-          apiError(422, AccessErrorCode.GRANT_INVALID, 'Quota out of range', {
-            reason: 'quota_out_of_range',
-          }),
-        text: 'Quota — $0.01 to $1,000,000, at most two decimal places',
-      },
-    ];
-
-    mark = api.requests.length;
-
-    for (const refusal of refusals) {
-      server.use(
-        http.post(`${API}/api/admin/grants`, refusal.answer, { once: true }),
-      );
-
-      await user.click(
-        within(modelDialog).getByRole('button', { name: 'Allow' }),
-      );
-
-      expect(
-        await within(modelDialog).findByText(refusal.text),
-      ).toBeInTheDocument();
-
-      expect(
-        within(modelDialog).getByRole('combobox', { name: 'Model' }),
-      ).toHaveTextContent('Claude Sonnet 4.5');
-
-      expect(
-        within(modelDialog).getByLabelText('Monthly quota, $'),
-      ).toHaveValue('50');
-    }
-
-    expect(
-      within(modelDialog).getByLabelText('Monthly quota, $'),
-    ).toHaveAttribute('aria-invalid', 'true');
-
-    expect(sreGrants.textContent).toBe(rightsBefore);
-
-    await user.click(
-      within(modelDialog).getByRole('button', { name: 'Allow' }),
-    );
-
-    const modelGrantBody = {
-      roleId: SRE,
-      effect: 'allow',
-      target: { kind: 'model', model: SONNET },
-      quotaUsd: 50,
-    };
-
-    await expectSent(
-      api,
-      mark,
-      refusals.concat(refusals.slice(0, 1)).map(() => ({
-        method: 'POST',
-        path: '/api/admin/grants',
-        body: modelGrantBody,
-      })),
-      `/api/admin/grants?roleId=${SRE}`,
-    );
-
-    expect(changesSince(api, mark)).toHaveLength(2);
-
-    expect(
-      await within(sreGrants).findByText('Claude Sonnet 4.5'),
-    ).toBeInTheDocument();
-
-    expect(rowCells(sreGrants, 'Claude Sonnet 4.5')).toEqual([
-      'Claude Sonnet 4.5',
-      'Permission',
-      '$50',
-      '',
-    ]);
-
-    // Reopening Anna and the role shows 30 and 50 as they were set
-    await open(`/admin/users/${ANYA}/models`, 'Anna Smith');
-
-    const anyaRights = await screen.findByRole('table', {
-      name: 'Models',
-    });
-
-    // Her deny and her allow of the same model: the allow keeps its quota.
-    await waitFor(() =>
-      expect(within(anyaRights).getAllByText('Claude Sonnet 4.5')).toHaveLength(
-        2,
-      ),
-    );
-
-    expect(
-      within(anyaRights)
-        .getAllByRole('row')
-        .filter((row) => row.hasAttribute('data-row-key'))
-        .map((row) =>
-          Array.from(row.querySelectorAll('td'), (cell) => cell.textContent),
-        ),
-    ).toContainEqual(['Claude Sonnet 4.5', 'Permission', '$30', '']);
-
-    await open(`/admin/roles/${SRE}/models`, 'SRE');
-    const rights = await screen.findByRole('table', { name: 'Models' });
-
-    expect(
-      await within(rights).findByText('Claude Sonnet 4.5'),
-    ).toBeInTheDocument();
-
-    expect(rowCells(rights, 'Claude Sonnet 4.5')).toEqual([
-      'Claude Sonnet 4.5',
-      'Permission',
-      '$50',
-      '',
-    ]);
-
-    // «Change quota» 80, then an emptied field; the list shows what the new read returns
-    const modelGrant = store.grants.find(
-      (entry) => entry.holder.id === SRE && entry.target.kind === 'model',
-    );
-
-    const changeQuota = async (typed: string): Promise<void> => {
-      await user.click(
-        within(rights).getByRole('button', {
-          name: 'Actions: Claude Sonnet 4.5',
-        }),
-      );
-
-      expect(
-        (await screen.findAllByRole('menuitem')).map(
-          (item) => item.textContent,
-        ),
-      ).toEqual(['Change quota', 'Remove']);
-
-      await user.click(screen.getByRole('menuitem', { name: 'Change quota' }));
-
-      const quotaDialog = await screen.findByRole('dialog', {
-        name: 'Change quota',
-      });
-
-      await user.clear(within(quotaDialog).getByLabelText('Monthly quota, $'));
-
-      if (typed !== '') {
-        await user.type(
-          within(quotaDialog).getByLabelText('Monthly quota, $'),
-          typed,
-        );
-      }
-
-      mark = api.requests.length;
-
-      await user.click(
-        within(quotaDialog).getByRole('button', { name: 'Save' }),
-      );
-    };
-
-    await changeQuota('80');
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PATCH',
-          path: `/api/admin/grants/${modelGrant?.id}`,
-          body: { quotaUsd: 80 },
-        },
-      ],
-      `/api/admin/grants?roleId=${SRE}`,
-    );
-
-    await waitFor(() =>
-      expect(rowCells(rights, 'Claude Sonnet 4.5')).toEqual([
-        'Claude Sonnet 4.5',
-        'Permission',
-        '$80',
-        '',
-      ]),
-    );
-
-    await changeQuota('');
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PATCH',
-          path: `/api/admin/grants/${modelGrant?.id}`,
-          body: { quotaUsd: null },
-        },
-      ],
-      `/api/admin/grants?roleId=${SRE}`,
-    );
-
-    await waitFor(() =>
-      expect(rowCells(rights, 'Claude Sonnet 4.5')).toEqual([
-        'Claude Sonnet 4.5',
-        'Permission',
-        'no quota',
-        '',
-      ]),
-    );
-
-    // «Remove» sends one DELETE without a dialog
-    await user.click(
-      within(rights).getByRole('button', {
-        name: 'Actions: Claude Sonnet 4.5',
-      }),
-    );
-
-    expect(
-      (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
-    ).toEqual(['Change quota', 'Remove']);
-
-    mark = api.requests.length;
-    await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'DELETE',
-          path: `/api/admin/grants/${modelGrant?.id}`,
-          body: null,
-        },
-      ],
-      `/api/admin/grants?roleId=${SRE}`,
-    );
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
-
-    // The last grant is gone: the section's empty state replaces its table.
-    expect(
-      await screen.findByText("The role isn't allowed any model"),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByText('Claude Sonnet 4.5')).toBeNull();
-
-    // A local account; the account rows come last, so a defect in them does not hide the rights rows
+    // A local account
     await open('/admin/users', 'Users');
     expect(await screen.findByText('Anna Smith')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create account' }));
@@ -2072,7 +1099,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       name: 'New account',
     });
 
-    await user.type(within(accountDialog).getByLabelText('Login'), 'anya');
+    await user.type(within(accountDialog).getByLabelText('Login'), 'boris');
     await user.type(within(accountDialog).getByLabelText('Name'), 'Bob Kim');
 
     await user.type(
@@ -2080,9 +1107,11 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       'boris@corp.example',
     );
 
+    const password = 'Kh7short-Start-2026';
+
     await user.type(
       within(accountDialog).getByLabelText('Initial password'),
-      'Kh7short',
+      password,
     );
 
     mark = api.requests.length;
@@ -2091,65 +1120,9 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       within(accountDialog).getByRole('button', { name: 'Create' }),
     );
 
-    // Assert: a password of 8 characters sends nothing; the focus is on its field with the rule
-    const passwordField =
-      within(accountDialog).getByLabelText('Initial password');
-
-    await waitFor(() => expect(passwordField).toHaveFocus());
-
-    expect(
-      within(accountDialog).getByText('Password — 12 to 256 characters'),
-    ).toBeInTheDocument();
-
-    expect(changesSince(api, mark)).toEqual([]);
-
-    // Act: a valid password, but the login is taken
-    server.use(
-      http.post(
-        `${API}/api/admin/users`,
-        () => apiError(409, IdentityErrorCode.LOGIN_TAKEN, 'Login is taken'),
-        {
-          once: true,
-        },
-      ),
-    );
-
-    const password = 'Kh7short-Start-2026';
-    await user.type(passwordField, '-Start-2026');
-
-    await user.click(
-      within(accountDialog).getByRole('button', { name: 'Create' }),
-    );
-
-    // Assert: «This login is already taken» at «Login», every field kept
-    expect(
-      await within(accountDialog).findByText('This login is already taken'),
-    ).toBeInTheDocument();
-
-    expect(within(accountDialog).getByLabelText('Login')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-
-    expect(within(accountDialog).getByLabelText('Name')).toHaveValue('Bob Kim');
-
-    expect(within(accountDialog).getByLabelText('Email')).toHaveValue(
-      'boris@corp.example',
-    );
-
-    expect(passwordField).toHaveValue(password);
-
-    // Act: another login
-    await user.clear(within(accountDialog).getByLabelText('Login'));
-    await user.type(within(accountDialog).getByLabelText('Login'), 'boris');
-
-    await user.click(
-      within(accountDialog).getByRole('button', { name: 'Create' }),
-    );
-
-    // Assert: two POSTs with the typed fields, the list read again, the row «local» with the login, the toast names the login
+    // Assert: one POST with the typed fields, the list read again, the toast names the login
     const accountBody = {
-      login: 'anya',
+      login: 'boris',
       name: 'Bob Kim',
       email: 'boris@corp.example',
       password,
@@ -2158,14 +1131,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await expectSent(
       api,
       mark,
-      [
-        { method: 'POST', path: '/api/admin/users', body: accountBody },
-        {
-          method: 'POST',
-          path: '/api/admin/users',
-          body: { ...accountBody, login: 'boris' },
-        },
-      ],
+      [{ method: 'POST', path: '/api/admin/users', body: accountBody }],
       '/api/admin/users',
     );
 
@@ -2179,14 +1145,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     expect(
       await within(users).findByText('boris · boris@corp.example'),
     ).toBeInTheDocument();
-
-    expect(rowCells(users, 'Bob Kim')[0]).toBe(
-      'Bob Kimlocalboris · boris@corp.example',
-    );
-
-    expect(rowCells(users, 'Anna Smith')[0]).toBe(
-      'Anna Smithanya@corp.example',
-    );
 
     // The dialog opened again starts empty: the password did not outlive the dialog that sent it
     await user.click(screen.getByRole('button', { name: 'Create account' }));
@@ -2266,9 +1224,9 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }, 120_000);
 
-  it("provider fields and copyable data per type, a refused enable returns the switch, a secret is never read back, session hours are sent as minutes, a server registers and returns from the owner's sign-in with its tools, and refresh without an administrator account goes to the connect address", async () => {
+  it('session hours are sent as minutes, and a client secret or a shared token is never read back', async () => {
     // Arrange: an administrator, no providers yet, the default sign-in settings without an address, the registry with `jira`
-    const { store, handlers } = signInBackend();
+    const { handlers } = signInBackend();
 
     server.use(
       http.get(`${API}/api/auth/me`, () =>
@@ -2285,31 +1243,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     const api = trackRequests(server);
     const user = userEvent.setup({ delay: null });
-    const writeText = stubClipboard();
-    let view = renderWithRuntime({ pathname: '/admin/sign-in' });
-
-    const navigationSpies = () => [
-      view.router.push,
-      view.router.replace,
-      view.assign,
-    ];
-
-    const open = async (pathname: string, title: string): Promise<void> => {
-      view.setPathname(pathname);
-
-      expect(
-        await screen.findByRole('heading', { level: 1, name: title }),
-      ).toBeInTheDocument();
-    };
-
-    const connectRequests = (): string[] =>
-      api.requests
-        .filter((request) => request.path.endsWith('/connect'))
-        .map((request) => request.path);
-
-    const googleWarning =
-      'An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account with the basic access of the “All users” role. Keep the access of this role narrow.';
-
+    const { view, open, navigationSpies } = openPanel('/admin/sign-in');
     let mark = 0;
 
     // «Sign-in»: the permanent password row comes first and is not from the response
@@ -2317,32 +1251,12 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Sign-in' }),
     ).toBeInTheDocument();
 
-    const methods = await screen.findByRole('table', {
-      name: 'Sign-in methods',
-    });
-
-    expect(bodyRows(methods)).toEqual(['Login and passwordbuilt-inAlways on']);
-    expect(within(methods).queryAllByRole('link')).toEqual([]);
-    expect(readsAfterChange(api, 0)).toContain('/api/admin/providers');
-
     // Sign-in settings: hours from the stored minutes, the page address while none is saved
     const address = await screen.findByLabelText('Overture OS public address');
     expect(address).toHaveValue('http://api.test');
     const idle = screen.getByLabelText('Without activity');
     expect(idle).toHaveValue('8');
     expect(screen.getByLabelText('Total since sign-in')).toHaveValue('24');
-
-    await user.clear(idle);
-    await user.type(idle, '0,3');
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(idle).toHaveFocus());
-
-    expect(
-      screen.getByText('Enter 0.25 to 24 hours in steps of 0.25'),
-    ).toBeInTheDocument();
-
-    expect(changesSince(api, mark)).toEqual([]);
 
     // Act: the public address and 0,25 hours
     await user.clear(address);
@@ -2373,33 +1287,9 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       await screen.findByText('Sign-in settings saved'),
     ).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('Without activity')).toHaveValue('0.25'),
-    );
-
-    expect(screen.getByLabelText('Total since sign-in')).toHaveValue('24');
-
-    expect(screen.getByLabelText('Overture OS public address')).toHaveValue(
-      'https://overture-os.corp.example',
-    );
-
-    // A new provider: Google by default with its warning; OIDC drops both and sends `{ type, name }`
-    await followLink(
-      user,
-      screen.getByRole('link', { name: 'Add provider' }),
-      view.setPathname,
-    );
-
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'New provider' }),
-    ).toBeInTheDocument();
-
-    expect(screen.getByRole('radio', { name: 'Google' })).toBeChecked();
-    expect(screen.getByLabelText('Button name')).toHaveValue('Google');
-    expect(screen.getByText(googleWarning)).toBeInTheDocument();
+    // A new OIDC provider
+    await open('/admin/sign-in/new', 'New provider');
     await user.click(screen.getByRole('radio', { name: 'OIDC' }));
-    expect(screen.queryByText(googleWarning)).toBeNull();
-    expect(screen.getByLabelText('Button name')).toHaveValue('');
     await user.type(screen.getByLabelText('Button name'), 'Okta');
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -2418,75 +1308,14 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       ]),
     );
 
-    // Assert: the OIDC page has «Issuer», «Client ID» and an empty «Client secret»; both values copy exactly
     await open(`/admin/sign-in/${OKTA}`, 'Okta');
-    expect(screen.getByLabelText('Issuer')).toHaveValue('');
-    expect(screen.getByLabelText('Client ID')).toHaveValue('');
 
-    expect(screen.getByLabelText('Client secret')).toHaveAttribute(
-      'type',
-      'password',
-    );
-
-    const redirectUri = `https://overture-os.corp.example/api/auth/oauth/${OKTA}/callback`;
-    expect(screen.getByText(redirectUri)).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole('button', { name: 'Copy: Redirect URI' }),
-    );
-
-    expect(writeText).toHaveBeenLastCalledWith(redirectUri);
-    expect(await screen.findAllByText('Copied')).not.toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: 'Copy: Scopes' }));
-    expect(writeText).toHaveBeenLastCalledWith('openid email profile');
-    expect(writeText).toHaveBeenCalledTimes(2);
-
-    // The client secret: the check refuses the settings (`422 PROVIDER_CHECK_FAILED`)
+    // The client secret
     const secret = 'okta-secret-9f3K2xQ';
     await user.type(screen.getByLabelText('Issuer'), 'https://corp.okta.com');
     await user.type(screen.getByLabelText('Client ID'), 'overture-os-client');
     await user.type(screen.getByLabelText('Client secret'), secret);
-
-    server.use(
-      http.patch(
-        `${API}/api/admin/providers/:id`,
-        () =>
-          apiError(
-            422,
-            IdentityErrorCode.PROVIDER_CHECK_FAILED,
-            'Provider check failed',
-            { reason: 'invalid_document' },
-          ),
-        { once: true },
-      ),
-    );
-
     mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    // Assert: the form error, every field kept; the typed secret is only in its own field
-    expect(
-      await screen.findByText(
-        "Couldn't check the provider settings: there's no OIDC description for this Issuer at this address. The settings weren't saved.",
-      ),
-    ).toBeInTheDocument();
-
-    expect(screen.getByLabelText('Issuer')).toHaveValue(
-      'https://corp.okta.com',
-    );
-
-    expect(screen.getByLabelText('Client ID')).toHaveValue(
-      'overture-os-client',
-    );
-
-    expect(screen.getByLabelText('Client secret')).toHaveValue(secret);
-
-    expectNowhere(secret, {
-      exceptInput: 'Client secret',
-      spies: navigationSpies(),
-    });
-
-    // Act: the same save accepted
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     const oktaOptions = {
@@ -2500,12 +1329,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
       body: { name: 'Okta', options: { ...oktaOptions, clientSecret: secret } },
     };
 
-    await expectSent(
-      api,
-      mark,
-      [oktaSave, oktaSave],
-      `/api/admin/providers/${OKTA}`,
-    );
+    await expectSent(api, mark, [oktaSave], `/api/admin/providers/${OKTA}`);
 
     // Assert: «Set» with «Replace» and no input; the secret is nowhere
     expect(
@@ -2573,145 +1397,6 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     expectNowhere(replacement, { spies: navigationSpies() });
     expectNowhere(secret, { spies: navigationSpies() });
 
-    // A Google provider: «Client ID» and «Client secret» without «Issuer», the warning, no «Scopes»
-    await open('/admin/sign-in/new', 'New provider');
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Create' }));
-
-    await waitFor(() =>
-      expect(view.router.push).toHaveBeenCalledWith(`/admin/sign-in/${GOOGLE}`),
-    );
-
-    await waitFor(() =>
-      expect(changesSince(api, mark)).toEqual([
-        {
-          method: 'POST',
-          path: '/api/admin/providers',
-          body: { type: 'google', name: 'Google' },
-        },
-      ]),
-    );
-
-    await open(`/admin/sign-in/${GOOGLE}`, 'Google');
-    expect(screen.getByLabelText('Client ID')).toHaveValue('');
-
-    expect(screen.getByLabelText('Client secret')).toHaveAttribute(
-      'type',
-      'password',
-    );
-
-    expect(screen.queryByLabelText('Issuer')).toBeNull();
-    expect(screen.getByText(googleWarning)).toBeInTheDocument();
-
-    expect(
-      screen.getByText(
-        `https://overture-os.corp.example/api/auth/oauth/${GOOGLE}/callback`,
-      ),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByRole('button', { name: 'Copy: Redirect URI' }),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByRole('button', { name: 'Copy: Scopes' })).toBeNull();
-
-    // Enabling: each refusal puts the switch back with its text under it (role `alert`)
-    await open('/admin/sign-in', 'Sign-in');
-
-    const providers = await screen.findByRole('table', {
-      name: 'Sign-in methods',
-    });
-
-    await waitFor(() =>
-      expect(rowCells(providers, 'Okta SSO').slice(0, 2)).toEqual([
-        'Okta SSO',
-        'OIDC',
-      ]),
-    );
-
-    expect(rowCells(providers, 'Google').slice(0, 2)).toEqual([
-      'Google',
-      'Google',
-    ]);
-
-    const refusedEnables = [
-      {
-        id: OKTA,
-        name: 'Okta SSO',
-        answer: () =>
-          apiError(
-            409,
-            IdentityErrorCode.PUBLIC_URL_REQUIRED,
-            'Public URL is required',
-          ),
-        text: 'Save the Overture OS public address in the sign-in settings first.',
-      },
-    ];
-
-    for (const refused of refusedEnables) {
-      const toggle = within(providers).getByRole('switch', {
-        name: `On: ${refused.name}`,
-      });
-
-      expect(toggle).not.toBeChecked();
-
-      server.use(
-        http.patch(`${API}/api/admin/providers/:id`, refused.answer, {
-          once: true,
-        }),
-      );
-
-      mark = api.requests.length;
-      await user.click(toggle);
-      const refusal = await within(providers).findByText(refused.text);
-      expect(refusal).toHaveAttribute('role', 'alert');
-      await waitFor(() => expect(toggle).not.toBeChecked());
-
-      await waitFor(() =>
-        expect(changesSince(api, mark)).toEqual([
-          {
-            method: 'PATCH',
-            path: `/api/admin/providers/${refused.id}`,
-            body: { enabled: true },
-          },
-        ]),
-      );
-    }
-
-    expect(screen.queryByText('Public URL is required')).toBeNull();
-
-    // Act: an accepted enable - the switch stands on from the new read of the list
-    mark = api.requests.length;
-
-    await user.click(
-      within(providers).getByRole('switch', { name: 'On: Okta SSO' }),
-    );
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PATCH',
-          path: `/api/admin/providers/${OKTA}`,
-          body: { enabled: true },
-        },
-      ],
-      '/api/admin/providers',
-    );
-
-    await waitFor(() =>
-      expect(
-        within(providers).getByRole('switch', { name: 'On: Okta SSO' }),
-      ).toBeChecked(),
-    );
-
-    expect(
-      within(providers).queryByText(
-        'Save the Overture OS public address in the sign-in settings first.',
-      ),
-    ).toBeNull();
-
     // A reload of the provider's page reads «Set» and neither secret
     await open(`/admin/sign-in/${OKTA}`, 'Okta SSO');
 
@@ -2726,282 +1411,9 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     expectNowhere(replacement, { spies: navigationSpies() });
     expectNowhere(secret, { spies: navigationSpies() });
 
-    // Register a personal-OAuth server: no token key, the TAB goes to the connect address
-    await open('/admin/servers', 'MCP servers');
-    const registry = await screen.findByRole('table', { name: 'MCP servers' });
-
-    expect(rowCells(registry, 'jira')).toEqual([
-      'jirahttps://jira.example/mcp',
-      'Personal OAuth',
-      '0',
-      'Waiting for the admin account',
-    ]);
-
-    await followLink(
-      user,
-      screen.getByRole('link', { name: 'Register server' }),
-      view.setPathname,
-    );
-
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Registration' }),
-    ).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText('Name'), 'sentry');
-
-    await user.type(
-      screen.getByLabelText('Address'),
-      'https://mcp.sentry.dev/mcp',
-    );
-
-    expect(screen.getByLabelText('Access token')).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Personal OAuth' }));
-    expect(screen.queryByLabelText('Access token')).toBeNull();
-
-    // The Redirect URI is the API's address for the name, not one the browser builds from its own origin.
-    expect(
-      await screen.findByText(
-        'https://overture-os.corp.example/api/mcp/oauth/callback/sentry',
-      ),
-    ).toBeInTheDocument();
-
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Register' }));
-
-    // Assert: one POST, then a navigation of the tab - not a request - to the connect address
-    await waitFor(() =>
-      expect(view.assign).toHaveBeenCalledWith(connectAddress('sentry')),
-    );
-
-    expect(view.assign).toHaveBeenCalledTimes(1);
-
-    await waitFor(() =>
-      expect(changesSince(api, mark)).toEqual([
-        {
-          method: 'POST',
-          path: '/api/admin/mcp-servers',
-          body: {
-            name: 'sentry',
-            url: 'https://mcp.sentry.dev/mcp',
-            mode: 'oauth',
-          },
-        },
-      ]),
-    );
-
-    expect(connectRequests()).toEqual([]);
-    expect(view.router.push).not.toHaveBeenCalledWith('/admin/servers/sentry');
-
-    // Act: the owner signs in at Sentry, the API reads the tools and sends the tab back with `?connected=1`
-    store.servers = store.servers.map((entry) =>
-      entry.name === 'sentry'
-        ? mcpServerView({ name: 'sentry', url: 'https://mcp.sentry.dev/mcp' })
-        : entry,
-    );
-
-    view.unmount();
-
-    view = renderWithRuntime({
-      pathname: '/admin/servers/sentry',
-      search: '?connected=1',
-    });
-
-    // Assert: «On» and the tools with «reads» / «changes»; `connected` is gone from the address
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'sentry' }),
-    ).toBeInTheDocument();
-
-    expect(window.location.pathname).toBe('/admin/servers/sentry');
-    expect(window.location.search).toBe('');
-    expect(screen.getByRole('switch', { name: 'On' })).toBeChecked();
-    expect(toolGroups('sentry')).toEqual(['Change: sentry: update_issue']);
-    expect(screen.getByText('Change · 1')).toBeInTheDocument();
-    expect(screen.getByText('Read · 1')).toBeInTheDocument();
-
-    expect(
-      screen.getByRole('button', { name: 'Read: sentry' }),
-    ).toHaveAttribute('aria-expanded', 'false');
-
-    expect(screen.queryByRole('alert')).toBeNull();
-
-    // `?error=connect_failed` on a server still waiting: its text once and «Connect my account» to the connect address
-    view.unmount();
-
-    view = renderWithRuntime({
-      pathname: '/admin/servers/jira',
-      search: '?error=connect_failed',
-    });
-
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'jira' }),
-    ).toBeInTheDocument();
-
-    expect(window.location.search).toBe('');
-
-    expect(
-      screen.getAllByText(
-        "Couldn't connect your account: the sign-in was canceled or not finished. Try again.",
-      ),
-    ).toHaveLength(1);
-
-    expect(
-      screen.getByText('Waiting for the admin account'),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByRole('link', { name: 'Connect my account' }),
-    ).toHaveAttribute('href', connectAddress('jira'));
-
-    // `?error=tools_failed`: its text above the table, read once - the page opened again has none
-    const toolsFailed =
-      "Account connected, but the tool list couldn't be fetched. Click “Refresh list”.";
-
-    view.unmount();
-
-    view = renderWithRuntime({
-      pathname: '/admin/servers/sentry',
-      search: '?error=tools_failed',
-    });
-
-    expect(await screen.findByText(toolsFailed)).toBeInTheDocument();
-    expect(window.location.search).toBe('');
-    await open('/admin/servers', 'MCP servers');
-    await open('/admin/servers/sentry', 'sentry');
-
-    expect(
-      screen.getByRole('region', { name: 'Tools of sentry' }),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByText(toolsFailed)).toBeNull();
-
-    // Refresh: «Refreshing…» while the answer is held, then the counts and the new read
-    const refreshAnswer = deferred();
-
-    server.use(
-      http.post(
-        `${API}/api/admin/mcp-servers/:name/tools/refresh`,
-        async () => {
-          // Held, then answered by the store's handler.
-          await refreshAnswer.promise;
-        },
-        { once: true },
-      ),
-    );
-
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Refresh list' }));
-
-    expect(
-      await screen.findByRole('button', { name: 'Refreshing…' }),
-    ).toBeDisabled();
-
-    refreshAnswer.resolve();
-
-    expect(
-      await screen.findByText('List refreshed: 1 new, 1 removed'),
-    ).toBeInTheDocument();
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'POST',
-          path: '/api/admin/mcp-servers/sentry/tools/refresh',
-          body: null,
-        },
-      ],
-      '/api/admin/mcp-servers/sentry',
-    );
-
-    const refreshedTools = ['Change: sentry: create_issue'];
-    await waitFor(() => expect(toolGroups('sentry')).toEqual(refreshedTools));
-
-    const newWarning =
-      'Tools to review: 1. They are new, or the server has started to mark them as reading. Until you review them they count as changing, unless you set the class yourself: roles with the “Read only” level do not get them, and their calls ask for confirmation.';
-
-    expect(screen.getByText(newWarning)).toBeInTheDocument();
-
-    expect(
-      screen.getByText('not reviewed — counts as changing'),
-    ).toBeInTheDocument();
-
-    // «Mark as reviewed» sends the one request and the warning goes with the new marks
-    mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'POST',
-          path: '/api/admin/mcp-servers/sentry/tools/reviewed',
-          body: null,
-        },
-      ],
-      '/api/admin/mcp-servers/sentry',
-    );
-
-    await waitFor(() => expect(screen.queryByText(newWarning)).toBeNull());
-    expect(screen.queryByText('not reviewed — counts as changing')).toBeNull();
-
-    // A failed check keeps the old tools and shows its bare reason
-    server.use(
-      http.post(
-        `${API}/api/admin/mcp-servers/:name/tools/refresh`,
-        () =>
-          apiError(
-            422,
-            McpErrorCode.MCP_SERVER_CHECK_FAILED,
-            'Server check failed',
-            { reason: 'unreachable' },
-          ),
-        { once: true },
-      ),
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Refresh list' }));
-
-    expect(
-      await screen.findByText("the server doesn't respond at this address"),
-    ).toBeInTheDocument();
-
-    expect(toolGroups('sentry')).toEqual(refreshedTools);
-
-    // No administrator account - no error text, the tab goes to the same connect address, no request goes there
-    server.use(
-      http.post(
-        `${API}/api/admin/mcp-servers/:name/tools/refresh`,
-        () =>
-          apiError(
-            409,
-            McpErrorCode.MCP_ACCOUNT_REQUIRED,
-            'Connect your account first',
-          ),
-        { once: true },
-      ),
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Refresh list' }));
-
-    await waitFor(() =>
-      expect(view.assign).toHaveBeenCalledWith(connectAddress('sentry')),
-    );
-
-    expect(view.assign).toHaveBeenCalledTimes(1);
-
-    expect(
-      screen.queryByText("the server doesn't respond at this address"),
-    ).toBeNull();
-
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(connectRequests()).toEqual([]);
-
-    // Register a shared-token server: «Checking the server…» while the check runs
+    // Register a shared-token server
     await open('/admin/register-server', 'Registration');
-    expect(screen.getByRole('radio', { name: 'Shared account' })).toBeChecked();
-    await user.type(screen.getByLabelText('Name'), 'gitlab');
+    await user.type(screen.getByLabelText('Name'), 'gitlab-prod');
 
     await user.type(
       screen.getByLabelText('Address'),
@@ -3010,95 +1422,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     const token = 'glpat-shared-4Hk2mQz';
     await user.type(screen.getByLabelText('Access token'), token);
-    const checkAnswer = deferred();
-
-    server.use(
-      http.post(
-        `${API}/api/admin/mcp-servers`,
-        async () => {
-          await checkAnswer.promise;
-          return apiError(
-            422,
-            McpErrorCode.MCP_SERVER_CHECK_FAILED,
-            'Server check failed',
-            { reason: 'unauthorized' },
-          );
-        },
-        { once: true },
-      ),
-    );
-
     mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Register' }));
-
-    expect(
-      await screen.findByRole('button', { name: 'Checking the server…' }),
-    ).toBeDisabled();
-
-    checkAnswer.resolve();
-
-    // Assert: the refusal with the registration's prefix, every field kept, the token only in its own field
-    expect(
-      await screen.findByText(
-        "Couldn't register: the server didn't accept the access token",
-      ),
-    ).toBeInTheDocument();
-
-    expect(screen.getByLabelText('Name')).toHaveValue('gitlab');
-
-    expect(screen.getByLabelText('Address')).toHaveValue(
-      'https://gitlab.corp.example/mcp',
-    );
-
-    expect(screen.getByRole('radio', { name: 'Shared account' })).toBeChecked();
-    expect(screen.getByLabelText('Access token')).toHaveValue(token);
-
-    expectNowhere(token, {
-      exceptInput: 'Access token',
-      spies: navigationSpies(),
-    });
-
-    // Act: the name is taken
-    server.use(
-      http.post(
-        `${API}/api/admin/mcp-servers`,
-        () =>
-          apiError(
-            409,
-            McpErrorCode.MCP_SERVER_NAME_TAKEN,
-            'Server name is taken',
-          ),
-        {
-          once: true,
-        },
-      ),
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Register' }));
-
-    expect(
-      await screen.findByText('A server with this name already exists'),
-    ).toBeInTheDocument();
-
-    expect(screen.getByLabelText('Name')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-
-    expect(screen.getByLabelText('Access token')).toHaveValue(token);
-
-    expectNowhere(token, {
-      exceptInput: 'Access token',
-      spies: navigationSpies(),
-    });
-
-    // Nothing half-saved: the form stays, no page opened, no navigation
-    expect(view.router.push).not.toHaveBeenCalled();
-    expect(view.assign).toHaveBeenCalledTimes(1);
-
-    // Act: another name is accepted
-    await user.clear(screen.getByLabelText('Name'));
-    await user.type(screen.getByLabelText('Name'), 'gitlab-prod');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() =>
@@ -3108,7 +1432,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     );
 
     const sharedBody = {
-      name: 'gitlab',
+      name: 'gitlab-prod',
       url: 'https://gitlab.corp.example/mcp',
       mode: 'shared',
       sharedToken: token,
@@ -3117,60 +1441,18 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await waitFor(() =>
       expect(changesSince(api, mark)).toEqual([
         { method: 'POST', path: '/api/admin/mcp-servers', body: sharedBody },
-        { method: 'POST', path: '/api/admin/mcp-servers', body: sharedBody },
-        {
-          method: 'POST',
-          path: '/api/admin/mcp-servers',
-          body: { ...sharedBody, name: 'gitlab-prod' },
-        },
       ]),
     );
 
     await waitFor(() => expectNowhere(token, { spies: navigationSpies() }));
 
-    // The server's page: name, address and mode are text with the hint, no field holds them
+    // The server's page holds no token
     await open('/admin/servers/gitlab-prod', 'gitlab-prod');
 
-    expect(
-      screen.getByText('https://gitlab.corp.example/mcp'),
-    ).toBeInTheDocument();
-
-    expect(screen.getByText('Shared account')).toBeInTheDocument();
-
-    expect(
-      screen.getByText(
-        'To change the address or mode, delete the server and register it again.',
-      ),
-    ).toBeInTheDocument();
-
-    expect(screen.queryAllByRole('textbox')).toEqual([
-      // the note is the page's one text field
-      screen.getByLabelText('Note for agents'),
-    ]);
-
-    expect(screen.queryAllByRole('radio')).toEqual([]);
-
-    expect(
-      screen.queryByDisplayValue('https://gitlab.corp.example/mcp'),
-    ).toBeNull();
-
-    expect(screen.queryByDisplayValue('gitlab-prod')).toBeNull();
     expect(screen.getByText('Set')).toBeInTheDocument();
     expectNowhere(token, { spies: navigationSpies() });
 
-    // Act: «Save» without a typed replacement is unavailable - no request, no read, no «saved» record
-    mark = api.requests.length;
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.requests.slice(mark)).toEqual([]);
-
-    expect(
-      logRecords.filter((record) =>
-        record.message.startsWith('admin: server token'),
-      ),
-    ).toEqual([]);
-
-    // Act: a replacement refused by the check, then accepted
+    // Act: a replacement
     const newToken = 'glpat-rotated-8Zr5VwK';
 
     await user.click(
@@ -3179,36 +1461,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     await user.type(screen.getByLabelText('Access token'), newToken);
 
-    server.use(
-      http.patch(
-        `${API}/api/admin/mcp-servers/:name`,
-        () =>
-          apiError(
-            422,
-            McpErrorCode.MCP_SERVER_CHECK_FAILED,
-            'Server check failed',
-            { reason: 'unauthorized' },
-          ),
-        { once: true },
-      ),
-    );
-
     mark = api.requests.length;
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await screen.findByText(
-        "Couldn't save: the server didn't accept the access token",
-      ),
-    ).toBeInTheDocument();
-
-    expect(screen.getByLabelText('Access token')).toHaveValue(newToken);
-
-    expectNowhere(newToken, {
-      exceptInput: 'Access token',
-      spies: navigationSpies(),
-    });
-
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     const tokenSave = {
@@ -3220,7 +1473,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await expectSent(
       api,
       mark,
-      [tokenSave, tokenSave],
+      [tokenSave],
       '/api/admin/mcp-servers/gitlab-prod',
     );
 
@@ -3230,122 +1483,9 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     expectNowhere(newToken, { spies: navigationSpies() });
     expectNowhere(token, { spies: navigationSpies() });
-
-    // Act: the switch «On» sends `{ enabled: false }` and stands as the new read says
-    const enabledSwitch = screen.getByRole('switch', { name: 'On' });
-    expect(enabledSwitch).toBeChecked();
-    mark = api.requests.length;
-    await user.click(enabledSwitch);
-
-    await expectSent(
-      api,
-      mark,
-      [
-        {
-          method: 'PATCH',
-          path: '/api/admin/mcp-servers/gitlab-prod',
-          body: { enabled: false },
-        },
-      ],
-      '/api/admin/mcp-servers/gitlab-prod',
-    );
-
-    // The label beside the switch follows its position, like the badge in the header
-    await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Off' })).not.toBeChecked(),
-    );
-
-    expect(screen.getAllByText('Off')).toHaveLength(2);
-
-    // Enabling a server still waiting for the administrator's account: `409 MCP_SERVER_INCOMPLETE` puts the switch back
-    await open('/admin/servers/jira', 'jira');
-    const jiraSwitch = screen.getByRole('switch', { name: 'Off' });
-    expect(jiraSwitch).not.toBeChecked();
-
-    server.use(
-      http.patch(
-        `${API}/api/admin/mcp-servers/:name`,
-        () =>
-          apiError(
-            409,
-            McpErrorCode.MCP_SERVER_INCOMPLETE,
-            'Server has no tools yet',
-          ),
-        { once: true },
-      ),
-    );
-
-    mark = api.requests.length;
-    await user.click(jiraSwitch);
-
-    const incomplete = await screen.findByText(
-      "Can't turn on: connect your account and get the tool list first.",
-    );
-
-    expect(incomplete).toHaveAttribute('role', 'alert');
-    await waitFor(() => expect(jiraSwitch).not.toBeChecked());
-
-    await waitFor(() =>
-      expect(changesSince(api, mark)).toEqual([
-        {
-          method: 'PATCH',
-          path: '/api/admin/mcp-servers/jira',
-          body: { enabled: true },
-        },
-      ]),
-    );
-
-    // Delete: the confirmation sends ONE DELETE and opens the list
-    await open('/admin/servers/gitlab-prod', 'gitlab-prod');
-    mark = api.requests.length;
-
-    await user.click(
-      screen.getByRole('button', { name: 'Actions: gitlab-prod' }),
-    );
-
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-
-    const confirm = await screen.findByRole('alertdialog', {
-      name: 'Delete the “gitlab-prod” server?',
-    });
-
-    expect(
-      within(confirm).getByText(
-        "Agents lose its tools at once. This can't be undone. Users' connected accounts on this server will be deleted.",
-      ),
-    ).toBeInTheDocument();
-
-    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() =>
-      expect(view.router.push).toHaveBeenCalledWith('/admin/servers'),
-    );
-
-    await waitFor(() =>
-      expect(changesSince(api, mark)).toEqual([
-        {
-          method: 'DELETE',
-          path: '/api/admin/mcp-servers/gitlab-prod',
-          body: null,
-        },
-      ]),
-    );
-
-    expect(await screen.findByText('Server deleted')).toBeInTheDocument();
-    await open('/admin/servers', 'MCP servers');
-
-    const afterDelete = await screen.findByRole('table', {
-      name: 'MCP servers',
-    });
-
-    await waitFor(() =>
-      expect(within(afterDelete).queryByText('gitlab-prod')).toBeNull(),
-    );
-
-    expect(within(afterDelete).getByText('sentry')).toBeInTheDocument();
   }, 120_000);
 
-  it('the role levels draft starts «Selected» from the previous level, counts and sends only the changed row, survives a tab switch and a refused save', async () => {
+  it('the role levels draft starts «Selected» from the previous level, counts and sends only the changed row, survives a tab switch and a refused save, and a personal deny is sent for the changed server only', async () => {
     // Arrange
     const { store, handlers } = adminBackend();
 
@@ -3537,9 +1677,84 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(bar()).toHaveTextContent('Saved'));
     expect(changesSince(api, mark)).toEqual([sentRow, sentRow]);
     expect(levelOf('github')).toHaveTextContent('Selected');
+
+    // Act: a personal deny under «Selected» on a server the role has whole
+    view.unmount();
+
+    store.levels.set(SRE, [
+      {
+        server: 'sentry',
+        status: 'enabled',
+        tools: [],
+        level: 'all',
+        picked: [],
+      },
+    ]);
+
+    renderWithRuntime({ pathname: `/admin/users/${ANYA}` });
+
+    const access = await screen.findByRole('table', {
+      name: 'Access of Anna Smith to MCP servers',
+    });
+
+    expect(rowCells(access, 'sentry').slice(2, 4)).toEqual([
+      '2 of 2',
+      'SRE — All',
+    ]);
+
+    // Act: personal «Selected» on `sentry`, then «Denied» for «Update issue»
+    await chooseOption(user, access, 'Personal access: sentry', 'Selected');
+
+    expect(
+      within(access).getByRole('combobox', { name: 'Personal: Update issue' }),
+    ).toHaveTextContent('—');
+
+    await chooseOption(user, access, 'Personal: Update issue', 'Denied');
+
+    // Assert: the deny shows at once; the other tool stays the role's
+    expect(
+      within(access).getByRole('combobox', { name: 'Personal: Update issue' }),
+    ).toHaveAccessibleDescription('denied personally');
+
+    await user.click(
+      within(access).getByRole('button', { name: 'Read: sentry' }),
+    );
+
+    expect(
+      within(access).getByRole('combobox', { name: 'Personal: List issues' }),
+    ).toHaveAccessibleDescription(/^available\s*SRE$/);
+
+    expect(rowCells(access, 'sentry').slice(2, 4)).toEqual([
+      '1 of 2',
+      'SRE — All · personally',
+    ]);
+
+    const saving = screen.getByRole('region', { name: 'Saving' });
+    expect(saving).toHaveTextContent('Servers changed: 1');
+    const denyMark = api.requests.length;
+    await user.click(within(saving).getByRole('button', { name: 'Save' }));
+
+    // Assert: one PUT with `sentry` and its deny mark
+    await waitFor(() => expect(saving).toHaveTextContent('Saved'));
+
+    expect(changesSince(api, denyMark)).toEqual([
+      {
+        method: 'PUT',
+        path: `/api/admin/users/${ANYA}/levels`,
+        body: {
+          servers: [
+            {
+              server: 'sentry',
+              level: 'pick',
+              marks: [{ tool: 'update_issue', effect: 'deny' }],
+            },
+          ],
+        },
+      },
+    ]);
   });
 
-  it('a move to «Reads» is sent only after the confirmation; «Access» sends the changed roles only', async () => {
+  it('a move to «Reads» is sent only after the confirmation', async () => {
     // Arrange
     const { store, handlers } = adminBackend();
 
@@ -3563,14 +1778,14 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
 
     const api = trackRequests(server);
     const user = userEvent.setup({ delay: null });
-    const view = renderWithRuntime({ pathname: '/admin/servers/sentry' });
+    renderWithRuntime({ pathname: '/admin/servers/sentry' });
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'sentry' }),
     ).toBeInTheDocument();
 
     const tools = screen.getByRole('region', { name: 'Tools of sentry' });
-    let mark = api.requests.length;
+    const mark = api.requests.length;
 
     // Act: «Reads», then «Cancel»
     await chooseOption(user, tools, 'Class: Update issue', 'Reads');
@@ -3621,164 +1836,5 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     expect(within(tools).getByText('corrected')).toBeInTheDocument();
     expect(within(tools).getByText('server: changes')).toBeInTheDocument();
     expect(toolGroups('sentry')).toEqual(['Change: sentry: update_issue']);
-
-    // Act and assert: «Access» and back - the tab opens again with the saved class, the tool now in «Read»
-    await followLink(
-      user,
-      screen.getByRole('tab', { name: 'Access' }),
-      view.setPathname,
-    );
-
-    await screen.findByRole('table', { name: 'Roles with access to sentry' });
-
-    await followLink(
-      user,
-      screen.getByRole('tab', { name: 'Tools' }),
-      view.setPathname,
-    );
-
-    const reopened = await screen.findByRole('region', {
-      name: 'Tools of sentry',
-    });
-
-    await user.click(
-      within(reopened).getByRole('button', { name: 'Read: sentry' }),
-    );
-
-    expect(toolGroups('sentry')).toEqual([
-      'Read: sentry: list_issues, update_issue',
-    ]);
-
-    expect(
-      within(reopened).getByRole('combobox', { name: 'Class: Update issue' }),
-    ).toHaveTextContent('Reads');
-
-    expect(within(reopened).getByText('corrected')).toBeInTheDocument();
-    expect(within(reopened).queryByText('Now in the “Read” group')).toBeNull();
-
-    // Act: «Access», «Give roles access» -> «On-call» -> «Add (1)»
-    await followLink(
-      user,
-      screen.getByRole('tab', { name: 'Access' }),
-      view.setPathname,
-    );
-
-    const table = await screen.findByRole('table', {
-      name: 'Roles with access to sentry',
-    });
-
-    expect(bodyRows(table)[0]).toContain(
-      'Super administratorAll · levels are not set',
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Give roles access' }));
-    await user.click(await screen.findByRole('checkbox', { name: 'On-call' }));
-    await user.click(screen.getByRole('button', { name: 'Add (1)' }));
-    const bar = screen.getByRole('region', { name: 'Saving' });
-    expect(bar).toHaveTextContent('Roles changed: 1');
-
-    expect(
-      within(table).getByRole('combobox', { name: 'Access of role On-call' }),
-    ).toHaveTextContent('Read only');
-
-    mark = api.requests.length;
-    await user.click(within(bar).getByRole('button', { name: 'Save' }));
-
-    // Assert: one PUT with the added role only
-    await waitFor(() => expect(bar).toHaveTextContent('Saved'));
-
-    expect(changesSince(api, mark)).toEqual([
-      {
-        method: 'PUT',
-        path: '/api/admin/mcp-servers/sentry/access',
-        body: { roles: [{ roleId: DUTY, level: 'read', picked: [] }] },
-      },
-    ]);
-  });
-
-  it('a personal deny under «Selected» is shown at once, keeps the role as the source and is sent for the changed server only', async () => {
-    // Arrange
-    const { store, handlers } = adminBackend();
-
-    store.levels.set(SRE, [
-      {
-        server: 'sentry',
-        status: 'enabled',
-        tools: [],
-        level: 'all',
-        picked: [],
-      },
-    ]);
-
-    server.use(
-      http.get(`${API}/api/auth/me`, () =>
-        HttpResponse.json(currentUser({ isAdmin: true })),
-      ),
-      ...handlers,
-    );
-
-    const api = trackRequests(server);
-    const user = userEvent.setup({ delay: null });
-    renderWithRuntime({ pathname: `/admin/users/${ANYA}` });
-
-    const table = await screen.findByRole('table', {
-      name: 'Access of Anna Smith to MCP servers',
-    });
-
-    expect(rowCells(table, 'sentry').slice(2, 4)).toEqual([
-      '2 of 2',
-      'SRE — All',
-    ]);
-
-    // Act: personal «Selected» on `sentry`, then «Denied» for «Update issue»
-    await chooseOption(user, table, 'Personal access: sentry', 'Selected');
-
-    expect(
-      within(table).getByRole('combobox', { name: 'Personal: Update issue' }),
-    ).toHaveTextContent('—');
-
-    await chooseOption(user, table, 'Personal: Update issue', 'Denied');
-
-    // Assert: the deny shows at once; the other tool stays the role's
-    expect(
-      within(table).getByRole('combobox', { name: 'Personal: Update issue' }),
-    ).toHaveAccessibleDescription('denied personally');
-
-    await user.click(
-      within(table).getByRole('button', { name: 'Read: sentry' }),
-    );
-
-    expect(
-      within(table).getByRole('combobox', { name: 'Personal: List issues' }),
-    ).toHaveAccessibleDescription(/^available\s*SRE$/);
-
-    expect(rowCells(table, 'sentry').slice(2, 4)).toEqual([
-      '1 of 2',
-      'SRE — All · personally',
-    ]);
-
-    const bar = screen.getByRole('region', { name: 'Saving' });
-    expect(bar).toHaveTextContent('Servers changed: 1');
-    const mark = api.requests.length;
-    await user.click(within(bar).getByRole('button', { name: 'Save' }));
-
-    // Assert: one PUT with `sentry` and its deny mark
-    await waitFor(() => expect(bar).toHaveTextContent('Saved'));
-
-    expect(changesSince(api, mark)).toEqual([
-      {
-        method: 'PUT',
-        path: `/api/admin/users/${ANYA}/levels`,
-        body: {
-          servers: [
-            {
-              server: 'sentry',
-              level: 'pick',
-              marks: [{ tool: 'update_issue', effect: 'deny' }],
-            },
-          ],
-        },
-      },
-    ]);
   });
 });

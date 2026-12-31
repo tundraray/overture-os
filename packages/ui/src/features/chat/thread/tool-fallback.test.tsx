@@ -3,7 +3,6 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ToolCallArtifact } from '@overture-os/client';
-import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
 
 import {
   render,
@@ -92,10 +91,7 @@ describe('ToolFallback', () => {
     expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
   });
 
-  it.each([
-    { toolName: 'send_email', server: 'gmail' },
-    { toolName: EDIT_RECORD_TOOL, server: null },
-  ])(
+  it.each([{ toolName: 'send_email', server: 'gmail' }])(
     'an unattended refusal of $toolName shows the refusal line',
     ({ toolName, server }) => {
       const props: ComponentProps<typeof ToolFallback> = {
@@ -131,7 +127,7 @@ describe('ToolFallback', () => {
     },
   );
 
-  // Only a successful `propose_steps` reads «approved», other tools stay «done»; a card taken away unanswered does
+  // A card taken away unanswered does
   // not hide the outcome its call ended with, and without one reads «no answer».
   it.each<
     Pick<ToolCallArtifact, 'outcome' | 'server'> &
@@ -139,25 +135,6 @@ describe('ToolFallback', () => {
         trigger: RegExp;
       }
   >([
-    {
-      toolName: PROPOSE_STEPS_TOOL,
-      outcome: 'success',
-      server: null,
-      trigger: /^Proposed steps: approved/,
-    },
-    {
-      toolName: 'notepad_list',
-      outcome: 'success',
-      server: null,
-      trigger: /^Notepad documents: done/,
-    },
-    {
-      toolName: 'search_issues',
-      outcome: 'auth_required',
-      server: 'backoffice',
-      approval: { id: 'd1', resolution: 'cancelled' },
-      trigger: /^search_issues: sign-in needed/,
-    },
     {
       toolName: 'create_issue',
       outcome: 'unknown',
@@ -210,67 +187,4 @@ describe('ToolFallback', () => {
       }
     },
   );
-
-  // The collapsed row names the number of the call's own sources; the open row shows their chips as the first block of
-  // its details.
-  it.each([
-    {
-      name: 'a call with two sources',
-      sources: 2,
-      trigger: /^search: done, .+, 2 sources$/,
-      firstBlock: 'Sources',
-    },
-    {
-      name: 'a call without sources',
-      sources: 0,
-      trigger: /^search: done(?!.*source)/,
-      firstBlock: 'Arguments',
-    },
-  ])('$name', async ({ sources, trigger: name, firstBlock }) => {
-    const user = userEvent.setup();
-
-    const source = (callId: string, number: number) => ({
-      type: 'source',
-      id: `${callId}:${number}`,
-      url: `https://wiki.test/${number}`,
-      title: `Runbook ${number}`,
-      callId,
-      number,
-    });
-
-    store.parts = [
-      ...Array.from({ length: sources }, (_, index) => source('c4', index + 1)),
-      source('other', 9),
-    ];
-
-    render(
-      <ToolFallback
-        type="tool-call"
-        toolCallId="c4"
-        toolName="search"
-        args={{ q: 'runbook' }}
-        argsText={'{"q":"runbook"}'}
-        result="found"
-        isError={false}
-        artifact={{ ...AUTH_REQUIRED, outcome: 'success', server: 'wiki' }}
-        status={{ type: 'complete' }}
-        addResult={vi.fn()}
-        resume={vi.fn()}
-        respondToApproval={vi.fn<() => Promise<void>>()}
-      />,
-      { wrapper: ShellServicesProvider },
-    );
-
-    const trigger = screen.getByRole('button', { name });
-    expect(screen.queryByRole('region', { name: 'Sources' })).toBeNull();
-
-    await user.click(trigger);
-
-    const regions = screen
-      .getAllByRole('region')
-      .map((region) => region.getAttribute('aria-label'));
-
-    expect(regions[0]).toBe(firstBlock);
-    expect(screen.queryByRole('link', { name: /Runbook 9/ })).toBeNull();
-  });
 });

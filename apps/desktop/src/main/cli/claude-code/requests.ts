@@ -11,7 +11,7 @@ import type { CliPermission } from '@overture-os/contracts';
 import type { CliReply, CliTurnRun } from '../adapter';
 import { shownPath, textPart } from '../event-text';
 
-import { answersOf, mcpToolOf } from './calls';
+import { answersByQuestion, mcpToolOf } from './calls';
 import type { Translator } from './translator';
 
 type Input = Record<string, unknown>;
@@ -135,7 +135,10 @@ function permissionResult(
     case 'form':
       return {
         behavior: 'allow',
-        updatedInput: { ...input, answers: answersOf(input, reply.answers) },
+        updatedInput: {
+          ...input,
+          answers: answersByQuestion(input, reply.answers),
+        },
       };
     default:
       return { behavior: 'deny', message: 'The user declined this.' };

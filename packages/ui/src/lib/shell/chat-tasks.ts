@@ -17,8 +17,6 @@ import type { Resource } from '../index';
 
 /** The conversation's own task list as the panel's tab «Plan», its menu «+» and the feed's plan card read it. */
 export type ChatTasks = {
-  /** The conversation's root; null off a conversation and before its first read. */
-  rootAgentId: string | null;
   tasks: Resource<AgentTasksView>;
   /** «Plan» is in the menu «+»: it comes with the conversation's first task and stays. */
   tabShown: boolean;

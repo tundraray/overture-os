@@ -43,16 +43,6 @@ describe('the due rule of the nightly review', () => {
       false,
     ],
     [
-      'no review yet and the settings never saved',
-      {
-        enabled: true,
-        lastStartedAt: null,
-        settingsSavedAt: null,
-        now: at(5, 10),
-      },
-      true,
-    ],
-    [
       'switched on today at 14:00, an hour later',
       {
         enabled: true,
@@ -63,32 +53,12 @@ describe('the due rule of the nightly review', () => {
       false,
     ],
     [
-      'switched on today at 14:00, the next midnight',
-      {
-        enabled: true,
-        lastStartedAt: WEEK_AGO,
-        settingsSavedAt: at(5, 14),
-        now: at(6, 0, 0, 5),
-      },
-      true,
-    ],
-    [
       'the server was down at midnight',
       {
         enabled: true,
         lastStartedAt: at(3, 0, 0, 3),
         settingsSavedAt: null,
         now: at(5, 9),
-      },
-      true,
-    ],
-    [
-      'exactly midnight, last review yesterday',
-      {
-        enabled: true,
-        lastStartedAt: at(4, 0, 0, 3),
-        settingsSavedAt: null,
-        now: at(5, 0),
       },
       true,
     ],

@@ -41,24 +41,6 @@ function base64Url(buffer: ArrayBuffer): string {
     .replace(/=+$/, '');
 }
 
-/** A connection step that failed; the log names the step, never an endpoint or a key. */
-class ConnectStepError extends Error {
-  constructor(
-    readonly step: string,
-    readonly failure: unknown,
-  ) {
-    super(`push connection failed at ${step}`);
-  }
-}
-
-async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    throw new ConnectStepError(name, error);
-  }
-}
-
 /** The browser's subscription of this site's registration, read at the moment it is needed. */
 async function browserSubscription(): Promise<PushSubscription | null> {
   const registration = await navigator.serviceWorker.getRegistration();
@@ -145,32 +127,25 @@ export function createNotificationsStore({
     state.setState({ device: 'connecting' });
     logger.info('push: connecting', { language: next });
 
+    // The log names the step that failed, never an endpoint or a key.
+    let step = 'register';
+
     try {
-      await step('register', () => navigator.serviceWorker.register('/sw.js'));
-
-      const registration = await step(
-        'ready',
-        () => navigator.serviceWorker.ready,
-      );
-
-      const publicKey = await step('key', push.key);
-
-      const subscription = await step('subscribe', () =>
-        subscribe(registration, publicKey),
-      );
-
-      await step('save', () => save(subscription, next));
+      await navigator.serviceWorker.register('/sw.js');
+      step = 'ready';
+      const registration = await navigator.serviceWorker.ready;
+      step = 'key';
+      const publicKey = await push.key();
+      step = 'subscribe';
+      const subscription = await subscribe(registration, publicKey);
+      step = 'save';
+      await save(subscription, next);
       state.setState({ device: 'connected' });
       logger.info('push: connected', { language: next });
     } catch (error) {
-      const failed =
-        error instanceof ConnectStepError
-          ? error
-          : new ConnectStepError('unknown', error);
-
       logger.error('push: connection failed', {
-        step: failed.step,
-        ...describeFailure(failed.failure),
+        step,
+        ...describeFailure(error),
       });
 
       state.setState({ device: 'failed' });

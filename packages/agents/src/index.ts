@@ -151,7 +151,6 @@ export {
   ConversationCopies,
   type ConversationExport,
   ConversationOperations,
-  type DeepAgentRun,
   type HistoryWindow,
   isRetryable,
   QuestionInputSchema,

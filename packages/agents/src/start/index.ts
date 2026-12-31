@@ -13,7 +13,6 @@ export {
 } from './brief';
 export {
   type CatalogueLines,
-  CHAT_LISTING_BUDGET,
   chatListing,
   descriptionLine,
   inRootLaunchSet,
@@ -46,6 +45,7 @@ export {
 export {
   auditStartRefusal,
   chainModel,
+  MODEL_NOT_CONFIGURED,
   type NamedStartRequest,
   type NamedStartResolution,
   resolveNamedStart,

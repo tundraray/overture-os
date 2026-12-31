@@ -102,7 +102,7 @@ export function LaunchBlock({
   feedAgent: string | null;
   openAgent: OpenAgent;
   renderMarkdown: (text: string) => ReactNode;
-  onAnnounce?: (notice: SubagentAnnouncement) => void;
+  onAnnounce: (notice: SubagentAnnouncement) => void;
   children?: ReactNode;
 }) {
   const t = useTranslations('agents'),
@@ -266,7 +266,7 @@ export function LaunchBlock({
   const wasEnded = useRef(ended);
 
   const announce = useEffectEvent(() => {
-    for (const { ended } of items) if (ended) onAnnounce?.(ended);
+    for (const { ended } of items) if (ended) onAnnounce(ended);
   });
 
   useEffect(() => {

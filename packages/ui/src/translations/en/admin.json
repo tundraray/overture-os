@@ -119,8 +119,7 @@
     "tools": {
       "caption": "Access of {name} to MCP servers",
       "noServers": "No servers yet",
-      "noServersBefore": "Register a server in ",
-      "noServersLink": "“MCP servers”",
+      "noServersHint": "Register a server in <link>“MCP servers”</link>",
       "loadFailed": "Couldn't load the user's access",
       "superAdmin": "{name} is a super administrator: every tool of the enabled servers is available, except the ones turned off for everyone. Personal levels don't apply while the user holds this role."
     }
@@ -179,9 +178,7 @@
       "description": "The level is how many of a server’s tools the role gets. “Read only” and “All” also give the tools that appear on the server later; “Selected” gives only the checked ones.",
       "caption": "Access of the {role} role to MCP servers",
       "noServers": "No servers yet",
-      "noServersBefore": "Register a server in ",
-      "noServersLink": "“MCP servers”",
-      "noServersAfter": ", and it will appear here.",
+      "noServersHint": "Register a server in <link>“MCP servers”</link>, and it will appear here.",
       "loadFailed": "Couldn't load the role's access",
       "superAdmin": "This role has every tool of every enabled MCP server, except the ones turned off for everyone. Levels are not set for it.",
       "everyoneWarning": "The levels of this role apply to every user, including one who signs in for the first time."

@@ -120,11 +120,7 @@ export class McpAdminService {
   ): Promise<RefreshMcpToolsResponse> {
     const refresh = await mcpAnswer(this.registry.refreshTools(name, actor));
     await this.recordServerChange(actor, name, refresh);
-    return {
-      server: refresh.view,
-      added: [...refresh.added],
-      removed: [...refresh.removed],
-    };
+    return { added: [...refresh.added], removed: [...refresh.removed] };
   }
 
   /**

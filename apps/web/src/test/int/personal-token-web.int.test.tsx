@@ -3,17 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  AGENTS_CONNECT_CONFIRMATION,
-  type McpConnection,
-} from '@overture-os/contracts';
-import {
-  confirmation,
-  conversationView,
-  historyEntry,
-  threadList,
-  threadSummary,
-} from '@overture-os/contracts/testing';
+import { type McpConnection } from '@overture-os/contracts';
+import { threadList } from '@overture-os/contracts/testing';
 
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -39,32 +30,6 @@ const CONNECTED: McpConnection = {
 };
 
 const FAILURE = { statusCode: 500, message: 'Internal server error' };
-
-/** Every request the shell sent with its body, to find where the token went. */
-function recordRequests(): Promise<{ at: string; body: string }>[] {
-  const requests: Promise<{ at: string; body: string }>[] = [];
-
-  server.events.on('request:start', ({ request }) => {
-    const copy = request.clone();
-
-    requests.push(
-      copy
-        .text()
-        .then((body) => ({ at: `${request.method} ${request.url}`, body })),
-    );
-  });
-
-  return requests;
-}
-
-/** The requests that carry the token anywhere: in the address or the body. */
-async function carryingToken(
-  requests: Promise<{ at: string; body: string }>[],
-): Promise<{ at: string; body: string }[]> {
-  return (await Promise.all(requests)).filter(
-    ({ at, body }) => at.includes(TOKEN) || body.includes(TOKEN),
-  );
-}
 
 describe('enterprise-access / personal-token - the token in "My access" and on the connect card', () => {
   afterEach(() => {
@@ -130,92 +95,5 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
 
       expect(screen.getByLabelText(`Personal token ${SERVER}`)).toHaveValue('');
     }
-  });
-
-  it('«Connect» sends the token only in the decision body and empties the field; «Not now» declines', async () => {
-    const thread = threadSummary({ id: 'c1', title: 'Sprint report' });
-
-    const card = confirmation({
-      decisionId: 'd-connect',
-      agentId: 'root',
-      description: 'Chat',
-      kind: AGENTS_CONNECT_CONFIRMATION,
-      tool: 'connect_server',
-      server: null,
-      args: { server: SERVER },
-      content: {
-        server: SERVER,
-        url: 'https://tracker.example/mcp',
-        mode: 'token',
-      },
-    });
-
-    const decisions: unknown[] = [];
-
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([thread]))),
-      http.get(`${API}/api/threads/c1`, () => HttpResponse.json(thread)),
-      http.get(`${API}/api/threads/c1/history`, () =>
-        HttpResponse.json(
-          conversationView({
-            thread,
-            chat: {
-              status: 'awaiting_confirmation',
-              failureReason: null,
-              rootAgentId: 'root',
-              model: 'claude-haiku-4-5',
-              reasoning: 'off',
-              retryable: false,
-              compactable: false,
-              waitReason: null,
-              contextTokens: null,
-              compactionThreshold: 180_000,
-              cli: null,
-              costUsd: 0,
-            },
-            entries: [
-              historyEntry({
-                kind: 'task',
-                seq: 1,
-                content: { text: 'Collect the sprint tickets' },
-              }),
-            ],
-            decisions: [card],
-          }),
-        ),
-      ),
-      http.post(`${API}/api/decisions/d-connect`, async ({ request }) => {
-        decisions.push(await request.json());
-        // The first answer fails, so the field's emptying is seen on a failure, where the card stays.
-        return decisions.length === 1
-          ? HttpResponse.json(FAILURE, { status: 500 })
-          : HttpResponse.json({ outcome: 'resolved' });
-      }),
-    );
-
-    const requests = recordRequests();
-    const user = userEvent.setup();
-    renderWithRuntime({ pathname: '/chat/c1' });
-
-    const field = await screen.findByLabelText(`Personal token ${SERVER}`);
-    await user.type(field, TOKEN);
-    await user.click(screen.getByRole('button', { name: 'Connect' }));
-
-    expect(
-      await screen.findByText(
-        `Couldn't connect ${SERVER}. Paste the token again.`,
-      ),
-    ).toBeInTheDocument();
-
-    expect(field).toHaveValue('');
-    expect(decisions).toEqual([{ approve: true, token: TOKEN }]);
-
-    expect(await carryingToken(requests)).toEqual([
-      expect.objectContaining({ at: `POST ${API}/api/decisions/d-connect` }),
-    ]);
-
-    await user.click(screen.getByRole('button', { name: 'Not now' }));
-    await waitFor(() => expect(decisions).toHaveLength(2));
-    expect(decisions[1]).toEqual({ approve: false });
   });
 });

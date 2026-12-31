@@ -138,7 +138,7 @@ function startable(record: ResolvedRecord | null): ResolvedAgent | null {
   return record !== null && isStartable(record) ? record : null;
 }
 
-const MODEL_NOT_CONFIGURED: StartRefusal = {
+export const MODEL_NOT_CONFIGURED: StartRefusal = {
   kind: 'refused',
   reason: 'model_not_configured',
   model: null,

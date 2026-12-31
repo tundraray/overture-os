@@ -151,17 +151,6 @@ describe('an open app is served only when the viewer sees it', () => {
 
     expect(audit).toEqual([DENIED]);
   });
-
-  it('a visible app goes on with its active version', async () => {
-    const { service, audit } = serviceSeeing({ body: APP });
-
-    expect(await service.consentState(VIEWER, APP_ID)).toEqual({
-      version: ACTIVE_VERSION,
-      consented: false,
-    });
-
-    expect(audit).toEqual([]);
-  });
 });
 
 // Another's app runs its function and its MCP tool with the viewer's rights only after he consented to the
@@ -188,8 +177,6 @@ describe("a call of another's app waits for the viewer's consent to the active v
   };
 
   it.each<[string, keyof typeof CALLS, readonly number[]]>([
-    ['no consent: the function', 'function', []],
-    ['no consent: the tool', 'tool', []],
     ['consent to version 3 of 4: the function', 'function', [3]],
     ['consent to version 3 of 4: the tool', 'tool', [3]],
   ])('%s answers 403 APP_CONSENT_REQUIRED', async (_, call, consents) => {
@@ -213,7 +200,6 @@ describe("a call of another's app waits for the viewer's consent to the active v
     ['consent to the active version: the function', 'function', VIEWER, [4]],
     ['consent to the active version: the tool', 'tool', VIEWER, [4]],
     ['the owner without consent: the function', 'function', OWNER, []],
-    ['the owner without consent: the tool', 'tool', OWNER, []],
   ])('%s runs', async (_, call, viewerId, consents) => {
     const { service, audit, sources } = serviceSeeing({ body: APP, consents });
 
@@ -245,29 +231,16 @@ describe("a call of another's app waits for the viewer's consent to the active v
   });
 });
 
-// The viewer consents only to the version he saw while it is the active one; the owner stores no consent.
-// Catches: a consent to an inactive version stored, a row written for the owner.
+// The viewer consents only to the version he saw while it is the active one.
+// Catches: a consent to an inactive version stored.
 describe('a consent is given to the active version only', () => {
   it.each<[string, string, number, unknown, readonly number[]]>([
-    [
-      'the active version is stored',
-      VIEWER,
-      4,
-      { version: 4, consented: true },
-      [4],
-    ],
+    ['the active version is stored', VIEWER, 4, { consented: true }, [4]],
     [
       'another version answers 409 RECORD_VERSION_CONFLICT',
       VIEWER,
       3,
       { statusCode: 409, errorCode: 'RECORD_VERSION_CONFLICT' },
-      [],
-    ],
-    [
-      'the owner is answered consented without a row',
-      OWNER,
-      4,
-      { version: 4, consented: true },
       [],
     ],
   ])('%s', async (_, viewerId, version, expected, storedVersions) => {

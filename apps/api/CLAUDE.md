@@ -27,7 +27,7 @@ The HTTP API on NestJS and the composition point of the backend: `AppModule` wir
 - `pnpm --filter api typecheck`
 - `pnpm --filter api test`
 - `pnpm --filter api build`
-- `pnpm --filter api test:e2e` and `test:verify` — CI only, not run locally; these configs migrate the database in `DATABASE_URL` as soon as they load; point them only at a test database.
+- `pnpm --filter api test:e2e` — CI only, not run locally; its config migrates the database in `DATABASE_URL` as soon as it loads; point it only at a test database.
 - A module that implements a port for `AgentsModule` does not import it: the routes that need the services of `agents` live in a second module (`AccessModule` and `AccessAdminModule`).
 - A group of settings an administrator edits is one key of the `settings` table: its schema in `packages/contracts/src/settings.ts`, its default row in a migration. It is written only through `SettingsService` and read again at every use, with no cache.
 - A secret an administrator enters is never returned: the answer only says that it is set, a save without the field keeps the stored one, and the code that receives or reads it calls `rememberSecret`.

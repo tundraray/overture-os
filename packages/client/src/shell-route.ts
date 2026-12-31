@@ -229,12 +229,15 @@ export const adminPath = (section: AdminSection): string =>
 export const adminRecordPath = (section: AdminSection, key: string): string =>
   `${adminPath(section)}/${encodeURIComponent(key)}`;
 
-/** The only way a record tab after the first is addressed: `/admin/roles/<id>/models`. */
+/** The only way a record's tab is addressed: `/admin/roles/<id>/models`; "Tools" is the record's own address. */
 export const adminRecordTabPath = <S extends TabbedSection>(
   section: S,
   key: string,
-  tab: AdminRecordTab<S>,
-): string => `${adminRecordPath(section, key)}/${tab}`;
+  tab: 'tools' | AdminRecordTab<S>,
+): string => {
+  const record = adminRecordPath(section, key);
+  return tab === 'tools' ? record : `${record}/${tab}`;
+};
 
 /** The only way the panel's memory page path of a company deep agent is built. */
 export const adminMemoryPath = (key: string): string =>

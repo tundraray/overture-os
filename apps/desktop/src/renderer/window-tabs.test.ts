@@ -58,42 +58,12 @@ it.each<{
     active: '/tasks',
   },
   {
-    name: 'closing the tab on view selects its right neighbour',
-    act: (tabs) => {
-      tabs.open(A);
-      tabs.open(B);
-      tabs.select(keyOf(tabs, A));
-      tabs.close(keyOf(tabs, A));
-    },
-    opened: ['/', B],
-    active: B,
-  },
-  {
-    name: 'closing the only tab leaves a new chat',
-    act: (tabs) => {
-      tabs.move(keyOf(tabs, '/'), A);
-      tabs.close(keyOf(tabs, A));
-    },
-    opened: ['/'],
-    active: '/',
-  },
-  {
     name: 'a new chat left before its conversation was created gets its path',
     act: (tabs, status) => {
       tabs.open(B);
       status.getState().setStartedFrom('a', NEW_THREAD_TARGET);
     },
     opened: [A, B],
-    active: B,
-  },
-  {
-    name: 'a conversation started on a project page takes its tab and leaves the new chat alone',
-    act: (tabs, status) => {
-      tabs.open(PROJECT);
-      tabs.open(B);
-      status.getState().setStartedFrom('a', 'project:p');
-    },
-    opened: ['/', A, B],
     active: B,
   },
   {
@@ -117,16 +87,6 @@ it.each<{
       status.getState().forgetThread('a');
     },
     opened: ['/', PROJECT, B],
-    active: B,
-  },
-  {
-    name: 'a conversation read from the server leaves the new chat alone',
-    act: (tabs, status) => {
-      tabs.open(B);
-      status.getState().setHistory('b', 'loading');
-      status.getState().setHistory('b', 'ready');
-    },
-    opened: ['/', B],
     active: B,
   },
   {

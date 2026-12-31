@@ -8,10 +8,9 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
-    "test:e2e": "pnpm --filter api build && pnpm -r --workspace-concurrency=1 --if-present test:e2e",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "knip": "knip",
+    "format:check": "prettier --check --cache --cache-strategy content .",
+    "knip": "knip --cache",
     "knip:production": "knip --production",
     "duplicates": "jscpd --exit-code=1",
     "check": "turbo lint typecheck build test && knip && knip --production && jscpd --exit-code=1",
@@ -46,9 +45,7 @@
     "overrides": {
       "@assistant-ui/core": "0.3.40",
       "@assistant-ui/store": "0.3.26",
-      "@assistant-ui/tap": "0.9.28",
-      "@nestjs/mau>undici": "6.29.1",
-      "@nestjs/mau>inquirer": "8.2.7"
+      "@assistant-ui/tap": "0.9.28"
     }
   },
   "lint-staged": {

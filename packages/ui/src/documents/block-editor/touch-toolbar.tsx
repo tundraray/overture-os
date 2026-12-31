@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import type { BlockEditor } from './block-editor';
+import { insertAtBlock } from './blocks';
 import {
   CommentButton,
   FormatButtons,
@@ -36,11 +37,6 @@ export function TouchToolbar({ editor }: { editor: BlockEditor }) {
     act();
   };
 
-  const insert = (): void => {
-    const { block } = blocks.state.getState();
-    if (block !== null) menus.openInsert(block.pos);
-  };
-
   return (
     <Toolbar.Root
       ref={toolbarRef}
@@ -56,7 +52,7 @@ export function TouchToolbar({ editor }: { editor: BlockEditor }) {
           <ToolbarButton
             label={t('blocks.insert')}
             className={BUTTON}
-            onPress={inText(insert)}
+            onPress={inText(() => insertAtBlock(blocks, menus))}
           >
             <Plus aria-hidden />
           </ToolbarButton>

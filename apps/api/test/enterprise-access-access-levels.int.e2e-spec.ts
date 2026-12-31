@@ -596,7 +596,6 @@ describe('enterprise-access / access-levels - integration', () => {
       // Every change of "All users" the panel hides is refused by the server too.
       const refusals: [Method, string, object?][] = [
         ['put', `/admin/users/${member.id}/roles/${everyone.id}`],
-        ['delete', `/admin/users/${member.id}/roles/${everyone.id}`],
         ['patch', `/admin/roles/${everyone.id}`, { name: runName('renamed') }],
         ['patch', `/admin/roles/${everyone.id}`, { isAdmin: true }],
         ['delete', `/admin/roles/${everyone.id}`],

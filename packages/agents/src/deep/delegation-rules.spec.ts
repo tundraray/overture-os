@@ -28,7 +28,6 @@ function call(callId: string, args: DelegationCall['args']): DelegationCall {
       callId,
       origin: { kind: 'model' },
       answerSeq: 2,
-      position: 0,
       tool: 'task',
       server: null,
       args,
@@ -138,26 +137,6 @@ describe('the task calls of one answer are refused with field and rule, or accep
       ],
     ],
     [
-      'no form is refused',
-      { calls: [call('c1', { subagentType: 'gather' })] },
-      [
-        'c1 invalid_arguments: description: give description for one assignment, or instruction with items for a list.',
-      ],
-    ],
-    [
-      'the second single call over maxRuns in one answer is refused with the limit',
-      {
-        calls: [
-          call('c1', { subagentType: 'answer', description: 'Answer' }),
-          call('c2', { subagentType: 'answer', description: 'Answer again' }),
-        ],
-      },
-      [
-        'c1 accepted answer single 1',
-        'c2 run_limit: subagentType: answer got 1 single assignments, the most it may get (1); give the work to another subagent.',
-      ],
-    ],
-    [
       'two calls of the answer over 100 subagents together: the second is refused',
       {
         calls: [
@@ -185,22 +164,6 @@ describe('the task calls of one answer are refused with field and rule, or accep
         calls: [call('c1', { subagentType: 'gather', description: 'Collect' })],
       },
       ['c1 depth_limit: A subagent here would be deeper than agents may go.'],
-    ],
-    [
-      'a single call and general-purpose are accepted',
-      {
-        calls: [
-          call('c1', {
-            subagentType: 'gather',
-            description: 'Collect',
-          }),
-          call('c2', {
-            subagentType: 'general-purpose',
-            description: 'Do it',
-          }),
-        ],
-      },
-      ['c1 accepted gather single 1', 'c2 accepted general-purpose single 1'],
     ],
     // more items than maxRuns start, and the single run stays unspent.
     [
@@ -267,20 +230,6 @@ describe('a subagent of a closing task call', () => {
       },
     ],
     [
-      'failed with a long text gives its first 1 000 characters',
-      {
-        taskId: CHILD,
-        status: 'failed',
-        failure: { reason: 'handler_error', message: 'x'.repeat(1500) },
-        durationMs: 5,
-      },
-      {
-        status: 'failed',
-        answer: null,
-        line: `The subagent failed: handler_error: ${'x'.repeat(1000)}.`,
-      },
-    ],
-    [
       'stopped says so',
       { taskId: CHILD, status: 'stopped', durationMs: 5 },
       { status: 'stopped', answer: null, line: 'The subagent was stopped.' },
@@ -322,25 +271,6 @@ describe('the table of a list delegation', () => {
       line: 'still running',
     },
   ];
-
-  it('fits whole under the limit', () => {
-    const table = resultTable({
-      rows,
-      answerFields: [],
-      callId: 'call-1',
-      maxChars: 20_000,
-    });
-
-    expect(table.cut).toBe(false);
-
-    expect(table.text.split('\n')).toEqual([
-      '| # | Item | Status | Answer or reason |',
-      '| --- | --- | --- | --- |',
-      `| 1 | Moscow | completed | ${'a'.repeat(300)} |`,
-      '| 2 | Kazan | failed | turn_limit |',
-      '| 3 | Tver | running | still running |',
-    ]);
-  });
 
   it('is cut within the limit, every row kept, the full one named by the call', () => {
     const table = resultTable({

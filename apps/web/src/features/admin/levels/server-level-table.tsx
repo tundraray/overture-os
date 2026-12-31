@@ -11,6 +11,7 @@ import type {
 import {
   CAPTION,
   cn,
+  foldForMatch,
   Table,
   TableBody,
   TableCell,
@@ -115,11 +116,11 @@ export function ServerLevelTable<
     if (next === 'pick') draft.setExpanded(server, true);
   };
 
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
 
   const visible = servers.filter(
     (server) =>
-      server.server.toLocaleLowerCase().includes(needle) &&
+      foldForMatch(server.server).includes(needle) &&
       (filter === 'all' ||
         granted(server, draft.value(server.server)) ||
         draft.isChanged(server.server)),

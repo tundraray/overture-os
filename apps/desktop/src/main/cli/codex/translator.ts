@@ -6,6 +6,7 @@ import { outputTail } from '../../project-folder/program-output';
 import { ACTIONS_SERVER } from '../action-server';
 import type { CallBody, CallResult, CliTurnRun } from '../adapter';
 import { shown, textPart } from '../event-text';
+import { formOf } from '../question-form';
 
 import {
   isRunning,
@@ -14,7 +15,6 @@ import {
   type RunningItem,
 } from './calls';
 import type { Item, ItemOf, Notification, TurnError } from './protocol';
-import { formOf } from './questions';
 
 type Notice = Extract<CliCall, { name: 'cli_notice' }>['args'];
 
@@ -536,7 +536,6 @@ export function openTranslator({
     task: (id: string): string | undefined => threadOf(id).agent?.task,
     notice: (id: string, args: Notice, result?: CliCallOutcome): void =>
       notice(threadOf(id), args, result),
-    isOpen: (callId: string): boolean => open.has(callId),
     openCall: (id: string, callId: string, body: CallBody): void =>
       openCall(threadOf(id), callId, body),
     closeCall: (callId: string, result: CliCallOutcome): void =>

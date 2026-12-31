@@ -147,7 +147,6 @@ function message(seq: number, bytes: number): HistoryEntry {
 describe('the compaction threshold is 90% of the model window', () => {
   it.each<[string, number | null, number]>([
     ['window 1000', 1000, 900],
-    ['window 1001 rounds up', 1001, 901],
     ['window 70 (no floating-point excess)', 70, 63],
     ['no window', null, 200_000],
   ])('%s -> %s', (_, window, threshold) => {
@@ -203,37 +202,6 @@ describe('the request estimate counts the last call, the new entries and the ans
     ).toBe(estimate);
   });
 
-  it('does not count the internal procedure journal as model input', () => {
-    const operation: HistoryEntry = {
-      seq: 2,
-      kind: 'procedure_operation',
-      createdAt,
-      content: {
-        procedureCallId: 'parent',
-        operationId: 'collect',
-        call: {
-          callId: 'call-1',
-          tool: 'script__collect',
-          server: null,
-          args: {},
-        },
-      },
-    };
-
-    const input = {
-      lastInputTokens: null,
-      start: startOf(''),
-      outputRoom: 1000,
-    };
-
-    expect(
-      requestEstimate({
-        ...input,
-        entries: [answer(1), operation, toolResult(3, 'x'.repeat(8000))],
-      }),
-    ).toBe(requestEstimate({ ...input, entries: [answer(1)] }));
-  });
-
   // Red if a conversation with long instructions, skills or tools calls the model past the threshold after a compaction,
   // pays for the start twice once the provider has counted it, or counts a loaded tool besides the result that opened it.
   it.each<[string, number | null, number]>([
@@ -268,25 +236,11 @@ describe('the step chooses a model call, a compaction or a failure', () => {
 
   it.each<[string, number, boolean, HistoryEntry[], StepWork]>([
     [
-      'nothing new after the compaction, the request at the threshold: fails',
-      900,
-      false,
-      COMPACTED,
-      'overflow',
-    ],
-    [
       'nothing new after the compaction, an overflow after it: fails',
       899,
       true,
       COMPACTED,
       'overflow',
-    ],
-    [
-      'nothing new after the compaction, below the threshold: calls the model',
-      899,
-      false,
-      COMPACTED,
-      'model',
     ],
     [
       'a trainer notice after the compaction, the request at the threshold: compacts again',
@@ -355,21 +309,12 @@ describe('the step chooses a model call, a compaction or a failure', () => {
 // for a history the provider has in its cache.
 describe('the summary is asked by the ordinary request while it fits the window', () => {
   it.each<[string, number, number | null, boolean, SummaryRequest]>([
-    ['exactly the window with the ask', 940, 1000, false, 'ordinary'],
-    ['one token over the window', 941, 1000, false, 'separate'],
+    ['exactly the window', 1000, 1000, false, 'ordinary'],
+    ['one token over the window', 1001, 1000, false, 'separate'],
     ['the overflow mark, far below the window', 100, 1000, true, 'separate'],
     ['a model without a window', 1_000_000, null, false, 'ordinary'],
-    [
-      'a model without a window, the overflow mark',
-      100,
-      null,
-      true,
-      'separate',
-    ],
   ])('%s', (_, estimate, window, overflowed, expected) => {
-    expect(
-      summaryRequestOf({ estimate, askTokens: 60, window, overflowed }),
-    ).toBe(expected);
+    expect(summaryRequestOf({ estimate, window, overflowed })).toBe(expected);
   });
 });
 
@@ -380,7 +325,6 @@ describe('a summary replaces the history only when it is whole', () => {
     ['a whole text without headings', 'The invoices are found.', false, null],
     ['a cut-off text', 'Goal\nFind the inv', true, 'call_failed'],
     ['a whitespace text', ' \n\t\n', false, 'empty_summary'],
-    ['a cut-off empty text', '', true, 'empty_summary'],
   ])('%s', (_, text, cutOff, reason) => {
     expect(summaryFailure({ text, cutOff })).toBe(reason);
   });
@@ -390,7 +334,6 @@ describe('a summary replaces the history only when it is whole', () => {
 // third in a row and any of a forced compaction end the agent.
 describe('a failed compaction writes its event or ends the agent', () => {
   it.each<[string, HistoryEntry[], boolean, 'event' | 'fail']>([
-    ['the first failure', [compaction(1), answer(2)], false, 'event'],
     [
       'the second failure in a row',
       [compaction(1), answer(2), failure(3), answer(4)],

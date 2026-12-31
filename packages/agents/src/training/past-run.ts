@@ -28,7 +28,7 @@ const FIRST_PHRASE_MAX = 200;
 export interface PastRunDeps {
   readonly conversationRows: Pick<ConversationsRepository, 'find' | 'findMany'>;
   readonly documentRows: Pick<DocumentsRepository, 'listNotepad'>;
-  readonly history: Pick<History, 'after' | 'taskText'>;
+  readonly history: Pick<History, 'all' | 'taskText'>;
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
 }
 
@@ -125,7 +125,7 @@ function uncheckedArgs<T>(args: T, rejected: boolean) {
  * refused by the check without the rejected description and text (its refusal text is fixed and echoes neither).
  */
 async function callsOf(history: PastRunDeps['history'], runId: string) {
-  const entries = await history.after(runId, 0);
+  const entries = await history.all(runId);
 
   const origins = new Map(
     foldCalls(entries).map(({ callId, origin }) => [callId, origin]),
@@ -248,7 +248,7 @@ export async function profiledCalls(
 ): Promise<ProfiledCall[]> {
   const folded = await Promise.all(
     runTasks(past.tree, past.conversation).map(async (id) =>
-      foldCalls(await history.after(id, 0)),
+      foldCalls(await history.all(id)),
     ),
   );
 

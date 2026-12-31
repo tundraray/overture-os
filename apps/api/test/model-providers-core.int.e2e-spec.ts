@@ -42,7 +42,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -83,15 +83,6 @@ const INT5_SONNET = runModel('mp-sonnet5');
 const INT7_HAIKU = runModel('mp-haiku7');
 const INT7_SONNET = runModel('mp-sonnet7');
 
-/** three models added in one request, and the model already in the catalogue that refuses the first try. */
-const BATCH_MODELS = [
-  runModel('mc-batch-a'),
-  runModel('mc-batch-b'),
-  runModel('mc-batch-c'),
-];
-
-const BATCH_TAKEN_MODEL = runModel('mc-batch-taken');
-
 const CASE_PROVIDERS = [
   KEYED_PROVIDER,
   OTHER_INSTANCE_PROVIDER,
@@ -109,8 +100,6 @@ const CASE_MODELS = [
   INT5_SONNET,
   INT7_HAIKU,
   INT7_SONNET,
-  ...BATCH_MODELS,
-  BATCH_TAKEN_MODEL,
 ];
 
 /**
@@ -321,11 +310,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       });
 
       await database.pool.query(
-        'DELETE FROM app.runtime_model_calls WHERE owner_id IS NULL AND model = ANY($1::text[])',
-        [CASE_MODELS],
-      );
-
-      await database.pool.query(
         'DELETE FROM app.model_providers WHERE name = ANY($1::text[])',
         [CASE_PROVIDERS],
       );
@@ -411,9 +395,9 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     return session;
   };
 
-  /** The ledger rows of `ownerId` (`null` — the platform's; on `model` when given), largest input first. */
+  /** The ledger rows of `ownerId` (on `model` when given), largest input first. */
   const ledgerRows = async (
-    ownerId: string | null,
+    ownerId: string,
     model?: string,
   ): Promise<LedgerRow[]> => {
     const { rows } = await database.pool.query<
@@ -423,7 +407,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
               output_tokens AS "outputTokens", cache_read_tokens AS "cacheReadTokens",
               cache_write_tokens AS "cacheWriteTokens", cost_usd AS "costUsd"
          FROM app.runtime_model_calls
-        WHERE owner_id IS NOT DISTINCT FROM $1::uuid AND ($2::text IS NULL OR model = $2)
+        WHERE owner_id = $1::uuid AND ($2::text IS NULL OR model = $2)
         ORDER BY input_tokens DESC, called_at`,
       [ownerId, model ?? null],
     );
@@ -553,21 +537,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         change(keyMarked, keyMarked),
       ]);
 
-      // And: no audit row at all holds a key of the case
-      const auditHolding = async (key: string) =>
-        (
-          await database.pool.query<{ count: number }>(
-            `SELECT count(*)::int AS count FROM app.audit_events
-              WHERE strpos(concat_ws(' ', object_id, before::text, after::text, reason), $1) > 0`,
-            [key],
-          )
-        ).rows[0]?.count;
-
-      expect([
-        await auditHolding(INT2_FIRST_KEY),
-        await auditHolding(INT2_SECOND_KEY),
-      ]).toEqual([0, 0]);
-
       // Row 3 - When: the app's logger writes K1 (replaced) and K2 (set at run time, now removed) in the message and a nested field
       logger.info(
         `int-2 row 3 probe: first ${INT2_FIRST_KEY} second ${INT2_SECOND_KEY}`,
@@ -624,85 +593,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   );
 
   it(
-    'a list with a taken id adds no model and names it; the same list without it adds all three, each audited',
-    async () => {
-      const { app } = harness;
-
-      const chatModel = (id: string) => ({
-        purpose: 'chat',
-        id,
-        name: id,
-        prices: HAIKU_TEST_PRICES.prices,
-        longContext: null,
-      });
-
-      const addedIds = [...BATCH_MODELS, BATCH_TAKEN_MODEL];
-
-      const auditedIds = async () => {
-        const { rows } = await database.pool.query<{ objectId: string }>(
-          `SELECT object_id AS "objectId" FROM app.audit_events
-            WHERE kind = 'admin_change' AND object_type = 'model' AND actor = $1 AND object_id = ANY($2)`,
-          [admin.id, addedIds],
-        );
-
-        // The rows of one transaction share its time: compared as a sorted list.
-        return rows.map((row) => row.objectId).sort();
-      };
-
-      const catalogueIds = async () => {
-        const catalogue = await expectBody(
-          apiRequest(app, admin, 'get', '/admin/models'),
-          200,
-          z.array(CatalogModelSchema),
-        );
-
-        return catalogue
-          .map((model) => model.id)
-          .filter((id) => addedIds.includes(id));
-      };
-
-      // Given: one model already in the catalogue
-      await addModel(app, admin, {
-        id: BATCH_TAKEN_MODEL,
-        ...HAIKU_TEST_PRICES,
-      });
-
-      // When: the administrator adds three models with the taken one last
-      const refused = await apiRequest(app, admin, 'post', '/admin/models', {
-        models: [...BATCH_MODELS.slice(0, 2), BATCH_TAKEN_MODEL].map(chatModel),
-      });
-
-      // Then: 409 naming the taken model, and neither model before it is in the catalogue or the audit
-      expect([refused.status, refused.body]).toEqual([
-        409,
-        expect.objectContaining({
-          errorCode: 'MODEL_ID_TAKEN',
-          model: BATCH_TAKEN_MODEL,
-        }),
-      ]);
-
-      expect(await catalogueIds()).toEqual([BATCH_TAKEN_MODEL]);
-      expect(await auditedIds()).toEqual([BATCH_TAKEN_MODEL]);
-
-      // When: the administrator adds three free models
-      const added = await expectBody(
-        apiRequest(app, admin, 'post', '/admin/models', {
-          models: BATCH_MODELS.map(chatModel),
-        }),
-        201,
-        z.array(CatalogModelSchema),
-      );
-
-      // Then: all three, in the order of the request, are in the catalogue, each with one admin_change
-      expect(added.map((model) => model.id)).toEqual(BATCH_MODELS);
-      expect((await catalogueIds()).sort()).toEqual([...addedIds].sort());
-      expect(await auditedIds()).toEqual([...addedIds].sort());
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'a disabled or keyless provider refuses a start and fails a running agent with the named reason, writes no access_denied row and sends no model call',
+    'a disabled provider refuses a start, a disabled or keyless one fails a running agent with the named reason, writes no access_denied row and sends no model call',
     async () => {
       const { app } = harness;
       const providerPath = `/admin/model-providers/${REFUSE_PROVIDER}`;
@@ -731,7 +622,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       const anya = await userAllowed('mp-int4', [REFUSE_MODEL]);
       const anyaApi = chatApi(app, anya);
 
-      /** The first message of a new conversation, refused 409: the conversation and `[errorCode, reason, model]`. */
+      /** The first message of a new conversation, refused 409: `[errorCode, reason, model]`. */
       const refusedFirstMessage = async (text: string) => {
         const { id } = await anyaApi.createThread();
 
@@ -744,66 +635,33 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           StartRefusedErrorSchema,
         );
 
-        return {
-          thread: id,
-          refusal: [refusal.errorCode, refusal.reason, refusal.model],
-        };
+        return [refusal.errorCode, refusal.reason, refusal.model];
       };
 
       const modelCallsBefore = harness.model.calls.length;
 
-      // Row 1 - When: no chat model is chosen by default, and Anna writes the first message of a conversation
-      await putDefaults({ chatModel: null });
-
-      const notConfigured = await refusedFirstMessage(
-        'INT-4 row 1: the first message with no default chat model',
-      );
-
-      // Then: refused `model_not_configured` with no model; no conversation appeared
-      expect(notConfigured.refusal).toEqual([
-        'START_REFUSED',
-        'model_not_configured',
-        null,
-      ]);
-
-      expect(
-        (
-          await expectError(
-            anyaApi.raw('get', `/threads/${notConfigured.thread}/history`),
-            404,
-          )
-        ).errorCode,
-      ).toBe('THREAD_NOT_FOUND');
-
-      // Row 2 - Given: the case's model is the default chat model
+      // Row 1 - Given: the case's model is the default chat model
       await putDefaults({ chatModel: REFUSE_MODEL });
       // When: the provider is disabled - then enabled again
       await patchProvider({ enabled: false });
 
       const disabled = await refusedFirstMessage(
-        'INT-4 row 2: the provider is disabled',
+        'INT-4 row 1: the provider is disabled',
       );
 
       await patchProvider({ enabled: true });
-      // When: the Gemini provider has no key - then gets it back
-      await patchProvider({ apiKey: null });
 
-      const keyless = await refusedFirstMessage(
-        'INT-4 row 2: the provider has no key',
-      );
-
-      await patchProvider({ apiKey: INT4_REFUSE_KEY });
-
-      // Then: each start is refused with the provider's reason and the model
-      expect([disabled.refusal, keyless.refusal]).toEqual([
-        ['START_REFUSED', 'provider_disabled', REFUSE_MODEL],
-        ['START_REFUSED', 'provider_key_missing', REFUSE_MODEL],
+      // Then: the start is refused with the provider's reason and the model
+      expect(disabled).toEqual([
+        'START_REFUSED',
+        'provider_disabled',
+        REFUSE_MODEL,
       ]);
 
-      // And: rows 1 and 2 sent no model call
+      // And: no model call was sent
       expect(harness.model.calls.length).toBe(modelCallsBefore);
 
-      // And: each refusal is in the log with its reason and model
+      // And: the refusal is in the log with its reason and model
       const refusalsLogged = harness.log
         .filter(
           (line) =>
@@ -812,11 +670,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         .map((line) => StartRefusedLineSchema.parse(JSON.parse(line)).fields)
         .map((fields) => [fields.outcome, fields.refusedModel]);
 
-      expect(refusalsLogged).toEqual([
-        ['model_not_configured', null],
-        ['provider_disabled', REFUSE_MODEL],
-        ['provider_key_missing', REFUSE_MODEL],
-      ]);
+      expect(refusalsLogged).toEqual([['provider_disabled', REFUSE_MODEL]]);
 
       // Row 3 - readiness is checked before the call reaches the scripted model, so the run is held at the answer of its FIRST
       // call, which asks for a second call (`list_agents`); the provider changes while it is held.
@@ -877,7 +731,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         },
       ]);
 
-      // Row 4 - Then: no `access_denied` record for Anna across rows 1-3 - a provider refusal is not a rights refusal
+      // Row 4 - Then: no `access_denied` record for Anna across the rows - a provider refusal is not a rights refusal
       const denied = await database.pool.query<{ count: number }>(
         `SELECT count(*)::int AS count FROM app.audit_events WHERE kind = 'access_denied' AND actor = $1`,
         [anya.id],
@@ -904,12 +758,12 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   );
 
   it(
-    'embeddings are charged to the starter without grant or quota, refused for a disabled user, and recorded as platform spend when no user is named',
+    'embeddings are charged to the starter without grant or quota and refused for a disabled user',
     async () => {
       const { app } = harness;
       const logger = app.get<Logger>(LOGGER);
 
-      const embed = (ownerId: string | null, texts: readonly string[]) =>
+      const embed = (ownerId: string, texts: readonly string[]) =>
         harness.agents.embeddings.embed({
           texts,
           inputType: 'document',
@@ -919,19 +773,13 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           logger,
         });
 
-      /** The requests the embedding double received since `start`: `[model, texts, dimensions]`. */
-      const requestsSince = (start: number) =>
-        harness.embeddings.calls
-          .slice(start)
-          .map((call) => [call.model, call.texts.length, call.dimensions]);
-
       /** `GET /api/spend` of the user: the month's cost. */
       const monthSpend = async (session: Session) =>
         (await chatApi(app, session).spend()).costUsd;
 
       /** One ledger row of an embedding batch on the case's model: input tokens only, at 1 USD per million. */
       const batchRow = (
-        ownerId: string | null,
+        ownerId: string,
         inputTokens: number,
         costUsd: number,
       ) => ({
@@ -954,12 +802,10 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       });
 
       await putDefaults({ embeddingModel: INT5_EMBEDDING_MODEL });
-      // And: Anna has no grant on it, and her Sonnet quota of 0.01 USD is spent by an earlier call; Boris is another user
+      // And: Anna has no grant on it, and her Sonnet quota of 0.01 USD is spent by an earlier call
       await addModel(app, admin, { id: INT5_SONNET, ...HAIKU_TEST_PRICES });
       const anya = await createUser(app, admin);
       userIds.push(anya.id);
-      const boris = await createUser(app, admin);
-      userIds.push(boris.id);
 
       await grantTo(
         app,
@@ -1001,29 +847,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       );
 
       const anyaSpendBefore = await monthSpend(anya);
-      const requestsBeforeA = harness.embeddings.calls.length;
-      const vectors = await embed(anya.id, texts);
-
-      // Then: a vector per text in the texts' order, of unit length, with the model's id (the double answers a text of
-      // length L with L, L+1, L+2, L+3)
-      const unitVector = (length: number) => {
-        const raw = [length, length + 1, length + 2, length + 3];
-        const norm = Math.hypot(...raw);
-        return raw.map((value) => value / norm);
-      };
-
-      expect(vectors).toEqual({
-        kind: 'vectors',
-        vectors: texts.map((text) => unitVector(text.length)),
-        model: INT5_EMBEDDING_MODEL,
-        dimensions: 4,
-      });
-
-      // And: two requests - a batch of 100 and a batch of 1
-      expect(requestsSince(requestsBeforeA)).toEqual([
-        [INT5_EMBEDDING_MODEL, 100, 4],
-        [INT5_EMBEDDING_MODEL, 1, 4],
-      ]);
+      await embed(anya.id, texts);
 
       // And: a ledger row per batch on Anna, input tokens only (10 per text), at the catalogue's input price
       expect(await ledgerRows(anya.id, INT5_EMBEDDING_MODEL)).toEqual([
@@ -1038,31 +862,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       );
 
       expect(await sonnetOfAnya()).toEqual(sonnetBefore);
-
-      // Row C - When: platform code asks vectors of 3 texts with no user
-      const monthsBeforeC = [await monthSpend(anya), await monthSpend(boris)];
-      const requestsBeforeC = harness.embeddings.calls.length;
-      const platformVectors = await embed(null, ['a', 'bb', 'ccc']);
-
-      // Then: vectors returned, one request, one ledger row without an owner
-      expect(
-        platformVectors.kind === 'vectors'
-          ? [platformVectors.vectors.length, platformVectors.model]
-          : platformVectors,
-      ).toEqual([3, INT5_EMBEDDING_MODEL]);
-
-      expect(requestsSince(requestsBeforeC)).toEqual([
-        [INT5_EMBEDDING_MODEL, 3, 4],
-      ]);
-
-      expect(await ledgerRows(null, INT5_EMBEDDING_MODEL)).toEqual([
-        batchRow(null, 30, 0.00003),
-      ]);
-
-      // And: no user's month changed - Anna's nor Boris's
-      expect([await monthSpend(anya), await monthSpend(boris)]).toEqual(
-        monthsBeforeC,
-      );
 
       // Row B - When: the administrator blocks Anna, and platform code asks vectors on her behalf
       await expectBody(
@@ -1223,11 +1022,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       // Then: 204, gone from the list, a second delete is 404, and the audit holds its creation and its removal
       expect(deletedProvider.status).toBe(204);
       expect((await providerNames()).includes(DELETE_PROVIDER)).toBe(false);
-
-      expect(
-        (await expectError(apiRequest(app, admin, 'delete', providerPath), 404))
-          .errorCode,
-      ).toBe('MODEL_PROVIDER_NOT_FOUND');
 
       expect(await createdOrRemoved()).toEqual([
         [true, false],

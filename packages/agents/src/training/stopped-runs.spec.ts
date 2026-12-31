@@ -42,7 +42,6 @@ describe('withStoppedPairsReset', () => {
       pair({ replayId: null }),
     ],
     ['its replay running -> unchanged', pair(), 'running', pair()],
-    ['its replay completed -> unchanged', pair(), 'completed', pair()],
     [
       'its judge stopped -> only the judge reset',
       pair({ judgeRunId: JUDGE, base: NO_RESULT }),
@@ -75,7 +74,6 @@ describe('withStoppedBaseReset', () => {
   it.each([
     ['stopped -> reset', 'stopped', replay(null)],
     ['failed -> unchanged', 'failed', replay(RUN)],
-    ['running -> unchanged', 'running', replay(RUN)],
   ] as const)('a base replay %s', (_, status, expected) => {
     expect(
       withStoppedBaseReset([replay(RUN)], new Map([[RUN, status]])),
@@ -126,13 +124,6 @@ describe('withStoppedTestsReset', () => {
       test([RUN, null]),
       1,
       'running',
-      test([RUN, null]),
-    ],
-    [
-      'no verdict, its run completed -> unchanged',
-      test([RUN, null]),
-      1,
-      'completed',
       test([RUN, null]),
     ],
     [

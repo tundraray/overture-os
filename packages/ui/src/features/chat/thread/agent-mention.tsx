@@ -19,6 +19,7 @@ import {
 import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 
 import { useCompactCommand } from '../../../elements';
+import { foldForMatch } from '../../../lib';
 import { useShellServices } from '../../../lib/shell';
 import {
   COMPOSER_LIST_CLASS,
@@ -60,7 +61,7 @@ export function useAgentMention(
   const cliCommand =
     compactable &&
     /^\/\S*$/.test(text) &&
-    compactName.toLocaleLowerCase().includes(text.slice(1).toLocaleLowerCase());
+    foldForMatch(compactName).includes(foldForMatch(text.slice(1)));
 
   const triggers = useComposerTriggers({
     enabled: !cli || cliCommand,
@@ -127,11 +128,10 @@ function listAdapter(items: readonly TriggerItem[]): TriggerAdapter {
     categories: () => NO_CATEGORIES,
     categoryItems: () => NO_ITEMS,
     search: (query) => {
-      const wanted = query.toLocaleLowerCase();
+      const wanted = foldForMatch(query);
       return items.filter(
         (item) =>
-          serverMatched(item.type) ||
-          item.label.toLocaleLowerCase().includes(wanted),
+          serverMatched(item.type) || foldForMatch(item.label).includes(wanted),
       );
     },
   };

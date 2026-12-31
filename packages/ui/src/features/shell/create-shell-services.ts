@@ -78,13 +78,7 @@ function createHandoff(): Handoff {
 
   return Object.assign(store, {
     put: (page: string): void => store.setState({ page }),
-    take: (page: string): boolean => {
-      const handed = store.getState().page;
-      if (handed === null) return false;
-
-      store.setState({ page: null });
-      return handed === page;
-    },
+    clear: (): void => store.setState({ page: null }),
   });
 }
 
@@ -368,6 +362,15 @@ export function createShellServices({
   const leaveGuard = createLeaveGuard();
   const slots = createShellSlots(sections);
 
+  const makeSearch = (archived?: boolean) =>
+    createSearchStore({
+      api: apiClient,
+      feedTargets,
+      panel,
+      logger,
+      archived,
+    });
+
   return {
     apiClient,
     status,
@@ -419,44 +422,19 @@ export function createShellServices({
       return projects;
     },
     get search() {
-      search ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-      });
-
+      search ??= makeSearch();
       return search;
     },
     get archiveSearch() {
-      archiveSearch ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-        archived: true,
-      });
-
+      archiveSearch ??= makeSearch(true);
       return archiveSearch;
     },
     get paletteSearch() {
-      paletteSearch ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-      });
-
+      paletteSearch ??= makeSearch();
       return paletteSearch;
     },
     get conversationFind() {
-      conversationFind ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-      });
-
+      conversationFind ??= makeSearch();
       return conversationFind;
     },
     feedTargets,

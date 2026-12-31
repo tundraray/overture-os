@@ -25,6 +25,7 @@ import type { BlockEditor } from './block-editor';
 import { BlockFieldRoom } from './block-field-room';
 import { BlockMenu } from './block-menu';
 import { blockRect, blockUnder, firstLineCentre, gapAt } from './block-place';
+import { insertAtBlock } from './blocks';
 import { scrollerOf } from './text-place';
 import { useEdgeScroll } from './use-edge-scroll';
 
@@ -179,11 +180,6 @@ export function BlockField({
   const menuOpen = useStore(blocks.state, (state) => state.menuOpen);
   const { drag, onPointerDown } = useBlockDrag(editor, boxRef);
 
-  const insert = (): void => {
-    const { block } = blocks.state.getState();
-    if (block !== null) menus.openInsert(block.pos);
-  };
-
   return (
     <>
       <div
@@ -216,7 +212,7 @@ export function BlockField({
                   side="top"
                   tabIndex={-1}
                   className={`${FIELD_BUTTON} hidden @min-[560px]:inline-flex`}
-                  onClick={insert}
+                  onClick={() => insertAtBlock(blocks, menus)}
                 >
                   <Plus aria-hidden />
                 </TooltipIconButton>

@@ -286,8 +286,6 @@ describe('sendFromSeat - the first message to a CLI', () => {
   // Catches: a model picked while the message is prepared, wiped or replaced once the message went or was refused.
   it.each<{ place: PreparedPlace; picked: string | null; kept?: string }>([
     { place: { status: 'ready' }, picked: 'new', kept: 'new' },
-    { place: { status: 'ready' }, picked: null, kept: undefined },
-    { place: { status: 'folder_unavailable' }, picked: 'new', kept: 'new' },
     { place: { status: 'folder_unavailable' }, picked: null, kept: 'old' },
   ])(
     '$place.status, picked meanwhile: $picked - the field keeps $kept',

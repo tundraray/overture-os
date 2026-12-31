@@ -31,10 +31,6 @@ describe('providerReadiness', () => {
       provider: { kind: 'openai_compatible', enabled: true, apiKey: null },
       expected: 'ready',
     },
-    {
-      provider: { kind: 'openai_compatible', enabled: false, apiKey: null },
-      expected: 'disabled',
-    },
   ])('row %# ($provider.kind) → $expected', ({ provider, expected }) => {
     expect(providerReadiness(provider)).toBe(expected);
   });

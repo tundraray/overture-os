@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { threadRefusal } from '@overture-os/client';
+import { isApiRequestError } from '@overture-os/client';
 import {
   formFields,
   type Form,
@@ -118,7 +118,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
 
   /** A 400 with violations: the card goes to the step of the first refused field and shows them there. */
   const refuseWith = (error: unknown): void => {
-    const found = threadRefusal(error)?.violations ?? [];
+    const found = isApiRequestError(error) ? (error.violations ?? []) : [];
     const fields = formFields(form);
 
     const bound = found.filter((violation) =>
@@ -141,8 +141,6 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
     const at = form.steps.findIndex((candidate) =>
       stepIds(candidate).includes(bound[0].id),
     );
-
-    if (at === -1) return;
 
     goTo(at);
     pendingFocus.current = 'invalid';

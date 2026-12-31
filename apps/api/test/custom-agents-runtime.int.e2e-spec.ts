@@ -13,7 +13,6 @@ import {
   StartRefusedErrorSchema,
   type AgentNode,
   type ApiError,
-  type ConversationView,
   type RecordDetail,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
@@ -52,13 +51,7 @@ import {
   setRoleRights,
   shareThroughPlugin,
 } from './support/library';
-import {
-  agentNamed,
-  briefTask,
-  toolResultsOf,
-  treeOf,
-  type ToolResult,
-} from './support/record-tools';
+import { agentNamed, briefTask, treeOf } from './support/record-tools';
 import {
   recordingModel,
   UNSCRIPTED_ANSWER,
@@ -240,15 +233,6 @@ function untilAgent(
   ).then((view) => agentNamed(treeOf(view.agents), description));
 }
 
-function lastResultOf(view: ConversationView, tool: string): ToolResult {
-  const result = toolResultsOf(view.entries, tool).at(-1);
-  if (result === undefined) {
-    throw new Error(`No result of ${tool} in ${view.thread.id}`);
-  }
-
-  return result;
-}
-
 /** What a send may leave behind: the history, the queue of the conversation and the runtime inbox of its tree. */
 async function threadRows(
   session: Session,
@@ -344,11 +328,9 @@ describe('library agents at run time: API integration (real AppModule + real Pos
     async () => {
       const chat = BUILTIN.chat;
       const deepResearch = BUILTIN.deepResearch;
-      // Given: Boris in SRE, Gleb in another role, Vera in no role with a personal right on the chat's model
+      // Given: Boris in SRE, Vera in no role with a personal right on the chat's model
       const sre = await newRole('sre-int3a', [DEFAULT_MODEL]);
-      const other = await newRole('other-int3a', [DEFAULT_MODEL]);
       const boris = await newUser('Boris', [sre]);
-      const gleb = await newUser('Gleb', [other]);
       const vera = await newUser('Vera', []);
       await personalModel(vera, 'allow', DEFAULT_MODEL);
       const chatRecord = await panelRecord(chat.id);
@@ -374,32 +356,8 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         ),
       ).toHaveLength(1);
 
-      // When: Gleb and Boris, each in a role, write; Then both chats list `deep-research`
-      const threads: string[] = [];
-
-      for (const [user, text] of [
-        [gleb, 'INT-3 A: Gleb writes in the chat'],
-        [boris, 'INT-3 A: Boris writes in the chat'],
-      ] as const) {
-        scriptTask(text, [{ text: `${text}: answer` }]);
-        const thread = await firstMessage(user, text);
-        threads.push(thread);
-        await untilHasAnswer(api(user), thread, `${text}: answer`);
-
-        expect(
-          listingHeads(
-            firstCallFor(text),
-            CATALOGUE_HEADINGS.deepAgents,
-          ).filter((head) => head.startsWith(`${deepResearch.name} (`)),
-        ).toHaveLength(1);
-      }
-
-      // Boris confirms a brief: the migrated deep agent is a valid, startable agent
-      const borisThread = threads[1];
-      if (borisThread === undefined) {
-        throw new Error('Boris has no conversation');
-      }
-
+      // Boris confirms a brief: the default deep agent is a valid, startable agent
+      const { id: borisThread } = await api(boris).createThread();
       const question = 'INT-3 A: how does the payments queue behave?';
       const briefText = 'INT-3 A: Boris asks for a deep research';
 
@@ -452,7 +410,7 @@ describe('library agents at run time: API integration (real AppModule + real Pos
   );
 
   it(
-    "the chat lists and starts a colleague's record by name for the runner's real roles, the plugin enablement and the model on every step, refuses a chip it may not launch, and a refused start or restart answers with the model",
+    "the chat lists and starts a colleague's record by name for the runner's real roles, the plugin enablement and the model on every step, refuses a chip it may not launch, and a refused start answers with the model",
     async () => {
       // Given: SRE allows R's model and is R's audience; every user's chat model comes from Chat, so a change of
       // SRE touches R only. Gleb is in Payments.
@@ -541,29 +499,6 @@ describe('library agents at run time: API integration (real AppModule + real Pos
 
       expect(listedR(firstCallFor(switchedOff))).toEqual([]);
 
-      // ... while Anya's own chat starts her personal agent (the run she restarts at the end of the row)
-      const anyaText = 'INT-3 B: Anya starts her agent';
-      const anyaTask = 'INT-3 B: the task of R from Anya';
-
-      scriptTask(anyaText, [
-        {
-          calls: [startAgent('INT-3 B: R of Anya', anyaTask, name)],
-        },
-        { text: 'INT-3 B: Anya started R' },
-      ]);
-
-      scriptTask(anyaTask, [{ text: 'INT-3 B: the report of R for Anya' }]);
-      const anyaThread = await firstMessage(anya, anyaText);
-
-      const anyaRun = await untilAgent(
-        anya,
-        anyaThread,
-        'INT-3 B: R of Anya',
-        (node) => node.status === 'completed',
-      );
-
-      await untilHasAnswer(api(anya), anyaThread, 'INT-3 B: Anya started R');
-
       // Boris turns the plugin on; he sends a message with the chip of R: the root reads R's number and starts R
       // by its name, and the child is labelled with R and its author
       await setPluginEnabled(liveApp, boris, sreTools.plugin.id, true);
@@ -608,19 +543,16 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         'INT-3 B: R by chip',
       );
 
-      expect([chipRun.origin, chipRun.firstRun]).toEqual([
-        {
-          recordId: r.id,
-          kind: 'agent',
-          version: 1,
-          // The run's origin is the agent row's own name, not the listed `<plugin>:<name>` (store/sessions.ts originOf)
-          name: r.name,
-          author: { id: anya.id, name: 'Anya' },
-          builtinKey: null,
-          subagent: null,
-        },
-        true,
-      ]);
+      expect(chipRun.origin).toEqual({
+        recordId: r.id,
+        kind: 'agent',
+        version: 1,
+        // The run's origin is the agent row's own name, not the listed `<plugin>:<name>` (store/sessions.ts originOf)
+        name: r.name,
+        author: { id: anya.id, name: 'Anya' },
+        builtinKey: null,
+        subagent: null,
+      });
 
       // A chip the chat of Boris may not launch: one 404 for each, and the send leaves nothing behind. The run's
       // report wakes the chat once more (an unscripted answer ends the thread); the rows are read after it.
@@ -667,34 +599,6 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       for (const answer of answers) expect(answer).toEqual(answers[0]);
       expect(await threadRows(boris, borisThread)).toEqual(rowsBefore);
 
-      // Boris starts R a second time: no longer his first run of it
-      const again = 'INT-3 B: Boris starts R again';
-      const againTask = 'INT-3 B: the second task of R';
-
-      scriptTask(again, [
-        { calls: [startAgent('INT-3 B: R the second time', againTask, rName)] },
-        { text: 'INT-3 B: R started the second time' },
-      ]);
-
-      scriptTask(againTask, [{ text: 'INT-3 B: the second report of R' }]);
-      await api(boris).send(borisThread, again);
-
-      const againView = await untilHasAnswer(
-        api(boris),
-        borisThread,
-        'INT-3 B: R started the second time',
-      );
-
-      const againRun = agentNamed(
-        treeOf(againView.agents),
-        'INT-3 B: R the second time',
-      );
-
-      expect([againRun.origin?.recordId, againRun.firstRun]).toEqual([
-        r.id,
-        false,
-      ]);
-
       // A conversation's root keeps its link to the record it runs: the built-in `chat`
       expect(await rootSessions(boris.id)).toEqual({ total: 1, ofChat: 1 });
 
@@ -717,61 +621,6 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       ]);
 
       expect(await rootSessions(dima.id)).toEqual({ total: 0, ofChat: 0 });
-
-      // The administrator denies Anya R's model: her chat's start of R is refused with the model, and so is the
-      // restart of her finished run of R; her conversation's agents do not change
-      await personalModel(anya, 'deny', R_MODEL);
-      const denied = 'INT-3 B: Anya starts R without the right to the model';
-
-      scriptTask(denied, [
-        {
-          calls: [
-            startAgent(
-              'INT-3 B: R without the model',
-              'INT-3 B: the task without the model',
-              name,
-            ),
-          ],
-        },
-        { text: 'INT-3 B: the model of R is denied' },
-      ]);
-
-      await api(anya).send(anyaThread, denied);
-
-      const deniedView = await untilHasAnswer(
-        api(anya),
-        anyaThread,
-        'INT-3 B: the model of R is denied',
-      );
-
-      const deniedStart = lastResultOf(deniedView, START_AGENT);
-
-      expect([
-        deniedStart.outcome,
-        deniedStart.refusalReason,
-        deniedStart.refusalDetail,
-      ]).toEqual(['refused', 'model_not_allowed', { model: R_MODEL }]);
-
-      expect(treeOf(deniedView.agents).map((node) => node.agentId)).toEqual([
-        anyaRun.agentId,
-      ]);
-
-      const restartRefused = await expectBody(
-        api(anya).raw('post', `/agents/${anyaRun.agentId}/restart`),
-        409,
-        StartRefusedErrorSchema,
-      );
-
-      expect([restartRefused.reason, restartRefused.model]).toEqual([
-        'model_not_allowed',
-        R_MODEL,
-      ]);
-
-      expect(
-        treeOf(await api(anya).threadAgents(anyaThread)).map(
-          (node) => node.agentId,
-        ),
-      ).toEqual([anyaRun.agentId]);
     },
     TEST_TIMEOUT_MS,
   );

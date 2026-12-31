@@ -73,11 +73,7 @@ export function ReasoningRoot({
   );
 }
 
-function ReasoningFade({
-  side = 'bottom',
-  className,
-  ...props
-}: React.ComponentProps<'div'> & { side?: 'top' | 'bottom' }) {
+function ReasoningFade({ side = 'bottom' }: { side?: 'top' | 'bottom' }) {
   if (side === 'top') {
     return (
       <div
@@ -87,9 +83,7 @@ function ReasoningFade({
           'bg-[linear-gradient(to_bottom,var(--color-background),transparent)]',
           'fade-in-0 animate-in',
           'animation-duration-(--duration-normal)',
-          className,
         )}
-        {...props}
       />
     );
   }
@@ -102,9 +96,7 @@ function ReasoningFade({
         'bg-[linear-gradient(to_top,var(--color-background),transparent)]',
         'fade-in-0 animate-in',
         'animation-duration-(--duration-normal)',
-        className,
       )}
-      {...props}
     />
   );
 }
@@ -112,9 +104,7 @@ function ReasoningFade({
 function ReasoningTrigger({
   active,
   duration,
-  className,
-  ...props
-}: React.ComponentProps<typeof CollapsibleTrigger> & {
+}: {
   active?: boolean;
   duration?: number | undefined;
 }) {
@@ -123,8 +113,7 @@ function ReasoningTrigger({
   return (
     <CollapsibleTrigger
       data-slot="reasoning-trigger"
-      className={cn(TIMELINE_ROW_CLASS, className)}
-      {...props}
+      className={TIMELINE_ROW_CLASS}
     >
       <BrainIcon
         aria-hidden
@@ -145,10 +134,12 @@ function ReasoningTrigger({
 }
 
 function ReasoningContent({
-  className,
+  busy,
   children,
-  ...props
-}: React.ComponentProps<typeof CollapsibleContent>) {
+}: {
+  busy: boolean;
+  children: React.ReactNode;
+}) {
   const isPreview = useContext(ReasoningPreviewContext);
 
   return (
@@ -162,9 +153,8 @@ function ReasoningContent({
         'data-closed:fill-mode-forwards',
         'data-closed:pointer-events-none',
         '[--tw-duration:var(--duration-normal)]',
-        className,
       )}
-      {...props}
+      aria-busy={busy}
     >
       <ReasoningFade side="top" />
       {children}
@@ -173,11 +163,7 @@ function ReasoningContent({
   );
 }
 
-function ReasoningText({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<'div'>) {
+function ReasoningText({ children }: { children: React.ReactNode }) {
   const isPreview = useContext(ReasoningPreviewContext);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -236,11 +222,7 @@ function ReasoningText({
     <div
       ref={scrollRef}
       data-slot="reasoning-text"
-      className={cn(
-        'relative z-0 max-h-64 overflow-y-auto py-1 text-ui text-pretty',
-        className,
-      )}
-      {...props}
+      className="relative z-0 max-h-64 overflow-y-auto py-1 text-ui text-pretty"
     >
       <div ref={contentRef} className="guide-line space-y-2 pe-2">
         {children}
@@ -274,7 +256,7 @@ export function ReasoningBody({
       ) : (
         <ReasoningTrigger active={streaming} duration={duration} />
       )}
-      <ReasoningContent aria-busy={streaming}>
+      <ReasoningContent busy={streaming}>
         <ReasoningText>{children}</ReasoningText>
       </ReasoningContent>
     </>

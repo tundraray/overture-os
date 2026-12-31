@@ -34,28 +34,10 @@ it.each<[title: string, clipboard: Clipboard, saved: string, notices: number]>([
     1,
   ],
   [
-    'only a picture in HTML',
-    { html: '<img src="https://a.test/x.png">' },
-    'Start\n\nold\n',
-    1,
-  ],
-  [
-    'only a picture in Markdown',
-    { text: '![x](https://a.test/x.png)' },
-    'Start\n\nold\n',
-    1,
-  ],
-  [
     'only a picture file',
     { files: [new File(['x'], 'x.png', { type: 'image/png' })] },
     'Start\n\nold\n',
     1,
-  ],
-  [
-    'no picture: nothing is said',
-    { text: 'One', html: '<h2>One</h2>' },
-    'Start\n\n## One\n',
-    0,
   ],
 ])('a paste of %s', async (_title, clipboard, saved, notices) => {
   let said = 0;

@@ -80,12 +80,8 @@ export class ProvidersService {
   }
 
   /** The enabled providers in creation order: the buttons of the sign-in page. */
-  async buttons(): Promise<ProviderButtonList> {
-    const rows = await this.providers.listEnabled();
-    return rows.map((row) => ({
-      ...row,
-      type: ProviderTypeSchema.parse(row.type),
-    }));
+  buttons(): Promise<ProviderButtonList> {
+    return this.providers.listEnabled();
   }
 
   /** One provider with the data for its registration at the provider. 404 PROVIDER_NOT_FOUND. */
@@ -207,7 +203,6 @@ export class ProvidersService {
       type: provider.type,
       name: provider.name,
       enabled: provider.enabled,
-      complete: isComplete(provider.type, provider.options),
       options: toOptionsView(provider.type, provider.options),
       providerData: {
         redirectUri: redirectUriOf(publicUrl, provider.id),

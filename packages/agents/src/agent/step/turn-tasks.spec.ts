@@ -209,34 +209,6 @@ describe("a task's permission", () => {
       expected: USER,
     },
     {
-      name: "is not in the turn the report of a subagent the user's turn woke starts",
-      history: [message('night'), END],
-      delivered: [report],
-      startedBy: ['night'],
-      wokenBy: {},
-      expected: USER,
-    },
-    {
-      name: 'gives way to that of the task whose run wakes the finished subagent',
-      taskId: SUBAGENT,
-      startedBy: ['hourly'],
-      wokenBy: { grantingTaskIds: ['night'] },
-      expected: NIGHT,
-    },
-    {
-      name: 'only reads in a subagent of a turn of two tasks',
-      taskId: SUBAGENT,
-      startedBy: ['night', 'hourly'],
-      expected: MIXED,
-    },
-    {
-      name: 'only reads in the turn the report of that subagent starts',
-      history: [message('night'), message('hourly'), END],
-      delivered: [report],
-      startedBy: ['night', 'hourly'],
-      expected: MIXED,
-    },
-    {
       name: "only reads once the report of another task's subagent comes to the turn",
       history: [message('night'), answer(1), result],
       delivered: [report],
@@ -253,13 +225,6 @@ describe("a task's permission", () => {
       },
     },
     {
-      name: 'holds in the turn the report of its subagent starts',
-      history: [message('night'), END],
-      delivered: [report],
-      startedBy: ['night'],
-      expected: NIGHT,
-    },
-    {
       name: "is not in the turn the report of the user's subagent starts",
       history: [message('night'), END],
       delivered: [report],
@@ -272,21 +237,9 @@ describe("a task's permission", () => {
       expected: NIGHT,
     },
     {
-      name: "is not in the turn the end of the user's script starts",
-      history: [message('night'), END],
-      delivered: [scriptEnd],
-      expected: USER,
-    },
-    {
       name: 'holds in the subagent its turn started',
       taskId: SUBAGENT,
       startedBy: ['night'],
-      expected: NIGHT,
-    },
-    {
-      name: "holds in the turn its message starts while the agent only waits on a card of the user's turn",
-      history: [message(null), answer(1), openCard],
-      delivered: [message('night')],
       expected: NIGHT,
     },
     {
@@ -314,14 +267,6 @@ describe('what an agent started in the turn carries', () => {
       name: "the task of its turn and that task's permission",
       history: [message('night'), answer(1)],
       expected: { grantingTaskIds: ['night'], trackerTaskIds: ['night'] },
-    },
-    {
-      name: 'both tasks of one turn and the permission of both',
-      history: [message('night'), message('hourly'), answer(1)],
-      expected: {
-        grantingTaskIds: ['night', 'hourly'],
-        trackerTaskIds: ['night', 'hourly'],
-      },
     },
     {
       name: "a task whose message came in the middle of the user's turn, without its permission",

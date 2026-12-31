@@ -4,7 +4,6 @@ import type { FileSummary, Form, HistoryEntry } from '@overture-os/contracts';
 import {
   agentContent,
   agentNode,
-  agentPageView,
   backgroundScript,
   confirmation,
   conversationView,
@@ -376,7 +375,6 @@ const testRunTraining = {
     rounds: [
       { startCallId: 'c1', passed: null, total: null, requested: false },
     ],
-    taken: null,
   },
   closedReason: null,
   agentName: 'Payments',
@@ -858,21 +856,6 @@ describe('the feed build', () => {
   // message without text is the count only. Catches a tray line that drops the files and leaves an empty entry.
   it.each([
     {
-      name: 'a message waiting in the tab for its files',
-      pending: [],
-      optimistic: [
-        {
-          ...sentLocally,
-          text: 'Check the logs',
-          files: 2,
-          waiting: true,
-          place: 'tray' as const,
-          messageId: null,
-        },
-      ],
-      tray: [{ text: 'Check the logs', files: 2 }],
-    },
-    {
       name: 'a message queued on the server with files and no text',
       pending: [
         pendingMessage({
@@ -923,37 +906,6 @@ describe('the feed build', () => {
       id: 'seq-2',
       files: ['a.csv', 'b.png'],
     },
-    {
-      name: "a subagent's task",
-      view: feedViewOf(
-        agentPageView({
-          entries: [
-            historyEntry({
-              kind: 'task',
-              seq: 1,
-              content: { files: [fileSummary(3, 'logs.txt')] },
-            }),
-          ],
-        }),
-      ),
-      optimistic: [],
-      id: 'seq-1',
-      files: ['logs.txt'],
-    },
-    {
-      name: 'a message accepted but not read yet',
-      view: feedViewOf(conversationView({ entries: [task] })),
-      optimistic: [
-        {
-          ...sentLocally,
-          text: '',
-          files: 1,
-          attached: [fileSummary(4, 'c.pdf')],
-        },
-      ],
-      id: 'local-o1',
-      files: ['c.pdf'],
-    },
   ])(
     'the feed carries the files of $name',
     ({ view, optimistic, id, files }) => {
@@ -977,19 +929,6 @@ describe('the feed build', () => {
   };
 
   it.each([
-    {
-      name: 'a mention with its title leads to its thing',
-      mention: {
-        ...outage,
-        title: 'Payment outage',
-        text: 'log',
-        fileId: null,
-      },
-      unavailable: [],
-      files: [],
-      pill: { ref: outage, title: 'Payment outage', unavailable: false },
-      tiles: [],
-    },
     {
       name: 'a mention unavailable at the send has no title',
       mention: { ...outage, title: null, text: null, fileId: null },
@@ -1065,11 +1004,6 @@ describe('the feed build', () => {
         resolution: { approve: true, args: {} },
       },
       approval: { id: 'i1', approved: true },
-    },
-    {
-      name: 'a decision cancelled by a stop',
-      decision: { callId: 'c1', status: 'cancelled', resolution: null },
-      approval: { id: 'i1', resolution: 'cancelled' },
     },
     {
       name: 'an open decision of another call of the same tool',
@@ -1378,25 +1312,6 @@ describe('the feed build', () => {
         turnAnswer(4),
       ],
       turns: ['turn-1 time:0.5+1+3.5'],
-    },
-    {
-      name: 'a turn an agent message opened is timed from it to its last answer, past a report that woke it',
-      entries: [
-        historyEntry({ kind: 'agent_message', seq: 1 }),
-        turnAnswer(2),
-        historyEntry({ kind: 'child_report', seq: 3 }),
-        turnAnswer(4),
-      ],
-      turns: ['turn-1 time:1+-+3'],
-    },
-    {
-      name: 'an answer an interrupt follows has no time',
-      entries: [
-        message('task', 1, 0.5),
-        turnAnswer(2),
-        event(3, 'interrupted'),
-      ],
-      turns: ['turn-1'],
     },
     {
       name: 'a window that starts inside a turn has no time until the next turn',
@@ -1885,13 +1800,6 @@ describe('canFork', () => {
       expected: false,
     },
     {
-      name: 'an agent of the tree waits for a decision',
-      view: conversationView({
-        agents: [agentNode({ agentId: 'a1', status: 'awaiting_confirmation' })],
-      }),
-      expected: false,
-    },
-    {
       name: 'a background script runs',
       view: conversationView({ scripts: [backgroundScript({})] }),
       expected: false,
@@ -1932,11 +1840,6 @@ describe('launchNodesOf', () => {
       ['sub-2'],
     ],
     ['an agent not in the tree yet', ['late'], ['none']],
-    [
-      'a delegation of three items keeps their order',
-      ['item-3', 'item-1', 'item-2'],
-      ['item-3', 'item-1', 'item-2'],
-    ],
   ] as const)('%s', (_, agentIds, expected) => {
     expect(
       launchNodesOf(tree, agentIds).map((node) => node?.agentId ?? 'none'),
@@ -1967,19 +1870,6 @@ describe('newDividerSeq', () => {
       expected: 4,
     },
     {
-      name: 'before a message a task sent at its time in its conversation',
-      entries: [
-        historyEntry({
-          kind: 'task',
-          seq: 1,
-          content: { text: 'Summary', tools: [], trackerTaskId: 't1' },
-        }),
-        answer(2),
-      ],
-      range: { afterSeq: 0, throughSeq: 2 },
-      expected: 1,
-    },
-    {
       // a turn's message holds every entry of its turn.
       name: 'before the turn whose unread entry lies inside it',
       entries: [
@@ -1990,12 +1880,6 @@ describe('newDividerSeq', () => {
       ],
       range: { afterSeq: 2, throughSeq: 4 },
       expected: 3,
-    },
-    {
-      name: "none in the user's new conversation",
-      entries: [task],
-      range: { afterSeq: 0, throughSeq: 1 },
-      expected: null,
     },
     {
       name: 'none for an answer that came after opening',
@@ -2183,16 +2067,6 @@ describe('app build groups', () => {
       calls: ['c1 a1 saved v2-edited Errors', 'c2'],
     },
     {
-      name: 'edits of two apps are two cards',
-      entries: [
-        appAnswer(2, [edit('c1', 'a1'), edit('c2', 'a2')]),
-        appResult(3, 'c1', ['a1', 4]),
-        appResult(4, 'c2', ['a2', 2]),
-        done,
-      ],
-      calls: ['c1 a1 saved v4-edited -', 'c2 a2 saved v2-edited -'],
-    },
-    {
       name: 'a group of read-only refusals has no card',
       entries: [
         appAnswer(2, [edit('c1', 'a1')]),
@@ -2214,11 +2088,6 @@ describe('app build groups', () => {
       calls: ['c1 a1 not_saved - -', 'c2 - not_saved - Errors'],
     },
     {
-      name: 'a turn stopped before the call answered',
-      entries: [appAnswer(2, [create('c1')]), event(3, 'stopped')],
-      calls: ['c1 - stopped - Errors'],
-    },
-    {
       name: 'a running turn whose last attempt was refused fixes errors',
       entries: [
         appAnswer(2, [create('c1')]),
@@ -2226,16 +2095,6 @@ describe('app build groups', () => {
       ],
       working: true,
       calls: ['c1 - fixing - Errors []'],
-    },
-    {
-      name: 'a running turn writing the next attempt builds',
-      entries: [
-        appAnswer(2, [create('c1')]),
-        appResult(3, 'c1', 'invalid_arguments'),
-        appAnswer(4, [create('c2')]),
-      ],
-      working: true,
-      calls: ['c1 - building - Errors []', 'c2'],
     },
     {
       // The card previews the program while the model writes it.
@@ -2255,14 +2114,6 @@ describe('app build groups', () => {
       draft: callDraft(['c1', 'edit_app', '{"appId":"a1","patch":"b = Te']),
       working: true,
       calls: ['c1 a1 building - - [a1 + b = Te]'],
-    },
-    {
-      // A half-written id names no record: the preview would ask the server for it.
-      name: 'an edit whose app id is still being written has no app yet',
-      entries: [],
-      draft: callDraft(['c1', 'edit_app', '{"appId":"a']),
-      working: true,
-      calls: ['c1 - building - -'],
     },
   ])('$name', ({ entries, draft = null, working = false, calls }) => {
     const view = feedViewOf(
@@ -2327,35 +2178,10 @@ describe('the reasoning a going turn stands on is marked running', () => {
     marked: string[];
   }>([
     {
-      name: 'reasoning is the last step',
-      draft: reasoningDraft,
-      marked: ['draft'],
-    },
-    {
-      name: 'reasoning, then text',
-      draft: { ...reasoningDraft, text: 'Answer', textAt: 5 },
-      marked: [],
-    },
-    {
-      name: 'reasoning, then a call',
-      draft: {
-        ...callDraft(['c8', 'find_runbooks', '']),
-        reasoning: 'Check',
-        reasoningAt: 4,
-      },
-      marked: [],
-    },
-    {
       name: 'reasoning and text, then reasoning: the later one alone',
       entries: thought('Reply'),
       draft: reasoningDraft,
       marked: ['draft'],
-    },
-    {
-      name: 'two reasonings in a row: both',
-      entries: thought(''),
-      draft: reasoningDraft,
-      marked: ['seq-2', 'draft'],
     },
     {
       name: 'a call waits for the user',

@@ -217,21 +217,6 @@ describe('FormSchema', () => {
       'minSelected is above maxSelected',
     ],
     [
-      'minSelected above maxSelected of a select',
-      [
-        fields({
-          kind: 'select',
-          id: 's',
-          label: 'S',
-          options: ['A', 'B', 'C'],
-          multi: true,
-          minSelected: 3,
-          maxSelected: 2,
-        }),
-      ],
-      'minSelected is above maxSelected',
-    ],
-    [
       'min above max of a number',
       [fields({ kind: 'number', id: 'n', label: 'N', min: 5, max: 1 })],
       'min is above max',

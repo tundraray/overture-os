@@ -42,7 +42,6 @@ import {
   type FileSummary,
   type ForkRequest,
   type GrantedTool,
-  type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
   type Mention,
@@ -97,7 +96,7 @@ import { LibraryService } from '../../library';
 import { TrainingService } from '../../training';
 import { exportTooLarge, importFileTooLarge } from '../chat.errors';
 import { CliAccessService } from '../cli';
-import { shownDelayed } from '../delayed/delayed-message';
+import { toDelayedMessage } from '../delayed/delayed-message';
 import { MentionsService } from '../mentions/mentions.service';
 import { PromptsService } from '../prompts/prompts.service';
 import { ScreensService } from '../screens/screens.service';
@@ -615,10 +614,10 @@ export class ConversationsService {
             ownerId,
             { ...message, installationId },
             {
-              ...(choice === undefined ? {} : { choice }),
-              ...(projectId === undefined ? {} : { projectId }),
-              ...(agentId === undefined ? {} : { cliAgentId: agentId }),
-              ...(cli === undefined ? {} : { cliChoice: cli }),
+              choice,
+              projectId,
+              cliAgentId: agentId,
+              cliChoice: cli,
             },
           )
         : undefined,
@@ -701,8 +700,8 @@ export class ConversationsService {
       text,
       {
         tools,
-        ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
-        ...(fromAssistant === undefined ? {} : { fromAssistant }),
+        trackerTaskId,
+        fromAssistant,
         ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
         // A task mention is a snapshot only: it does not link the conversation with the task.
         mentions: snapshots.mentions,
@@ -1297,7 +1296,11 @@ export class ConversationsService {
       grantedTools,
       cli,
     ] = await Promise.all([
-      this.selection(threadId, ownerId, focusTools(rootDecisions)),
+      this.views.successfulResults(
+        threadId,
+        ownerId,
+        focusTools(rootDecisions),
+      ),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
       this.prompts.starredSeqs(threadId, ownerId, window.entries),
       training === undefined ? null : this.training.closedReason(training),
@@ -1346,7 +1349,7 @@ export class ConversationsService {
       agents: toAgentTree(views, threadId),
       scripts,
       focus: focusOf(
-        focusEntries,
+        focusEntries.map(toHistoryEntry),
         rootDecisions,
         views.filter((view) => view.parentId === threadId),
       ),
@@ -1364,7 +1367,7 @@ export class ConversationsService {
       })),
       unavailableMentions,
       starredSeqs,
-      delayed: await shownDelayed(this.shownMessages, ownerId, delayed),
+      delayed: delayed.map(toDelayedMessage),
       grantedTools,
     };
   }
@@ -1446,17 +1449,6 @@ export class ConversationsService {
       answered,
       delegating,
     });
-  }
-
-  /** The successful results of the root's named tools and the user's first message after each. */
-  private async selection(
-    threadId: string,
-    ownerId: string,
-    tools: readonly string[],
-  ): Promise<HistoryEntry[]> {
-    return (await this.views.successfulResults(threadId, ownerId, tools)).map(
-      toHistoryEntry,
-    );
   }
 
   /** The agents of the conversation under its root. */

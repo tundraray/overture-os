@@ -159,7 +159,7 @@ type ReadAgentHistoryArgs = z.infer<typeof ReadAgentHistoryArgsSchema>;
 
 export interface ReadAgentHistoryDeps {
   readonly tasks: Pick<TaskControl, 'listTree'>;
-  readonly history: Pick<History, 'after'>;
+  readonly history: Pick<History, 'all'>;
   /** The key `tool_result_settings`, read on every call: its `readMaxTokens` bounds a page. */
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
 }
@@ -206,7 +206,7 @@ export function createReadAgentHistoryTool(
         return { kind: 'refused', reason: 'unknown_agent' };
       }
 
-      const text = historyText(await deps.history.after(args.agentId, 0));
+      const text = historyText(await deps.history.all(args.agentId));
       const page = await readPage(deps.settingsRows, text, args);
 
       logger.info('agent history read', {

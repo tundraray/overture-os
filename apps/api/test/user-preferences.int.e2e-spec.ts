@@ -3,16 +3,14 @@ import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  AppearanceSettingsSchema,
   CurrentUserSchema,
   LOCALE_COOKIE,
-  THEME_COOKIE,
   type CurrentUser,
 } from '@overture-os/contracts';
 
 import { SESSION_COOKIE } from '../src/identity/session/session-cookie';
 
-import { expectBody, expectError } from './support/api';
+import { expectBody } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   apiRequest,
@@ -39,9 +37,6 @@ const CLEARED = {
   value: '',
   attributes: [EXPIRED, 'httponly', 'path=/', 'samesite=lax'],
 };
-
-/** The attributes of `aos_theme` at sign-in: a year, readable by the page's script (no `HttpOnly`). */
-const YEAR_ATTRIBUTES = ['max-age=31536000', 'path=/', 'samesite=lax'];
 
 /**
  * The cookie `name` of the response's `Set-Cookie` headers: its value and its attributes, lower case and sorted, without
@@ -206,169 +201,6 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       const signedOut = await signOut(againA);
       expect(setCookieOf(signedOut, SESSION_COOKIE)).toEqual(CLEARED);
       expect(setCookieOf(signedOut, LOCALE_COOKIE)).toEqual(CLEARED);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // The organisation's theme is one shared row: the test reads it first and puts it back in `finally`.
-  // Catches: the theme route writing another user's row; the organisation's theme read or changed by a plain user, or a refusal
-  //   that still writes it; a sign-in whose cookie carries the organisation's theme although the user chose his own, or the
-  //   reverse; the cookie set `HttpOnly`, which the page's script cannot read; `null` not returning the user to the
-  //   organisation's theme; a theme cookie that survives sign-out on a shared computer.
-  it(
-    'a theme is saved for the caller only, the organisation theme by an administrator only, sign-in sets the effective theme and sign-out clears it',
-    async () => {
-      const { app } = harness;
-      const a = await newUser();
-      const b = await newUser();
-
-      /** `[own theme, organisation's theme]` of the session's user. */
-      const themesOf = async (session: Session) => {
-        const { me } = await readMe(session);
-        return [me.theme, me.organizationTheme];
-      };
-
-      const putTheme = (session: Session, theme: string | null) =>
-        apiRequest(app, session, 'put', '/auth/me/theme', { theme });
-
-      const putOrganisation = (session: Session, theme: string) =>
-        apiRequest(app, session, 'put', '/admin/appearance/settings', {
-          theme,
-        });
-
-      const organisation = async () =>
-        (
-          await expectBody(
-            apiRequest(app, admin, 'get', '/admin/appearance/settings'),
-            200,
-            AppearanceSettingsSchema,
-          )
-        ).theme;
-
-      const before = await organisation();
-
-      try {
-        // Given: the organisation's theme is Graphite, nobody chose his own
-        await expectBody(
-          putOrganisation(admin, 'graphite'),
-          200,
-          AppearanceSettingsSchema,
-        );
-
-        expect(await themesOf(a.session)).toEqual([null, 'graphite']);
-
-        // A saves Nord: 204 without a cookie (the web keeps it), A's row only
-        const saved = await putTheme(a.session, 'nord');
-        expect(saved.status).toBe(204);
-        expect(setCookieOf(saved, THEME_COOKIE)).toBeUndefined();
-        expect(await themesOf(a.session)).toEqual(['nord', 'graphite']);
-        expect(await themesOf(b.session)).toEqual([null, 'graphite']);
-
-        // A plain user may neither read nor change the organisation's theme
-        for (const refused of [
-          apiRequest(app, b.session, 'get', '/admin/appearance/settings'),
-          putOrganisation(b.session, 'petrol'),
-        ]) {
-          expect((await expectError(refused, 403)).errorCode).toBe(
-            'ADMIN_REQUIRED',
-          );
-        }
-
-        expect(await organisation()).toBe('graphite');
-
-        // The administrator chooses Petrol: B follows it, A keeps his own
-        await expectBody(
-          putOrganisation(admin, 'petrol'),
-          200,
-          AppearanceSettingsSchema,
-        );
-
-        expect(await themesOf(a.session)).toEqual(['nord', 'petrol']);
-        expect(await themesOf(b.session)).toEqual([null, 'petrol']);
-
-        // A sign-in from a clean client carries the effective theme, readable by the page's script
-        const againA = await signIn(a.login);
-
-        expect(setCookieOf(againA, THEME_COOKIE)).toEqual({
-          value: 'nord',
-          attributes: YEAR_ATTRIBUTES,
-        });
-
-        expect(setCookieOf(await signIn(b.login), THEME_COOKIE)).toEqual({
-          value: 'petrol',
-          attributes: YEAR_ATTRIBUTES,
-        });
-
-        // "As in the organisation": A's own theme is gone, his next sign-in carries the organisation's
-        expect((await putTheme(a.session, null)).status).toBe(204);
-        expect(await themesOf(a.session)).toEqual([null, 'petrol']);
-
-        expect(setCookieOf(await signIn(a.login), THEME_COOKIE)?.value).toBe(
-          'petrol',
-        );
-
-        // Sign-out removes the theme cookie
-        expect(setCookieOf(await signOut(againA), THEME_COOKIE)).toEqual({
-          value: '',
-          attributes: [EXPIRED, 'path=/', 'samesite=lax'],
-        });
-      } finally {
-        await expectBody(
-          putOrganisation(admin, before),
-          200,
-          AppearanceSettingsSchema,
-        );
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Catches: either route writing a row other than the session's user's, or taking the user from the body; a mark not saved or
-  //   not returned by `/me`, so the dot or the tour comes back on every load; a later mark that does not replace the earlier one.
-  it(
-    "the news and tour marks are saved for the session's user only, and /me returns them",
-    async () => {
-      const { session: anna } = await newUser();
-      const { session: boris } = await newUser();
-
-      const marksOf = async (session: Session) => {
-        const { me } = await readMe(session);
-        return { newsSeenId: me.newsSeenId, tourDone: me.tourDone };
-      };
-
-      const put = async (session: Session, path: string, body?: object) =>
-        (await apiRequest(harness.app, session, 'put', path, body)).status;
-
-      // Anna's marks; the body names Boris, which the route must ignore
-      expect([
-        await put(anna, '/auth/me/news-seen', {
-          newsSeenId: 'news-1',
-          userId: boris.id,
-        }),
-        await put(anna, '/auth/me/news-seen', { newsSeenId: 'news-2' }),
-        await put(anna, '/auth/me/tour-done'),
-      ]).toEqual([204, 204, 204]);
-
-      expect({
-        anna: await marksOf(anna),
-        boris: await marksOf(boris),
-      }).toEqual({
-        anna: { newsSeenId: 'news-2', tourDone: true },
-        boris: { newsSeenId: null, tourDone: false },
-      });
-
-      // Boris's own mark leaves Anna's as it was
-      expect(
-        await put(boris, '/auth/me/news-seen', { newsSeenId: 'news-1' }),
-      ).toBe(204);
-
-      expect({
-        anna: await marksOf(anna),
-        boris: await marksOf(boris),
-      }).toEqual({
-        anna: { newsSeenId: 'news-2', tourDone: true },
-        boris: { newsSeenId: 'news-1', tourDone: false },
-      });
     },
     TEST_TIMEOUT_MS,
   );

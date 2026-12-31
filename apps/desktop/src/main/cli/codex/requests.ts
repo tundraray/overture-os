@@ -4,6 +4,7 @@ import type { CliCallOutcome, CliPermission } from '@overture-os/contracts';
 
 import type { CallBody, CliReply, CliTurnRun } from '../adapter';
 import { shown, shownPath } from '../event-text';
+import { answersOf, formOf } from '../question-form';
 
 import { plainCommand } from './calls';
 import type { Connection } from './connection';
@@ -14,7 +15,6 @@ import {
   type RequestId,
   type RequestParams,
 } from './protocol';
-import { answersOf, formOf } from './questions';
 import type { Translator } from './translator';
 
 type Permission = Omit<CliPermission, 'subagentTask'>;

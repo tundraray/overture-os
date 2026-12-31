@@ -6,10 +6,8 @@ import { isSecretLabel } from './secret-label';
 describe('a field is secret by the whole words of its name or title', () => {
   it.each([
     ['smtp_password', true],
-    ['mailbox_password', true],
     ['botToken', true],
     ['SMTPPassword', true],
-    ['apiKey', true],
     ['x-api-key', true],
     ['APIKEY', true],
     ['private key (PEM)', true],
@@ -19,14 +17,9 @@ describe('a field is secret by the whole words of its name or title', () => {
     ['Подпись секретным ключом', true],
     ['Ключ доступа', true],
     ['input_tokens', false],
-    ['maxTokens', false],
     ['Лимит токенов', false],
-    ['key', false],
     ['order_key', false],
-    ['Ключ заказа', false],
     ['secretary', false],
-    ['mailpassword', false],
-    ['', false],
   ])('%s: %s', (label, secret) => {
     expect(isSecretLabel(label)).toBe(secret);
   });

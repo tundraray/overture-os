@@ -108,12 +108,6 @@ describe("the root's answer goes to the run of a task", () => {
       answered: ['run of morning: 7'],
     },
     {
-      name: 'to neither of two tasks of one turn while the agent it started works',
-      runs: ['morning', 'hourly'],
-      children: [child('running', ['morning', 'hourly'])],
-      answered: [],
-    },
-    {
       name: 'not while the report of its agent waits to be answered',
       runs: ['morning', 'hourly'],
       children: [child('completed', ['hourly'])],

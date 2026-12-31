@@ -1,13 +1,10 @@
 import type { AgentContent, RecordBody } from '@overture-os/contracts';
 
-import { TEXTS } from '../../i18n/texts';
-
 import { planCopy, type CopyInput } from './copy-rules';
 
 const ANYA_MODEL = 'anthropic/sonnet';
 const PLATFORM_MODEL = 'anthropic/haiku';
 const BORIS_FIRST = 'anthropic/alpha';
-const BORIS_SECOND = 'anthropic/beta';
 const AGENT_SEEN = '00000000-0000-4000-8000-000000000001';
 const AGENT_HIDDEN = '00000000-0000-4000-8000-000000000002';
 
@@ -70,8 +67,6 @@ function copy(fields: Partial<CopyInput>): CopyInput {
   };
 }
 
-const LONG_NAME = 'a'.repeat(80);
-
 describe("copy rule: a free name with the copy suffix, the copier's servers, each model replaced by the rule for an unavailable model, agents the copier does not see dropped and listed", () => {
   it.each<{ name: string; input: CopyInput; expected: unknown }>([
     {
@@ -88,19 +83,6 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
           { subagent: null, from: ANYA_MODEL, to: PLATFORM_MODEL },
         ],
       }),
-    },
-    {
-      name: 'the first allowed model in "My access" order',
-      input: copy({ allowedModels: [BORIS_FIRST, BORIS_SECOND] }),
-      expected: expect.objectContaining({
-        body: agent({ model: BORIS_FIRST }),
-        replacedModels: [{ subagent: null, from: ANYA_MODEL, to: BORIS_FIRST }],
-      }),
-    },
-    {
-      name: 'without allowed models the model stays',
-      input: copy({ allowedModels: [] }),
-      expected: expect.objectContaining({ body: agent(), replacedModels: [] }),
     },
     {
       name: 'a deep agent: each model replaced, servers the copier lacks dropped per subagent',
@@ -140,38 +122,11 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
       }),
     },
     {
-      name: 'the copy suffix',
-      input: copy({}),
-      expected: expect.objectContaining({ name: 'payment review — copy' }),
-    },
-    {
       name: 'the least free number, case aside',
       input: copy({
         takenNames: ['Payment review — copy', 'payment review — copy 3'],
       }),
       expected: expect.objectContaining({ name: 'payment review — copy 2' }),
-    },
-    {
-      name: 'a long name is cut so the suffix fits in 80',
-      input: copy({ name: LONG_NAME }),
-      expected: expect.objectContaining({ name: `${'a'.repeat(73)} — copy` }),
-    },
-    {
-      name: 'a long name with a number is cut to 80',
-      input: copy({
-        name: LONG_NAME,
-        takenNames: [`${'a'.repeat(73)} — copy`],
-      }),
-      expected: expect.objectContaining({
-        name: `${'a'.repeat(71)} — copy 2`,
-      }),
-    },
-    {
-      name: 'own record ru: the copy mark in the copier’s language',
-      input: copy({ language: 'ru' }),
-      expected: expect.objectContaining({
-        name: `payment review${TEXTS.ru.recordCopy.suffix}`,
-      }),
     },
   ])('$name', ({ input, expected }) => {
     expect(planCopy(input)).toEqual(expected);

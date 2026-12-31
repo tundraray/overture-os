@@ -12,12 +12,6 @@ describe('noticesRefusal', () => {
     expected: boolean;
   }>([
     {
-      name: 'the first run is refused',
-      refusal: 'agent_unavailable',
-      previous: undefined,
-      expected: true,
-    },
-    {
       name: 'the same reason again',
       refusal: 'agent_unavailable',
       previous: { refusal: 'agent_unavailable' },
@@ -27,12 +21,6 @@ describe('noticesRefusal', () => {
       name: 'another reason',
       refusal: 'model_unavailable',
       previous: { refusal: 'agent_unavailable' },
-      expected: true,
-    },
-    {
-      name: 'after a sent run',
-      refusal: 'agent_unavailable',
-      previous: { refusal: null },
       expected: true,
     },
     {

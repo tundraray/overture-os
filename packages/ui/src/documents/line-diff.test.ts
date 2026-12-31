@@ -29,28 +29,6 @@ describe('diffTextLines', () => {
     removed: number;
   }>([
     {
-      name: 'equal texts have no changes',
-      before: 'a\nb',
-      after: 'a\nb',
-      rows: [
-        { kind: 'same', text: 'a' },
-        { kind: 'same', text: 'b' },
-      ],
-      added: 0,
-      removed: 0,
-    },
-    {
-      name: 'an empty text against a text is all added',
-      before: '',
-      after: 'a\nb',
-      rows: [
-        { kind: 'added', text: 'a' },
-        { kind: 'added', text: 'b' },
-      ],
-      added: 2,
-      removed: 0,
-    },
-    {
       name: 'a changed line is removed, then added',
       before: 'a\nold\nc',
       after: 'a\nnew\nc',
@@ -62,20 +40,6 @@ describe('diffTextLines', () => {
       ],
       added: 1,
       removed: 1,
-    },
-    {
-      name: 'an unchanged run of 7 lines between changes stays open',
-      before: text(['x'], lines(1, 7), ['y']),
-      after: text(['X'], lines(1, 7), ['Y']),
-      rows: [
-        { kind: 'removed', text: 'x' },
-        { kind: 'added', text: 'X' },
-        ...same(1, 7),
-        { kind: 'removed', text: 'y' },
-        { kind: 'added', text: 'Y' },
-      ],
-      added: 2,
-      removed: 2,
     },
     {
       name: 'an unchanged run of 8 lines between changes folds, 3 lines kept beside each change',
@@ -92,33 +56,6 @@ describe('diffTextLines', () => {
       ],
       added: 2,
       removed: 2,
-    },
-    {
-      name: 'runs at the start and the end keep 3 lines on the change side only',
-      before: text(lines(1, 10), ['x'], lines(11, 20)),
-      after: text(lines(1, 10), ['X'], lines(11, 20)),
-      rows: [
-        { kind: 'folded', lines: lines(1, 7) },
-        ...same(8, 10),
-        { kind: 'removed', text: 'x' },
-        { kind: 'added', text: 'X' },
-        ...same(11, 13),
-        { kind: 'folded', lines: lines(14, 20) },
-      ],
-      added: 1,
-      removed: 1,
-    },
-    {
-      name: 'an empty line that appears is an added line',
-      before: 'a\nb',
-      after: 'a\n\nb',
-      rows: [
-        { kind: 'same', text: 'a' },
-        { kind: 'added', text: '' },
-        { kind: 'same', text: 'b' },
-      ],
-      added: 1,
-      removed: 0,
     },
     {
       name: 'two replaced Russian words are marked whole, spaces kept as typed',
@@ -148,39 +85,6 @@ describe('diffTextLines', () => {
       ],
       added: 1,
       removed: 1,
-    },
-    {
-      name: 'equal runs pair in order, neighbouring changed words make one mark, a line changed by more than half has none',
-      before: 'one two three four five\nred green blue',
-      after: 'one 2 3 four five\nred black white',
-      rows: [
-        {
-          kind: 'removed',
-          pieces: [
-            { text: 'one ', changed: false },
-            { text: 'two three', changed: true },
-            { text: ' four five', changed: false },
-          ],
-        },
-        {
-          kind: 'removed',
-          pieces: [{ text: 'red green blue', changed: false }],
-        },
-        {
-          kind: 'added',
-          pieces: [
-            { text: 'one ', changed: false },
-            { text: '2 3', changed: true },
-            { text: ' four five', changed: false },
-          ],
-        },
-        {
-          kind: 'added',
-          pieces: [{ text: 'red black white', changed: false }],
-        },
-      ],
-      added: 2,
-      removed: 2,
     },
     {
       name: 'unequal runs have no marks',

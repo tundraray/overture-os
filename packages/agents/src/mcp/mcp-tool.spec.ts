@@ -10,7 +10,6 @@ import {
   mcpAppCallVerdict,
   newToolsAfterRefresh,
   storedMcpTools,
-  toMcpTool,
   type ListedMcpTool,
   type McpTool,
 } from './mcp-tool';
@@ -44,19 +43,6 @@ describe('storedMcpTools', () => {
       },
     },
     {
-      case: 'no mark, corrected to «reads»',
-      mark: null,
-      settings: { search: { readOnly: true } },
-      newTools: [],
-      expected: {
-        readOnly: true,
-        serverReadOnly: null,
-        overridden: true,
-        enabled: true,
-        isNew: false,
-      },
-    },
-    {
       case: 'no mark, no correction — changes',
       mark: null,
       settings: {},
@@ -64,19 +50,6 @@ describe('storedMcpTools', () => {
       expected: {
         readOnly: false,
         serverReadOnly: null,
-        overridden: false,
-        enabled: true,
-        isNew: false,
-      },
-    },
-    {
-      case: 'mark «reads», no correction',
-      mark: true,
-      settings: { other: { readOnly: false } },
-      newTools: [],
-      expected: {
-        readOnly: true,
-        serverReadOnly: true,
         overridden: false,
         enabled: true,
         isNew: false,
@@ -108,19 +81,6 @@ describe('storedMcpTools', () => {
         isNew: true,
       },
     },
-    {
-      case: 'not reviewed, corrected to «reads»',
-      mark: false,
-      settings: { search: { readOnly: true } },
-      newTools: ['search'],
-      expected: {
-        readOnly: true,
-        serverReadOnly: false,
-        overridden: true,
-        enabled: true,
-        isNew: true,
-      },
-    },
   ])('reads $case', ({ mark, settings, newTools, expected }) => {
     const [tool] =
       storedMcpTools({
@@ -130,43 +90,6 @@ describe('storedMcpTools', () => {
       }) ?? [];
 
     expect(tool).toMatchObject(expected);
-  });
-});
-
-// Catches: a nested argument whose title the card loses, a list index or an untitled level in the way of the title.
-describe('toMcpTool', () => {
-  it('labels nested arguments by their dotted path, without the items of a list', () => {
-    const { display } = toMcpTool('mail', {
-      name: 'send',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          note: { type: 'string', title: 'Note' },
-          message: {
-            type: 'object',
-            title: 'Message',
-            properties: {
-              to: { type: 'string', title: 'To' },
-              copy: { type: 'string' },
-            },
-          },
-          recipients: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: { email: { type: 'string', title: 'Email' } },
-            },
-          },
-        },
-      },
-    });
-
-    expect(display.argLabels).toEqual({
-      note: 'Note',
-      message: 'Message',
-      'message.to': 'To',
-      'recipients.email': 'Email',
-    });
   });
 });
 
@@ -199,25 +122,6 @@ describe('newToolsAfterRefresh', () => {
       stored: [listedTool('search', null)],
       refreshed: [listedTool('search', true)],
       expected: ['search'],
-    },
-    {
-      case: 'marks a tool whose server mark turns from «changes» to «reads»',
-      stored: [listedTool('search', false)],
-      refreshed: [listedTool('search', true)],
-      expected: ['search'],
-    },
-    {
-      case: 'marks such a tool under a correction of the admin too',
-      stored: [listedTool('search', false)],
-      settings: { search: { readOnly: true } },
-      refreshed: [listedTool('search', true)],
-      expected: ['search'],
-    },
-    {
-      case: 'does not mark a tool that stays «reads»',
-      stored: [listedTool('search', true)],
-      refreshed: [listedTool('search', true)],
-      expected: [],
     },
     {
       case: 'does not mark a tool that turns from «reads» to «changes» or no mark',

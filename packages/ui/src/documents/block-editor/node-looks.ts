@@ -106,8 +106,10 @@ export const ownSchemas = [
       },
     };
   }),
+  // The library wants a row under the header and adds an empty one on an edit; Markdown has tables of a header alone.
   tableSchema.extendSchema((prev) => (ctx) => ({
     ...prev(ctx),
+    content: 'table_header_row table_row*',
     toDOM: () => [
       'div',
       { class: TABLE_WRAPPER_CLASS },

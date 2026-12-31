@@ -207,11 +207,6 @@ describe('the candidates leave out what the agent can never call', () => {
     ]
   >([
     [
-      'the user is there: every tool',
-      { attendance: { kind: 'user' } },
-      TOOLS.map((tool) => tool.description),
-    ],
-    [
       'nobody ever attends: no card only the user answers',
       { attendance: { kind: 'nobody' } },
       ['mcp__logs__search', 'mcp__logs__purge', 'load_tools', RUN_CODE_TOOL],

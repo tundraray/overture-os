@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -5,6 +6,7 @@ import {
   CreateRecordBodySchema,
   DeepAgentContentSchema,
   nameWinner,
+  PluginContentSchema,
   SkillContentSchema,
   UpdateRecordBodySchema,
   type NameCandidate,
@@ -188,6 +190,18 @@ describe('content is refused with the path and the rule', () => {
         message: 'field names repeat',
       },
     },
+    {
+      label: 'plugin of 51 records',
+      schema: PluginContentSchema,
+      content: {
+        records: Array.from({ length: 51 }, () => ({
+          recordId: randomUUID(),
+          versionId: randomUUID(),
+        })),
+        servers: [],
+      },
+      issue: { path: ['records'], code: 'too_big', maximum: 50 },
+    },
   ])('$label', ({ schema, content, issue }) => {
     const result = schema.safeParse(content);
 
@@ -202,7 +216,6 @@ describe('the agent a name starts among agents of one name', () => {
     const author = {
       id: '0b6f3c1e-4d2a-4c8b-9f3e-1a2b3c4d5e6f',
       name: 'Anya',
-      disabled: false,
     };
 
     const named = (
@@ -351,27 +364,6 @@ describe('deep agent procedure references', () => {
         procedures: [{ ...procedure, operations: [analyze, collect] }],
       },
       path: ['procedures', 0, 'operations', 0, 'inputs', 0, 'from'],
-    },
-    {
-      label: 'missing output field',
-      content: {
-        ...valid,
-        procedures: [
-          {
-            ...procedure,
-            operations: [
-              collect,
-              {
-                ...analyze,
-                inputs: [
-                  { name: 'logs', from: { ...logsRef, field: 'missing' } },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      path: ['procedures', 0, 'operations', 1, 'inputs', 0, 'from'],
     },
     {
       label: 'repeated procedure name',

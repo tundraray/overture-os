@@ -386,7 +386,7 @@ sequenceDiagram
     Emp->>Web: «Сделать активной»
     Web->>Api: POST activate с version попытки
     alt включено
-    Api-->>Web: 200 version и activatedAt
+    Api-->>Web: 200 version
     Web->>Api: GET training
     Api-->>Web: TrainingView
     Web-->>Emp: уведомление MC-10, «Активна с …», фокус на заголовке попытки
@@ -453,3 +453,4 @@ sequenceDiagram
 | 1.3 | 2026-12-24 | Старт шлёт язык страницы `language` вместе с целью (окно старта) |
 | 1.4 | 2026-12-24 | По коду: экономию стоимости считает `costSaving` из `contracts`; экономии токенов и ускорения нет (KD-1, Building-block Inventory) |
 | 1.5 | 2026-12-26 | По коду: повторы и запуски открываются вкладками сабагентов в правой панели |
+| 1.6 | 2026-12-31 | По коду: ответ включения версии |

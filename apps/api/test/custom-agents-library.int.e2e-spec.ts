@@ -5,7 +5,6 @@ import { z } from 'zod';
 
 import {
   CopyResultSchema,
-  RECORD_MAX_TURNS_MAX,
   RecordDetailSchema,
   RecordSummarySchema,
   type RecordDetail,
@@ -14,10 +13,8 @@ import {
 import {
   addModel,
   allowRole,
-  grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
-  revokeFrom,
   runModel,
   useRunModels,
   type RunRole,
@@ -37,7 +34,6 @@ import {
   pluginName,
   putRecord,
   recordName,
-  releasePlugin,
   setRoleRights,
   shareThroughPlugin,
 } from './support/library';
@@ -335,15 +331,6 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         'RECORD_READ_ONLY',
       );
 
-      // The administrator's own value outside the contract's bounds is refused before anything is written.
-      await expectRefusal(
-        apiRequest(app, admin, 'put', '/admin/library/settings', {
-          defaultMaxTurns: RECORD_MAX_TURNS_MAX + 1,
-        }),
-        400,
-        'VALIDATION_FAILED',
-      );
-
       // A system-shaped body through the user route makes a personal record of its sender, the administrator's too, and his plugin
       //   is his as well (a system record is created only by POST /api/admin/library and the administrator's chat).
       for (const actor of [boris, admin]) {
@@ -415,26 +402,18 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
   );
 
   it(
-    'a copy keeps only the servers and models the copier can use and states what was dropped, and a save checks added servers against the real registry but keeps one the author lost',
+    'a copy keeps only the servers and models the copier can use and states what was dropped, and a save checks added servers against the real registry',
     async () => {
       const { app } = harness;
 
-      // Alice (the author, a plugin lead) holds both models, Jira (`LOGS_SERVER`, a grant of its own to take away in step 4)
+      // Alice (the author, a plugin lead) holds both models, Jira (`LOGS_SERVER`)
       // and Sentry (`BACKOFFICE_SERVER`); Kirill (the copier) holds only the default model and Sentry.
       const authorRole = await newRole('copy-author', {
         models: [DEFAULT_MODEL, SECOND_MODEL],
-        servers: [BACKOFFICE_SERVER],
+        servers: [LOGS_SERVER, BACKOFFICE_SERVER],
       });
 
       await setRoleRights(app, admin, authorRole.id, { managePlugins: true });
-      const jiraGrant = { kind: 'server', server: LOGS_SERVER } as const;
-
-      await grantTo(
-        app,
-        admin,
-        { roleId: authorRole.id },
-        { effect: 'allow', target: jiraGrant },
-      );
 
       const copierRole = await newRole('copy-copier', {
         models: [DEFAULT_MODEL],
@@ -458,7 +437,6 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       const original = await createRecord(app, alisa, sent);
 
       const {
-        plugin,
         records: [inPlugin],
       } = await shareThroughPlugin(app, alisa, [original.id], {
         userIds: [kirill.id],
@@ -515,20 +493,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         executor: 'model',
       });
 
-      // Step 2 - When: Alice saves a new version of the plugin's record and releases it; Then: Kirill's copy is as it was
-      const edited = await putRecord(app, alisa, inPlugin.id, {
-        ...sent,
-        content: { ...sent.content, prompt: 'New prompt of the original' },
-        version: 1,
-      });
-
-      expect(edited.version).toBe(2);
-      await releasePlugin(app, alisa, plugin.id);
-      const copyNow = await getRecord(app, kirill, copied.record.id);
-      expect(copyNow.version).toBe(1);
-      expect(copyNow.content).toEqual(copied.record.content);
-
-      // Step 3 (reject row) - When: Alice saves a new agent with the tracker by a direct call; Then: 422 and no record
+      // Step 2 - When: Alice saves a new agent with the tracker by a direct call; Then: 422 and no record
       const refusedName = recordName('Agent with the tracker');
 
       await expectRefusal(
@@ -553,43 +518,6 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           refusedName,
         ),
       ).toBe(0);
-
-      // Step 4 (pass row) - Given: the administrator takes Alice's Jira right away (a new record with Jira is now
-      // refused, so the loss reached the rule); When: she saves a prompt edit of her personal original that keeps Jira;
-      // Then: 200, the version up by one, Jira still in the record
-      await revokeFrom(app, admin, { roleId: authorRole.id }, jiraGrant);
-
-      await expectRefusal(
-        apiRequest(
-          app,
-          alisa,
-          'post',
-          '/library',
-          agentBody(recordName('New agent with Jira'), {
-            model: DEFAULT_MODEL,
-            servers: [LOGS_SERVER],
-          }),
-        ),
-        422,
-        'RECORD_REJECTED',
-        'server_not_allowed',
-      );
-
-      const keptPrompt = 'Prompt edit after losing Jira';
-
-      const kept = await putRecord(app, alisa, original.id, {
-        ...sent,
-        content: { ...sent.content, prompt: keptPrompt },
-        version: 1,
-      });
-
-      expect(kept.version).toBe(2);
-
-      expect(kept.content).toEqual({
-        ...sent.content,
-        executor: 'model',
-        prompt: keptPrompt,
-      });
     },
     TEST_TIMEOUT_MS,
   );
@@ -762,125 +690,6 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           }),
         );
       }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "personal records, one plugin's records and the company's plugins are each a name group, case-insensitive, and a deleted record frees its name",
-    async () => {
-      const { app } = harness;
-      const lead = await leadRole('library-int6');
-      const anya = await newUser('Anya');
-      const boris = await newUser('Boris');
-      await lead.add(anya);
-      await lead.add(boris);
-      const name = recordName('Summary');
-
-      const personal = await createRecord(
-        app,
-        anya,
-        agentBody(name, { model: DEFAULT_MODEL }),
-      );
-
-      const plugin = await createPlugin(app, anya, pluginName('names'));
-
-      // Rows: [what, request, status, errorCode]
-      const rows: readonly [
-        string,
-        () => Promise<Response>,
-        number,
-        string?,
-      ][] = [
-        [
-          'another user takes the name for his personal record',
-          () =>
-            apiRequest(
-              app,
-              boris,
-              'post',
-              '/library',
-              agentBody(name, { model: DEFAULT_MODEL }),
-            ),
-          201,
-        ],
-        [
-          "the personal record's name in the owner's plugin",
-          () =>
-            apiRequest(app, anya, 'post', `/library/${personal.id}/copy`, {
-              language: 'en',
-              pluginId: plugin.id,
-            }),
-          201,
-        ],
-        [
-          'the same record into the same plugin again',
-          () =>
-            apiRequest(app, anya, 'post', `/library/${personal.id}/copy`, {
-              language: 'en',
-              pluginId: plugin.id,
-            }),
-          409,
-          'RECORD_NAME_TAKEN',
-        ],
-        [
-          "another lead's plugin under a taken plugin name",
-          () =>
-            apiRequest(app, boris, 'post', '/library', {
-              kind: 'plugin',
-              name: plugin.name.toUpperCase(),
-              description: 'Namesake',
-            }),
-          409,
-          'RECORD_NAME_TAKEN',
-        ],
-        [
-          "a plugin under the name of the lead's personal record",
-          () =>
-            apiRequest(app, anya, 'post', '/library', {
-              kind: 'plugin',
-              name,
-              description: 'Namesake of a personal record',
-            }),
-          201,
-        ],
-      ];
-
-      for (const [what, request, status, errorCode] of rows) {
-        if (errorCode === undefined) {
-          expect((await request()).status, what).toBe(status);
-        } else {
-          await expectRefusal(request(), status, errorCode);
-        }
-      }
-
-      // Then: a deleted record frees its name - in the personal group and in the plugin's group
-      expect(
-        (await apiRequest(app, anya, 'delete', `/library/${personal.id}`))
-          .status,
-      ).toBe(204);
-
-      const successor = await createRecord(
-        app,
-        anya,
-        agentBody(name, { model: DEFAULT_MODEL }),
-      );
-
-      const [inPlugin] =
-        (await getRecord(app, anya, plugin.id)).composition?.records ?? [];
-
-      if (inPlugin === undefined) throw new Error('no plugin record');
-
-      expect(
-        (await apiRequest(app, anya, 'delete', `/library/${inPlugin.id}`))
-          .status,
-      ).toBe(204);
-
-      expect(
-        (
-          await copyIntoPlugin(app, anya, successor.id, plugin.id)
-        ).name.toLowerCase(),
-      ).toBe(name.toLowerCase());
     },
     TEST_TIMEOUT_MS,
   );

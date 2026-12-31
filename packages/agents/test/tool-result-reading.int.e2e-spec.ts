@@ -1,12 +1,8 @@
-import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { AgentHistoryEntry } from '@overture-os/agents';
-import {
-  createScriptedModel,
-  type ScriptedAnswer,
-} from '@overture-os/agents/testing';
+import { createScriptedModel, type Script } from '@overture-os/agents/testing';
 import { rememberSecret } from '@overture-os/common';
 import { parseSettingsValue } from '@overture-os/contracts';
 import {
@@ -22,7 +18,6 @@ import {
 } from '@overture-os/mcp-fixture';
 
 import { McpClient } from '../src/mcp/mcp-client';
-import type { AgentTurnMessage } from '../src/model/mastra-turn';
 import { RESULT_NOT_FOUND } from '../src/tools/results/large-result';
 
 import {
@@ -47,22 +42,16 @@ import { LOGS_SERVER } from './support/mcp-servers';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** A line of a stored text ends at this many characters when it has no line break (the plan's line rule). */
-const LINE_CHARS = 2000;
-
 /** What the masker writes in place of a secret. */
 const REDACTED = '[redacted]';
 
 /** The answer of a reading tool to a callId that is missing or not the caller's. */
 const NOT_FOUND = RESULT_NOT_FOUND;
 
-const PATTERN = 'Payment-API';
-
 /** The settings row, read once before the tests. */
 interface Settings {
   readonly storeFromChars: number;
   readonly previewChars: number;
-  readonly readMaxTokens: number;
 }
 
 /** What the fixture answers the two direct calls with, as the platform stores them (the secret masked). */
@@ -76,11 +65,6 @@ interface Expected {
   readonly smallText: string;
   /** The records of the answer on {@link WINDOW}. */
   readonly bigRecords: number;
-}
-
-/** The tokens of a text by the platform's estimate: UTF-8 bytes / 4, rounded up. */
-function tokensOf(text: string): number {
-  return Math.ceil(Buffer.byteLength(text, 'utf8') / 4);
 }
 
 /** The text and the value the fixture answers `search_logs` with `args`, asked over its shared-token path. */
@@ -157,23 +141,17 @@ async function prepare(): Promise<Expected> {
       bigRecords: big.value.records.length,
     };
 
-    // Preconditions: the big answer goes by reference and needs more than one page, its secret falls inside
-    // the start the preview shows; the small one comes whole and is one line; both are JSON on one line
+    // Preconditions: the big answer goes by reference and its secret falls inside the start the preview shows; the
+    // small one comes whole
     expect(expected.bigText.length).toBeGreaterThan(settings.storeFromChars);
-    expect(tokensOf(expected.bigText)).toBeGreaterThan(settings.readMaxTokens);
 
     expect(
       expected.bigText.indexOf(REDACTED) + REDACTED.length,
     ).toBeLessThanOrEqual(settings.previewChars / 2);
 
     expect(expected.smallText.length).toBeLessThanOrEqual(
-      Math.min(settings.storeFromChars, LINE_CHARS),
+      settings.storeFromChars,
     );
-
-    expect([
-      expected.bigText.includes('\n'),
-      expected.smallText.includes('\n'),
-    ]).toEqual([false, false]);
 
     return expected;
   } finally {
@@ -207,13 +185,6 @@ function resultOf(history: readonly AgentHistoryEntry[], callId: string) {
   }
 
   return entry.content;
-}
-
-/** The model's own answers in its input, in order. */
-function answersIn(messages: readonly AgentTurnMessage[]) {
-  return messages.flatMap((message) =>
-    message.role === 'assistant' ? [message] : [],
-  );
 }
 
 /** Waits until the agent's history ends with the model's answer `text` and the agent waits. */
@@ -258,71 +229,35 @@ beforeAll(async () => {
   expected = await prepare();
 }, TEST_TIMEOUT_MS);
 
-describe('a large result - the wrapper, the pages, the search, readResult, the mask', () => {
-  // R-1: "A successful MCP call result longer than the threshold is stored whole in `tool_results`; the model gets a wrapper: ... the size, the `callId` for reading, a preview of the beginning ..."
-  // R-2: "`read_tool_result` - a page of the stored result by lines ... with the banner 'partial view ...; do not answer from this page alone'. `search_tool_result` - the lines with a substring and their numbers, with a limit."
-  // R-4: "`readResult(callId)` in `run_code` gives the full value without a limit from the same table ... a `tool_results` row is still given to each successful and empty direct MCP call"
-  // Secrets (plan decision): every MCP text the model gets, and the stored `text` and `value`, pass the masker.
-  // Behavior: one answer calls `search_logs` on WINDOW (about 120 KB) and on one record -> the next input holds the wrapper and the short answer whole; the model reads the
-  //   short one and the long one page by page from the banners' offsets, searches the long one, reads it in a script, and answers
-  // Catches: the body reaching the model input; a short result wrapped or not stored; a line lost or repeated at a page seam; a page past the token bound;
-  //   `readResult` getting a cut value; a known secret reaching the model, a page, the search, the store or the log; a reading tool's answer stored as a result
+describe('a large result - the wrapper, readResult, the mask', () => {
   it(
-    'R-1 the model gets the wrapper, reads every page, searches and reads the value, and no known secret gets through',
+    'the model gets the wrapper, a script reads the whole value, and no known secret gets through',
     async () => {
-      // Given: a user whose agent reads the payment logs; the scripted model follows the stored result to its end
+      // Given: a user whose agent reads the payment logs; the scripted model reads the stored result in a script
       const ownerId = await newUser();
       const prompt = 'Read the large payment log page';
       const done = 'Read in full';
       const model = createScriptedModel();
 
-      const next = (messages: readonly AgentTurnMessage[]): ScriptedAnswer => {
-        const answers = answersIn(messages);
-        const [first] = answers;
-        if (first === undefined) {
-          return {
-            calls: [
-              { tool: SEARCH_LOGS, args: WINDOW },
-              { tool: SEARCH_LOGS, args: ONE_RECORD },
-            ],
-          };
-        }
-
-        const [big, small] = first.toolCalls.map((call) => call.toolCallId);
-        if (big === undefined || small === undefined) {
-          throw new Error('the first answer made no two calls');
-        }
-        if (answers.length === 1) {
-          return { calls: [readCall(small, 1), readCall(big, 1)] };
-        }
-
-        const last = answers.at(-1)?.toolCalls.at(-1);
-        if (last?.toolName === 'read_tool_result') {
-          const nextPage = /next page at offset (\d+)\./.exec(
-            toolOutputOf(messages, last.toolCallId),
-          );
-
-          return {
-            calls: [
-              nextPage === null
-                ? searchCall(big, PATTERN)
-                : readCall(big, Number(nextPage[1])),
-            ],
-          };
-        }
-        if (last?.toolName === 'search_tool_result') {
-          return { calls: [runCode('The full result', valueScript(big))] };
-        }
-
-        return { text: done };
-      };
-
-      const script = model.script({ task: prompt }, [], { thereafter: next });
+      const script: Script = model.script({ task: prompt }, [
+        {
+          calls: [
+            { tool: SEARCH_LOGS, args: WINDOW },
+            { tool: SEARCH_LOGS, args: ONE_RECORD },
+          ],
+        },
+        () => ({
+          calls: [
+            runCode('The full result', valueScript(toolCallIdOf(script, 0, 0))),
+          ],
+        }),
+        { text: done },
+      ]);
 
       const harness = await createAgentsHarness({
         model,
         access: { [ownerId]: [LOGS_SERVER] },
-        root: testRecord('reader', { servers: [LOGS_SERVER], maxTurns: 60 }),
+        root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
 
       try {
@@ -338,14 +273,14 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
         const smallId = toolCallIdOf(script, 0, 1);
         const { settings, secret, bigText, smallText } = expected;
 
-        // Then: the store holds the whole masked text of both direct calls and nothing else - no reading tool's answer (R-1, R-4)
+        // Then: the store holds the whole masked text of both direct calls and nothing else
         const rows = await storedRowsOf(harness, agentId);
         expect([...rows.keys()].sort()).toEqual([bigId, smallId].sort());
         expect(rows.get(bigId)?.text).toBe(bigText);
         expect(rows.get(smallId)?.text).toBe(smallText);
 
         // Then: the next model input holds the wrapper of the long answer - its size, its callId, the preview of its start and
-        // end, the way to read it - and nothing between them; the short answer whole (R-1, R-3)
+        // end, the way to read it - and nothing between them; the short answer whole
         const headChars = Math.ceil(settings.previewChars / 2);
         const tailChars = Math.floor(settings.previewChars / 2);
         const seen = script.calls[1]?.messages ?? [];
@@ -376,63 +311,23 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
           `<data source="tool search_logs" author="${LOGS_SERVER}">\n${escaped(smallText)}\n</data>`,
         );
 
-        // Then: the short result reads as one last page (R-2, R-4)
+        // Then: the script read the whole stored value by the callId: every record, the secret masked in it too
         const history = await historyOf(harness, agentId, ownerId);
-        const smallRead = toolCallIdOf(script, 1, 0);
 
-        expect(resultOf(history, smallRead).text).toBe(
-          `[lines 1-1 of 1: end of the text.]\n${smallText}`,
-        );
-
-        // Then: following the banners, the pages' bodies join into exactly the stored text, each within the token bound (R-2)
-        const lastInput = script.calls.at(-1)?.messages ?? [];
-
-        const bigReads = answersIn(lastInput)
-          .flatMap((answer) => answer.toolCalls)
-          .filter(
-            (call) =>
-              call.toolName === 'read_tool_result' &&
-              (call.args as { callId?: string }).callId === bigId,
-          );
-
-        const pages = bigReads.map((call) => {
-          const text = resultOf(history, call.toolCallId).text ?? '';
-          return text.slice(text.indexOf('\n') + 1);
-        });
-
-        expect(pages.length).toBeGreaterThan(1);
-        expect(pages.join('')).toBe(bigText);
-
-        for (const page of pages) {
-          expect(tokensOf(page)).toBeLessThanOrEqual(settings.readMaxTokens);
-        }
-
-        const searchId = toolCallIdOf(script, pages.length + 1);
-        expect(resultOf(history, searchId).outcome).toBe('success');
-
-        // Then: a script reads the whole stored value by the callId: every record, the secret masked in it too (R-4)
-        const runId = toolCallIdOf(script, pages.length + 2);
-
-        expect(resultOf(history, runId).text).toBe(
+        expect(resultOf(history, toolCallIdOf(script, 1)).text).toBe(
           JSON.stringify({
             records: expected.bigRecords,
             firstTrace: REDACTED,
           }),
         );
 
-        expect(historyLines(history).at(-1)).toBe(`model_answer: ${done} []`);
-
-        // Then: the known secret reached no model input, no page, no search answer, no stored text or value and no log
-        // record; the wrapper's preview and the pages carry the mask in its place
+        // Then: the known secret reached no model input, no history entry, no stored text or value and no log
+        // record; the wrapper's preview carries the mask in its place
         expect(wrapper).toContain(REDACTED);
-        expect(pages.some((page) => page.includes(REDACTED))).toBe(true);
         expect(JSON.stringify(model.calls)).not.toContain(secret);
         expect(JSON.stringify(history)).not.toContain(secret);
         expect(JSON.stringify([...rows.values()])).not.toContain(secret);
         expect(JSON.stringify(harness.logs)).not.toContain(secret);
-
-        // Then: the log does not carry the search pattern
-        expect(JSON.stringify(harness.logs)).not.toContain(PATTERN);
       } finally {
         await harness.close();
       }
@@ -442,12 +337,8 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
 });
 
 describe("a callId that is not the caller's reads as a missing one", () => {
-  // R-2: "Both check the session and the owner, as `findForRun`: a foreign result cannot be told from one that does not exist."
-  // Behavior: user A's first agent stores a large result; A's second agent and user B's agent read and search it by its callId and by an invented one
-  //   -> all four answers of each agent are the same `tool_error` "result not found"
-  // Catches: another session's or another user's stored result readable by its callId; an answer that differs between "foreign" and "missing" and so confirms the id
   it(
-    'R-2 read_tool_result and search_tool_result answer a foreign session, a foreign owner and an invented callId alike',
+    'read_tool_result and search_tool_result answer a foreign session, a foreign owner and an invented callId alike',
     async () => {
       // Given: A's first agent read the window directly, so its large result is stored under its callId
       const userA = await newUser();

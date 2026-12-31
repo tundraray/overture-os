@@ -7,12 +7,10 @@ import type {
   ConversationView,
   DelayedMessage,
   MentionOptionsResponse,
-  PromptHistoryResponse,
 } from '@overture-os/contracts';
 import {
   conversationView,
   fixtureId,
-  fixtureTime,
   historyEntry,
   threadList,
   threadSummary,
@@ -67,7 +65,7 @@ function recordSends(answer: () => 202 | 409 = () => 202): unknown[] {
 const field = (): HTMLTextAreaElement =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
 
-describe('composer-context / web - the composer carries context, repeats and sends later', () => {
+describe('composer-context / web - the composer carries context and sends later', () => {
   it('`@` lists the user own things, a choice is a pill that goes as `mentions` and survives a refusal; a sent pill leads to its thing, an edit keeps it', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Billing' });
 
@@ -113,7 +111,6 @@ describe('composer-context / web - the composer carries context, repeats and sen
               id: TASK,
               title: 'Billing task',
               state: 'done',
-              updatedAt: fixtureTime(10),
             },
           ],
         } satisfies MentionOptionsResponse);
@@ -232,83 +229,6 @@ describe('composer-context / web - the composer carries context, repeats and sen
     ]);
   });
 
-  // 1 "the empty field and ↑: the text of the last own message"2 "with text in the field ↑ works as today".
-  //   1 "typed text comes back after a reload"3 "a sent message leaves the field empty after a reload"4 "the
-  //   field of a new conversation survives a reload too".
-  // Catches: (1) ↑ in an empty field that takes nothing, an answer or an older message; (2) ↑ that replaces typed text;
-  // (3) a
-  //   draft not saved, saved under another conversation or lost on the way back; (4) a sent text that comes back after
-  //   a reload;
-  //   (5) the new conversation's field not saved.
-  it('↑ in the empty field repeats the last own message; the field survives a reload until it is sent, in a new conversation too', async () => {
-    const thread = threadSummary({ id: THREAD, title: 'Reports' });
-
-    const view = conversationView({
-      thread,
-      entries: [
-        historyEntry({
-          kind: 'task',
-          seq: 1,
-          content: { text: 'First question' },
-        }),
-        historyEntry({
-          kind: 'model_answer',
-          seq: 2,
-          content: { text: 'One' },
-        }),
-        historyEntry({
-          kind: 'user_message',
-          seq: 3,
-          content: { text: 'Second question' },
-        }),
-        historyEntry({
-          kind: 'model_answer',
-          seq: 4,
-          content: { text: 'Two' },
-        }),
-      ],
-    });
-
-    serveConversation(() => view);
-    const sends = recordSends();
-    const user = userEvent.setup();
-
-    const reload = async (pathname: string) => {
-      const shell = renderWithRuntime({ pathname });
-      await screen.findByRole('textbox', { name: 'Message' });
-      return shell;
-    };
-
-    // 2
-    let shell = await reload(`/chat/${THREAD}`);
-    await screen.findByText('Two');
-    await user.click(field());
-    await user.keyboard('{ArrowUp}');
-    expect(field()).toHaveValue('Second question');
-    await user.clear(field());
-    await user.type(field(), 'Draft text{ArrowUp}');
-    expect(field()).toHaveValue('Draft text');
-
-    shell.unmount();
-    shell = await reload(`/chat/${THREAD}`);
-    await waitFor(() => expect(field()).toHaveValue('Draft text'));
-    await user.type(field(), '{Enter}');
-    await waitFor(() => expect(sends).toHaveLength(1));
-    await waitFor(() => expect(field()).toHaveValue(''));
-    shell.unmount();
-    shell = await reload(`/chat/${THREAD}`);
-    await screen.findByText('Two');
-    expect(field()).toHaveValue('');
-    shell.unmount();
-
-    // the field of a new conversation
-    shell = await reload('/');
-    await user.type(field(), 'A new idea');
-    shell.unmount();
-    await reload('/');
-    await waitFor(() => expect(field()).toHaveValue('A new idea'));
-  });
-
   it('«Send later» needs a message; the delayed message leaves the field for the scheduled block, shows its refusal after a live event, and goes by «Send now» or «Delete»', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Team' });
     let delayed: DelayedMessage[] = [];
@@ -334,10 +254,8 @@ describe('composer-context / web - the composer carries context, repeats and sen
       text,
       files: [],
       tools: [],
-      mentions: [],
       screen: null,
       sendAt: '2099-01-01T09:00:00.000Z',
-      createdAt: fixtureTime(3),
       refusal,
     });
 
@@ -457,153 +375,5 @@ describe('composer-context / web - the composer carries context, repeats and sen
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toEqual([`send ${DELAYED}`, `delete ${DELAYED}`]);
-  });
-
-  it('«My prompts» searches this conversation or all, puts the chosen text at the caret and stars it; the feed star of the own message puts and takes off the star', async () => {
-    const thread = threadSummary({ id: THREAD, title: 'Reports' });
-    let starredSeqs: number[] = [];
-
-    const view = () =>
-      conversationView({
-        thread,
-        entries: [
-          historyEntry({
-            kind: 'task',
-            seq: 1,
-            content: { text: 'Send the weekly report' },
-          }),
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: { text: 'Sent' },
-          }),
-        ],
-        starredSeqs,
-      });
-
-    serveConversation(view);
-    const scopes: (string | null)[] = [];
-    const stars: string[] = [];
-
-    server.use(
-      http.get(`${API}/api/prompts`, ({ request }) => {
-        scopes.push(new URL(request.url).searchParams.get('threadId'));
-        return HttpResponse.json({
-          prompts: [
-            {
-              text: 'Check the queue',
-              marks: [],
-              threadId: OTHER,
-              seq: 3,
-              threadTitle: 'Queue',
-              sentAt: fixtureTime(20),
-              starred: true,
-            },
-            {
-              text: 'Send the weekly report',
-              marks: [],
-              threadId: THREAD,
-              seq: 1,
-              threadTitle: 'Reports',
-              sentAt: fixtureTime(10),
-              starred: false,
-            },
-          ],
-          nextCursor: null,
-        } satisfies PromptHistoryResponse);
-      }),
-      http.put(
-        `${API}/api/threads/:threadId/messages/:seq/star`,
-        ({ params }) => {
-          stars.push(
-            `put ${String(params['threadId'])} ${String(params['seq'])}`,
-          );
-
-          if (params['threadId'] === THREAD) starredSeqs = [1];
-
-          return new HttpResponse(null, { status: 204 });
-        },
-      ),
-      http.delete(
-        `${API}/api/threads/:threadId/messages/:seq/star`,
-        ({ params }) => {
-          stars.push(
-            `delete ${String(params['threadId'])} ${String(params['seq'])}`,
-          );
-
-          starredSeqs = [];
-          return new HttpResponse(null, { status: 204 });
-        },
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderWithRuntime({ pathname: `/chat/${THREAD}` });
-    await screen.findByText('Sent');
-
-    // 4 in the feed: the own message's star puts and takes off the star
-    const own = screen
-      .getByText('Send the weekly report')
-      .closest<HTMLElement>('[data-role="user"]');
-
-    if (own === null) throw new Error('no own message');
-
-    const feedStar = within(own).getByRole('button', { name: 'Favourite' });
-    expect(feedStar).toHaveAttribute('aria-pressed', 'false');
-    await user.click(feedStar);
-
-    await waitFor(() =>
-      expect(feedStar).toHaveAttribute('aria-pressed', 'true'),
-    );
-
-    await user.click(feedStar);
-
-    await waitFor(() =>
-      expect(feedStar).toHaveAttribute('aria-pressed', 'false'),
-    );
-
-    // the dialog lists favourites first and searches this conversation by its id
-    await user.type(field(), 'Before  after');
-    field().setSelectionRange(7, 7);
-    await user.click(screen.getByRole('button', { name: 'Add' }));
-
-    await user.click(
-      await screen.findByRole('menuitem', { name: /My prompts/ }),
-    );
-
-    const dialog = await screen.findByRole('dialog', { name: 'My prompts' });
-    await within(dialog).findByRole('group', { name: 'Favourites' });
-
-    await user.click(
-      within(dialog).getByRole('radio', { name: 'This conversation' }),
-    );
-
-    await waitFor(() => expect(scopes).toEqual([null, THREAD]));
-
-    // 4 in the dialog: the star of a row calls its own message
-    const rowStars = within(dialog).getAllByRole('button', {
-      name: 'Favourite',
-    });
-
-    await user.click(rowStars[1] as HTMLElement);
-
-    await waitFor(() =>
-      expect(rowStars[1]).toHaveAttribute('aria-pressed', 'true'),
-    );
-
-    // the chosen text goes where the caret was
-    await user.click(
-      within(dialog).getByRole('button', { name: /^Send the weekly report,/ }),
-    );
-
-    await waitFor(() =>
-      expect(field()).toHaveValue('Before Send the weekly report after'),
-    );
-
-    expect(stars).toEqual([
-      `put ${THREAD} 1`,
-      `delete ${THREAD} 1`,
-      `put ${THREAD} 1`,
-    ]);
   });
 });

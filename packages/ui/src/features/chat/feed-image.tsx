@@ -21,7 +21,7 @@ import {
 import { cn, formatFileSize } from '../../lib';
 
 import { FileOpenTarget } from './conversation-file';
-import { useThreadFiles } from './files-tab';
+import { isFileGone, useThreadFiles } from './files-tab';
 import { useFileDownload } from './open-file';
 
 const SIZE_CLASS = {
@@ -48,8 +48,7 @@ export function FeedImage({
   const [failed, setFailed] = useState(false);
   const files = useThreadFiles(failed ? threadId : null);
 
-  const deleted =
-    failed && files.data?.files.every((one) => one.id !== file.id);
+  const deleted = failed && isFileGone(files.data, file.id);
 
   const src = fileContentUrl(file.id);
   const t = useTranslations('chat.files');

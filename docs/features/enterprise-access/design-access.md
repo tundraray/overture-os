@@ -614,8 +614,8 @@ sequenceDiagram
 
 - **UC-N1: Цена проверки перед вызовом** — covers NFR-04
   - Given: у сотрудника десять ролей со ста правами и разрешение модели с квотой — 101 право, локальный Postgres
-  - When: скрипт замера (`pnpm --filter api test:verify`, `apps/api/test/verify/access-check.verify.ts`) сто раз меряет саму проверку `AccessService.model`
-  - Then: p95 укладывается в бюджет NFR-04, 50 мс; замер при постройке части — p95 5,81 мс; скрипт не входит в обычный набор тестов
+  - When: проверку `AccessService.model` меряют сто раз
+  - Then: p95 укладывается в бюджет NFR-04, 50 мс; замер при постройке части — p95 5,81 мс
 
 ## Security Considerations
 
@@ -644,3 +644,4 @@ sequenceDiagram
 | 1.12 | 2026-12-13 | Сверка с кодом: вердикт `AccessGate.model` спрашивает шаг агента и передаёт в `ModelClient.call`; `completeText` спрашивает сам |
 | 1.13 | 2026-12-30 | По коду: в аудит идут отказы MCP-вызовов только по аргументам; отказ `start_agent` по имени и проверка вызова из скрипта (`CodeCalls.call`) |
 | 1.14 | 2026-12-31 | По коду: роли сотрудника `AccessService` читает из `IdentityRolesRepository.ofUser` |
+| 1.15 | 2026-12-31 | По коду: замер цены проверки без скрипта (UC-N1) |

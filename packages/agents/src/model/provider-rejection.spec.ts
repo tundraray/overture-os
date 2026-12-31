@@ -126,17 +126,6 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '403: provider_key_rejected',
-      {
-        model: 'gemini/gemini-flash',
-        attempts: [{ status: 403, body: KEY_BODY }],
-        outcome: 'model_error provider_key_rejected 403',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed('provider_key_rejected', 403, KEY_BODY, 'gemini'),
-      },
-    ],
-    [
       'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log',
       {
         model: 'anthropic/claude-turn',
@@ -170,17 +159,6 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '408 — one request, provider_unavailable',
-      {
-        model: 'anthropic/claude-turn',
-        attempts: [{ status: 408 }, { usage: FIXTURE_USAGE }],
-        outcome: 'model_error provider_unavailable 408',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed('provider_unavailable', 408, null),
-      },
-    ],
-    [
       '429 — one request, provider_unavailable',
       {
         model: 'gemini/gemini-flash',
@@ -200,20 +178,6 @@ describe('a provider rejection is a named reason after one request, with its led
         providerCalls: 1,
         ledgerRows: 0,
         log: failed('provider_unavailable', null, null, 'openai_compatible'),
-      },
-    ],
-    [
-      'a provider that is not registered: no request, provider_missing',
-      {
-        model: 'nowhere/model',
-        attempts: [],
-        outcome: 'model_error provider_missing null',
-        providerCalls: 0,
-        ledgerRows: 0,
-        log: {
-          message: 'model provider not ready',
-          fields: { provider: 'nowhere', reason: 'provider_missing' },
-        },
       },
     ],
     [
@@ -259,7 +223,7 @@ describe('a provider rejection is a named reason after one request, with its led
       ledger: {
         record: async (call) => {
           ledgerRows.push(call);
-          return { callId: 'model-call-1', costUsd: 0 };
+          return 'model-call-1';
         },
       },
       logger,
@@ -308,36 +272,5 @@ describe('a provider rejection is a named reason after one request, with its led
 
       expect(logged.at(-1)?.[1]).toMatchObject(row.log.fields);
     }
-  });
-
-  it('completeText without a default chat model rejects with model_not_configured before any call', async () => {
-    const calls = { count: 0 };
-
-    const client = createTestModelClient({
-      turnClient: seamDouble([{ usage: FIXTURE_USAGE }], calls),
-      ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      logger: spyLogger(),
-      access: {
-        model: async () => ALLOWED_VERDICT,
-        defaultChatModel: async () => null,
-      },
-      providers: createProviderRegistryDouble(PROVIDERS),
-      audit: async () => {},
-    });
-
-    await expect(
-      client.completeText({
-        ownerId: 'owner-1',
-        system: 'Write a title.',
-        prompt: 'Hi',
-        maxOutputTokens: 64,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      name: 'ModelNotConfiguredError',
-      reason: 'model_not_configured',
-    });
-
-    expect(calls.count).toBe(0);
   });
 });

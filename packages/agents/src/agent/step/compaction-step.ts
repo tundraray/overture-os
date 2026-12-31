@@ -187,8 +187,7 @@ export async function runCompactionStep(
   });
 
   const summaryRequest = summaryRequestOf({
-    estimate,
-    askTokens: REQUEST_TOKENS,
+    estimate: estimate + REQUEST_TOKENS,
     window,
     overflowed: session.overflowed,
   });

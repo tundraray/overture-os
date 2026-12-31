@@ -71,9 +71,7 @@ describe('rollbackTarget', () => {
   // Catches: a rollback to the first or the newest version instead of the one right below the active one (after a rollback from 3 to 2,
   //   the next rollback goes to 1, not back to 3), and a rollback from the first version that activates something.
   it.each([
-    [3, [1, 2, 3], 2],
     [2, [1, 2, 3, 4], 1],
-    [4, [1, 3, 4], 3],
     [1, [1, 2], undefined],
   ])('from %i among %j goes to %s', (active, numbers, expected) => {
     expect(

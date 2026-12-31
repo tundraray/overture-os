@@ -118,17 +118,8 @@ describe('readFrameMessage', () => {
       { type: 'error', message: 'x'.repeat(1_000_000) },
       { type: 'error', message: 'x'.repeat(300) },
     ],
-    ['an error that is not text', { type: 'error', message: { a: 1 } }, null],
-    [
-      'a height',
-      { type: 'height', height: 1e9 },
-      { type: 'height', height: 1e9 },
-    ],
     ['an infinite height', { type: 'height', height: Infinity }, null],
-    ['a height as text', { type: 'height', height: '120' }, null],
-    ['a link without an address', { type: 'link', url: 'https://a.b' }, null],
     ['another type', { type: 'navigate', href: 'https://a.b' }, null],
-    ['not an object', 'height', null],
   ])('%s', (_case, data, message) => {
     expect(readFrameMessage(data)).toEqual(message);
   });

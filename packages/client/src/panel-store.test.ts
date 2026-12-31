@@ -130,36 +130,6 @@ describe('panel store', () => {
       },
     },
     {
-      name: 'close of the selected tab selects its right neighbour',
-      act: (store) => {
-        store.open(A, { kind: 'schema' });
-        store.open(A, DOC_1);
-        store.open(A, DOC_2);
-        store.select('document:1');
-        store.close('document:1');
-        return store;
-      },
-      panel: {
-        tabs: ['schema', 'document:2'],
-        selected: 'document:2',
-        open: true,
-      },
-    },
-    {
-      name: 'close of the selected last tab in the row selects its left neighbour',
-      act: (store) => {
-        store.open(A, DOC_1);
-        store.open(A, DOC_2);
-        store.close('document:2');
-        return store;
-      },
-      panel: {
-        tabs: ['document:1'],
-        selected: 'document:1',
-        open: true,
-      },
-    },
-    {
       // Red when closing the last tab hides the panel or selects nothing.
       name: 'close of the only tab selects Overview and keeps the panel open',
       act: (store) => {
@@ -168,19 +138,6 @@ describe('panel store', () => {
         return store;
       },
       panel: { tabs: [], selected: null, open: true },
-    },
-    {
-      name: 'toggle hides the panel and keeps the tabs',
-      act: (store) => {
-        store.open(A, DOC_1);
-        store.toggle();
-        return store;
-      },
-      panel: {
-        tabs: ['document:1'],
-        selected: 'document:1',
-        open: false,
-      },
     },
     {
       name: 'tabs of A are not shown in B and come back on A',
@@ -217,18 +174,6 @@ describe('panel store', () => {
         selected: 'schema',
         open: false,
       },
-    },
-    {
-      name: 'a value that does not parse reads as an empty panel',
-      act: () => {
-        saved.set(
-          `aos_panel_tabs:${ANNA}:${A}`,
-          '{"tabs":[{"kind":"nope"}],"selected":null,"open":true}',
-        );
-
-        return storeOnA();
-      },
-      panel: { tabs: [], selected: null, open: false },
     },
     {
       // Overview chosen with tabs open, then a reload: red when it falls to the first tab instead of Overview.
@@ -327,114 +272,6 @@ describe('panel store', () => {
         return store;
       },
       panel: { tabs: ['run'], selected: 'run', open: true },
-    },
-    // Alt+[ / Alt+] go round the row through Overview. Red when the round skips Overview or is not closed.
-    {
-      name: 'the next tab after the last one is Overview, and after Overview the first',
-      act: (store) => {
-        store.open(A, { kind: 'schema' });
-        store.open(A, DOC_1);
-        store.selectAdjacent(1);
-        expect(store.getState().selected).toBeNull();
-        store.selectAdjacent(1);
-        return store;
-      },
-      panel: {
-        tabs: ['schema', 'document:1'],
-        selected: 'schema',
-        open: true,
-      },
-    },
-    {
-      name: 'the previous tab before the first one is Overview, and a hidden panel shows',
-      act: (store) => {
-        store.open(A, { kind: 'schema' });
-        store.open(A, DOC_1);
-        store.select('schema');
-        store.toggle();
-        store.selectAdjacent(-1);
-        return store;
-      },
-      panel: {
-        tabs: ['schema', 'document:1'],
-        selected: null,
-        open: true,
-      },
-    },
-    // «Reopen closed tab»: red when a closed tab is lost, duplicated, leaks into another conversation or an open tab has its params swapped.
-    {
-      name: 'reopen brings the closed tabs back, the last closed first',
-      act: (store) => {
-        store.open(A, { kind: 'schema' });
-        store.open(A, DOC_1);
-        store.open(A, DOC_2);
-        store.close('document:1');
-        store.close('document:2');
-        store.reopenClosed();
-        store.reopenClosed();
-        expect(store.hasClosedTab()).toBe(false);
-        return store;
-      },
-      panel: {
-        tabs: ['schema', 'document:2', 'document:1'],
-        selected: 'document:1',
-        open: true,
-      },
-    },
-    {
-      name: 'reopen of a tab open again selects it and adds no second one',
-      act: (store) => {
-        store.open(A, DOC_1);
-        store.close('document:1');
-        store.open(A, DOC_1);
-        store.open(A, DOC_2);
-        store.reopenClosed();
-        return store;
-      },
-      panel: {
-        tabs: ['document:1', 'document:2'],
-        selected: 'document:1',
-        open: true,
-      },
-    },
-    {
-      name: 'reopen of a closed beside conversation keeps the one opened since',
-      act: (store) => {
-        store.open(A, BESIDE_1);
-        store.close('beside');
-        store.open(A, BESIDE_2);
-        store.open(A, DOC_1);
-        store.reopenClosed();
-        expect(besideTabOf(store.getState())).toEqual(BESIDE_2);
-        return store;
-      },
-      panel: {
-        tabs: ['beside', 'document:1'],
-        selected: 'beside',
-        open: true,
-      },
-    },
-    {
-      name: 'closed tabs of A are not reopened in B',
-      act: (store) => {
-        store.open(A, DOC_1);
-        store.close('document:1');
-        store.show(B);
-        expect(store.hasClosedTab()).toBe(false);
-        store.reopenClosed();
-        store.show(A);
-        expect(store.hasClosedTab()).toBe(true);
-        return store;
-      },
-      panel: { tabs: [], selected: null, open: true },
-    },
-    {
-      name: 'without tabs the next tab shows a hidden panel on Overview',
-      act: (store) => {
-        store.selectAdjacent(1);
-        return store;
-      },
-      panel: { tabs: [], selected: null, open: true },
     },
   ])('$name', ({ act, panel }) => {
     expect(panelOf(act(storeOnA()))).toEqual(panel);

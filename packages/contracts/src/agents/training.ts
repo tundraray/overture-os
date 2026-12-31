@@ -443,7 +443,6 @@ const RoundReplaySchema = RunNumbersSchema.extend({ conversationId: z.uuid() });
 
 /** Response of GET /api/library/:id/training/:trainingId, for its starter only. */
 export const TrainingViewSchema = z.object({
-  agent: z.object({ id: z.uuid(), name: z.string() }),
   /** The start of the latest round; the training's start in round 1. */
   startedAt: z.iso.datetime(),
   /** The number of the latest round, from 1. */
@@ -470,8 +469,6 @@ export const TrainingViewSchema = z.object({
       task: z.string().nullable(),
       /** The base's replay; `null` — it did not start. */
       replay: RoundReplaySchema.nullable(),
-      /** Why the task left the round; `null` — it did not. */
-      excluded: z.string().nullable(),
     }),
   ),
   /** The latest round's attempts with a version, by number. */
@@ -516,7 +513,6 @@ export type TrainingStarted = z.infer<typeof TrainingStartedSchema>;
 /** Response of POST /api/library/:id/training/:trainingId/activate. */
 export const TrainingActivatedSchema = z.object({
   version: z.number().int().positive(),
-  activatedAt: z.iso.datetime(),
 });
 export type TrainingActivated = z.infer<typeof TrainingActivatedSchema>;
 
@@ -740,8 +736,6 @@ const TestResultSchema = ReplaySchema.extend({
 /** Response of GET /api/test-runs/:testRunId. */
 export const TestRunViewSchema = z.object({
   id: z.uuid(),
-  /** What the chat asked the trainer for. */
-  description: z.string(),
   startedAt: z.iso.datetime(),
   status: TrainingStatusSchema,
   failureReason: z.string().nullable(),
@@ -750,9 +744,6 @@ export const TestRunViewSchema = z.object({
   capUsd: z.number(),
   pool: PoolSchema,
   phase: TestRunPhaseSchema,
-  /** `null` until the user confirms a plan. */
-  plan: TestRunPlanSchema.nullable(),
-  taken: z.object({ id: IdSchema, name: z.string() }).nullable(),
   /** `null` until the trainer creates the agent; `content` is the active version when the run made it, else version 1. */
   agent: z
     .object({
@@ -784,8 +775,6 @@ export const TestRunViewSchema = z.object({
       hypothesis: HypothesisSchema.nullable(),
       texts: VersionTextsSchema,
       canActivate: z.boolean(),
-      /** A round the user asked for after the summary. */
-      requested: z.boolean(),
     }),
   ),
   /**
@@ -824,6 +813,5 @@ export const TestRunSummarySchema = z.object({
       requested: z.boolean(),
     }),
   ),
-  taken: z.object({ agentId: IdSchema, name: z.string() }).nullable(),
 });
 export type TestRunSummary = z.infer<typeof TestRunSummarySchema>;

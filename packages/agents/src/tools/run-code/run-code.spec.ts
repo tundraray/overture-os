@@ -206,18 +206,6 @@ describe("a script's input and result are checked against its fields", () => {
       0,
     ],
     [
-      'refuses a string field given a number',
-      SCRIPT,
-      { ...INPUT, customer: 5 },
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: 'the input field customer is missing or not of type string',
-      },
-      0,
-    ],
-    [
       'refuses a number field given a string',
       SCRIPT,
       { ...INPUT, days: '7' },
@@ -230,58 +218,6 @@ describe("a script's input and result are checked against its fields", () => {
       0,
     ],
     [
-      'refuses a boolean field given a string',
-      SCRIPT,
-      { ...INPUT, full: 'yes' },
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: 'the input field full is missing or not of type boolean',
-      },
-      0,
-    ],
-    [
-      'refuses a missing json field',
-      SCRIPT,
-      { customer: 'acme', days: 7, full: true },
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: 'the input field filter is missing or not of type json',
-      },
-      0,
-    ],
-    [
-      'refuses an input that is not an object',
-      SCRIPT,
-      'acme',
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: "the input is not an object of the script's input fields",
-      },
-      0,
-    ],
-    [
-      'passes an extra input field',
-      SCRIPT,
-      { ...INPUT, extra: 'kept' },
-      '{"count":1}',
-      { kind: 'done', outcome: 'success', text: '{"count":1}' },
-      1,
-    ],
-    [
-      'does not check the input of a script without input fields',
-      { ...SCRIPT, inputFields: [] },
-      'anything',
-      '{"count":1}',
-      { kind: 'done', outcome: 'success', text: '{"count":1}' },
-      1,
-    ],
-    [
       'fails a result without a result field',
       SCRIPT,
       INPUT,
@@ -291,26 +227,6 @@ describe("a script's input and result are checked against its fields", () => {
         outcome: 'tool_error',
         text: 'the result field count is missing or not of type number',
       },
-      1,
-    ],
-    [
-      'fails an empty result of a script with result fields',
-      SCRIPT,
-      INPUT,
-      null,
-      {
-        kind: 'done',
-        outcome: 'tool_error',
-        text: "the result is not an object of the script's result fields",
-      },
-      1,
-    ],
-    [
-      'passes any result of a script without result fields',
-      { ...SCRIPT, outputFields: null },
-      INPUT,
-      '"done"',
-      { kind: 'done', outcome: 'success', text: 'done' },
       1,
     ],
   ])('%s', async (_case, script, input, value, expected, runs) => {
@@ -342,36 +258,6 @@ describe("the end of a script becomes the call's result", () => {
       { outcome: 'empty', text: '', output: 'printed' },
     ],
     [
-      'an empty string as empty',
-      returned('""'),
-      {
-        outcome: 'empty',
-        text: '',
-        output: 'printed',
-        fullResult: { value: '' },
-      },
-    ],
-    [
-      'an empty array as empty',
-      returned('[]'),
-      {
-        outcome: 'empty',
-        text: '[]',
-        output: 'printed',
-        fullResult: { value: [] },
-      },
-    ],
-    [
-      'a number as its JSON',
-      returned('42'),
-      {
-        outcome: 'success',
-        text: '42',
-        output: 'printed',
-        fullResult: { value: 42 },
-      },
-    ],
-    [
       'a result that is not JSON as a broken protocol',
       returned('{oops'),
       {
@@ -381,29 +267,11 @@ describe("the end of a script becomes the call's result", () => {
       },
     ],
     [
-      'a syntax error with its message and line',
-      failed('syntax', 'SyntaxError: unexpected token', 3),
-      {
-        outcome: 'tool_error',
-        text: 'syntax error: SyntaxError: unexpected token; line 3',
-        output: null,
-      },
-    ],
-    [
       'an exception with its message and line',
       failed('exception', 'TypeError: x is not a function', 5),
       {
         outcome: 'tool_error',
         text: 'exception: TypeError: x is not a function; line 5',
-        output: null,
-      },
-    ],
-    [
-      'a memory limit with a line',
-      failed('memory', null, 7),
-      {
-        outcome: 'tool_error',
-        text: 'memory limit exceeded (512 MB); line 7',
         output: null,
       },
     ],

@@ -4,8 +4,6 @@ import {
   AdminUserSummarySchema,
   AppearanceSettingsSchema,
   CopyResultSchema,
-  DeepAgentRunViewSchema,
-  DelegationViewSchema,
   FileSettingsSchema,
   GrantSchema,
   McpServerSummarySchema,
@@ -19,7 +17,6 @@ import {
   RunningAgentsSettingsSchema,
   RunOriginSchema,
   SelfLearningSettingsSchema,
-  SessionTaskViewSchema,
   SignInSettingsSchema,
   ToolResultSettingsSchema,
   type AdminUserDetail,
@@ -30,8 +27,6 @@ import {
   type ConversationView,
   type CopyResult,
   type DeepAgentContent,
-  type DeepAgentRunView,
-  type DelegationView,
   type FileSettings,
   type Grant,
   type McpServerSummary,
@@ -48,7 +43,6 @@ import {
   type RunningAgentsSettings,
   type RunOrigin,
   type SelfLearningSettings,
-  type SessionTaskView,
   type SignInSettings,
   type ThreadSummary,
   type ToolResultSettings,
@@ -211,10 +205,9 @@ export function providerView(
   overrides: Partial<Omit<ProviderView, 'options'>> &
     Pick<ProviderView, 'id'> & { options?: Partial<ProviderOptionsView> },
 ): ProviderView {
-  const { options, complete = false, providerData, ...summary } = overrides;
+  const { options, providerData, ...summary } = overrides;
   return ProviderViewSchema.parse({
     ...providerSummary(summary),
-    complete,
     options: {
       clientId: null,
       issuer: null,
@@ -242,7 +235,7 @@ export function signInSettings(
 }
 
 /** Row of GET /api/admin/mcp-servers: an enabled personal-OAuth server without tools. */
-export function mcpServerSummary(
+function mcpServerSummary(
   overrides: Partial<McpServerSummary> & Pick<McpServerSummary, 'name'>,
 ): McpServerSummary {
   return McpServerSummarySchema.parse({
@@ -384,46 +377,6 @@ export function copyResult(overrides: Partial<CopyResult> = {}): CopyResult {
     replacedModels: [],
     removedAgents: [],
     removedSkills: [],
-    ...overrides,
-  });
-}
-
-/** One task of a session's list (`GET /api/agents/:agentId/tasks`): pending unless overridden. */
-export function sessionTask(
-  overrides: Partial<SessionTaskView> & Pick<SessionTaskView, 'id' | 'subject'>,
-): SessionTaskView {
-  return SessionTaskViewSchema.parse({
-    description: `Task description ${overrides.id}`,
-    progressLabel: null,
-    status: 'pending',
-    ...overrides,
-  });
-}
-
-/** One delegation of a deep agent (`GET /api/agents/:agentId/tasks`): running unless overridden. */
-export function delegation(
-  overrides: Partial<DelegationView> &
-    Pick<DelegationView, 'agentId' | 'subagent' | 'item'>,
-): DelegationView {
-  return DelegationViewSchema.parse({
-    status: 'running',
-    answer: null,
-    reason: null,
-    ...overrides,
-  });
-}
-
-/** GET /agents/:id/run of the deep agent «Research». */
-export function deepAgentRunView(
-  overrides: Partial<DeepAgentRunView> = {},
-): DeepAgentRunView {
-  return DeepAgentRunViewSchema.parse({
-    origin: deepAgentOrigin(),
-    brief: {
-      question: 'Why are payments failing?',
-      boundaries: '',
-      result: '',
-    },
     ...overrides,
   });
 }

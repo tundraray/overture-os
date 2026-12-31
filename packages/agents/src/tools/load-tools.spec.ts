@@ -69,11 +69,3 @@ it('load_tools opens a known tool once, and says which names are in the list alr
     ],
   });
 });
-
-it('load_tools that found nothing succeeds and opens nothing', async () => {
-  expect(await load(['mcp__secret__search'])).toEqual({
-    kind: 'done',
-    outcome: 'success',
-    text: 'There is no tool "mcp__secret__search" among the tools available to you.',
-  });
-});

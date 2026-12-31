@@ -32,6 +32,14 @@ export function useThreadFiles(
   return files;
 }
 
+/** The conversation's list is read and lacks the file: it was deleted since. */
+export function isFileGone(
+  files: ThreadFilesResponse | undefined,
+  fileId: string,
+): boolean {
+  return files?.files.every((one) => one.id !== fileId) === true;
+}
+
 export function FilesTab({ threadId }: { threadId: string | null }) {
   return (
     <ConversationFiles

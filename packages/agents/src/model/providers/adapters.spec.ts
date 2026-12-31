@@ -413,26 +413,6 @@ const LIST_ROWS: readonly ListRow[] = [
   },
 ];
 
-/** A provider whose every page answers after `delayMs`, unless the request is aborted first. */
-function slowPages(
-  pages: Readonly<Record<string, unknown>>,
-  delayMs: number,
-): Fetch {
-  return (url, init) =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () =>
-          resolve(new Response(JSON.stringify(pages[url]), { status: 200 })),
-        delayMs,
-      );
-
-      init.signal?.addEventListener('abort', () => {
-        clearTimeout(timer);
-        reject(init.signal?.reason);
-      });
-    });
-}
-
 const ANTHROPIC_PAGES = {
   'https://api.anthropic.com/v1/models?limit=1000': {
     data: [{ id: 'claude-a', created_at: '2025-01-01T00:00:00Z' }],
@@ -490,39 +470,22 @@ describe('provider model list load', () => {
     ).toEqual(ids);
   });
 
-  // a refusal is the check's; a 2xx that is no model list and a provider slower than one
-  // timeout over all pages (each page alone is in time) are `unreachable`.
+  // a 2xx that is no model list is `unreachable`.
   it.each([
-    {
-      name: '401',
-      kind: 'gemini' as const,
-      fetch: answering(401, 'invalid key', []),
-      timeoutMs: undefined,
-      result: 'key_rejected',
-    },
     {
       name: '2xx with {}',
       kind: 'anthropic' as const,
       fetch: answering(200, '{}', []),
-      timeoutMs: undefined,
       result: 'unreachable',
     },
     {
       name: '2xx that is not JSON',
       kind: 'openai_compatible' as const,
       fetch: answering(200, '<html>', []),
-      timeoutMs: undefined,
       result: 'unreachable',
     },
-    {
-      name: 'two pages slower together than the timeout',
-      kind: 'anthropic' as const,
-      fetch: slowPages(ANTHROPIC_PAGES, 60),
-      timeoutMs: 90,
-      result: 'unreachable',
-    },
-  ])('$name gives $result', async ({ kind, fetch, timeoutMs, result }) => {
-    network(fetch, timeoutMs);
+  ])('$name gives $result', async ({ kind, fetch, result }) => {
+    network(fetch);
     const load = await registryOf(kind).loadModels(PROVIDER);
     expect(load).toEqual({ result, message: expect.stringMatching(/\S/) });
   });

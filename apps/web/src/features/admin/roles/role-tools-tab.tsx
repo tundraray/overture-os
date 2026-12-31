@@ -25,7 +25,7 @@ import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 import { LevelTotal, ServerName } from '../levels/level-select';
 import { ROLE_LEVEL_TABLE } from '../levels/level-table';
-import { NoServers } from '../levels/no-servers';
+import { NoServers, serversLink } from '../levels/no-servers';
 import {
   coverageTool,
   NO_ROLE_LEVEL,
@@ -36,6 +36,7 @@ import {
 import { ServerLevelTable } from '../levels/server-level-table';
 import { ToolPicker } from '../levels/tool-picker';
 import {
+  sentMarks,
   useLevelDraft,
   type DraftRow,
   type LevelDraft,
@@ -96,11 +97,10 @@ export function useRoleLevels(roleId: string): RoleLevelsState {
       ),
     save: (changed) =>
       adminApi.roles.saveLevels(roleId, {
-        // Marks of a level left behind stay in the draft's memory; only `pick` sends them.
         servers: changed.map(({ key, value }) => ({
           server: key,
           level: value.level,
-          picked: value.level === 'pick' ? [...value.marks] : [],
+          picked: sentMarks(value),
         })),
       }),
     logEvent: 'admin: role levels',
@@ -147,9 +147,7 @@ export function RoleToolsTab({
     return (
       <NoServers
         title={t('noServers')}
-        before={t('noServersBefore')}
-        link={t('noServersLink')}
-        after={t('noServersAfter')}
+        hint={t.rich('noServersHint', { link: serversLink })}
       />
     );
   }

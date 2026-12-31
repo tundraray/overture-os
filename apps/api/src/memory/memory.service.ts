@@ -148,7 +148,7 @@ export class MemoryService {
   ): Promise<MemoryHistoryView> {
     if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
 
-    const record = await this.rows.currentById(owner, memoryId);
+    const record = await this.rows.current(owner, { id: memoryId });
     if (record === undefined) throw httpError('RECORD_NOT_FOUND');
 
     return {

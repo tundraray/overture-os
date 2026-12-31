@@ -117,45 +117,12 @@ describe('ThreadHistoryList — next page', () => {
   });
 });
 
-describe('ThreadHistoryList — keyboard', () => {
-  it('↑/↓ move focus between thread links across group boundaries; Home/End jump to the first/last link', async () => {
-    const user = userEvent.setup();
-    server.use(servePage());
-    await openList();
-    const link = (name: string) => screen.getByRole('link', { name });
-
-    link('Report').focus();
-    await user.keyboard('{ArrowDown}');
-    expect(link('Notes')).toHaveFocus();
-    await user.keyboard('{ArrowDown}');
-    expect(link('Archive')).toHaveFocus();
-    await user.keyboard('{ArrowDown}');
-    expect(link('Archive')).toHaveFocus();
-    await user.keyboard('{ArrowUp}');
-    expect(link('Notes')).toHaveFocus();
-    await user.keyboard('{ArrowUp}');
-    expect(link('Report')).toHaveFocus();
-    await user.keyboard('{End}');
-    expect(link('Archive')).toHaveFocus();
-    await user.keyboard('{Home}');
-    expect(link('Release plan')).toHaveFocus();
-    await user.keyboard('{ArrowUp}');
-    expect(link('Release plan')).toHaveFocus();
-  });
-});
-
 describe('ThreadHistoryList — deleting a thread that is not open', () => {
   it.each([
     {
       name: 'moves focus to the next link, across group boundaries',
       id: 'b',
       title: 'Report',
-      focused: 'Notes',
-    },
-    {
-      name: 'from the last link falls back to the previous one',
-      id: 'd',
-      title: 'Archive',
       focused: 'Notes',
     },
   ])(

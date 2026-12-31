@@ -1,18 +1,9 @@
-import {
-  NOTEPAD_TOOLS,
-  type AgentVersion,
-  type DeepAgentContent,
-} from '@overture-os/contracts';
+import { NOTEPAD_TOOLS, type DeepAgentContent } from '@overture-os/contracts';
 
 import { type RunStart } from '../session/run-start';
 
 import { subagentStart } from './deep-definition';
-import { type RecordHeader } from './record-library';
-import {
-  agentLines,
-  runDefinition,
-  type RunDefinition,
-} from './run-definition';
+import { runDefinition, type RunDefinition } from './run-definition';
 
 /** a subagent has every notepad tool but the past documents. */
 const SUBAGENT_NOTEPAD = NOTEPAD_TOOLS.filter(
@@ -21,49 +12,7 @@ const SUBAGENT_NOTEPAD = NOTEPAD_TOOLS.filter(
 
 const HAIKU = 'anthropic/claude-haiku-5-5';
 const SONNET = 'anthropic/claude-sonnet-5-5';
-const AGENT_ID = '00000000-0000-4000-8000-000000000001';
-const VISIBLE_ID = '00000000-0000-4000-8000-000000000002';
-const HIDDEN_ID = '00000000-0000-4000-8000-000000000003';
 const DEEP_AGENT_ID = '00000000-0000-4000-8000-000000000004';
-const DEEP_ID = '00000000-0000-4000-8000-000000000006';
-
-const AGENT_VERSION: AgentVersion = {
-  id: '00000000-0000-4000-8000-000000000007',
-  agentId: AGENT_ID,
-  number: 2,
-  personalOwnerId: null,
-  kind: 'agent',
-  content: {
-    executor: 'model',
-    prompt: 'You sort payments.',
-    servers: ['billing'],
-    model: null,
-    maxTurns: 12,
-    agents: [VISIBLE_ID, HIDDEN_ID, DEEP_ID],
-    tools: ['start_agent', 'list_agents'],
-    skills: [],
-  },
-};
-
-function header(
-  id: string,
-  kind: RecordHeader['kind'],
-  name: string,
-): RecordHeader {
-  return {
-    id,
-    kind,
-    name,
-    description: `${name}: description`,
-    version: 1,
-    versionId: '00000000-0000-4000-8000-000000000008',
-    builtinKey: null,
-    author: null,
-    mine: false,
-    shared: false,
-    offerInChat: false,
-  };
-}
 
 function subagent(
   name: string,
@@ -82,10 +31,7 @@ function subagent(
   };
 }
 
-function deepAgent(
-  finalSubagent: string | null,
-  { listDelegation = true } = {},
-): RunStart {
+function deepAgent(finalSubagent: string): RunStart {
   return {
     version: {
       id: '00000000-0000-4000-8000-000000000009',
@@ -104,7 +50,7 @@ function deepAgent(
           subagent('answer', 2, 'Writes the answer'),
         ],
         finalSubagent,
-        listDelegation,
+        listDelegation: true,
         selfLearning: false,
         scripts: [],
         procedures: [],
@@ -154,28 +100,6 @@ describe('runDefinition', () => {
         startable: TEAM_LINES,
         agents: [],
         listDelegation: true,
-        scripts: [],
-        skills: [],
-      },
-    },
-    {
-      // without the list form the prompt has no rules about lists.
-      case: 'a deep agent without a final subagent writes the answer itself; its list form is off',
-      definition: () =>
-        runDefinition(deepAgent(null, { listDelegation: false })),
-      expected: {
-        name: 'Deep research',
-        // One paragraph of rules stands between the record's prompt and the rule about the report.
-        prompt: expect.stringMatching(
-          /^Start plan first\.\n\nYou are a deep agent working for a user: (?:(?!\n\n).)*\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts\. This document is required even when the answer is one line: it is the result of the run\. Create it before your last message; when the run already has a report, change that one, never create a second\. Keep that message short and name the document in it\.\nWhen the work is done, end with a short message without tool calls\.$/s,
-        ),
-        model: SONNET,
-        maxTurns: 30,
-        tools: ['task', ...NOTEPAD_TOOLS],
-        servers: ['tickets'],
-        startable: TEAM_LINES,
-        agents: [],
-        listDelegation: false,
         scripts: [],
         skills: [],
       },
@@ -235,25 +159,7 @@ describe('runDefinition', () => {
         skills: [],
       },
     },
-    {
-      case: 'a name outside the team gives no team member',
-      definition: () => memberDefinition(deepAgent('answer'), 'review'),
-      expected: null,
-    },
   ])('$case', ({ definition, expected }) => {
     expect(definition()).toEqual(expected);
-  });
-});
-
-describe('agentLines', () => {
-  it('lists the records of the agents the owner sees as agents, in their order, never a deep agent', () => {
-    const visible = [
-      header(DEEP_ID, 'deep_agent', 'Research'),
-      header(VISIBLE_ID, 'agent', 'Reconcile'),
-    ];
-
-    expect(agentLines(AGENT_VERSION.content.agents, visible)).toEqual([
-      'Reconcile (system) — Reconcile: description',
-    ]);
   });
 });

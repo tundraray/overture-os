@@ -9,8 +9,7 @@
     "**/.turbo/**": true,
     "**/.next/**": true,
     "**/dist/**": true,
-    "**/.playwright-mcp/**": true,
-    "apps/api/self-check-reports/**": true
+    "**/.playwright-mcp/**": true
   },
   // Not searched: generated output, the lockfile, the drizzle-kit snapshots, the documents and the tests.
   "search.exclude": {
@@ -20,7 +19,6 @@
     "**/dist": true,
     "**/*.tsbuildinfo": true,
     "**/.playwright-mcp": true,
-    "apps/api/self-check-reports": true,
     "pnpm-lock.yaml": true,
     "packages/db/src/migrations/meta": true,
     // Documents and tests, so a search is over the code: the gear in the search field ("Use Exclude Settings") brings

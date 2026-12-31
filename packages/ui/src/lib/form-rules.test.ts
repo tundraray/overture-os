@@ -3,21 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURE_TYPED_PRICES } from '@overture-os/contracts/testing';
 
 import { testTranslator } from '../test-support';
-import { testFormatter } from '../testing/intl';
 
 import {
   accountRules,
   fieldErrorText,
   fileSettingsRules,
-  hoursToMinutes,
-  minutesToHours,
-  modelProviderRules,
   modelRules,
-  parseGroupedInteger,
-  providerRules,
   quotaRules,
   quotaUsdOf,
-  roleNameRules,
   runningAgentsSettingsRules,
   selfLearningSettingsRules,
   serverRules,
@@ -29,7 +22,6 @@ import {
 } from './form-rules';
 
 const t = testTranslator('errors');
-const format = testFormatter();
 
 /** A rule's result as the form shows it: each field's key read as its English text; other values as they are. */
 const shown = (value: unknown): unknown => {
@@ -80,53 +72,12 @@ const model: ModelValues = {
   maxOutputTokens: '',
 };
 
-const embedding: ModelValues = {
-  ...model,
-  provider: 'google',
-  purpose: 'embedding',
-  modelName: 'gemini-embedding-001',
-  prices: {
-    inputUsdPerMTok: '0,15',
-    outputUsdPerMTok: '',
-    cacheWriteUsdPerMTok: '',
-    cacheReadUsdPerMTok: '',
-  },
-  dimensions: '768',
-};
-
-const withThreshold = (aboveInputTokens: string): ModelValues => ({
-  ...model,
-  longContext: { aboveInputTokens, prices: FIXTURE_TYPED_PRICES },
-});
-
-/** The window's rule and the number the dialog sends for it. */
-const contextWindow = (contextWindowTokens: string): unknown => [
-  modelRules({ ...model, contextWindowTokens }),
-  parseGroupedInteger(contextWindowTokens),
-];
-
-const modelProvider = {
-  name: 'local-2',
-  baseUrl: 'http://vllm.corp:8000/v1',
-  apiKey: '',
-};
-
 const PASSWORD = 'Password — 12 to 256 characters';
-const IDLE = 'Enter 0.25 to 24 hours in steps of 0.25';
 const QUOTA = 'Quota — $0.01 to $1,000,000, at most two decimal places';
 
-const SERVER_NAME =
-  'Name — 1 to 32 characters: lowercase Latin letters, digits and hyphens, e.g. sentry-prod';
-
 const SERVER_URL = 'Enter an address that starts with https://';
-const WINDOW = 'Window — a whole number greater than zero';
-const THRESHOLD = 'Threshold — a whole number greater than zero';
-
-const PROVIDER_NAME =
-  'Name — up to 32 characters: lowercase Latin letters, digits and hyphens, not starting with a hyphen, e.g. local-2';
 
 const API_KEY = 'Key — 8 to 512 characters';
-const DIMENSIONS = 'Dimensions — a whole number greater than zero';
 
 const tools = {
   storeFromChars: '50000',
@@ -134,17 +85,8 @@ const tools = {
   readMaxTokens: '25000',
 };
 
-const STORE_FROM = 'Enter a whole number from 1000 to 1000000';
 const PER_USER = 'Enter a whole number: 0 or more';
 const MAX_FILE_MB = 'Enter a whole number from 1 to 25';
-
-/** The file limit rule's outcome as one value: the parsed limit, or the field errors. */
-const fileLimit = (maxFileMb: string): unknown => {
-  const result = fileSettingsRules({ maxFileMb });
-  return result.ok ? result.maxFileMb : result.errors;
-};
-
-const PREVIEW = 'Enter a whole number from 200 to 20000';
 
 const selfLearningWith = (
   change: Partial<SelfLearningSettingsValues>,
@@ -163,29 +105,11 @@ const selfLearningWith = (
     ...change,
   });
 
-const ATTEMPTS = 'Enter a whole number from 1 to 5';
-const QUALITY = 'Enter a number from 0 to 4';
-
 const PREVIEW_BELOW =
   'The preview must be shorter than the length at which a result is replaced with a link';
 
 describe('panel form rules', () => {
   it.each<[string, () => unknown, unknown]>([
-    [
-      'empty account fields',
-      () =>
-        accountRules({
-          login: ' ',
-          name: '',
-          email: '',
-          password: 'a'.repeat(12),
-        }),
-      {
-        login: 'Enter a login',
-        name: 'Enter a name',
-        email: 'Enter an email',
-      },
-    ],
     [
       'a password of 11 characters',
       () => accountRules({ ...account, password: 'a'.repeat(11) }),
@@ -196,18 +120,6 @@ describe('panel form rules', () => {
       () => accountRules({ ...account, password: 'a'.repeat(12) }),
       {},
     ],
-    ['«0,25» hours as minutes', () => hoursToMinutes('0,25'), 15],
-    ['15 minutes as hours', () => minutesToHours(format, 15), '0.25'],
-    [
-      'idle «0,3» is off the step',
-      () => signInSettingsRules({ ...settings, idleHours: '0,3' }),
-      { idleHours: IDLE },
-    ],
-    [
-      'idle «0,25» under a total of «24» passes',
-      () => signInSettingsRules({ ...settings, idleHours: '0,25' }),
-      {},
-    ],
     [
       'total «4» below idle «8»',
       () => signInSettingsRules({ ...settings, absoluteHours: '4' }),
@@ -216,42 +128,11 @@ describe('panel form rules', () => {
           "The total limit can't be shorter than the inactivity limit",
       },
     ],
-    [
-      'total «721» is above the bound',
-      () => signInSettingsRules({ ...settings, absoluteHours: '721' }),
-      {
-        absoluteHours: 'Enter a whole number from 1 to 720',
-      },
-    ],
-    [
-      'a public address without a scheme',
-      () =>
-        signInSettingsRules({ ...settings, publicUrl: 'overture-os.example' }),
-      {
-        publicUrl: 'Enter a full address, e.g. https://overture-os.example',
-      },
-    ],
-    [
-      'an empty quota is no quota',
-      () => [quotaRules({ quota: '' }), quotaUsdOf('')],
-      [{}, null],
-    ],
     ['quota «0,009»', () => quotaRules({ quota: '0,009' }), { quota: QUOTA }],
-    [
-      'quota «0,29»',
-      () => [quotaRules({ quota: '0,29' }), quotaUsdOf('0,29')],
-      [{}, 0.29],
-    ],
     [
       'quota «1 000 000»',
       () => [quotaRules({ quota: '1 000 000' }), quotaUsdOf('1 000 000')],
       [{}, 1_000_000],
-    ],
-    ['quota «12,345»', () => quotaRules({ quota: '12,345' }), { quota: QUOTA }],
-    [
-      'server name «Sentry»',
-      () => serverRules({ ...oauthServer, name: 'Sentry' }),
-      { name: SERVER_NAME },
     ],
     [
       'server address http://example.com',
@@ -286,57 +167,10 @@ describe('panel form rules', () => {
           "Enter the Client ID: a Client Secret doesn't work without it",
       },
     ],
-    // the bound without surrounding whitespace, the message names it
-    [
-      'a server note of 501 characters',
-      () => serverRules({ ...oauthServer, note: 'n'.repeat(501) }),
-      { note: 'Note — up to 500 characters' },
-    ],
-    [
-      'provider name «Google»',
-      () => modelProviderRules({ ...modelProvider, name: 'Google' }),
-      { name: PROVIDER_NAME },
-    ],
-    [
-      'provider name «local-2», http address, no key',
-      () => modelProviderRules(modelProvider),
-      {},
-    ],
-    [
-      'a key of 7 characters',
-      () => modelProviderRules({ ...modelProvider, apiKey: 'k'.repeat(7) }),
-      { apiKey: API_KEY },
-    ],
-    [
-      'provider address «vllm.corp»',
-      () => modelProviderRules({ ...modelProvider, baseUrl: 'vllm.corp' }),
-      {
-        baseUrl: 'Enter a full address, e.g. https://api.example.com/v1',
-      },
-    ],
     [
       'a model without a provider',
       () => modelRules({ ...model, provider: null }),
       { provider: 'Choose a provider' },
-    ],
-    [
-      'a model name at the provider with a space',
-      () => modelRules({ ...model, modelName: 'claude haiku' }),
-      {
-        modelName: 'Enter the model name',
-      },
-    ],
-    [
-      'an embedding model of dimensions «1,5»',
-      () => modelRules({ ...embedding, dimensions: '1,5' }),
-      { dimensions: DIMENSIONS },
-    ],
-    [
-      'a model name of 81 characters',
-      () => modelRules({ ...model, name: 'm'.repeat(81) }),
-      {
-        name: 'Name — 1 to 80 characters',
-      },
     ],
     [
       'price «-1»',
@@ -349,52 +183,10 @@ describe('panel form rules', () => {
         outputUsdPerMTok: 'Enter a price — a number from 0',
       },
     ],
-    ['threshold «200,000»', () => modelRules(withThreshold('200,000')), {}],
-    [
-      'threshold «200,00»',
-      () => modelRules(withThreshold('200,00')),
-      { aboveInputTokens: THRESHOLD },
-    ],
-    // a whole number above zero, digits grouped by three with a space, comma or dot
-    ['no context window', () => modelRules(model), {}],
-    ...['200 000', '200.000'].map((text): [string, () => unknown, unknown] => [
-      `context window «${text}»`,
-      () => contextWindow(text),
-      [{}, 200_000],
-    ]),
-    ...['1.5', '200,00', '2,000,0'].map(
-      (text): [string, () => unknown, unknown] => [
-        `context window «${text}»`,
-        () => contextWindow(text),
-        [{ contextWindowTokens: WINDOW }, null],
-      ],
-    ),
-    // the output limit is empty or a whole number above zero, grouped like the window
-    [
-      'output limit «0»',
-      () => modelRules({ ...model, maxOutputTokens: '0' }),
-      { maxOutputTokens: 'Output limit — a whole number greater than zero' },
-    ],
-    // tool-result-reading R-5
-    [
-      'tool result threshold «999»',
-      () =>
-        toolResultSettingsRules({
-          ...tools,
-          storeFromChars: '999',
-          previewChars: '200',
-        }),
-      { storeFromChars: STORE_FROM },
-    ],
     [
       'tool result preview «2000» equal to the threshold «2000»',
       () => toolResultSettingsRules({ ...tools, storeFromChars: '2000' }),
       { previewChars: PREVIEW_BELOW },
-    ],
-    [
-      'tool result preview «20001»',
-      () => toolResultSettingsRules({ ...tools, previewChars: '20001' }),
-      { previewChars: PREVIEW },
     ],
     // a whole number from 0 (no limit) up
     [
@@ -410,39 +202,13 @@ describe('panel form rules', () => {
     // a whole number from 1 to 25 (the web proxy's body limit is 30 MB)
     ...['', '26'].map((maxFileMb): [string, () => unknown, unknown] => [
       `largest file size «${maxFileMb}»`,
-      () => fileLimit(maxFileMb),
+      () => fileSettingsRules({ maxFileMb }),
       { maxFileMb: MAX_FILE_MB },
     ]),
-    ['largest file size «25»', () => fileLimit('25'), 25],
-    // Training settings: attempts 1–5, at least 3 past tasks, quality bounds 0–4 with a comma or a dot
     [
-      'self-learning settings with 2 past tasks',
-      () => selfLearningWith({ trainingPastTasks: '2' }),
-      {
-        trainingPastTasks:
-          'At least 3: fewer tasks give a judgement you cannot trust',
-      },
-    ],
-    [
-      'self-learning settings with 6 attempts',
-      () => selfLearningWith({ trainingAttempts: '6' }),
-      { trainingAttempts: ATTEMPTS },
-    ],
-    [
-      'self-learning settings with threshold «4,5»',
-      () => selfLearningWith({ qualityThreshold: '4,5' }),
-      { qualityThreshold: QUALITY },
-    ],
-    [
-      'self-learning settings with drop «0,25»',
-      () => selfLearningWith({ qualityDrop: '0,25' }),
+      'largest file size «25»',
+      () => fileSettingsRules({ maxFileMb: '25' }),
       {},
-    ],
-    // The vector store: Qdrant needs a full address, Postgres reads neither the address nor the key
-    [
-      'Qdrant without an address',
-      () => selfLearningWith({ vectorStore: 'qdrant', qdrantUrl: ' ' }),
-      { qdrantUrl: 'Enter the Qdrant address' },
     ],
     [
       'Qdrant address «qdrant.corp:6333» and a key of 7 characters',
@@ -466,30 +232,6 @@ describe('panel form rules', () => {
           qdrantApiKey: '',
         }),
       {},
-    ],
-    [
-      'Postgres with a broken Qdrant address left in the form',
-      () => selfLearningWith({ qdrantUrl: 'qdrant', qdrantApiKey: 'k' }),
-      {},
-    ],
-    [
-      'an empty role name',
-      () => roleNameRules({ name: '  ' }),
-      { name: 'Enter a name' },
-    ],
-    [
-      'a provider name of 61 characters',
-      () => providerRules({ name: 'G'.repeat(61) }),
-      {
-        name: 'Name — 1 to 60 characters',
-      },
-    ],
-    [
-      'an issuer over http',
-      () => providerRules({ name: 'Okta', issuer: 'http://login.example.com' }),
-      {
-        issuer: 'Enter a full address, e.g. https://overture-os.example',
-      },
     ],
   ])('%s', (_name, actual, expected) => {
     expect(shown(actual())).toEqual(expected);

@@ -39,7 +39,7 @@ function skill(
       version: 1,
       versionId: fixtureId(n + 100),
       builtinKey: null,
-      author: { id: OWNER, name: 'Boris', disabled: false },
+      author: { id: OWNER, name: 'Boris' },
       mine: true,
       shared: false,
       offerInChat: true,
@@ -80,20 +80,12 @@ const FOREIGN = skill(
   { text: 'FOREIGN secret' },
   {
     mine: false,
-    author: { id: COLLEAGUE, name: 'Anya', disabled: false },
+    author: { id: COLLEAGUE, name: 'Anya' },
   },
 );
 
 /** Auto-invocation off: the catalogue leaves it out, the chip still reads it. */
 const OFF = skill(3, 'Manual', { text: 'OFF text' }, { offerInChat: false });
-
-/** A plugin's skill, named by the list `<plugin>:<name>`. */
-const PLUGIN = skill(
-  4,
-  'sre-tools:Deploy',
-  { text: 'PLUGIN text' },
-  { mine: false, author: { id: COLLEAGUE, name: 'Anya', disabled: false } },
-);
 
 /** A system skill of the own skill's name: the name rule takes the own one, the preload this one. */
 const SYSTEM_NAMESAKE = skill(
@@ -110,8 +102,8 @@ const SYSTEM_PINNED: SkillVersion = {
   content: { ...SYSTEM_NAMESAKE.version.content, text: 'SYSTEM pinned text' },
 };
 
-const LISTED = [OWN, OFF, PLUGIN, SYSTEM_NAMESAKE].map((entry) => entry.header);
-const ALL = [OWN, FOREIGN, OFF, PLUGIN, SYSTEM_NAMESAKE];
+const LISTED = [OWN, OFF, SYSTEM_NAMESAKE].map((entry) => entry.header);
+const ALL = [OWN, FOREIGN, OFF, SYSTEM_NAMESAKE];
 
 function versionOf(preloaded: readonly SkillVersion[]): AgentVersion {
   return {
@@ -274,14 +266,6 @@ describe('read_skill reads only a skill of the step list', () => {
       read: { skillId: OWN.header.id, foundBy: 'name' },
     },
     {
-      case: "an unknown part is refused with the skill's parts",
-      args: { name: 'Reconcile', part: 'Missing' },
-      expected: [
-        'invalid_arguments',
-        'Skill "Reconcile" has no part "Missing". Its parts: "Totals".',
-      ],
-    },
-    {
       case: 'a skill with auto-invocation off reads by the chip of the message',
       args: { name: 'Manual' },
       chip: { id: OFF.header.id, kind: 'skill', name: 'Manual' },
@@ -296,12 +280,6 @@ describe('read_skill reads only a skill of the step list', () => {
         'record_unavailable',
         'There is no skill "Foreign" in your catalogue.',
       ],
-    },
-    {
-      case: "a plugin's skill by `<plugin>:<name>`",
-      args: { name: 'SRE-tools:deploy' },
-      expected: ['success', 'PLUGIN text'],
-      read: { skillId: PLUGIN.header.id, foundBy: 'name' },
     },
     {
       case: "the step's preloaded skill wins its name over the name rule, at the version the agent pins",
@@ -324,12 +302,11 @@ describe('read_skill reads only a skill of the step list', () => {
     ).toEqual(found === undefined ? [] : [found]);
 
     // The texts of the skills never reach the log (Security Considerations).
-    expect(JSON.stringify(log)).not.toMatch(/OWN|FOREIGN|OFF text|PLUGIN text/);
+    expect(JSON.stringify(log)).not.toMatch(/OWN|FOREIGN|OFF text/);
   });
 });
 
-// Red if a script is in the list under another version than the one a call runs, a reading of a part leaves it out, or
-// one the request holds from its start is opened again.
+// Red if a script is in the list under another version than the one a call runs.
 describe('read_skill opens the tools of the scripts of the skill', () => {
   const SUM = skillScriptToolName(OWN.header.id, 'sum');
 
@@ -348,18 +325,11 @@ describe('read_skill opens the tools of the scripts of the skill', () => {
 
   it.each<[string, string | undefined, Partial<ToolCaller>, string[]]>([
     ['read whole', undefined, {}, [`${SUM}: Adds the totals`]],
-    ['read by a part', 'Totals', {}, [`${SUM}: Adds the totals`]],
     [
       'read again after an edit: the version the step runs',
       undefined,
       { loadedSkills: [READ_BEFORE] },
       [`${SUM}: Adds the totals the old way`],
-    ],
-    [
-      'held by the start of the request',
-      undefined,
-      { ordinaryTools: new Set([SUM]) },
-      [],
     ],
   ])('%s', async (_, part, caller, expected) => {
     const { result } = await read(

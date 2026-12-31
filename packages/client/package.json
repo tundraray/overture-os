@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "lint": "oxlint --type-aware --deny-warnings",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
     "test": "vitest run"
   },
   "dependencies": {

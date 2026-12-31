@@ -153,7 +153,7 @@ export interface SessionStart {
   readonly cli?: ConversationCli;
 }
 
-/** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
+/** A `conversations` row: the run's name, parent and origin read through its version. */
 export interface Session {
   readonly taskId: string;
   /** `null` for a root session. */
@@ -168,8 +168,6 @@ export interface Session {
    * session carries the default agent `chat`.
    */
   readonly origin: RunOrigin;
-  /** The owner had no earlier conversation with this agent; never set on a root session. */
-  readonly firstRun: boolean;
   readonly description: string;
   /** The model and reasoning level the turn runs on. */
   readonly model: string;
@@ -300,7 +298,6 @@ function toSession(row: ConversationRow): Session {
     versionId: row.agentVersionId,
     name: row.name,
     origin: originOf(row),
-    firstRun: row.firstRun,
     description: row.description,
     model: row.model,
     reasoning: ReasoningLevelSchema.parse(row.reasoning),
@@ -341,18 +338,13 @@ export class Sessions {
    * Creates the session and its `task` entry with `seq` 1 unless the session exists: every starter calls it in the
    * transaction that creates the task; `ON CONFLICT DO NOTHING` keeps a repeat of that transaction safe. The version,
    * the name, the team member and the model come from the start, the reasoning level from `startLevel`, the parent and
-   * the root from the task; `first_run` is set when the owner had no earlier conversation with the version's agent. A
-   * root session starts with an empty title and its list time. The root's `task` entry is sent at the start's time; a
-   * subagent's has no send time.
+   * the root from the task. A root session starts with an empty title and its list time. The root's `task` entry is sent
+   * at the start's time; a subagent's has no send time.
    */
   async ensureSession(task: SessionTask, start: SessionStart): Promise<void> {
     const { taskId, ownerId } = task;
     const { run } = start;
     const root = task.parentId === null;
-
-    const firstRun = root
-      ? false
-      : !(await this.rows.ranBefore(ownerId, run.version.agentId, taskId));
 
     await this.rows.create(
       {
@@ -366,7 +358,6 @@ export class Sessions {
         reasoning: await this.startLevel(task, start),
         agentVersionId: run.version.id,
         subagent: run.subagent,
-        firstRun,
         forkedThroughSeq: start.forkedThroughSeq ?? null,
         projectId: start.projectId ?? null,
         cli: start.cli ?? null,

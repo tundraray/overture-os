@@ -210,8 +210,6 @@ export function DocumentEditor({
   }
 
   async function put(expectedVersion: number): Promise<void> {
-    if (saving) return;
-
     setError(null);
     const text = textToSave();
     if (text === null) return;

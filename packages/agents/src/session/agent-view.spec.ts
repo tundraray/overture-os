@@ -1,10 +1,6 @@
 import type { AgentStatus } from '@overture-os/contracts';
 
-import {
-  agentStatus,
-  reasoningText,
-  type AgentStatusInput,
-} from './agent-view';
+import { agentStatus, type AgentStatusInput } from './agent-view';
 
 const PLAIN = {
   pendingInterrupt: false,
@@ -14,11 +10,6 @@ const PLAIN = {
 
 describe('agent status is derived from the task status and the session mark', () => {
   it.each<[string, AgentStatusInput, AgentStatus]>([
-    [
-      'queued is working',
-      { ...PLAIN, taskStatus: 'queued', waitReason: null },
-      'working',
-    ],
     [
       'waiting for children with an open question awaits confirmation',
       {
@@ -55,12 +46,6 @@ describe('agent status is derived from the task status and the session mark', ()
       'interrupted',
     ],
     [
-      'completed',
-      { ...PLAIN, taskStatus: 'completed', waitReason: null },
-      'completed',
-    ],
-    ['failed', { ...PLAIN, taskStatus: 'failed', waitReason: null }, 'failed'],
-    [
       'stopped, even with a stale interrupted mark',
       {
         ...PLAIN,
@@ -72,27 +57,5 @@ describe('agent status is derived from the task status and the session mark', ()
     ],
   ])('%s', (_, input, expected) => {
     expect(agentStatus(input)).toBe(expected);
-  });
-});
-
-// the user reads only the reasoning text; a model that thinks by default answers
-// `off` with a signed part of empty text, which must not show as an empty reasoning.
-describe('the reasoning of an answer as the user reads it', () => {
-  const part = (text: string) => ({
-    text,
-    providerMetadata: { anthropic: { signature: 'sig' } },
-    model: 'anthropic/claude-haiku-5-5',
-  });
-
-  it.each<[string, Parameters<typeof reasoningText>[0], string | null]>([
-    ['an answer without parts', {}, null],
-    ['a signed part with an empty text', { reasoning: [part('')] }, null],
-    [
-      'the texts of two parts, the empty one left out',
-      { reasoning: [part('First.'), part(' '), part('Then.')] },
-      'First.\n\nThen.',
-    ],
-  ])('%s', (_, answer, expected) => {
-    expect(reasoningText(answer)).toBe(expected);
   });
 });

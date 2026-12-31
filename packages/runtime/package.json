@@ -10,10 +10,9 @@
   },
   "scripts": {
     "lint": "oxlint --type-aware --deny-warnings",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
     "test": "vitest run",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "test:verify": "vitest run --config ./vitest.config.verify.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
   },
   "dependencies": {
     "@overture-os/common": "workspace:*",

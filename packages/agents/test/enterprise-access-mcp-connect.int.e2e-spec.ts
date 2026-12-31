@@ -1,7 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   availableTools,
   conversationMessages,
@@ -13,7 +12,6 @@ import {
   type ReplyFromInput,
   type Script,
   type ScriptedAnswer,
-  type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_CONNECT_CONFIRMATION,
@@ -32,7 +30,6 @@ import {
 import {
   codeCallRowsOf,
   createAgentsHarness,
-  historyOf,
   setRootRecord,
   testRecord,
   toolCallRowsOf,
@@ -47,7 +44,6 @@ import {
   LOGS_SERVER,
   LOGS_TOOLS,
   runName,
-  TRACKER_SERVER,
 } from './support/mcp-servers';
 
 /** Bound of one in-process test; the story settles far sooner. */
@@ -96,22 +92,10 @@ const BACKOFFICE_TOOLS = [
 
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const SEARCH_ORDERS = `mcp__${BACKOFFICE_SERVER}__search_orders`;
-const SEARCH_TICKETS = `mcp__${TRACKER_SERVER}__search_tickets`;
-
-const TRACKER_TOOLS = [
-  SEARCH_TICKETS,
-  `mcp__${TRACKER_SERVER}__show_ticket_card`,
-  `mcp__${TRACKER_SERVER}__suggest_meeting_slots`,
-];
-
-/** The tool the fixture gains in step 7 (`control.addTool`), and its name in the model's set. */
-const ADDED_TOOL = 'count_errors';
-const ADDED_TOOL_NAME = `mcp__${LOGS_SERVER}__${ADDED_TOOL}`;
 
 /** Arguments that tell the calls of one tool apart in the fixture journal: one set per user and step. */
 const TRACE_ANYA = { traceId: 'a'.repeat(32) };
 const TRACE_BORIS = { traceId: 'b'.repeat(32) };
-const TRACE_GLEB = { traceId: 'c'.repeat(32) };
 const TRACE_AFTER_DISABLE = { traceId: 'd'.repeat(32) };
 
 const ORDERS_WINDOW = {
@@ -121,11 +105,9 @@ const ORDERS_WINDOW = {
 
 const ORDERS_ANYA = { ...ORDERS_WINDOW, pageSize: 1 };
 const ORDERS_BORIS = { ...ORDERS_WINDOW, pageSize: 2 };
-const ORDERS_GLEB = { ...ORDERS_WINDOW, pageSize: 3 };
 /** the second agent's call of row 1 (Boris's is `ORDERS_BORIS`), and the calls that lose the account in rows 2 and 3. */
 const ORDERS_SECOND_AGENT = { ...ORDERS_WINDOW, pageSize: 4 };
 const ORDERS_REFRESH_REVOKED = { ...ORDERS_WINDOW, pageSize: 5 };
-const ORDERS_ACCESS_REVOKED = { ...ORDERS_WINDOW, pageSize: 6 };
 const TRACE_BEFORE_GATE = { traceId: 'e'.repeat(32) };
 const TRACE_AFTER_GATE = { traceId: 'f'.repeat(32) };
 
@@ -134,13 +116,10 @@ const READ_LOGS = 'Read the payment trace';
 const LOOK_AT_BACKOFFICE = 'Look at the back office';
 const READ_BACKOFFICE = 'Read the back-office orders';
 const AFTER_DISCONNECT = 'Carry on after the account change';
-const AFTER_REFRESH = 'Carry on after the tool list change';
 const AFTER_DISABLE = 'Read the trace once more';
 const READ_ORDERS_TOGETHER = 'Read the orders now';
 const READ_AFTER_REVOKE = 'Read the orders again';
 const AFTER_LOSS = 'Carry on without the back office';
-const READ_AFTER_401 = 'Read the orders after reconnecting';
-const READ_TICKETS = 'Read the tickets';
 const RUN_WRITE = 'Read both traces in a write run';
 
 /** The answer of the model after the results of its calls: the turn ends. */
@@ -310,46 +289,15 @@ function journalLines(callLog: string): string[] {
   );
 }
 
-/** The value a `run_code` run returned, as the history keeps it (JSON text). */
-function returnedBy(
-  history: readonly AgentHistoryEntry[],
-  runCallId: string,
-): unknown {
-  const entry = history.find(
-    (candidate) =>
-      candidate.kind === 'tool_result' &&
-      candidate.content.callId === runCallId,
-  );
-
-  if (entry?.kind !== 'tool_result') {
-    throw new Error(`The history holds no result of call ${runCallId}`);
-  }
-
-  return JSON.parse(entry.content.text ?? '') as unknown;
-}
-
-/** A read script that calls each tool and returns `<outcome> <reason>` of each refusal (or that the call passed). */
-function refusalsScript(requests: readonly ScriptedToolCall[]): string {
-  return [
-    `const requests = ${JSON.stringify(requests.map((request) => [request.tool, request.args]))};`,
-    'const ends = [];',
-    'for (const [name, args] of requests) {',
-    '  try { await callTool(name, args); ends.push("call passed"); } catch (error) { ends.push(error.outcome + " " + error.reason); }',
-    '}',
-    'return ends;',
-  ].join('\n');
-}
-
 describe('enterprise-access / mcp-connect - agents integration (real Postgres + createAgents + MCP fixture process over HTTP)', () => {
   it(
-    "every call carries only its owner's token on its own connection, a refused owner reaches no server in either mode or from a script, and registry and account changes reach the next model call without a restart",
+    "every call carries only its owner's token on its own connection, and registry and account changes reach the next model call without a restart",
     async () => {
-      // Given: no server of this run in the registry; Anna and Boris may use `logs`, `backoffice` and `ghost`, Gleb
-      // nothing; Anna's definition names every server (`*`), Boris's names `logs`, `backoffice` and `ghost`, which
+      // Given: no server of this run in the registry; Anna and Boris may use `logs`, `backoffice` and `ghost`;
+      // Anna's definition names every server (`*`), Boris's names `logs`, `backoffice` and `ghost`, which
       // is never registered
       const anya = await newUser();
       const boris = await newUser();
-      const gleb = await newUser();
       const admin = await newUser();
       const everyServer = testRecord('every-server', { servers: ['*'] });
 
@@ -370,8 +318,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         },
       });
 
-      const { control } = harness.fixtureProcess;
-
       try {
         const anyaAgent = await startUser(harness, model, {
           ownerId: anya,
@@ -386,7 +332,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
               calls: [{ tool: SEARCH_ORDERS, args: ORDERS_ANYA }],
             },
             [AFTER_DISCONNECT]: TURN_DONE,
-            [AFTER_REFRESH]: TURN_DONE,
             [AFTER_DISABLE]: {
               calls: [{ tool: GET_TRACE, args: TRACE_AFTER_DISABLE }],
             },
@@ -635,113 +580,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           CONNECT_SERVER_TOOL,
         ]);
 
-        const journalBeforeGleb = readFixtureLog(fixture.callLog).length;
-
-        const statsBeforeGleb = [
-          await control.stats('anya'),
-          await control.stats('boris'),
-        ];
-
-        const glebRequests: ScriptedToolCall[] = [
-          { tool: GET_TRACE, args: TRACE_GLEB },
-          { tool: SEARCH_ORDERS, args: ORDERS_GLEB },
-        ];
-
-        const glebTask = 'Gleb reads what he may not';
-
-        const glebScript = model.script({ task: glebTask }, [
-          {
-            calls: [
-              ...glebRequests,
-              {
-                tool: 'run_code',
-                args: {
-                  description: 'Reading without access',
-                  class: 'read',
-                  script: refusalsScript(glebRequests),
-                },
-              },
-            ],
-          },
-          { text: 'nothing was read' },
-        ]);
-
-        await setRootRecord(harness.library, everyServer);
-
-        const { agentId: glebAgentId } = await harness.sessions.start({
-          ownerId: gleb,
-          prompt: glebTask,
-          description: glebTask,
-        });
-
-        await glebScript.called(2);
-        await waitForTaskStatus(harness, glebAgentId, gleb, 'waiting');
-
-        expect(availableTools(glebScript.calls[0])).toEqual([
-          ...SESSION_TOOLS,
-          CONNECT_SERVER_TOOL,
-        ]);
-
-        const glebRunId = glebScript.calls[0]?.toolCallIds[2] ?? '';
-
-        expect(await auditOf(harness, glebAgentId)).toEqual([
-          `${gleb} ${GET_TRACE} refused tool_not_in_definition`,
-          `${gleb} ${SEARCH_ORDERS} refused tool_not_in_definition`,
-          `${gleb} run_code success`,
-        ]);
-
-        expect(
-          returnedBy(await historyOf(harness, glebAgentId, gleb), glebRunId),
-        ).toEqual(['refused no_access', 'refused no_access']);
-
-        expect(
-          (await codeCallRowsOf(harness.db, glebAgentId, glebRunId)).map(
-            (row) =>
-              `${row.seq} ${row.server}/${row.tool} ${row.outcome} ${row.refusalReason}`,
-          ),
-        ).toEqual([
-          `1 ${LOGS_SERVER}/get_trace refused no_access`,
-          `2 ${BACKOFFICE_SERVER}/search_orders refused no_access`,
-        ]);
-
-        expect(readFixtureLog(fixture.callLog)).toHaveLength(journalBeforeGleb);
-
-        expect(
-          harness.logs.filter(
-            (record) =>
-              record.message === 'mcp token issued' &&
-              record.fields.ownerId === gleb,
-          ),
-        ).toEqual([]);
-
-        expect([
-          await control.stats('anya'),
-          await control.stats('boris'),
-        ]).toEqual(statsBeforeGleb);
-
-        await control.addTool({ source: 'logs', name: ADDED_TOOL });
-
-        const refreshed = await harness.agents.mcp.refreshTools(
-          LOGS_SERVER,
-          admin,
-        );
-
-        expect([refreshed.added, refreshed.removed]).toEqual([
-          [ADDED_TOOL],
-          [],
-        ]);
-
-        expect(
-          availableTools(await turn(harness, anyaAgent, AFTER_REFRESH)),
-        ).toEqual([
-          ...SESSION_TOOLS,
-          `mcp__${LOGS_SERVER}__aggregate_logs`,
-          ADDED_TOOL_NAME,
-          `mcp__${LOGS_SERVER}__get_trace`,
-          `mcp__${LOGS_SERVER}__search_logs`,
-          CONNECT_SERVER_TOOL,
-        ]);
-
         await harness.agents.mcp.update(LOGS_SERVER, { enabled: false });
 
         expect(await harness.agents.mcpAccounts.usable(anya)).toEqual([
@@ -781,11 +619,11 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   );
 
   it(
-    'two simultaneous calls spend one refresh and both pass, a lost account gives auth_required without a request to the server, a failing shared server blames no user, and an owner refused inside a script closes the code call as interrupted',
+    'two simultaneous calls spend one refresh and both pass, a lost account gives auth_required without a request to the server, and an owner refused inside a script closes the code call as interrupted',
     async () => {
-      // Given: `logs` and `tracker` with the shared token, `backoffice` with personal OAuth; the admin, Anna and
+      // Given: `logs` with the shared token, `backoffice` with personal OAuth; the admin, Anna and
       // Boris have connected their `backoffice` accounts; Anna runs two agents that name every server. The owner
-      // gate lets everyone through until the test refuses Anna (row 6)
+      // gate lets everyone through until the test refuses Anna
       const anya = await newUser();
       const boris = await newUser();
       const admin = await newUser();
@@ -799,7 +637,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         fixture,
         mcpServers: [],
         access: {
-          [anya]: [LOGS_SERVER, BACKOFFICE_SERVER, TRACKER_SERVER],
+          [anya]: [LOGS_SERVER, BACKOFFICE_SERVER],
           [boris]: [BACKOFFICE_SERVER],
         },
         refusedOwners,
@@ -808,14 +646,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
       const { control } = harness.fixtureProcess;
 
       try {
-        for (const source of ['logs', 'tracker'] as const) {
-          await registerServer(harness.agents, {
-            name: runName(source),
-            url: harness.fixtureProcess.sharedUrl(source),
-            mode: 'shared',
-            sharedToken: FIXTURE_SHARED_TOKEN,
-          });
-        }
+        await registerServer(harness.agents, {
+          name: LOGS_SERVER,
+          url: harness.fixtureProcess.sharedUrl('logs'),
+          mode: 'shared',
+          sharedToken: FIXTURE_SHARED_TOKEN,
+        });
 
         await registerServer(harness.agents, {
           name: BACKOFFICE_SERVER,
@@ -853,10 +689,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
               calls: [{ tool: SEARCH_ORDERS, args: ORDERS_REFRESH_REVOKED }],
             },
             [AFTER_LOSS]: TURN_DONE,
-            [READ_AFTER_401]: {
-              calls: [{ tool: SEARCH_ORDERS, args: ORDERS_ACCESS_REVOKED }],
-            },
-            [READ_TICKETS]: { calls: [{ tool: SEARCH_TICKETS, args: {} }] },
             [RUN_WRITE]: {
               calls: [
                 {
@@ -1011,12 +843,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
 
         expect(
           availableTools(await turn(harness, anyaFirst, AFTER_LOSS)),
-        ).toEqual([
-          ...SESSION_TOOLS,
-          ...LOGS_TOOLS,
-          ...TRACKER_TOOLS,
-          CONNECT_SERVER_TOOL,
-        ]);
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
 
         expect(await connectionLines(harness, boris)).toEqual([
           `${BACKOFFICE_SERVER} connected`,
@@ -1024,79 +851,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
 
         expect((await control.stats('boris')).refreshes).toBe(1);
 
-        // 3. the same loss through the other door: Anna connects again, then her live access token and her
-        //    refresh tokens are revoked -> the server answers 401, the one refresh fails -> a card, «Not now»,
-        //    `auth_required`, no token kept
-        expect(
-          (
-            await connectAccount(harness, anya, BACKOFFICE_SERVER, {
-              account: 'anya',
-            })
-          ).outcome,
-        ).toBe('connected');
-
-        await control.revoke({ account: 'anya', which: 'access' });
-        await control.revoke({ account: 'anya', which: 'refresh' });
-        const refreshesBefore401 = (await control.stats('anya')).refreshes;
-        await turnWithoutSignIn(harness, anyaFirst, READ_AFTER_401);
-
-        expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
-          `${anya} ${BACKOFFICE_SERVER}/search_orders auth_required`,
-        );
-
-        expect((await control.stats('anya')).refreshes).toBe(
-          refreshesBefore401 + 1,
-        );
-
-        expect(
-          fixtureCallsOf(fixture.callLog, {
-            tool: 'search_orders',
-            args: ORDERS_ACCESS_REVOKED,
-          }),
-        ).toEqual([]);
-
-        expect(await accountRowOf(harness, anya)).toMatchObject({
-          accessToken: null,
-          refreshToken: null,
-        });
-
-        expect(
-          (
-            await connectAccount(harness, anya, BACKOFFICE_SERVER, {
-              account: 'anya',
-            })
-          ).outcome,
-        ).toBe('connected');
-
-        await control.revokeShared('tracker');
-        await turn(harness, anyaFirst, READ_TICKETS);
-
-        expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
-          `${anya} ${TRACKER_SERVER}/search_tickets transport_failure`,
-        );
-
-        expect(
-          harness.logs
-            .filter(
-              (record) =>
-                record.message === 'tool call finished' &&
-                record.fields.tool === 'search_tickets',
-            )
-            .map(
-              (record) =>
-                `${String(record.fields.outcome)} ${String(record.fields.reason)}`,
-            ),
-        ).toEqual(['transport_failure unauthorized']);
-
-        expect(await accountRowOf(harness, anya)).toBeDefined();
-
-        expect(await connectionLines(harness, anya)).toEqual([
-          `${BACKOFFICE_SERVER} connected`,
-        ]);
-
-        // 6. owner gate inside a script: Anna's confirmed `write` run reads two traces; the first is held on the
-        //    fixture, the gate starts refusing Anna, the first is released -> seq 1 `success`, seq 2 `interrupted`
-        //    without a reason and never at the server, and her agent fails with `owner_disabled`
+        // The owner gate inside a script: Anna's confirmed `write` run reads two traces; the first is held on the
+        // fixture, the gate starts refusing Anna, the first is released -> seq 1 `success`, seq 2 `interrupted`
+        // without a reason and never at the server, and her agent fails with `owner_disabled`
         const firstTraceHeld = fixture.latch('anya-first-trace');
 
         fixture.setFaults([
@@ -1171,13 +928,8 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         ]);
       } finally {
         try {
-          for (const server of [
-            LOGS_SERVER,
-            BACKOFFICE_SERVER,
-            TRACKER_SERVER,
-          ]) {
-            await removeServer(harness.agents, server);
-          }
+          await removeServer(harness.agents, LOGS_SERVER);
+          await removeServer(harness.agents, BACKOFFICE_SERVER);
         } finally {
           await harness.close();
         }

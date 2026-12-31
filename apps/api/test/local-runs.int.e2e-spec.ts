@@ -84,17 +84,6 @@ describe("calls that run on the user's computer", () => {
       record: 'plugin_action_call plugin:project_folder/run_program success',
     },
     {
-      name: 'a call that did not start',
-      call: callOf('read_file', { path: 'report.csv' }),
-      end: async (desktop) => {
-        await desktop.answer(await desktop.received('read_file'), {
-          outcome: 'refused',
-          reason: 'folder_unavailable',
-        });
-      },
-      record: 'plugin_action_call plugin:project_folder/read_file tool_error',
-    },
-    {
       name: 'a stopped call',
       call: callOf('run_program', PROGRAM),
       end: async (desktop, threadId) => {

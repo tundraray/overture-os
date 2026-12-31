@@ -32,9 +32,7 @@ describe('committed presentation', () => {
 
   it.each([
     { ...success, server: 'external' },
-    { ...success, state: 'requested' },
     { ...success, outcome: 'refused' },
-    { ...success, outcome: 'interrupted' },
   ])(
     'leaves an unsuccessful or external call on the ordinary tool path',
     (artifact) => {

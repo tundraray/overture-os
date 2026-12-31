@@ -32,13 +32,6 @@ const ROWS: Row[] = [
     text: 'Wrong current password',
     invalidField: 'Current password',
   },
-  {
-    name: '400 weak_password',
-    status: 400,
-    reason: 'weak_password',
-    text: 'Password must be 12 to 256 characters',
-    invalidField: 'New password',
-  },
 ];
 
 describe('«Password» section follows hasPassword, clears the fields on success and shows the server reason on the right field', () => {

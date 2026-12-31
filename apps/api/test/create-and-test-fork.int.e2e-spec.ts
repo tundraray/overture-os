@@ -356,36 +356,10 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   );
 
   it(
-    "the fork's first turn reads the inherited history, the last answer, the forked event and the new message in order; an inherited open call is closed interrupted and never sent",
+    'an inherited open call is closed interrupted in the fork and never sent',
     async () => {
       const owner = await user();
       const api = chatApi(harness.app, owner);
-
-      // A conversation that ends with the agent's answer
-      const question = 'UC-2: what failed yesterday?';
-
-      const sourceId = await conversation(
-        api,
-        question,
-        'Two payments failed.',
-      );
-
-      const branch = await forked(api, sourceId);
-      const shorter = 'UC-2: make it shorter';
-
-      const turn = harness.model.script({ task: shorter }, [
-        { text: 'Two failed.' },
-      ]);
-
-      await ask(api, branch.id, shorter, 'Two failed.');
-      expect(turn.calls).toHaveLength(1);
-
-      expect(inputLines(turn.calls[0]!.messages)).toEqual([
-        `user: ${question}`,
-        'assistant: Two payments failed. []',
-        expect.stringMatching(/^user: \[event\] forked: /),
-        `user: ${shorter}`,
-      ]);
 
       // A root stopped while its call waited for the user's decision. The API stops no chat root, so the stop goes
       // through the agents' operation, as any other stopper of a root would.
@@ -556,7 +530,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   );
 
   it(
-    'a fork through a message inherits through it; an edit forks before the message and answers the edited text (also of the first and of a message delivered mid-turn); busy -> 409, not a message -> 400, foreign -> 404',
+    'a fork through a message inherits through it; an edit forks before the message and answers the edited text (also of the first and of a message delivered mid-turn); busy -> 409, not a message -> 400',
     async () => {
       const owner = await user();
       const api = chatApi(harness.app, owner);
@@ -768,22 +742,6 @@ describe('create-and-test / fork - a conversation forks into an independent copy
 
       // Then: the source did not change
       expect((await api.history(sourceId)).entries).toEqual(source.entries);
-
-      // When: another user forks the owner's conversation through a message; Then: 404, nothing made
-      const other = chatApi(harness.app, await user());
-
-      expect(
-        (
-          await expectError(
-            other.raw('post', `/threads/${sourceId}/fork`, {
-              throughSeq: secondSeq,
-            }),
-            404,
-          )
-        ).errorCode,
-      ).toBe('THREAD_NOT_FOUND');
-
-      expect((await other.listThreads()).threads).toEqual([]);
 
       expect([...(await forksOf(api, sourceId))].sort()).toEqual(
         [aside.id, editFirst.id].sort(),

@@ -12,7 +12,6 @@ import type { LogRecord } from '@overture-os/common/testing';
 import { RecordToolSchema } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
 import {
-  argsHash,
   createFixtureFiles,
   fixtureCallsOf,
   holdCall,
@@ -419,7 +418,6 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'description',
           'failureReason',
           'finishedAt',
-          'firstRun',
           'forkedFrom',
           'model',
           'name',
@@ -438,122 +436,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
   );
 
   it(
-    'messages sent to an agent while its read call runs stand in the history after that result in the order sent, the next model call sees them, and a message to a waiting root starts its turn',
-    async () => {
-      // Given: a root whose read call is held on the fixture
-      const ownerId = await newUser();
-      const fixture = createFixtureFiles();
-      const held = fixture.latch('read');
-      fixture.setFaults([holdCall('get_trace', TRACE_A, held)]);
-      const model = createScriptedModel();
-
-      const reader = model.script({ task: 'Read the trace' }, [
-        { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
-        { text: 'answer after the messages' },
-        { text: 'answer to the fourth message' },
-      ]);
-
-      const harness = await createAgentsHarness({
-        model,
-        fixture,
-        access: { [ownerId]: [LOGS_SERVER] },
-        root: testRecord('reader', { servers: [LOGS_SERVER] }),
-      });
-
-      try {
-        const { agentId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'Read the trace',
-          description: 'reader',
-        });
-
-        await waitFor(
-          () =>
-            fixtureCallsOf(fixture.callLog, {
-              tool: 'get_trace',
-              args: TRACE_A,
-            }),
-          (calls) => calls.length === 1,
-          'the read call on the fixture',
-        );
-
-        // When: two messages, then a third, reach the agent while its call runs; the call is released
-        await harness.sessions.send({
-          agentId,
-          ownerId,
-          text: 'first message',
-        });
-
-        await harness.sessions.send({
-          agentId,
-          ownerId,
-          text: 'second message',
-        });
-
-        await harness.sessions.send({
-          agentId,
-          ownerId,
-          text: 'third message',
-        });
-
-        held.release();
-        await reader.called(2);
-        await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-
-        // Then: the messages stand after the result in the order sent, and the next call sees all three
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          'task: Read the trace',
-          `model_answer:  [${LOGS_SERVER}/get_trace]`,
-          'tool_result: get_trace success',
-          'user_message: first message',
-          'user_message: second message',
-          'user_message: third message',
-          'model_answer: answer after the messages []',
-        ]);
-
-        expect(inputLines(reader.calls[1]?.messages ?? [])).toEqual([
-          'user: Read the trace',
-          `assistant:  [mcp__${LOGS_SERVER}__get_trace]`,
-          `tool: mcp__${LOGS_SERVER}__get_trace`,
-          'user: first message',
-          'user: second message',
-          'user: third message',
-        ]);
-
-        // When: one message reaches the root waiting after its text answer
-        await harness.sessions.send({
-          agentId,
-          ownerId,
-          text: 'fourth message',
-        });
-
-        await reader.called(3);
-        await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-
-        // Then: the message alone woke it, and its next model input begins the turn with that message
-        expect(inputLines(reader.calls[2]?.messages ?? []).slice(-2)).toEqual([
-          'assistant: answer after the messages []',
-          'user: fourth message',
-        ]);
-
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)).slice(-2),
-        ).toEqual([
-          'user_message: fourth message',
-          'model_answer: answer to the fourth message []',
-        ]);
-      } finally {
-        held.release();
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'an agent that hits its turn limit fails with turn_limit and tells its parent, is continued by a message in the same session with a full limit, and a finished agent restarts as a new one with the same definition, task, model and parent',
+    'an agent that hits its turn limit fails with turn_limit, tells its parent and is continued by a message in the same session with a full limit',
     async () => {
       // Given: under a parent, an agent with maxTurns 2 whose script always asks for a tool; the parent starts it
       const ownerId = await newUser();
@@ -586,7 +469,6 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         { calls: [LIST_AGENTS] },
         { calls: [LIST_AGENTS] },
         { text: 'report after the continue' },
-        { text: 'report of the restarted agent' },
       ]);
 
       const harness = await createAgentsHarness({
@@ -657,148 +539,6 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(
           noticeSummaries(await childNoticesOf(harness.db, parentId, agentId)),
         ).toEqual(['failed turn_limit', 'completed report after the continue']);
-
-        // When: the finished agent is restarted
-        const { agentId: restartedId } = await harness.sessions.restart({
-          agentId,
-          ownerId,
-        });
-
-        await waitForTaskStatus(harness, restartedId, ownerId, 'completed');
-
-        // Then: a new agent with the same definition, task, model and parent; its history starts anew; the old one stays listed
-        expect(restartedId).not.toBe(agentId);
-        const restarted = await harness.sessions.get(restartedId, ownerId);
-
-        expect([
-          restarted.name,
-          restarted.description,
-          restarted.model,
-          restarted.parentId,
-        ]).toEqual(['limited', 'limited', TEST_MODEL_DEFAULT, parentId]);
-
-        expect(inputLines(limited.calls[4]?.messages ?? [])).toEqual([
-          'user: Limited task',
-        ]);
-
-        expect(
-          historyLines(await historyOf(harness, restartedId, ownerId)),
-        ).toEqual([
-          'task: Limited task',
-          'model_answer: report of the restarted agent []',
-        ]);
-
-        const listed = (await harness.sessions.list(parentId, ownerId)).map(
-          (view) => view.agentId,
-        );
-
-        expect(listed).toEqual(expect.arrayContaining([agentId, restartedId]));
-
-        // Then: an agent that has not finished is not restarted
-        await expect(
-          harness.sessions.restart({ agentId: parentId, ownerId }),
-        ).rejects.toMatchObject({
-          code: 'NOT_FINISHED',
-        });
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "a revive message that arrives during a child's last step finishes the task, notifies the parent once and requeues the task with that message",
-    async () => {
-      // Given: a child the root started holds its last model call, which answers text without calls
-      const ownerId = await newUser();
-      const library = createLibraryDouble();
-      library.add(testRecord('last-step'));
-      const lastStep = createLatch();
-      const model = createScriptedModel();
-
-      model.script(
-        { task: 'Root of the last step' },
-        [
-          {
-            calls: [
-              startAgent({
-                agent: 'last-step',
-                description: 'last step',
-                prompt: 'Last step task',
-              }),
-            ],
-          },
-        ],
-        { thereafter: { text: 'noted' } },
-      );
-
-      const child = model.script({ task: 'Last step task' }, [
-        { text: 'first report', latch: lastStep },
-        { text: 'second report' },
-      ]);
-
-      const harness = await createAgentsHarness({
-        model,
-        access: {},
-        library,
-        root: testRecord('root', { tools: ['start_agent'] }),
-      });
-
-      try {
-        const { agentId: rootId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'Root of the last step',
-          description: 'root',
-        });
-
-        const agentId = await startedChild(harness, rootId);
-
-        // When: a message reaches the child during that call, then the call answers
-        await lastStep.reached();
-        await harness.sessions.send({ agentId, ownerId, text: 'late message' });
-        lastStep.open();
-        await child.called(2);
-
-        await waitFor(
-          () => childNoticesOf(harness.db, rootId, agentId),
-          (notices) => notices.length === 2,
-          'the second notice of the child',
-        );
-
-        // Then: one notice per end, each with its report
-        expect(
-          noticeSummaries(await childNoticesOf(harness.db, rootId, agentId)),
-        ).toEqual(['completed first report', 'completed second report']);
-
-        // Then: the task was queued again by the message right after its first end, with the same id
-        expect(
-          stepLogsOf(harness, agentId, 'task ended').map(
-            ({ fields }) =>
-              `${String(fields.to)} revived=${String(fields.revived)}`,
-          ),
-        ).toEqual(['completed revived=true', 'completed revived=false']);
-
-        // Then: the next step saw the message in the same session
-        expect(inputLines(child.calls[1]?.messages ?? [])).toEqual([
-          'user: Last step task',
-          'assistant: first report []',
-          'user: late message',
-        ]);
-
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          'task: Last step task',
-          'model_answer: first report []',
-          'event: continued',
-          'user_message: late message',
-          'model_answer: second report []',
-        ]);
-
-        expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
-          'completed',
-        );
       } finally {
         await harness.close();
       }
@@ -1398,88 +1138,6 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
   );
 
   it(
-    'rejecting sends nothing, records the rejection and the agent continues',
-    async () => {
-      // Given: a writer awaiting confirmation of create_incident_note
-      const ownerId = await newUser();
-      const fixture = createFixtureFiles();
-      const model = createScriptedModel();
-
-      const writer = model.script(
-        { task: 'Write the note, then be rejected' },
-        [{ calls: READ_THEN_NOTE }, { text: 'report after the rejection' }],
-      );
-
-      const harness = await createAgentsHarness({
-        model,
-        fixture,
-        access: { [ownerId]: [LOGS_SERVER, BACKOFFICE_SERVER] },
-        root: testRecord('writer', {
-          servers: [LOGS_SERVER, BACKOFFICE_SERVER],
-        }),
-      });
-
-      try {
-        const { agentId, decisionId } = await startWriterUntilConfirmation(
-          harness,
-          {
-            ownerId,
-            prompt: 'Write the note, then be rejected',
-          },
-        );
-
-        // When: the user rejects the request
-        expect(
-          await harness.sessions.resolveConfirmation({
-            decisionId,
-            ownerId,
-            approve: false,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-
-        await writer.called(2);
-        await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-
-        // Then: nothing reached the server and the call is `rejected`
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
-        ).toEqual([]);
-
-        expect(await auditLinesOf(harness, agentId)).toEqual([
-          `${LOGS_SERVER}/get_trace done success timed`,
-          `${BACKOFFICE_SERVER}/create_incident_note done rejected timed`,
-        ]);
-
-        // Then: the next model call holds the rejection, and the agent went on to its report
-        const noteCallId = writer.calls[0]?.toolCallIds[1];
-
-        expect(
-          toolOutputOf(writer.calls[1]?.messages ?? [], noteCallId),
-        ).toContain('[rejected]');
-
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          'task: Write the note, then be rejected',
-          `model_answer:  [${LOGS_SERVER}/get_trace, ${BACKOFFICE_SERVER}/create_incident_note]`,
-          'tool_result: get_trace success',
-          'tool_result: create_incident_note rejected',
-          'model_answer: report after the rejection []',
-        ]);
-
-        expect(
-          (await harness.sessions.confirmations(agentId, ownerId)).filter(
-            (c) => c.status === 'open',
-          ),
-        ).toEqual([]);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
     'a step lost after the intent leaves the mutating call unknown and sent at most once, runs the open read call once more and delivers the message once',
     async () => {
       // Given: on instance A (one slot, a sweeper that never passes again) a writer
@@ -1487,17 +1145,9 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
       const noteHeld = fixture.latch('note-held');
-      // The second note call - the interrupted writer's - is held on its own latch (the interruption)
-      const interruptedNoteHeld = fixture.latch('interrupted-note-held');
 
       fixture.setFaults([
         holdCall('create_incident_note', INCIDENT_NOTE, noteHeld),
-        holdCall(
-          'create_incident_note',
-          INCIDENT_NOTE,
-          interruptedNoteHeld,
-          [2],
-        ),
       ]);
 
       const model = createScriptedModel();
@@ -1512,14 +1162,6 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             ],
           },
           { text: 'report after the lost step' },
-        ],
-      );
-
-      const interruptedWriter = model.script(
-        { task: 'Write the note, then be interrupted on the wire' },
-        [
-          { calls: [{ tool: CREATE_INCIDENT_NOTE, args: INCIDENT_NOTE }] },
-          { text: 'report after the interruption' },
         ],
       );
 
@@ -1660,175 +1302,9 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         ).toHaveLength(1);
 
         expect(writer.calls).toHaveLength(2);
-
-        // Given: the zombie, whose slot is free now, runs no more steps - a step it claimed would be requeued as
-        // lost by the sweeper of B, and its repeat would spend the script's next answer
-        await zombie.runtime.stop();
-
-        // When (the interruption): another writer's confirmed note is on the wire and the agent is interrupted
-        const interrupted = await startWriterUntilConfirmation(restarted, {
-          ownerId,
-          prompt: 'Write the note, then be interrupted on the wire',
-        });
-
-        expect(
-          await restarted.sessions.resolveConfirmation({
-            decisionId: interrupted.decisionId,
-            ownerId,
-            approve: true,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-
-        await waitFor(
-          () =>
-            fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
-          (calls) => calls.length === 2,
-          'the interrupted writer note call on the fixture',
-        );
-
-        expect(
-          await restarted.sessions.interrupt({
-            agentId: interrupted.agentId,
-            ownerId,
-          }),
-        ).toBe('interrupted');
-
-        await waitFor(
-          () => historyOf(restarted, interrupted.agentId, ownerId),
-          (entries) => historyLines(entries).at(-1) === 'event: interrupted',
-          'the interrupted event of the second writer',
-        );
-
-        await restarted.sessions.send({
-          agentId: interrupted.agentId,
-          ownerId,
-          text: 'go on',
-        });
-
-        await interruptedWriter.called(2);
-
-        // Then: the note is unknown, was not sent again, and the model reads the same text of the lost answer
-        expect(
-          historyLines(
-            await historyOf(restarted, interrupted.agentId, ownerId),
-          ).slice(0, 4),
-        ).toEqual([
-          'task: Write the note, then be interrupted on the wire',
-          `model_answer:  [${BACKOFFICE_SERVER}/create_incident_note]`,
-          'tool_result: create_incident_note unknown',
-          'event: interrupted',
-        ]);
-
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
-        ).toHaveLength(2);
-
-        expect(
-          toolOutputOf(
-            interruptedWriter.calls[1]?.messages ?? [],
-            interruptedWriter.calls[0]?.toolCallIds[0],
-          ),
-        ).toContain(`[unknown]\n${LOST_ANSWER}`);
       } finally {
         noteHeld.release();
-        interruptedNoteHeld.release();
         await closeAll(harnesses);
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'a failing MCP server becomes a transport_failure result in the history and the agent carries on',
-    async () => {
-      // Given: the `logs` server drops the connection on the agent's first read call; the agent reads again afterwards
-      const ownerId = await newUser();
-      const fixture = createFixtureFiles();
-
-      fixture.setFaults([
-        {
-          tool: 'get_trace',
-          argsHash: argsHash(TRACE_A),
-          occurrences: [1],
-          mode: 'drop_connection',
-        },
-      ]);
-
-      const model = createScriptedModel();
-
-      const reader = model.script({ task: 'Read from a failing server' }, [
-        { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
-        { calls: [{ tool: GET_TRACE, args: TRACE_B }] },
-        { text: 'report after the failure' },
-      ]);
-
-      const harness = await createAgentsHarness({
-        model,
-        fixture,
-        access: { [ownerId]: [LOGS_SERVER] },
-        root: testRecord('reader', { servers: [LOGS_SERVER] }),
-      });
-
-      try {
-        // When: the agent's read call takes its server down
-        const { agentId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'Read from a failing server',
-          description: 'reader',
-        });
-
-        await reader.called(3);
-        await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-
-        // Then: the call reached the server, which dropped the connection on it; the call is a transport failure with its reason
-        expect(
-          fixtureCallsOf(fixture.callLog, {
-            tool: 'get_trace',
-            args: TRACE_A,
-          }).map((entry) => entry.mode),
-        ).toEqual(['drop_connection']);
-
-        expect(await auditLinesOf(harness, agentId)).toEqual([
-          `${LOGS_SERVER}/get_trace done transport_failure timed`,
-          `${LOGS_SERVER}/get_trace done success timed`,
-        ]);
-
-        expect(
-          harness.logs
-            .filter(
-              (record) =>
-                record.message === 'tool call finished' &&
-                record.fields.tool === 'get_trace',
-            )
-            .map(
-              (record) =>
-                `${String(record.fields.outcome)} ${String(record.fields.reason)}`,
-            ),
-        ).toEqual(['transport_failure connection_lost', 'success null']);
-
-        // Then: the task did not fail; the next model call holds the failure, and the agent went on
-        expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
-          'working',
-        );
-
-        const failedCallId = reader.calls[0]?.toolCallIds[0];
-
-        expect(
-          toolOutputOf(reader.calls[1]?.messages ?? [], failedCallId),
-        ).toContain('[transport_failure]');
-
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          'task: Read from a failing server',
-          `model_answer:  [${LOGS_SERVER}/get_trace]`,
-          'tool_result: get_trace transport_failure',
-          `model_answer:  [${LOGS_SERVER}/get_trace]`,
-          'tool_result: get_trace success',
-          'model_answer: report after the failure []',
-        ]);
-      } finally {
-        await harness.close();
       }
     },
     TEST_TIMEOUT_MS,

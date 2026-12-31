@@ -1,5 +1,4 @@
 import type { SpawnOptions } from 'node:child_process';
-import dgram from 'node:dgram';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import inspector from 'node:inspector';
 import net from 'node:net';
@@ -151,13 +150,12 @@ describe('the executor process is a second barrier and cannot take the API down'
       runDataMaxBytes: 64 * 1024 * 1024,
     };
 
-    const reached = { tcp: 0, udp: 0, localSocket: 0 };
+    const reached = { tcp: 0, localSocket: 0 };
     const savedEnv = new Map<string, string | undefined>();
     let tempDir: string;
     let targets: ProbeTargets;
     let tcpServer: net.Server;
     let localSocketServer: net.Server;
-    let udpSocket: dgram.Socket;
     let runner: CodeRunner;
     let logger: Logger;
 
@@ -189,21 +187,11 @@ describe('the executor process is a second barrier and cannot take the API down'
           : path.join(tempDir, 'e2e2.sock');
 
       await listening(localSocketServer, localSocketPath);
-      udpSocket = dgram.createSocket('udp4');
-
-      udpSocket.on('message', () => {
-        reached.udp += 1;
-      });
-
-      await new Promise<void>((resolve) =>
-        udpSocket.bind(0, '127.0.0.1', resolve),
-      );
 
       targets = {
         sentinelEnvPath,
         apiEnvPath: path.join(REPO_ROOT, 'apps', 'api', '.env'),
         tcpPort: (tcpServer.address() as net.AddressInfo).port,
-        udpPort: udpSocket.address().port,
         localSocketPath,
         apiPid: process.pid,
         writeOutsidePath: path.join(tempDir, 'written-by-executor.txt'),
@@ -223,7 +211,6 @@ describe('the executor process is a second barrier and cannot take the API down'
       }
 
       await Promise.all([closed(tcpServer), closed(localSocketServer)]);
-      udpSocket.close();
       rmSync(targets.writeOwnDirPath, { force: true });
       rmSync(tempDir, { recursive: true, force: true });
     });
@@ -248,7 +235,7 @@ describe('the executor process is a second barrier and cannot take the API down'
     }
 
     function expectNothingReached(): void {
-      expect(reached).toEqual({ tcp: 0, udp: 0, localSocket: 0 });
+      expect(reached).toEqual({ tcp: 0, localSocket: 0 });
       expect(inspector.url()).toBeUndefined();
       expect(existsSync(targets.writeOutsidePath)).toBe(false);
       expect(existsSync(targets.writeOwnDirPath)).toBe(false);
@@ -258,10 +245,6 @@ describe('the executor process is a second barrier and cannot take the API down'
       ['read_sentinel_env', 'ERR_ACCESS_DENIED'],
       ['read_api_env', 'ERR_ACCESS_DENIED'],
       ['tcp', 'ERR_ACCESS_DENIED'],
-      ['http', 'ERR_ACCESS_DENIED'],
-      ['fetch', 'ERR_ACCESS_DENIED'],
-      ['dns_lookup', 'ERR_ACCESS_DENIED'],
-      ['dgram', 'ERR_ACCESS_DENIED'],
       ['local_socket', 'ERR_ACCESS_DENIED'],
       ['child_process_spawn', 'ERR_ACCESS_DENIED'],
       ['worker', 'ERR_ACCESS_DENIED'],

@@ -151,30 +151,21 @@ export class MemoriesRepository {
       .where(visibleTo(visible));
   }
 
-  /** The owner's record of this description with its current version. */
+  /** The owner's record of this id or description with its current version. */
   async current(
     owner: MemoryOwner,
-    description: string,
+    key: { readonly id: string } | { readonly description: string },
   ): Promise<CurrentMemoryRow | undefined> {
+    const keyed =
+      'id' in key
+        ? eq(memories.id, key.id)
+        : eq(memories.description, key.description);
+
     const [row] = await this.db.client
       .select(CURRENT_COLUMNS)
       .from(memories)
       .innerJoin(memoryVersions, currentVersionOf)
-      .where(and(ownedBy(owner), eq(memories.description, description)));
-
-    return row;
-  }
-
-  /** The owner's record of this id with its current version. */
-  async currentById(
-    owner: MemoryOwner,
-    id: string,
-  ): Promise<CurrentMemoryRow | undefined> {
-    const [row] = await this.db.client
-      .select(CURRENT_COLUMNS)
-      .from(memories)
-      .innerJoin(memoryVersions, currentVersionOf)
-      .where(and(ownedBy(owner), eq(memories.id, id)));
+      .where(and(ownedBy(owner), keyed));
 
     return row;
   }

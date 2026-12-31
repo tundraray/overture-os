@@ -618,7 +618,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   );
 
   it(
-    'review I-1: a savepoint of a commit that rolls back leaves no child and no wait for children',
+    'a savepoint of a commit that rolls back leaves no child and no wait for children',
     async () => {
       const parentType = uniqueType('i1-parent');
       const childType = uniqueType('i1-child');
@@ -699,7 +699,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   );
 
   it(
-    'review I-2: a step that throws takes its revive message with it, so the task stays failed; a new message revives it once more',
+    'a step that throws takes its revive message with it, so the task stays failed; a new message revives it once more',
     async () => {
       const failingType = uniqueType('i2-failing');
       /** Steps the handler ran. */

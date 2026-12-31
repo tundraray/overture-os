@@ -37,12 +37,6 @@ import {
 } from '@overture-os/ui';
 
 /** A section's title is `admin.section.{section}` of the catalogue, read by `useAdminTitles`. */
-type AdminSectionEntry = {
-  section: AdminSection;
-  Icon: LucideIcon;
-  path: string;
-};
-
 const ICON: Readonly<Record<AdminSection, LucideIcon>> = {
   users: UsersIcon,
   roles: ShieldIcon,
@@ -55,19 +49,7 @@ const ICON: Readonly<Record<AdminSection, LucideIcon>> = {
   actions: HistoryIcon,
 };
 
-/**
- * The panel's sections in sidebar order (the agents and deep agents section, the organisation's instruction,
- * "Appearance", the journal of external actions).
- */
-const ADMIN_SECTIONS: readonly AdminSectionEntry[] = ADMIN_SECTION_IDS.map(
-  (section) => ({
-    section,
-    Icon: ICON[section],
-    path: adminPath(section),
-  }),
-);
-
-/** The widths of the skeleton rows, one row per section of `ADMIN_SECTIONS`, repeated in turn. */
+/** The widths of the skeleton rows, one row per section of the panel, repeated in turn. */
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2'] as const;
 
 /**
@@ -99,7 +81,7 @@ export function AdminSidebarNav({
         <SidebarGroupLabel>{titles.panel}</SidebarGroupLabel>
         {loading ? (
           <div aria-hidden className="flex flex-col gap-1">
-            {ADMIN_SECTIONS.map(({ section }, index) => (
+            {ADMIN_SECTION_IDS.map((section, index) => (
               <div
                 key={section}
                 className="flex h-(--sidebar-row) items-center gap-2 px-2"
@@ -116,7 +98,8 @@ export function AdminSidebarNav({
           </div>
         ) : (
           <SidebarMenu>
-            {ADMIN_SECTIONS.map(({ section, Icon, path }) => {
+            {ADMIN_SECTION_IDS.map((section) => {
+              const Icon = ICON[section];
               const isActive = section === selected;
               const title = titles.section(section);
               return (
@@ -125,7 +108,7 @@ export function AdminSidebarNav({
                     isActive={isActive}
                     render={
                       <ShellLink
-                        href={path}
+                        href={adminPath(section)}
                         aria-current={isActive ? 'page' : undefined}
                         onClick={isMobile ? onMobilePick : undefined}
                       />

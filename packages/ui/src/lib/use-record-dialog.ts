@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 
 /** A dialog over a record of a table. It keeps its record while it closes, so its content stays during the exit animation. */

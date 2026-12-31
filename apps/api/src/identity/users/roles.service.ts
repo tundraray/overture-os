@@ -122,10 +122,12 @@ export class RolesService {
         const created = await this.roles.insert(body.name);
 
         const grants =
-          template === undefined ? [] : await this.grants.ofRole(template.id);
+          template === undefined
+            ? []
+            : await this.grants.list({ roleId: template.id });
 
         await this.grants.insertMany(
-          grants.map((grant) => copiedGrant(grant, created.id)),
+          grants.map(({ grant }) => copiedGrant(grant, created.id)),
         );
 
         await this.recordRoleChange(actorId, created.id, null, {

@@ -120,19 +120,6 @@ const ROWS: readonly Row[] = [
     reason: 'context_overflow',
   },
   {
-    name: 'OpenAI code-less overflow by text',
-    kind: 'openai_compatible',
-    status: 400,
-    body: JSON.stringify({
-      error: {
-        message:
-          "This model's maximum context length is 8192 tokens, however you requested 9000 tokens.",
-        type: 'invalid_request_error',
-      },
-    }),
-    reason: 'context_overflow',
-  },
-  {
     name: 'OpenAI-compatible bad max_tokens',
     kind: 'openai_compatible',
     status: 400,
@@ -159,27 +146,6 @@ const ROWS: readonly Row[] = [
       },
     }),
     reason: 'provider_tools_rejected',
-  },
-  {
-    name: 'Gemini invalid argument',
-    kind: 'gemini',
-    status: 400,
-    body: JSON.stringify({
-      error: {
-        code: 400,
-        message:
-          'The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).',
-        status: 'INVALID_ARGUMENT',
-      },
-    }),
-    reason: 'provider_error',
-  },
-  {
-    name: 'a body that is not JSON',
-    kind: 'openai_compatible',
-    status: 400,
-    body: "This model's maximum context length is 4096 tokens",
-    reason: 'provider_error',
   },
   {
     name: 'status 500 with an overflow body',

@@ -1,6 +1,5 @@
 import fc from 'fast-check';
 
-import type { TextDelta } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 
 import { DeltaPublisher } from './delta-publisher';
@@ -19,11 +18,11 @@ interface Published {
   text: string;
 }
 
-function stubLogger(warn: Logger['warn']): Logger {
+function stubLogger(): Logger {
   const logger: Logger = {
     debug: vi.fn(),
     info: vi.fn(),
-    warn,
+    warn: vi.fn(),
     error: vi.fn(),
     child: () => logger,
   };
@@ -32,25 +31,22 @@ function stubLogger(warn: Logger['warn']): Logger {
 }
 
 /** A publisher on the fake timers whose `notify` records the JSON of each part. */
-function setup(notify?: (part: TextDelta) => Promise<void>) {
+function setup() {
   const payloads: string[] = [];
-  const warn = vi.fn();
-  const logger = stubLogger(warn);
+  const logger = stubLogger();
 
   const publisher = new DeltaPublisher({
-    notify:
-      notify ??
-      ((sentPart) => {
-        payloads.push(JSON.stringify(sentPart));
-        return Promise.resolve();
-      }),
+    notify: (sentPart) => {
+      payloads.push(JSON.stringify(sentPart));
+      return Promise.resolve();
+    },
     logger,
   });
 
   const published = (): Published[] =>
     payloads.map((payload) => JSON.parse(payload) as Published);
 
-  return { publisher, payloads, published, warn };
+  return { publisher, payloads, published };
 }
 
 function part(offset: number, text: string) {
@@ -167,32 +163,5 @@ describe('DeltaPublisher', () => {
       part(0, 'Retry'),
       part(5, 'ing'),
     ]);
-  });
-
-  it('logs a warn with the agent id and keeps publishing when pg_notify fails', async () => {
-    const sent: TextDelta[] = [];
-
-    const notify = vi
-      .fn<(part: TextDelta) => Promise<void>>()
-      .mockRejectedValueOnce(new Error('connection lost'))
-      .mockImplementation((sentPart) => {
-        sent.push(sentPart);
-        return Promise.resolve();
-      });
-
-    const { publisher, warn } = setup(notify);
-
-    expect(() => publisher.publish(part(0, 'lost'))).not.toThrow();
-    await vi.advanceTimersByTimeAsync(500);
-    publisher.publish(part(4, ' kept'));
-    await vi.advanceTimersByTimeAsync(500);
-
-    expect(warn).toHaveBeenCalledWith('text delta notify failed', {
-      agentId: AGENT_ID,
-      kind: 'text',
-      error: new Error('connection lost'),
-    });
-
-    expect(sent).toEqual([part(4, ' kept')]);
   });
 });

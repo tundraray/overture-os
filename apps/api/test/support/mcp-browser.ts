@@ -76,10 +76,10 @@ export async function authorize(
   };
 }
 
-/** `GET /api/mcp/oauth/callback/<server>` with the other `params`, as `session` or without a cookie (`null`). */
+/** `GET /api/mcp/oauth/callback/<server>` with the other `params`, as `session`. */
 export function returnTo(
   app: INestApplication<App>,
-  session: Session | null,
+  session: Session,
   { server, ...params }: OAuthReturn,
 ): Promise<Response> {
   const query = new URLSearchParams(

@@ -24,6 +24,7 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  AdminTextField,
   Button,
   CAPTION,
   Combobox,
@@ -37,12 +38,10 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
-  FieldDescription,
   FieldError,
   FieldLabel,
   FormError,
   Input,
-  Textarea,
 } from '../../elements';
 import { builtinName, cn, useAppPlatform } from '../../lib';
 import { leaveTo, useFollowUp, useShellServices } from '../../lib/shell';
@@ -106,78 +105,6 @@ export function droppedNames(
   );
 }
 
-type TextInputProps = {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error: ReactNode;
-  hint?: string;
-  maxLength: number;
-  multiline?: boolean;
-};
-
-/** A text field at comfortable density: label, input, hint and the field's error. */
-export function TextInput({
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  maxLength,
-  multiline = false,
-}: TextInputProps) {
-  const id = useId();
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  const invalid = error !== undefined && error !== null;
-
-  const describedBy =
-    [hint === undefined ? null : hintId, invalid ? errorId : null]
-      .filter((part) => part !== null)
-      .join(' ') || undefined;
-
-  const shared = {
-    id,
-    value,
-    maxLength,
-    'aria-invalid': invalid,
-    'aria-describedby': describedBy,
-  };
-
-  return (
-    <Field data-invalid={invalid} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-foreground text-ui font-medium">
-        {label}
-      </FieldLabel>
-      {multiline ? (
-        <Textarea
-          {...shared}
-          className="text-ui"
-          onChange={(event) => onChange(event.target.value)}
-        />
-      ) : (
-        <Input
-          {...shared}
-          autoComplete="off"
-          className="h-9 text-ui"
-          onChange={(event) => onChange(event.target.value)}
-        />
-      )}
-      {hint !== undefined && (
-        <FieldDescription
-          id={hintId}
-          className={cn(CAPTION, 'text-muted-foreground')}
-        >
-          {hint}
-        </FieldDescription>
-      )}
-      <FieldError id={errorId} className={CAPTION}>
-        {error}
-      </FieldError>
-    </Field>
-  );
-}
-
 function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
   return (
     <Button type="submit" size="sm" disabled={pending}>
@@ -229,6 +156,7 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
   const { navigate } = useAppPlatform();
   const followUp = useFollowUp();
   const formRef = useRef<HTMLFormElement>(null);
+  const id = useId();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -297,7 +225,8 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4"
     >
-      <TextInput
+      <AdminTextField
+        id={`${id}-name`}
         label={t('fields.name')}
         value={name}
         maxLength={RECORD_NAME_MAX_LENGTH}
@@ -307,7 +236,8 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
           setErrors((current) => ({ ...current, name: undefined }));
         }}
       />
-      <TextInput
+      <AdminTextField
+        id={`${id}-description`}
         label={t('fields.description')}
         value={description}
         hint={t('newPlugin.descriptionHint')}

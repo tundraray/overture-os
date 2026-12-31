@@ -13,20 +13,6 @@ import {
 import { SettingsSection } from '@/features/admin/settings-section';
 import { useResource } from '@/hooks/use-resource';
 
-/** Called after `librarySettingsRules` passed, so the text reads as a number. */
-async function save({
-  defaultMaxTurns,
-}: {
-  defaultMaxTurns: string;
-}): Promise<void> {
-  const turns = parseDecimal(defaultMaxTurns);
-  if (turns === null) {
-    throw new Error('Library settings: the limit was sent unchecked');
-  }
-
-  await systemLibraryApi.saveSettings({ defaultMaxTurns: turns });
-}
-
 /** The library's settings under the system settings: "Maximum steps" a new agent or deep agent starts with. */
 export function LibrarySettingsForm() {
   const t = useTranslations('admin.library.settings');
@@ -44,7 +30,11 @@ export function LibrarySettingsForm() {
           variant="page"
           initialValues={{ defaultMaxTurns: String(data.defaultMaxTurns) }}
           validate={librarySettingsRules}
-          onSubmit={save}
+          onSubmit={async ({ defaultMaxTurns }) => {
+            await systemLibraryApi.saveSettings({
+              defaultMaxTurns: parseDecimal(defaultMaxTurns),
+            });
+          }}
           submitLabel={t('save')}
           savedText={t('saved')}
           onSaved={settings.reload}

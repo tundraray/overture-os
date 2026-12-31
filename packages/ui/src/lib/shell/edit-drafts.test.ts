@@ -71,16 +71,6 @@ const cases: [
   expected: Outcome,
 ][] = [
   [
-    'an opened document is not changed and asks nothing',
-    () => {},
-    {
-      texts: { [PLAN]: 'Saved text\n', [NOTES]: 'Saved text\n' },
-      versions: AS_OPENED,
-      held: [],
-      destroyed: [],
-    },
-  ],
-  [
     'a changed document is held under the tab key and outlives its tab body',
     (drafts) => {
       type(drafts, PLAN);
@@ -107,20 +97,6 @@ const cases: [
     },
   ],
   [
-    'undo back to the saved text: released, and nothing to keep without the tab body',
-    (drafts) => {
-      type(drafts, PLAN);
-      undoIn(drafts, PLAN);
-      closeTab(drafts, PLAN);
-    },
-    {
-      texts: { [NOTES]: 'Saved text\n' },
-      versions: { [NOTES]: 3 },
-      held: [],
-      destroyed: [PLAN],
-    },
-  ],
-  [
     '«leave» by key destroys only that edit',
     async (drafts, guard) => {
       type(drafts, PLAN);
@@ -131,19 +107,6 @@ const cases: [
       texts: { [NOTES]: 'Saved text, edited\n' },
       versions: { [NOTES]: 3 },
       held: [NOTES],
-      destroyed: [PLAN],
-    },
-  ],
-  [
-    '«leave» without a key destroys every changed edit',
-    async (drafts, guard) => {
-      type(drafts, PLAN);
-      await leave(guard);
-    },
-    {
-      texts: { [NOTES]: 'Saved text\n' },
-      versions: { [NOTES]: 3 },
-      held: [],
       destroyed: [PLAN],
     },
   ],

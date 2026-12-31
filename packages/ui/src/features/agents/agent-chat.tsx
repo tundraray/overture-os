@@ -5,18 +5,11 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
-  useState,
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import {
-  cliOf,
-  describeApiError,
-  isDeepAgentRun,
-  selectAgent,
-} from '@overture-os/client';
+import { cliOf, isDeepAgentRun, selectAgent } from '@overture-os/client';
 import type {
   AgentNode,
   AgentPageView,
@@ -35,7 +28,7 @@ import {
   BRIEF_PARTS,
   cn,
   useAppPlatform,
-  useLogger,
+  useResource,
   type Resource,
 } from '../../lib';
 import { useShellServices } from '../../lib/shell';
@@ -191,33 +184,19 @@ function DeepAgentTabs({
  * The deep agent's brief (`GET /agents/:id/run`), read once when the chat shows a deep agent; null for
  * any other agent, and when the read fails — 404 `RUN_NOT_FOUND` included — the task reads as text.
  */
-function useDeepAgentBrief(
-  agentId: string | null,
-  deepAgent: boolean,
-): Brief | null {
-  const logger = useLogger();
+function useDeepAgentBrief(deepAgentId: string | null): Brief | null {
   const { apiClient } = useShellServices();
-  const [brief, setBrief] = useState<Brief | null>(null);
-  // A remount under StrictMode keeps the ref: the run is still read once.
-  const requested = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (agentId === null || !deepAgent || requested.current === agentId) return;
+  const run = useResource(
+    () =>
+      deepAgentId === null
+        ? Promise.resolve(null)
+        : apiClient.getRun(deepAgentId),
+    deepAgentId ?? '',
+    'agents',
+  );
 
-    requested.current = agentId;
-
-    apiClient.getRun(agentId).then(
-      (run) => setBrief(run.brief),
-      (error: unknown) => {
-        logger.warn('deep agent run read failed', {
-          ...describeApiError(error),
-          agentId,
-        });
-      },
-    );
-  }, [apiClient, agentId, deepAgent, logger]);
-
-  return deepAgent ? brief : null;
+  return run.data?.brief ?? null;
 }
 
 function threadComponentsOf(
@@ -274,7 +253,7 @@ export function AgentChat({
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const loaded = useFeedSelector((state) => state.loaded, false);
   const deepAgent = agent !== null && isDeepAgentRun(agent);
-  const brief = useDeepAgentBrief(agent?.agentId ?? null, deepAgent);
+  const brief = useDeepAgentBrief(deepAgent ? agent.agentId : null);
 
   const components = threadComponentsOf(deepAgent && view === 'tasks', brief);
 

@@ -5,11 +5,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
 import { adminNewPath, adminRecordPath } from '@overture-os/client';
-import type {
-  McpServerMode,
-  McpServerStatus,
-  McpServerSummary,
-} from '@overture-os/contracts';
+import type { McpServerStatus, McpServerSummary } from '@overture-os/contracts';
 import {
   buttonVariants,
   CAPTION,
@@ -29,12 +25,6 @@ import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 
 import { ToolResultSettingsForm } from './tool-result-settings-form';
-
-/** the credentials mode as the panel names it. */
-export const serverModeLabel = (
-  t: ServersTranslator,
-  mode: McpServerMode,
-): string => t(`mode.${mode}`);
 
 /** The state-badge kinds: "On" is good, "Off" is off, the missing admin account wants an action. */
 const SERVER_STATE: Readonly<Record<McpServerStatus, StateBadgeState>> = {
@@ -77,7 +67,7 @@ const toRow = (
         {server.url}
       </span>
     </span>,
-    serverModeLabel(t, server.mode),
+    t(`mode.${server.mode}`),
     server.toolCount,
     <ServerStatusBadge key="status" status={server.status} />,
   ],

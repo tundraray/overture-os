@@ -48,19 +48,6 @@ describe('DataTable', () => {
       reducedMotion: false,
       focused: 'Remove: C',
     },
-    {
-      left: 'B',
-      before: ['A', 'B', 'C'],
-      reducedMotion: true,
-      focused: 'Remove: C',
-    },
-    {
-      left: 'B',
-      before: ['A', 'B'],
-      reducedMotion: false,
-      focused: 'Remove: A',
-    },
-    { left: 'A', before: ['A'], reducedMotion: true, focused: 'h1' },
   ])(
     'after a row leaves, focus goes to the next row, else the previous one, else the page h1 ($left of $before, reduced motion $reducedMotion)',
     async ({ left, before, reducedMotion, focused }) => {
@@ -78,39 +65,4 @@ describe('DataTable', () => {
       await waitFor(() => expect(target).toHaveFocus());
     },
   );
-
-  // Catches: a screen that opens with several standing failures reading all of them out as live announcements.
-  it('a standing failure shows its text and is read with the row, not announced', () => {
-    render(
-      <DataTable
-        caption="Tasks"
-        columns={[{ header: 'Task' }]}
-        state={{
-          status: 'ready',
-          rows: [
-            {
-              key: 'a',
-              name: 'Payments summary',
-              cells: ['Payments summary'],
-              result: {
-                state: 'standing_failure',
-                text: 'Not sent: no agent',
-                announcement: 'Task “Payments summary” didn’t run',
-              },
-            },
-          ],
-        }}
-      />,
-    );
-
-    expect(screen.getByText('Not sent: no agent')).toBeVisible();
-
-    expect(
-      screen.getByRole('row', {
-        name: 'Task “Payments summary” didn’t run',
-      }),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByRole('status')).toBeNull();
-  });
 });

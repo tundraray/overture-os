@@ -316,12 +316,12 @@ sequenceDiagram
 
 **DocumentSummary** — кроме авторов:
 
-- `id`, `title`, `description`, `report`, `agentId` — номер, заголовок, описание, отметка отчёта и беседа, которой документ принадлежит.
+- `id`, `title`, `description`, `report` — номер, заголовок, описание и отметка отчёта.
 - `version`, `updatedAt`, `chars` — номер, время и длина текущей версии; `version` веб отправляет как `expectedVersion`.
 - `writing` — прогон глубокого агента ещё работает.
 - `proposal` — `null` или `writer` (имя агента, менявшего предложение последним), `at` (время этого изменения; веб возвращает его как `expectedProposalAt`) и `afterSave` (человек сохранял или возвращал версию после его появления).
 
-**Document** — объединение по доступу смотрящего: читатель не получает ни версий, ни предложения, редактор получает `text` и `proposalText` (или `null`), а `agentId`, `threadId` и `readOnly` — только владелец. `agentId` у него равен `null`, пока проект беседы ему не виден. Поля каждого доступа — [space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions). **DocumentVersionSummary** — `version`, `kind` (`created`, `changed`, `accepted`, `reverted`), авторы, `at`, `revertedFrom`. **DocumentVersion** добавляет `text`.
+**Document** — объединение по доступу смотрящего: читатель не получает ни версий, ни предложения, редактор получает `text` и `proposalText` (или `null`), а `threadId` и `readOnly` — только владелец. `threadId` у него равен `null`, пока проект беседы ему не виден. Поля каждого доступа — [space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions). **DocumentVersionSummary** — `version`, `kind` (`created`, `changed`, `accepted`, `reverted`), авторы, `at`, `revertedFrom`. **DocumentVersion** добавляет `text`.
 
 **Инструменты блокнота**
 
@@ -428,3 +428,4 @@ sequenceDiagram
 | 2.1 | 2026-12-26 | Один документ — по адресу `/api/documents/:id` с доступом через `ItemAccess`, форма `Document` зависит от доступа, сохранение, принятие и отклонение несут `expectedProposalAt` (space) |
 | 2.2 | 2026-12-29 | По коду: `agentId` владельца равен `null`, пока проект беседы не виден (Contract Definitions) |
 | 2.3 | 2026-12-30 | Убрано напоминание о документе-отчёте |
+| 2.4 | 2026-12-31 | По коду: поля `DocumentSummary` и `Document` |

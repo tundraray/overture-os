@@ -622,7 +622,7 @@ sequenceDiagram
 **`MyModel`** — строка `GET /api/access/models`; к полям из [model-providers/design-core.md](../model-providers/design-core.md#contract-definitions) она несёт:
 
 - `reasoningLevels` — уровни модели по возрастанию; пустой список — модель не рассуждает.
-- `vision`, `toolCalling` — отметки модели; `contextWindowTokens` — окно или `null`.
+- `toolCalling` — отметка модели.
 - `description` — как в каталоге.
 - `main` — основная модель.
 - `unavailableReason` — к значениям `provider_missing`, `provider_disabled`, `provider_key_missing` добавлено `model_disabled`.
@@ -671,3 +671,4 @@ sequenceDiagram
 | 1.1 | 2026-12-05 | Убрана дата отключения модели: колонка `shutdown_at`, поле `shutdownAt` и его разбор в ответах провайдеров |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-13 | Сверка с кодом: отметку `inCatalogue` ставит `ModelProvidersAdminService` по `ModelsRepository`; `ProviderModel` — объединение по `purpose`; цена вердикта — `ModelPrice`, поля цены — `PRICE_FIELDS` |
+| 1.4 | 2026-12-31 | По коду: поля `MyModel` |

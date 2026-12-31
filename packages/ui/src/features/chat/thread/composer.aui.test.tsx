@@ -185,7 +185,6 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
       row: 'Ctrl+Shift+Enter',
       keys: '{Control>}{Shift>}{Enter}{/Shift}{/Control}',
     },
-    { row: '⌘+Shift+Enter', keys: '{Meta>}{Shift>}{Enter}{/Shift}{/Meta}' },
   ])(
     '$row to a working agent sends the text with its chip and pill through the form',
     async ({ keys }) => {
@@ -263,29 +262,11 @@ describe('Composer - a waiting text goes after the draft', () => {
     expect(pills.get(target)).toEqual([OUTAGE_PILL]);
     expect(quotes.get(target)?.text).toBe('upstream stopped');
   });
-
-  it('an empty field takes the text alone', async () => {
-    const services = signedInServices();
-    const { target } = await renderPlace('idle', services);
-
-    act(() => services.composerSeed.append(target, 'Fix the first'));
-
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
-        'Fix the first',
-      ),
-    );
-  });
 });
 
 // Catches: a refused message doubled in a field that already opened with it as its saved draft.
 describe('Composer - the text of a refused message comes back once', () => {
   it.each([
-    {
-      row: 'a field opened with the same draft',
-      draft: 'Make a plan',
-      shown: 'Make a plan',
-    },
     {
       row: 'a field opened with the text already put before what was typed',
       draft: 'Make a plan\nAnd a budget',

@@ -350,7 +350,7 @@ export class SignInService {
       userId: user?.id ?? null,
       outcome: 'rejected',
       reason,
-      ...(detail === undefined ? {} : { detail }),
+      detail,
     });
   }
 }

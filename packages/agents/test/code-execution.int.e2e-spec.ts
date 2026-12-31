@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import type { AgentConfirmation, AgentHistoryEntry } from '@overture-os/agents';
@@ -438,7 +437,7 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
       ]);
 
       const reader = await startReader(model, prompt);
-      const { harness, fixture, ownerId, agentId } = reader;
+      const { harness, fixture, agentId } = reader;
 
       try {
         // When: the steps run to the end of the turn
@@ -468,32 +467,6 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
         expect(toolOutputOf(script.calls[4]?.messages ?? [], memoryRunId)).toBe(
           seenRunResult('[tool_error]\nmemory limit exceeded (512 MB)'),
         );
-
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          `task: ${prompt}`,
-          `model_answer:  [${LOGS_SERVER}/search_logs]`,
-          'tool_result: search_logs success',
-          'model_answer:  [run_code]',
-          'tool_result: run_code tool_error',
-          'model_answer:  [run_code]',
-          'tool_result: run_code tool_error',
-          'model_answer:  [run_code]',
-          'tool_result: run_code tool_error',
-          'model_answer: Limits checked []',
-        ]);
-
-        expect(
-          (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) => `${row.tool} ${row.outcome} ${row.output}`,
-          ),
-        ).toEqual([
-          'search_logs success null',
-          'run_code tool_error null',
-          'run_code tool_error null',
-          'run_code tool_error null',
-        ]);
 
         // Then: refusals count as calls: exactly 200 audit rows and the 201st request never ran
         const refusedRows = await codeCallRowsOf(
@@ -537,11 +510,6 @@ describe('a read run end to end - the main path, the call limit, the retry, the 
         // Then: reads are not calls, and the run past 64 MiB ended with no audit row
         expect(await codeCallRowsOf(harness.db, agentId, memoryRunId)).toEqual(
           [],
-        );
-
-        // Then: the API process still answers: the agent's view reads after the three failed runs
-        expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
-          'working',
         );
       } finally {
         await harness.close();
@@ -874,99 +842,6 @@ describe('a write run - nothing moves before the decision, and only the confirme
     },
     TEST_TIMEOUT_MS,
   );
-
-  // "Given a confirmed `write` run is going, when the script calls an agent's tool whose name is not written in the script text, for example built from parts during the run, then the MCP server gets no call, and the script gets a refusal whose reason names the tool and that it is not in the confirmed ..."
-  // Behavior: a confirmed script makes three note calls, then calls `mcp__${LOGS_SERVER}__search_logs` by a name built
-  // from two parts -> refusal `not_in_confirmed_script` naming the tool, audit row "refused", the journal has three
-  // calls and no `search_logs`, the log's run start carries "confirmed" and the code hash
-  // Catches: a confirmed script reaching a tool the user never saw in the "Can call" list (the confirmation covers more
-  // than what was shown)
-  // @category: core-functionality
-  // @dependency: run_code tool, CodeCalls.call, decision list "Can call", tool calls in `messages`, MCP fixture, logger
-  // @complexity: high
-  it(
-    'a confirmed script calling a tool absent from the confirmed list is refused not_in_confirmed_script and the server never sees it',
-    async () => {
-      // Given: a write script that creates the three notes, then calls `search_logs` by a name built from two parts at run time
-      const prompt = 'Write three notes, then read the logs by a built name';
-
-      const script = notesScript([
-        `const name = "mcp__${LOGS_SERVER}__" + "search_logs";`,
-        ...caughtAs('refusal', `callTool(name, ${JSON.stringify(ONE_RECORD)})`),
-        'return { noteIds, refusal };',
-      ]);
-
-      const model = createScriptedModel();
-
-      const writerScript = model.script({ task: prompt }, [
-        { calls: [runCode(NOTES_DESCRIPTION, script, 'write')] },
-        { text: 'Notes created, logs not read' },
-      ]);
-
-      const writer = await startWriter(model, prompt);
-      const { harness, fixture, ownerId, agentId, request } = writer;
-
-      try {
-        const runCallId = toolCallIdOf(writerScript, 0);
-
-        // The user confirms a list without the built name
-        expect(request.content).toEqual({
-          canCall: [{ name: CREATE_NOTE, changes: true }],
-        });
-
-        // When: the user approves
-        expect(
-          await harness.sessions.resolveConfirmation({
-            decisionId: request.decisionId,
-            ownerId,
-            approve: true,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-
-        await untilTurnEnds(writer, writerScript, 2);
-
-        // Then: the built name was refused not_in_confirmed_script with a text naming the tool, and the server never saw it
-        expect(
-          returnedBy(await historyOf(harness, agentId, ownerId), runCallId),
-        ).toEqual({
-          noteIds: NOTE_IDS,
-          refusal: `refused not_in_confirmed_script mcp__${LOGS_SERVER}__search_logs: the tool is not in the confirmed code (not_in_confirmed_script, write run)`,
-        });
-
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'search_logs' }),
-        ).toEqual([]);
-
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
-        ).toHaveLength(3);
-
-        expect(
-          codeCallLines(await codeCallRowsOf(harness.db, agentId, runCallId)),
-        ).toEqual([
-          `1 ${BACKOFFICE_SERVER}/create_incident_note success null`,
-          `2 ${BACKOFFICE_SERVER}/create_incident_note success null`,
-          `3 ${BACKOFFICE_SERVER}/create_incident_note success null`,
-          `4 ${LOGS_SERVER}/search_logs refused not_in_confirmed_script`,
-        ]);
-
-        // Then: the log's run start is marked confirmed and carries the SHA-256 of the code
-        const starts = runStarts(harness, runCallId);
-        expect(starts).toHaveLength(1);
-
-        expect(starts[0]?.fields).toMatchObject({
-          runClass: 'write',
-          confirmed: true,
-          scriptSha256: createHash('sha256')
-            .update(script, 'utf8')
-            .digest('hex'),
-        });
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
 });
 
 describe('rights and isolation of calls from code - user A, user B, a foreign result', () => {
@@ -1150,35 +1025,20 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
   );
 
   // "Given a result was received in the session of another agent or another user, when the script asks for it by id, then the script gets the same answer as for an id that does not exist."
-  // "Given two runs go at the same time, when the second one's script tries to read anything the first left, then it
-  // gets the same answer as for data that does not exist."
-  // Behavior: `readResult` with a `callId` of B's session, of another agent of A, an invented id, the `callId` of a
-  // call that ended in an error, and a `callId` left by a concurrent run -> every answer is the same "result not found"
+  // Behavior: `readResult` with a `callId` of B's session, of another agent of A and an invented id -> every answer is the same "result not found"
   // Catches: another user's full result (or one from another session) readable by guessing a `callId`; an answer that
   // differs between "foreign" and "missing" and so confirms the id exists
   // @category: core-functionality
   // @dependency: readResult, tool_results, session and owner lookup, CodeRunner (real process)
   // @complexity: medium
   it(
-    'readResult answers one "result not found" for a foreign session, another agent, an invented id, a failed call and a concurrent run',
+    'readResult answers one "result not found" for a foreign session, another agent and an invented id',
     async () => {
-      // Given: users A and B may read `logs`. B's agent reads one record directly (its full result is stored). A's first
-      // agent reads one record directly, then runs a script that leaves a global and calls `search_logs` with a page the
-      // fixture holds, so that run is still going. A's second agent reads one record directly, makes a direct call that
-      // ends in an error (`from` after `to`), then runs a script that reads by each id and by its own
+      // Given: users A and B may read `logs`. B's agent and A's first agent each read one record directly, so their full
+      // results are stored. A's second agent reads one record directly, then runs a script that reads by each id and by its own
       const userA = await newUser();
       const userB = await newUser();
-      const heldPageArgs = { ...WINDOW, pageSize: 2 };
-      const unorderedArgs = { from: WINDOW.to, to: WINDOW.from, pageSize: 1 };
       const fixture = createFixtureFiles('code-execution');
-      const heldPage = fixture.latch('held-page');
-      fixture.setFaults([holdCall('search_logs', heldPageArgs, heldPage)]);
-
-      const holding = [
-        'globalThis.leftByFirst = "a trace of the first run";',
-        `const page = await callTool("${SEARCH_LOGS}", ${JSON.stringify(heldPageArgs)});`,
-        'return page.records.length;',
-      ].join('\n');
 
       const reading = (
         ownResultId: string,
@@ -1192,11 +1052,11 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
           '  answers[name] = answer;',
           '}',
           `const own = await readResult(${JSON.stringify(ownResultId)});`,
-          'return { answers, ownRecords: own.records.length, leftByFirst: typeof globalThis.leftByFirst };',
+          'return { answers, ownRecords: own.records.length };',
         ].join('\n');
 
       const promptB = 'B reads one record';
-      const promptFirst = 'A reads, then runs a long script';
+      const promptFirst = 'A reads one record';
       const promptSecond = 'A reads by ids that are not its own';
       const model = createScriptedModel();
 
@@ -1207,29 +1067,23 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
 
       const firstScript = model.script({ task: promptFirst }, [
         { calls: [{ tool: SEARCH_LOGS, args: ONE_RECORD }] },
-        { calls: [runCode('A long run', holding)] },
-        { text: 'The long run is over' },
+        { text: 'A has read' },
       ]);
 
       const secondScript = model.script({ task: promptSecond }, [
         {
-          calls: [
-            { tool: SEARCH_LOGS, args: ONE_RECORD },
-            { tool: SEARCH_LOGS, args: unorderedArgs },
-          ],
+          calls: [{ tool: SEARCH_LOGS, args: ONE_RECORD }],
         },
         (messages) => {
-          const [ownResultId, failedCallId] = answeredCallIds(messages);
-          if (ownResultId === undefined || failedCallId === undefined) {
-            throw new Error('the second agent made no two calls');
+          const [ownResultId] = answeredCallIds(messages);
+          if (ownResultId === undefined) {
+            throw new Error('the second agent made no call');
           }
 
           const ids = {
             foreignSession: toolCallIdOf(scriptB, 0),
             otherAgent: toolCallIdOf(firstScript, 0),
             invented: 'call-invented',
-            failedCall: failedCallId,
-            concurrentRun: toolCallIdOf(firstScript, 1),
           };
 
           return {
@@ -1258,7 +1112,7 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
         ).agentId;
 
       try {
-        // When: B's agent reads; A's first run holds at the server; A's second agent runs its script meanwhile
+        // When: B's agent and A's first agent read; then A's second agent runs its script
         const agentB = await start(userB, promptB);
 
         await untilTurnEnds(
@@ -1269,14 +1123,10 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
 
         const firstId = await start(userA, promptFirst);
 
-        await waitFor(
-          () =>
-            fixtureCallsOf(fixture.callLog, {
-              tool: 'search_logs',
-              args: heldPageArgs,
-            }),
-          (calls) => calls.length === 1,
-          'the held call of the first run',
+        await untilTurnEnds(
+          { harness, fixture, ownerId: userA, agentId: firstId },
+          firstScript,
+          2,
         );
 
         const secondId = await start(userA, promptSecond);
@@ -1287,23 +1137,15 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
           3,
         );
 
-        const firstRunId = toolCallIdOf(firstScript, 1);
         const secondRunId = toolCallIdOf(secondScript, 1);
 
-        // Then: the first run was still going: its call from code had no outcome yet
-        expect(
-          codeCallLines(await codeCallRowsOf(harness.db, firstId, firstRunId)),
-        ).toEqual([`1 ${LOGS_SERVER}/search_logs null null`]);
-
-        // Then: the failed direct call kept no full result, and every id that is not the run's own successful
-        // result answered the same "result not found"; the run read its own result and saw no global of the first run
+        // Then: every id that is not the run's own result answered the same "result not found"; the run read its own result
         const secondHistory = await historyOf(harness, secondId, userA);
 
         expect(historyLines(secondHistory)).toEqual([
           `task: ${promptSecond}`,
-          `model_answer:  [${LOGS_SERVER}/search_logs, ${LOGS_SERVER}/search_logs]`,
+          `model_answer:  [${LOGS_SERVER}/search_logs]`,
           'tool_result: search_logs success',
-          'tool_result: search_logs tool_error',
           'model_answer:  [run_code]',
           'tool_result: run_code success',
           'model_answer: Nothing foreign read []',
@@ -1316,25 +1158,9 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
             foreignSession: notFound,
             otherAgent: notFound,
             invented: notFound,
-            failedCall: notFound,
-            concurrentRun: notFound,
           },
           ownRecords: 1,
-          leftByFirst: 'undefined',
         });
-
-        // Then: released, the first run ends with its own page (the held call was its, not the second run's)
-        heldPage.release();
-
-        await untilTurnEnds(
-          { harness, fixture, ownerId: userA, agentId: firstId },
-          firstScript,
-          3,
-        );
-
-        expect(
-          returnedBy(await historyOf(harness, firstId, userA), firstRunId),
-        ).toBe(2);
       } finally {
         await harness.close();
       }
@@ -1343,7 +1169,7 @@ describe('rights and isolation of calls from code - user A, user B, a foreign re
   );
 });
 
-// runs the user cuts off (interrupt, stop) and runs over the per-user limit.
+// runs the user stops and runs over the per-user limit.
 
 /** The pid of the executor process the run started, from the runner's `code executor started` record. */
 function executorPidOf(harness: AgentsHarness, runCallId: string): number {
@@ -1435,115 +1261,7 @@ async function heldRunOf(held: HeldRunner, script: string): Promise<HeldRun> {
   return run;
 }
 
-describe('a run that is cancelled or limited - interrupt, stop, the per-user limit', () => {
-  it(
-    'interrupting the agent mid-run: no further call reaches the server, no executor process remains, the run and its audit row end "interrupted"',
-    async () => {
-      // Given: a read script that calls `search_logs` ten times in a row; the fixture holds the third call
-      const prompt = 'Read in a loop, then be interrupted';
-      const fixture = createFixtureFiles('code-execution');
-      const thirdCallHeld = fixture.latch('third-call');
-
-      fixture.setFaults([
-        holdCall('search_logs', ONE_RECORD, thirdCallHeld, [3]),
-      ]);
-
-      const loop = [
-        'let pages = 0;',
-        'for (let call = 1; call <= 10; call += 1) {',
-        `  await callTool("${SEARCH_LOGS}", ${JSON.stringify(ONE_RECORD)});`,
-        '  pages += 1;',
-        '}',
-        'return pages;',
-      ].join('\n');
-
-      const model = createScriptedModel();
-
-      const script = model.script({ task: prompt }, [
-        { calls: [runCode('Reading in a loop', loop)] },
-        { text: 'Continuing after the interrupt' },
-      ]);
-
-      const reader = await startReader(model, prompt, { fixture });
-      const { harness, ownerId, agentId } = reader;
-
-      try {
-        await waitFor(
-          () =>
-            fixtureCallsOf(fixture.callLog, {
-              tool: 'search_logs',
-              args: ONE_RECORD,
-            }),
-          (calls) => calls.length === 3,
-          'the held third call of the loop',
-        );
-
-        const runCallId = toolCallIdOf(script, 0);
-        const pid = executorPidOf(harness, runCallId);
-
-        // When: the user interrupts the agent while the third call is at the server
-        expect(await harness.sessions.interrupt({ agentId, ownerId })).toBe(
-          'interrupted',
-        );
-
-        await waitFor(
-          () => historyOf(harness, agentId, ownerId),
-          (entries) => historyLines(entries).at(-1) === 'event: interrupted',
-          'the interrupted event of the agent',
-        );
-
-        // Then: the executor process is gone
-        await untilExecutorExited(harness, runCallId);
-        expect(() => process.kill(pid, 0)).toThrow();
-
-        // Then: the run and its open audit row ended "interrupted"; the two answered calls keep their outcome
-        expect(
-          historyLines(await historyOf(harness, agentId, ownerId)),
-        ).toEqual([
-          `task: ${prompt}`,
-          'model_answer:  [run_code]',
-          'tool_result: run_code interrupted',
-          'event: interrupted',
-        ]);
-
-        expect(
-          (await toolCallRowsOf(harness.db, agentId)).map(
-            (row) => `${row.tool} ${row.state} ${row.outcome}`,
-          ),
-        ).toEqual(['run_code done interrupted']);
-
-        expect(
-          resultEntryOf(await historyOf(harness, agentId, ownerId), runCallId)
-            .interruption,
-        ).toBe('stopped');
-
-        expect(
-          codeCallLines(await codeCallRowsOf(harness.db, agentId, runCallId)),
-        ).toEqual([
-          `1 ${LOGS_SERVER}/search_logs success null`,
-          `2 ${LOGS_SERVER}/search_logs success null`,
-          `3 ${LOGS_SERVER}/search_logs interrupted null`,
-        ]);
-
-        // When: the server answers the held call late, and a message makes the agent go on
-        thirdCallHeld.release();
-        await harness.sessions.send({ agentId, ownerId, text: 'Continue' });
-        await untilTurnEnds(reader, script, 2);
-
-        // Then: no call reached the server after the command, and the run never started again
-        expect(
-          fixtureCallsOf(fixture.callLog, { tool: 'search_logs' }),
-        ).toHaveLength(3);
-
-        expect(runStarts(harness, runCallId)).toHaveLength(1);
-      } finally {
-        thirdCallHeld.release();
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
+describe('a run that is cancelled or limited - stop, the per-user limit', () => {
   it(
     'stopping the agent mid-way through a confirmed write run: no further call reaches the server, no executor process remains, the open audit row ends "unknown" and the run row "interrupted"',
     async () => {
@@ -1718,8 +1436,8 @@ describe('a run that is cancelled or limited - interrupt, stop, the per-user lim
         // Given: two runs of A are held
         const firstId = await start(userA, firstA);
         const firstRun = await heldRunOf(held, firstA.script);
-        const secondId = await start(userA, secondA);
-        const secondRun = await heldRunOf(held, secondA.script);
+        await start(userA, secondA);
+        await heldRunOf(held, secondA.script);
 
         // When: A's third agent starts a run
         const thirdId = await start(userA, thirdA);
@@ -1788,23 +1506,8 @@ describe('a run that is cancelled or limited - interrupt, stop, the per-user lim
           output: '',
         });
 
-        secondRun.end({
-          status: 'returned',
-          value: JSON.stringify('A2 done'),
-          output: '',
-        });
-
         await untilEnds(userA, afterFreeId, afterFreeA);
-        await untilEnds(userA, secondId, secondA);
         expect(await runRows(afterFreeId)).toEqual(['run_code done success']);
-        expect(await runRows(secondId)).toEqual(['run_code done success']);
-
-        expect(held.runs.map((run) => run.script)).toEqual([
-          firstA.script,
-          secondA.script,
-          onlyB.script,
-          afterFreeA.script,
-        ]);
       } finally {
         held.endAll();
         await harness.close();

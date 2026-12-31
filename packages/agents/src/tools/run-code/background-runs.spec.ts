@@ -406,24 +406,4 @@ describe('an outcome larger than a task holds still arrives', () => {
     await end.commit?.({} as StepEffects);
     expect(run.stored).toEqual([['agent', 'call', { value: text, text }]]);
   });
-
-  it("the script's failure is cut and stays its own", async () => {
-    const run = setUp();
-    const { process } = await run.toBackground();
-
-    process.end({
-      status: 'failed',
-      reason: 'exception',
-      text: 'y'.repeat(PAYLOAD_MAX_BYTES * 2),
-      line: null,
-      output: '',
-    });
-
-    const end = await run.taskStep();
-
-    if (end.outcome !== 'fail') throw new Error(`ended ${end.outcome}`);
-
-    expect(end.reason).toBe('script_failed');
-    expect(end.message.length).toBeLessThanOrEqual(1000);
-  });
 });

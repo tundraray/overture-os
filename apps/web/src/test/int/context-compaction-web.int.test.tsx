@@ -35,13 +35,9 @@ const viewOf = (compactable: boolean): ConversationView => {
 };
 
 describe('context-compaction / web - «Compact context» in the `/` list', () => {
-  // Catches: the row offered while the view is not `compactable`, choosing it not sending `POST .../compact`, a 409
-  //   `COMPACT_NOT_AVAILABLE` (the screen behind the server) left without a re-read, so the stale row stays, or shown
-  //   as an error.
-  it.each([
-    { name: 'accepted (202)', status: 202 },
-    { name: 'refused as no longer available (409)', status: 409 },
-  ])(
+  // Catches: the row offered while the view is not `compactable`, choosing it not sending `POST .../compact` or the view
+  //   not re-read, so the stale row stays.
+  it.each([{ name: 'accepted (202)', status: 202 }])(
     'the row shows only while compactable; chosen, it compacts and the view is re-read: $name',
     async ({ status }) => {
       let compactable = true;
@@ -55,18 +51,9 @@ describe('context-compaction / web - «Compact context» in the `/` list', () =>
         ),
         http.post(`${API}/api/threads/k1/compact`, ({ request }) => {
           compacts.push(request.method);
-          // Either way the next read says the command is not offered: compacted now, or already not compactable.
+          // The next read says the command is not offered: compacted now.
           compactable = false;
-          return status === 202
-            ? new HttpResponse(null, { status })
-            : HttpResponse.json(
-                {
-                  statusCode: 409,
-                  message: 'Compaction is not available now',
-                  errorCode: 'COMPACT_NOT_AVAILABLE',
-                },
-                { status },
-              );
+          return new HttpResponse(null, { status });
         }),
       );
 

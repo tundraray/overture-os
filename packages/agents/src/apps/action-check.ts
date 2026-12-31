@@ -1,7 +1,6 @@
 import {
   pluginServer,
   ToolRefusalReasonSchema,
-  type ToolPair,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 
@@ -50,7 +49,6 @@ const PROJECT_CLOSED_REFUSAL: ActionRefusal = {
 
 /** The plugin's action a call names. */
 export interface NamedAction {
-  readonly pair: ToolPair;
   /** `null` — its plugin is off for the user or no longer shipped. */
   readonly tool: ActionTool | null;
 }
@@ -68,7 +66,7 @@ export function namedAction(
   if (pair === null) return undefined;
 
   const tool = tools.filter(isAction).find((action) => action.name === name);
-  if (tool !== undefined) return { pair, tool };
+  if (tool !== undefined) return { tool };
 
   const enabled = listed.some(
     ({ pluginActions }) =>
@@ -76,7 +74,7 @@ export function namedAction(
       pluginServer(pluginActions.key) === pair.server,
   );
 
-  return enabled ? undefined : { pair, tool: null };
+  return enabled ? undefined : { tool: null };
 }
 
 /** What a call of an action is decided on, read by its caller before it. */

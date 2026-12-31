@@ -4,7 +4,6 @@ import { FIXTURE_PRICES } from '../testing';
 
 import {
   CreateCatalogModelBodySchema,
-  modelProvider,
   recommendedReasoningLevel,
   sentReasoningLevel,
   UpdateCatalogModelBodySchema,
@@ -65,10 +64,6 @@ describe('catalogue bodies: a model id is `<provider>/<name>` split at the first
     { label: 'empty update', schema: update, body: {}, valid: false },
   ])('$label -> valid: $valid', ({ schema, body, valid }) => {
     expect(schema.safeParse(body).success).toBe(valid);
-  });
-
-  it('takes the provider from the part before the first slash', () => {
-    expect(modelProvider('local/Qwen/Qwen3-32B')).toBe('local');
   });
 });
 

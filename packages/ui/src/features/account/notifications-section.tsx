@@ -5,11 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import {
-  NOTIFICATIONS_SECTION_ID,
-  userApi,
-  type CurrentUserStore,
-} from '@overture-os/client';
+import { NOTIFICATIONS_SECTION_ID, userApi } from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   LanguageSchema,
@@ -49,11 +45,7 @@ const SECTION_BUTTON = 'max-sm:w-full';
  * is `CurrentUser.notificationLevel`; the group is available in every browser state, because the level belongs to the
  * user.
  */
-export function NotificationsSection({
-  currentUser,
-}: {
-  currentUser: CurrentUserStore;
-}) {
+export function NotificationsSection() {
   const t = useTranslations('account.notifications');
 
   const {
@@ -62,7 +54,7 @@ export function NotificationsSection({
     logger,
   } = useAppPlatform();
 
-  const { notifications } = useShellServices();
+  const { currentUser, notifications } = useShellServices();
   const askBrowser = useEnableNotifications();
   const language = LanguageSchema.parse(useLocale());
   const headingId = useId();
