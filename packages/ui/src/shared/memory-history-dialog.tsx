@@ -224,6 +224,42 @@ function HistoryBody({
     }
   }
 
+  const versions = () => {
+    if (resource.status === 'error') {
+      return <LoadError message={t('loadFailed')} onRetry={resource.reload} />;
+    }
+
+    if (shown === undefined) return <VersionListSkeleton label={t('title')} />;
+
+    return (
+      <VersionList ref={listRef}>
+        {shown.versions.map((version, index) => (
+          <VersionItem
+            key={version.version}
+            version={version}
+            current={index === 0}
+            kindText={t(`kind.${version.kind}`)}
+            who={who(version)}
+            at={at(version)}
+            appeared={appeared === version.version}
+            action={
+              index === 0 || version.text === null
+                ? null
+                : {
+                    label: t('revert'),
+                    accessibleName: t('revertLabel', { at: at(version) }),
+                    pending: reverting === version.version,
+                    disabled: reverting !== null,
+                    onClick: () => void restore(version, shown),
+                  }
+            }
+            error={failure?.version === version.version ? failure.text : null}
+          />
+        ))}
+      </VersionList>
+    );
+  };
+
   return (
     <>
       <DialogHeader className="pr-8">
@@ -244,41 +280,7 @@ function HistoryBody({
         {announcement}
       </span>
       {conflict && <FormWarning>{t('conflict')}</FormWarning>}
-      <div className="-mx-4 min-h-0 overflow-y-auto px-4">
-        {resource.status === 'error' ? (
-          <LoadError message={t('loadFailed')} onRetry={resource.reload} />
-        ) : shown === undefined ? (
-          <VersionListSkeleton label={t('title')} />
-        ) : (
-          <VersionList ref={listRef}>
-            {shown.versions.map((version, index) => (
-              <VersionItem
-                key={version.version}
-                version={version}
-                current={index === 0}
-                kindText={t(`kind.${version.kind}`)}
-                who={who(version)}
-                at={at(version)}
-                appeared={appeared === version.version}
-                action={
-                  index === 0 || version.text === null
-                    ? null
-                    : {
-                        label: t('revert'),
-                        accessibleName: t('revertLabel', { at: at(version) }),
-                        pending: reverting === version.version,
-                        disabled: reverting !== null,
-                        onClick: () => void restore(version, shown),
-                      }
-                }
-                error={
-                  failure?.version === version.version ? failure.text : null
-                }
-              />
-            ))}
-          </VersionList>
-        )}
-      </div>
+      <div className="-mx-4 min-h-0 overflow-y-auto px-4">{versions()}</div>
     </>
   );
 }

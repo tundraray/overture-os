@@ -12,12 +12,12 @@ import { createAppLogger } from '../logging/app-logger';
 import {
   DEFAULT_API,
   failure,
-  readPassword,
   SEED_MCP_SERVERS,
   signIn,
   stepFailed,
   type AdminSession,
 } from './admin-cli-client';
+import { readPassword } from './read-password';
 
 const logger = createAppLogger(process.env);
 

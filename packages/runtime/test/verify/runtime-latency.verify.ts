@@ -9,7 +9,7 @@ import {
   type RuntimeChild,
 } from '../support/runtimeChild';
 import { handlersFor } from '../support/runtimeChildHandlers';
-import { closeRuntimeDb, recoveriesOf, statusesOf } from '../support/runtimeDb';
+import { closeRuntimeDb, recoveriesOf, statusOf } from '../support/runtimeDb';
 import {
   createRuntimeHarness,
   type RuntimeHarness,
@@ -47,10 +47,6 @@ async function startedAgain(taskId: string): Promise<boolean> {
   ]);
 
   return status === 'running' && recoveries.get(taskId) === 1;
-}
-
-async function statusOf(taskId: string): Promise<string | undefined> {
-  return (await statusesOf([taskId])).get(taskId);
 }
 
 /** Creates a root task of the hold type and waits until the child runs its step. */

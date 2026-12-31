@@ -43,10 +43,15 @@ import {
 } from '@overture-os/contracts/testing';
 
 import {
+  apiError,
+  changesSince,
   expectNowhere,
+  isAdminRequest,
   logRecords,
   stubClipboard,
   trackRequests,
+  withBody,
+  type Sent,
   type TrackedRequests,
 } from '@/test/admin-support';
 import {
@@ -106,20 +111,6 @@ async function followLink(
   setPathname(href ?? '');
 }
 
-type Sent = { method: string; path: string; body: unknown };
-
-const isAdminRequest = (path: string): boolean =>
-  path.startsWith('/api/admin/');
-
-/** The changes (every method but GET) sent to `/api/admin/*` from request number `from` on, with their JSON bodies. */
-const changesSince = ({ requests }: TrackedRequests, from: number): Sent[] =>
-  requests
-    .slice(from)
-    .filter(
-      (request) => isAdminRequest(request.path) && request.method !== 'GET',
-    )
-    .map(({ method, path, body }) => ({ method, path, body }));
-
 /** The `/api/admin/*` reads («path?search») started after the last change since request number `from`. */
 function readsAfterChange(
   { requests }: TrackedRequests,
@@ -154,48 +145,6 @@ async function expectSent(
   await waitFor(() =>
     expect(readsAfterChange(tracked, from)).toContain(reread),
   );
-}
-
-const apiError = (
-  status: number,
-  errorCode: string,
-  message: string,
-  reason?: string,
-): Response =>
-  HttpResponse.json(
-    {
-      statusCode: status,
-      message,
-      errorCode,
-      ...(reason === undefined ? {} : { reason }),
-    },
-    { status },
-  );
-
-/** A contract schema, as far as the fake backends use it. */
-type BodySchema<Body> = {
-  safeParse: (
-    value: unknown,
-  ) => { success: true; data: Body } | { success: false };
-};
-
-/**
- * A change's body read as the API reads it, with the contract's own schema: a body of another shape is answered
- * `400 VALIDATION_FAILED`, so the row that sent it fails instead of the fake taking whatever came.
- */
-async function withBody<Body>(
-  request: Request,
-  schema: BodySchema<Body>,
-  answer: (body: Body) => Response,
-): Promise<Response> {
-  const body = schema.safeParse(await request.json());
-  return body.success
-    ? answer(body.data)
-    : apiError(
-        400,
-        'VALIDATION_FAILED',
-        'Request body does not match the contract',
-      );
 }
 
 const ANYA = fixtureId(2);
@@ -1880,12 +1829,9 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     const refusals: Array<{ answer: () => Response; text: string }> = [
       {
         answer: () =>
-          apiError(
-            422,
-            AccessErrorCode.GRANT_INVALID,
-            'Quota out of range',
-            'quota_out_of_range',
-          ),
+          apiError(422, AccessErrorCode.GRANT_INVALID, 'Quota out of range', {
+            reason: 'quota_out_of_range',
+          }),
         text: 'Quota — $0.01 to $1,000,000, at most two decimal places',
       },
     ];
@@ -2509,7 +2455,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
             422,
             IdentityErrorCode.PROVIDER_CHECK_FAILED,
             'Provider check failed',
-            'invalid_document',
+            { reason: 'invalid_document' },
           ),
         { once: true },
       ),
@@ -3009,7 +2955,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
             422,
             McpErrorCode.MCP_SERVER_CHECK_FAILED,
             'Server check failed',
-            'unreachable',
+            { reason: 'unreachable' },
           ),
         { once: true },
       ),
@@ -3075,7 +3021,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
             422,
             McpErrorCode.MCP_SERVER_CHECK_FAILED,
             'Server check failed',
-            'unauthorized',
+            { reason: 'unauthorized' },
           );
         },
         { once: true },
@@ -3241,7 +3187,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
             422,
             McpErrorCode.MCP_SERVER_CHECK_FAILED,
             'Server check failed',
-            'unauthorized',
+            { reason: 'unauthorized' },
           ),
         { once: true },
       ),

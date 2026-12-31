@@ -198,6 +198,13 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         context: null,
       }),
       message(3, 'interrupt', {}),
+      message(8, 'user_message', {
+        text: 'sum up the day',
+        trackerTaskId: 't1',
+        files: [],
+        mentions: [],
+        context: null,
+      }),
       message(6, 'child_waiting', { agentId: child, waitsFor: 'answer' }),
       message(2, 'agent_message', { text: 'from parent', fromAgentId: 'p' }),
       message(7, 'child_finished', {

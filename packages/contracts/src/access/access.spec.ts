@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { FIXTURE_PRICES } from '../testing';
+
 import {
   CreateCatalogModelBodySchema,
   modelProvider,
@@ -20,18 +22,11 @@ type Row = {
 const create = CreateCatalogModelBodySchema;
 const update = UpdateCatalogModelBodySchema;
 
-const prices = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.1,
-};
-
 const model = {
   id: 'anthropic/claude-haiku-5-5',
   name: 'Haiku',
   purpose: 'chat',
-  prices,
+  prices: FIXTURE_PRICES,
   longContext: null,
 };
 

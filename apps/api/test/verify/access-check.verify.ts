@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 
+import { percentile } from '@overture-os/common/testing';
+
 import { AccessService } from '../../src/access/access.service';
 import {
   allowRole,
@@ -42,12 +44,6 @@ const TOOLS_OF_SOURCE = {
     'close_ticket',
   ],
 } as const;
-
-/** The nearest-rank percentile `fraction` (0.5, 0.95). */
-function percentile(values: readonly number[], fraction: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
-}
 
 describe('UC-N1: the check before a model call stays in its budget for a user with over a hundred rights', () => {
   it(

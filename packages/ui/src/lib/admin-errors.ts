@@ -24,10 +24,9 @@ import type { ErrorsTranslator } from './translators';
 export type AdminFieldTarget =
   'login' | 'email' | 'password' | 'name' | 'modelName' | 'quota';
 
-/** Where a panel form shows an error: under one of its fields or in the form's error block. */
-export type AdminErrorTarget = 'form' | AdminFieldTarget;
-
-/** A field shows a catalogue text; the form block may quote the server, so it gets a node with its language mark. */
+/**
+ * An error under a field of a panel form or in the form's error block. A field shows a catalogue text; the block may quote the server, so it gets a node with its language mark.
+ */
 export type AdminErrorText =
   | { target: 'form'; text: ReactNode }
   | { target: AdminFieldTarget; text: string };

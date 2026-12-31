@@ -15,6 +15,7 @@ import {
   FormNote,
   FormWarning,
   LoadError,
+  sameSet,
   type DataTableColumn,
   type DataTableRow,
   type Resource,
@@ -31,7 +32,6 @@ import {
   ROLE_LEVELS,
   roleGives,
   rolePickStart,
-  samePicked,
 } from '../levels/role-coverage';
 import { ServerLevelTable } from '../levels/server-level-table';
 import { ToolPicker } from '../levels/tool-picker';
@@ -88,7 +88,7 @@ export function useRoleLevels(roleId: string): RoleLevelsState {
     read: read.data,
     rowsOf,
     blank: NO_ROLE_LEVEL,
-    sameMarks: samePicked,
+    sameMarks: sameSet,
     startPick: (key, from, levels) =>
       rolePickStart(
         levels?.servers.find((server) => server.server === key)?.tools ?? null,

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
@@ -12,19 +11,18 @@ import {
 import { waitFor } from '@overture-os/db/testing';
 import { argsHash } from '@overture-os/mcp-fixture';
 
+import { runModel } from './support/access';
 import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-  type RunRole,
-} from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+  chatApi,
+  expectBody,
+  expectError,
+  untilAnswered,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import { BUILTIN, pointBuiltinsAt } from './support/library';
+import { BUILTIN } from './support/library';
 import { LOGS_SERVER } from './support/mcp-servers';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 const TEST_TIMEOUT_MS = 180_000;
 const MODEL = runModel('haiku-search');
@@ -50,18 +48,8 @@ const OVERSIZED_BYTES = 60_000;
 const QUARTERLY = 'квартальный';
 
 let harness: TestApp;
-let admin: Session;
-let role: RunRole;
-let restoreModels: (() => Promise<void>) | undefined;
-let restoreBuiltins: (() => Promise<void>) | undefined;
-const madeUsers: string[] = [];
-
-async function user(): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  madeUsers.push(session.id);
-  await role.add(session);
-  return session;
-}
+let suiteRows: SuiteRows | undefined;
+let user: SuiteRows['newUser'];
 
 function search(api: ChatApi, q: string, cursor?: string) {
   const query = new URLSearchParams({ q });
@@ -112,26 +100,6 @@ function startAgent(description: string, prompt: string): ScriptedToolCall {
     tool: 'start_agent',
     args: { agent: GENERAL_PURPOSE.name, description, prompt },
   };
-}
-
-/** Waits until the chat is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}"`,
-  );
 }
 
 /** Sends `text` and waits for the scripted `answer`. */
@@ -271,40 +239,20 @@ describe('Conversation search: everything is found, once, in order; only your ow
 
     harness.model.completeText({ text: GENERATED_TITLE });
 
-    admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-search-admin-${randomUUID().slice(0, 8)}`,
-    );
-
-    madeUsers.push(admin.id);
-
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: MODEL, ...HAIKU_TEST_PRICES },
-    });
-
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
-
-    role = await allowRole(harness.app, admin, {
-      name: 'search',
-      models: [MODEL],
+    suiteRows = await openSuiteRows(() => harness, {
+      model: MODEL,
+      role: 'search',
       servers: [LOGS_SERVER],
     });
+
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [MODEL],
-          roles: role === undefined ? [] : [role.id],
-          users: madeUsers,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }

@@ -5,7 +5,7 @@ import {
 } from '@overture-os/contracts';
 
 /** The last line of a snapshot file cut at the file limit. */
-export const SNAPSHOT_CUT_LINE =
+const SNAPSHOT_CUT_LINE =
   '[The text is cut here: it was longer than the file size limit]';
 
 /** The longest file name an upload takes (`FILE_NAME_MAX` of the agents' file rules). */

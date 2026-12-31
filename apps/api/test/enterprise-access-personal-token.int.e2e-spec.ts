@@ -356,7 +356,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       expect(serversToConnect(glebTurn.calls[0])).not.toContain(TRACKER);
 
       expect(
-        toolResultsOf(glebView, CONNECT_SERVER_TOOL).map((result) => [
+        toolResultsOf(glebView.entries, CONNECT_SERVER_TOOL).map((result) => [
           result.outcome,
           result.refusalReason,
         ]),
@@ -471,7 +471,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       );
 
       expect(
-        toolResultsOf(connected, 'search_tickets').map(
+        toolResultsOf(connected.entries, 'search_tickets').map(
           (result) => result.outcome,
         ),
       ).toEqual(['success']);
@@ -514,7 +514,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       );
 
       expect(
-        toolResultsOf(rejected, 'search_tickets').map((result) => [
+        toolResultsOf(rejected.entries, 'search_tickets').map((result) => [
           result.outcome,
           result.text,
         ]),

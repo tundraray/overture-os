@@ -27,13 +27,11 @@ import {
   type AgentMemoryView,
   type CreateRecordBody,
   type DeepAgentBodyContent,
-  type HistoryEntry,
   type RecordDetail,
   type Script,
   type TrainingView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { readFixtureLog } from '@overture-os/mcp-fixture';
 
 import {
   allowRole,
@@ -45,7 +43,11 @@ import {
   type RunRole,
 } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
-import { createTestApp, type TestApp } from './support/createTestApp';
+import {
+  createTestApp,
+  sentTools,
+  type TestApp,
+} from './support/createTestApp';
 import {
   auditOfRecord,
   createRecord,
@@ -62,6 +64,7 @@ import { createProject } from './support/projects';
 import {
   briefTask,
   startDeepAgentInChat,
+  toolResultsOf,
   treeOf,
   untilAgentStatus,
 } from './support/record-tools';
@@ -71,6 +74,11 @@ import {
   seedSuperAdmin,
   type Session,
 } from './support/session';
+import {
+  hypothesisOf,
+  trainingSettings,
+  withTrainingCap,
+} from './support/training';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-training');
@@ -105,16 +113,6 @@ const BASE_REPORT = 'Report of the base.';
 const PROPOSED_REPORT = 'Report of the proposed version.';
 const CHANGES = 'A shorter prompt, the same script.';
 const ROUND_2_CHANGES = 'An even shorter prompt.';
-
-/** The hypothesis of a proposed version whose change is `change`. */
-function hypothesisOf(change: string) {
-  return {
-    observation: 'The past runs read the same data twice.',
-    change,
-    expectedEffect: 'Fewer tool calls at the same quality.',
-    risk: 'A shorter prompt may skip a step.',
-  };
-}
 
 /** A description and a text of the user's memory the past run writes: the trainer never sees them. */
 const SECRET_DESCRIPTION = 'Preference of Anya zx81';
@@ -214,17 +212,6 @@ const judgeReply: ScriptedReply = (messages) => {
   };
 };
 
-function toolResults(
-  entries: readonly HistoryEntry[],
-  tool: string,
-): Extract<HistoryEntry, { kind: 'tool_result' }>['content'][] {
-  return entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [entry.content]
-      : [],
-  );
-}
-
 let harness: TestApp;
 let admin: Session;
 /** Authors who may train their own agents and use the back office. */
@@ -238,13 +225,6 @@ let pluginLeads: RunRole;
 let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
-
-async function user(role: RunRole): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  made.users.push(session.id);
-  await role.add(session);
-  return session;
-}
 
 async function runRole(
   name: string,
@@ -476,14 +456,16 @@ function agentMemory(
   );
 }
 
-/** The calls that reached the back office, by tool. */
-function sentTools(): string[] {
-  return readFixtureLog(harness.fixtureLog.callLog).map((entry) => entry.tool);
-}
-
 /** The judge answers every training's pair: the built-in agent `Judge`, a child of the trainer, by its name. */
 function scriptJudge(): void {
   harness.model.script({ agent: JUDGE_NAME }, [], { thereafter: judgeReply });
+}
+
+async function user(role: RunRole): Promise<Session> {
+  const session = await createUser(harness.app, admin);
+  made.users.push(session.id);
+  await role.add(session);
+  return session;
 }
 
 describe('self-learning / training - the trainer changes nothing outside, stays under its cap and its rights, and its version is switched on by its starter only', () => {
@@ -581,7 +563,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       });
 
       const { record } = past;
-      const sentBefore = sentTools();
+      const sentBefore = sentTools(harness);
       const memoryBefore = await agentMemory(anya, record.id);
 
       const trainer = harness.model.script(
@@ -708,11 +690,11 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       ).toEqual(new Set(replays.map((replay) => replay.agentId)));
 
       // The write barrier: nothing changing reached the back office, every way ended `recorded`
-      expect(sentTools().slice(sentBefore.length)).toEqual([]);
+      expect(sentTools(harness).slice(sentBefore.length)).toEqual([]);
       const baseEntries = (await api.agentPage(baseId)).entries;
 
       expect(
-        toolResults(baseEntries, 'create_incident_note').map(
+        toolResultsOf(baseEntries, 'create_incident_note').map(
           (result) => result.outcome,
         ),
       ).toEqual(['recorded']);
@@ -720,7 +702,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       // Inside code the call throws with the outcome `recorded`, which each script returns.
       expect(
         ['run_code', 'script__note'].map(
-          (tool) => toolResults(baseEntries, tool)[0]?.text,
+          (tool) => toolResultsOf(baseEntries, tool)[0]?.text,
         ),
       ).toEqual(['recorded', 'recorded']);
 
@@ -728,12 +710,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect(await agentMemory(anya, record.id)).toEqual(memoryBefore);
       const trainerEntries = conversation.entries;
 
-      expect(toolResults(trainerEntries, 'try_script')[0]?.recorded).toEqual([
+      expect(toolResultsOf(trainerEntries, 'try_script')[0]?.recorded).toEqual([
         CREATE_NOTE,
       ]);
 
       // The trainer's reads: the past task without the user's memory; a conversation that is not one refused
-      const [read, foreign] = toolResults(trainerEntries, 'read_past_task');
+      const [read, foreign] = toolResultsOf(trainerEntries, 'read_past_task');
       expect(read?.outcome).toBe('success');
       expect(read?.text).toContain(PAST_REPORT);
       // The past run's own memory call is listed, without its record.
@@ -938,38 +920,9 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const mostCalls = (view: TrainingView) =>
         Math.max(...view.tasks.map(({ replay }) => replay?.modelCalls ?? 0));
 
-      const settingsPath = '/admin/self-learning/settings';
-
-      const settings = await expectBody(
-        apiRequest(harness.app, admin, 'get', settingsPath),
-        200,
-        SelfLearningSettingsSchema,
+      const trainingId = await withTrainingCap(harness.app, admin, 0.1, () =>
+        started(anya, record.id),
       );
-
-      const putCap = (trainingCapUsd: number) =>
-        expectBody(
-          apiRequest(harness.app, admin, 'put', settingsPath, {
-            memoryIndexTokens: settings.memoryIndexTokens,
-            trainingCapUsd,
-            nightlyReview: settings.nightlyReview,
-            trainingAttempts: settings.trainingAttempts,
-            trainingPastTasks: settings.trainingPastTasks,
-            qualityThreshold: settings.qualityThreshold,
-            qualityDrop: settings.qualityDrop,
-            vectorStore: { store: 'postgres' },
-          }),
-          200,
-          SelfLearningSettingsSchema,
-        );
-
-      await putCap(0.1);
-      let trainingId: string;
-
-      try {
-        trainingId = await started(anya, record.id);
-      } finally {
-        await putCap(settings.trainingCapUsd);
-      }
 
       const stopped = await untilTraining(
         anya,
@@ -993,6 +946,8 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const api = chatApi(harness.app, anya);
       await api.send(trainingId, 'Go on, please.');
       const reopened = await trainingView(anya, record.id, trainingId);
+
+      const settings = await trainingSettings(harness.app, admin);
 
       expect(reopened.capUsd).toBeCloseTo(
         later.spentUsd + settings.trainingCapUsd,
@@ -1324,12 +1279,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       // Anya's own past tasks and Boris's one outside projects; the round has a place for a fifth
       expect(done.tasks).toHaveLength(PAST_TASKS + 1);
       const { entries } = await chatApi(harness.app, anya).history(trainingId);
-      const [list] = toolResults(entries, 'past_tasks');
+      const [list] = toolResultsOf(entries, 'past_tasks');
       expect(list?.text).toContain(outside);
       expect(list?.text).not.toContain(closed);
 
       expect(
-        toolResults(entries, 'read_past_task').map(({ outcome }) => outcome),
+        toolResultsOf(entries, 'read_past_task').map(({ outcome }) => outcome),
       ).toEqual(['refused', 'success']);
     },
     TEST_TIMEOUT_MS,

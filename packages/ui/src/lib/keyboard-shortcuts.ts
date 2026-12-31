@@ -177,9 +177,11 @@ export function isApplePlatform(source: PlatformSource): boolean {
 export function shortcutKeys(shortcut: Shortcut, apple: boolean): string[] {
   const { modifier, shift, key } = COMBINATIONS[shortcut];
 
-  const keys = [
-    modifier === 'primary' ? (apple ? '⌘' : 'Ctrl') : apple ? '⌥' : 'Alt',
-  ];
+  const [primary, secondary] = apple
+    ? (['⌘', '⌥'] as const)
+    : (['Ctrl', 'Alt'] as const);
+
+  const keys: string[] = [modifier === 'primary' ? primary : secondary];
 
   if (shift) keys.push(apple ? '⇧' : 'Shift');
 

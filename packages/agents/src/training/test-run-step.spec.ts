@@ -1,6 +1,8 @@
 import type { TestRunTest, TestVerdict } from '@overture-os/contracts';
+import type { StepContext } from '@overture-os/runtime';
 
-import { testRunMove } from './test-run-step';
+import { nextTestRunMove, type TestRunMove } from './test-run-step';
+import type { Trainer } from './trainer';
 
 /** One test with a verdict per round; `null` — the round's run started, not judged yet. */
 function test(...verdicts: (TestVerdict | null)[]): TestRunTest {
@@ -17,7 +19,16 @@ function test(...verdicts: (TestVerdict | null)[]): TestRunTest {
   };
 }
 
-const state = {
+interface State {
+  readonly takenAgentId: string | null;
+  readonly agentId: string | null;
+  readonly tests: readonly TestRunTest[];
+  readonly versions: number;
+  readonly fixClosed: boolean;
+  readonly summaryClosed: boolean;
+}
+
+const state: State = {
   takenAgentId: null,
   agentId: 'agent',
   tests: [test('passed')],
@@ -26,7 +37,45 @@ const state = {
   summaryClosed: false,
 };
 
-describe('testRunMove', () => {
+/** The move of a test run whose rows hold `state`; its fix task is number 3, its summary task number 4. */
+async function moveOf({
+  takenAgentId,
+  agentId,
+  tests,
+  versions,
+  fixClosed,
+  summaryClosed,
+}: State): Promise<TestRunMove> {
+  const statusOf = (closed: boolean) => (closed ? 'completed' : 'in_progress');
+
+  const trainer = {
+    trainingRows: {
+      find: async () => ({
+        takenAgentId,
+        agentId,
+        tests,
+        baseVersionId: 'version-1',
+      }),
+    },
+    agentRows: {
+      trainingVersions: async () => Array.from({ length: versions - 1 }),
+    },
+    sessionTaskRows: {
+      list: async () => [
+        { number: 3, status: statusOf(fixClosed) },
+        { number: 4, status: statusOf(summaryClosed) },
+      ],
+    },
+  } as unknown as Trainer;
+
+  const { move } = await nextTestRunMove(trainer, {
+    taskId: 'trainer',
+  } as StepContext);
+
+  return move;
+}
+
+describe('the next move of a test run', () => {
   it.each([
     ['taken -> the code ends', { takenAgentId: 'agent' }, { kind: 'taken' }],
     ['no agent -> the model', { agentId: null, tests: [] }, { kind: 'model' }],
@@ -70,7 +119,7 @@ describe('testRunMove', () => {
       },
       { kind: 'round', round: 3, requested: true },
     ],
-  ] as const)('%s', (_, change, move) => {
-    expect(testRunMove({ ...state, ...change })).toEqual(move);
+  ] as const)('%s', async (_, change, move) => {
+    expect(await moveOf({ ...state, ...change })).toEqual(move);
   });
 });

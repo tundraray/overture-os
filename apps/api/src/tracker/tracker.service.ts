@@ -121,6 +121,11 @@ function conversationChange(
     : {};
 }
 
+/** The next run of a rule whose time did not change: a paused task takes the term ahead. */
+function keptTerm(task: TrackerTaskRow, input: RuleInput, now: Date) {
+  return task.paused ? nextTermAfter(input, now) : task.nextRunAt;
+}
+
 /**
  * The tasks of a user, and the time of the activities the assistant leads for them. For the operations of
  * a task another user's task, an activity and an id that is not a UUID answer as a missing one. The state is computed
@@ -431,9 +436,7 @@ export class TrackerService {
     const timeKept = ruleKept && saved.endDate === when.endDate;
 
     const nextRunAt = timeKept
-      ? task.paused
-        ? nextTermAfter(input, now)
-        : task.nextRunAt
+      ? keptTerm(task, input, now)
       : this.firstRun(input, now);
 
     const paused =

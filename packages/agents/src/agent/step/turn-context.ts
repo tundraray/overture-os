@@ -1,3 +1,5 @@
+import { WEEKDAYS } from '@overture-os/contracts';
+
 /** Where the zone of a turn comes from. */
 type ZoneSource = 'task' | 'user' | 'system';
 
@@ -7,16 +9,6 @@ export interface TurnContext {
   readonly timeZone: string;
   readonly zoneSource: ZoneSource;
 }
-
-const WEEKDAYS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
 
 /** The zone of a turn: the task's in a task's run at its time, else the user's, else the server's. */
 function turnZoneOf(input: {
@@ -75,6 +67,3 @@ export function sentLine(sentAt: string, timeZone: string): string {
   const mm = String(sent.minute).padStart(2, '0');
   return `[Sent ${sent.toPlainDate().toString()} ${hh}:${mm}]`;
 }
-
-/** A `sentLine` and its line break at the start of a message text, as the model reads it. */
-export const LEADING_SENT_LINE = /^\[Sent \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n/;

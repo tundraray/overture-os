@@ -1,6 +1,6 @@
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps, ReactElement } from 'react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { feedViewOf } from '@overture-os/client';
@@ -12,11 +12,13 @@ import {
   historyEntry,
 } from '@overture-os/contracts/testing';
 
+import { type WaitingCardProps } from '../../../elements/card-parts';
 import {
-  WaitingFrameContext,
-  type WaitingCardProps,
-} from '../../../elements/card-parts';
-import { render, ShellServicesProvider, within } from '../../../test-support';
+  inStack,
+  render,
+  ShellServicesProvider,
+  within,
+} from '../../../test-support';
 import { ToolFallback } from '../thread/tool-fallback.aui';
 
 import { ActionCard } from './decision/action-card';
@@ -176,21 +178,6 @@ function renderBlock(messages: ThreadMessageLike[], callId: string) {
       .container,
   );
 }
-
-/** A card as the open card of the waiting stack shows it. */
-const inStack = (card: ReactElement) => (
-  <WaitingFrameContext.Provider
-    value={{
-      head: null,
-      matter: null,
-      expanded: true,
-      bodyId: 'body',
-      fold: () => undefined,
-    }}
-  >
-    {card}
-  </WaitingFrameContext.Provider>
-);
 
 function renderCard(request: WaitingCardProps['confirmation']) {
   const onDecide = vi.fn<WaitingCardProps['onDecide']>();

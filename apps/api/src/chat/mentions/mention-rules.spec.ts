@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { AgentHistoryEntry } from '@overture-os/agents';
 
-import {
-  conversationSnapshot,
-  SNAPSHOT_CUT_LINE,
-  snapshotPlacement,
-} from './mention-rules';
+import { conversationSnapshot, snapshotPlacement } from './mention-rules';
 
-const CUT_ENDING = `\n${SNAPSHOT_CUT_LINE}`;
+const CUT_ENDING =
+  '\n[The text is cut here: it was longer than the file size limit]';
+
 const CUT_ENDING_BYTES = Buffer.byteLength(CUT_ENDING, 'utf8');
 
 // where a snapshot lies — the entry up to 8 000 characters, a file past it, the file cut

@@ -1,7 +1,10 @@
 import type { HistoryEntry } from '../../session/history-entries';
 import { providerMessagesOf } from '../step/step-common';
 
-import { LEFT_OUT_TEXT, withoutRefusedMessages } from './refused-turn';
+import { withoutRefusedMessages } from './refused-turn';
+
+const LEFT_OUT_TEXT =
+  '[A message that stood here was left out: the model declined to answer it.]';
 
 const createdAt = new Date(0);
 

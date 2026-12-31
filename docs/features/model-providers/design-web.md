@@ -86,7 +86,7 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | `SecretField` | [secret-field.md](../../design-system/components/secret-field.md), [write-only-secret.md](../../code-system/patterns/write-only-secret.md) | extended | `lastFour`, `hint` (KD-3, KD-4) |
 | `SavingSwitch` | [settings-form.md](../../design-system/components/settings-form.md) | extended | `confirmOff` (KD-3) |
 | `AdminSelectField` | [settings-form.md](../../design-system/components/settings-form.md) | new | общий список панели; третьего частного не заводим (KD-3) |
-| `describeAdminError`, `AdminErrorTarget`, `AdminErrorContext` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | коды `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID`; цель `modelName`; имя провайдера в контексте |
+| `describeAdminError`, `AdminFieldTarget`, `AdminErrorContext` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | коды `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID`; цель `modelName`; имя провайдера в контексте |
 | `ModelField`, `ModelBanner`, `EditorChoices`, `blankAgent` | [record-editor.md](../../design-system/components/record-editor.md) | extended | модели чата с провайдером, пометка неработающей, модель `null` (KD-5, KD-6) |
 | `GrantForm` диалога права | — | extended | только модели чата работающих провайдеров с провайдером |
 | `ModelsSection` «Мой доступ», `ModelHint` страницы записи | — | extended | провайдер, «не работает», строка MC-12 |
@@ -630,7 +630,7 @@ sequenceDiagram
 - **`formatModel(modelId, names?)`** и **`formatRecordModel(t, model | null, names?)`** — подпись модели и модели записи (KD-6).
 - **`providerFailureText(t, reason, model?)`** — слова MC-9, без модели — без названия; **`providerFailureHint(t, reason)`** — подсказка MC-10 (KD-7). Их берут `failureReasonText`, `replyFailureText`, `startRefused` и `refusalText`.
 - **`EditorChoices.models`** — у каждой модели имя провайдера и готовность; **`EditorChoices.defaultModel`** может быть `null`, и `blankAgent` кладёт `defaultModel` в запись как есть.
-- **`AdminErrorTarget`** знает `modelName`; **`AdminErrorContext`** — имя провайдера для текстов MC-4 и MC-7 «провайдера {имя} уже нет».
+- **`AdminFieldTarget`** знает `modelName`; **`AdminErrorContext`** — имя провайдера для текстов MC-4 и MC-7 «провайдера {имя} уже нет».
 
 ### Логирование
 
@@ -730,3 +730,4 @@ sequenceDiagram
 | 1.1 | 2026-11-22 | По коду; workflow убран, тексты причин через i18n, открытых вопросов нет |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-25 | Out of scope: тексты «поиск по памяти не работает» у модели эмбеддингов — за частью `memory` фичи `self-learning` |
+| 1.4 | 2026-12-31 | Поле формы, которое называет отказ панели, задаёт тип `AdminFieldTarget` |

@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { CliPermission } from '@overture-os/contracts';
 
 import type { CliReply } from '../adapter';
@@ -36,7 +36,7 @@ async function take(
   const requests = openRequests({
     run: {
       folder: PROJECT,
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
       ask: (request, withdrawn) =>
         new Promise((resolve, reject) => {
           if (request.kind !== 'permission') return;

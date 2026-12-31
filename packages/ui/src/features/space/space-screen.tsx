@@ -192,27 +192,30 @@ function GroupSection({
     setFocusAt(null);
   }, [focusAt, items.length, group.loadingMore]);
 
+  const cards = () => {
+    if (group.status === 'error') return <LoadError onRetry={group.reload} />;
+    if (items.length === 0) return children;
+
+    return (
+      <CardGrid>
+        {items.map((item, index) => (
+          <SpaceCard
+            key={itemKey(item)}
+            item={item}
+            onDeleted={() => {
+              group.drop(item);
+              setFocusAt(index);
+            }}
+          />
+        ))}
+      </CardGrid>
+    );
+  };
+
   return (
     <div ref={ref}>
       <RecordGroup title={title} count={total}>
-        {group.status === 'error' ? (
-          <LoadError onRetry={group.reload} />
-        ) : items.length === 0 ? (
-          children
-        ) : (
-          <CardGrid>
-            {items.map((item, index) => (
-              <SpaceCard
-                key={itemKey(item)}
-                item={item}
-                onDeleted={() => {
-                  group.drop(item);
-                  setFocusAt(index);
-                }}
-              />
-            ))}
-          </CardGrid>
-        )}
+        {cards()}
         {group.loadMoreError === undefined ? (
           group.nextCursor !== null && (
             <Button

@@ -10,7 +10,7 @@ import { asksToGoOn } from './turn-rules';
 const { interrupted, stopped, stopped_with_parent } = HistoryEventSchema.enum;
 
 /** What the model reads in place of a message it declined to answer. */
-export const LEFT_OUT_TEXT =
+const LEFT_OUT_TEXT =
   '[A message that stood here was left out: the model declined to answer it.]';
 
 const isRefusal = (entry: HistoryEntry): boolean =>

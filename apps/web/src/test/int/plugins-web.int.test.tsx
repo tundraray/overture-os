@@ -22,11 +22,16 @@ import {
   threadList,
 } from '@overture-os/contracts/testing';
 
-import { trackRequests, type RecordedRequest } from '@/test/admin-support';
+import {
+  bodiesSince,
+  trackRequests,
+  type RecordedRequest,
+} from '@/test/admin-support';
 import {
   adminUserPage,
   adminUserSummary,
   copyResult,
+  RECORD_NOT_FOUND,
   recordDetail,
   roleSummary,
 } from '@/test/fixtures';
@@ -45,12 +50,6 @@ const LEAD = currentUser({ managePlugins: true });
 const ANYA = { id: fixtureId(1), name: 'Anna Smith', disabled: false };
 const BORIS = { id: fixtureId(2), name: 'Bob Peters', disabled: false };
 const SRE_ROLE = { id: fixtureId(40), name: 'SRE', member: false };
-
-const RECORD_NOT_FOUND = {
-  statusCode: 404,
-  message: 'Record not found',
-  errorCode: 'RECORD_NOT_FOUND',
-};
 
 /** A plugin as `GET /api/library/:id` answers it: Anna leads it, version 1, nothing in it. */
 function pluginDetail(
@@ -129,18 +128,6 @@ function serveLibrary({
     }),
   );
 }
-
-/** Bodies of `METHOD path` since request number `from`. */
-const bodiesSince = (
-  requests: readonly RecordedRequest[],
-  from: number,
-  method: string,
-  path: string,
-): unknown[] =>
-  requests
-    .slice(from)
-    .filter((request) => request.method === method && request.path === path)
-    .map((request) => request.body);
 
 /** «METHOD path» of the writes since request number `from`. */
 const writesSince = (

@@ -2,7 +2,7 @@
 
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, type KeyboardEvent } from 'react';
 
 import { isApiRequestError } from '@overture-os/client';
 import {
@@ -12,6 +12,7 @@ import {
   FormError,
   isSaveShortcut,
   PageFooter,
+  unavailable,
   useSavedShown,
   useShellServices,
 } from '@overture-os/ui';
@@ -32,16 +33,6 @@ export function saveOnShortcut(
     void save();
   }
 }
-
-/** A button that stays in the Tab order while unavailable (`aria-disabled`). */
-const unavailable = (
-  event: MouseEvent<HTMLButtonElement>,
-  off: boolean,
-): boolean => {
-  if (off) event.preventDefault();
-
-  return off;
-};
 
 type SaveBarProps = {
   /** What a changed row is: "Servers changed" or "Roles changed". */
@@ -73,6 +64,36 @@ export function SaveBar({
   const saving = status === 'saving';
   const idle = changedCount === 0 || saving;
 
+  const statusContent = () => {
+    if (saving) {
+      return (
+        <>
+          <LoaderCircle
+            aria-hidden
+            className="size-3.5 shrink-0 animate-spin"
+          />
+          {tCommon('saving')}
+        </>
+      );
+    }
+
+    if (changedCount > 0) {
+      return (
+        <>
+          <ChangedDot />
+          <span className="max-md:hidden">
+            {t(`bar.${unit}`, { count: changedCount })}
+          </span>
+          <span className="md:hidden">
+            {t('bar.short', { count: changedCount })}
+          </span>
+        </>
+      );
+    }
+
+    return savedShown ? tCommon('saved') : t('bar.none');
+  };
+
   return (
     // The bar is the bottom panel of the panel's page container, under its scroller.
     <PageFooter>
@@ -98,29 +119,7 @@ export function SaveBar({
               'flex min-w-0 items-center gap-2 text-muted-foreground',
             )}
           >
-            {saving ? (
-              <>
-                <LoaderCircle
-                  aria-hidden
-                  className="size-3.5 shrink-0 animate-spin"
-                />
-                {tCommon('saving')}
-              </>
-            ) : changedCount > 0 ? (
-              <>
-                <ChangedDot />
-                <span className="max-md:hidden">
-                  {t(`bar.${unit}`, { count: changedCount })}
-                </span>
-                <span className="md:hidden">
-                  {t('bar.short', { count: changedCount })}
-                </span>
-              </>
-            ) : savedShown ? (
-              tCommon('saved')
-            ) : (
-              t('bar.none')
-            )}
+            {statusContent()}
           </p>
           <div className="flex shrink-0 items-center gap-2">
             <Button

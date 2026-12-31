@@ -307,6 +307,20 @@ export function DocumentEditor({
     return <DocumentText text={document.text} />;
   }
 
+  const saveState = () =>
+    changed ? (
+      <SaveRow
+        editor={editor}
+        readMarkdown={readMarkdown}
+        saving={saving}
+        textShown={compared === null}
+        onSave={save}
+        onCancel={onCancel}
+      />
+    ) : (
+      savedShown && <SavedRow />
+    );
+
   return (
     <DocumentCommentedText
       {...comments}
@@ -378,18 +392,7 @@ export function DocumentEditor({
             )}
             {error !== null && <FormError>{error}</FormError>}
             {lost === null ? (
-              changed ? (
-                <SaveRow
-                  editor={editor}
-                  readMarkdown={readMarkdown}
-                  saving={saving}
-                  textShown={compared === null}
-                  onSave={save}
-                  onCancel={onCancel}
-                />
-              ) : (
-                savedShown && <SavedRow />
-              )
+              saveState()
             ) : (
               <AccessLost
                 reason={lost}

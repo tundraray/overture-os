@@ -3,7 +3,11 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { McpConnection } from '@overture-os/contracts';
-import { currentUser } from '@overture-os/contracts/testing';
+import {
+  currentUser,
+  JIRA_CONNECTION,
+  SENTRY_CONNECTION,
+} from '@overture-os/contracts/testing';
 import {
   ShellActionsContext,
   ShellServicesContext,
@@ -13,11 +17,11 @@ import {
   type ShellActions,
   type ShellServices,
 } from '@overture-os/ui';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { createWebShellServices } from '@/features/shell/create-web-shell-services';
-import { createTestLiveSource } from '@/test/live-source';
 import { server } from '@/test/msw-server';
 import { render, screen, waitFor, within } from '@/test/render';
 
@@ -91,22 +95,6 @@ function renderUserMenu(assign: (url: string) => void = vi.fn()) {
 
 const MENU_BUTTON = 'User menu Anna Smith';
 
-const SENTRY: McpConnection = {
-  server: 'sentry',
-  url: 'https://mcp.sentry.dev/mcp',
-  mode: 'oauth',
-  status: 'needs_auth',
-};
-
-const JIRA: McpConnection = {
-  server: 'jira',
-  url: 'https://jira.example.com/mcp',
-  mode: 'oauth',
-  status: 'connected',
-  expiresAt: null,
-  tasks: [],
-};
-
 const LINEAR: McpConnection = {
   server: 'linear',
   url: 'https://mcp.linear.app/mcp',
@@ -166,19 +154,19 @@ describe('UserMenu — the signed-in user', () => {
   it.each([
     {
       name: 'nothing waits → no count',
-      list: [JIRA],
+      list: [JIRA_CONNECTION],
       label: MENU_BUTTON,
       count: null,
     },
     {
       name: 'one needs_auth → dot and «1»',
-      list: [SENTRY, JIRA],
+      list: [SENTRY_CONNECTION, JIRA_CONNECTION],
       label: `${MENU_BUTTON}, to connect: 1`,
       count: '1',
     },
     {
       name: 'an ended connection counts too → «2»',
-      list: [SENTRY, JIRA, LINEAR],
+      list: [SENTRY_CONNECTION, JIRA_CONNECTION, LINEAR],
       label: `${MENU_BUTTON}, to connect: 2`,
       count: '2',
     },
@@ -211,20 +199,20 @@ describe('UserMenu — the signed-in user', () => {
 
   // The menu lives in the shell, «Disconnect» on the page: the count must come back without a page reload.
   it('a disconnect brings the count back without a reload', async () => {
-    let list: McpConnection[] = [JIRA];
+    let list: McpConnection[] = [JIRA_CONNECTION];
 
     server.use(
       http.get('/api/mcp/connections', () => HttpResponse.json(list)),
       http.delete('/api/mcp/connections/jira', () => {
         list = [
           {
-            server: JIRA.server,
-            url: JIRA.url,
-            mode: JIRA.mode,
+            server: JIRA_CONNECTION.server,
+            url: JIRA_CONNECTION.url,
+            mode: JIRA_CONNECTION.mode,
             status: 'needs_auth',
           },
           // Known only to the server: the count of two proves that the list was read again.
-          SENTRY,
+          SENTRY_CONNECTION,
         ];
 
         return new HttpResponse(null, { status: 204 });

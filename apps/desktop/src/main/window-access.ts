@@ -263,14 +263,17 @@ export async function openWindowAccess({
 
     // The page may reload itself, and a frame of the window opens what the window asks; the filter above bounds a page
     // inside an MCP App.
-    const allowed =
-      frame === window.mainFrame
-        ? initiator === window.mainFrame && url === windowPage
-        : frame?.parent === window.mainFrame
-          ? initiator === window.mainFrame && isFramePage(url)
-          : isInMcpApp(window.mainFrame, frame);
+    const mayNavigate = (): boolean => {
+      if (frame === window.mainFrame) {
+        return initiator === window.mainFrame && url === windowPage;
+      }
 
-    if (!allowed) event.preventDefault();
+      return frame?.parent === window.mainFrame
+        ? initiator === window.mainFrame && isFramePage(url)
+        : isInMcpApp(window.mainFrame, frame);
+    };
+
+    if (!mayNavigate()) event.preventDefault();
   });
 
   // Unanswered, Electron gives any site the first certificate of the Windows store.

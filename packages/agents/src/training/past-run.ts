@@ -114,6 +114,11 @@ export function answerOf(task: {
     : (task.failure?.message ?? null);
 }
 
+/** The arguments of a call that is not hidden: a rejected one keeps only its scope. */
+function uncheckedArgs<T>(args: T, rejected: boolean) {
+  return rejected ? { scope: 'agent' } : args;
+}
+
 /**
  * The tool calls of one run with their outcomes; a memory search and a memory call of the user's scope without
  * what they read, and one
@@ -149,9 +154,7 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
         server,
         args: hidden
           ? hiddenArgs({ tool, server })
-          : rejected
-            ? { scope: 'agent' }
-            : args,
+          : uncheckedArgs(args, rejected),
         outcome,
         refusalReason,
         text: hidden ? null : text,

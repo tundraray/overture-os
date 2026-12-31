@@ -44,6 +44,7 @@ const eslintConfig = defineConfig([
     rules: {
       'overture/blank-lines': 'error',
       curly: ['error', 'multi-line', 'consistent'],
+      'no-nested-ternary': 'error',
     },
   },
   {

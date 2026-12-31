@@ -81,7 +81,12 @@ import {
   modelValuesOf,
   setPurpose,
 } from './model-fields';
-import { addRefusalOf, needsInput, reviewErrors } from './provider-models';
+import {
+  addRefusalOf,
+  needsInput,
+  reviewErrors,
+  type AddRefusal,
+} from './provider-models';
 
 const LOG_EVENT = 'admin: provider models';
 
@@ -91,6 +96,18 @@ type ShownError = { rule: FieldRuleKey } | { text: string };
 type RowErrors = Readonly<Record<string, Partial<Record<string, ShownError>>>>;
 
 const displayName = (model: ProviderModel): string => model.name ?? model.id;
+
+/** The model of the list an add was refused for, when the refusal names one. */
+function refusedModel(
+  refusal: AddRefusal,
+  rows: readonly ProviderModel[],
+): ProviderModel | undefined {
+  if (refusal.target === 'field') return rows[refusal.row];
+
+  return refusal.target === 'taken'
+    ? rows.find((row) => row.id === refusal.model)
+    : undefined;
+}
 
 type ProviderModelsDialogProps = {
   open: boolean;
@@ -248,6 +265,10 @@ function ProviderModelsBody({
       }));
 
     const shown = errors[model.id] ?? {};
+
+    const errorText = (error: ShownError): string =>
+      'rule' in error ? fieldErrorText(tErrors, error.rule) : error.text;
+
     return {
       values: edits[model.id],
       set: (key, value) => {
@@ -263,12 +284,7 @@ function ProviderModelsBody({
         const error = shown[key];
         return {
           id: fieldId(model, key),
-          error:
-            error === undefined
-              ? undefined
-              : 'rule' in error
-                ? fieldErrorText(tErrors, error.rule)
-                : error.text,
+          error: error === undefined ? undefined : errorText(error),
         };
       },
       saving: adding,
@@ -369,12 +385,7 @@ function ProviderModelsBody({
 
       const refusal = addRefusalOf(error);
 
-      const model =
-        refusal.target === 'field'
-          ? rows[refusal.row]
-          : refusal.target === 'taken'
-            ? rows.find((row) => row.id === refusal.model)
-            : undefined;
+      const model = refusedModel(refusal, rows);
 
       if (refusal.target === 'field' && model !== undefined) {
         showFieldErrors(
@@ -626,18 +637,22 @@ function PickTable({
     list.status === 'error' ||
     (loaded !== undefined && loaded.result !== 'works')
   ) {
+    const failureText = (): string => {
+      if (loaded === undefined || loaded.result === 'works') {
+        return tCommon('modelList.loadFailed');
+      }
+
+      return loaded.result === 'key_rejected'
+        ? t('providers.keyRejectedWith', { message: loaded.message })
+        : t('providers.unreachableWith', { message: loaded.message });
+    };
+
     return (
       <div
         role="alert"
         className="flex flex-col items-center gap-3 py-8 text-center text-ui text-foreground"
       >
-        <p className="wrap-break-word">
-          {loaded === undefined || loaded.result === 'works'
-            ? tCommon('modelList.loadFailed')
-            : loaded.result === 'key_rejected'
-              ? t('providers.keyRejectedWith', { message: loaded.message })
-              : t('providers.unreachableWith', { message: loaded.message })}
-        </p>
+        <p className="wrap-break-word">{failureText()}</p>
         <Button variant="outline" size="sm" onClick={list.reload}>
           <RotateCwIcon aria-hidden />
           {tCommon('modelList.retry')}

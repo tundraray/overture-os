@@ -26,6 +26,7 @@ import { RESULT_NOT_FOUND } from '../src/tools/results/large-result';
 
 import {
   createAgentsHarness,
+  escaped,
   historyLines,
   historyOf,
   testRecord,
@@ -74,15 +75,6 @@ interface Expected {
   readonly smallText: string;
   /** The records of the answer on {@link WINDOW}. */
   readonly bigRecords: number;
-}
-
-/** The text of a data envelope as the model reads it. */
-function escaped(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }
 
 /** The tokens of a text by the platform's estimate: UTF-8 bytes / 4, rounded up. */

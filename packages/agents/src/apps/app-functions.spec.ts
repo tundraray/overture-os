@@ -1,25 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CodeRunner, RequestAnswer } from '@overture-os/code-runner';
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import type { McpApps, McpAppToolAnswer } from '../mcp/mcp-apps';
 import type { AgentsConfig } from '../shared/config';
 
 import { AppFunctions } from './app-functions';
 import type { AppStore } from './app-store';
-
-function silentLogger(): Logger {
-  const logger: Logger = {
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-    child: () => logger,
-  };
-
-  return logger;
-}
 
 /** A runner whose script reads a collection, then writes a record; it returns what each call answered. */
 function readThenWrite(): CodeRunner {
@@ -85,7 +73,7 @@ describe('AppFunctions', () => {
         { list, create } as unknown as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
-        silentLogger(),
+        silentLogger,
       );
 
       const run = {
@@ -131,7 +119,7 @@ describe('AppFunctions', () => {
         {} as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
-        silentLogger(),
+        silentLogger,
       );
 
       const run = {
@@ -208,7 +196,7 @@ describe('AppFunctions', () => {
         callTool: vi.fn(() => Promise.resolve(answers.shift())),
       } as unknown as McpApps,
       () => Promise.resolve(),
-      silentLogger(),
+      silentLogger,
     );
 
     const trial = await functions.trial({

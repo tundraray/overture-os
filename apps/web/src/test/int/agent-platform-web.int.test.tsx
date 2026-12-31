@@ -32,6 +32,7 @@ import {
   threadList,
   threadSummary,
 } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import {
   DEEP_AGENT_NAME,
@@ -39,7 +40,6 @@ import {
   deferred,
   type Deferred,
 } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -467,20 +467,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       THREAD,
       conversationView({
         thread: THREAD,
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
+        chat: WORKING_CHAT,
         entries: firstEntries,
         decisions: [brief],
         agents: [run('working')],
@@ -571,41 +558,44 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
   });
 });
 
+/** A chat whose first task is being worked on. */
+const WORKING_CHAT = {
+  status: 'working',
+  failureReason: null,
+  rootAgentId: 'root',
+  model: 'claude-haiku-4-5',
+  reasoning: 'off',
+  retryable: false,
+  compactable: false,
+  waitReason: null,
+  contextTokens: null,
+  compactionThreshold: 180_000,
+  cli: null,
+  costUsd: 0,
+} satisfies ConversationView['chat'];
+
+const REPORT_ENTRIES = [
+  historyEntry({
+    kind: 'task',
+    seq: 1,
+    content: { text: 'Build a sales report' },
+  }),
+  historyEntry({
+    kind: 'model_answer',
+    seq: 2,
+    content: { text: 'Starting.', toolCalls: [] },
+  }),
+];
+
 describe('Agent platform web: the queue tray and "Interrupt"', () => {
   it('an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with the send error', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
-    const firstEntries = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'Build a sales report' },
-      }),
-      historyEntry({
-        kind: 'model_answer',
-        seq: 2,
-        content: { text: 'Starting.', toolCalls: [] },
-      }),
-    ];
-
     const conversation = serveConversation(
       THREAD,
       conversationView({
         thread: THREAD,
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
-        entries: firstEntries,
+        chat: WORKING_CHAT,
+        entries: REPORT_ENTRIES,
       }),
     );
 
@@ -695,7 +685,7 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
     conversation.view = {
       ...conversation.view,
       entries: [
-        ...firstEntries,
+        ...REPORT_ENTRIES,
         historyEntry({
           kind: 'user_message',
           seq: 3,
@@ -1364,38 +1354,12 @@ describe('Agent platform web: the stream drops and comes back', () => {
       createdAt: fixtureTime(2.5),
     });
 
-    const firstEntries = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'Build a sales report' },
-      }),
-      historyEntry({
-        kind: 'model_answer',
-        seq: 2,
-        content: { text: 'Starting.', toolCalls: [] },
-      }),
-    ];
-
     const conversation = serveConversation(
       THREAD,
       conversationView({
         thread: THREAD,
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
-        entries: firstEntries,
+        chat: WORKING_CHAT,
+        entries: REPORT_ENTRIES,
         pending: [
           pendingMessage({
             messageId: 'm1',
@@ -1439,7 +1403,7 @@ describe('Agent platform web: the stream drops and comes back', () => {
     conversation.view = {
       ...conversation.view,
       entries: [
-        ...firstEntries,
+        ...REPORT_ENTRIES,
         historyEntry({
           kind: 'model_answer',
           seq: 3,

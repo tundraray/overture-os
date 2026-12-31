@@ -1,5 +1,5 @@
 /** A run of lines of a user's text: a quote without its «> » marks, or plain text. */
-export type QuotePiece = { quote: boolean; text: string };
+type QuotePiece = { quote: boolean; text: string };
 
 const QUOTE_MARK = '> ';
 
@@ -8,7 +8,7 @@ const QUOTE_MARK = '> ';
  * only when it starts with «> ». Next to a quote, a text run loses its leading and trailing empty lines — the quote
  * block's own spacing stands there; every other line break stays.
  */
-export function quotePieces(text: string): QuotePiece[] {
+function quotePieces(text: string): QuotePiece[] {
   const runs: { quote: boolean; lines: string[] }[] = [];
 
   for (const line of text.split(/\r?\n/)) {

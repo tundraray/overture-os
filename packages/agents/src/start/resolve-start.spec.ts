@@ -2,8 +2,8 @@ import type {
   AgentContent,
   ChipRecord,
   DeepAgentContent,
-  ModelPrice,
 } from '@overture-os/contracts';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 
 import type { RunStart } from '../session/run-start';
 import { OwnerDisabledError, type AuditRecord } from '../shared/access-gate';
@@ -30,16 +30,6 @@ const UNKNOWN_MODEL = 'acme/unknown-1';
 const AUTHOR = '00000000-0000-4000-8000-0000000000a1';
 const COLLEAGUE = '00000000-0000-4000-8000-0000000000e5';
 const STARTER = '00000000-0000-4000-8000-0000000000b2';
-
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.1,
-  },
-  longContext: null,
-};
 
 function agentContent(
   model: string | null,
@@ -544,7 +534,7 @@ describe('resolveStart', () => {
       const deps = {
         library,
         access: createAccessGateDouble({
-          prices: { [HAIKU]: PRICE, [SONNET]: PRICE },
+          prices: { [HAIKU]: FIXTURE_PRICE, [SONNET]: FIXTURE_PRICE },
           ...gate,
         }),
         providers: createProviderRegistryDouble({ anthropic: 'ready' }),
@@ -599,7 +589,7 @@ describe('resolveStart', () => {
     const deps = {
       library,
       access: createAccessGateDouble({
-        prices: { [HAIKU]: PRICE },
+        prices: { [HAIKU]: FIXTURE_PRICE },
         refusedOwners: [STARTER],
       }),
       providers: createProviderRegistryDouble({ anthropic: 'ready' }),

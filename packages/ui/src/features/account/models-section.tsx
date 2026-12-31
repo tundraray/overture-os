@@ -44,15 +44,18 @@ function useModelValues(): (row: MyModel) => ModelValues {
   const format = useFormatter();
   const t = useTranslations('account.models');
   const usd = (value: number): string => format.number(value, 'usd');
+
+  const remaining = (row: MyModel): string => {
+    if (row.exhausted) return usd(0);
+
+    return row.remainingUsd === null ? EMPTY_VALUE : usd(row.remainingUsd);
+  };
+
   return (row) => ({
     spent: usd(row.spentUsd),
     quota:
       row.quotaUsd === null ? t('noLimit') : formatQuota(format, row.quotaUsd),
-    remaining: row.exhausted
-      ? usd(0)
-      : row.remainingUsd === null
-        ? EMPTY_VALUE
-        : usd(row.remainingUsd),
+    remaining: remaining(row),
   });
 }
 

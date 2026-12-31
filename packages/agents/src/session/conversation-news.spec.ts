@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { TrackerTaskRow } from '@overture-os/db';
 
 import { ConversationNews } from './conversation-news';
@@ -64,7 +64,7 @@ async function answeredTasks(given: Case): Promise<string[]> {
       },
     },
     { change: async () => undefined },
-    createLogger({ sinks: [], minLevel: 'error' }),
+    silentLogger,
   );
 
   await news.answered({ rootId: ROOT, ownerId: 'anna', answerSeq: 7 });

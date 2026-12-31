@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import {
   DeepAgentContentSchema,
   ProcedureDefinitionSchema,
@@ -8,6 +8,7 @@ import {
   type AttemptOutcome,
   type DeepAgentContent,
 } from '@overture-os/contracts';
+import { fixtureId } from '@overture-os/contracts/testing';
 import type { StepEffects } from '@overture-os/runtime';
 
 import type { AttachableSkill, RecordHeader } from '../start/record-library';
@@ -40,24 +41,23 @@ const procedure = ProcedureDefinitionSchema.parse({
   },
 });
 
-/** A UUID numbered `n`. */
-function uuid(n: number): string {
-  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-}
-
-const UUIDS = { first: uuid(1), second: uuid(2) };
+const UUIDS = { first: fixtureId(1), second: fixtureId(2) };
 
 /** Skill records and the versions a new pair of each pins; `tone` is the base's, pinned at an older version. */
 /** What the repository answers for the drafts: a new record with its version 1, or a new version of a record. */
-const DRAFT = { recordId: uuid(80), firstVersion: uuid(81), version: uuid(90) };
+const DRAFT = {
+  recordId: fixtureId(80),
+  firstVersion: fixtureId(81),
+  version: fixtureId(90),
+};
 
 const SKILL = {
-  tone: { recordId: uuid(10), versionId: uuid(11) },
-  toneBase: { recordId: uuid(10), versionId: uuid(12) },
-  colleagueStyle: { recordId: uuid(20), versionId: uuid(21) },
-  myStyle: { recordId: uuid(30), versionId: uuid(31) },
-  glossary: { recordId: uuid(40), versionId: uuid(41) },
-  notes: { recordId: uuid(50), versionId: uuid(51) },
+  tone: { recordId: fixtureId(10), versionId: fixtureId(11) },
+  toneBase: { recordId: fixtureId(10), versionId: fixtureId(12) },
+  colleagueStyle: { recordId: fixtureId(20), versionId: fixtureId(21) },
+  myStyle: { recordId: fixtureId(30), versionId: fixtureId(31) },
+  glossary: { recordId: fixtureId(40), versionId: fixtureId(41) },
+  notes: { recordId: fixtureId(50), versionId: fixtureId(51) },
 };
 
 const base = DeepAgentContentSchema.parse({
@@ -178,7 +178,7 @@ function proposalTool(
           : [],
       attachableSkills: async () => world.attachable,
     },
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
   } as unknown as Parameters<typeof createProposeVersionTool>[0]);
 
   const propose = (change: Record<string, unknown>) =>
@@ -322,7 +322,7 @@ function header(
     kind: 'skill',
     description: '',
     version: 1,
-    versionId: uuid(99),
+    versionId: fixtureId(99),
     builtinKey: null,
     author: mine ? null : { id: 'colleague', name: 'Colleague' },
     shared: false,
@@ -413,7 +413,7 @@ describe('skill proposals', () => {
     const { propose, createVersion } = proposalTool([openSecond], {
       attachable: names.map((name, index) =>
         attachable(
-          { recordId: uuid(60 + index), versionId: uuid(70 + index) },
+          { recordId: fixtureId(60 + index), versionId: fixtureId(70 + index) },
           name,
         ),
       ),
@@ -455,7 +455,7 @@ describe('draft skill proposals', () => {
       trainedAgent(true),
       header(SKILL.tone, 'Tone', true),
       header(SKILL.myStyle, 'Style', true),
-      { ...header({ recordId: uuid(35) }, 'Helper', true), kind: 'agent' },
+      { ...header({ recordId: fixtureId(35) }, 'Helper', true), kind: 'agent' },
     ],
   };
 
@@ -654,7 +654,7 @@ describe('test run proposals', () => {
         list: async () => [{ number: 4, status: 'completed' }],
       },
       library: { skills: async () => [], attachableSkills: async () => [] },
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as Parameters<typeof createProposeVersionTool>[0]);
 
     expect(

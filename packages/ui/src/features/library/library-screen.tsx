@@ -100,6 +100,31 @@ export function LibraryScreen() {
 
   useFocusPageTitle();
 
+  const groupList = () => {
+    if (records !== null) {
+      return (
+        <LibraryGroups
+          groups={groupsOf(records, locale)}
+          onCreateInChat={createInChat}
+          onNewPlugin={newPlugin}
+        />
+      );
+    }
+
+    return status === 'error' ? (
+      <ListLoadError
+        text={t('screen.failed')}
+        retry={t('retry')}
+        onRetry={() => void libraryIndex.refresh()}
+      />
+    ) : (
+      <LoadingGroups
+        label={t('screen.loading')}
+        titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
+      />
+    );
+  };
+
   return (
     <PageContainer variant="wide">
       <PageHeader title={t('screen.title')}>
@@ -108,24 +133,7 @@ export function LibraryScreen() {
       {mayLead && (
         <NewPluginDialog open={creating} onOpenChange={setCreating} />
       )}
-      {records === null && status === 'error' ? (
-        <ListLoadError
-          text={t('screen.failed')}
-          retry={t('retry')}
-          onRetry={() => void libraryIndex.refresh()}
-        />
-      ) : records === null ? (
-        <LoadingGroups
-          label={t('screen.loading')}
-          titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
-        />
-      ) : (
-        <LibraryGroups
-          groups={groupsOf(records, locale)}
-          onCreateInChat={createInChat}
-          onNewPlugin={newPlugin}
-        />
-      )}
+      {groupList()}
     </PageContainer>
   );
 }

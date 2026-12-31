@@ -19,7 +19,7 @@ import {
 import { launchNodesOf } from './agent-launch';
 import { arrivingTextOf } from './document-feed';
 import { draftAfterRead, type Draft } from './draft';
-import { feedMessages } from './testing';
+import { answerDraft, callDraft, feedMessages } from './testing';
 import {
   canFork,
   documentCardOf,
@@ -29,6 +29,7 @@ import {
   trayEntries,
   waitingDecisions,
   type AnswerRefusedPartData,
+  type AppBuildData,
   type DocumentPartData,
   type EventPartData,
   type FeedMessage,
@@ -343,28 +344,6 @@ const sentLocally: OptimisticEntry = {
   first: false,
   createdAt: fixtureTime(9),
 };
-
-/** A draft with only the answer's text, as a text part at offset 0 makes it. */
-const answerDraft = (text: string): Draft => ({
-  text,
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: 0,
-  reasoningAt: null,
-  calls: [],
-});
-
-/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
-const callDraft = (
-  ...calls: readonly [callId: string, tool: string, args: string][]
-): Draft => ({
-  text: '',
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: null,
-  reasoningAt: null,
-  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
-});
 
 /** The chat of a conversation whose root works; `agent_limit` — it waits for a place. */
 const workingChat = (waitReason: 'agent_limit' | null = null) => ({
@@ -2092,6 +2071,14 @@ describe('a failed event carries the model of the failed call', () => {
   });
 });
 
+function previewLabel(preview: AppBuildData['preview']): string {
+  if (preview === null) return '';
+
+  return 'program' in preview
+    ? ` [${preview.program}]`
+    : ` [${preview.appId} + ${preview.patch}]`;
+}
+
 // A build group of a turn is one app card on its first
 // call. Catches an attempt to fix errors drawing a second card, a refusal to a non-owner drawing a card, and an unsaved
 // change shown as ready.
@@ -2300,12 +2287,7 @@ describe('app build groups', () => {
             ? '-'
             : `v${card.saved.version}${card.saved.edited ? '-edited' : ''}`;
 
-        const preview =
-          card.preview === null
-            ? ''
-            : 'program' in card.preview
-              ? ` [${card.preview.program}]`
-              : ` [${card.preview.appId} + ${card.preview.patch}]`;
+        const preview = previewLabel(card.preview);
 
         return [
           `${part.toolCallId} ${card.appId ?? '-'} ${card.stage} ${saved} ${card.name ?? '-'}${preview}`,

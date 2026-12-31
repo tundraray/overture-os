@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { MessagesRepository } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
@@ -103,7 +103,7 @@ async function callStartAgent({
       startRefusal: async (_rootId, computer) =>
         computer === null ? 'desktop_required' : (refusal ?? null),
     },
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
   });
 
   const call = {

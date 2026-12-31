@@ -223,12 +223,13 @@ function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
     const isThere = (key: string): boolean => buttons.has(key);
 
     // From «N more» the nearest row is the last one; a row that only moved keeps the focus itself.
-    const key =
-      held === MORE
-        ? before.findLast(isThere)
-        : isThere(held)
-          ? held
-          : nearestSurvivingKey(before, held, isThere);
+    const keyToFocus = () => {
+      if (held === MORE) return before.findLast(isThere);
+
+      return isThere(held) ? held : nearestSurvivingKey(before, held, isThere);
+    };
+
+    const key = keyToFocus();
 
     const target = key === undefined ? null : buttons.get(key);
     (target ?? selectedPillElement())?.focus();

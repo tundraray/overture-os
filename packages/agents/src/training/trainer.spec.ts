@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
 
 import type { SessionHistory } from '../agent/agent-state';
@@ -106,7 +106,7 @@ async function stepOn(input: {
     input: {},
     stepNo: 4,
     messages: [input.message ?? replayEnded],
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
   } as unknown as StepContext;
 
   const view: SessionHistory = { entries: input.entries, lastSeq: 3 };

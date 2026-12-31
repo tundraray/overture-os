@@ -21,6 +21,7 @@ import type {
 import {
   Button,
   ConfirmDialog,
+  DefinitionLongText,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -62,7 +63,7 @@ export function useLiveTask(id: string): Resource<TrackerTaskView> {
   return task;
 }
 
-/** The open task: its time and actions, the last run with the answer and the runs before it. */
+/** The open task: its time and actions, what it asks for, the last run with the answer and the runs before it. */
 export function TaskPane({
   task,
   stale,
@@ -85,7 +86,9 @@ export function TaskPane({
 }) {
   const t = useTranslations('tracker.task');
   const tRun = useTranslations('tracker.run');
+  const tForm = useTranslations('tracker.form');
   const titleId = useId();
+  const instructionId = useId();
   const menuRef = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -147,6 +150,12 @@ export function TaskPane({
         </div>
         <TaskTime task={task} />
       </div>
+      <section aria-labelledby={instructionId} className="flex flex-col gap-2">
+        <h3 id={instructionId} className="text-ui font-medium">
+          {tForm('instruction')}
+        </h3>
+        <DefinitionLongText text={task.instruction} collapsible />
+      </section>
       {task.lastRun === null ? (
         <p className="text-ui text-muted-foreground">{tRun('none')}</p>
       ) : (

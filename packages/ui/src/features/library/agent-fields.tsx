@@ -228,11 +228,9 @@ export function validateAgent(values: AgentDefinition): AgentFieldErrors {
 /** The text of a failed part field: empty, a repeated name, or too long / not one line. */
 function partCheck(key: keyof SkillPart, code: string): Check {
   if (key === 'name') {
-    return code === 'too_small'
-      ? 'enterPartName'
-      : code === 'custom'
-        ? 'partNameTaken'
-        : 'partNameTooLong';
+    if (code === 'too_small') return 'enterPartName';
+
+    return code === 'custom' ? 'partNameTaken' : 'partNameTooLong';
   }
   if (key === 'description') {
     return code === 'too_small'
@@ -244,6 +242,12 @@ function partCheck(key: keyof SkillPart, code: string): Check {
 }
 
 const PART_KEYS: readonly (keyof SkillPart)[] = ['name', 'description', 'text'];
+
+function skillTextCheck(code: string): Check {
+  if (code === 'too_small') return 'enterPrompt';
+
+  return code === 'custom' ? 'skillTextTooLong' : 'instructionTooLong';
+}
 
 /**
  * The checks of a skill before sending: the contract's `SkillContentSchema` itself, each issue put
@@ -258,13 +262,7 @@ export function validateSkill(values: SkillDefinition): AgentFieldErrors {
   for (const issue of issues) {
     const [first, index, key] = issue.path;
     if (first === 'text') {
-      errors.prompt ??= failed(
-        issue.code === 'too_small'
-          ? 'enterPrompt'
-          : issue.code === 'custom'
-            ? 'skillTextTooLong'
-            : 'instructionTooLong',
-      );
+      errors.prompt ??= failed(skillTextCheck(issue.code));
     } else if (first === 'parts' && typeof index === 'number') {
       const part = PART_KEYS.find((name) => name === key);
       if (part !== undefined) {
@@ -1336,6 +1334,41 @@ export function AgentsField({
     inputRef.current?.focus();
   };
 
+  const chipOf = (agentId: string) => {
+    const offeredRow = candidates.find((row) => row.id === agentId);
+    // The library row names the source; a plugin's record the lead has not turned on is not in it.
+    const summary = offeredRow && records?.get(agentId);
+
+    if (summary) {
+      return (
+        <RecordLabel
+          variant="chip"
+          summary={summary}
+          onRemove={() => remove(agentId)}
+        />
+      );
+    }
+
+    if (offeredRow === undefined) {
+      return (
+        <GoneChip
+          kind={kind}
+          loading={rows === null}
+          onRemove={() => remove(agentId)}
+        />
+      );
+    }
+
+    return (
+      <Chip
+        icon={RECORD_KIND_ICON[offeredRow.kind]}
+        name={offeredRow.name}
+        detail={offeredRow.plugin?.name}
+        onRemove={() => remove(agentId)}
+      />
+    );
+  };
+
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
       <FieldLabel htmlFor={id} className={LABEL}>
@@ -1396,35 +1429,9 @@ export function AgentsField({
       )}
       {chosen.length > 0 && (
         <ul className="flex flex-wrap gap-2">
-          {chosen.map((agentId) => {
-            const offeredRow = candidates.find((row) => row.id === agentId);
-            // The library row names the source; a plugin's record the lead has not turned on is not in it.
-            const summary = offeredRow && records?.get(agentId);
-            return (
-              <li key={agentId}>
-                {summary ? (
-                  <RecordLabel
-                    variant="chip"
-                    summary={summary}
-                    onRemove={() => remove(agentId)}
-                  />
-                ) : offeredRow === undefined ? (
-                  <GoneChip
-                    kind={kind}
-                    loading={rows === null}
-                    onRemove={() => remove(agentId)}
-                  />
-                ) : (
-                  <Chip
-                    icon={RECORD_KIND_ICON[offeredRow.kind]}
-                    name={offeredRow.name}
-                    detail={offeredRow.plugin?.name}
-                    onRemove={() => remove(agentId)}
-                  />
-                )}
-              </li>
-            );
-          })}
+          {chosen.map((agentId) => (
+            <li key={agentId}>{chipOf(agentId)}</li>
+          ))}
         </ul>
       )}
       <FieldError id={errorId} className={CAPTION}>

@@ -8,13 +8,13 @@ import { render, testTranslator } from '../test-support';
 import {
   describeAdminError,
   type AdminErrorContext,
-  type AdminErrorTarget,
+  type AdminErrorText,
 } from './admin-errors';
 
 const t = testTranslator('errors');
 
 /** A refusal as the form shows it: its text as markup, so the server text's language mark is seen. */
-type Shown = { target: AdminErrorTarget; text: string };
+type Shown = { target: AdminErrorText['target']; text: string };
 
 const markup = (text: ReactNode): string => render(text).container.innerHTML;
 

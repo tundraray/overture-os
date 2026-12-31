@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { FileSummary } from '@overture-os/contracts';
 
 import { findCli } from './find-cli';
@@ -20,7 +20,6 @@ import { filesFolder, keepFolder, preparePlace, readPlace } from './place';
 const system = vi.hoisted(() => ({ base: '' }));
 vi.mock('electron', () => ({ app: { getPath: () => system.base } }));
 
-const logger = createLogger({ sinks: [], minLevel: 'error' });
 const PLACE = 'thread-1:../call';
 
 const folderNamed = (name: string) => {
@@ -53,7 +52,7 @@ const prepare = (folder: string, files: FileSummary[], status = 200) =>
       userId: 'anna',
       send: async (path) => new Response(`of ${path}`, { status }),
       signal: new AbortController().signal,
-      logger,
+      logger: silentLogger,
     },
   );
 
@@ -120,7 +119,7 @@ it.skipIf(process.platform !== 'win32').each([
     const found = await findCli(
       { name: 'tool', npm: ['pkg', 'bin', 'tool.exe'], minVersion: '20.10.0' },
       project,
-      logger,
+      silentLogger,
     );
 
     expect(found.status).toBe(status);

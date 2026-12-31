@@ -8,6 +8,8 @@ import {
 
 import { waitForFile } from '../fixture-server';
 
+import { isRecord } from './is-record';
+
 /** Access token lifetime until a test changes it (`/_control/token-lifetime`). */
 const DEFAULT_TOKEN_LIFETIME_SECONDS = 3600;
 /** The account a sign-in uses when the authorization address has no `fixture_account`. */
@@ -366,8 +368,4 @@ function oauthError(
 
 function methodNotAllowed(): Response {
   return new Response(null, { status: 405 });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

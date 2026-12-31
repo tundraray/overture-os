@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import { systemClock, type Clock } from '@overture-os/runtime';
 
-import type { ModelVerdict } from '../shared/access-gate';
 import {
+  ALLOWED_VERDICT,
   createLatch,
   createProviderRegistryDouble,
+  FIXTURE_USAGE,
   userText,
   type Latch,
 } from '../testing';
@@ -23,32 +24,6 @@ interface HeldCall {
   readonly end: CallEnd;
   readonly held: Latch;
 }
-
-const USAGE = {
-  inputTokens: 10,
-  outputTokens: 2,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-};
-
-/** The verdict every call of these tests goes with. */
-const ALLOWED: ModelVerdict = {
-  kind: 'allowed',
-  price: {
-    prices: {
-      inputUsdPerMTok: 3,
-      outputUsdPerMTok: 15,
-      cacheReadUsdPerMTok: 0.3,
-      cacheWriteUsdPerMTok: 3.75,
-    },
-    longContext: null,
-  },
-  reasoningLevels: [],
-  vision: false,
-  pdfInput: false,
-  maxOutputTokens: null,
-  contextWindowTokens: null,
-};
 
 /** The port: each task's call streams its parts, holds at its latch, then answers or fails as its row says. */
 function heldPort(
@@ -79,35 +54,23 @@ function heldPort(
         text: held.parts.join(''),
         reasoning: [],
         toolCalls: [],
-        usage: USAGE,
+        usage: FIXTURE_USAGE,
       };
     },
   };
-}
-
-function loggerDouble(): Logger {
-  const logger: Logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-
-  return logger;
 }
 
 function modelClientOver(
   turnClient: AgentTurnModelClient,
   clock: Clock = systemClock,
 ): ModelClient {
-  const logger = loggerDouble();
+  const logger = silentLogger;
   return new ModelClient(
     turnClient,
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
     logger,
     {
-      model: async () => ALLOWED,
+      model: async () => ALLOWED_VERDICT,
       defaultChatModel: async () => 'anthropic/claude-default',
     },
     createProviderRegistryDouble({ anthropic: 'ready' }),
@@ -137,9 +100,9 @@ function startCall(
     reasoning: 'off',
     payerId: 'owner-1',
     purpose: 'turn',
-    verdict: ALLOWED,
+    verdict: ALLOWED_VERDICT,
     signal: options.signal,
-    logger: loggerDouble(),
+    logger: silentLogger,
   });
 }
 
@@ -351,7 +314,7 @@ describe('ModelClient takes the time of the first part of any kind', () => {
           text: 'Answer',
           reasoning: [],
           toolCalls: [],
-          usage: USAGE,
+          usage: FIXTURE_USAGE,
         };
       },
     };

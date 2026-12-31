@@ -310,6 +310,21 @@ type ComposerSeedDeps = {
   };
 };
 
+/** The text of the field after the conversation's text moved into it. */
+function movedText(text: string, there: string): string {
+  // The conversation's field may have opened with the text before the move.
+  return holdsText(there, text) ? there : beforeText(text, there);
+}
+
+/** The text a field opens with: what is typed in it, else what was saved. */
+function openedText(
+  typed: ReadonlyMap<SeedTarget, string>,
+  target: SeedTarget,
+  saved: string | undefined,
+) {
+  return typed.has(target) ? typed.get(target) : saved;
+}
+
 /**
  * Besides the seed, the content of every opened field — text, quote, chips, pills and uploaded tiles — is written
  * whole to the
@@ -503,12 +518,7 @@ export function createComposerSeed({
         typed: withEntry(
           without(typed, from),
           to,
-          text === undefined
-            ? typed.get(to)
-            : // The conversation's field may have opened with the text before the move.
-              holdsText(there, text)
-              ? there
-              : beforeText(text, there),
+          text === undefined ? typed.get(to) : movedText(text, there),
         ),
         quotes: withEntry(
           without(quotes, from),
@@ -649,9 +659,7 @@ export function createComposerSeed({
       // A waiting template text replaces the saved one; the field takes it through `takeText`.
       const text = texts.has(target)
         ? undefined
-        : typed.has(target)
-          ? typed.get(target)
-          : saved.text;
+        : openedText(typed, target, saved.text);
 
       for (const chip of saved.chips) savedChips.add(chip);
       opened.add(target);

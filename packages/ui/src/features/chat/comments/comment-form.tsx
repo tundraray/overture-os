@@ -20,6 +20,15 @@ import type { SendRefusal } from './use-comments';
 
 const FORM_BUTTON = 'max-md:h-9 touch:h-9';
 
+function shownError(
+  stale: boolean,
+  refusal: SendRefusal | null,
+): SendRefusal | null {
+  if (stale) return 'textChanged';
+
+  return refusal === 'textChanged' ? null : refusal;
+}
+
 /** The field of a comment or a reply: Enter sends, Shift+Enter starts a line; under a finger Enter starts a line too. */
 export function CommentForm({
   label,
@@ -47,11 +56,7 @@ export function CommentForm({
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<SendRefusal | null>(null);
 
-  const error = stale
-    ? 'textChanged'
-    : refusal === 'textChanged'
-      ? null
-      : refusal;
+  const error = shownError(stale, refusal);
 
   const trimmed = text.trim();
   const quoteId = `${id}-quote`;

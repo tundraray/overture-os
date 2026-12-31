@@ -1,4 +1,3 @@
-import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 
 import {
@@ -13,6 +12,8 @@ import {
 import { AuditLog } from '../audit/audit-log';
 import { seedSuperAdmin } from '../identity/users/super-admin';
 import { createAppLogger } from '../logging/app-logger';
+
+import { readPassword } from './read-password';
 
 const logger = createAppLogger(process.env);
 
@@ -40,11 +41,6 @@ function readArguments(): { login: string; name: string; email: string } {
   }
 
   return { login, name, email };
-}
-
-/** All of standard input without its trailing line break. */
-async function readPassword(): Promise<string> {
-  return (await text(process.stdin)).replace(/\r?\n$/, '');
 }
 
 /**

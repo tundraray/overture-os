@@ -311,6 +311,12 @@ export function TimeRuleField({
     });
   };
 
+  const onceError = () => {
+    if (invalid('noSuchDate') || invalid('past')) return 'past';
+
+    return invalid('time') ? 'time' : null;
+  };
+
   const timeInput = (value: string, apply: (time: string) => void) => (
     <span className="flex items-center gap-2">
       <span aria-hidden className="text-ui text-muted-foreground">
@@ -349,13 +355,7 @@ export function TimeRuleField({
               <OnceFields
                 value={draft.once}
                 onChange={(once) => set({ once })}
-                error={
-                  invalid('noSuchDate') || invalid('past')
-                    ? 'past'
-                    : invalid('time')
-                      ? 'time'
-                      : null
-                }
+                error={onceError()}
                 errorId={errorId}
               />
             )}

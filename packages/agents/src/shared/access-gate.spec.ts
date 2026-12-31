@@ -1,11 +1,9 @@
 import { z } from 'zod';
 
 import type { Logger } from '@overture-os/common';
-import type {
-  AgentVersion,
-  ModelPrice,
-  ReasoningLevel,
-} from '@overture-os/contracts';
+import { silentLogger } from '@overture-os/common/testing';
+import type { AgentVersion, ReasoningLevel } from '@overture-os/contracts';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 import {
   CodeCallsRepository,
   ConversationsRepository,
@@ -19,7 +17,6 @@ import {
   SettingsRepository,
   ToolResultsRepository,
   TrackerTasksRepository,
-  type Database,
 } from '@overture-os/db';
 import {
   systemClock,
@@ -44,6 +41,8 @@ import {
   createLibraryDouble,
   createProviderRegistryDouble,
   createScriptedModel,
+  emptyDatabase,
+  QUOTA_REFUSAL,
 } from '../testing';
 import { CallRecords } from '../tools/call-records';
 import { BackgroundRuns } from '../tools/run-code/background-runs';
@@ -62,41 +61,6 @@ import type {
 const OWNER = 'user-1';
 const AGENT = 'agent-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
-
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.1,
-  },
-  longContext: null,
-};
-
-function loggerDouble(): Logger {
-  const logger: Logger = {
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-    child: () => logger,
-  };
-
-  return logger;
-}
-
-/** A database whose every query resolves to no rows. */
-function emptyDatabase(): Database {
-  const query: object = new Proxy(() => {}, {
-    get: (_target, property) =>
-      property === 'then'
-        ? (resolve: (rows: unknown[]) => void) => resolve([])
-        : query,
-    apply: () => query,
-  });
-
-  return query as Database;
-}
 
 /** The runtime tool the agent's version names. */
 const LOOKUP = 'list_agents';
@@ -194,7 +158,7 @@ type Refusal = Extract<ModelVerdict, { readonly kind: 'refused' }>;
 function refusedAgent(refusal: Refusal) {
   return agentOver(
     createAccessGateDouble({
-      prices: { [MODEL]: PRICE },
+      prices: { [MODEL]: FIXTURE_PRICE },
       ...(refusal.reason === 'owner_disabled'
         ? { refusedOwners: [OWNER] }
         : { refusedModels: { [MODEL]: refusal } }),
@@ -205,7 +169,7 @@ function refusedAgent(refusal: Refusal) {
 
 /** Every step of an agent of `session` over the gate `access`, with counting doubles. */
 async function agentOver(access: AccessGate, session: Session) {
-  const logger = loggerDouble();
+  const logger = silentLogger;
   const db = new Db(emptyDatabase());
   const model = createScriptedModel();
 
@@ -387,14 +351,6 @@ async function agentOver(access: AccessGate, session: Session) {
 
 type RefusedAgent = Awaited<ReturnType<typeof refusedAgent>>;
 
-const QUOTA: Refusal = {
-  kind: 'refused',
-  reason: 'quota_exhausted',
-  spentUsd: 20,
-  quotaUsd: 20,
-  month: '2026-11',
-};
-
 function deniedModel(reason: string): AccessDeniedEntry {
   return {
     kind: 'access_denied',
@@ -437,13 +393,13 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
     ],
     [
       'the model step on a spent quota',
-      QUOTA,
+      QUOTA_REFUSAL,
       modelStep,
       [deniedModel('quota_exhausted')],
     ],
     [
       'the compaction step on a spent quota',
-      QUOTA,
+      QUOTA_REFUSAL,
       async (refused) =>
         refused.agent.compactionStep(
           refused.ctx,
@@ -528,7 +484,10 @@ describe('the model call goes at the level of the turn, only on a model the cata
     ],
   ])('%s', async (_, session, reasoningModels, startsTurn, sent) => {
     const agent = await agentOver(
-      createAccessGateDouble({ prices: { [MODEL]: PRICE }, reasoningModels }),
+      createAccessGateDouble({
+        prices: { [MODEL]: FIXTURE_PRICE },
+        reasoningModels,
+      }),
       session,
     );
 
@@ -540,7 +499,7 @@ describe('the model call goes at the level of the turn, only on a model the cata
 
 // Red if the step returns: a shutdown commits what a step returns and marks its messages delivered, and this one wrote none.
 it('a compaction cut off by a shutdown gives the step up', async () => {
-  const access = createAccessGateDouble({ prices: { [MODEL]: PRICE } });
+  const access = createAccessGateDouble({ prices: { [MODEL]: FIXTURE_PRICE } });
   const agent = await agentOver(access, SESSION);
   const request = await requestOf(agent);
 

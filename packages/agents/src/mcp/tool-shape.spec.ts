@@ -1,5 +1,5 @@
 import { storedMcpTools } from './mcp-tool';
-import { mcpToolDescription, TOOL_SHAPE_LIMIT } from './tool-shape';
+import { mcpToolDescription } from './tool-shape';
 
 const SERVER_DESCRIPTION = 'Searches tickets.';
 const HEADER = 'Result structure (structuredContent):';
@@ -185,9 +185,9 @@ describe('builds the model description of an MCP tool from its stored shape', ()
     // the same stored schema gives the same text on every read.
     expect(descriptionOf(item)).toBe(description);
 
-    // the block — everything after the server's description — stays within the limit.
+    // the block — everything after the server's description — stays within 1 500 characters after two new lines.
     expect(description.length - SERVER_DESCRIPTION.length).toBeLessThanOrEqual(
-      TOOL_SHAPE_LIMIT + 2,
+      1502,
     );
   });
 });

@@ -37,6 +37,7 @@ import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
+import { toolOutcomesOf } from './support/record-tools';
 import {
   apiRequest,
   createUser,
@@ -144,15 +145,6 @@ function offeredOf(
   return availableTools(call)
     .filter((name) => name.startsWith(`mcp__${server}__`))
     .sort();
-}
-
-/** `<outcome> <refusal reason>` of every result of `tool` in the history, in order. */
-function resultsOf(view: ConversationView, tool: string): string[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [`${entry.content.outcome} ${entry.content.refusalReason}`]
-      : [],
-  );
 }
 
 /** The calls of `tool` that reached the fixture servers. */
@@ -322,7 +314,7 @@ describe('enterprise-access / access-levels - integration', () => {
             GET_TRACE,
           );
 
-          expect(resultsOf(view, GET_TRACE), who).toEqual([
+          expect(toolOutcomesOf(view, GET_TRACE), who).toEqual([
             'refused tool_not_in_definition',
           ]);
         }
@@ -381,9 +373,12 @@ describe('enterprise-access / access-levels - integration', () => {
         const firstSet = offeredOf(first.modelCalls[0], BACKOFFICE_SERVER);
         expect(firstSet).toContain(GET_ORDER);
         expect(firstSet).not.toContain(CREATE_NOTE);
-        expect(resultsOf(first.view, 'get_order')).toEqual(['success null']);
 
-        expect(resultsOf(first.view, CREATE_NOTE)).toEqual([
+        expect(toolOutcomesOf(first.view, 'get_order')).toEqual([
+          'success null',
+        ]);
+
+        expect(toolOutcomesOf(first.view, CREATE_NOTE)).toEqual([
           'refused tool_not_in_definition',
         ]);
 
@@ -424,7 +419,7 @@ describe('enterprise-access / access-levels - integration', () => {
           CREATE_NOTE,
         );
 
-        expect(resultsOf(second.view, 'create_incident_note')).toEqual([
+        expect(toolOutcomesOf(second.view, 'create_incident_note')).toEqual([
           'success null',
         ]);
 

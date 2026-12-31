@@ -1,5 +1,6 @@
-import type { LiveEvent } from '@overture-os/contracts';
+import { type ChipRecord, type LiveEvent } from '@overture-os/contracts';
 
+import { type Pill } from './composer-choices';
 import type { Draft } from './draft';
 import type { LiveEventSource, OpenEventSource } from './live-store';
 import {
@@ -174,4 +175,48 @@ export function feedMessages(
 ): FeedMessage[] {
   const settled = settledFeed(view, new Map());
   return [...settled.messages, ...liveTail(settled, draft, optimistic)];
+}
+
+export const LOGS_CHIP: ChipRecord = {
+  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
+  kind: 'agent',
+  name: 'Log review',
+};
+
+export const OUTAGE_PILL: Pill = {
+  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
+  title: 'Payment outage',
+};
+
+/** A draft with only the answer's text, as a text part at offset 0 makes it. */
+export const answerDraft = (text: string): Draft => ({
+  text,
+  reasoning: '',
+  generationId: 'generation-1',
+  textAt: 0,
+  reasoningAt: null,
+  calls: [],
+});
+
+/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
+export const callDraft = (
+  ...calls: readonly [callId: string, tool: string, args: string][]
+): Draft => ({
+  text: '',
+  reasoning: '',
+  generationId: 'generation-1',
+  textAt: null,
+  reasoningAt: null,
+  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
+});
+
+/** Local wall-clock time in the test zone (Europe/Berlin, set in vitest.config.ts). */
+export function localDate(
+  year: number,
+  month: number,
+  day: number,
+  hours = 12,
+  minutes = 0,
+): Date {
+  return new Date(year, month - 1, day, hours, minutes);
 }

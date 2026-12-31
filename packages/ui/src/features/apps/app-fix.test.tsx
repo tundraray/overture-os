@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { testTranslator } from '../../test-support';
+import { fireEvent, render, screen } from '../../test-support';
 
-import { failureMessage, isFixable } from './app-fix';
+import { FixFailureButton } from './app-fix';
+import { AppScreenContext, type AppScreen } from './app-screen-context';
 import type { CallFailure, FailureCause } from './call-outcome';
 
 const cause = (name: FailureCause): CallFailure => ({
@@ -10,9 +11,29 @@ const cause = (name: FailureCause): CallFailure => ({
   reason: { cause: name },
 });
 
+/** «Fix in chat» of the failure in one's own app «Errors»: the button, if there is one, and what it puts into the field. */
+function renderFix(failure: CallFailure) {
+  const toField = vi.fn();
+  const screenOfApp = { fix: { appName: 'Errors', toField } };
+
+  render(
+    <AppScreenContext.Provider value={screenOfApp as unknown as AppScreen}>
+      <FixFailureButton
+        failure={{
+          ...failure,
+          statement: 'errors',
+          call: 'mcp__logs__search_logs',
+        }}
+      />
+    </AppScreenContext.Provider>,
+  );
+
+  return { button: screen.queryByRole('button'), toField };
+}
+
 // «Fix in chat» at a failure no change of the app fixes promises what will not happen; missing at one it fixes, the
 // owner has to retell the error.
-describe('isFixable', () => {
+describe('the button stands at a failure a change of the app fixes', () => {
   it.each<[string, CallFailure, boolean]>([
     [
       'the time limit',
@@ -50,19 +71,12 @@ describe('isFixable', () => {
     ['a record that is gone', cause('record_gone'), false],
     ['an unknown answer', cause('other'), false],
   ])('%s', (_name, failure, expected) => {
-    expect(isFixable(failure)).toBe(expected);
+    expect(renderFix(failure).button !== null).toBe(expected);
   });
 });
 
 // The error's text is an outside system's: a line out of the quote would read as the owner's own words.
-describe('failureMessage', () => {
-  const message = (failure: CallFailure) =>
-    failureMessage(testTranslator('apps'), 'Errors', {
-      ...failure,
-      statement: 'errors',
-      call: 'mcp__logs__search_logs',
-    });
-
+describe('the message quotes the error', () => {
   const HEAD =
     'Fix the app “Errors”.\n\nPlace: program statement errors, call mcp__logs__search_logs.\nError:\n';
 
@@ -86,6 +100,8 @@ describe('failureMessage', () => {
       "> The block calls “create_note”, which changes data — such calls don't run.",
     ],
   ])('%s', (_name, failure, error) => {
-    expect(message(failure)).toBe(`${HEAD}${error}`);
+    const { toField } = renderFix(failure);
+    fireEvent.click(screen.getByRole('button'));
+    expect(toField).toHaveBeenCalledExactlyOnceWith(`${HEAD}${error}`);
   });
 });

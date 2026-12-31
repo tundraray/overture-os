@@ -89,6 +89,13 @@ export function trainingMemory(agentId: string): {
 
 const [REMEMBER_TOOL, , FORGET_TOOL] = MEMORY_TOOLS;
 
+/** The word a memory change answers with; `null` — the tool changes nothing. */
+function recordedVerb(tool: string): 'Saved' | 'Deleted' | null {
+  if (tool === REMEMBER_TOOL) return 'Saved';
+
+  return tool === FORGET_TOOL ? 'Deleted' : null;
+}
+
 /**
  * A memory change of a run whose memory does not write — a training tree's (`trainingMemory`) or another's personal
  * record (`memoryTarget`): not written or checked, it ends `recorded` with the text a real change answers; `null` — the
@@ -101,8 +108,7 @@ export function recordedMemoryCall(
 ): RecordedCall | null {
   if (memory.writes) return null;
 
-  const verb =
-    tool === REMEMBER_TOOL ? 'Saved' : tool === FORGET_TOOL ? 'Deleted' : null;
+  const verb = recordedVerb(tool);
 
   if (verb === null) return null;
 

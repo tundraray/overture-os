@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -33,15 +32,24 @@ import {
   threadList,
   threadSummary,
 } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import {
+  apiError,
+  changesSince,
   expectNowhere,
   trackRequests,
+  withBody,
+  type Sent,
   type TrackedRequests,
 } from '@/test/admin-support';
 import { modelDefaults, recordDetail, roleDetail } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
-import { server, threadListHandler } from '@/test/msw-server';
+import {
+  conversationHandlers,
+  resetRow,
+  server,
+  threadListHandler,
+} from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -53,24 +61,6 @@ const API = 'http://api.test';
 // Intl separates a Russian amount and its currency sign with U+00A0.
 
 // Support shared by the cases of this file -------------------------------------------------------------------------------------------------
-
-/** Row boundary inside a long scenario: the toasts and the handlers the row stacked do not reach the next row. */
-function resetRow(): void {
-  toast.dismiss();
-  server.resetHandlers();
-}
-
-type Sent = { method: string; path: string; body: unknown };
-
-/** The changes (every method but GET) the page sent to `/api/admin/*` since request number `from`, with their JSON bodies. */
-const changesSince = ({ requests }: TrackedRequests, from: number): Sent[] =>
-  requests
-    .slice(from)
-    .filter(
-      (request) =>
-        request.path.startsWith('/api/admin/') && request.method !== 'GET',
-    )
-    .map(({ method, path, body }) => ({ method, path, body }));
 
 /** the three reads of «Models», sorted; after each change the page makes each of them exactly once. */
 const SECTION_READS = [
@@ -118,40 +108,6 @@ function bodyKeys(sent: Sent | undefined): string[] {
 function createdModelKeys(sent: Sent | undefined): string[] {
   const body = sent?.body as { models?: unknown[] } | undefined;
   return bodyKeys(sent && { ...sent, body: body?.models?.[0] });
-}
-
-const apiError = (
-  status: number,
-  errorCode: string,
-  message: string,
-  extra: Record<string, unknown> = {},
-): Response =>
-  HttpResponse.json(
-    { statusCode: status, message, errorCode, ...extra },
-    { status },
-  );
-
-/** A contract schema, as far as the fake backend uses it. */
-type BodySchema<Body> = {
-  safeParse: (
-    value: unknown,
-  ) => { success: true; data: Body } | { success: false };
-};
-
-/** A change's body read with the contract's own schema: another shape is answered `400`, so the row that sent it fails. */
-async function withBody<Body>(
-  request: Request,
-  schema: BodySchema<Body>,
-  answer: (body: Body) => Response,
-): Promise<Response> {
-  const body = schema.safeParse(await request.json());
-  return body.success
-    ? answer(body.data)
-    : apiError(
-        400,
-        'VALIDATION_FAILED',
-        'Request body does not match the contract',
-      );
 }
 
 /**
@@ -1298,20 +1254,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
 
     let held = viewOf(firstRun, 'provider_disabled');
 
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
-      http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
-      http.get(`${API}/api/threads/a/history`, ({ request }) => {
-        const afterSeq = Number(
-          new URL(request.url).searchParams.get('afterSeq'),
-        );
-
-        return HttpResponse.json({
-          ...held,
-          entries: held.entries.filter((entry) => entry.seq > afterSeq),
-        });
-      }),
-    );
+    server.use(...conversationHandlers(THREAD, () => held));
 
     const live = createTestLiveSource();
 

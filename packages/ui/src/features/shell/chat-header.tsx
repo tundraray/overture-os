@@ -124,7 +124,7 @@ const ACTION = buttonVariants({
 const ACTION_TEXT = 'max-sm:sr-only';
 const ACTION_ICON = 'sm:hidden';
 
-/** Presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
+/** Presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. @internal */
 export function ChatHeaderView({
   title,
   agent,
@@ -348,12 +348,16 @@ export function ChatHeader({
   const threadTitle = useHeaderTitle();
   const routeTitle = ROUTE_TITLES[route.kind];
 
-  const title: HeaderTitle =
-    route.kind === 'notifications'
-      ? { kind: 'text', text: tCentre('title'), pending: false }
-      : routeTitle === undefined
-        ? threadTitle
-        : { kind: 'text', text: t(routeTitle), pending: false };
+  const headerTitle = (): HeaderTitle => {
+    if (route.kind === 'notifications') {
+      return { kind: 'text', text: tCentre('title'), pending: false };
+    }
+    if (routeTitle === undefined) return threadTitle;
+
+    return { kind: 'text', text: t(routeTitle), pending: false };
+  };
+
+  const title = headerTitle();
 
   const training = useFeedStoreSelector(
     useConversationFeed(),
@@ -378,6 +382,14 @@ export function ChatHeader({
       ? training
       : null;
 
+  const heading = (): ReactNode => {
+    if (isPageRoute(route)) return <PageHeaderSlot />;
+
+    return tabs !== undefined && route.kind === 'account' ? (
+      <PageTitle title={title} />
+    ) : undefined;
+  };
+
   return (
     <ChatHeaderView
       title={title}
@@ -394,13 +406,7 @@ export function ChatHeader({
       }
       hasNews={hasNews}
       tabs={tabs}
-      heading={
-        isPageRoute(route) ? (
-          <PageHeaderSlot />
-        ) : tabs !== undefined && route.kind === 'account' ? (
-          <PageTitle title={title} />
-        ) : undefined
-      }
+      heading={heading()}
       titleOnTab={route.kind === 'project'}
       action={
         route.kind === 'chat' &&

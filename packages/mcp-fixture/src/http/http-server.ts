@@ -28,6 +28,7 @@ import {
 import { FixtureAuthorizationServer } from './authorization-server';
 import { handleControl, type ControlTargets } from './controls';
 import { answerWithFault, type HttpAnswer } from './http-faults';
+import { isRecord } from './is-record';
 import { PersonalTokens } from './personal-tokens';
 
 /**
@@ -123,9 +124,7 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
             `${issuer}${PROTECTED_RESOURCE_PREFIX}${path}`,
             targets.auth,
           )
-        : match[2] === 'token'
-          ? personalCaller(request, targets.personalTokens)
-          : sharedCaller(request, source, targets.revokedShared);
+        : tokenCaller(match[2], request, source, targets);
 
     if (caller instanceof Response) {
       return caller;
@@ -217,6 +216,18 @@ function invalidToken(description: string): Response {
 }
 
 /** A live token of the fixture's authorization server; 401 with `resource_metadata` otherwise. */
+/** The caller of the personal-token path (`/token/mcp`), else of the shared one. */
+function tokenCaller(
+  scheme: string | undefined,
+  request: Request,
+  source: FixtureSource,
+  targets: ControlTargets,
+): Caller | Response {
+  return scheme === 'token'
+    ? personalCaller(request, targets.personalTokens)
+    : sharedCaller(request, source, targets.revokedShared);
+}
+
 async function oauthCaller(
   request: Request,
   resourceMetadataUrl: string,
@@ -306,6 +317,12 @@ function logCall(
   );
 }
 
+function headerValues(value: string | string[] | undefined): string[] {
+  if (Array.isArray(value)) return value;
+
+  return value === undefined ? [] : [value];
+}
+
 /** A `node:http` request as a web `Request`, its body read in full. */
 async function toRequest(req: IncomingMessage): Promise<Request> {
   const chunks: Buffer[] = [];
@@ -317,11 +334,7 @@ async function toRequest(req: IncomingMessage): Promise<Request> {
   const headers = new Headers();
 
   for (const [name, value] of Object.entries(req.headers)) {
-    for (const one of Array.isArray(value)
-      ? value
-      : value === undefined
-        ? []
-        : [value]) {
+    for (const one of headerValues(value)) {
       headers.append(name, one);
     }
   }
@@ -360,8 +373,4 @@ async function writeAnswer(
   }
 
   res.end();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

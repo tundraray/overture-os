@@ -87,19 +87,18 @@ export function readVerbatim(raw: string): {
   };
 }
 
+function headingKind(level: unknown): BlockKind {
+  if (level === 1) return 'heading1';
+  if (level === 2) return 'heading2';
+
+  return level === 3 ? 'heading3' : 'heading';
+}
+
 /** The kind of a block of the document. */
 export function blockKind(node: Node): BlockKind {
   switch (node.type.name) {
-    case 'heading': {
-      const { level } = node.attrs;
-      return level === 1
-        ? 'heading1'
-        : level === 2
-          ? 'heading2'
-          : level === 3
-            ? 'heading3'
-            : 'heading';
-    }
+    case 'heading':
+      return headingKind(node.attrs.level);
     case 'bullet_list':
     case 'ordered_list':
       if (typeof node.firstChild?.attrs.checked === 'boolean') {

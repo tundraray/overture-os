@@ -62,6 +62,16 @@ export function blockUnder(
   return view.state.doc.resolve(pos).nodeAfter === null ? null : pos;
 }
 
+/** The height of the line between two neighbouring blocks; a missing one is past an end. */
+function lineBetween(
+  above: DOMRect | null,
+  below: DOMRect | null,
+): number | undefined {
+  if (above === null) return below?.top;
+
+  return below === null ? above.bottom : (above.bottom + below.top) / 2;
+}
+
 /** The gap between a block's neighbours nearest to the pointer: `index` blocks stand above it, and its line is at `y`. */
 export function gapAt(
   view: EditorView,
@@ -87,12 +97,7 @@ export function gapAt(
   const above = low === 0 ? null : rectOf(low - 1);
   const below = low === $pos.parent.childCount ? null : rectOf(low);
 
-  const line =
-    above === null
-      ? below?.top
-      : below === null
-        ? above.bottom
-        : (above.bottom + below.top) / 2;
+  const line = lineBetween(above, below);
 
   return line === undefined ? null : { index: low, y: line };
 }

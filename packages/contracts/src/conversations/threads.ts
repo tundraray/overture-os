@@ -146,6 +146,13 @@ export const ThreadListSectionSchema = SectionSchema.extend({
 });
 export type ThreadListSection = z.infer<typeof ThreadListSectionSchema>;
 
+/** The groups of the notification centre in their order. */
+export const ATTENTION_GROUPS = [
+  'waiting_for_you',
+  'new_answer',
+  'failed',
+] as const;
+
 /** How many conversations of the notification centre each group holds, over every page. */
 export const AttentionCountsSchema = z.object({
   waitingForYou: z.number().int().min(0),

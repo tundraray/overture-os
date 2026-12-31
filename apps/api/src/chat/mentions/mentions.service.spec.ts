@@ -7,7 +7,7 @@ import type {
   RootSession,
   ViewOperations,
 } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { MentionRef } from '@overture-os/contracts';
 import type {
   ConversationsRepository,
@@ -27,18 +27,6 @@ const DELETED_THREAD = '22222222-2222-4222-8222-222222222222';
 const MISSING = '33333333-3333-4333-8333-333333333333';
 const ANNA_TASK = '44444444-4444-4444-8444-444444444444';
 const SECRET = 'secret plans of anna';
-
-function stubLogger(): Logger {
-  const logger: Logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-
-  return logger;
-}
 
 /**
  * Doubles of the reads with the real reads' owner rules: a root only for its owner and never a deleted one, a task
@@ -141,7 +129,7 @@ function service(): MentionsService {
     taskReader,
     {} as IdentityUsersRepository,
     files,
-    stubLogger(),
+    silentLogger,
   );
 }
 

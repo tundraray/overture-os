@@ -159,9 +159,6 @@ export type EditorDefinition = AgentDefinition | SkillDefinition;
 /** A saved record a library page shows; a plugin and an app have pages of their own. */
 export type ShownRecord = Exclude<RecordDetail, { kind: 'plugin' | 'app' }>;
 
-/** A saved agent record. */
-export type AgentRecord = Extract<RecordDetail, { kind: 'agent' }>;
-
 /** A saved record the editor opens: an agent or a skill. */
 export type EditorRecord = Extract<RecordDetail, { kind: 'agent' | 'skill' }>;
 

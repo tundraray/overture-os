@@ -355,6 +355,7 @@ const SECRET_PATTERNS: readonly RegExp[] = [
 /**
  * Why a memory write looks unsafe, or `null`. A fixed list of forms, not a
  * judgement of meaning: an order in Russian or in other words passes, by design.
+ * @internal
  */
 export function memoryCheckReason(
   value: string,

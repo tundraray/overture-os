@@ -31,6 +31,7 @@ import {
   createScriptedEmbeddings,
   registerFixtureServers,
   removeServer,
+  toolCallRowsOf,
   type AccessGateDoubleOptions,
   type LibraryDouble,
   type LibraryDoubleRecord,
@@ -1120,4 +1121,44 @@ export async function sessionTaskRowsOf(
     .orderBy(asc(conversationTasks.number));
 
   return rows.map((row) => `${row.number} ${row.status} ${row.subject}`);
+}
+
+/** Agents the agent started, in the order of its starting calls (`start_agent`, `start_test_deep_agent`). */
+export async function startedChildrenOf(
+  harness: AgentsHarness,
+  agentId: string,
+): Promise<string[]> {
+  const calls = await toolCallRowsOf(harness.db, agentId);
+  return calls.flatMap((call) =>
+    call.childTaskId === null ? [] : [call.childTaskId],
+  );
+}
+
+/** Waits until the agent has started `count` children (1 by default) and returns the last of them. */
+export async function startedChild(
+  harness: AgentsHarness,
+  agentId: string,
+  count = 1,
+): Promise<string> {
+  const children = await waitFor(
+    () => startedChildrenOf(harness, agentId),
+    (started) => started.length >= count,
+    `child ${count} of agent ${agentId}`,
+  );
+
+  const child = children[count - 1];
+  if (child === undefined) {
+    throw new Error(`agent ${agentId} started no child ${count}`);
+  }
+
+  return child;
+}
+
+/** The text of a data envelope as the model reads it. */
+export function escaped(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }

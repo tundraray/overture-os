@@ -4,6 +4,7 @@ import { parseAgentsConfig } from '@overture-os/agents';
 import { createScriptedModel } from '@overture-os/agents/testing';
 import { createCodeRunner } from '@overture-os/code-runner';
 import { consoleSink, createLogger } from '@overture-os/common';
+import { percentile } from '@overture-os/common/testing';
 import { newUser } from '@overture-os/db/testing';
 import { createFixtureFiles, fixtureCallsOf } from '@overture-os/mcp-fixture';
 
@@ -50,12 +51,6 @@ const logger = createLogger({
   sinks: [consoleSink()],
   minLevel: 'info',
 });
-
-/** The nearest-rank 95th percentile. */
-function p95(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * 0.95) - 1] ?? Number.NaN;
-}
 
 const SEARCH_LOGS = `mcp__${LOGS_SERVER}__search_logs`;
 
@@ -236,13 +231,15 @@ describe('UC-N2: the empty script returns within 2 s (p95)', () => {
         p50Ms: Math.round(
           sorted[Math.ceil(sorted.length / 2) - 1] ?? Number.NaN,
         ),
-        p95Ms: Math.round(p95(durations)),
+        p95Ms: Math.round(percentile(durations, 0.95)),
         maxMs: Math.round(sorted.at(-1) ?? Number.NaN),
         targetMs: EMPTY_RUN_TARGET_MS,
       });
 
       // Then: p95 is within 2 s
-      expect(p95(durations)).toBeLessThanOrEqual(EMPTY_RUN_TARGET_MS);
+      expect(percentile(durations, 0.95)).toBeLessThanOrEqual(
+        EMPTY_RUN_TARGET_MS,
+      );
     },
     MEASUREMENT_MS,
   );

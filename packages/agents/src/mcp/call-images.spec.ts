@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import type { BytesSave, FileWrite } from '../files/conversation-files';
 
 import { saveCallImages } from './call-images';
-
-const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 // an image a call brought is held only to the file size limit, never to a count. Catches: an image
 // over the limit that stops the images after it, takes the call's `file`, or reaches the model without its note.
@@ -42,7 +40,7 @@ describe('saveCallImages', () => {
           { bytes: Buffer.from([4, 5]), declaredType: 'image/png' },
         ],
       },
-      SILENT,
+      silentLogger,
     );
 
     expect(saved).toEqual({

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import {
   NOTEPAD_TOOLS,
   TASK_LIST_TOOLS,
@@ -11,7 +11,6 @@ import {
   Db,
   McpAccountsRepository,
   McpServersRepository,
-  type Database,
 } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
@@ -21,6 +20,7 @@ import type { RunStart } from '../session/run-start';
 import type { Session } from '../session/sessions';
 import { subagentStart, type DeepAgentVersion } from '../start/deep-definition';
 import { type RecordHeader } from '../start/record-library';
+import { emptyDatabase } from '../testing';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import { ToolRegistry } from '../tools/tool-registry';
@@ -33,26 +33,12 @@ import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 
 const OWNER = 'user-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
-const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 const CTX = {
   ownerId: OWNER,
   taskId: 'agent-1',
-  logger: SILENT,
+  logger: silentLogger,
 } as unknown as StepContext;
-
-/** A database whose every query resolves to no rows: the owner has no sessions yet. */
-function emptyDatabase(): Database {
-  const query: object = new Proxy(() => {}, {
-    get: (_target, property) =>
-      property === 'then'
-        ? (resolve: (rows: unknown[]) => void) => resolve([])
-        : query,
-    apply: () => query,
-  });
-
-  return query as Database;
-}
 
 // A declaration reads only the version its session names; the chat's listing also reads the owner's sessions.
 const DB = new Db(emptyDatabase());
@@ -92,7 +78,7 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     history: { visible: async () => [] },
     library: { version: async () => run.version },
     config: { maxDepth: MAX_DEPTH },
-    logger: SILENT,
+    logger: silentLogger,
     startTrainer: { tools: [] },
   } as unknown as Partial<BaseAgent>;
 }
@@ -417,7 +403,7 @@ function withTools(
       },
       connectServer: createConnectServerTool({
         accounts: { connectCard: async () => undefined },
-        logger: SILENT,
+        logger: silentLogger,
       }),
     } as unknown as BaseAgent['ownTools'],
   });

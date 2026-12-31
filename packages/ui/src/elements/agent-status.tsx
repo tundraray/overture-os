@@ -21,7 +21,7 @@ import type {
 
 import { cn, formatListTime, WAITING_GLYPH, WORKING_GLYPH } from '../lib';
 
-import { FadeSlot, StatusGlyph } from './status-glyph';
+import { FadeSlot, StatusGlyph, toneTransition } from './status-glyph';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 /** Hover time before the icon variant shows its label. */
@@ -236,8 +236,6 @@ export function DelegationStatusGlyph({
     />
   );
 }
-
-const toneTransition = 'transition-colors duration-(--duration-fast)';
 
 function ToneGlyph({
   look,

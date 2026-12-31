@@ -78,7 +78,7 @@ export type ReadyConnection =
   | { readonly kind: 'ready'; readonly connection: ProviderConnection }
   | { readonly kind: 'refused'; readonly reason: ProviderRefusalReason };
 
-/** The connection as a call takes it: `null` — the provider is not registered. */
+/** The connection as a call takes it: `null` — the provider is not registered. @internal */
 export function readyConnectionOf(
   connection: ProviderConnection | null,
 ): ReadyConnection {
@@ -378,7 +378,7 @@ function unreachableOf(error: unknown): CheckRefusal {
  * `unreachable`. It writes neither a ledger row nor an audit entry, and logs nothing — the request headers
  * carry the key; the caller logs the result.
  */
-export async function checkProvider(
+async function checkProvider(
   connection: ProviderConnection,
 ): Promise<ModelProviderCheck> {
   const request = providerAdapter(connection.kind).checkRequest(connection);
@@ -413,7 +413,7 @@ function parsedJson(text: string): unknown {
  * of the kind is `unreachable`. Newest first when the provider dates its models. It logs nothing: the requests
  * carry the key.
  */
-export async function loadProviderModels(
+async function loadProviderModels(
   connection: ProviderConnection,
 ): Promise<RegistryModelsLoad> {
   const adapter = providerAdapter(connection.kind);

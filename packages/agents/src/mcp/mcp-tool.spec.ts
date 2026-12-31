@@ -4,6 +4,7 @@ import type { McpToolSettings } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
 
 import type { ToolAccess } from '../shared/access-gate';
+import { listedTool } from '../testing';
 
 import {
   mcpAppCallVerdict,
@@ -18,19 +19,6 @@ import {
 // disabled tool read as enabled, `new_tools` not marking a tool not reviewed, a tool not reviewed trusted as reading
 // by the server's mark, a refresh clearing the marks of an earlier one, a known tool trusted as soon as its server
 // starts to mark it reading.
-
-/** A stored list item with the server's mark: `true`, `false`, or `null` — the server gave none. */
-function listed(tool: string, readOnly: boolean | null): ListedMcpTool {
-  return {
-    name: `mcp__tracker__${tool}`,
-    server: 'tracker',
-    tool,
-    description: '',
-    inputSchema: { type: 'object' },
-    readOnly,
-    display: {},
-  };
-}
 
 interface Row {
   readonly case: string;
@@ -136,7 +124,7 @@ describe('storedMcpTools', () => {
   ])('reads $case', ({ mark, settings, newTools, expected }) => {
     const [tool] =
       storedMcpTools({
-        tools: [listed('search', mark)],
+        tools: [listedTool('search', mark)],
         toolSettings: settings,
         newTools,
       }) ?? [];
@@ -194,47 +182,47 @@ describe('newToolsAfterRefresh', () => {
     {
       case: 'marks an added tool, keeps an earlier mark, drops the mark of a tool no longer listed',
       stored: [
-        listed('earlier', true),
-        listed('gone', true),
-        listed('old', true),
+        listedTool('earlier', true),
+        listedTool('gone', true),
+        listedTool('old', true),
       ],
       marked: ['earlier', 'gone'],
       refreshed: [
-        listed('added', false),
-        listed('earlier', true),
-        listed('old', true),
+        listedTool('added', false),
+        listedTool('earlier', true),
+        listedTool('old', true),
       ],
       expected: ['added', 'earlier'],
     },
     {
       case: 'marks a tool whose server mark turns from none to «reads»',
-      stored: [listed('search', null)],
-      refreshed: [listed('search', true)],
+      stored: [listedTool('search', null)],
+      refreshed: [listedTool('search', true)],
       expected: ['search'],
     },
     {
       case: 'marks a tool whose server mark turns from «changes» to «reads»',
-      stored: [listed('search', false)],
-      refreshed: [listed('search', true)],
+      stored: [listedTool('search', false)],
+      refreshed: [listedTool('search', true)],
       expected: ['search'],
     },
     {
       case: 'marks such a tool under a correction of the admin too',
-      stored: [listed('search', false)],
+      stored: [listedTool('search', false)],
       settings: { search: { readOnly: true } },
-      refreshed: [listed('search', true)],
+      refreshed: [listedTool('search', true)],
       expected: ['search'],
     },
     {
       case: 'does not mark a tool that stays «reads»',
-      stored: [listed('search', true)],
-      refreshed: [listed('search', true)],
+      stored: [listedTool('search', true)],
+      refreshed: [listedTool('search', true)],
       expected: [],
     },
     {
       case: 'does not mark a tool that turns from «reads» to «changes» or no mark',
-      stored: [listed('search', true), listed('list', true)],
-      refreshed: [listed('search', false), listed('list', null)],
+      stored: [listedTool('search', true), listedTool('list', true)],
+      refreshed: [listedTool('search', false), listedTool('list', null)],
       expected: [],
     },
   ])('$case', ({ stored, settings = {}, marked = [], refreshed, expected }) => {
@@ -259,7 +247,7 @@ describe('mcpAppCallVerdict', () => {
       url: 'https://tracker.test/mcp',
       mode: 'shared',
       enabled,
-      tools: [listed('read', true), listed('off', true)],
+      tools: [listedTool('read', true), listedTool('off', true)],
       toolSettings: { off: { enabled: false } },
       newTools: [],
       sharedToken: null,

@@ -89,14 +89,67 @@ export function ConnectCardView({
     void send('connect', typed);
   };
 
-  const errorLine =
-    failed && sent === 'connect'
-      ? t('failed', { server })
-      : failed && sent === 'notNow'
-        ? tAgents('decision.sendFailed')
-        : mode === 'oauth' && oauth.failed && !locked
-          ? tAccount('connectFailed', { server })
-          : null;
+  const errorText = (): string | null => {
+    if (failed && sent === 'connect') return t('failed', { server });
+    if (failed && sent === 'notNow') return tAgents('decision.sendFailed');
+
+    return mode === 'oauth' && oauth.failed && !locked
+      ? tAccount('connectFailed', { server })
+      : null;
+  };
+
+  const errorLine = errorText();
+
+  const signInAction = () => {
+    if (mode === 'token') {
+      return (
+        <ApprovalButton
+          label={pressed === 'connect' ? t('connecting') : t('connect')}
+          variant="default"
+          pressed={pressed === 'connect'}
+          busy={locked}
+          unavailable={empty}
+          describedBy={empty && !busy ? reasonId : undefined}
+          onClick={connect}
+        />
+      );
+    }
+
+    if ('begin' in oauth) {
+      return (
+        <ApprovalButton
+          variant="default"
+          label={t(pendingOAuth ? 'signingIn' : 'signIn', { server })}
+          pressed={pendingOAuth}
+          busy={locked}
+          onClick={() => void oauth.begin()}
+        />
+      );
+    }
+
+    return (
+      <a
+        href={oauth.href}
+        aria-disabled={locked || undefined}
+        className={cn(
+          buttonVariants({ variant: 'default', size: 'sm' }),
+          'aria-disabled:pointer-events-none aria-disabled:opacity-50',
+        )}
+        onClick={(event) => {
+          if (locked) {
+            event.preventDefault();
+            return;
+          }
+
+          oauth.onSignIn?.();
+          setSigningIn(true);
+        }}
+      >
+        {signingIn && <StatusGlyph Icon={LoaderCircleIcon} spinning />}
+        {signingIn ? t('signingIn', { server }) : t('signIn', { server })}
+      </a>
+    );
+  };
 
   return (
     <WaitingCard
@@ -141,46 +194,7 @@ export function ConnectCardView({
       }
       actions={
         <>
-          {mode === 'token' ? (
-            <ApprovalButton
-              label={pressed === 'connect' ? t('connecting') : t('connect')}
-              variant="default"
-              pressed={pressed === 'connect'}
-              busy={locked}
-              unavailable={empty}
-              describedBy={empty && !busy ? reasonId : undefined}
-              onClick={connect}
-            />
-          ) : 'begin' in oauth ? (
-            <ApprovalButton
-              variant="default"
-              label={t(pendingOAuth ? 'signingIn' : 'signIn', { server })}
-              pressed={pendingOAuth}
-              busy={locked}
-              onClick={() => void oauth.begin()}
-            />
-          ) : (
-            <a
-              href={oauth.href}
-              aria-disabled={locked || undefined}
-              className={cn(
-                buttonVariants({ variant: 'default', size: 'sm' }),
-                'aria-disabled:pointer-events-none aria-disabled:opacity-50',
-              )}
-              onClick={(event) => {
-                if (locked) {
-                  event.preventDefault();
-                  return;
-                }
-
-                oauth.onSignIn?.();
-                setSigningIn(true);
-              }}
-            >
-              {signingIn && <StatusGlyph Icon={LoaderCircleIcon} spinning />}
-              {signingIn ? t('signingIn', { server }) : t('signIn', { server })}
-            </a>
-          )}
+          {signInAction()}
           {'cancel' in oauth && pendingOAuth && (
             <ApprovalButton
               label={cancelText('cancel')}

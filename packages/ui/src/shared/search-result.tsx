@@ -28,10 +28,23 @@ const TITLE_VISIBLE_START = 16;
 /** How much of the title stays before the found word once the start is cut. */
 const TITLE_LEAD = 8;
 
+/** Where the title is cut for a found word starting at `found`. */
+function titleCut(text: string, found: number): number {
+  const lead = found - TITLE_LEAD;
+  const space = text.lastIndexOf(' ', lead);
+  // A word that would push the found one out of sight again is left out whole: the title starts at the next word.
+  const next = text.indexOf(' ', lead);
+
+  if (space >= found - TITLE_VISIBLE_START) return space + 1;
+
+  return next !== -1 && next < found ? next + 1 : found;
+}
+
 /**
  * The title from a word boundary shortly before its first found range, after «…», when that range starts past
  * the visible start; otherwise the title as it is. Only a space is a boundary: a hyphenated word stays whole. The
  * ranges move with the text.
+ * @internal
  */
 export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   const first = marks[0];
@@ -39,18 +52,7 @@ export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
     return { text, marks };
   }
 
-  const lead = first.start - TITLE_LEAD;
-  const space = text.lastIndexOf(' ', lead);
-  // A word that would push the found one out of sight again is left out whole: the title starts at the next word.
-  const next = text.indexOf(' ', lead);
-
-  const cut =
-    space >= first.start - TITLE_VISIBLE_START
-      ? space + 1
-      : next !== -1 && next < first.start
-        ? next + 1
-        : first.start;
-
+  const cut = titleCut(text, first.start);
   const shift = cut - 1;
   return {
     text: `…${text.slice(cut)}`,

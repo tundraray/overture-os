@@ -57,6 +57,9 @@ type OptionListOther = {
 const OTHER = 'other';
 const optionValue = (index: number): string => `o${index}`;
 
+const chosenValue = (index: number): string | null =>
+  index === -1 ? null : optionValue(index);
+
 const ROW =
   'flex min-w-0 items-start gap-3 rounded-md px-3 py-2 text-ui touch:min-h-10';
 
@@ -229,12 +232,7 @@ export function OptionList({
     selected.includes(option.label),
   );
 
-  const value =
-    other?.chosen === true
-      ? OTHER
-      : chosenIndex === -1
-        ? null
-        : optionValue(chosenIndex);
+  const value = other?.chosen === true ? OTHER : chosenValue(chosenIndex);
 
   return (
     <RadioGroup

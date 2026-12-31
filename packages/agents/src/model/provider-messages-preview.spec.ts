@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
+import { agentMessageEntry, userMessageEntry } from '../testing';
 import { resultForModel } from '../tools/results/large-result';
 
 import type { AgentTurnMessage } from './mastra-turn';
@@ -93,28 +94,6 @@ const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
     },
   };
 };
-
-const userMessage = (seq: number, text: string): HistoryEntry => ({
-  seq,
-  kind: 'user_message',
-  createdAt: AT,
-  content: {
-    text,
-    tools: [],
-    sentAt: null,
-    files: [],
-    mentions: [],
-    context: null,
-    installationId: null,
-  },
-});
-
-const agentMessage = (seq: number, text: string): HistoryEntry => ({
-  seq,
-  kind: 'agent_message',
-  createdAt: AT,
-  content: { text, agentId: 'parent-1' },
-});
 
 const compaction = (seq: number, summary: string): HistoryEntry => ({
   seq,
@@ -227,8 +206,8 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       previewChars: PREVIEW_CHARS,
       entries: [
         compaction(4, long),
-        userMessage(5, long),
-        agentMessage(6, long),
+        userMessageEntry(5, long, AT),
+        agentMessageEntry(6, long, AT),
       ],
       expected: [
         {

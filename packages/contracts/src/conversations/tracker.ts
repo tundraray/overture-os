@@ -47,6 +47,17 @@ const LocalDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** ISO day of the week: 1 — Monday, 7 — Sunday. */
 const IsoDaySchema = z.number().int().min(1).max(7);
 
+/** English names of the ISO days, Monday first: the name of day `n` is at `n - 1`. */
+export const WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
 /** When a task runs; date and time are local in the time zone beside the rule. */
 export const TrackerRuleSchema = z.discriminatedUnion('kind', [
   z.object({

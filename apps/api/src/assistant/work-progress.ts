@@ -1,6 +1,7 @@
 import { isQuestion } from '@overture-os/agents';
 import { subAgentPath, TaskStatusSchema } from '@overture-os/contracts';
 import type { TreeTaskRow, UnfinishedTaskRow } from '@overture-os/db';
+import { isFinished } from '@overture-os/runtime';
 
 import type { WorkRecords } from './work-records';
 import { subtrees, type WorkScope } from './work-scope';
@@ -35,8 +36,7 @@ export const directionPlace = ({
   path: subAgentPath(rootId, taskId),
 });
 
-const { completed, failed, stopped, waiting } = TaskStatusSchema.enum;
-const ENDED: readonly string[] = [completed, failed, stopped];
+const { failed, waiting } = TaskStatusSchema.enum;
 
 /** What goes on in the directions of an item and what waits or failed inside it. */
 export function progressOf(
@@ -85,7 +85,7 @@ export function progressOf(
 
   return {
     working: directions
-      .filter((task) => !ENDED.includes(task.status) && isWorkedOn(task))
+      .filter((task) => !isFinished(task.status) && isWorkedOn(task))
       .map(directionPlace),
     blocks: [
       ...blocks,

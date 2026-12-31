@@ -164,6 +164,12 @@ function fieldOf(
   }
 }
 
+function textFormatOf(format: string | undefined): 'email' | 'url' | 'plain' {
+  if (format === 'email') return 'email';
+
+  return format === 'uri' ? 'url' : 'plain';
+}
+
 function textField(
   common: Pick<FieldDraft, 'id' | 'label' | 'hint' | 'required'>,
   property: Extract<PrimitiveSchemaDefinition, { readonly maxLength?: number }>,
@@ -171,12 +177,7 @@ function textField(
   return {
     kind: 'text',
     ...common,
-    format:
-      property.format === 'email'
-        ? 'email'
-        : property.format === 'uri'
-          ? 'url'
-          : 'plain',
+    format: textFormatOf(property.format),
     minLength: atLeastOne(property.minLength),
     maxLength: property.maxLength,
     default: property.default,

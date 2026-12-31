@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   createLatch,
   createLibraryDouble,
@@ -28,10 +27,13 @@ import {
   ledgerRowsOf,
   LOST_ANSWER,
   setRootRecord,
+  startedChild,
+  startedChildrenOf,
   TEST_MODEL_CHOSEN,
   TEST_MODEL_DEFAULT,
   testRecord,
   toolCallRowsOf,
+  toolOutputOf,
   waitForTaskStatus,
   ZOMBIE_RUNTIME,
   type AgentsHarness,
@@ -65,37 +67,6 @@ function startAgent(args: {
 /** Every built-in tool a record may hold, as the built-in `general-purpose` record has them. */
 const ALL_RECORD_TOOLS = RecordToolSchema.options;
 
-/** Agents the agent started, in the order of its starting calls (`start_agent`, `start_test_deep_agent`). */
-async function startedChildrenOf(
-  harness: AgentsHarness,
-  agentId: string,
-): Promise<(string | undefined)[]> {
-  const calls = await toolCallRowsOf(harness.db, agentId);
-  return calls.flatMap((call) =>
-    call.childTaskId === null ? [] : [call.childTaskId],
-  );
-}
-
-/** Waits until the agent has started `count` children (1 by default) and returns the last of them. */
-async function startedChild(
-  harness: AgentsHarness,
-  agentId: string,
-  count = 1,
-): Promise<string> {
-  const children = await waitFor(
-    () => startedChildrenOf(harness, agentId),
-    (started) => started.length >= count,
-    `child ${count} of agent ${agentId}`,
-  );
-
-  const child = children[count - 1];
-  if (child === undefined) {
-    throw new Error(`agent ${agentId} started no child ${count}`);
-  }
-
-  return child;
-}
-
 /** A parent's end notices as `<status>[ <reason>][ <report>]`. */
 function noticeSummaries(notices: readonly ChildNotice[]): string[] {
   return notices.map(({ payload }) =>
@@ -122,30 +93,6 @@ async function auditLinesOf(
       ...(call.refusalReason === null ? [] : [call.refusalReason]),
       call.startedAt !== null && call.finishedAt !== null ? 'timed' : 'untimed',
     ].join(' '),
-  );
-}
-
-/** What the model got as the result of one of its earlier tool calls, as text. */
-function toolOutputOf(
-  messages: readonly AgentTurnMessage[],
-  toolCallId: string | undefined,
-): string {
-  for (const message of messages) {
-    if (message.role !== 'tool') continue;
-
-    const result = message.results.find(
-      (candidate) => candidate.toolCallId === toolCallId,
-    );
-
-    if (result !== undefined) {
-      return typeof result.output === 'string'
-        ? result.output
-        : JSON.stringify(result.output);
-    }
-  }
-
-  throw new Error(
-    `The model input holds no result of call ${String(toolCallId)}`,
   );
 }
 

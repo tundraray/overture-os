@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
-import type {
-  AttentionCounts,
-  ConversationState,
-  ThreadListItem,
+import {
+  ATTENTION_GROUPS,
+  type AttentionCounts,
+  type ConversationState,
+  type ThreadListItem,
 } from '@overture-os/contracts';
 
 import {
+  compareCodeUnits,
   CursorTimeSchema,
   decodeCursor,
   httpError,
@@ -14,9 +16,7 @@ import {
   pageOf,
 } from '../../common';
 
-/** The groups of the notification centre in their order. */
-const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;
-type AttentionState = (typeof GROUPS)[number];
+type AttentionState = (typeof ATTENTION_GROUPS)[number];
 
 /** Position of the last conversation of a page: its group's index, its `stateAt` in ms and its id. */
 export type AttentionCursor = { g: number; u: number; i: string };
@@ -26,7 +26,7 @@ const AttentionCursorSchema = z.strictObject({
     .number()
     .int()
     .min(0)
-    .max(GROUPS.length - 1),
+    .max(ATTENTION_GROUPS.length - 1),
   u: CursorTimeSchema,
   i: z.string().refine(isUuid),
 });
@@ -47,7 +47,7 @@ export interface AttentionPage {
 const isAttention = (
   state: ConversationState | null,
 ): state is AttentionState =>
-  (GROUPS as readonly (ConversationState | null)[]).includes(state);
+  (ATTENTION_GROUPS as readonly (ConversationState | null)[]).includes(state);
 
 /** The position of a conversation in an attention state; such a conversation always has its `stateAt`. */
 function positionOf(item: ThreadListItem): AttentionCursor {
@@ -56,7 +56,7 @@ function positionOf(item: ThreadListItem): AttentionCursor {
   }
 
   return {
-    g: GROUPS.indexOf(item.state),
+    g: ATTENTION_GROUPS.indexOf(item.state),
     u: Date.parse(item.stateAt),
     i: item.id,
   };
@@ -64,7 +64,7 @@ function positionOf(item: ThreadListItem): AttentionCursor {
 
 /** Order of the centre: group, then `stateAt` newest first, then id descending (code units). */
 function compare(a: AttentionCursor, b: AttentionCursor): number {
-  return a.g - b.g || b.u - a.u || (a.i < b.i ? 1 : a.i > b.i ? -1 : 0);
+  return a.g - b.g || b.u - a.u || compareCodeUnits(b.i, a.i);
 }
 
 /**

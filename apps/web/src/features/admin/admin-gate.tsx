@@ -30,13 +30,8 @@ export function AdminGate({ route }: AdminGateProps) {
   // An administrator's screen titles the tab itself (`PageHeader`); until the right is known the tab names the panel
   // only, so a refused user never sees a section's title. the tab title of the panel names neither a section of the
   // panel nor a record.
-  useDocumentTitle(
-    right === 'denied'
-      ? pageTitle(t('title'))
-      : right === 'unknown'
-        ? pageTitle(titles.panel)
-        : undefined,
-  );
+  const heldTitle = right === 'denied' ? t('title') : titles.panel;
+  useDocumentTitle(right === 'admin' ? undefined : pageTitle(heldTitle));
 
   if (right === 'denied') return <ThreadNotice variant="no-access" />;
 

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { ProjectFolderAction } from '@overture-os/contracts';
 
 import type { AskServer } from '../command-channel';
@@ -24,7 +24,6 @@ import { readOutput } from './program-output';
 // Real programs and repositories are slow to start on a busy computer.
 vi.setConfig({ testTimeout: 30_000 });
 
-const logger = createLogger({ sinks: [], minLevel: 'error' });
 let base: string;
 let folder: string;
 
@@ -48,7 +47,7 @@ const act = (
 ) =>
   runFolderAction(
     { action, args },
-    { folder, deadline: Date.now() + timeoutMs, signal, logger },
+    { folder, deadline: Date.now() + timeoutMs, signal, logger: silentLogger },
     send,
   );
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 
 import {
   AgentContentSchema,
@@ -33,32 +34,38 @@ import {
   type FixtureProcess,
   type FixtureSource,
 } from '@overture-os/mcp-fixture';
-import type { CallUsage } from '@overture-os/runtime';
+import { systemClock, type CallUsage } from '@overture-os/runtime';
 
 import {
   CATALOGUE_HEADINGS,
-  COMPACTION_REQUEST,
-  LEADING_SENT_LINE,
-  MODE_HEADINGS,
   serverToolsHeading,
   UNAVAILABLE_HEADING,
-} from './agent';
+} from './agent/step/catalogue-sections';
+import { COMPACTION_REQUEST } from './agent/step/compaction-step';
+import { MODE_HEADINGS } from './agent/step/mode-sections';
 import { McpError, type McpRegistry, type McpServerWrite } from './mcp';
+import { type ListedMcpTool } from './mcp/mcp-tool';
+import type {
+  AgentsProviders,
+  AgentToolCall,
+  AgentTurnMessage,
+  AgentTurnModelClient,
+  EmbeddingClient,
+  EmbeddingInputType,
+} from './model';
+import type {
+  AgentTurnCall,
+  AgentTurnGeneration,
+  StreamTurnOptions,
+} from './model/mastra-turn';
+import { ModelClient } from './model/model-client';
 import {
   OPENED_RESULT_HEADING,
-  readyConnectionOf,
   SUMMARY_HEADING,
-  type AgentsProviders,
-  type AgentToolCall,
-  type AgentTurnCall,
-  type AgentTurnGeneration,
-  type AgentTurnMessage,
-  type AgentTurnModelClient,
-  type EmbeddingClient,
-  type EmbeddingInputType,
-  type StreamTurnOptions,
-} from './model';
+} from './model/provider-messages';
+import { readyConnectionOf } from './model/providers/provider-registry';
 import { foldCalls, History } from './session';
+import { type HistoryEntry } from './session/history-entries';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './shared';
 import {
   cliExecutorOf,
@@ -66,7 +73,8 @@ import {
   type RecordLibrary,
   type ResolvedAgent,
 } from './start';
-import { LOAD_TOOLS_TOOL, type VectorStore } from './tools';
+import { LOAD_TOOLS_TOOL } from './tools';
+import type { VectorStore } from './tools/memory/vector-store';
 
 /**
  * The scripted model of the integration tests (a test double of the package's contract,
@@ -343,6 +351,15 @@ function resolveWaiters(
   }
 }
 
+function finishReasonOf(
+  cutOff: true | undefined,
+  callCount: number,
+): 'length' | 'tool-calls' | 'stop' {
+  if (cutOff) return 'length';
+
+  return callCount > 0 ? 'tool-calls' : 'stop';
+}
+
 /**
  * Answers a call as the provider would stream it: after the latch (if any), each text part goes to
  * `onText` in order, then, after `latchAfterText` (if any), the generation with the tool calls
@@ -376,11 +393,7 @@ async function streamAnswer(
   }
 
   return {
-    finishReason: answer.cutOff
-      ? 'length'
-      : calls.length > 0
-        ? 'tool-calls'
-        : 'stop',
+    finishReason: finishReasonOf(answer.cutOff, calls.length),
     text: parts.join(''),
     reasoning: [],
     toolCalls: calls,
@@ -761,6 +774,9 @@ export function toldState(
 ): string {
   return [call.instructions, ...platformMessages(call.messages)].join('\n\n');
 }
+
+/** The sent line and its line break at the start of a user's message, as the model reads it. */
+const LEADING_SENT_LINE = /^\[Sent \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n/;
 
 /** The text of a user message as the user wrote it: `userText` without the sent line the model reads before it. */
 export function typedText(
@@ -1581,4 +1597,137 @@ export async function registerFixtureServers(
       sharedToken: FIXTURE_SHARED_TOKEN,
     });
   }
+}
+
+/** A database whose every query resolves to no rows. */
+export function emptyDatabase(): Database {
+  const query: object = new Proxy(() => {}, {
+    get: (_target, property) =>
+      property === 'then'
+        ? (resolve: (rows: unknown[]) => void) => resolve([])
+        : query,
+    apply: () => query,
+  });
+
+  return query as Database;
+}
+
+/** The usage of a short model answer, the one a ledger row is checked against. */
+export const FIXTURE_USAGE: CallUsage = {
+  inputTokens: 10,
+  outputTokens: 2,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};
+
+/** The verdict that allows a model, with a price its ledger row must carry unchanged. */
+export const ALLOWED_VERDICT = {
+  kind: 'allowed',
+  price: {
+    prices: {
+      inputUsdPerMTok: 3,
+      outputUsdPerMTok: 15,
+      cacheReadUsdPerMTok: 0.3,
+      cacheWriteUsdPerMTok: 3.75,
+    },
+    longContext: null,
+  },
+  reasoningLevels: [],
+  vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
+  contextWindowTokens: null,
+} satisfies ModelVerdict;
+
+/** The verdict of an owner whose monthly quota is spent. */
+export const QUOTA_REFUSAL = {
+  kind: 'refused',
+  reason: 'quota_exhausted',
+  spentUsd: 20,
+  quotaUsd: 20,
+  month: '2026-11',
+} satisfies ModelVerdict;
+
+/** A stored tool list item with the server's reading mark; `null` — the server gave none. */
+export function listedTool(
+  tool: string,
+  readOnly: boolean | null,
+): ListedMcpTool {
+  return {
+    name: `mcp__tracker__${tool}`,
+    server: 'tracker',
+    tool,
+    description: '',
+    inputSchema: { type: 'object' },
+    readOnly,
+    display: {},
+  };
+}
+
+export const START_AGENT_ARGS = z.object({
+  description: z.string(),
+  agent: z.string(),
+  prompt: z.string(),
+});
+
+type ModelClientArgs = ConstructorParameters<typeof ModelClient>;
+
+/** A model client over the given doubles that reads no files. */
+export function createTestModelClient(deps: {
+  turnClient: ModelClientArgs[0];
+  ledger: ModelClientArgs[1];
+  logger: ModelClientArgs[2];
+  access: ModelClientArgs[3];
+  providers: ModelClientArgs[4];
+  audit: ModelClientArgs[5];
+  clock?: ModelClientArgs[6];
+  onTextDelta?: ModelClientArgs[8];
+}): ModelClient {
+  return new ModelClient(
+    deps.turnClient,
+    deps.ledger,
+    deps.logger,
+    deps.access,
+    deps.providers,
+    deps.audit,
+    deps.clock ?? systemClock,
+    { bytesOf: async () => undefined },
+    deps.onTextDelta ?? (() => {}),
+  );
+}
+
+/** A user's message of a chat, with nothing attached. */
+export function userMessageEntry(
+  seq: number,
+  text: string,
+  createdAt: Date,
+): HistoryEntry {
+  return {
+    seq,
+    kind: 'user_message',
+    createdAt,
+    content: {
+      text,
+      tools: [],
+      sentAt: null,
+      files: [],
+      mentions: [],
+      context: null,
+      installationId: null,
+    },
+  };
+}
+
+/** A message another agent sent. */
+export function agentMessageEntry(
+  seq: number,
+  text: string,
+  createdAt: Date,
+): HistoryEntry {
+  return {
+    seq,
+    kind: 'agent_message',
+    createdAt,
+    content: { text, agentId: 'parent-1' },
+  };
 }

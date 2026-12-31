@@ -114,24 +114,29 @@ export function FolderChanges({
   const tab: FolderTab = { plugin, folder, refresh };
 
   const reading = listed && state.reloading;
+
+  const changes = () => {
+    if (state.kind === 'loading') return <ChangesSkeleton />;
+
+    return listed ? (
+      <FolderFiles
+        tab={tab}
+        changes={props.changes}
+        reading={reading}
+        addAction={props.addAction}
+      />
+    ) : (
+      <NoChangesRead tab={tab} failure={state} addAction={props.addAction} />
+    );
+  };
+
   return (
     <div
       {...bindSource?.()}
       aria-busy={state.kind === 'loading' || reading || undefined}
       className="flex min-w-0 flex-col gap-3"
     >
-      {state.kind === 'loading' ? (
-        <ChangesSkeleton />
-      ) : listed ? (
-        <FolderFiles
-          tab={tab}
-          changes={props.changes}
-          reading={reading}
-          addAction={props.addAction}
-        />
-      ) : (
-        <NoChangesRead tab={tab} failure={state} addAction={props.addAction} />
-      )}
+      {changes()}
     </div>
   );
 }

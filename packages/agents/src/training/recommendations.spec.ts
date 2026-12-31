@@ -1,11 +1,12 @@
 import type {
+  Attempt,
   AttemptOutcome,
   RoundEnd,
   Standing,
   TrainingStatus,
 } from '@overture-os/contracts';
 
-import { roundRecommendations, type RoundAttempt } from './recommendations';
+import { roundStandings } from './recommendations';
 
 interface Side {
   readonly solved: number;
@@ -75,9 +76,42 @@ const shown = (standing: Standing | null): string | null => {
     : standing.kind;
 };
 
+/** The only round of a training whose attempts ended as `outcomes`, on the versions from 4 on. */
+function standingsOf(
+  outcomes: readonly (AttemptOutcome | null)[],
+  state: { roundEnd?: RoundEnd | null; status?: TrainingStatus } = {},
+) {
+  const versions = outcomes.map((_, index) => ({
+    id: `version-${index + 4}`,
+    number: index + 4,
+  }));
+
+  const attempts = outcomes.map(
+    (outcome, index) =>
+      ({
+        round: 1,
+        number: index + 1,
+        versionId: `version-${index + 4}`,
+        outcome,
+      }) as Attempt,
+  );
+
+  return roundStandings({
+    training: {
+      id: 'training',
+      attempts,
+      roundEnds: [state.roundEnd ?? null],
+    },
+    round: 1,
+    versions,
+    status: state.status ?? 'running',
+    spentUsd: 1.5,
+  });
+}
+
 // Catches: a wrong choice of a recommendation, a tie resolved the wrong way, an attempt not better than the base
 //   recommended, a recommendation in a stopped round, a payback without a cost recommendation.
-describe('roundRecommendations', () => {
+describe('the recommendations of a round', () => {
   it.each<
     [
       string,
@@ -168,29 +202,18 @@ describe('roundRecommendations', () => {
       30,
     ],
   ])('%s', (_, outcomes, state, standings, payback) => {
-    const attempts: RoundAttempt[] = outcomes.map((outcome, index) => ({
-      number: index + 1,
-      version: index + 4,
-      outcome,
-    }));
-
-    const result = roundRecommendations({
-      attempts,
-      roundEnd: state.roundEnd ?? null,
-      status: state.status ?? 'running',
-      spentUsd: 1.5,
-    });
+    const result = standingsOf(outcomes, state);
 
     expect(result.standings.map(shown)).toEqual(standings);
     expect(result.payback).toBe(payback);
 
     expect(result.trainingRound?.recommended).toEqual(
-      attempts.flatMap((attempt, index) =>
-        result.standings[index]?.kind === 'recommended'
+      result.standings.flatMap((standing, index) =>
+        standing?.kind === 'recommended'
           ? [
               {
-                version: attempt.version,
-                attempt: attempt.number,
+                version: index + 4,
+                attempt: index + 1,
                 as: standings[index]?.split('+'),
               },
             ]
@@ -200,13 +223,6 @@ describe('roundRecommendations', () => {
   });
 
   it('no assessed attempt -> no round outcome', () => {
-    expect(
-      roundRecommendations({
-        attempts: [{ number: 1, version: 2, outcome: null }],
-        roundEnd: null,
-        status: 'running',
-        spentUsd: 1,
-      }).trainingRound,
-    ).toBeNull();
+    expect(standingsOf([null]).trainingRound).toBeNull();
   });
 });

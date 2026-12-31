@@ -51,6 +51,26 @@ const LOG_EVENT = 'admin: server tool';
 const serverClass = (tool: McpToolView): boolean =>
   !tool.isNew && tool.serverReadOnly === true;
 
+/** The announcement of a saved change: of the class unless the change switched the tool. */
+function announcementOf(body: UpdateMcpToolBody, view: McpToolView) {
+  if (body.enabled === undefined) {
+    return view.readOnly
+      ? 'admin.servers.tools.announce.reads'
+      : 'admin.servers.tools.announce.changes';
+  }
+
+  return view.enabled
+    ? 'admin.servers.tools.announce.enabled'
+    : 'admin.servers.tools.announce.disabled';
+}
+
+/** The server's own mark of a tool; `none` — the server gives none. */
+function serverMarkOf(serverReadOnly: McpToolView['serverReadOnly']) {
+  if (serverReadOnly === null) return 'none';
+
+  return serverReadOnly ? 'reads' : 'changes';
+}
+
 /** Each tool keeps the group it had when the tab opened; a tool the list did not have yet takes its own. */
 const placeTools = (
   placed: ReadonlyMap<string, ToolGroup>,
@@ -369,16 +389,7 @@ function ToolSettingsRow({
 
     onSaved(view);
 
-    const announce =
-      body.enabled === undefined
-        ? view.readOnly
-          ? 'admin.servers.tools.announce.reads'
-          : 'admin.servers.tools.announce.changes'
-        : view.enabled
-          ? 'admin.servers.tools.announce.enabled'
-          : 'admin.servers.tools.announce.disabled';
-
-    announcer.getState().announce(announce, { tool: title });
+    announcer.getState().announce(announcementOf(body, view), { tool: title });
   };
 
   /** settings-form, saving in place: the control stands in its new position and is unavailable until the answer. */
@@ -425,12 +436,7 @@ function ToolSettingsRow({
 
   const saving = pending !== null;
 
-  const serverMark =
-    tool.serverReadOnly === null
-      ? 'none'
-      : tool.serverReadOnly
-        ? 'reads'
-        : 'changes';
+  const serverMark = serverMarkOf(tool.serverReadOnly);
 
   return (
     <li

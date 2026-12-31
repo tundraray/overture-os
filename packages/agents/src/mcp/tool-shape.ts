@@ -6,7 +6,7 @@ import type { McpTool } from './mcp-tool';
  * The longest shape block in characters — header, text and truncation mark — appended to an MCP tool's
  * description for the model. A code constant: no setting, no environment variable.
  */
-export const TOOL_SHAPE_LIMIT = 1500;
+const TOOL_SHAPE_LIMIT = 1500;
 
 const SHAPE_HEADER = 'Result structure (structuredContent):';
 const SHAPE_TRUNCATED = '(result structure truncated)';

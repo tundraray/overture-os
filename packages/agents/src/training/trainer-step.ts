@@ -196,16 +196,7 @@ export async function runTrainerStep(
   const input: StepInput = { trainer, ctx, training, pool };
   const open = openAttemptOf(training);
 
-  const plan =
-    open === undefined
-      ? await baseStep(input)
-      : open.versionId === null
-        ? await roundSummary(
-            input,
-            training.attempts,
-            proposalClosed(pool, open) ? 'nothing_to_improve' : 'budget',
-          )
-        : await attemptStep(input, open);
+  const plan = await planStep(input, open);
 
   ctx.logger.info('trainer step', {
     trainingId: training.id,
@@ -304,22 +295,7 @@ async function withRunsReset(
 ): Promise<AgentTrainingRow> {
   const open = openAttemptOf(training);
 
-  const roundHasAttempts = training.attempts.some(
-    (attempt) => attempt.round === training.round,
-  );
-
-  const ids =
-    open === undefined
-      ? roundHasAttempts
-        ? []
-        : training.baseReplays.flatMap((replay) =>
-            replay.replayId === null ? [] : [replay.replayId],
-          )
-      : open.pairs.flatMap((pair) =>
-          decided(pair)
-            ? []
-            : [pair.replayId, pair.judgeRunId].filter((id) => id !== null),
-        );
+  const ids = openRunIds(training, open);
 
   if (ids.length === 0) return training;
 
@@ -396,6 +372,45 @@ async function replayStart(
         prompt: await trainer.history.taskText(pastId),
         description: past.description,
       };
+}
+
+/** What the step does next: the base runs, the summary of a finished round, or the open attempt. */
+async function planStep(
+  input: StepInput,
+  open: ReturnType<typeof openAttemptOf>,
+): Promise<Plan> {
+  if (open === undefined) return baseStep(input);
+  if (open.versionId !== null) return attemptStep(input, open);
+
+  return roundSummary(
+    input,
+    input.training.attempts,
+    proposalClosed(input.pool, open) ? 'nothing_to_improve' : 'budget',
+  );
+}
+
+/** The runs whose statuses decide what to reset: of the open attempt, else of the base of a round without attempts. */
+function openRunIds(
+  training: AgentTrainingRow,
+  open: ReturnType<typeof openAttemptOf>,
+): string[] {
+  if (open !== undefined) {
+    return open.pairs.flatMap((pair) =>
+      decided(pair)
+        ? []
+        : [pair.replayId, pair.judgeRunId].filter((id) => id !== null),
+    );
+  }
+
+  const roundHasAttempts = training.attempts.some(
+    (attempt) => attempt.round === training.round,
+  );
+
+  if (roundHasAttempts) return [];
+
+  return training.baseReplays.flatMap((replay) =>
+    replay.replayId === null ? [] : [replay.replayId],
+  );
 }
 
 /**

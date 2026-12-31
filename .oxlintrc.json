@@ -21,6 +21,7 @@
     "max-depth": ["error", 3],
     "no-else-return": "error",
     "no-multi-assign": "error",
+    "no-nested-ternary": "error",
     "no-param-reassign": "error",
     "no-unneeded-ternary": "error",
     "no-useless-computed-key": "error",

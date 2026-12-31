@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createLatch } from '@overture-os/agents/testing';
@@ -11,21 +10,20 @@ import {
   TrackerTaskViewSchema,
   type ConversationView,
   type DelayedMessage,
-  type HistoryEntry,
 } from '@overture-os/contracts';
-import { waitFor } from '@overture-os/db/testing';
-import { systemClock, type Clock } from '@overture-os/runtime';
+import { settableClock } from '@overture-os/runtime/testing';
 
 import { DelayedMessagesService } from '../src/chat/delayed/delayed-messages.service';
 
+import { runModel } from './support/access';
 import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+  chatApi,
+  expectBody,
+  expectError,
+  untilMessagesAnswered,
+  userEntries,
+  type ChatApi,
+} from './support/api';
 import { chatReplies } from './support/chat-replies';
 import {
   appOfBoot,
@@ -33,28 +31,12 @@ import {
   type TestApp,
   type TestAppOptions,
 } from './support/createTestApp';
-import { pointBuiltinsAt } from './support/library';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 const TEST_TIMEOUT_MS = 180_000;
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
-
-/** A clock whose `now` the test sets; timers are the system's. */
-interface SettableClock extends Clock {
-  set(now: Date): void;
-}
-
-function settableClock(start: Date): SettableClock {
-  let current = start;
-  return {
-    now: () => current,
-    setTimer: (ms, callback) => systemClock.setTimer(ms, callback),
-    set: (now) => {
-      current = now;
-    },
-  };
-}
 
 /** Every case lives on a day of its own; the clock only moves forward. */
 const clock = settableClock(new Date('2031-01-06T08:00:00Z'));
@@ -77,34 +59,8 @@ function pass(): Promise<boolean> {
   return harness.app.get(DelayedMessagesService).pass();
 }
 
-type UserEntry = Extract<HistoryEntry, { kind: 'task' | 'user_message' }>;
-
-function userEntries(view: ConversationView): UserEntry[] {
-  return view.entries.filter(
-    (entry): entry is UserEntry =>
-      entry.kind === 'task' || entry.kind === 'user_message',
-  );
-}
-
 function texts(view: ConversationView): string[] {
   return userEntries(view).map((entry) => entry.content.text);
-}
-
-/** Waits until the conversation is free with `count` messages of the user, the last answered. */
-function untilIdle(
-  api: ChatApi,
-  threadId: string,
-  count: number,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) =>
-      view.chat.status === 'idle' &&
-      view.pending.length === 0 &&
-      userEntries(view).length === count &&
-      view.entries.at(-1)?.kind === 'model_answer',
-    `${count} answered messages in ${threadId}`,
-  );
 }
 
 /** The delayed-message routes as one user sees them. */
@@ -151,11 +107,7 @@ function stateChanges(events: readonly SseEvent[], threadId: string): number {
 }
 
 describe('composer-context / server - delayed messages (real AppModule + real Postgres, settable clock)', () => {
-  let admin: Session;
-  let roleId: string | undefined;
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   const streams: SseStream[] = [];
@@ -164,29 +116,13 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
     harness = await createTestApp(appOptions());
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
 
-    restoreModels = await useRunModels(currentApp, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'composer-context-delayed',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(currentApp, admin, DEFAULT_MODEL);
-
-    const role = await allowRole(currentApp, admin, {
-      name: 'composer-context-delayed',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    roleId = role.id;
-
-    user = async () => {
-      const session = await createUser(harness.app, admin);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -195,16 +131,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
     for (const opened of streams) opened.close();
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -214,7 +141,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
   async function started(api: ChatApi, text: string): Promise<string> {
     const { id } = await api.createThread();
     await api.send(id, text);
-    await untilIdle(api, id, 1);
+    await untilMessagesAnswered(api, id, 1);
     return id;
   }
 
@@ -334,7 +261,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
       clock.set(at('2031-01-06T09:00:01Z'));
       await pass();
-      const sent = await untilIdle(api, thread, 3);
+      const sent = await untilMessagesAnswered(api, thread, 3);
 
       expect(texts(sent)).toEqual([
         '[cc4] first',
@@ -392,10 +319,9 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
       hold.open();
 
-      expect(texts(await untilIdle(api, thread, 5)).slice(3)).toEqual([
-        '[cc4-busy] take a while',
-        '[cc4] while busy',
-      ]);
+      expect(
+        texts(await untilMessagesAnswered(api, thread, 5)).slice(3),
+      ).toEqual(['[cc4-busy] take a while', '[cc4] while busy']);
 
       // The conversation is deleted before the term: the message does not leave, its row keeps the reason
       const doomed = await started(api, '[cc4] doomed');
@@ -460,7 +386,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         );
       }
 
-      await untilIdle(api, thread, 2);
+      await untilMessagesAnswered(api, thread, 2);
       await pass();
 
       expect(texts(await api.history(thread))).toEqual([
@@ -478,7 +404,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       clock.set(at('2031-01-07T10:30:00Z'));
       harness = await createTestApp(appOptions());
       await pass();
-      const restarted = await untilIdle(api, thread, 3);
+      const restarted = await untilMessagesAnswered(api, thread, 3);
       await pass();
 
       expect(texts(restarted)).toEqual([

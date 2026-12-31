@@ -100,6 +100,7 @@ function isStep(part: TurnPart): boolean {
   }
 }
 
+/** The calls, failures and steps of the chain, as its summary tells them. @internal */
 export function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
   const counts: ChainCounts = {
     calls: 0,
@@ -154,6 +155,7 @@ function timingOf(
  * The chain's «Worked» time in ms: from the turn's start, else its first call's, to its last call's end, else
  * the turn's end. Only what a reload reads again counts — calls and the turn — never a reasoning part's live time, so
  * the label is the same live and after a reload. Null when nothing gives both ends.
+ * @internal
  */
 export function chainDurationOf(
   parts: readonly TurnPart[],
@@ -219,6 +221,7 @@ type GoingStep = { toolName: string; artifact: unknown } | null;
 /**
  * The step the going turn is on: the chain's latest running call. Agents are no
  * step of the summary: the subagent block shows them.
+ * @internal
  */
 export function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
   const step = chainParts.findLast(runs);
@@ -229,6 +232,22 @@ export function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
     toolName: typeof toolName === 'string' ? toolName : '',
     artifact: Reflect.get(step, 'artifact'),
   };
+}
+
+const RUN_STATUS = {
+  running: 'running',
+  waiting: 'running',
+  done: 'complete',
+  failed: 'incomplete',
+  stopped: 'incomplete',
+} as const satisfies Record<TurnEnd, string>;
+
+/** The line of a turn that is over, by how it ended. */
+function durationKey(end: TurnEnd, thoughtOnly: boolean) {
+  if (end === 'failed') return 'failedAfter';
+  if (end === 'stopped') return 'stoppedAfter';
+
+  return thoughtOnly ? 'thought' : 'worked';
 }
 
 export function ActivitySummary({
@@ -261,29 +280,25 @@ export function ActivitySummary({
   const unfinished = running || end === 'waiting';
   const thinking = running && going === null && thought !== null;
 
-  const lead = thinking
-    ? thought
-    : end === 'waiting'
-      ? t('waiting')
-      : running
-        ? // «Working» or «Working · {step}», the call the turn is on.
-          going === null
-          ? t('working')
-          : t('workingStep', {
-              step: toolCallNaming(tools, going.toolName, going.artifact).name,
-            })
-        : duration === null
-          ? null
-          : t(
-              end === 'failed'
-                ? 'failedAfter'
-                : end === 'stopped'
-                  ? 'stoppedAfter'
-                  : counts.thoughtOnly
-                    ? 'thought'
-                    : 'worked',
-              { duration },
-            );
+  const leadText = (): string | null => {
+    if (thinking) return thought;
+    if (end === 'waiting') return t('waiting');
+
+    if (running) {
+      // «Working» or «Working · {step}», the call the turn is on.
+      if (going === null) return t('working');
+
+      return t('workingStep', {
+        step: toolCallNaming(tools, going.toolName, going.artifact).name,
+      });
+    }
+
+    if (duration === null) return null;
+
+    return t(durationKey(end, counts.thoughtOnly), { duration });
+  };
+
+  const lead = leadText();
 
   const look = OUTCOME_LOOK[running ? 'running' : 'awaiting_confirmation'];
 
@@ -301,9 +316,7 @@ export function ActivitySummary({
 
   return (
     <RunActivity
-      status={
-        unfinished ? 'running' : end === 'done' ? 'complete' : 'incomplete'
-      }
+      status={RUN_STATUS[end]}
       open={single || open}
       onOpenChange={setOpen}
       summaryHidden={single}

@@ -192,12 +192,15 @@ export const ComposerFileTile: FC<{
   const preview = useObjectUrl(thumbnail ? tile.file : undefined);
   const failed = tile.status === 'failed';
 
-  const info =
-    tile.status === 'uploading'
-      ? t('uploading', { progress: tile.progress })
-      : failed
-        ? t('failed')
-        : formatFileSize(tFormats, size);
+  const infoText = (): string => {
+    if (tile.status === 'uploading') {
+      return t('uploading', { progress: tile.progress });
+    }
+
+    return failed ? t('failed') : formatFileSize(tFormats, size);
+  };
+
+  const info = infoText();
 
   const Icon = failed ? AlertCircleIcon : KIND_ICON[kind];
 

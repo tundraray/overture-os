@@ -1,12 +1,7 @@
-import { act } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { createStore } from 'zustand/vanilla';
 
-import {
-  createTestLiveSource as createLiveSource,
-  type TestLiveSource,
-} from '@overture-os/client/testing';
-
+import { WaitingFrameContext } from './elements/card-parts';
 import {
   createShellServices,
   type CreateShellServicesOptions,
@@ -20,20 +15,21 @@ import {
   type ShellServices,
 } from './lib/shell/shell-services';
 import type { ShellSections } from './lib/shell/shell-slots';
-import { createTestIntl, createTestRender } from './testing';
+import {
+  createTestIntl,
+  createTestLiveSource,
+  createTestRender,
+} from './testing';
 import { silentLogger } from './testing/app-platform';
 import { uiMessages } from './translations';
 
 export * from '@testing-library/react';
+export { createTestLiveSource };
 export { server } from './testing/server';
 
 const { TestIntlProvider, testTranslator } = createTestIntl(uiMessages);
 export { TestIntlProvider, testTranslator };
 export const { render, renderHook } = createTestRender(TestIntlProvider);
-
-/** The test event source of the live store, its frames delivered in `act`: the stores they reach re-render the shell. */
-export const createTestLiveSource = (): TestLiveSource =>
-  createLiveSource((deliver) => act(deliver));
 
 /** Notifications of a browser that shows none, as of a page without https. */
 const testNotifications = (): NotificationsStore =>
@@ -78,3 +74,18 @@ export function ShellServicesProvider({ children }: { children: ReactNode }) {
     </ShellServicesContext.Provider>
   );
 }
+
+/** A card as the open card of the waiting stack shows it. */
+export const inStack = (card: ReactElement) => (
+  <WaitingFrameContext.Provider
+    value={{
+      head: null,
+      matter: null,
+      expanded: true,
+      bodyId: 'body',
+      fold: () => undefined,
+    }}
+  >
+    {card}
+  </WaitingFrameContext.Provider>
+);

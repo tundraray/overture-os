@@ -28,6 +28,8 @@ jobs:
       # The cheap checks first, so a formatting or unused-code slip fails in seconds.
       - run: pnpm format:check
       - run: pnpm knip
+      - run: pnpm knip:production
+      - run: pnpm duplicates
       # Turbo's local cache carried between runs: packages a change did not touch replay their results.
       - uses: actions/cache@v6
         with:

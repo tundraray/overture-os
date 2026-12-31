@@ -33,8 +33,11 @@ import {
   type ConversationView,
   type CurrentUser,
   type DeepAgentContent,
+  type FileSummary,
   type HistoryEntry,
   type LibraryRecordCard,
+  type McpConnection,
+  type ModelPrice,
   type ModelProviderView,
   type MyModel,
   type PendingMessage,
@@ -568,4 +571,46 @@ export function recordSummary(
     canDelete: true,
     ...overrides,
   });
+}
+
+/** Prices of a cheap chat model, per million tokens. */
+export const FIXTURE_PRICES = {
+  inputUsdPerMTok: 1,
+  outputUsdPerMTok: 5,
+  cacheWriteUsdPerMTok: 1.25,
+  cacheReadUsdPerMTok: 0.1,
+};
+
+/** `FIXTURE_PRICES` as a model's price with no long-context rates. */
+export const FIXTURE_PRICE: ModelPrice = {
+  prices: FIXTURE_PRICES,
+  longContext: null,
+};
+
+/** `FIXTURE_PRICES` as typed into the model form, with either decimal mark. */
+export const FIXTURE_TYPED_PRICES = {
+  inputUsdPerMTok: '1',
+  outputUsdPerMTok: '5',
+  cacheWriteUsdPerMTok: '1,25',
+  cacheReadUsdPerMTok: '0,1',
+};
+
+export const SENTRY_CONNECTION: McpConnection = {
+  server: 'sentry',
+  url: 'https://mcp.sentry.dev/mcp',
+  mode: 'oauth',
+  status: 'needs_auth',
+};
+
+export const JIRA_CONNECTION: McpConnection = {
+  server: 'jira',
+  url: 'https://jira.example.com/mcp',
+  mode: 'oauth',
+  status: 'connected',
+  expiresAt: null,
+  tasks: [],
+};
+
+export function fileSummary(id: string, name: string): FileSummary {
+  return { id, name, mediaType: 'text/csv', kind: 'text', size: 10 };
 }

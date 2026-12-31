@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { FIXTURE_TYPED_PRICES } from '@overture-os/contracts/testing';
+
 import { testTranslator } from '../test-support';
 import { testFormatter } from '../testing';
 
@@ -61,19 +63,12 @@ const oauthServer = {
   note: '',
 } as const;
 
-const prices = {
-  inputUsdPerMTok: '1',
-  outputUsdPerMTok: '5',
-  cacheWriteUsdPerMTok: '1,25',
-  cacheReadUsdPerMTok: '0,1',
-};
-
 const model: ModelValues = {
   provider: 'anthropic',
   purpose: 'chat',
   modelName: 'claude-haiku-4-5',
   name: 'Claude Haiku 4.5',
-  prices,
+  prices: FIXTURE_TYPED_PRICES,
   longContext: null,
   dimensions: '',
   description: '',
@@ -101,7 +96,7 @@ const embedding: ModelValues = {
 
 const withThreshold = (aboveInputTokens: string): ModelValues => ({
   ...model,
-  longContext: { aboveInputTokens, prices },
+  longContext: { aboveInputTokens, prices: FIXTURE_TYPED_PRICES },
 });
 
 /** The window's rule and the number the dialog sends for it. */
@@ -346,7 +341,10 @@ describe('panel form rules', () => {
     [
       'price «-1»',
       () =>
-        modelRules({ ...model, prices: { ...prices, outputUsdPerMTok: '-1' } }),
+        modelRules({
+          ...model,
+          prices: { ...FIXTURE_TYPED_PRICES, outputUsdPerMTok: '-1' },
+        }),
       {
         outputUsdPerMTok: 'Enter a price — a number from 0',
       },

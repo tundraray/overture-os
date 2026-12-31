@@ -628,11 +628,13 @@ function Collapsible({
   narrow = false,
   className,
 }: CollapsibleProps) {
+  const shrunkWidth = narrow ? 'min-w-32 sm:min-w-40' : 'min-w-40';
+
   return (
     <div
       className={cn(
         'grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-(--duration-fast) group-data-leaving/row:grid-rows-[0fr] group-data-leaving/row:opacity-0',
-        shrinks ? (narrow ? 'min-w-32 sm:min-w-40' : 'min-w-40') : 'min-w-max',
+        shrinks ? shrunkWidth : 'min-w-max',
       )}
     >
       <div
@@ -681,6 +683,45 @@ function RowGroup({
   const open = expanded && row.text !== undefined;
   const followed = (row.nested?.length ?? 0) > 0 || lineUnder || open;
 
+  const cellContent = (cell: ReactNode, index: number): ReactNode => {
+    if (index === 0 && row.href !== undefined) {
+      return (
+        <div className="flex items-center gap-2">
+          {row.Icon !== undefined && <RecordAvatar Icon={row.Icon} />}
+          <div className="min-w-0 flex-1">
+            <RowLink href={row.href} current={row.current}>
+              {cell}
+            </RowLink>
+          </div>
+        </div>
+      );
+    }
+
+    if (index === 0 && row.text !== undefined) {
+      return (
+        <button
+          type="button"
+          data-row-expand
+          aria-expanded={expanded}
+          aria-controls={textId}
+          onClick={() => setExpanded(!expanded)}
+          className="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left focus-inset touch:min-h-10"
+        >
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              'size-3.5 shrink-0 text-muted-foreground',
+              expanded && 'rotate-90',
+            )}
+          />
+          {cell}
+        </button>
+      );
+    }
+
+    return cell;
+  };
+
   return (
     <>
       <TableRow
@@ -700,36 +741,7 @@ function RowGroup({
             className={cn(cellClass, alignClass(columns[index]))}
           >
             <Collapsible {...widthOf(columns, index)}>
-              {index === 0 && row.href !== undefined ? (
-                <div className="flex items-center gap-2">
-                  {row.Icon !== undefined && <RecordAvatar Icon={row.Icon} />}
-                  <div className="min-w-0 flex-1">
-                    <RowLink href={row.href} current={row.current}>
-                      {cell}
-                    </RowLink>
-                  </div>
-                </div>
-              ) : index === 0 && row.text !== undefined ? (
-                <button
-                  type="button"
-                  data-row-expand
-                  aria-expanded={expanded}
-                  aria-controls={textId}
-                  onClick={() => setExpanded(!expanded)}
-                  className="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left focus-inset touch:min-h-10"
-                >
-                  <ChevronRightIcon
-                    aria-hidden
-                    className={cn(
-                      'size-3.5 shrink-0 text-muted-foreground',
-                      expanded && 'rotate-90',
-                    )}
-                  />
-                  {cell}
-                </button>
-              ) : (
-                cell
-              )}
+              {cellContent(cell, index)}
             </Collapsible>
           </TableCell>
         ))}

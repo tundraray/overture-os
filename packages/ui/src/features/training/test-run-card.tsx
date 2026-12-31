@@ -35,13 +35,14 @@ export function TestRunCompact({
   if (run === null) return null;
 
   // Only the last card follows the run; an earlier one keeps its rounds' result.
-  const status: TrainingStatus = data.last
-    ? run.phase === 'working'
-      ? 'running'
-      : run.phase === 'ended'
-        ? run.status
-        : 'done'
-    : 'done';
+  const followedStatus = (): TrainingStatus => {
+    if (!data.last) return 'done';
+    if (run.phase === 'working') return 'running';
+
+    return run.phase === 'ended' ? run.status : 'done';
+  };
+
+  const status = followedStatus();
 
   const name = run.agent?.name ?? '';
   const [fixRound] = data.rounds;
@@ -57,19 +58,27 @@ export function TestRunCompact({
 
   const working = status === 'running';
 
-  const line = working
-    ? run.step === null
-      ? tAgents('trainingStatus.running')
-      : t('now', { task: taskSubject(run.step) })
-    : judged?.passed == null || judged.total === null
-      ? tAgents(`trainingStatus.${trainingStatusKey(status, run.capped)}`)
-      : judged.number === 1
-        ? t('firstRound', { passed: judged.passed, total: judged.total })
-        : t('fixRound', {
-            fix: judged.number - 1,
-            passed: judged.passed,
-            total: judged.total,
-          });
+  const progressLine = (): string => {
+    if (working) {
+      return run.step === null
+        ? tAgents('trainingStatus.running')
+        : t('now', { task: taskSubject(run.step) });
+    }
+    if (judged?.passed == null || judged.total === null) {
+      return tAgents(`trainingStatus.${trainingStatusKey(status, run.capped)}`);
+    }
+    if (judged.number === 1) {
+      return t('firstRound', { passed: judged.passed, total: judged.total });
+    }
+
+    return t('fixRound', {
+      fix: judged.number - 1,
+      passed: judged.passed,
+      total: judged.total,
+    });
+  };
+
+  const line = progressLine();
 
   return (
     <CompactCard

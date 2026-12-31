@@ -2,28 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelVerdict } from '@overture-os/agents';
 import type {
-  ModelPrice,
   ModelRefusedReason,
   ProviderReadiness,
   ReasoningLevel,
 } from '@overture-os/contracts';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 
 import { modelChoiceRefusal } from './model-choice';
-
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.1,
-  },
-  longContext: null,
-};
 
 /** An allowed verdict on a model with reasoning levels. */
 const MARKED: ModelVerdict = {
   kind: 'allowed',
-  price: PRICE,
+  price: FIXTURE_PRICE,
   reasoningLevels: ['low', 'medium', 'high'],
   vision: false,
   pdfInput: false,
@@ -34,7 +24,7 @@ const MARKED: ModelVerdict = {
 /** An allowed verdict on a model with an empty list of reasoning levels. */
 const UNMARKED: ModelVerdict = {
   kind: 'allowed',
-  price: PRICE,
+  price: FIXTURE_PRICE,
   reasoningLevels: [],
   vision: false,
   pdfInput: false,

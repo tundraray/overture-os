@@ -16,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   type FC,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { useTranslations } from 'use-intl';
@@ -221,6 +222,110 @@ const ThreadRoot: FC<{
 
   const placement = useThreadComposerPlacement();
 
+  const conversationComposer = (): ReactNode =>
+    seedTarget === undefined ? (
+      <Composer
+        sendBlocked={sendBlocked}
+        placeholder={placeholder}
+        chip={null}
+      />
+    ) : (
+      <SeededComposer
+        sendBlocked={sendBlocked}
+        placeholder={placeholder}
+        target={seedTarget}
+      />
+    );
+
+  const composerArea = (): ReactNode => {
+    if (DeletedNotice) return <DeletedNotice />;
+    if (trainer !== null) {
+      return (
+        <TrainerFooter
+          training={trainer}
+          target={seedTarget}
+          composer={
+            <>
+              <FeedTray />
+              {seedTarget === undefined ? (
+                <Composer
+                  sendBlocked={sendBlocked}
+                  placeholder={trainerPlaceholder}
+                  chip={null}
+                />
+              ) : (
+                <TrainerComposer
+                  sendBlocked={sendBlocked}
+                  placeholder={trainerPlaceholder}
+                  target={seedTarget}
+                />
+              )}
+            </>
+          }
+        />
+      );
+    }
+    if (training !== null) {
+      return (
+        <>
+          <FeedTray />
+          <TrainingLine testRun={training.testRun} />
+        </>
+      );
+    }
+
+    return (
+      <>
+        {ArchivedNotice && <ArchivedNotice />}
+        <FeedTray />
+        {cliClosed === null ? (
+          conversationComposer()
+        ) : (
+          <CliClosed reason={cliClosed} />
+        )}
+      </>
+    );
+  };
+
+  const feedBody = (): ReactNode => {
+    if (Feed) {
+      return (
+        <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+          <Feed />
+        </div>
+      );
+    }
+    if (historyPending) return <ThreadHistorySkeleton />;
+
+    return (
+      <>
+        <AuiIf condition={isHistoryLoadingView}>
+          <ThreadHistorySkeleton />
+        </AuiIf>
+
+        {FeedHeader && (
+          <div
+            data-slot="aui_feed-header"
+            className="mb-6 flex flex-col gap-y-3 px-2"
+          >
+            <FeedHeader />
+          </div>
+        )}
+
+        <ThreadLoadEarlier />
+        {isEmpty && EmptyPage && <EmptyPage />}
+
+        <ChatFeed data-slot="aui_message-group">
+          <ThreadPrimitive.Messages>
+            {() => <ThreadMessage />}
+          </ThreadPrimitive.Messages>
+        </ChatFeed>
+        <CliCompacting />
+        <ThoughtAnnouncer />
+      </>
+    );
+  };
+
   return (
     <ComposerPlacementContext value={takesQuote ? placement : null}>
       <SearchMarkProvider value={mark}>
@@ -243,61 +348,7 @@ const ThreadRoot: FC<{
                   // the composer gets what the composer leaves and scrolls.
                   <ThreadPrimitive.ViewportFooter className="has-data-[slot=waiting-stack]:max-h-[100cqh]">
                     {!(isEmpty && EmptyPage) && <ThreadScrollToBottom />}
-                    {DeletedNotice ? (
-                      <DeletedNotice />
-                    ) : trainer === null ? (
-                      training === null ? (
-                        <>
-                          {ArchivedNotice && <ArchivedNotice />}
-                          <FeedTray />
-                          {cliClosed === null ? (
-                            seedTarget === undefined ? (
-                              <Composer
-                                sendBlocked={sendBlocked}
-                                placeholder={placeholder}
-                                chip={null}
-                              />
-                            ) : (
-                              <SeededComposer
-                                sendBlocked={sendBlocked}
-                                placeholder={placeholder}
-                                target={seedTarget}
-                              />
-                            )
-                          ) : (
-                            <CliClosed reason={cliClosed} />
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <FeedTray />
-                          <TrainingLine testRun={training.testRun} />
-                        </>
-                      )
-                    ) : (
-                      <TrainerFooter
-                        training={trainer}
-                        target={seedTarget}
-                        composer={
-                          <>
-                            <FeedTray />
-                            {seedTarget === undefined ? (
-                              <Composer
-                                sendBlocked={sendBlocked}
-                                placeholder={trainerPlaceholder}
-                                chip={null}
-                              />
-                            ) : (
-                              <TrainerComposer
-                                sendBlocked={sendBlocked}
-                                placeholder={trainerPlaceholder}
-                                target={seedTarget}
-                              />
-                            )}
-                          </>
-                        }
-                      />
-                    )}
+                    {composerArea()}
                     {!historyPending && !EmptyPage && (
                       <AuiIf
                         condition={(s) =>
@@ -310,39 +361,7 @@ const ThreadRoot: FC<{
                   </ThreadPrimitive.ViewportFooter>
                 }
               >
-                {Feed ? (
-                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                    <Feed />
-                  </div>
-                ) : historyPending ? (
-                  <ThreadHistorySkeleton />
-                ) : (
-                  <>
-                    <AuiIf condition={isHistoryLoadingView}>
-                      <ThreadHistorySkeleton />
-                    </AuiIf>
-
-                    {FeedHeader && (
-                      <div
-                        data-slot="aui_feed-header"
-                        className="mb-6 flex flex-col gap-y-3 px-2"
-                      >
-                        <FeedHeader />
-                      </div>
-                    )}
-
-                    <ThreadLoadEarlier />
-                    {isEmpty && EmptyPage && <EmptyPage />}
-
-                    <ChatFeed data-slot="aui_message-group">
-                      <ThreadPrimitive.Messages>
-                        {() => <ThreadMessage />}
-                      </ThreadPrimitive.Messages>
-                    </ChatFeed>
-                    <CliCompacting />
-                    <ThoughtAnnouncer />
-                  </>
-                )}
+                {feedBody()}
               </ChatFrame>
             </ThreadPrimitive.Root>
           </FileDropZone>
@@ -433,13 +452,8 @@ const ThreadMessage: FC = () => {
     (s) => dividerSeq !== null && messageSeqsOf(s.message).includes(dividerSeq),
   );
 
-  const message = isFeedPart ? (
-    <FeedPartMessage />
-  ) : role === 'user' ? (
-    <UserMessage />
-  ) : (
-    <AssistantMessage />
-  );
+  const ownMessage = role === 'user' ? <UserMessage /> : <AssistantMessage />;
+  const message = isFeedPart ? <FeedPartMessage /> : ownMessage;
 
   if (!afterDivider) return message;
 

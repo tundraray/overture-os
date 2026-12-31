@@ -140,3 +140,8 @@ export async function closeRuntimeDb(): Promise<void> {
   pool = undefined;
   await current?.end();
 }
+
+/** Status of one task; `undefined` when there is no such task. */
+export async function statusOf(taskId: string): Promise<string | undefined> {
+  return (await statusesOf([taskId])).get(taskId);
+}

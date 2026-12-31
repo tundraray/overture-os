@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { MyModel, MyModels } from '@overture-os/contracts';
 
-import { quotaFailureText, quotaRowOf } from '../elements/quota-failure';
+import { quotaRowOf } from '../elements/quota-failure';
 import { refusalText } from '../elements/tool-reason';
 import { testTranslator } from '../test-support';
-import { testFormatter } from '../testing';
 
 import { quotaResetDay, quotaWarningOf } from './access-texts';
 import { replyFailureText } from './reply-failure';
@@ -61,16 +60,6 @@ describe('access texts', () => {
       text: replyFailureText(t, 'answer_limit', 'anthropic/claude-sonnet-5-5'),
       expected:
         'The model spent the whole answer limit on reasoning and had no room left to answer. Lower the reasoning level or try again.',
-    },
-    {
-      where: 'quota failure line',
-      text: quotaFailureText(t, testFormatter(), SONNET, '2026-11'),
-      expected: 'Failed: Sonnet quota used up — $100.40 of $100 for November',
-    },
-    {
-      where: 'quota failure line without the row',
-      text: quotaFailureText(t, testFormatter(), null, '2026-11'),
-      expected: 'Failed: quota used up',
     },
   ])('$where reads «$expected»', ({ text, expected }) => {
     expect(text).toBe(expected);

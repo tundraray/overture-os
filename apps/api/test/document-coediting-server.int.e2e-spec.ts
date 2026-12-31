@@ -22,28 +22,18 @@ import {
 import { Db, DocumentsRepository } from '@overture-os/db';
 import { waitFor } from '@overture-os/db/testing';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
+import { runModel } from './support/access';
 import {
   chatApi,
   expectBody,
   expectError,
+  untilAnswered,
   type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import {
-  createRecord,
-  deepAgentBody,
-  pointBuiltinsAt,
-  recordName,
-} from './support/library';
+import { createRecord, deepAgentBody, recordName } from './support/library';
 import {
   briefTask,
   reportCall,
@@ -51,13 +41,9 @@ import {
   toolResultsOf,
   untilAgentStatus,
 } from './support/record-tools';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { apiRequest, type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 300_000;
@@ -71,27 +57,6 @@ const NO_PROPOSAL = '2026-01-01T00:00:00.000Z';
 
 /** The name of every user of this file, as the versions they make show it. */
 const PERSON = 'Anna Person';
-
-/** Waits until the conversation is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        view.pending.length === 0 &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}" in ${threadId}`,
-  );
-}
 
 /**
  * One turn of the chat: the message `text` (unique per call), answered by `calls` in one step and then a text. A new
@@ -205,12 +170,7 @@ function documentSignals(events: readonly SseEvent[], threadId: string) {
 }
 
 describe('document co-editing: server integration (real AppModule + real Postgres, scripted model)', () => {
-  let admin: Session;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations and documents by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   /** Streams the tests opened: closed in `afterAll` whatever a test left. */
@@ -220,29 +180,13 @@ describe('document co-editing: server integration (real AppModule + real Postgre
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
 
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'document-coediting',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-
-    const role = await allowRole(harness.app, admin, {
-      name: 'document-coediting',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    roleId = role.id;
-
-    user = async () => {
-      const session = await createUser(harness.app, admin, { name: PERSON });
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+    user = () => suiteRows!.newUser({ name: PERSON });
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -250,16 +194,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -644,7 +579,10 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         },
       ]);
 
-      const [answer] = toolResultsOf(appended.view, NOTEPAD_APPEND_TOOL);
+      const [answer] = toolResultsOf(
+        appended.view.entries,
+        NOTEPAD_APPEND_TOOL,
+      );
 
       expect(answer?.text?.split('\n')[0]).toBe(
         documentLine({ id: listed.id, title: 'DC2 Plan' }),
@@ -1098,7 +1036,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       );
 
       const results = (tool: string) =>
-        toolResultsOf(checked.view, tool).map(({ outcome, text }) => ({
+        toolResultsOf(checked.view.entries, tool).map(({ outcome, text }) => ({
           outcome,
           text,
         }));

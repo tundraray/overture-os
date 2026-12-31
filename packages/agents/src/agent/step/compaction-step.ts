@@ -48,7 +48,7 @@ const SECTION_GUIDE = {
   'Next step': 'the one thing you will do next.',
 };
 
-/** The request that follows the history in the compaction call. */
+/** The request that follows the history in the compaction call. @internal */
 export const COMPACTION_REQUEST = [
   'The conversation above is getting too long. Write a summary of it that replaces it for you from now on.',
   'Write it under these six headings, in this order; put each heading alone on its own line and its text on the lines below it:',

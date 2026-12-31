@@ -1,31 +1,14 @@
 'use client';
 
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useRef,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useSavedShown } from '../../documents';
 import { Button, CAPTION } from '../../elements';
-import { cn } from '../../lib';
+import { cn, unavailable } from '../../lib';
 
 import type { RecordFormStatus } from './use-record-form';
-
-/** A control that stays in the Tab order while unavailable (`aria-disabled`). */
-const unavailable = (
-  event: MouseEvent<HTMLButtonElement>,
-  off: boolean,
-): boolean => {
-  if (off) event.preventDefault();
-
-  return off;
-};
 
 export type SavePanelProps = {
   /** The editor's form: the panel stands in the page container's footer, outside the form's box. */

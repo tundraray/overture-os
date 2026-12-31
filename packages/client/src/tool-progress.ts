@@ -84,6 +84,12 @@ export function toolResultsOf(
 /** What the user answered to the card of a CLI's permission; `reply` — until the reply ends. */
 export type PermissionDecision = 'once' | 'reply' | 'rejected';
 
+/** The state of a call without a result. */
+function unansweredState(state: AnswerToolCall['state']) {
+  // The answer entry may mark a call done before the feed has read its result: until then the call still runs.
+  return state === 'done' ? 'sending' : state;
+}
+
 function permissionDecisionOf(
   decision: Confirmation | undefined,
 ): PermissionDecision | undefined {
@@ -110,13 +116,7 @@ export function toolProgress(
   const file = result?.file ?? null;
 
   const artifact = {
-    // The answer entry may mark a call done before the feed has read its result: until then the call still runs.
-    state:
-      result === undefined
-        ? call.state === 'done'
-          ? 'sending'
-          : call.state
-        : 'done',
+    state: result === undefined ? unansweredState(call.state) : 'done',
     outcome,
     server: call.server,
     fileName: fileNameOf(call, fileNames),
@@ -193,6 +193,16 @@ function fileNameOf(
   return fileId === undefined ? null : (fileNames.get(fileId) ?? null);
 }
 
+function filesOf(entry: HistoryEntry) {
+  if (entry.kind === 'task' || entry.kind === 'user_message') {
+    return entry.content.files;
+  }
+
+  return entry.kind === 'tool_result' && entry.content.file !== null
+    ? [entry.content.file]
+    : [];
+}
+
 /** The names of the files the entries carry, by id: message and task files and the files agents saved. */
 export function fileNamesOf(
   entries: readonly HistoryEntry[],
@@ -200,14 +210,7 @@ export function fileNamesOf(
   const names = new Map<string, string>();
 
   for (const entry of entries) {
-    const files =
-      entry.kind === 'task' || entry.kind === 'user_message'
-        ? entry.content.files
-        : entry.kind === 'tool_result' && entry.content.file !== null
-          ? [entry.content.file]
-          : [];
-
-    for (const file of files) names.set(file.id, file.name);
+    for (const file of filesOf(entry)) names.set(file.id, file.name);
   }
 
   return names;

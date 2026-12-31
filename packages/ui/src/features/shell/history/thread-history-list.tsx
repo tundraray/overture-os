@@ -158,6 +158,7 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
 /**
  * The thread list — the pinned ones, the sections and the date groups — its loading skeleton, empty text, load error
  * and next page; the delete dialog for its rows, the delete confirmation for its sections, the new section's field.
+ * @internal
  */
 export function ThreadHistoryListView({
   state,
@@ -834,12 +835,16 @@ export function ThreadHistoryList() {
       (await eachOf(entries, (entry) => markEntry(entry, mark))).length,
   };
 
-  const state: ThreadHistoryListState =
-    isLoading && !listShown
-      ? { kind: 'loading' }
-      : hasError
-        ? { kind: 'error', onRetry: () => void aui.threads.reload() }
-        : { kind: 'ready', groups };
+  const listState = (): ThreadHistoryListState => {
+    if (isLoading && !listShown) return { kind: 'loading' };
+    if (hasError) {
+      return { kind: 'error', onRetry: () => void aui.threads.reload() };
+    }
+
+    return { kind: 'ready', groups };
+  };
+
+  const state = listState();
 
   return (
     <ThreadHistoryListView

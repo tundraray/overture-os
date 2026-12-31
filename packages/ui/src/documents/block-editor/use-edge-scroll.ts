@@ -6,6 +6,13 @@ import { useEffect, useRef } from 'react';
 const EDGE_PX = 48;
 const EDGE_SCROLL_PX = 12;
 
+/** How far the area scrolls for a pointer at `place`; 0 away from both edges. */
+function scrollStep(place: number, start: number, end: number): number {
+  if (place < start + EDGE_PX) return -EDGE_SCROLL_PX;
+
+  return place > end - EDGE_PX ? EDGE_SCROLL_PX : 0;
+}
+
 /**
  * Scrolls an area along one axis while a dragged pointer stands at its edge: `follow` takes the pointer's place on that
  * axis at every move, `stop` ends the drag.
@@ -39,12 +46,7 @@ export function useEdgeScroll(
     const [start, end] =
       axis === 'x' ? [rect.left, rect.right] : [rect.top, rect.bottom];
 
-    const by =
-      place < start + EDGE_PX
-        ? -EDGE_SCROLL_PX
-        : place > end - EDGE_PX
-          ? EDGE_SCROLL_PX
-          : 0;
+    const by = scrollStep(place, start, end);
 
     if (by !== 0) {
       area.scrollBy(

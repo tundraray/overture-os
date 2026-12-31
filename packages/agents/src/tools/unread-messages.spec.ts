@@ -1,4 +1,8 @@
-import { holdsExternalChange } from './unread-messages';
+import { ASSISTANT_TASK_TYPE } from '@overture-os/contracts';
+import type { RuntimeTaskRow } from '@overture-os/db';
+import type { Inbox } from '@overture-os/runtime';
+
+import { UnreadMessages } from './unread-messages';
 
 const typed = { kind: 'user_message', payload: { text: 'only the first one' } };
 
@@ -18,7 +22,23 @@ const sentByTask = {
 const fromParent = { kind: 'agent_message', payload: { text: 'stop at one' } };
 const report = { kind: 'child_finished', payload: {} };
 
-describe('holdsExternalChange', () => {
+type Waiting = Awaited<ReturnType<Inbox['listPending']>>;
+
+/** Whether the waiting messages hold a change of an agent in the conversation whose root task is of `rootType`. */
+function holds(rootType: string, waiting: readonly object[]): Promise<boolean> {
+  const messages = new UnreadMessages(
+    { listPending: async () => waiting as Waiting },
+    { find: async () => ({ type: rootType }) as RuntimeTaskRow },
+  );
+
+  return messages.holdChangeOf({
+    agentId: 'agent',
+    ownerId: 'owner',
+    rootId: 'root',
+  });
+}
+
+describe('the waiting messages that hold an external change', () => {
   it.each([
     {
       name: "the user's words",
@@ -53,12 +73,9 @@ describe('holdsExternalChange', () => {
     },
   ])(
     '$name: held in the assistant $assistant, in an ordinary chat $chat',
-    ({ waiting, assistant, chat }) => {
-      expect(holdsExternalChange({ inAssistant: true, waiting })).toBe(
-        assistant,
-      );
-
-      expect(holdsExternalChange({ inAssistant: false, waiting })).toBe(chat);
+    async ({ waiting, assistant, chat }) => {
+      expect(await holds(ASSISTANT_TASK_TYPE, waiting)).toBe(assistant);
+      expect(await holds('agent', waiting)).toBe(chat);
     },
   );
 });

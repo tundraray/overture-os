@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { isRowShown, type NotificationCentreStore } from '@overture-os/client';
 import {
+  ATTENTION_GROUPS,
   threadPath,
   type ConversationState,
   type ThreadListItem,
@@ -28,9 +29,7 @@ import {
 } from '../../lib/shell';
 import { ShellLink } from '../../shared';
 
-/** The groups of the centre in screen order. */
-const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;
-type Group = (typeof GROUPS)[number];
+type Group = (typeof ATTENTION_GROUPS)[number];
 
 /** The counts' field of each group. */
 const COUNT_OF = {
@@ -92,7 +91,7 @@ export function NotificationCentreScreen() {
   // Set by a successful «Mark all as read»: focus goes to the first waiting row once the centre is read again.
   const focusAfterMark = useRef(false);
 
-  const ids = GROUPS.flatMap((group) =>
+  const ids = ATTENTION_GROUPS.flatMap((group) =>
     rowsOf(threads, group).map((thread) => thread.id),
   );
 
@@ -177,7 +176,7 @@ export function NotificationCentreScreen() {
         {status === 'ready' && ids.length > 0 && (
           <>
             {toMark && <MarkAllButton marking={marking} onMark={markAll} />}
-            {GROUPS.map((group) => (
+            {ATTENTION_GROUPS.map((group) => (
               <GroupSection
                 key={group}
                 group={group}

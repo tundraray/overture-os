@@ -5,7 +5,7 @@ import type {
 } from 'electron';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import { currentUser } from '@overture-os/contracts/testing';
 
 type Prepare = (
@@ -191,7 +191,6 @@ const BUDGET = { key: 't1', title: 'Budget', body: 'Reply ready' };
 const signedIn = (id: string) => () => Response.json(currentUser({ id }));
 const empty = (status: number) => () => new Response(null, { status });
 
-const logger = createLogger({ sinks: [], minLevel: 'error' });
 const mainFrame = {};
 const nestedFrame = { parent: mainFrame, origin: 'null' };
 const APP = 'https://a1-h184756.scf.auiusercontent.com';
@@ -212,7 +211,7 @@ function openDesktop() {
   } as unknown as WebContents;
 
   return {
-    ...createDesktop(window, logger),
+    ...createDesktop(window, silentLogger),
     states,
     closeWindow: () => destroyed(),
   };
@@ -264,7 +263,7 @@ async function openWindow() {
     build: 'build',
     forward: desktop.forward,
     openInBrowser: desktop.actions.openInBrowser,
-    logger,
+    logger: silentLogger,
   });
 
   return {
@@ -411,7 +410,7 @@ it.each([
 ])('the bridge answers $caller with $opened', async (row) => {
   const mainFrame = { url: row.page ?? windowPage };
   const window = { mainFrame } as unknown as WebContents;
-  registerBridge(window, windowPage, openDesktop().actions, logger);
+  registerBridge(window, windowPage, openDesktop().actions, silentLogger);
 
   const reply = await system.bridge.get('openInBrowser')?.(
     { sender: window, senderFrame: mainFrame, ...row.event },
@@ -605,12 +604,13 @@ it('an ended session answers what it was asked before and nothing after', async 
   let reply = (_answer: Response) => {};
   const sending = new Promise<Response>((resolve) => (reply = resolve));
 
-  system.answer = (path) =>
-    path === '/api/events'
-      ? new Response(new ReadableStream())
-      : path === '/api/threads/t1/messages'
-        ? (sending as unknown as Response)
-        : new Response(null, { status: 401 });
+  system.answer = (path) => {
+    if (path === '/api/events') return new Response(new ReadableStream());
+
+    return path === '/api/threads/t1/messages'
+      ? (sending as unknown as Response)
+      : new Response(null, { status: 401 });
+  };
 
   await request(`${SERVER}/api/events`);
 

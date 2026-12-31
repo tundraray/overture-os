@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -26,15 +25,21 @@ import {
   threadList,
   threadSummary,
 } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import {
+  bodiesSince,
   logRecords,
   trackRequests,
   type RecordedRequest,
 } from '@/test/admin-support';
-import { copyResult, recordDetail } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
-import { server, threadListHandler } from '@/test/msw-server';
+import { copyResult, RECORD_NOT_FOUND, recordDetail } from '@/test/fixtures';
+import {
+  conversationHandlers,
+  resetRow,
+  server,
+  threadListHandler,
+} from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -63,13 +68,6 @@ const HAIKU = 'anthropic/claude-haiku-4-5';
 const SONNET = 'anthropic/claude-sonnet-4-5';
 /** «Maximum steps» of a new record as the administrator set it; not the platform's 40. */
 const NEW_MAX_TURNS = 25;
-
-/** The one body of every invisible record: the server answers it like a missing one. */
-const RECORD_NOT_FOUND = {
-  statusCode: 404,
-  message: 'Record not found',
-  errorCode: 'RECORD_NOT_FOUND',
-};
 
 type LibraryAnswers = {
   viewer?: CurrentUser;
@@ -114,13 +112,7 @@ const libraryRequestsSince = (
     .filter((request) => request.path.startsWith('/api/library'))
     .map((request) => `${request.method} ${request.path}`);
 
-/** Row boundary inside a long scenario: the toasts and the handlers the row stacked do not reach the next row. */
 const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
-
-function resetRow(): void {
-  toast.dismiss();
-  server.resetHandlers();
-}
 
 describe('custom-agents / web - integration (jsdom + MSW)', () => {
   it("a colleague's record shows only the actions its flags allow with the recipient's explanation, a copy tells what was dropped, and every 404 is one screen", async () => {
@@ -365,17 +357,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const CONFLICT_HEAD =
       'You already saved changes in another window or in a chat.';
 
-    /** Bodies of the `method path` requests since request number `from`. */
-    const bodiesSince = (
-      from: number,
-      method: string,
-      path: string,
-    ): unknown[] =>
-      tracked.requests
-        .slice(from)
-        .filter((request) => request.method === method && request.path === path)
-        .map((request) => request.body);
-
     /** What `GET /api/library/<id>` answers from now on; any other path of that pattern (`choices`) falls through. */
     const answerRecord = (id: string, answer: () => Response): void => {
       server.use(
@@ -461,7 +442,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(await within(first.panel).findByText('Saved')).toBeInTheDocument();
 
     await waitFor(() =>
-      expect(bodiesSince(beforeSave, 'PUT', agentPath)).toEqual([
+      expect(
+        bodiesSince(tracked.requests, beforeSave, 'PUT', agentPath),
+      ).toEqual([
         expect.objectContaining({
           version: 3,
           content: expect.objectContaining({
@@ -500,9 +483,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(conflicted.prompt).toHaveValue(TYPED);
 
     await waitFor(() =>
-      expect(bodiesSince(beforeConflict, 'PUT', agentPath)).toEqual([
-        expect.objectContaining({ version: 3 }),
-      ]),
+      expect(
+        bodiesSince(tracked.requests, beforeConflict, 'PUT', agentPath),
+      ).toEqual([expect.objectContaining({ version: 3 })]),
     );
 
     expect(
@@ -516,9 +499,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.click(screen.getByRole('button', { name: 'Save my changes' }));
 
     await waitFor(() =>
-      expect(bodiesSince(beforeMine, 'PUT', agentPath)).toEqual([
-        expect.objectContaining({ version: 4 }),
-      ]),
+      expect(
+        bodiesSince(tracked.requests, beforeMine, 'PUT', agentPath),
+      ).toEqual([expect.objectContaining({ version: 4 })]),
     );
 
     await screen.findByRole('button', { name: 'Take the saved version' });
@@ -741,18 +724,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       serveLibrary({ list });
 
       server.use(
-        threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
-        http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
-        http.get(`${API}/api/threads/a/history`, ({ request }) => {
-          const afterSeq = Number(
-            new URL(request.url).searchParams.get('afterSeq'),
-          );
-
-          return HttpResponse.json({
-            ...held,
-            entries: held.entries.filter((entry) => entry.seq > afterSeq),
-          });
-        }),
+        ...conversationHandlers(THREAD, () => held),
         http.get(`${API}/api/agents/a3/history`, () =>
           HttpResponse.json(historyOfA3),
         ),

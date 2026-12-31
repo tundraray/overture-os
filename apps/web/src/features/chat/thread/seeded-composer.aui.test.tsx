@@ -4,9 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { threadList, threadSummary } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import { conversationWithTurns } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 

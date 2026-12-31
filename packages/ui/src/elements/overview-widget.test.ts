@@ -8,6 +8,12 @@ const NONE = { grantedTools: [] };
 const SOME = { grantedTools: [TOOL] };
 
 // A failed read never looks like «nothing is allowed» or like an endless skeleton.
+function shownAs(widget: ReturnType<typeof grantedToolItems>) {
+  if (widget.status !== 'ready') return widget.status;
+
+  return widgetHidden(widget) ? 'hidden' : 'rows';
+}
+
 describe('the widget of the tools allowed to a conversation', () => {
   it.each([
     ['not read yet', UNREAD, false, false, 'loading'],
@@ -25,13 +31,6 @@ describe('the widget of the tools allowed to a conversation', () => {
       retry: () => {},
     });
 
-    const shown =
-      widget.status === 'ready'
-        ? widgetHidden(widget)
-          ? 'hidden'
-          : 'rows'
-        : widget.status;
-
-    expect(shown).toBe(expected);
+    expect(shownAs(widget)).toBe(expected);
   });
 });

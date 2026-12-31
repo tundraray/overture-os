@@ -197,6 +197,12 @@ function DelegationSection({
   );
 }
 
+function outcomeText(delegation: DelegationView) {
+  if (delegation.status === 'completed') return delegation.answer;
+
+  return delegation.status === 'failed' ? delegation.reason : null;
+}
+
 /**
  * One delegation: status icon, subagent and item, then the status in words with the start of the answer or the
  * failure's reason. The whole row opens the subagent's chat.
@@ -217,12 +223,7 @@ function DelegationRow({
     ? tAgents('status.awaiting_confirmation')
     : tAgents(`delegationStatus.${delegation.status}`);
 
-  const outcome =
-    delegation.status === 'completed'
-      ? delegation.answer
-      : delegation.status === 'failed'
-        ? delegation.reason
-        : null;
+  const outcome = outcomeText(delegation);
 
   return (
     <li>

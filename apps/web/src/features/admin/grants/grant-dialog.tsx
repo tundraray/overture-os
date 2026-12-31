@@ -65,6 +65,12 @@ function grantBody(
   };
 }
 
+function listStateOf(failed: boolean, loading: boolean): ModelListState {
+  if (failed) return 'error';
+
+  return loading ? 'loading' : 'ready';
+}
+
 type GrantDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -135,12 +141,10 @@ function GrantForm({
     (resource) => resource.status === 'error',
   );
 
-  const listState: ModelListState =
-    failed.length > 0
-      ? 'error'
-      : models.data === undefined || providers.data === undefined
-        ? 'loading'
-        : 'ready';
+  const listState = listStateOf(
+    failed.length > 0,
+    models.data === undefined || providers.data === undefined,
+  );
 
   const initialValues: GrantValues = {
     model: '',

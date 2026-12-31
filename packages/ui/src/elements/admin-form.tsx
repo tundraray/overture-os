@@ -440,12 +440,11 @@ type ShownFieldError = { rule: FieldRuleKey } | { text: string };
 const shownErrorText = (
   t: ErrorsTranslator,
   shown: ShownFieldError | undefined,
-): string | undefined =>
-  shown === undefined
-    ? undefined
-    : 'rule' in shown
-      ? fieldErrorText(t, shown.rule)
-      : shown.text;
+): string | undefined => {
+  if (shown === undefined) return undefined;
+
+  return 'rule' in shown ? fieldErrorText(t, shown.rule) : shown.text;
+};
 
 /**
  * The panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
@@ -480,12 +479,10 @@ export function AdminForm<Values extends Record<string, unknown>>({
 
   const [formError, setFormError] = useState<ReactNode>(null);
 
-  const toastText =
-    savedText === undefined
-      ? variant === 'page'
-        ? t('saved')
-        : null
-      : savedText;
+  const defaultToast = (): string | null =>
+    variant === 'page' ? t('saved') : null;
+
+  const toastText = savedText === undefined ? defaultToast() : savedText;
 
   const [saving, setSaving] = useState(false);
   /** Grows with every set of field errors shown, so focus moves to the first of them again. */
@@ -594,15 +591,21 @@ export function AdminForm<Values extends Record<string, unknown>>({
     </Button>
   );
 
-  const cancel =
-    variant === 'dialog' ? (
-      <DialogClose
-        render={<Button type="button" variant="outline" />}
-        disabled={saving}
-      >
-        {t('cancel')}
-      </DialogClose>
-    ) : onCancel === undefined ? null : (
+  const cancelButton = (): ReactNode => {
+    if (variant === 'dialog') {
+      return (
+        <DialogClose
+          render={<Button type="button" variant="outline" />}
+          disabled={saving}
+        >
+          {t('cancel')}
+        </DialogClose>
+      );
+    }
+
+    if (onCancel === undefined) return null;
+
+    return (
       <Button
         type="button"
         variant="outline"
@@ -612,6 +615,9 @@ export function AdminForm<Values extends Record<string, unknown>>({
         {t('cancel')}
       </Button>
     );
+  };
+
+  const cancel = cancelButton();
 
   return (
     <form

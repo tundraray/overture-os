@@ -201,14 +201,48 @@ export const SeededComposer: FC<{
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
 
-  const removeLast =
-    lastPill === undefined
-      ? isSent(material)
-        ? dismissMaterial
-        : lastChip === undefined
-          ? undefined
-          : () => removeChip(lastChip)
-      : () => removePill(lastPill);
+  const lastRemoval = (): (() => void) | undefined => {
+    if (lastPill !== undefined) return () => removePill(lastPill);
+    if (isSent(material)) return dismissMaterial;
+
+    return lastChip === undefined ? undefined : () => removeChip(lastChip);
+  };
+
+  const removeLast = lastRemoval();
+
+  const fieldPlaceholder = (): string => {
+    if (action !== null) {
+      return t(
+        isNewChatTarget(target)
+          ? 'composer.testRun.placeholderNew'
+          : 'composer.testRun.placeholderThread',
+      );
+    }
+    if (plan) return t('composer.plan.placeholder');
+    if (onlyRecord !== undefined) {
+      return t('chipPlaceholder', {
+        kind: onlyRecord.kind,
+        name: onlyRecord.name,
+      });
+    }
+    if (cliChip === undefined) return placeholder;
+
+    return t('chipPlaceholder', { kind: 'agent', name: cliChip.name });
+  };
+
+  const belowField = (): ReactNode => {
+    if (executor === null) return model.quota;
+    if (cliChip === undefined) return <CliFolder target={target} />;
+
+    return (
+      <>
+        {blocked !== null && (
+          <CliBlocked chip={cliChip} unavailable={blocked} />
+        )}
+        <CliStart executor={executor} target={target} />
+      </>
+    );
+  };
 
   return (
     <Composer
@@ -217,24 +251,7 @@ export const SeededComposer: FC<{
         blocked !== null ||
         (!beside && (!ownsField || threadTaken))
       }
-      placeholder={
-        action === null
-          ? plan
-            ? t('composer.plan.placeholder')
-            : onlyRecord === undefined
-              ? cliChip === undefined
-                ? placeholder
-                : t('chipPlaceholder', { kind: 'agent', name: cliChip.name })
-              : t('chipPlaceholder', {
-                  kind: onlyRecord.kind,
-                  name: onlyRecord.name,
-                })
-          : t(
-              isNewChatTarget(target)
-                ? 'composer.testRun.placeholderNew'
-                : 'composer.testRun.placeholderThread',
-            )
-      }
+      placeholder={fieldPlaceholder()}
       newThreadFailure={newThreadFailure}
       textTarget={target}
       savedTarget={beside || ownsField ? target : undefined}
@@ -300,20 +317,7 @@ export const SeededComposer: FC<{
           ? undefined
           : t('composer.testRun.note', { cap: format.number(capUsd, 'usd') })
       }
-      below={
-        executor === null ? (
-          model.quota
-        ) : cliChip === undefined ? (
-          <CliFolder target={target} />
-        ) : (
-          <>
-            {blocked !== null && (
-              <CliBlocked chip={cliChip} unavailable={blocked} />
-            )}
-            <CliStart executor={executor} target={target} />
-          </>
-        )
-      }
+      below={belowField()}
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />

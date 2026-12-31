@@ -1,4 +1,4 @@
-import type { RecordHeader } from '@overture-os/agents';
+import { descriptionLine, type RecordHeader } from '@overture-os/agents';
 import {
   isStartable,
   type RecordBody,
@@ -81,11 +81,6 @@ function ownershipOf(
   return record.ownerId === viewerId ? 'own' : 'shared_with_you';
 }
 
-/** A description may hold line breaks; in a list it stays on its record's line. */
-function oneLine(text: string): string {
-  return text.replaceAll(/\s+/g, ' ').trim();
-}
-
 function sharingLabel(shared: boolean): string {
   return shared ? 'shared' : 'not shared';
 }
@@ -107,7 +102,7 @@ export function recordListText(
       : 'Library records you see (id | kind | name | whose | sharing | description):',
     ...records.map(
       (record) =>
-        `- ${record.id} | ${record.kind} | ${record.name} | ${OWNERSHIP_LABELS[record.ownership]} | ${sharingLabel(record.shared)} | ${oneLine(record.description)}`,
+        `- ${record.id} | ${record.kind} | ${record.name} | ${OWNERSHIP_LABELS[record.ownership]} | ${sharingLabel(record.shared)} | ${descriptionLine(record.description)}`,
     ),
     '',
     ...serverLines(servers),

@@ -27,7 +27,7 @@ import type { ToolRegistry } from '../tool-registry';
 
 import { BackgroundRuns } from './background-runs';
 import { CodeRunTask } from './code-run-task';
-import { BACKGROUND_AFTER_MS, RunCodeTool } from './run-code';
+import { RunCodeTool } from './run-code';
 
 const PAYLOAD_MAX_BYTES = 2000;
 const TASK_ID = 'script-1';
@@ -216,7 +216,7 @@ function setUp() {
     /** Starts a run and lets it go to the background. */
     async toBackground() {
       const pending = call();
-      await vi.advanceTimersByTimeAsync(BACKGROUND_AFTER_MS);
+      await vi.advanceTimersByTimeAsync(30_000);
       const execution = await pending;
       step.ended = true;
       const process = processes[0];
@@ -269,7 +269,7 @@ describe('a long script goes to the background and ends once', () => {
     const run = setUp();
     let early: unknown;
     const pending = run.call().then((result) => (early = result));
-    await vi.advanceTimersByTimeAsync(BACKGROUND_AFTER_MS - 1);
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(early).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1);
 
@@ -300,7 +300,7 @@ describe('a long script goes to the background and ends once', () => {
   it('a call that needs the result waits for it', async () => {
     const run = setUp();
     const pending = run.call(true);
-    await vi.advanceTimersByTimeAsync(BACKGROUND_AFTER_MS * 2);
+    await vi.advanceTimersByTimeAsync(60_000);
     run.processes[0]?.end(returned('"late"'));
 
     expect(await pending).toMatchObject({ kind: 'done', text: 'late' });

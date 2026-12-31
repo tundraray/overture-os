@@ -1,4 +1,4 @@
-import type { Logger } from '@overture-os/common';
+import { spyLogger } from '@overture-os/common/testing';
 import type { Clock, ModelCallRecord } from '@overture-os/runtime';
 
 import type { EmbeddingVerdict } from '../../shared/access-gate';
@@ -56,21 +56,6 @@ interface Row {
     readonly message: string;
     readonly fields: Readonly<Record<string, unknown>>;
   };
-}
-
-function loggerDouble(): Logger & {
-  info: ReturnType<typeof vi.fn>;
-  warn: ReturnType<typeof vi.fn>;
-} {
-  const logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-
-  return logger;
 }
 
 describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row per answered batch', () => {
@@ -200,7 +185,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
     const seam = createScriptedEmbeddings();
     row.seam?.(seam);
     const ledgerRows: ModelCallRecord[] = [];
-    const logger = loggerDouble();
+    const logger = spyLogger();
 
     const clock: Clock = {
       now: () => new Date(0),

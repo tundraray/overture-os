@@ -16,6 +16,19 @@ import type { FormSteps } from './use-form-steps';
 /** An agent's question, or a server's request in the middle of its tool's call (question-card.md, Variants & Sizes). */
 export type FormKind = 'question' | 'elicitation';
 
+const yesOrNo = (value: boolean) => (value ? 'yes' : 'no');
+
+function stepState(
+  index: number,
+  { current, reached }: FormSteps,
+  answered: boolean,
+): FlowStep['state'] {
+  if (index === current) return 'current';
+  if (index > reached) return 'future';
+
+  return answered ? 'answered' : 'unanswered';
+}
+
 /** The step chips over the steps: each step's label, its state and its spoken name. */
 function useFlowSteps(
   form: Form,
@@ -39,18 +52,9 @@ function useFlowSteps(
       answered:
         index === reviewIndex || index === current || index > reached
           ? 'other'
-          : answered
-            ? 'yes'
-            : 'no',
+          : yesOrNo(answered),
     }),
-    state:
-      index === current
-        ? 'current'
-        : index > reached
-          ? 'future'
-          : answered
-            ? 'answered'
-            : 'unanswered',
+    state: stepState(index, steps, answered),
   }));
 }
 

@@ -1,6 +1,4 @@
-import { z } from 'zod';
-
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import {
   CLI_AGENT_TASK_TYPE,
   CODE_RUN_TASK_TYPE,
@@ -9,6 +7,7 @@ import {
   type AgentContent,
   type AgentVersion,
 } from '@overture-os/contracts';
+import { fixtureId } from '@overture-os/contracts/testing';
 import {
   CodeCallsRepository,
   Db,
@@ -33,6 +32,7 @@ import {
   type AuditRecord,
   type GateTool,
 } from '../../shared/access-gate';
+import { START_AGENT_ARGS } from '../../testing';
 import { checkCall } from '../call-check';
 import { CallRecords } from '../call-records';
 import { CodeCalls } from '../code-call';
@@ -57,11 +57,6 @@ const OWNER = 'user-1';
 /** No query is made: the specs stop before any table is read. */
 const DB = new Db({} as Database);
 
-/** A uuid whose last group is `n`. */
-function id(n: number): string {
-  return `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
-}
-
 const MODEL = 'anthropic/claude-haiku-5-5';
 
 const NO_TOOLS_CONTENT: AgentContent = {
@@ -78,8 +73,8 @@ const NO_TOOLS_CONTENT: AgentContent = {
 /** An agent's run whose version names no tool and no server. */
 const NO_TOOLS: RunStart = {
   version: {
-    id: id(901),
-    agentId: id(1),
+    id: fixtureId(901),
+    agentId: fixtureId(1),
     number: 1,
     personalOwnerId: null,
     kind: 'agent',
@@ -134,12 +129,6 @@ const MCP_TOOL: McpSessionTool = {
   serverNote: '',
 };
 
-const START_AGENT_ARGS = z.object({
-  description: z.string(),
-  agent: z.string(),
-  prompt: z.string(),
-});
-
 const START_AGENT_TOOL: SessionTool = {
   kind: 'runtime',
   name: 'start_agent',
@@ -171,11 +160,9 @@ const NO_SERVER_CALLS = async (): Promise<never> => {
   throw new Error('a check calls no server');
 };
 
-const SILENT = createLogger({ sinks: [], minLevel: 'error' });
-
 const OUTSIDE = {
   signal: new AbortController().signal,
-  logger: SILENT,
+  logger: silentLogger,
   guard: NO_SERVER_CALLS,
   toEnd: false,
   deadline: Number.MAX_SAFE_INTEGER,
@@ -380,8 +367,8 @@ describe('a tool call is refused with its reason or allowed', () => {
 
 /** An agent whose version names the `logs` server. */
 const HELPER_VERSION: AgentVersion = {
-  id: id(902),
-  agentId: id(1),
+  id: fixtureId(902),
+  agentId: fixtureId(1),
   number: 1,
   personalOwnerId: null,
   kind: 'agent',
@@ -419,11 +406,11 @@ const SESSION: Session = {
   versionId: HELPER_VERSION.id,
   name: HELPER_RUN.name,
   origin: {
-    recordId: id(1),
+    recordId: fixtureId(1),
     kind: 'agent',
     version: 1,
     name: 'helper',
-    author: { id: id(900), name: 'Anna' },
+    author: { id: fixtureId(900), name: 'Anna' },
     builtinKey: null,
     subagent: null,
   },
@@ -459,7 +446,7 @@ function stepContext(): StepContext {
     deadline: Number.MAX_SAFE_INTEGER,
     yieldSlot: () => {},
     leaveInQueue: () => {},
-    logger: SILENT,
+    logger: silentLogger,
     guard: NO_SERVER_CALLS,
     guardWithDelivery: NO_SERVER_CALLS,
   };
@@ -543,7 +530,7 @@ describe("a call from code is admitted only when the gate allows its server–to
               runClass: 'read',
               callId: 'run-1',
               signal: new AbortController().signal,
-              logger: SILENT,
+              logger: silentLogger,
             },
           ),
         ),
@@ -600,7 +587,7 @@ describe("a call from code is admitted only when the gate allows its server–to
           const ctx = stepContext();
 
           const agent = Object.assign(new ChatAgent(), deps, {
-            logger: SILENT,
+            logger: silentLogger,
           } as object);
 
           await agent.start(ctx);
@@ -836,7 +823,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
         runClass: 'read',
         callId: 'run-1',
         signal: new AbortController().signal,
-        logger: SILENT,
+        logger: silentLogger,
       },
     );
 
@@ -881,7 +868,7 @@ describe('every call of a script is checked against the tools as they are at tha
       : {}),
     callId: 'run-1',
     signal: new AbortController().signal,
-    logger: SILENT,
+    logger: silentLogger,
   });
 
   it('a tool switched off between two calls of one run', async () => {
@@ -978,7 +965,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
     caller: CALLER,
     callId: 'call-1',
     signal: new AbortController().signal,
-    logger: SILENT,
+    logger: silentLogger,
     guard: NO_SERVER_CALLS,
     toEnd: false,
     deadline: Number.MAX_SAFE_INTEGER,

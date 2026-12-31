@@ -8,6 +8,8 @@ import {
   type RecordBody,
 } from '@overture-os/contracts';
 
+import { compareCodeUnits } from '../../common';
+
 /**
  * What a plugin holds as its viewer may see it: pure, over
  * the plugin's records and versions already read.
@@ -164,7 +166,7 @@ function compositionServers(
   }
 
   return [...byName]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareCodeUnits(a, b))
     .map(([name, entry]) => ({ name, ...entry }));
 }
 

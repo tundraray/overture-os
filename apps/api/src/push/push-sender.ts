@@ -32,6 +32,7 @@ export interface SentPush {
 /**
  * The push service's answer or the library's error as an outcome: 404 and 410 — there is no such subscription any
  * more (RFC 8030); any other refusal, a network error or the socket timeout keep the subscription.
+ * @internal
  */
 export function settledOutcome(
   settled: PromiseSettledResult<PushResponse>,

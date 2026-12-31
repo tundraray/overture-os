@@ -1,12 +1,9 @@
 import { z } from 'zod';
 
-import type { Logger } from '@overture-os/common';
+import { type Logger } from '@overture-os/common';
+import { spyLogger } from '@overture-os/common/testing';
 import type { ModelPrice } from '@overture-os/contracts';
-import {
-  systemClock,
-  type Clock,
-  type ModelCallRecord,
-} from '@overture-os/runtime';
+import { type Clock, type ModelCallRecord } from '@overture-os/runtime';
 
 import type { McpTool } from '../mcp/mcp-tool';
 import type {
@@ -15,7 +12,13 @@ import type {
   AuditRecord,
   ModelVerdict,
 } from '../shared/access-gate';
-import { createProviderRegistryDouble } from '../testing';
+import {
+  ALLOWED_VERDICT,
+  createProviderRegistryDouble,
+  createTestModelClient,
+  FIXTURE_USAGE,
+  QUOTA_REFUSAL,
+} from '../testing';
 import { toolDefinitionOf } from '../tools/tool-registry';
 
 import {
@@ -24,7 +27,7 @@ import {
   type AgentTurnCall,
   type AgentTurnModelClient,
 } from './mastra-turn';
-import { ModelClient, type TextDelta } from './model-client';
+import { type ModelClient, type TextDelta } from './model-client';
 
 /**
  * One attempt of the port: its reasoning parts, its text parts, then the provider status it fails with or the cancel
@@ -41,38 +44,9 @@ interface PortAttempt {
   readonly finishReason?: string;
 }
 
-const LEDGER_USAGE = {
-  inputTokens: 10,
-  outputTokens: 2,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-};
-
-/** The price the allowing gate double answers with; the ledger row must carry it unchanged. */
-const VERDICT_PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 3,
-    outputUsdPerMTok: 15,
-    cacheReadUsdPerMTok: 0.3,
-    cacheWriteUsdPerMTok: 3.75,
-  },
-  longContext: null,
-};
-
-/** The verdict that allows a model at `VERDICT_PRICE`. */
-const ALLOWED: ModelVerdict = {
-  kind: 'allowed',
-  price: VERDICT_PRICE,
-  reasoningLevels: [],
-  vision: false,
-  pdfInput: false,
-  maxOutputTokens: null,
-  contextWindowTokens: null,
-};
-
 /** A gate that allows every model at `VERDICT_PRICE`, with `anthropic/claude-default` as the default chat model. */
 const ALLOWING_GATE: Pick<AccessGate, 'model' | 'defaultChatModel'> = {
-  model: async () => ALLOWED,
+  model: async () => ALLOWED_VERDICT,
   defaultChatModel: async () => 'anthropic/claude-default',
 };
 
@@ -115,48 +89,10 @@ function portDouble(
         text: attempt.parts.join(''),
         reasoning: [],
         toolCalls: [],
-        usage: LEDGER_USAGE,
+        usage: FIXTURE_USAGE,
       };
     },
   };
-}
-
-type ModelClientArgs = ConstructorParameters<typeof ModelClient>;
-
-/** `ModelClient` from named doubles; the real clock unless a test gives its own. */
-function createModelClient(deps: {
-  turnClient: ModelClientArgs[0];
-  ledger: ModelClientArgs[1];
-  logger: ModelClientArgs[2];
-  access: ModelClientArgs[3];
-  providers: ModelClientArgs[4];
-  audit: ModelClientArgs[5];
-  clock?: Clock;
-  onTextDelta?: ModelClientArgs[8];
-}): ModelClient {
-  return new ModelClient(
-    deps.turnClient,
-    deps.ledger,
-    deps.logger,
-    deps.access,
-    deps.providers,
-    deps.audit,
-    deps.clock ?? systemClock,
-    { bytesOf: async () => undefined },
-    deps.onTextDelta ?? (() => {}),
-  );
-}
-
-function loggerDouble(): Logger & { warn: ReturnType<typeof vi.fn> } {
-  const logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-
-  return logger;
 }
 
 interface Row {
@@ -175,7 +111,7 @@ const TURN_ROW = {
   ownerId: 'owner-1',
   taskId: 'agent-1',
   model: 'anthropic/claude-turn',
-  price: VERDICT_PRICE,
+  price: ALLOWED_VERDICT.price,
   purpose: 'turn',
 } as const;
 
@@ -193,7 +129,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
           { kind: 'text', offset: 3, text: 'lo, ' },
           { kind: 'text', offset: 7, text: 'world' },
         ],
-        ledgerRows: [{ ...TURN_ROW, usage: LEDGER_USAGE }],
+        ledgerRows: [{ ...TURN_ROW, usage: FIXTURE_USAGE }],
         hookWarnings: 0,
       },
     ],
@@ -247,7 +183,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
         hookFails: false,
         text: 'ok',
         deltas: [{ kind: 'text', offset: 0, text: 'ok' }],
-        ledgerRows: [{ ...TURN_ROW, ownerId: null, usage: LEDGER_USAGE }],
+        ledgerRows: [{ ...TURN_ROW, ownerId: null, usage: FIXTURE_USAGE }],
         hookWarnings: 0,
         platformSpend: true,
       },
@@ -263,7 +199,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
           { kind: 'text', offset: 0, text: 'a' },
           { kind: 'text', offset: 1, text: 'b' },
         ],
-        ledgerRows: [{ ...TURN_ROW, usage: LEDGER_USAGE }],
+        ledgerRows: [{ ...TURN_ROW, usage: FIXTURE_USAGE }],
         hookWarnings: 2,
       },
     ],
@@ -296,8 +232,8 @@ describe('ModelClient streams text parts with running offsets, records a failed 
           {
             ownerId: 'owner-1',
             model: 'anthropic/claude-default',
-            price: VERDICT_PRICE,
-            usage: LEDGER_USAGE,
+            price: ALLOWED_VERDICT.price,
+            usage: FIXTURE_USAGE,
             purpose: 'turn',
           },
         ],
@@ -307,7 +243,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
   ])('%s', async (_, row) => {
     const deltas: TextDelta[] = [];
     const ledgerRows: ModelCallRecord[] = [];
-    const logger = loggerDouble();
+    const logger = spyLogger();
 
     const clock: Clock = {
       now: () => new Date(0),
@@ -316,7 +252,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       },
     };
 
-    const client = createModelClient({
+    const client = createTestModelClient({
       turnClient: portDouble(row.attempts),
       ledger: {
         record: async (call) => {
@@ -351,7 +287,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
               reasoning: 'off',
               payerId: row.platformSpend === true ? null : 'owner-1',
               purpose: 'turn',
-              verdict: ALLOWED,
+              verdict: ALLOWED_VERDICT,
               signal: new AbortController().signal,
               logger,
             })
@@ -421,14 +357,6 @@ interface VerdictRow {
   readonly audits: readonly AuditRecord[];
 }
 
-const QUOTA_REFUSAL: ModelVerdict = {
-  kind: 'refused',
-  reason: 'quota_exhausted',
-  spentUsd: 20,
-  quotaUsd: 20,
-  month: '2026-11',
-};
-
 function deniedTitle(reason: string): AccessDeniedEntry {
   return {
     kind: 'access_denied',
@@ -459,14 +387,16 @@ describe('the model verdict comes before the request: a refusal makes no call, a
       'a call cancelled after its text and reasoning is estimated from both',
       {
         act: 'call',
-        verdict: ALLOWED,
+        verdict: ALLOWED_VERDICT,
         // 8 bytes of reasoning and 4 of text: 3 tokens, where the text alone would give 1.
         attempts: [
           { reasoningParts: ['Thinking'], parts: ['Half'], cancelled: true },
         ],
         outcome: 'rejects',
         providerCalls: 1,
-        ledgerRows: [{ price: VERDICT_PRICE, estimatedOutputTokens: 3 }],
+        ledgerRows: [
+          { price: ALLOWED_VERDICT.price, estimatedOutputTokens: 3 },
+        ],
         audits: [],
       },
     ],
@@ -486,11 +416,11 @@ describe('the model verdict comes before the request: a refusal makes no call, a
       'a title whose stream closed in the middle rejects, its row written',
       {
         act: 'completeText',
-        verdict: ALLOWED,
+        verdict: ALLOWED_VERDICT,
         attempts: [{ parts: ['Half a ti'], finishReason: 'interrupted' }],
         outcome: 'rejects',
         providerCalls: 1,
-        ledgerRows: [{ price: VERDICT_PRICE }],
+        ledgerRows: [{ price: ALLOWED_VERDICT.price }],
         audits: [],
       },
     ],
@@ -518,9 +448,9 @@ describe('the model verdict comes before the request: a refusal makes no call, a
       cancel.abort(new Error('the step was cancelled')),
     );
 
-    const logger = loggerDouble();
+    const logger = spyLogger();
 
-    const client = createModelClient({
+    const client = createTestModelClient({
       turnClient: {
         streamTurn: (call, options) => {
           providerCalls += 1;
@@ -613,7 +543,7 @@ describe('the model verdict comes before the request: a refusal makes no call, a
         price,
         usage:
           estimatedOutputTokens === undefined
-            ? LEDGER_USAGE
+            ? FIXTURE_USAGE
             : {
                 inputTokens: Math.ceil(sentBytes / 4),
                 outputTokens: estimatedOutputTokens,
@@ -627,28 +557,24 @@ describe('the model verdict comes before the request: a refusal makes no call, a
   });
 });
 
-// Red if a refusal reads as an empty answer: the turn ends in silence, and its message goes with every later request.
-it('an answer the model declined to give is an error with its own reason', async () => {
-  const logger = loggerDouble();
-
-  const client = createModelClient({
-    turnClient: {
-      streamTurn: async () => ({
-        finishReason: 'content-filter',
-        text: '',
-        reasoning: [],
-        toolCalls: [],
-        usage: LEDGER_USAGE,
-      }),
-    },
-    ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+/** A model client that may call any model and writes no audit. */
+function chatClient(
+  deps: Pick<
+    Parameters<typeof createTestModelClient>[0],
+    'turnClient' | 'ledger' | 'logger'
+  >,
+): ModelClient {
+  return createTestModelClient({
+    ...deps,
     providers: READY_PROVIDERS,
-    logger,
     access: ALLOWING_GATE,
     audit: async () => {},
   });
+}
 
-  const result = await client.call({
+/** A chat turn that answers «Hi». */
+const chatTurn = (logger: Logger) =>
+  ({
     ownerId: 'owner-1',
     rootId: 'root-1',
     taskId: 'agent-1',
@@ -661,10 +587,30 @@ it('an answer the model declined to give is an error with its own reason', async
     reasoning: 'off',
     payerId: 'owner-1',
     purpose: 'turn',
-    verdict: ALLOWED,
+    verdict: ALLOWED_VERDICT,
     signal: new AbortController().signal,
     logger,
+  }) satisfies Parameters<ModelClient['call']>[0];
+
+// Red if a refusal reads as an empty answer: the turn ends in silence, and its message goes with every later request.
+it('an answer the model declined to give is an error with its own reason', async () => {
+  const logger = spyLogger();
+
+  const client = chatClient({
+    turnClient: {
+      streamTurn: async () => ({
+        finishReason: 'content-filter',
+        text: '',
+        reasoning: [],
+        toolCalls: [],
+        usage: FIXTURE_USAGE,
+      }),
+    },
+    ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+    logger,
   });
+
+  const result = await client.call(chatTurn(logger));
 
   expect(result).toMatchObject({
     kind: 'model_error',
@@ -725,9 +671,9 @@ it('an answer whose whole limit went to reasoning is an error with its own reaso
     .mockImplementation(async () => reasoningToTheLimit());
 
   const ledgerRows: ModelCallRecord[] = [];
-  const logger = loggerDouble();
+  const logger = spyLogger();
 
-  const client = createModelClient({
+  const client = chatClient({
     turnClient: createMastraTurnClient(),
     ledger: {
       record: async (call) => {
@@ -735,30 +681,11 @@ it('an answer whose whole limit went to reasoning is an error with its own reaso
         return { callId: 'model-call-1', costUsd: 0 };
       },
     },
-    providers: READY_PROVIDERS,
     logger,
-    access: ALLOWING_GATE,
-    audit: async () => {},
   });
 
   const result = await client
-    .call({
-      ownerId: 'owner-1',
-      rootId: 'root-1',
-      taskId: 'agent-1',
-      agentName: 'chat',
-      model: 'anthropic/claude-turn',
-      instructions: 'You are a chat.',
-      messages: [{ role: 'user', content: 'Hi' }],
-      tools: [],
-      streamsText: false,
-      reasoning: 'off',
-      payerId: 'owner-1',
-      purpose: 'turn',
-      verdict: ALLOWED,
-      signal: new AbortController().signal,
-      logger,
-    })
+    .call(chatTurn(logger))
     .finally(() => fetched.mockRestore());
 
   expect(result).toMatchObject({ kind: 'model_error', reason: 'answer_limit' });
@@ -783,9 +710,9 @@ describe('ModelClient sends the system text as it is and marks a cut-off answer'
     ['stop', false],
   ])('finish reason %s gives cutOff %s', async (finishReason, cutOff) => {
     const sent: string[] = [];
-    const logger = loggerDouble();
+    const logger = spyLogger();
 
-    const client = createModelClient({
+    const client = chatClient({
       turnClient: {
         async streamTurn(call) {
           sent.push(call.instructions);
@@ -794,34 +721,15 @@ describe('ModelClient sends the system text as it is and marks a cut-off answer'
             text: 'a text',
             reasoning: [],
             toolCalls: [],
-            usage: LEDGER_USAGE,
+            usage: FIXTURE_USAGE,
           };
         },
       },
       ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      providers: READY_PROVIDERS,
       logger,
-      access: ALLOWING_GATE,
-      audit: async () => {},
     });
 
-    const result = await client.call({
-      ownerId: 'owner-1',
-      rootId: 'root-1',
-      taskId: 'agent-1',
-      agentName: 'chat',
-      model: 'anthropic/claude-turn',
-      instructions: 'You are a chat.',
-      messages: [{ role: 'user', content: 'Hi' }],
-      tools: [],
-      streamsText: false,
-      reasoning: 'off',
-      payerId: 'owner-1',
-      purpose: 'turn',
-      verdict: ALLOWED,
-      signal: new AbortController().signal,
-      logger,
-    });
+    const result = await client.call(chatTurn(logger));
 
     expect(result).toMatchObject({ kind: 'answer', cutOff });
     expect(sent).toEqual(['You are a chat.']);
@@ -864,10 +772,10 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
 
   // A request that fails after its answer began is recorded by the estimate of its size.
   const estimates: number[] = [];
-  const logger = loggerDouble();
+  const logger = spyLogger();
 
   for (const tools of [[], [builtIn], [mcp]]) {
-    const client = createModelClient({
+    const client = createTestModelClient({
       turnClient: portDouble([{ parts: ['Go'], failWith: 503 }]),
       ledger: {
         record: async ({ usage }) => {
@@ -894,7 +802,7 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
       reasoning: 'off',
       payerId: 'owner-1',
       purpose: 'turn',
-      verdict: ALLOWED,
+      verdict: ALLOWED_VERDICT,
       signal: new AbortController().signal,
       logger,
     });

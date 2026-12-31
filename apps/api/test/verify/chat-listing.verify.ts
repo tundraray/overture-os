@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { percentile } from '@overture-os/common/testing';
 import { RECORD_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
@@ -47,12 +48,6 @@ const ListingRecordSchema = z.object({
 });
 
 type ListingRecord = z.infer<typeof ListingRecordSchema>['fields'];
-
-/** The nearest-rank percentile `fraction` (0.5, 0.95). */
-function percentile(values: readonly number[], fraction: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
-}
 
 /** The listing builds of `ownerId` among the captured console lines, in order. */
 function listingsOf(

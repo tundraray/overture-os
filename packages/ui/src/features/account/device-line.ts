@@ -44,6 +44,7 @@ function isAppleTab({ userAgent, maxTouchPoints, standalone }: BrowserTraits) {
 /**
  * The line for the permission and the connection; an idle device with permission is about to connect, so it reads as
  * connecting.
+ * @internal
  */
 export function deviceLine({
   permission,

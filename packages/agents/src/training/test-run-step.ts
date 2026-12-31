@@ -84,7 +84,7 @@ export type TestRunMove =
  * while round 1 was still running is reopened by the step that judged round 1 last, so a closed fix task here is
  * always closed after it.
  */
-export function testRunMove(state: {
+function testRunMove(state: {
   readonly takenAgentId: string | null;
   readonly agentId: string | null;
   readonly tests: readonly TestRunTest[];

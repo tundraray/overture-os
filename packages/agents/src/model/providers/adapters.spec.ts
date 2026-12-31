@@ -1,22 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createLogger } from '@overture-os/common';
 import type {
   ModelProviderCheck,
   ModelProviderKind,
 } from '@overture-os/contracts';
+import type {
+  Db,
+  ModelProviderRow,
+  ModelProvidersRepository,
+} from '@overture-os/db';
 
 import {
   providerAdapter,
   type EmbeddingInputType,
   type ProviderOptions,
 } from './adapters';
-import { PROVIDER_KINDS } from './provider-kinds';
-import {
-  checkProvider,
-  loadProviderModels,
-  type ProviderConnection,
-  type ProviderModelView,
-} from './provider-registry';
+import { AgentsProviders, type ProviderModelView } from './provider-registry';
 
 // one row per kind — the
 // default address the requests go to, the embedding options per `inputType` (Gemini also asks for the catalogue's
@@ -24,6 +24,7 @@ import {
 // kind, and the check: 200 / 401 → `works` / `key_rejected`; silence → `unreachable`. The network is the only stub;
 // the adapters are real.
 const KEY = 'fake-key-0000';
+const PROVIDER = 'local';
 const DIMENSIONS = 768;
 const SHORT_TIMEOUT_MS = 20;
 
@@ -127,7 +128,7 @@ const silent: Fetch = (_url, init) =>
 describe('provider adapters', () => {
   it.each(ROWS)('$kind', async (row) => {
     const adapter = providerAdapter(row.kind);
-    const connection = connectionOf(row.kind);
+    const providers = registryOf(row.kind);
 
     expect(
       adapter.embeddings === null
@@ -149,7 +150,7 @@ describe('provider adapters', () => {
     const sent: SentRequest[] = [];
     const works: ModelProviderCheck = { result: 'works', message: null };
     network(answering(200, '{"data":[]}', sent));
-    await expect(checkProvider(connection)).resolves.toEqual(works);
+    await expect(providers.check(PROVIDER)).resolves.toEqual(works);
     expect(sent).toEqual([{ url: row.checkUrl, headers: row.keyHeader }]);
 
     const keyRejected: ModelProviderCheck = {
@@ -158,26 +159,32 @@ describe('provider adapters', () => {
     };
 
     network(answering(401, 'invalid key', []));
-    await expect(checkProvider(connection)).resolves.toEqual(keyRejected);
+    await expect(providers.check(PROVIDER)).resolves.toEqual(keyRejected);
   });
 
   it('a check with no answer in time is unreachable', async () => {
     network(silent, SHORT_TIMEOUT_MS);
-    const unanswered = await checkProvider(connectionOf('anthropic'));
+    const unanswered = await registryOf('anthropic').check(PROVIDER);
     expect(unanswered.result).toBe('unreachable');
     expect(unanswered.message).not.toBeNull();
   });
 });
 
-/** A connection of the kind on its default address, named `local`. */
-function connectionOf(kind: ModelProviderKind): ProviderConnection {
-  return {
-    name: 'local',
+/** The registry that holds one provider of the kind, on its default address. */
+function registryOf(kind: ModelProviderKind): AgentsProviders {
+  const row = {
+    name: PROVIDER,
     kind,
-    baseUrl: PROVIDER_KINDS[kind].defaultBaseUrl,
+    baseUrl: null,
     apiKey: KEY,
     enabled: true,
-  };
+  } as ModelProviderRow;
+
+  return new AgentsProviders(
+    {} as Db,
+    { find: async () => row } as unknown as ModelProvidersRepository,
+    createLogger({ sinks: [], minLevel: 'error' }),
+  );
 }
 
 /** A provider that answers each known address with its page and 404 any other, recording the addresses asked. */
@@ -444,7 +451,7 @@ describe('provider model list load', () => {
     const sent: string[] = [];
     network(paged({ [row.url]: row.page }, sent));
 
-    await expect(loadProviderModels(connectionOf(row.kind))).resolves.toEqual({
+    await expect(registryOf(row.kind).loadModels(PROVIDER)).resolves.toEqual({
       result: 'works',
       models: row.models,
     });
@@ -475,7 +482,7 @@ describe('provider model list load', () => {
   ])('$kind reads every page', async ({ kind, pages, ids }) => {
     const sent: string[] = [];
     network(paged(pages, sent));
-    const load = await loadProviderModels(connectionOf(kind));
+    const load = await registryOf(kind).loadModels(PROVIDER);
     expect(sent).toEqual(Object.keys(pages));
 
     expect(
@@ -516,7 +523,7 @@ describe('provider model list load', () => {
     },
   ])('$name gives $result', async ({ kind, fetch, timeoutMs, result }) => {
     network(fetch, timeoutMs);
-    const load = await loadProviderModels(connectionOf(kind));
+    const load = await registryOf(kind).loadModels(PROVIDER);
     expect(load).toEqual({ result, message: expect.stringMatching(/\S/) });
   });
 });

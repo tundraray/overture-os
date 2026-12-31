@@ -1,7 +1,5 @@
 import {
   DeepAgentContentSchema,
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
   TaskStatusSchema,
   type BaseReplay,
   type DeepAgentContent,
@@ -18,6 +16,7 @@ import type { History } from '../session';
 import type { AccessGate } from '../shared';
 import {
   refused,
+  START_TOOLS,
   type ToolCaller,
   type ToolRefusal,
   type ToolRegistry,
@@ -203,11 +202,6 @@ export async function trainingBase(
     content: DeepAgentContentSchema.parse(version.content),
   };
 }
-
-const START_TOOLS: readonly string[] = [
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
-];
 
 /**
  * The user's messages in the parent chat after this run's report (re-asks), up to the next run the chat started

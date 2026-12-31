@@ -20,6 +20,7 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   closeAll,
   createAgentsHarness,
+  escaped,
   historyLines,
   historyOf,
   ledgerRowsOf,
@@ -65,15 +66,6 @@ const OTHER_400_BODY = JSON.stringify({
     code: null,
   },
 });
-
-/** The text of a data envelope as the model reads it. */
-function escaped(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
 
 /** The outputs of every tool result in a model input, in order. */
 function toolOutputs(messages: readonly AgentTurnMessage[]): string[] {

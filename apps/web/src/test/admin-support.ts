@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import { HttpResponse } from 'msw';
 import type { SetupServer } from 'msw/node';
 import { afterEach, expect, onTestFinished, vi, type Mock } from 'vitest';
 
@@ -225,3 +226,72 @@ export function stubClipboard(): Mock<Clipboard['writeText']> {
 
   return writeText;
 }
+
+// ---------------------------------------------------------------------------------------------------
+// The fake backend and what the page sent to it
+
+/** A refusal as the API answers it; `extra` holds the fields a refusal adds to the common three. */
+export const apiError = (
+  status: number,
+  errorCode: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+): Response =>
+  HttpResponse.json(
+    { statusCode: status, message, errorCode, ...extra },
+    { status },
+  );
+
+/** A contract schema, as far as the fake backend uses it. */
+type BodySchema<Body> = {
+  safeParse: (
+    value: unknown,
+  ) => { success: true; data: Body } | { success: false };
+};
+
+/**
+ * A change's body read as the API reads it, with the contract's own schema: a body of another shape is answered
+ * `400 VALIDATION_FAILED`, so the row that sent it fails instead of the fake taking whatever came.
+ */
+export async function withBody<Body>(
+  request: Request,
+  schema: BodySchema<Body>,
+  answer: (body: Body) => Response,
+): Promise<Response> {
+  const body = schema.safeParse(await request.json());
+  return body.success
+    ? answer(body.data)
+    : apiError(
+        400,
+        'VALIDATION_FAILED',
+        'Request body does not match the contract',
+      );
+}
+
+export type Sent = { method: string; path: string; body: unknown };
+
+export const isAdminRequest = (path: string): boolean => ADMIN_PATH.test(path);
+
+/** The changes (every method but GET) sent to `/api/admin/*` from request number `from` on, with their JSON bodies. */
+export const changesSince = (
+  { requests }: TrackedRequests,
+  from: number,
+): Sent[] =>
+  requests
+    .slice(from)
+    .filter(
+      (request) => isAdminRequest(request.path) && request.method !== 'GET',
+    )
+    .map(({ method, path, body }) => ({ method, path, body }));
+
+/** Bodies of the `method path` requests since request number `from`. */
+export const bodiesSince = (
+  requests: readonly RecordedRequest[],
+  from: number,
+  method: string,
+  path: string,
+): unknown[] =>
+  requests
+    .slice(from)
+    .filter((request) => request.method === method && request.path === path)
+    .map((request) => request.body);

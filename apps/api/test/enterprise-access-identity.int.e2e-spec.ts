@@ -12,6 +12,7 @@ import {
   RoleListSchema,
   RoleSummarySchema,
   SignInSettingsSchema,
+  type HistoryEntry,
   type SignInError,
   type SignInSettings,
 } from '@overture-os/contracts';
@@ -33,7 +34,13 @@ import {
   useRunModels,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, expectError } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  expectError,
+  expectRefusal,
+  expectSignInRefused,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { desktopLogin, issueDesktopProof } from './support/desktop';
 import { pointBuiltinsAt } from './support/library';
@@ -157,13 +164,15 @@ function concretePath(route: RegisteredRoute): string {
     .replaceAll(/:\w+/g, () => randomUUID());
 }
 
-/** Fails unless the response is `status` with `errorCode`. */
-async function expectRefusal(
-  response: Promise<Response> | Response,
-  status: number,
-  errorCode: string,
-): Promise<void> {
-  expect((await expectError(response, status)).errorCode).toBe(errorCode);
+/** One history entry as the line the expectation reads. */
+function entryLine(entry: HistoryEntry): string {
+  if (entry.kind === 'model_answer') {
+    return `model_answer: ${entry.content.toolCalls.map((call) => call.tool).join(', ')}`;
+  }
+
+  return entry.kind === 'event'
+    ? `event: ${entry.content.event} ${entry.content.reason}`
+    : entry.kind;
 }
 
 /** A request under `/api` with the session cookie (or none) and the given `Origin` (`undefined` = no header). */
@@ -223,22 +232,6 @@ function getSettings(): Promise<SignInSettings> {
 
 function putSettings(body: object): Promise<Response> {
   return apiRequest(harness.app, admin, 'put', ADMIN_ROUTE, body);
-}
-
-/** Fails unless `POST /api/auth/password` refuses `login` and `password` with 401 `errorCode`. */
-function expectSignInRefused(
-  login: string,
-  password: string,
-  errorCode: 'INVALID_CREDENTIALS' | 'ACCOUNT_DISABLED',
-): Promise<void> {
-  return expectRefusal(
-    apiRequest(harness.app, null, 'post', '/auth/password', {
-      login,
-      password,
-    }),
-    401,
-    errorCode,
-  );
 }
 
 /** Every cookie a response set, as one `Cookie` header value. */
@@ -1170,7 +1163,12 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         reason: 'wrong_current_password',
       });
 
-      await expectSignInRefused(login, changedPassword, 'INVALID_CREDENTIALS');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        changedPassword,
+        'INVALID_CREDENTIALS',
+      );
 
       const borisElsewhere = await signInWithPassword(
         app,
@@ -1213,7 +1211,12 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         CurrentUserSchema,
       );
 
-      await expectSignInRefused(login, initialPassword, 'INVALID_CREDENTIALS');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        initialPassword,
+        'INVALID_CREDENTIALS',
+      );
 
       const borisChanged = await signInWithPassword(
         app,
@@ -1245,7 +1248,13 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         );
       }
 
-      await expectSignInRefused(login, changedPassword, 'INVALID_CREDENTIALS');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        changedPassword,
+        'INVALID_CREDENTIALS',
+      );
+
       const borisWorking = await signInWithPassword(app, login, resetPassword);
 
       // Row 5 - Given: Boris's agent is holding a model call (the latch); When: the
@@ -1347,8 +1356,19 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
 
       // Row 6 (password half) - the right password of the blocked Boris -> ACCOUNT_DISABLED; a wrong
       // one -> INVALID_CREDENTIALS (his status is not told to someone without the password)
-      await expectSignInRefused(login, resetPassword, 'ACCOUNT_DISABLED');
-      await expectSignInRefused(login, wrongPassword, 'INVALID_CREDENTIALS');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        resetPassword,
+        'ACCOUNT_DISABLED',
+      );
+
+      await expectSignInRefused(
+        harness.app,
+        login,
+        wrongPassword,
+        'INVALID_CREDENTIALS',
+      );
 
       // Row 7 - When: the administrator unblocks him; Then: nothing is revived (old cookie, failed
       // agent), and after a new sign-in his conversation is there with the agent's `owner_disabled` end
@@ -1383,15 +1403,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         afterBlock.agents,
       ]).toEqual(['failed', 'owner_disabled', []]);
 
-      expect(
-        afterBlock.entries.map((entry) =>
-          entry.kind === 'model_answer'
-            ? `model_answer: ${entry.content.toolCalls.map((call) => call.tool).join(', ')}`
-            : entry.kind === 'event'
-              ? `event: ${entry.content.event} ${entry.content.reason}`
-              : entry.kind,
-        ),
-      ).toEqual([
+      expect(afterBlock.entries.map(entryLine)).toEqual([
         'task',
         'model_answer: start_agent',
         'event: failed owner_disabled',

@@ -7,11 +7,11 @@ import {
   createFeedStore,
   NEW_THREAD_TARGET,
   type FeedStore,
-  type Pill,
   type SendFailure,
   type ThreadsApiClient,
 } from '@overture-os/client';
-import type { ChipRecord, ConversationView } from '@overture-os/contracts';
+import { LOGS_CHIP, OUTAGE_PILL } from '@overture-os/client/testing';
+import type { ConversationView } from '@overture-os/contracts';
 import {
   confirmation,
   conversationView,
@@ -35,17 +35,6 @@ import { FeedProvider } from '../feed/feed-context';
 import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
 
 import { Composer } from './composer.aui';
-
-const LOGS: ChipRecord = {
-  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
-  kind: 'agent',
-  name: 'Log review',
-};
-
-const OUTAGE: Pill = {
-  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
-  title: 'Payment outage',
-};
 
 function stubApi(view: ConversationView) {
   return {
@@ -205,8 +194,8 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
       const { api, services, target, submitted, threadId } =
         await renderPlace('working');
 
-      services.composerSeed.put(target, { record: LOGS });
-      services.composerSeed.addPills(target, [OUTAGE]);
+      services.composerSeed.put(target, { record: LOGS_CHIP });
+      services.composerSeed.addPills(target, [OUTAGE_PILL]);
 
       await user.type(
         screen.getByRole('textbox', { name: 'Message' }),
@@ -221,8 +210,8 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
           'later',
           expect.any(String),
           expect.objectContaining({
-            tools: [{ kind: 'agent', id: LOGS.id }],
-            mentions: [OUTAGE.ref],
+            tools: [{ kind: 'agent', id: LOGS_CHIP.id }],
+            mentions: [OUTAGE_PILL.ref],
           }),
         ),
       );
@@ -247,8 +236,8 @@ describe('Composer - a waiting text goes after the draft', () => {
     const before = signedInServices().composerSeed;
     before.open(target);
     before.type(target, 'Add a filter');
-    before.put(target, { record: LOGS });
-    before.addPills(target, [OUTAGE]);
+    before.put(target, { record: LOGS_CHIP });
+    before.addPills(target, [OUTAGE_PILL]);
     before.quote(target, { text: 'upstream stopped', messageId: 'm1' });
 
     const services = signedInServices();
@@ -270,8 +259,8 @@ describe('Composer - a waiting text goes after the draft', () => {
     );
 
     const { chips, pills, quotes } = services.composerSeed.getState();
-    expect(chips.get(target)).toEqual([LOGS]);
-    expect(pills.get(target)).toEqual([OUTAGE]);
+    expect(chips.get(target)).toEqual([LOGS_CHIP]);
+    expect(pills.get(target)).toEqual([OUTAGE_PILL]);
     expect(quotes.get(target)?.text).toBe('upstream stopped');
   });
 

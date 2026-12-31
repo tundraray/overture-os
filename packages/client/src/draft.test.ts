@@ -10,28 +10,7 @@ import {
   type Draft,
   type DraftPart,
 } from './draft';
-
-/** A draft with only the answer's text, as a text part at offset 0 makes it. */
-const answerDraft = (text: string): Draft => ({
-  text,
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: 0,
-  reasoningAt: null,
-  calls: [],
-});
-
-/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
-const callDraft = (
-  ...calls: readonly [callId: string, tool: string, args: string][]
-): Draft => ({
-  text: '',
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: null,
-  reasoningAt: null,
-  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
-});
+import { answerDraft, callDraft } from './testing';
 
 // A part delivered twice or after a gap neither doubles nor loses text, and the answer's first part keeps the
 // reasoning before it.

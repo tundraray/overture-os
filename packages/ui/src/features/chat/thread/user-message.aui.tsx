@@ -49,14 +49,10 @@ import { AssistantSource, useSourceCaption } from './source-caption';
 import { feedKindOf, ThreadComponentsContext } from './thread-context';
 
 /**
- * The task or the assistant's activity that sent the message at its time; `null` for any other message, for a deleted task and
- * in the chat the task opened, which its header already names.
+ * The task or the assistant's activity `sentBy`; `null` for a deleted one and in the chat the task opened, which its
+ * header already names.
  */
-function useSenderTask() {
-  const sentBy = useAuiState(
-    (s): unknown => s.message.metadata.custom['trackerTaskId'],
-  );
-
+function useSenderTask(sentBy: unknown) {
   return useFeedSelector(({ view }) => {
     if (view?.kind !== 'thread' || view.trackerTask?.id === sentBy) return null;
 
@@ -73,6 +69,44 @@ const UserMessageFiles: FC<{ files: readonly FileSummary[] }> = ({ files }) => {
 };
 
 export const UserMessage: FC = () => {
+  const sentBy = useAuiState(
+    (s): unknown => s.message.metadata.custom['trackerTaskId'],
+  );
+
+  // The first message of a chat a task opened is the task's too, also when the user started the task at once.
+  const isFirst = useAuiState((s) => feedKindOf(s) === 'task');
+
+  const inTaskChat = useFeedSelector(
+    ({ view }) => view?.kind === 'thread' && view.trackerTask !== null,
+    false,
+  );
+
+  return sentBy != null || (isFirst && inTaskChat) ? (
+    <TaskMessage sentBy={sentBy} />
+  ) : (
+    <OwnMessage />
+  );
+};
+
+/** A message a task sent: only the task's name, its instruction stays on the task's page. */
+const TaskMessage: FC<{ sentBy: unknown }> = ({ sentBy }) => {
+  const task = useSenderTask(sentBy);
+  const markProps = useMessageMarkProps();
+  if (task === null) return null;
+
+  return (
+    <MessagePrimitive.Root asChild {...markProps}>
+      <UserMessageRoot className={UPPER_THIRD_CLASS}>
+        <TaskCaption
+          title={task.title}
+          href={task.ledBy === 'user' ? trackerTaskPath(task.id) : null}
+        />
+      </UserMessageRoot>
+    </MessagePrimitive.Root>
+  );
+};
+
+const OwnMessage: FC = () => {
   const { TaskBrief, UserMessageBody = PlainUserMessageBody } = useContext(
     ThreadComponentsContext,
   );
@@ -81,7 +115,6 @@ export const UserMessage: FC = () => {
   const tools = useMessageTools();
   // The chips of the records the message was sent with.
   const records = chosenRecords(tools);
-  const senderTask = useSenderTask();
 
   const fromAssistant = useAuiState(
     (s) => s.message.metadata.custom['fromAssistant'] === true,
@@ -94,13 +127,8 @@ export const UserMessage: FC = () => {
   const t = useTranslations('chat');
   const sourceCaptionText = useSourceCaption();
 
-  const caption = Brief ? (
-    t('caption.brief')
-  ) : fromAssistant ? (
-    <AssistantSource />
-  ) : (
-    sourceCaptionText
-  );
+  const ownCaption = fromAssistant ? <AssistantSource /> : sourceCaptionText;
+  const caption = Brief ? t('caption.brief') : ownCaption;
 
   const markProps = useMessageMarkProps();
   const files = useMessageFiles();
@@ -111,18 +139,7 @@ export const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root asChild {...markProps}>
       <UserMessageRoot className={UPPER_THIRD_CLASS}>
-        {senderTask !== null && Brief === undefined ? (
-          <TaskCaption
-            title={senderTask.title}
-            href={
-              senderTask.ledBy === 'user'
-                ? trackerTaskPath(senderTask.id)
-                : null
-            }
-          />
-        ) : (
-          caption !== null && <SourceCaption text={caption} />
-        )}
+        {caption !== null && <SourceCaption text={caption} />}
         {records.length > 0 && (
           <div className="flex max-w-full flex-wrap justify-end gap-x-2 gap-y-1">
             {records.map((record) => (

@@ -57,7 +57,7 @@ export type RecordFormAction =
   /** "Undo". */
   | { type: 'restore' };
 
-export function initialRecordForm(init: RecordFormInit): RecordFormState {
+function initialRecordForm(init: RecordFormInit): RecordFormState {
   const saved = 'saved' in init ? init.saved : null;
   const base = 'saved' in init ? definitionOf(init.saved) : init.blank;
   return {
@@ -89,7 +89,7 @@ function settle(
   };
 }
 
-export function recordFormReducer(
+function recordFormReducer(
   state: RecordFormState,
   action: RecordFormAction,
 ): RecordFormState {
@@ -187,15 +187,13 @@ export type RecordFormView = {
   conflict: { saved: EditorRecord | null; fields: ChangedField[] } | null;
 };
 
-export function recordFormView(state: RecordFormState): RecordFormView {
+function recordFormView(state: RecordFormState): RecordFormView {
   const changed = editorChanges(state.base, state.values);
 
+  const typed = changed.length > 0 ? 'changed' : 'clean';
+
   const status: RecordFormStatus =
-    state.phase === 'editing'
-      ? changed.length > 0
-        ? 'changed'
-        : 'clean'
-      : state.phase;
+    state.phase === 'editing' ? typed : state.phase;
 
   const conflict =
     state.phase === 'conflict'

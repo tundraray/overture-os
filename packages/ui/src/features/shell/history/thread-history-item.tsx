@@ -1,7 +1,7 @@
 'use client';
 
 import { BellOffIcon, CheckIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cliNameOf } from '@overture-os/client';
@@ -147,6 +147,16 @@ function ThreadRowLink({
     return element !== null && element.scrollWidth > element.clientWidth;
   };
 
+  const leadingIcon = (): ReactNode => {
+    if (selection.selected) {
+      return <CheckIcon aria-hidden className="text-foreground" />;
+    }
+
+    return cliName === null ? undefined : (
+      <CLI_ICON aria-hidden className="text-muted-foreground size-3.5" />
+    );
+  };
+
   return (
     <Tooltip
       open={tooltipOpen}
@@ -196,13 +206,7 @@ function ThreadRowLink({
           />
         }
         origin={entry.origin}
-        leading={
-          selection.selected ? (
-            <CheckIcon aria-hidden className="text-foreground" />
-          ) : cliName === null ? undefined : (
-            <CLI_ICON aria-hidden className="text-muted-foreground size-3.5" />
-          )
-        }
+        leading={leadingIcon()}
         afterLabel={
           <>
             {entry.projectId !== null && (

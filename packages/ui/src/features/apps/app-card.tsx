@@ -43,6 +43,7 @@ export type AppCardView = {
  * The card's state from its build group and the app's row in `libraryIndex`: `live`
  * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card names the
  * version its own call made, whichever version is active; an unsaved change names the open one.
+ * @internal
  */
 export function appCardView(
   { appId, stage, saved }: AppBuildData,

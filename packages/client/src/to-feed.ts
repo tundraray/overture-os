@@ -1345,6 +1345,13 @@ function appBuildGroups(parts: readonly FeedPart[]): AppBuildGroup[] {
   return groups;
 }
 
+/** The stage of a card whose app the last call has not saved. */
+function unsavedStage(answered: boolean, running: boolean): AppBuildStage {
+  if (answered) return running ? 'fixing' : 'not_saved';
+
+  return running ? 'building' : 'stopped';
+}
+
 /** A group's card, or null when every call was refused for a reason other than `invalid_arguments`. */
 function appBuildOfGroup(
   { appId, calls }: AppBuildGroup,
@@ -1379,16 +1386,10 @@ function appBuildOfGroup(
     last.outcome !== 'interrupted' &&
     (last.outcome !== 'success' || last.app !== undefined);
 
-  const stage: AppBuildStage =
+  const stage =
     last.outcome === 'success' && last.app !== undefined
       ? 'saved'
-      : answered
-        ? running
-          ? 'fixing'
-          : 'not_saved'
-        : running
-          ? 'building'
-          : 'stopped';
+      : unsavedStage(answered, running);
 
   return {
     appId,
@@ -1439,6 +1440,20 @@ function withAppBuilds(parts: FeedPart[], running: boolean): FeedPart[] {
       ? part
       : { ...part, artifact: { ...artifactOf(part), appBuild: card } };
   });
+}
+
+/** The status of an answer's message. */
+function messageStatusOf(
+  failure: ReplyErrorData | null,
+  running: boolean,
+): FeedMessage['status'] {
+  if (failure !== null) {
+    return { type: 'incomplete', reason: 'error', error: failure };
+  }
+
+  return running
+    ? { type: 'running' }
+    : { type: 'complete', reason: 'unknown' };
 }
 
 /**
@@ -1519,12 +1534,7 @@ function turnMessage(
       ...closing,
       ...(turn.end === null ? [] : [turn.end]),
     ],
-    status:
-      turn.failure === null
-        ? running
-          ? { type: 'running' }
-          : { type: 'complete', reason: 'unknown' }
-        : { type: 'incomplete', reason: 'error', error: turn.failure },
+    status: messageStatusOf(turn.failure, running),
     metadata: {
       custom: {
         kind: 'answer',
@@ -2226,12 +2236,11 @@ export const selectThreadId = (view: FeedView | null): string | null =>
   view?.kind === 'thread' ? view.threadId : null;
 
 /** The conversation a feed stands in: the conversation itself, or the sub-agent's own. */
-export const feedThreadIdOf = (view: FeedView | null): string | null =>
-  view === null
-    ? null
-    : view.kind === 'thread'
-      ? view.threadId
-      : view.agent.threadId;
+export const feedThreadIdOf = (view: FeedView | null): string | null => {
+  if (view === null) return null;
+
+  return view.kind === 'thread' ? view.threadId : view.agent.threadId;
+};
 
 /** The agent whose feed this is: a conversation's root, or the sub-agent itself. */
 export const feedAgentIdOf = (view: FeedView): string =>
@@ -2240,12 +2249,11 @@ export const feedAgentIdOf = (view: FeedView): string =>
 /** The status the controls follow: a conversation's `chat.status`, an agent's own; null before the first read. */
 export const statusOf = (
   view: FeedView | null,
-): ChatStatus | AgentStatus | null =>
-  view === null
-    ? null
-    : view.kind === 'thread'
-      ? view.chat.status
-      : view.agent.status;
+): ChatStatus | AgentStatus | null => {
+  if (view === null) return null;
+
+  return view.kind === 'thread' ? view.chat.status : view.agent.status;
+};
 
 /** The tray's hint "Waiting for your decision…" with "Go to request". */
 const awaitsDecision = (view: FeedView | null): boolean =>

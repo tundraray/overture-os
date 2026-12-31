@@ -77,7 +77,7 @@ const NO_CONFIRMED_LIST =
   'the decided request has no list of tools the script may call';
 
 /** How long a call waits for its script; a longer one goes to the background unless the caller needs its end. */
-export const BACKGROUND_AFTER_MS = 30_000;
+const BACKGROUND_AFTER_MS = 30_000;
 
 /** The longest query of a script's `searchTools`: the search runs synchronously in the API process. */
 const SEARCH_QUERY_MAX_CHARS = 500;
@@ -117,6 +117,7 @@ type RanScript = DoneResult & Pick<Partial<FinishedScript>, 'value'>;
 /**
  * The run's end as the model gets it: its value by `valueResult`, `undefined` as `null`. A run the server had no place
  * for is refused; any other failed run is `tool_error` `reason; line N`; only a successful run keeps its output.
+ * @internal
  */
 export function outcomeOfRun(
   outcome: RunOutcome,
@@ -148,6 +149,7 @@ export type ConfirmedCalls =
 /**
  * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
  * request. A request without a readable list gives none, and the run does not start.
+ * @internal
  */
 export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);

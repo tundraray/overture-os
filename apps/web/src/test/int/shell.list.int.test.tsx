@@ -9,7 +9,6 @@ import type {
   ThreadForksResponse,
 } from '@overture-os/contracts';
 import {
-  agentNode,
   conversationView,
   fixtureId,
   historyEntry,
@@ -18,7 +17,11 @@ import {
 } from '@overture-os/contracts/testing';
 
 import { conversationWithTurns } from '@/test/fixtures';
-import { server, threadListHandler } from '@/test/msw-server';
+import {
+  serveForkableThread,
+  server,
+  threadListHandler,
+} from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -439,42 +442,11 @@ describe('create-and-test / chat-web — branches from the list', () => {
       }),
     ];
 
-    let busy = true;
-    let forkAnswer: 'refused' | 'created' = 'refused';
-    const forkBodies: unknown[] = [];
-
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([thread]))),
-      http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
-      http.get(`${API}/api/threads/${SOURCE}/history`, () =>
-        HttpResponse.json(
-          conversationView({
-            thread,
-            entries,
-            // A subagent still works: the server would refuse the fork.
-            agents: busy
-              ? [agentNode({ agentId: 'a1', status: 'working' })]
-              : [],
-          }),
-        ),
-      ),
-      http.post(`${API}/api/threads/${SOURCE}/fork`, async ({ request }) => {
-        forkBodies.push(await request.json());
-        return forkAnswer === 'refused'
-          ? HttpResponse.json(
-              {
-                statusCode: 409,
-                message: 'The conversation cannot be forked now',
-                errorCode: 'FORK_REFUSED',
-                reason: 'answering',
-              },
-              { status: 409 },
-            )
-          : HttpResponse.json(threadSummary({ id: FORK, title: 'Payments' }), {
-              status: 201,
-            });
-      }),
-    );
+    const fork = serveForkableThread({
+      thread,
+      entries,
+      branch: threadSummary({ id: FORK, title: 'Payments' }),
+    });
 
     const user = userEvent.setup();
     const view = renderWithRuntime({ pathname: `/chat/${SOURCE}` });
@@ -482,7 +454,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
 
     // The subagent finished: the re-read shows «Edit» on the user's own message only
-    busy = false;
+    fork.busy = false;
 
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
@@ -496,15 +468,8 @@ describe('create-and-test / chat-web — branches from the list', () => {
       expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1),
     );
 
-    const scheduled = screen
-      .getByText('Payments summary')
-      .closest<HTMLElement>('[data-role="user"]');
-
-    if (scheduled === null) throw new Error('no message of the task');
-
-    expect(
-      within(scheduled).queryByRole('button', { name: 'Edit' }),
-    ).toBeNull();
+    // The instruction of a task is not shown in the chat
+    expect(screen.queryByText('Payments summary')).toBeNull();
 
     // Refused: the notice, the field keeps the corrected text, the address stays
     await user.click(screen.getByRole('button', { name: 'Edit' }));
@@ -528,7 +493,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     expect(view.router.push).not.toHaveBeenCalled();
 
     // Created: the body carries the number, the text and the chip; the branch opens by its address
-    forkAnswer = 'created';
+    fork.forkAnswer = 'created';
 
     const editor = field.closest<HTMLElement>(
       '[data-slot="aui_user-message-edit"]',
@@ -542,7 +507,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${FORK}`),
     );
 
-    expect(forkBodies).toEqual([
+    expect(fork.forkBodies).toEqual([
       {
         edit: {
           seq: 1,

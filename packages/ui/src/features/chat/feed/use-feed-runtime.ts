@@ -439,6 +439,7 @@ export function useFeedRuntime(
  * Whether the first message that failed so surely left no conversation on the server: its files did not upload or its
  * folder was not prepared, so it was not sent, or the server refused it. After a lost answer or a server error the
  * message may have been saved.
+ * @internal
  */
 export function neverSaved({
   uploadFailed,

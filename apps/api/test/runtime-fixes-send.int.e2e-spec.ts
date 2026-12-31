@@ -9,23 +9,23 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
+import { runModel } from './support/access';
 import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+  chatApi,
+  expectBody,
+  expectError,
+  untilIdle,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
   BUILTIN,
   createRecord,
-  pointBuiltinsAt,
   recordName,
 } from './support/library';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -75,77 +75,28 @@ function textsOf(
   );
 }
 
-/** Waits until the chat of the conversation is free (`idle`), nothing is pending and the view satisfies `done`. */
-function untilSettled(
-  api: ChatApi,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
-  );
-}
-
 describe('runtime-fixes / send - integration (real AppModule + real Postgres, scripted model)', () => {
   let harness: TestApp;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations and `send_keys` rows by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
 
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: GENERATED_TITLE });
 
-    const admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-admin-${randomUUID()}`,
-    );
-
-    users.push(admin.id);
-
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'send',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-
-    const role = await allowRole(harness.app, admin, {
-      name: 'send',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    roleId = role.id;
-
-    user = async () => {
-      const session = await createUser(harness.app, admin);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -163,7 +114,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
     const { id } = await api.createThread();
     await api.send(id, first);
 
-    await untilSettled(
+    await untilIdle(
       api,
       id,
       (view) => view.entries.some((entry) => entry.kind === 'model_answer'),
@@ -211,7 +162,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       expect(typeof sentT1.messageId).toBe('string');
       expect(repeatT1).toEqual({ messageId: null });
 
-      const afterT1 = await untilSettled(
+      const afterT1 = await untilIdle(
         apiA,
         threadA,
         (view) => textsOf(view, 'user_message').includes(TEXT.t1),
@@ -235,7 +186,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       expect(messageIds).toEqual([expect.any(String), expect.any(String)]);
       expect(new Set(messageIds).size).toBe(2);
 
-      const afterT2 = await untilSettled(
+      const afterT2 = await untilIdle(
         apiA,
         threadA,
         (view) =>
@@ -258,7 +209,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
 
       expect(typeof sentT3.messageId).toBe('string');
 
-      const afterT3 = await untilSettled(
+      const afterT3 = await untilIdle(
         apiB,
         threadB,
         (view) => textsOf(view, 'user_message').includes(TEXT.t3),
@@ -309,7 +260,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       const { id: threadId } = await api.createThread();
       await api.send(threadId, TEXT.chatOfAgent);
 
-      const settled = await untilSettled(
+      const settled = await untilIdle(
         api,
         threadId,
         (view) =>
@@ -399,7 +350,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       expect(typeof sent.messageId).toBe('string');
       expect(await keyRows()).toBe(1);
 
-      const view = await untilSettled(
+      const view = await untilIdle(
         api,
         threadId,
         (settled) => textsOf(settled, 'user_message').includes(TEXT.t4),
@@ -434,7 +385,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
 
       expect(answers).toEqual([{ messageId: null }, { messageId: null }]);
 
-      const view = await untilSettled(
+      const view = await untilIdle(
         api,
         threadId,
         (settled) =>

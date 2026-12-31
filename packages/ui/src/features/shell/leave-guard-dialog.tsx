@@ -46,6 +46,12 @@ export function LeaveGuardDialog() {
     return name === '' ? t('bodyNew') : t('body', { name });
   };
 
+  const leaveLabel = (): string => {
+    if (shown?.kind === 'access') return t('leaveAccess');
+
+    return shown?.kind === 'document' ? t('leaveDocument') : t('leave');
+  };
+
   return (
     <AlertDialog
       open={question !== null}
@@ -69,11 +75,7 @@ export function LeaveGuardDialog() {
             size="sm"
             onClick={() => leaveGuard.answer(true)}
           >
-            {shown?.kind === 'access'
-              ? t('leaveAccess')
-              : shown?.kind === 'document'
-                ? t('leaveDocument')
-                : t('leave')}
+            {leaveLabel()}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

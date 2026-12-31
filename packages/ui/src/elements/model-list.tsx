@@ -54,7 +54,8 @@ import {
 import { Skeleton } from './skeleton';
 import { StateBadge } from './state-badge';
 
-const GROUP_LABEL =
+/** The heading of a group in a menu or a palette list. */
+export const GROUP_LABEL =
   'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
 /**

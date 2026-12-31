@@ -137,7 +137,7 @@ function entryLines(entry: HistoryEntry): string[] | null {
  * The text of a history: its entries in order, each from its header line and ending with a
  * line break. An entry's text depends on that entry alone, so an appended entry moves no line already read.
  */
-export function historyText(entries: readonly HistoryEntry[]): string {
+function historyText(entries: readonly HistoryEntry[]): string {
   return entries
     .map((entry) => entryLines(entry))
     .filter((lines) => lines !== null)

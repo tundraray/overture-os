@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { mcpConnectUrl } from '@overture-os/client';
 import type { McpConnection } from '@overture-os/contracts';
+import {
+  JIRA_CONNECTION,
+  SENTRY_CONNECTION,
+} from '@overture-os/contracts/testing';
 
 import { Toaster } from '../../elements/toaster';
 import type { AppPlatform } from '../../lib/app-platform';
@@ -29,22 +33,6 @@ const PAGE: Partial<AppPlatform> = {
     href: mcpConnectUrl(target.server),
     failed: false,
   }),
-};
-
-const SENTRY: McpConnection = {
-  server: 'sentry',
-  url: 'https://mcp.sentry.dev/mcp',
-  mode: 'oauth',
-  status: 'needs_auth',
-};
-
-const JIRA: McpConnection = {
-  server: 'jira',
-  url: 'https://jira.example.com/mcp',
-  mode: 'oauth',
-  status: 'connected',
-  expiresAt: null,
-  tasks: [],
 };
 
 function serveConnections(list: McpConnection[]): void {
@@ -74,7 +62,7 @@ describe('«Connections»: a row per server with its badge and action, and the O
 
   // «Connect» is a link to the connect route; «Disconnect» sends DELETE and flips the row.
   it('shows each server with its state and action; «Disconnect» sends DELETE and the row turns to «Sign-in needed»', async () => {
-    serveConnections([SENTRY, JIRA]);
+    serveConnections([SENTRY_CONNECTION, JIRA_CONNECTION]);
     let deleted: string | undefined;
 
     server.use(
@@ -82,11 +70,11 @@ describe('«Connections»: a row per server with its badge and action, and the O
         deleted = String(params.server);
 
         serveConnections([
-          SENTRY,
+          SENTRY_CONNECTION,
           {
-            server: JIRA.server,
-            url: JIRA.url,
-            mode: JIRA.mode,
+            server: JIRA_CONNECTION.server,
+            url: JIRA_CONNECTION.url,
+            mode: JIRA_CONNECTION.mode,
             status: 'needs_auth',
           },
         ]);
@@ -157,7 +145,7 @@ describe('«Connections»: a row per server with its badge and action, and the O
     },
   ] as const)('return $name', async ({ search, focus, notice, alert }) => {
     window.history.replaceState(null, '', `/account${search}`);
-    serveConnections([SENTRY, JIRA]);
+    serveConnections([SENTRY_CONNECTION, JIRA_CONNECTION]);
     renderSection();
 
     await screen.findByRole('listitem', { name: 'sentry' });

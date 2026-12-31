@@ -1,12 +1,21 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { toast } from 'sonner';
 
-import type {
-  NightlyReviewStarted,
-  ThreadListResponse,
-  TrainingState,
+import {
+  type ConversationView,
+  type HistoryEntry,
+  type NightlyReviewStarted,
+  type ThreadListResponse,
+  type ThreadSummary,
+  type TrainingState,
 } from '@overture-os/contracts';
-import { modelProviderView } from '@overture-os/contracts/testing';
+import {
+  agentNode,
+  conversationView,
+  modelProviderView,
+  threadList,
+} from '@overture-os/contracts/testing';
 import { shellHandlers } from '@overture-os/ui/testing';
 
 import {
@@ -95,4 +104,87 @@ export function threadListHandler(
       ? HttpResponse.json(EMPTY_CENTRE)
       : resolver(info),
   );
+}
+
+/** Row boundary inside a long scenario: the toasts and the handlers the row stacked do not reach the next row. */
+export function resetRow(): void {
+  toast.dismiss();
+  server.resetHandlers();
+}
+
+/** The reads of one conversation: the list, its row and its history after `afterSeq`, as `view` answers at that moment. */
+export function conversationHandlers(
+  thread: ThreadSummary,
+  view: () => ConversationView,
+) {
+  return [
+    threadListHandler(() => HttpResponse.json(threadList([thread]))),
+    http.get(`/api/threads/${thread.id}`, () => HttpResponse.json(thread)),
+    http.get(`/api/threads/${thread.id}/history`, ({ request }) => {
+      const afterSeq = Number(
+        new URL(request.url).searchParams.get('afterSeq'),
+      );
+
+      const held = view();
+
+      return HttpResponse.json({
+        ...held,
+        entries: held.entries.filter((entry) => entry.seq > afterSeq),
+      });
+    }),
+  ];
+}
+
+/**
+ * A conversation that can be forked into `branch`. While `busy` a subagent of it works; `forkAnswer` says whether the
+ * next fork is refused; `forkBodies` holds the bodies sent.
+ */
+export function serveForkableThread({
+  thread,
+  entries,
+  branch,
+}: {
+  thread: ThreadSummary;
+  entries: HistoryEntry[];
+  branch: ThreadSummary;
+}) {
+  const fork = {
+    busy: true,
+    forkAnswer: 'refused' as 'refused' | 'created',
+    forkBodies: [] as unknown[],
+  };
+
+  server.use(
+    threadListHandler(() => HttpResponse.json(threadList([thread]))),
+    http.get(`/api/threads/${thread.id}`, () => HttpResponse.json(thread)),
+    http.get(`/api/threads/${thread.id}/history`, () =>
+      HttpResponse.json(
+        conversationView({
+          thread,
+          entries,
+          // A subagent still works: the server would refuse the fork.
+          agents: fork.busy
+            ? [agentNode({ agentId: 'a1', status: 'working' })]
+            : [],
+        }),
+      ),
+    ),
+    http.post(`/api/threads/${thread.id}/fork`, async ({ request }) => {
+      fork.forkBodies.push(await request.json());
+
+      return fork.forkAnswer === 'refused'
+        ? HttpResponse.json(
+            {
+              statusCode: 409,
+              message: 'The conversation cannot be forked now',
+              errorCode: 'FORK_REFUSED',
+              reason: 'answering',
+            },
+            { status: 409 },
+          )
+        : HttpResponse.json(branch, { status: 201 });
+    }),
+  );
+
+  return fork;
 }

@@ -532,6 +532,8 @@ function FormCard({
    * The row of actions, in the stack and in the sheet alike: «Back» on the left, the refusal and the main button at the
    * end. Below 480 px «Back» is a 40 × 40 icon and the error summary takes its own line above the row.
    */
+  const unavailableReasonId = elsewhere ? elsewhereId : answerHintId;
+
   const formActions = (
     <>
       {current > 0 && (
@@ -605,9 +607,7 @@ function FormCard({
         pressed={pressed === 'answer'}
         busy={busy}
         unavailable={mainUnavailable}
-        describedBy={
-          mainUnavailable ? (elsewhere ? elsewhereId : answerHintId) : undefined
-        }
+        describedBy={mainUnavailable ? unavailableReasonId : undefined}
         keyShortcuts="Enter Control+Enter Meta+Enter"
         buttonRef={(element) => {
           mainRef.current = element;

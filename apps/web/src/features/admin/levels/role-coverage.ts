@@ -18,15 +18,6 @@ export const ROLE_LEVELS: readonly RoleLevel[] = [
 
 export const NO_ROLE_LEVEL: RoleLevelValue = { level: 'none', marks: [] };
 
-/** Picks compare as sets: the order the admin checked them in is not a change. */
-export function samePicked(
-  a: readonly string[],
-  b: readonly string[],
-): boolean {
-  const names = new Set(a);
-  return names.size === new Set(b).size && b.every((name) => names.has(name));
-}
-
 /** A tool of a level tab as the coverage rule takes it. */
 export const coverageTool = (tool: LevelTool) => ({
   tool: tool.name,

@@ -17,6 +17,7 @@ import {
   type StepResult,
   type TaskHandler,
 } from '@overture-os/runtime';
+import { settableClock } from '@overture-os/runtime/testing';
 
 import {
   closeRuntimeDb,
@@ -27,7 +28,6 @@ import {
 } from './support/runtimeDb';
 import {
   createRuntimeHarness,
-  settableClock,
   TEST_MODEL_ONE,
   TEST_MODEL_ONE_PRICE,
   TEST_MODEL_TWO,

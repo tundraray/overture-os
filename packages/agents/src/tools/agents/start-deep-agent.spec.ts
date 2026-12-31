@@ -1,5 +1,5 @@
-import { createLogger } from '@overture-os/common';
-import type { ModelPrice } from '@overture-os/contracts';
+import { silentLogger } from '@overture-os/common/testing';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 
 import {
   createAccessGateDouble,
@@ -17,16 +17,6 @@ const DEEP_AGENT_NAME = 'Demo research';
 const DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
 const AGENT_NAME = 'Log reader';
 const CHAT_MODEL = 'anthropic/claude-haiku-5-5';
-
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.1,
-  },
-  longContext: null,
-};
 
 const BRIEF = {
   question: 'Why did checkout errors rise on Monday?',
@@ -88,7 +78,7 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
   const tool = createStartDeepAgentTool({
     library,
     access: createAccessGateDouble({
-      prices: { [CHAT_MODEL]: PRICE },
+      prices: { [CHAT_MODEL]: FIXTURE_PRICE },
       refusedModels: modelAllowed
         ? {}
         : { [CHAT_MODEL]: { kind: 'refused', reason: 'model_not_allowed' } },
@@ -107,7 +97,7 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
     },
     files: { givenBy: async () => [] },
     maxDepth: 3,
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
   });
 
   const args: StartDeepAgentArgs = { deepAgent, ...BRIEF };

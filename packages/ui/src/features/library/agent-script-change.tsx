@@ -28,6 +28,21 @@ export function scriptParts(script: Script) {
 const fieldNames = (fields: readonly TypedField[]): string =>
   fields.map(({ name }) => name).join(', ');
 
+type ScriptsTranslator = ReturnType<typeof useTranslations<'library.scripts'>>;
+
+const callerText = (t: ScriptsTranslator, owner: string | null): string =>
+  owner === null ? t('callerSelf') : t('callerSubagent', { name: owner });
+
+function changeMark(
+  t: ScriptsTranslator,
+  before: Script | null,
+  after: Script | null,
+): string {
+  if (before === null) return t('change.new');
+
+  return after === null ? t('change.removed') : t('change.changed');
+}
+
 /** The script's name, class, description, "Called by", input and result lines (agent-script.md). */
 export function ScriptHead({
   script,
@@ -45,11 +60,7 @@ export function ScriptHead({
     <span className="font-mono">{chunks}</span>
   );
 
-  const caller = inSkill
-    ? null
-    : script.owner === null
-      ? t('callerSelf')
-      : t('callerSubagent', { name: script.owner });
+  const caller = inSkill ? null : callerText(t, script.owner);
 
   return (
     <>
@@ -99,12 +110,7 @@ export function AgentScriptChange({
   const shown = after ?? before;
   if (shown === null) return null;
 
-  const mark =
-    before === null
-      ? t('change.new')
-      : after === null
-        ? t('change.removed')
-        : t('change.changed');
+  const mark = changeMark(t, before, after);
 
   const beforeParts = before === null ? null : scriptParts(before);
   const afterParts = after === null ? null : scriptParts(after);

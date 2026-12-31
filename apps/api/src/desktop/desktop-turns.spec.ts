@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
 import type { CliAttachment, DesktopAddress } from '@overture-os/agents';
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { ConversationsRepository } from '@overture-os/db';
 
 import { DesktopChannels } from './desktop-channels';
@@ -36,11 +36,7 @@ function server(attached: boolean) {
         : undefined,
   } as unknown as ConversationsRepository;
 
-  const turns = new DesktopTurns(
-    channels,
-    conversations,
-    createLogger({ sinks: [], minLevel: 'error' }),
-  );
+  const turns = new DesktopTurns(channels, conversations, silentLogger);
 
   const accept = vi.fn(async () => ({ accepted: 1 }));
   const reject = vi.fn(async () => {});

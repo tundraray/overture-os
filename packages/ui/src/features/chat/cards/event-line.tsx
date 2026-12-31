@@ -9,7 +9,7 @@ import {
   GitBranchIcon,
   PlayIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import {
@@ -232,26 +232,30 @@ function ForkDivider({ at }: { at: string }) {
   const sourceId = forkedFrom?.threadId ?? null;
   const sourceTitle = forkedFrom?.title ?? null;
   const Icon = imported ? FileUpIcon : GitBranchIcon;
+
+  const source = (): ReactNode => {
+    if (imported) return t('imported');
+    if (sourceId === null || sourceTitle === null) return t('fromDeleted');
+
+    return t.rich('from', {
+      title: sourceTitle,
+      link: (chunks) => (
+        <ShellLink
+          href={threadPath(sourceId)}
+          className="rounded-sm underline-offset-2 hover:underline"
+        >
+          {chunks}
+        </ShellLink>
+      ),
+    });
+  };
+
   return (
     <div data-slot="feed-divider" className={DIVIDER_CLASS}>
       <span aria-hidden className={DIVIDER_LINE} />
       <p className="text-muted-foreground max-w-full text-center text-caption font-medium">
         <Icon aria-hidden className="me-1 inline size-3.5 align-[-2px]" />
-        {imported
-          ? t('imported')
-          : sourceId === null || sourceTitle === null
-            ? t('fromDeleted')
-            : t.rich('from', {
-                title: sourceTitle,
-                link: (chunks) => (
-                  <ShellLink
-                    href={threadPath(sourceId)}
-                    className="rounded-sm underline-offset-2 hover:underline"
-                  >
-                    {chunks}
-                  </ShellLink>
-                ),
-              })}
+        {source()}
         {' · '}
         <time dateTime={at} className="tabular-nums">
           {formatListTime(format, at)}

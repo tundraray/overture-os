@@ -56,6 +56,13 @@ function RowPair({
 }) {
   const t = useTranslations('agents');
   const nested = value.kind === 'rows' && value.rows.length > 0;
+
+  const plainText = () => {
+    if (value.kind === 'message') return t(value.key);
+
+    return value.kind === 'rows' ? EMPTY : value.text;
+  };
+
   return (
     <div className="contents">
       <dt className={cn(CAPTION, 'pt-0.5 break-words', nested && 'col-span-2')}>
@@ -72,11 +79,7 @@ function RowPair({
             value.kind === 'code' ? 'font-mono text-mono' : VALUE_TEXT[density],
           )}
         >
-          {value.kind === 'message'
-            ? t(value.key)
-            : value.kind === 'rows'
-              ? EMPTY
-              : value.text}
+          {plainText()}
         </dd>
       )}
     </div>

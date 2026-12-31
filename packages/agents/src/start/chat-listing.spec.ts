@@ -1,14 +1,11 @@
+import { fixtureId } from '@overture-os/contracts/testing';
+
 import {
   CHAT_LISTING_BUDGET,
   chatListing,
   type ChatListing,
 } from './chat-listing';
 import { type RecordHeader } from './record-library';
-
-/** A uuid whose last group is `n`. */
-function id(n: number): string {
-  return `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
-}
 
 /** 100 characters: a full line is 103 characters longer than its name-only line. */
 const PETYA = {
@@ -25,14 +22,14 @@ function header(
   overrides: Partial<RecordHeader> = {},
 ): RecordHeader {
   return {
-    id: id(n),
+    id: fixtureId(n),
     kind: 'agent',
     name,
     description: LONG,
     version: 1,
-    versionId: id(n + 500),
+    versionId: fixtureId(n + 500),
     builtinKey: null,
-    author: { id: id(900), name: 'Ann', disabled: false },
+    author: { id: fixtureId(900), name: 'Ann', disabled: false },
     mine: false,
     shared: false,
     offerInChat: true,
@@ -43,7 +40,7 @@ function header(
 const MINE = {
   mine: true,
   offerInChat: false,
-  author: { id: id(901), name: 'Boris', disabled: false },
+  author: { id: fixtureId(901), name: 'Boris', disabled: false },
 };
 
 describe('chatListing', () => {
@@ -109,8 +106,8 @@ describe('chatListing', () => {
       case: 'past the budget the record started least often loses its description first',
       headers: [header(1, 'Agent1'), header(2, 'Agent2'), header(3, 'Agent3')],
       counts: [
-        [id(1), 5],
-        [id(3), 1],
+        [fixtureId(1), 5],
+        [fixtureId(3), 1],
       ],
       budget: 300,
       expected: {

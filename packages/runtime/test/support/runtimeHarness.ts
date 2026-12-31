@@ -62,22 +62,6 @@ export const TEST_MODEL_TWO_PRICE: ModelPrice = {
   longContext: null,
 };
 
-/** A clock whose `now` the test sets; timers and randomness are the system's. */
-export interface SettableClock extends Clock {
-  set(now: Date): void;
-}
-
-export function settableClock(start: Date): SettableClock {
-  let current = start;
-  return {
-    now: () => current,
-    setTimer: (...args) => systemClock.setTimer(...args),
-    set: (now) => {
-      current = now;
-    },
-  };
-}
-
 export interface RuntimeHarnessOptions {
   /** Test handlers, registered before the workers start. */
   handlers: readonly TaskHandler[];

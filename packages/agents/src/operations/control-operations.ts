@@ -108,6 +108,14 @@ const FORM_CARDS: ReadonlySet<string> = new Set([
   AGENTS_ELICITATION_CONFIRMATION,
 ]);
 
+/** The answers a server's request is decided with: only an accept carries them. */
+function elicitationAnswers(
+  approve: ResolveConfirmationRequest['approve'],
+  answers: ResolveConfirmationRequest['answers'],
+): FormAnswers | undefined {
+  return approve ? (answers ?? NO_ANSWERS) : undefined;
+}
+
 /** The answers of an accepted server's request sent with none: checked as an empty fill. */
 const NO_ANSWERS: FormAnswers = { values: {}, other: {} };
 
@@ -477,11 +485,7 @@ export class ControlOperations {
     }
 
     // The server gets the answers only on an accept, so a refusal keeps none and an accept always has them.
-    const given = elicitation
-      ? approve
-        ? (answers ?? NO_ANSWERS)
-        : undefined
-      : answers;
+    const given = elicitation ? elicitationAnswers(approve, answers) : answers;
 
     if (forSession === true && !offersSession(card)) {
       return { outcome: 'session_refused' };

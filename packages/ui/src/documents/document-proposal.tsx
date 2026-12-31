@@ -287,6 +287,20 @@ export function ProposalView({
     setOpened({ ...opened, dropped });
   };
 
+  const updateNote = () => {
+    if (replaced) return { text: t('proposal.changed'), alert: true };
+    if (extended) return { text: tDiff('extended'), alert: true };
+    if (proposal.at === openedAt) return null;
+
+    return {
+      text: t('proposal.updated', {
+        agent: proposal.writer,
+        at: dayTime(proposal.at),
+      }),
+      alert: false,
+    };
+  };
+
   return (
     <TextDiff
       // Another comparison after a refused decision takes focus on its heading, as the view did on opening.
@@ -297,21 +311,7 @@ export function ProposalView({
         at: dayTime(proposal.at),
       })}
       back={{ label: t('versions.backToDocument'), onBack }}
-      update={
-        replaced
-          ? { text: t('proposal.changed'), alert: true }
-          : extended
-            ? { text: tDiff('extended'), alert: true }
-            : proposal.at === openedAt
-              ? null
-              : {
-                  text: t('proposal.updated', {
-                    agent: proposal.writer,
-                    at: dayTime(proposal.at),
-                  }),
-                  alert: false,
-                }
-      }
+      update={updateNote()}
       selection={
         diff !== undefined && places >= 2
           ? { kept, onToggle: toggle }
@@ -321,12 +321,12 @@ export function ProposalView({
         deciding,
         choosing,
         failed,
-        onAccept: () =>
-          partial
-            ? acceptSelected(opened.version)
-            : proposal.afterSave
-              ? setChoosing(true)
-              : accept(),
+        onAccept: () => {
+          if (partial) return acceptSelected(opened.version);
+          if (proposal.afterSave) return setChoosing(true);
+
+          return accept();
+        },
         onReject: reject,
         onTakeProposal: () =>
           partial ? acceptSelected(document.version) : accept(),

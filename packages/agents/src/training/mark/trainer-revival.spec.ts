@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { Task } from '@overture-os/runtime';
 
 import { admitTrainerRevival } from './trainer-revival';
@@ -73,7 +73,7 @@ async function revive(facts: Case) {
         sumTasks: async (ids: readonly string[]) =>
           String(ids.reduce((sum, id) => sum + SPENT[id]!, 0)),
       },
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as Parameters<typeof admitTrainerRevival>[0],
     {
       trainer: { taskId: TRAINER, status: facts.status ?? 'completed' },

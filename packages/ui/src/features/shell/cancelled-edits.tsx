@@ -6,10 +6,18 @@ import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { parseShellRoute } from '@overture-os/client';
+import { parseShellRoute, type ShellRoute } from '@overture-os/client';
 
 import { useAppPath } from '../../lib';
 import { useShellServices, type EditDrafts } from '../../lib/shell';
+
+/** The conversation, project or document the route shows. */
+function placeOf(route: ShellRoute): string | number | undefined {
+  if (route.kind === 'chat') return route.threadId;
+  if (route.kind === 'project') return route.projectId;
+
+  return route.kind === 'document' ? route.documentId : undefined;
+}
 
 /**
  * The notices of cancelled edits of documents. They stand in the shell, not in the document's view, so an edit can be
@@ -18,14 +26,7 @@ import { useShellServices, type EditDrafts } from '../../lib/shell';
 export function CancelledEdits() {
   const route = parseShellRoute(useAppPath());
 
-  const place =
-    route.kind === 'chat'
-      ? route.threadId
-      : route.kind === 'project'
-        ? route.projectId
-        : route.kind === 'document'
-          ? route.documentId
-          : undefined;
+  const place = placeOf(route);
 
   const { editDrafts } = useShellServices();
   const cancelled = useStore(editDrafts, (state) => state.cancelled);

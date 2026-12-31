@@ -35,6 +35,29 @@ function moveBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
   links[next].focus();
 }
 
+/** What stands under a list that has a next page. */
+function nextPageRow({
+  loading,
+  failed,
+  failedText,
+  moreText,
+  loadMore,
+}: {
+  loading: boolean;
+  failed: boolean;
+  failedText: string;
+  moreText: string;
+  loadMore: () => void;
+}) {
+  if (loading) return <RowsSkeleton />;
+
+  return failed ? (
+    <ReadError text={failedText} onRetry={loadMore} />
+  ) : (
+    <ShowMoreButton label={moreText} onLoadMore={loadMore} />
+  );
+}
+
 /** The rows of `GET /api/archive` with Loading, Error and the next page. */
 export function ArchiveList({
   archive,
@@ -53,13 +76,13 @@ export function ArchiveList({
     <>
       <RowList>{archive.items.map(renderRow)}</RowList>
       {archive.nextCursor !== null &&
-        (archive.loadMoreError !== undefined && !archive.loadingMore ? (
-          <ReadError text={t('loadFailed')} onRetry={archive.loadMore} />
-        ) : archive.loadingMore ? (
-          <RowsSkeleton />
-        ) : (
-          <ShowMoreButton label={t('showMore')} onLoadMore={archive.loadMore} />
-        ))}
+        nextPageRow({
+          loading: archive.loadingMore,
+          failed: archive.loadMoreError !== undefined,
+          failedText: t('loadFailed'),
+          moreText: t('showMore'),
+          loadMore: archive.loadMore,
+        })}
     </>
   );
 }
@@ -94,19 +117,13 @@ export function FoundRows({
       <RowList>{matches.map(renderRow)}</RowList>
       {status === 'ready' &&
         nextCursor !== null &&
-        (loadingMore ? (
-          <RowsSkeleton />
-        ) : loadMoreFailed ? (
-          <ReadError
-            text={t('loadFailed')}
-            onRetry={() => void store.loadMore()}
-          />
-        ) : (
-          <ShowMoreButton
-            label={t('showMore')}
-            onLoadMore={() => void store.loadMore()}
-          />
-        ))}
+        nextPageRow({
+          loading: loadingMore,
+          failed: loadMoreFailed,
+          failedText: t('loadFailed'),
+          moreText: t('showMore'),
+          loadMore: () => void store.loadMore(),
+        })}
     </>
   );
 }

@@ -6,11 +6,10 @@ import type { ConversationState } from '@overture-os/contracts';
 
 import { cn, WAITING_GLYPH } from '../lib';
 
-import { FadeSlot } from './status-glyph';
+import { FadeSlot, toneTransition } from './status-glyph';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 const ICON_HINT_DELAY_MS = 500;
-const toneTransition = 'transition-colors duration-(--duration-fast)';
 
 /**
  * Conversation states of the thread list; "New answer" is an 8 px dot, not an icon. Nothing here spins: the list stays

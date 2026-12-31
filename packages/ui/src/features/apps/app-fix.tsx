@@ -26,7 +26,7 @@ const FIXABLE_CAUSE: Record<FailureCause, boolean> = {
 };
 
 /** Whether a change of the app can fix the failure: not the viewer's rights, sign-in, the server, the network or the sandbox. */
-export function isFixable(failure: CallFailure): boolean {
+function isFixable(failure: CallFailure): boolean {
   switch (failure.kind) {
     case 'refused':
       return failure.reason === 'not_read_only';
@@ -41,7 +41,7 @@ export function isFixable(failure: CallFailure): boolean {
 const MAX_ERROR_LENGTH = 1000;
 
 /** The message asking the chat to fix a failure: the app, the place in the program and the error as a quote. */
-export function failureMessage(
+function failureMessage(
   t: AppsTranslator,
   appName: string,
   failure: PlacedFailure,

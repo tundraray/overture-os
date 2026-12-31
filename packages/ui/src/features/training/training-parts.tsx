@@ -85,6 +85,7 @@ export function PoolProgress({
       {pool.map((task) => {
         const unfinished = ended && task.status === 'in_progress';
         const skipped = task.skipped === true;
+        const endedStatus = unfinished ? 'unfinished' : task.status;
         return (
           <li key={task.number} className="flex items-start gap-2 py-1.5">
             <TaskStatusGlyph
@@ -99,9 +100,7 @@ export function PoolProgress({
                 {taskSubject(task.subject)}
               </span>
               <span className="text-muted-foreground text-caption leading-5">
-                {tTaskStatus(
-                  skipped ? 'skipped' : unfinished ? 'unfinished' : task.status,
-                )}
+                {tTaskStatus(skipped ? 'skipped' : endedStatus)}
               </span>
             </span>
           </li>

@@ -147,15 +147,14 @@ export function PairScores({
 type Translate = ReturnType<typeof useTranslations<'library.answerScores'>>;
 
 /** What went critically wrong: the assessment's own words, or "No result" for a run without an answer. */
-const criticalTexts = (
+function criticalTexts(
   assessment: Assessment | null,
   noResult: string,
-): string[] =>
-  assessment?.kind === 'assessed'
-    ? assessment.critical
-    : assessment?.kind === 'no_result'
-      ? [noResult]
-      : [];
+): string[] {
+  if (assessment?.kind === 'assessed') return assessment.critical;
+
+  return assessment?.kind === 'no_result' ? [noResult] : [];
+}
 
 /** The assessment's reason, or why there is none; `ended` names an assessment cut short. */
 function assessmentReason(
@@ -190,12 +189,15 @@ function AnswerLine({ name, assessment, outcome, run }: ScoredAnswer) {
   const t = useTranslations('library.answerScores');
   const format = useFormatter();
 
-  const quality =
-    assessment?.kind === 'assessed'
-      ? format.number(assessment.quality, 'quality')
-      : assessment?.kind === 'no_result'
-        ? format.number(0, 'quality')
-        : '—';
+  const qualityText = (): string => {
+    if (assessment?.kind === 'assessed') {
+      return format.number(assessment.quality, 'quality');
+    }
+
+    return assessment?.kind === 'no_result' ? format.number(0, 'quality') : '—';
+  };
+
+  const quality = qualityText();
 
   const outcomeText = outcome?.label ?? t('awaiting');
   return (

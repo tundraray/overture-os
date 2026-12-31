@@ -10,3 +10,5 @@ export {
   typeAfter,
 } from './testing/document-edits';
 export { shellHandlers } from './testing/shell-handlers';
+
+export { createTestLiveSource } from './testing/live-source';

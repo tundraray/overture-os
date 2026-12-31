@@ -127,18 +127,16 @@ function SelectView({ props, bindSource }: Parameters<Renderers['Select']>[0]) {
             }}
             bound={value}
             binding={{
-              draft: (chosen) =>
-                Array.isArray(chosen)
-                  ? chosen
-                  : typeof chosen === 'string'
-                    ? [chosen]
-                    : [],
-              value: (draft) =>
-                Array.isArray(draft)
-                  ? multi
-                    ? [...draft]
-                    : (draft[0] ?? null)
-                  : null,
+              draft: (chosen) => {
+                if (Array.isArray(chosen)) return chosen;
+
+                return typeof chosen === 'string' ? [chosen] : [];
+              },
+              value: (draft) => {
+                if (!Array.isArray(draft)) return null;
+
+                return multi ? [...draft] : (draft[0] ?? null);
+              },
             }}
           />
         )

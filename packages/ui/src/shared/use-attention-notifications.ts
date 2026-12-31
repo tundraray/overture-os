@@ -36,10 +36,10 @@ export type AttentionNotificationsInput = {
 };
 
 /** Why an event is dropped before the conversation is read: no permission, or the person looks at it now. */
-export type AttentionSkip = 'no_permission' | 'on_view';
+type AttentionSkip = 'no_permission' | 'on_view';
 
 /** The checks that run before any read, so an app without permission sends no request. `null` — read the conversation. */
-export function skipBeforeRead({
+function skipBeforeRead({
   permission,
   onView,
 }: {

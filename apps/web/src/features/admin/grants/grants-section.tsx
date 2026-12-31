@@ -140,6 +140,14 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
     { header: t('quotaColumn'), align: 'end' },
   ];
 
+  const quotaText = (grant: Grant): string => {
+    if (grant.effect !== 'allow') return t('notApplicable');
+
+    return grant.quotaUsd === null
+      ? t('noQuota')
+      : formatQuota(format, grant.quotaUsd);
+  };
+
   const toRow = (grant: Grant): DataTableRow => {
     const target = grant.target.modelName;
 
@@ -162,11 +170,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
         >
           {grant.effect === 'allow' ? t('allow') : t('deny')}
         </StateBadge>,
-        grant.effect === 'allow'
-          ? grant.quotaUsd === null
-            ? t('noQuota')
-            : formatQuota(format, grant.quotaUsd)
-          : t('notApplicable'),
+        quotaText(grant),
       ],
       actions:
         grant.effect === 'allow'

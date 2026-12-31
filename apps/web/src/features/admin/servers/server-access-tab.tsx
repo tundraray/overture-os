@@ -24,6 +24,7 @@ import {
   LoadError,
   Popover,
   PopoverContent,
+  sameSet,
   ShellLink,
   Table,
   TableBody,
@@ -45,7 +46,6 @@ import {
   ROLE_LEVELS,
   roleGives,
   rolePickStart,
-  samePicked,
 } from '../levels/role-coverage';
 import { SaveBar, saveOnShortcut } from '../levels/save-bar';
 import {
@@ -96,7 +96,7 @@ export function useServerAccess(server: string): ServerAccessState {
     read: read.data?.access,
     rowsOf,
     blank: NO_ROLE_LEVEL,
-    sameMarks: samePicked,
+    sameMarks: sameSet,
     startPick: (_role, from, access) =>
       rolePickStart(access?.tools ?? null, from.level),
     save: (changed) =>

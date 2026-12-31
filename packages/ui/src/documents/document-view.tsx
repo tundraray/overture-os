@@ -95,6 +95,23 @@ export type DocumentView = {
   content: ReactNode;
 };
 
+/** Why an unsaved edit can no longer be saved, if it cannot. */
+function lostAccess(
+  error: unknown,
+  current: Document | undefined,
+): LostAccess | null {
+  if (isNotFound(error)) return 'gone';
+
+  return current !== undefined && !isEditable(current) ? 'forbidden' : null;
+}
+
+/** The number of the version on screen; null for a viewer who cannot change the document. */
+function versionOnScreen(current: Document, view: View): number | null {
+  if (!isEditable(current)) return null;
+
+  return view.name === 'version' ? view.version : current.version;
+}
+
 /** Whether an element is wide enough for the text and the column of comments; the element is measured once drawn. */
 function useWide(): [boolean, (element: HTMLElement | null) => () => void] {
   const [wide, setWide] = useState(false);
@@ -162,13 +179,7 @@ export function useDocumentView({
 
   const unsaved = useStore(leaveGuard, (state) => isHeld(state, draftKey));
 
-  const lost: LostAccess | null = unsaved
-    ? isNotFound(read.error)
-      ? 'gone'
-      : current !== undefined && !isEditable(current)
-        ? 'forbidden'
-        : null
-    : null;
+  const lost = unsaved ? lostAccess(read.error, current) : null;
 
   const data = lost !== null && edited !== null ? edited : current;
   const view: View = lost === null ? chosenView : { name: 'document' };
@@ -454,14 +465,7 @@ export function useDocumentView({
     if (isNotFound(read.error)) return null;
     if (current === undefined) return undefined;
 
-    return {
-      title: current.title,
-      version: isEditable(current)
-        ? view.name === 'version'
-          ? view.version
-          : current.version
-        : null,
-    };
+    return { title: current.title, version: versionOnScreen(current, view) };
   })();
 
   return {

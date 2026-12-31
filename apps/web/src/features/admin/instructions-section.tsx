@@ -56,38 +56,51 @@ function InstructionsText({ title }: { title: string }) {
   const headingId = useId();
   const resource = useResource(adminApi.instructions.get, 'admin:instructions');
   const saved = resource.data?.text;
-  return (
-    <section
-      aria-labelledby={saved === undefined ? undefined : headingId}
-      className="flex max-w-160 flex-col gap-3"
-    >
-      {resource.status === 'loading' && saved === undefined ? (
-        <>
-          <Skeleton className="h-6 w-56" />
-          <Skeleton className="h-[calc(6*26px+18px)] w-full" />
-        </>
-      ) : saved === undefined ? (
-        <>
-          <h2 className="text-heading font-semibold">{title}</h2>
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-foreground text-ui">{t('loadFailed')}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={resource.reload}
-            >
-              {t('retry')}
-            </Button>
-          </div>
-        </>
-      ) : (
+
+  const body = () => {
+    if (saved !== undefined) {
+      return (
         <InstructionsEditor
           title={title}
           headingId={headingId}
           initial={saved}
         />
-      )}
+      );
+    }
+
+    if (resource.status === 'loading') {
+      return (
+        <>
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="h-[calc(6*26px+18px)] w-full" />
+        </>
+      );
+    }
+
+    return (
+      <>
+        <h2 className="text-heading font-semibold">{title}</h2>
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-foreground text-ui">{t('loadFailed')}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={resource.reload}
+          >
+            {t('retry')}
+          </Button>
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <section
+      aria-labelledby={saved === undefined ? undefined : headingId}
+      className="flex max-w-160 flex-col gap-3"
+    >
+      {body()}
     </section>
   );
 }

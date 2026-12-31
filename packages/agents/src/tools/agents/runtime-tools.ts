@@ -51,7 +51,7 @@ import { createStartDeepAgentTool } from './start-deep-agent';
 const LIST_AGENTS_TOOL = RecordToolSchema.enum.list_agents;
 
 /** The tools that start a child: not given at the depth limit. */
-const START_TOOLS: readonly string[] = [
+export const START_TOOLS: readonly string[] = [
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
 ];

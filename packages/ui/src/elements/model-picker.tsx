@@ -265,18 +265,14 @@ export function ChatModelMenu({
   const blocked = pending !== null;
   const pendingModel = pending?.group === 'model' ? pending.value : null;
 
+  const unreadState = list.status === 'error' ? 'error' : 'loading';
+
   const modelList = (part: MenuPart) => (
     <ModelMenuList
       rows={listRows}
       selected={current?.model ?? null}
       onSelect={(model) => pickModel(model, part)}
-      state={
-        models === undefined
-          ? list.status === 'error'
-            ? 'error'
-            : 'loading'
-          : 'ready'
-      }
+      state={models === undefined ? unreadState : 'ready'}
       onRetry={list.reload}
       pending={pendingModel}
       busy={blocked}

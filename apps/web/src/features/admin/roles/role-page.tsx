@@ -111,16 +111,18 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const kind = data.builtinKind;
   const copyAction = { label: t('copy'), onSelect: () => setCopying(true) };
 
-  const actions =
-    kind === 'super_admin'
-      ? []
-      : kind === 'everyone'
-        ? [copyAction]
-        : [
-            { label: t('rename'), onSelect: () => setRenaming(true) },
-            copyAction,
-            { label: t('remove'), onSelect: () => setDeleting(true) },
-          ];
+  const actionsOfRole = () => {
+    if (kind === 'super_admin') return [];
+    if (kind === 'everyone') return [copyAction];
+
+    return [
+      { label: t('rename'), onSelect: () => setRenaming(true) },
+      copyAction,
+      { label: t('remove'), onSelect: () => setDeleting(true) },
+    ];
+  };
+
+  const actions = actionsOfRole();
 
   return (
     <>

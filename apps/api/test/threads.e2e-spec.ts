@@ -166,15 +166,11 @@ async function openSubagentCard(
  */
 function listOrder(summaries: readonly ThreadSummary[]): string[] {
   return summaries
-    .toSorted((a, b) =>
-      a.updatedAt === b.updatedAt
-        ? a.id < b.id
-          ? 1
-          : -1
-        : a.updatedAt < b.updatedAt
-          ? 1
-          : -1,
-    )
+    .toSorted((a, b) => {
+      if (a.updatedAt === b.updatedAt) return a.id < b.id ? 1 : -1;
+
+      return a.updatedAt < b.updatedAt ? 1 : -1;
+    })
     .map((summary) => summary.id);
 }
 

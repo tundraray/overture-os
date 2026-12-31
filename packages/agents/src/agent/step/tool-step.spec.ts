@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
 import type { CallState } from '../../session/call-state';
@@ -91,7 +91,7 @@ async function callIn(attendance: Attendance) {
       ownerId: 'anna',
       messages: [],
       signal: new AbortController().signal,
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as StepContext,
     { session: {}, entries: [], requestStart: null } as unknown as AgentState,
     [call],

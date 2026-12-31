@@ -10,13 +10,10 @@ export {
 } from './embeddings/embeddings';
 export {
   type AgentToolCall,
-  type AgentTurnCall,
-  type AgentTurnGeneration,
   type AgentTurnMessage,
   type AgentTurnModelClient,
   createMastraTurnClient,
   type JsonSchemaObject,
-  type StreamTurnOptions,
 } from './mastra-turn';
 export {
   type ModelAnswer,
@@ -44,10 +41,8 @@ export {
   type ForkPrefix,
   LANGUAGE_RULE,
   MODEL_AUTHOR,
-  OPENED_RESULT_HEADING,
   previewCharsOf,
   resultText,
-  SUMMARY_HEADING,
   unescapeData,
 } from './provider-messages';
 export type { EmbeddingInputType } from './providers/adapters';
@@ -60,6 +55,5 @@ export {
   type ModelProviderWrite,
   type ProviderConnection,
   type ProviderRegistryView,
-  readyConnectionOf,
 } from './providers/provider-registry';
 export { tokensOfBytes, utf8Bytes } from './token-estimate';

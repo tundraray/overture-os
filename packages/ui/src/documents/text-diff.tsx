@@ -310,6 +310,7 @@ export function TextDiff({
   const t = useTranslations('common.textDiff');
   const headingId = useId();
   const unchanged = diff !== undefined && diff.added + diff.removed === 0;
+  const tooLargeText = decision === undefined ? 'tooLarge' : 'tooManyToChoose';
 
   return (
     <section aria-labelledby={headingId} className="flex flex-1 flex-col gap-2">
@@ -351,11 +352,7 @@ export function TextDiff({
       </div>
       {diff === undefined || unchanged ? (
         <p className="text-muted-foreground text-body">
-          {diff === undefined
-            ? decision === undefined
-              ? t('tooLarge')
-              : t('tooManyToChoose')
-            : t('noChanges')}
+          {t(diff === undefined ? tooLargeText : 'noChanges')}
         </p>
       ) : (
         <DiffLines diff={diff} selection={selection} />

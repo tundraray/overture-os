@@ -1,6 +1,7 @@
 import {
   ASSESSED_TASKS_MIN,
   costSaving,
+  RecommendationSchema,
   type AttemptOutcome,
   type Recommendation,
   type RoundEnd,
@@ -145,12 +146,6 @@ export type RoundSummary = {
   line: RoundLine;
 };
 
-const RECOMMENDATIONS: readonly Recommendation[] = [
-  'quality',
-  'cost',
-  'balanced',
-];
-
 /** Which recommendation's attempt gets the main button, first match wins. */
 const MAIN_ORDER: readonly Recommendation[] = ['balanced', 'quality', 'cost'];
 
@@ -163,7 +158,34 @@ function badgeOf(as: readonly Recommendation[]): BestBadge {
   if (quality && balanced) return 'quality_balanced';
   if (cost && balanced) return 'cost_balanced';
 
-  return quality ? 'quality' : cost ? 'cost' : 'balanced';
+  if (quality) return 'quality';
+
+  return cost ? 'cost' : 'balanced';
+}
+
+function notJudgedCause(view: TrainingView): 'failed' | 'capped' | 'stopped' {
+  if (view.status === 'failed') return 'failed';
+
+  return view.cappedAt === null ? 'stopped' : 'capped';
+}
+
+/** `null` — the round has not ended, or it was stopped. */
+function roundCount(
+  view: TrainingView,
+  roundEnd: RoundEnd | null,
+  reason: EarlyEnd | null,
+): RoundCount | null {
+  if (roundEnd === null) return null;
+  if (view.attempts.length === 0 && reason !== null) {
+    return { kind: 'no_attempt', reason };
+  }
+
+  return {
+    kind: 'count',
+    attempts: view.attempts.length,
+    limit: view.attemptLimit,
+    reason,
+  };
 }
 
 const chosenBy = (attempt: ViewAttempt): Recommendation[] =>
@@ -356,12 +378,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
             label: { kind: 'not_judged' },
             check: {
               kind: 'not_judged',
-              cause:
-                view.status === 'failed'
-                  ? 'failed'
-                  : view.cappedAt === null
-                    ? 'stopped'
-                    : 'capped',
+              cause: notJudgedCause(view),
               reason: view.status === 'failed' ? view.failureReason : null,
             },
           };
@@ -412,7 +429,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
         const { outcome } = attempt;
         if (outcome === null) return [];
 
-        const as = RECOMMENDATIONS.filter((recommendation) =>
+        const as = RecommendationSchema.options.filter((recommendation) =>
           chosenBy(attempt).includes(recommendation),
         );
 
@@ -455,7 +472,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
     recommendations,
     missing:
       done && chosen.length > 0
-        ? RECOMMENDATIONS.filter(
+        ? RecommendationSchema.options.filter(
             (recommendation) => byRecommendation(recommendation) === undefined,
           )
         : [],
@@ -468,17 +485,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
       ({ outcome }) =>
         outcome !== null && outcome.assessed < ASSESSED_TASKS_MIN,
     ),
-    count:
-      roundEnd === null
-        ? null
-        : view.attempts.length === 0 && reason !== null
-          ? { kind: 'no_attempt', reason }
-          : {
-              kind: 'count',
-              attempts: view.attempts.length,
-              limit: view.attemptLimit,
-              reason,
-            },
+    count: roundCount(view, roundEnd, reason),
     line: roundLine({
       attempts: assessed.length,
       recommended: chosen.map((attempt) => ({

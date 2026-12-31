@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { ActionRun } from './action-run';
 
-const isWindows = process.platform === 'win32';
+export const isWindows = process.platform === 'win32';
 
 /** How long the output of an ended program is waited for: a program that left its tree may hold it open. */
 const OUTPUT_WAIT_MS = 2000;

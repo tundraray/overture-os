@@ -23,6 +23,7 @@ import {
 import { DATABASE_CONNECTION, type DatabaseConnection } from '@overture-os/db';
 import {
   createFixtureFiles,
+  readFixtureLog,
   startFixtureProcess,
   type FixtureFaultRule,
   type FixtureFiles,
@@ -277,4 +278,9 @@ function setEnv(values: Readonly<Record<string, string>>): () => void {
       else process.env[name] = value;
     }
   };
+}
+
+/** The tools of the calls that reached the fixture servers, in order. */
+export function sentTools({ fixtureLog }: TestApp): string[] {
+  return readFixtureLog(fixtureLog.callLog).map((entry) => entry.tool);
 }

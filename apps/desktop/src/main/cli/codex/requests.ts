@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { CliPermission } from '@overture-os/contracts';
+import type { CliCallOutcome, CliPermission } from '@overture-os/contracts';
 
 import type { CallBody, CliReply, CliTurnRun } from '../adapter';
 import { shown, shownPath } from '../event-text';
@@ -22,6 +22,13 @@ type Place = { threadId: string; itemId: string };
 
 const isAllowed = ({ kind }: CliReply): boolean =>
   kind === 'allow' || kind === 'allow_session';
+
+/** How the row of a permission closes: without a reply the request was withdrawn. */
+function outcomeOf(given: CliReply | undefined): CliCallOutcome {
+  if (!given) return 'interrupted';
+
+  return isAllowed(given) ? 'success' : 'refused';
+}
 
 /** What access is asked for, one line per path or place. */
 function accessLines(
@@ -116,10 +123,7 @@ export function openRequests({
 
     // The program itself closes only the rows of its own items.
     if (isOwn) {
-      translator.closeCall(
-        callId,
-        given ? (isAllowed(given) ? 'success' : 'refused') : 'interrupted',
-      );
+      translator.closeCall(callId, outcomeOf(given));
     }
 
     return given;

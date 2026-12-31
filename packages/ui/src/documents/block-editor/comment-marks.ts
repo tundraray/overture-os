@@ -30,6 +30,13 @@ export type CommentMarks = {
 /** A run of characters of the document and where it starts in the visible text. */
 type Run = { offset: number; pos: number; length: number };
 
+/** What a node adds to the visible text by itself. */
+function shownText(node: Node): string {
+  if (node.isText) return node.text ?? '';
+
+  return node.type.name === 'hardbreak' ? '\n' : '';
+}
+
 /** The text as it reads: no Markdown marks, a line break between blocks, no charts or formulas. */
 function readVisible(doc: Node): { text: string; runs: Run[] } {
   let text = '';
@@ -38,11 +45,7 @@ function readVisible(doc: Node): { text: string; runs: Run[] } {
   doc.descendants((node, pos) => {
     if (node.isTextblock && text !== '') text += '\n';
 
-    const shown = node.isText
-      ? (node.text ?? '')
-      : node.type.name === 'hardbreak'
-        ? '\n'
-        : '';
+    const shown = shownText(node);
 
     if (shown === '') return;
 

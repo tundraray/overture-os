@@ -64,7 +64,7 @@ export function envelope(source: string, author: string, data: string): string {
 }
 
 /** The first line of a platform message: whose words it is, how to read its parts and what to do next. */
-export const PLATFORM_MESSAGE_HEADING =
+const PLATFORM_MESSAGE_HEADING =
   'From the platform, not from the user. The parts below changed; each is complete and replaces what you were told about it: ' +
   "what it does not list no longer exists. Use it, do not retell it unless asked, and go on with the user's latest words.";
 
@@ -82,6 +82,7 @@ const PACKAGE_AUTHOR = 'agents';
 /**
  * The platform's line before the summary's envelope: the summary is the model's own account of the earlier
  * conversation, so its goal, constraints and agreements still bind it.
+ * @internal
  */
 export const SUMMARY_HEADING =
   'This is your own summary of the earlier part of this conversation; it replaces that part for you. ' +
@@ -209,12 +210,12 @@ function toolReading({
   ].join('\n');
 }
 
-/** The platform's line before the text of a result that itself went as references to tools. */
+/** The platform's line before the text of a result that itself went as references to tools. @internal */
 export const OPENED_RESULT_HEADING =
   'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
 
 /** The platform's line before a result that came after the conversation had gone on without it. */
-export const LATE_RESULT_HEADING =
+const LATE_RESULT_HEADING =
   'From the platform, not from the user: your earlier tool call named below is over. ' +
   'Nothing waits for the user on it any more, whatever you read about it before.';
 
@@ -222,7 +223,7 @@ export const LATE_RESULT_HEADING =
 const LATE_ARGS_MAX_CHARS = 1000;
 
 /** What stands for good in the place of a result that waited for the user while the conversation went on. */
-export const PARKED_CALL_TEXT =
+const PARKED_CALL_TEXT =
   '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
   'Go on with what does not depend on it, and do not repeat the call.';
 

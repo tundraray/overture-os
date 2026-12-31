@@ -210,6 +210,25 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     links[nextIndex]?.focus();
   };
 
+  const nextPage = () => {
+    if (loadingMore) return <MatchSkeleton />;
+
+    if (loadMoreFailed) {
+      return <SearchError onRetry={() => void store.loadMore()} />;
+    }
+
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="w-full"
+        onClick={() => void store.loadMore()}
+      >
+        {t('showMore')}
+      </Button>
+    );
+  };
+
   return (
     <div className="flex flex-col pt-2">
       <p role="status" className="sr-only">
@@ -253,22 +272,7 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
         </ul>
       )}
       {status === 'ready' && nextCursor !== null && (
-        <div className="px-2 py-2">
-          {loadingMore ? (
-            <MatchSkeleton />
-          ) : loadMoreFailed ? (
-            <SearchError onRetry={() => void store.loadMore()} />
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() => void store.loadMore()}
-            >
-              {t('showMore')}
-            </Button>
-          )}
-        </div>
+        <div className="px-2 py-2">{nextPage()}</div>
       )}
     </div>
   );

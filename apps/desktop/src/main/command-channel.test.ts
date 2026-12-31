@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { DesktopCommandResult } from '@overture-os/contracts';
 
 import { receiveCommands, type CommandRun } from './command-channel';
@@ -49,7 +49,7 @@ function openChannel(statuses: number[] = []) {
   void receiveCommands({
     signal: employee.signal,
     onOpen: () => {},
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
     runCommand: ({ commandId }, { signal }) =>
       new Promise((end) => runs.push({ id: commandId, signal, end })),
     send: async (path, init) => {

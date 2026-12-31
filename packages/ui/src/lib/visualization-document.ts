@@ -9,7 +9,7 @@ const BASE_POLICY =
  * Removes WebRTC from the window before any other code of the script runs. `try` stays per step: a
  * property the browser made non-configurable refuses one of them, and the script must still go on.
  */
-export const WEBRTC_DELETE = `
+const WEBRTC_DELETE = `
 for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCRtpSender', 'RTCRtpReceiver']) {
   try { delete window[k]; } catch (e) {}
   try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }); } catch (e) {}

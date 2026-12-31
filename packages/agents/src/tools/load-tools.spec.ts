@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import type { McpTool } from '../mcp/mcp-tool';
 
@@ -9,8 +9,6 @@ import type { McpSessionTool } from './tool-registry';
 // A call finds the names it gives among the tools the agent may ever call on the step only: the registry already dropped
 // those the user has no right to, the constant filter those the agent never calls. Red if the answer tells that an absent
 // tool exists or opens it, or opens again what the request holds from its start.
-
-const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 function mcpTool(tool: string): McpSessionTool {
   return {
@@ -37,7 +35,7 @@ const load = (names: string[]) =>
     caller: CALLER,
     callId: 'call-1',
     signal: new AbortController().signal,
-    logger: SILENT,
+    logger: silentLogger,
     guard: (async () => ({ outcome: 'done' })) as never,
     toEnd: false,
     deadline: Number.MAX_SAFE_INTEGER,

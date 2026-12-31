@@ -5,6 +5,8 @@ import { expect, it, vi } from 'vitest';
 
 import { createLogger } from '@overture-os/common';
 
+import { isRunning } from '../testing';
+
 const system = vi.hoisted(() => ({ lists: [] as string[] }));
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -25,15 +27,6 @@ vi.mock('node:child_process', async (importOriginal) => {
 });
 
 const { openProgram } = await import('./process-tree');
-
-const isRunning = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 // Catches: what the program has started works on when the program itself has left and the processes cannot be read.
 it('ends the known processes of a program that has left when the list is not read', async () => {

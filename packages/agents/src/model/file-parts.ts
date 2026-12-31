@@ -98,14 +98,17 @@ const REASON_TEXT: Readonly<Record<WithheldReason, string>> = {
   not_readable: 'the file cannot be read',
 };
 
+/** How the model gets the file, in the words of its line. */
+function deliveryText(delivery: FileDelivery): string {
+  if (delivery.kind === 'bytes') return 'its content follows';
+  if (delivery.kind === 'read_file') return 'read its text with read_file';
+
+  return `not shown: ${REASON_TEXT[delivery.reason]}`;
+}
+
 /** The line the model reads about an attachment: id, name, kind, size and how it gets the file. */
 export function fileLine(file: FileSummary, delivery: FileDelivery): string {
-  const how =
-    delivery.kind === 'bytes'
-      ? 'its content follows'
-      : delivery.kind === 'read_file'
-        ? 'read its text with read_file'
-        : `not shown: ${REASON_TEXT[delivery.reason]}`;
+  const how = deliveryText(delivery);
 
   return `[File ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes: ${how}]`;
 }

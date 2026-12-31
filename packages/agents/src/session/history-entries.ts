@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import {
-  AgentStatusSchema,
   CalledActionSchema,
+  ChildEndSchema,
   CliFailureDetailShape,
   ConversationNewsSchema,
   DocumentRefSchema,
@@ -16,13 +16,6 @@ import {
   type Mention,
   type MessageContext,
 } from '@overture-os/contracts';
-
-/** How a child agent ended, as its parent learns it from `child_finished`. */
-const ChildEndSchema = AgentStatusSchema.extract([
-  'completed',
-  'failed',
-  'stopped',
-]);
 
 /**
  * One reasoning part of a model answer as stored: its text, the provider metadata it goes back with (Anthropic's

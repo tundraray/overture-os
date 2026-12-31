@@ -50,6 +50,11 @@
   },
   "overrides": [
     {
+      // The test kit reads the texts and types of the files it doubles directly, so no index exports them.
+      "files": ["src/testing.ts"],
+      "rules": { "overture/folder-order": "off" }
+    },
+    {
       // Tests check rows with raw queries: the same list without the drizzle-orm ban. They import files directly.
       "files": ["**/*.spec.ts", "test/**"],
       "rules": {

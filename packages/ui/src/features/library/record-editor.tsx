@@ -447,6 +447,52 @@ export function RecordEditor({
           ),
         }).text;
 
+  // A record never changes its kind: the base and the values are of one kind.
+  const kindFields = (): ReactNode => {
+    if (values.kind === 'agent' && base.kind === 'agent') {
+      return (
+        <AgentFields
+          mode={mode}
+          recordId={saved?.id ?? null}
+          base={base}
+          values={values}
+          onChange={input}
+          errors={errors}
+          choices={choices}
+          candidates={candidates}
+        />
+      );
+    }
+
+    return values.kind === 'skill' ? (
+      <SkillFields
+        values={values}
+        onChange={input}
+        onScriptOpen={setScriptOpen}
+        errors={errors}
+      />
+    ) : null;
+  };
+
+  const nextStep = () => {
+    if (plugin !== null) {
+      return {
+        label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
+        run: () => leave(recordPath(plugin.id)),
+      };
+    }
+
+    if (!usable) return null;
+
+    return {
+      label: tLibrary('row.useInChat'),
+      run: () =>
+        inChat({
+          record: { id: record.id, kind: record.kind, name: record.name },
+        }),
+    };
+  };
+
   return (
     <>
       <PageHeader
@@ -528,26 +574,7 @@ export function RecordEditor({
         )}
         {/* A disabled fieldset disables every native field inside while the save runs. */}
         <fieldset disabled={saving} className="contents">
-          {/* A record never changes its kind: the base and the values are of one kind. */}
-          {values.kind === 'agent' && base.kind === 'agent' ? (
-            <AgentFields
-              mode={mode}
-              recordId={saved?.id ?? null}
-              base={base}
-              values={values}
-              onChange={input}
-              errors={errors}
-              choices={choices}
-              candidates={candidates}
-            />
-          ) : values.kind === 'skill' ? (
-            <SkillFields
-              values={values}
-              onChange={input}
-              onScriptOpen={setScriptOpen}
-              errors={errors}
-            />
-          ) : null}
+          {kindFields()}
         </fieldset>
         {conflictText !== null && (
           <ConflictBlock
@@ -565,26 +592,7 @@ export function RecordEditor({
             status={view.status}
             isNew={saved === null}
             scriptOpen={scriptOpen}
-            nextStep={
-              plugin === null
-                ? usable
-                  ? {
-                      label: tLibrary('row.useInChat'),
-                      run: () =>
-                        inChat({
-                          record: {
-                            id: record.id,
-                            kind: record.kind,
-                            name: record.name,
-                          },
-                        }),
-                    }
-                  : null
-                : {
-                    label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
-                    run: () => leave(recordPath(plugin.id)),
-                  }
-            }
+            nextStep={nextStep()}
             onDiscard={discard}
             // A new system record leaves back to the tab "System".
             onCancel={

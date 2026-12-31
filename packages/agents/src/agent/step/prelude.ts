@@ -116,7 +116,7 @@ export function closesOpen(plan: PlanEnds): boolean {
  * interrupt; the open ones when the step runs none of them, but a sent `task` call, which the tool step closes. A
  * parked call whose card is open stays, and a decided one waits for the step after a compaction.
  */
-export function closingCalls(
+function closingCalls(
   plan: PlanEnds & Pick<StepPlan, 'open' | 'parked'>,
 ): CallState[] {
   return [

@@ -202,11 +202,15 @@ export function SendToSelectedDialog({
   };
 
   /** What a screen reader hears of a change that moves no focus. */
-  const spoken = sending
-    ? t('send.sending')
-    : editing && rows.length < selected.recipients.length
+  const spokenChange = (): string => {
+    if (sending) return t('send.sending');
+
+    return editing && rows.length < selected.recipients.length
       ? t('send.recipientsLeft', { count: rows.length })
       : '';
+  };
+
+  const spoken = spokenChange();
 
   return (
     <Dialog

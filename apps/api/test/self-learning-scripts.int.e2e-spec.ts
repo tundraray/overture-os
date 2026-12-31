@@ -11,22 +11,13 @@ import {
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
 
-import {
-  allowRole,
-  grantTo,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-  type RunRole,
-} from './support/access';
+import { grantTo, runModel } from './support/access';
 import { chatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   createRecord,
   deepAgentBody,
   getRecord,
-  pointBuiltinsAt,
   recordName,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
@@ -39,7 +30,8 @@ import {
   toolResultsOf,
   untilAgentStatus,
 } from './support/record-tools';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-scripts');
@@ -77,16 +69,11 @@ const NOTE: Script = {
 
 let harness: TestApp;
 let admin: Session;
-let role: RunRole;
-let restoreModels: (() => Promise<void>) | undefined;
-let restoreBuiltins: (() => Promise<void>) | undefined;
-const made = { users: [] as string[], roles: [] as string[] };
+let suiteRows: SuiteRows | undefined;
 
 /** A user of the role, with a personal deny of `get_trace`. */
 async function user(): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  made.users.push(session.id);
-  await role.add(session);
+  const session = await suiteRows!.newUser();
 
   await grantTo(
     harness.app,
@@ -147,42 +134,20 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
 
     harness.model.completeText({ text: 'Scripts' });
 
-    admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-scripts-admin-${randomUUID().slice(0, 8)}`,
-    );
-
-    made.users.push(admin.id);
-
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: MODEL, ...HAIKU_TEST_PRICES },
-    });
-
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
-
-    role = await allowRole(harness.app, admin, {
-      name: 'scripts',
-      models: [MODEL],
+    suiteRows = await openSuiteRows(() => harness, {
+      model: MODEL,
+      role: 'scripts',
       servers: [BACKOFFICE_SERVER, LOGS_SERVER],
     });
 
-    made.roles.push(role.id);
+    admin = suiteRows.admin;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [MODEL],
-          roles: made.roles,
-          users: made.users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -388,7 +353,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
 
       const done = await waitFor(
         () => api.history(threadId),
-        (view) => toolResultsOf(view, 'edit_record').length === 2,
+        (view) => toolResultsOf(view.entries, 'edit_record').length === 2,
         'both edits',
       );
 
@@ -404,7 +369,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
         NOTE,
       ]);
 
-      const [, refused] = toolResultsOf(done, 'edit_record');
+      const [, refused] = toolResultsOf(done.entries, 'edit_record');
 
       expect(refused).toMatchObject({
         outcome: 'refused',

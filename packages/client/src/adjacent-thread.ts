@@ -7,6 +7,16 @@ type AdjacentThread =
   | { kind: 'load-more' }
   | null;
 
+function neighbourOf(
+  ids: readonly string[],
+  index: number,
+  direction: 'previous' | 'next',
+): string | undefined {
+  if (direction === 'next') return ids[index + 1];
+
+  return index > 0 ? ids[index - 1] : undefined;
+}
+
 /**
  * The neighbour of `currentRemoteId` in the list's order — the pinned ones, the sections, the date groups. A
  * conversation the list does not hold (archived, or the new chat) has the first one after it and nothing before it;
@@ -27,12 +37,7 @@ export function adjacentThread(
   const index =
     currentRemoteId === undefined ? -1 : ids.indexOf(currentRemoteId);
 
-  const target =
-    direction === 'previous'
-      ? index > 0
-        ? ids[index - 1]
-        : undefined
-      : ids[index + 1];
+  const target = neighbourOf(ids, index, direction);
 
   if (target !== undefined) return { kind: 'open', remoteId: target };
 

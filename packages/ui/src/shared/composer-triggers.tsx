@@ -245,24 +245,20 @@ export function useComposerTriggers({
     matcher: MENTION_MATCHER,
     rows: agentRows,
     isLoading: options.status === 'searching',
-    lineOf: (count: number) =>
-      options.status === 'searching'
-        ? tMention('searching')
-        : options.status === 'error'
-          ? tMention('loadFailed')
-          : count === 0
-            ? tMention('nothingFound')
-            : null,
+    lineOf: (count: number) => {
+      if (options.status === 'searching') return tMention('searching');
+      if (options.status === 'error') return tMention('loadFailed');
+
+      return count === 0 ? tMention('nothingFound') : null;
+    },
   };
+
+  const mentioned = mention ? { match: mention, list: atSign } : null;
 
   return {
     fieldProps,
     dismiss,
-    active: command
-      ? { match: command, list: slash }
-      : mention
-        ? { match: mention, list: atSign }
-        : null,
+    active: command ? { match: command, list: slash } : mentioned,
     slash,
     atSign,
   };

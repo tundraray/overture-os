@@ -201,8 +201,8 @@ function listChange(
   return [removed.length > 0 ? { field, removed } : { field }];
 }
 
-/** Server and agent lists are choices, not sequences: the order they were ticked in is no change. */
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
+/** Lists of choices, not sequences: the order they were ticked in is no change. */
+export function sameSet(a: readonly string[], b: readonly string[]): boolean {
   const left = new Set(a);
   return left.size === new Set(b).size && b.every((value) => left.has(value));
 }

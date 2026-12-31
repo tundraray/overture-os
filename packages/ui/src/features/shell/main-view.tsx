@@ -127,6 +127,15 @@ export function MainView() {
   );
 }
 
+function threadComponentsOf(
+  deleted: boolean,
+  projectId: string | undefined,
+): ThreadComponents {
+  if (deleted) return DELETED_THREAD_COMPONENTS;
+
+  return projectId === undefined ? THREAD_COMPONENTS : PROJECT_COMPONENTS;
+}
+
 function ConversationView() {
   const logger = useLogger();
   const { view, routeThreadId, mainRemoteId } = useMainViewState();
@@ -179,13 +188,10 @@ function ConversationView() {
         <FeedProvider feed={feed}>
           <MessageEditProvider>
             <Thread
-              components={
-                view.kind === 'thread' && view.deleted
-                  ? DELETED_THREAD_COMPONENTS
-                  : project.projectId === undefined
-                    ? THREAD_COMPONENTS
-                    : PROJECT_COMPONENTS
-              }
+              components={threadComponentsOf(
+                view.kind === 'thread' && view.deleted,
+                project.projectId,
+              )}
               historyPending={
                 view.kind === 'switching' ||
                 (routeThreadId !== undefined && bodyLoading)

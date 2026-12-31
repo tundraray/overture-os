@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type {
   CliAnswer,
   CliEvent,
@@ -421,7 +421,7 @@ function conversation(
     stepNo: 1,
     deadline: Date.now() + stepMs,
     signal: aborted.signal,
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
     guard,
     guardWithDelivery: async <T>(work: () => Promise<T>) => {
       const result = await guard(work);

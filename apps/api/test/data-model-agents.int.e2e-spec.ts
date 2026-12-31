@@ -4,13 +4,8 @@ import { z } from 'zod';
 
 import {
   CATALOGUE_HEADINGS,
-  conversationMessages,
   createLatch,
-  createScriptedModel,
-  DEFAULT_USAGE,
   listUnder,
-  typedText,
-  type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
@@ -18,7 +13,6 @@ import {
   StartRefusedErrorSchema,
   type AgentNode,
   type ConversationView,
-  type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
@@ -31,7 +25,12 @@ import {
   useRunModels,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  untilHasAnswer,
+  type ChatApi,
+} from './support/api';
 import {
   appOfBoot,
   createTestApp,
@@ -50,6 +49,8 @@ import {
   setRoleRights,
   shareThroughPlugin,
 } from './support/library';
+import { toolResultsOf, treeOf, type ToolResult } from './support/record-tools';
+import { recordingModel, type ModelCall } from './support/recording-model';
 import {
   apiRequest,
   createUser,
@@ -64,72 +65,12 @@ const TEST_TIMEOUT_MS = 300_000;
 const DEFAULT_MODEL = runModel('haiku');
 /** The title every first message gets. */
 const TITLE = 'Data model title';
-/** The answer of a call no script names: a child's report reaching a root, a call past a script's replies. */
-const UNSCRIPTED_ANSWER = 'Accepted.';
-
 const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
 
 // ---------------------------------------------------------------------------------------------------------------
 // The model double: the scripted model behind a recorder of each call's instructions and messages
 // ---------------------------------------------------------------------------------------------------------------
-
-type TurnClient = ScriptedModel['turnClient'];
-
-interface ModelCall {
-  readonly instructions: string;
-  /** The task or the user's message the call answers. */
-  readonly lastUser: string | undefined;
-  readonly messages: Parameters<TurnClient['streamTurn']>[0]['messages'];
-}
-
-function isUnscripted(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /^No script answers|has no answer for call/.test(error.message)
-  );
-}
-
-/** A call no script answers gets {@link UNSCRIPTED_ANSWER}: a row scripts the calls it asserts on, not every report. */
-function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
-  const scripted = createScriptedModel();
-  const calls: ModelCall[] = [];
-
-  const turnClient: TurnClient = {
-    async streamTurn(call, options) {
-      if (call.purpose === 'complete_text') {
-        return scripted.turnClient.streamTurn(call, options);
-      }
-
-      const lastUser = conversationMessages(call.messages).findLast(
-        (message) => message.role === 'user',
-      );
-
-      calls.push({
-        instructions: call.instructions,
-        lastUser:
-          lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
-        messages: call.messages,
-      });
-
-      try {
-        return await scripted.turnClient.streamTurn(call, options);
-      } catch (error) {
-        if (!isUnscripted(error)) throw error;
-
-        return {
-          finishReason: 'stop',
-          text: UNSCRIPTED_ANSWER,
-          toolCalls: [],
-          reasoning: [],
-          usage: DEFAULT_USAGE,
-        };
-      }
-    },
-  };
-
-  return { model: { ...scripted, turnClient }, calls };
-}
 
 const recorder = recordingModel();
 
@@ -202,10 +143,6 @@ async function newUser(
   return session;
 }
 
-function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
-  return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
-}
-
 function nodeOf(view: ConversationView, description: string): AgentNode {
   const found = treeOf(view.agents).find(
     (node) => node.description === description,
@@ -216,47 +153,6 @@ function nodeOf(view: ConversationView, description: string): AgentNode {
   }
 
   return found;
-}
-
-type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
-
-function resultsOf(view: ConversationView, tool: string): ToolResult[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [entry.content]
-      : [],
-  );
-}
-
-/** Waits until the chat of the conversation is free, nothing waits in its queue and the view satisfies `done`. */
-function untilIdle(
-  session: Session,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api(session).history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
-  );
-}
-
-function untilAnswered(
-  session: Session,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return untilIdle(
-    session,
-    threadId,
-    (view) =>
-      view.entries.some(
-        (entry) => entry.kind === 'model_answer' && entry.content.text === text,
-      ),
-    `the answer "${text}"`,
-  );
 }
 
 /**
@@ -281,7 +177,7 @@ async function chatCalls(
   const { id } = await api(session).createThread();
   await api(session).send(id, message);
   return {
-    view: await untilAnswered(session, id, `${label}: done`),
+    view: await untilHasAnswer(api(session), id, `${label}: done`),
     message,
   };
 }
@@ -470,8 +366,8 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         listUnder(listing, CATALOGUE_HEADINGS.agents).join('\n'),
       ).not.toContain(hidden);
 
-      const [hiddenAnswer, nowhereAnswer] = resultsOf(
-        invisible.view,
+      const [hiddenAnswer, nowhereAnswer] = toolResultsOf(
+        invisible.view.entries,
         START_AGENT,
       );
 
@@ -530,7 +426,10 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         startAgent(BUILTIN.deepAgent.name, 'DM deep by start_agent'),
       ]);
 
-      const [wrongTool] = resultsOf(deepByStartAgent.view, START_AGENT);
+      const [wrongTool] = toolResultsOf(
+        deepByStartAgent.view.entries,
+        START_AGENT,
+      );
 
       expect([wrongTool?.outcome, wrongTool?.refusalReason]).toEqual([
         'refused',
@@ -611,7 +510,7 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       await held.reached();
 
       const running = nodeOf(
-        await untilAnswered(anya, threadId, `${label}: done`),
+        await untilHasAnswer(api(anya), threadId, `${label}: done`),
         label,
       );
 

@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { TrainingRow } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
@@ -97,7 +97,7 @@ describe('the base replays of a round', () => {
       type: 'trainer',
       input: {},
       messages: [],
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as StepContext;
 
     const row = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import { DOCUMENT_MAX_CHARS } from '@overture-os/contracts';
 import type {
   DocumentsRepository,
@@ -158,18 +158,6 @@ function documentStore() {
   };
 }
 
-function loggerDouble(): Logger {
-  const logger: Logger = {
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-    child: () => logger,
-  };
-
-  return logger;
-}
-
 /** A document created by the deep agent with the text `Intro.` and the service over it. */
 async function createdDocument() {
   const store = documentStore();
@@ -177,7 +165,7 @@ async function createdDocument() {
   const documents = new NotepadDocuments(
     store.rows,
     store.shares,
-    loggerDouble(),
+    silentLogger,
   );
 
   await documents.create({

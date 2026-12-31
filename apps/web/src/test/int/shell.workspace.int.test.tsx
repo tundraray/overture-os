@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  agentNode,
   conversationView,
   fixtureId,
   historyEntry,
@@ -13,7 +12,11 @@ import {
   threadSummary,
 } from '@overture-os/contracts/testing';
 
-import { server, threadListHandler } from '@/test/msw-server';
+import {
+  serveForkableThread,
+  server,
+  threadListHandler,
+} from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -75,25 +78,13 @@ describe('Shell: the beside conversation', () => {
       historyEntry({ kind: 'model_answer', seq: 2, content: { text: answer } }),
     ];
 
-    let busy = true;
-    let forkAnswer: 'refused' | 'created' = 'refused';
-    const forkBodies: unknown[] = [];
+    const fork = serveForkableThread({
+      thread,
+      entries,
+      branch: threadSummary({ id: BRANCH, title: 'Analysis' }),
+    });
 
     server.use(
-      threadListHandler(() => HttpResponse.json(threadList([thread]))),
-      http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
-      http.get(`${API}/api/threads/${SOURCE}/history`, () =>
-        HttpResponse.json(
-          conversationView({
-            thread,
-            entries,
-            // A subagent still works: the server would refuse the fork.
-            agents: busy
-              ? [agentNode({ agentId: 'a1', status: 'working' })]
-              : [],
-          }),
-        ),
-      ),
       http.get(`${API}/api/threads/${BRANCH}/history`, () =>
         HttpResponse.json(
           conversationView({
@@ -102,23 +93,6 @@ describe('Shell: the beside conversation', () => {
           }),
         ),
       ),
-      http.post(`${API}/api/threads/${SOURCE}/fork`, async ({ request }) => {
-        forkBodies.push(await request.json());
-        return forkAnswer === 'refused'
-          ? HttpResponse.json(
-              {
-                statusCode: 409,
-                message: 'The conversation cannot be forked now',
-                errorCode: 'FORK_REFUSED',
-                reason: 'answering',
-              },
-              { status: 409 },
-            )
-          : HttpResponse.json(
-              threadSummary({ id: BRANCH, title: 'Analysis' }),
-              { status: 201 },
-            );
-      }),
     );
 
     const user = userEvent.setup();
@@ -132,7 +106,7 @@ describe('Shell: the beside conversation', () => {
     expect(screen.queryByRole('button', { name: 'Ask aside' })).toBeNull();
 
     // The subagent finished: the re-read shows the button at the answer
-    busy = false;
+    fork.busy = false;
 
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
@@ -158,7 +132,7 @@ describe('Shell: the beside conversation', () => {
     expect(screen.queryByRole('tab', { name: 'Analysis' })).toBeNull();
 
     // Created: the tab shows the branch with the quote over its own field, its text empty; the conversation stays
-    forkAnswer = 'created';
+    fork.forkAnswer = 'created';
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     const tab = await screen.findByRole('tab', { name: 'Analysis' });
     expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -179,7 +153,7 @@ describe('Shell: the beside conversation', () => {
 
     expect(field).toHaveValue('');
     await waitFor(() => expect(field).toHaveFocus());
-    expect(forkBodies).toEqual([{ throughSeq: 2 }, { throughSeq: 2 }]);
+    expect(fork.forkBodies).toEqual([{ throughSeq: 2 }, { throughSeq: 2 }]);
     expect(view.router.push).not.toHaveBeenCalled();
 
     expect(

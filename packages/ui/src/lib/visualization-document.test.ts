@@ -1,10 +1,9 @@
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   buildFrameDocument,
   readFrameMessage,
-  WEBRTC_DELETE,
   type FrameMessage,
 } from './visualization-document';
 
@@ -25,9 +24,31 @@ function parse(html: string): Document {
 
 // 5; invariants 2 and 3.
 describe('buildFrameDocument', () => {
-  it('disables the peer connection constructor during frame initialization', () => {
+  // Red if a script of the frame reaches the network through a peer connection, which no content policy stops.
+  it('no script of the frame finds the peer connection constructor', async () => {
+    const doc = parse(
+      await buildFrameDocument(
+        '<script>seen(window.RTCPeerConnection)</script>',
+        TOKENS,
+      ),
+    );
+
+    const [frameScript, modelScript] = [...doc.querySelectorAll('script')].map(
+      (script) => script.textContent ?? '',
+    );
+
+    const seen = vi.fn();
+    const window = { RTCPeerConnection: class {} };
+    runInNewContext(modelScript ?? '', { window, seen });
+    expect(seen).toHaveBeenCalledExactlyOnceWith(undefined);
+
+    // The frame's own script goes on to the page, which this context has not.
     const frameWindow = { RTCPeerConnection: class {} };
-    runInNewContext(WEBRTC_DELETE, { window: frameWindow });
+
+    expect(() =>
+      runInNewContext(frameScript ?? '', { window: frameWindow }),
+    ).toThrow('document is not defined');
+
     expect(frameWindow.RTCPeerConnection).toBeUndefined();
   });
 
@@ -63,7 +84,7 @@ describe('buildFrameDocument', () => {
 
     for (const script of executable) {
       const text = script.textContent ?? '';
-      expect(text.startsWith(WEBRTC_DELETE)).toBe(true);
+      expect(text).toMatch(/^\nfor \(const k of \['RTCPeerConnection'/);
       expect(second).toContain(await sha256(text));
     }
 

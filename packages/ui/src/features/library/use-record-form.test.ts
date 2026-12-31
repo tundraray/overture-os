@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RecordDetailSchema,
   type RecordAudience,
+  type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
 import {
@@ -11,22 +12,19 @@ import {
   recordSummary,
 } from '@overture-os/contracts/testing';
 
-import { testTranslator } from '../../test-support';
+import { act, renderHook, testTranslator } from '../../test-support';
 
 import { type LibraryErrorText } from './library-errors';
+import { changedFieldLabel, type AgentDefinition } from './record-rules';
 import {
-  changedFieldLabel,
-  type AgentDefinition,
-  type AgentRecord,
-} from './record-rules';
-import {
-  initialRecordForm,
-  recordFormReducer,
-  recordFormView,
+  useRecordForm,
   type RecordFormAction,
   type RecordFormInit,
   type RecordFormStatus,
 } from './use-record-form';
+
+/** A saved agent record. */
+type AgentRecord = Extract<RecordDetail, { kind: 'agent' }>;
 
 const t = testTranslator('library');
 const RECORD_ID = fixtureId(11);
@@ -288,12 +286,17 @@ const rows: Row[] = [
   },
 ];
 
-describe('recordFormReducer', () => {
+describe('useRecordForm', () => {
   it.each(rows)(
     '$name',
     ({ init, actions, status, values, version, conflict, error, audience }) => {
-      const state = actions.reduce(recordFormReducer, initialRecordForm(init));
-      const view = recordFormView(state);
+      const { result } = renderHook(() => useRecordForm(init));
+
+      act(() => {
+        for (const action of actions) result.current.dispatch(action);
+      });
+
+      const { state, view } = result.current;
 
       expect(view.status).toBe(status);
       expect(state.values).toEqual(values);

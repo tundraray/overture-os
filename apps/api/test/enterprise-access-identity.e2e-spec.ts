@@ -16,7 +16,7 @@ import {
 
 import { SYSTEM_ACTOR } from '../src/audit/audit-log';
 
-import { expectBody, expectError } from './support/api';
+import { expectBody, expectRefusal, expectSignInRefused } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { apiRequest, createUser, signInWithPassword } from './support/session';
 
@@ -143,29 +143,6 @@ function expectNoSecretsIn(run: CommandRun, secrets: readonly string[]): void {
     expect(run.stdout).not.toContain(secret);
     expect(run.stderr).not.toContain(secret);
   }
-}
-
-async function expectRefusal(
-  response: ReturnType<typeof apiRequest>,
-  status: number,
-  errorCode: string,
-): Promise<void> {
-  expect((await expectError(response, status)).errorCode).toBe(errorCode);
-}
-
-function expectSignInRefused(
-  login: string,
-  password: string,
-  errorCode: 'INVALID_CREDENTIALS' | 'ACCOUNT_DISABLED',
-): Promise<void> {
-  return expectRefusal(
-    apiRequest(harness.app, null, 'post', '/auth/password', {
-      login,
-      password,
-    }),
-    401,
-    errorCode,
-  );
 }
 
 describe('enterprise-access / identity - E2E (operator command + real Postgres)', () => {
@@ -352,7 +329,12 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         ),
       ).toMatchObject({ status: 'disabled' });
 
-      await expectSignInRefused(login, firstPassword, 'ACCOUNT_DISABLED');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        firstPassword,
+        'ACCOUNT_DISABLED',
+      );
 
       const repaired = await runSuperAdminCommand(igorArgs(login), newPassword);
       expect(repaired.exitCode).toBe(0);
@@ -383,7 +365,13 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         repairedRows[0]?.passwordHash ?? '',
       ]);
 
-      await expectSignInRefused(login, firstPassword, 'INVALID_CREDENTIALS');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        firstPassword,
+        'INVALID_CREDENTIALS',
+      );
+
       igor = await signInWithPassword(app, login, newPassword);
       expect(igor.id).toBe(account.id);
 

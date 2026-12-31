@@ -22,15 +22,17 @@ export function useFileLine(): (file: ThreadFile) => string {
   const t = useTranslations('chat.files.list');
   const tFormats = useTranslations('formats');
   const format = useFormatter();
+
+  const who = ({ addedBy }: ThreadFile): string => {
+    if (addedBy === null) return t('you');
+
+    return addedBy.chat ? t('chat') : addedBy.name;
+  };
+
   return (file) =>
     t('row', {
       size: formatFileSize(tFormats, file.size),
-      who:
-        file.addedBy === null
-          ? t('you')
-          : file.addedBy.chat
-            ? t('chat')
-            : file.addedBy.name,
+      who: who(file),
       time: formatListTime(format, file.createdAt),
     });
 }

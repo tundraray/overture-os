@@ -36,6 +36,7 @@ import {
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { BUILTIN, pointBuiltinsAt } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
+import { agentNamed, briefTask } from './support/record-tools';
 import { createUser, seedSuperAdmin, type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
 
@@ -270,11 +271,6 @@ function briefArgs(question: string): {
   };
 }
 
-/** The deep agent's task: the brief as `start_deep_agent` writes it (question, boundaries, result). */
-function briefTask(question: string): string {
-  return JSON.stringify({ question, boundaries: '', result: '' });
-}
-
 /** An agent subtree as one literal line: `<description> [<children>]`. */
 function nodeLine(node: AgentNode): string {
   return `${node.description} [${node.children.map(nodeLine).join(', ')}]`;
@@ -283,20 +279,6 @@ function nodeLine(node: AgentNode): string {
 /** Every agent id of a subtree. */
 function treeIds(nodes: readonly AgentNode[]): string[] {
   return nodes.flatMap((node) => [node.agentId, ...treeIds(node.children)]);
-}
-
-function agentNamed(
-  nodes: readonly AgentNode[],
-  description: string,
-): AgentNode {
-  const found = nodes.find((node) => node.description === description);
-  if (found === undefined) {
-    throw new Error(
-      `No agent "${description}" among [${nodes.map((node) => node.description).join(', ')}]`,
-    );
-  }
-
-  return found;
 }
 
 /** Whether a stream event is a `change` event of this thread. */

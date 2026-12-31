@@ -299,12 +299,7 @@ export class DelayedMessagesService implements OnModuleInit {
           })
         : undefined;
 
-      const refusal =
-        sent === undefined
-          ? 'not_accepted'
-          : sent.ok
-            ? null
-            : refusalOf(sent.error);
+      const refusal = sendRefusal(sent);
 
       if (refusal === null) await this.rows.delete(held.id);
       else await this.rows.refuse(held.id, refusal);
@@ -368,6 +363,15 @@ export class DelayedMessagesService implements OnModuleInit {
       sendAt: row.sendAt.toISOString(),
     };
   }
+}
+
+/** Why a due message did not go out: `sent` is absent when its owner is not active; `null` — it was sent. */
+function sendRefusal(
+  sent: Awaited<ReturnType<typeof inSavepoint<void>>> | undefined,
+) {
+  if (sent === undefined) return 'not_accepted';
+
+  return sent.ok ? null : refusalOf(sent.error);
 }
 
 function ownedBy(row: DelayedMessageRow, owner: ClaimOwner): boolean {

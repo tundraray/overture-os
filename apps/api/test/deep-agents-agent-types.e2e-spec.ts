@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -8,36 +7,29 @@ import {
 import {
   AGENTS_BRIEF_CONFIRMATION,
   AgentTasksViewSchema,
-  type AgentNode,
   type ConversationView,
   type CreateRecordBody,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-  type RunRole,
-} from './support/access';
+import { runModel } from './support/access';
 import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   deepAgentBody,
   getRecord,
   listLibrary,
-  pointBuiltinsAt,
   recordName,
 } from './support/library';
 import {
+  briefTask,
   createArgs,
   pendingCardOf,
   recordToolCall,
   toolResultsOf,
+  treeOf,
 } from './support/record-tools';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 const TEST_TIMEOUT_MS = 300_000;
 
@@ -70,16 +62,8 @@ const ANSWER_REPORT =
   'There were three payment errors overnight, all at 03:10 UTC; the cause is a gateway timeout.';
 
 let harness: TestApp;
-let admin: Session;
-let role: RunRole;
-let restoreModels: (() => Promise<void>) | undefined;
-let restoreBuiltins: (() => Promise<void>) | undefined;
-const made = { users: [] as string[], roles: [] as string[] };
-
-/** The brief as `start_deep_agent` writes it into the deep agent's first task. */
-function briefTask(question: string): string {
-  return JSON.stringify({ question, boundaries: '', result: '' });
-}
+let suiteRows: SuiteRows | undefined;
+let newUser: SuiteRows['newUser'];
 
 function taskCreate(subject: string, progressLabel?: string): ScriptedToolCall {
   return {
@@ -108,13 +92,19 @@ function assignment(description: string): string {
   return `Question: ${QUESTION}\n\n${description}`;
 }
 
+function subagentName(index: number): string {
+  if (index === 0) return GATHER;
+
+  return index === 1 ? ANSWER : `gather ${index}`;
+}
+
 /** The deep agent "Log review": subagents "gather" and "answer", the second final. */
 function journeyBody(name: string, subagentCount = 2): CreateRecordBody {
   const body = deepAgentBody(
     name,
     MODEL,
     Array.from({ length: subagentCount }, (_, index) => ({
-      name: index === 0 ? GATHER : index === 1 ? ANSWER : `gather ${index}`,
+      name: subagentName(index),
       description:
         index === 1
           ? 'Writes the answer from what was gathered'
@@ -125,58 +115,24 @@ function journeyBody(name: string, subagentCount = 2): CreateRecordBody {
   return { ...body, content: { ...body.content, finalSubagent: ANSWER } };
 }
 
-function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
-  return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
-}
-
-async function newUser(): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  made.users.push(session.id);
-  await role.add(session);
-  return session;
-}
-
 describe('deep-agents / agent-types - a deep agent made in chat is the same record the runtime starts, and its task list and report come back through the API', () => {
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: TITLE });
 
-    admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-journey-admin-${randomUUID()}`,
-    );
-
-    made.users.push(admin.id);
-
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: MODEL,
+      role: 'records-journey',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
-
-    role = await allowRole(harness.app, admin, {
-      name: 'records-journey',
-      models: [MODEL],
-      servers: [],
-    });
-
-    made.roles.push(role.id);
+    newUser = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [MODEL],
-          roles: made.roles,
-          users: made.users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -280,7 +236,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           'the card of the deep agent',
         );
 
-        const [refused] = toolResultsOf(waiting, 'create_record');
+        const [refused] = toolResultsOf(waiting.entries, 'create_record');
         expect(refused?.refusalReason).toBe('invalid_arguments');
         expect(refused?.text).toContain('subagents');
         expect(refused?.text).toContain('10');

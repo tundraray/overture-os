@@ -45,12 +45,13 @@ export function PresentationTable({ table }: { table: Table }) {
           return sort.direction === 'ascending' ? order : -order;
         });
 
-  const next = (column: number): Sort | null =>
-    sort?.column === column
-      ? sort.direction === 'ascending'
-        ? { column, direction: 'descending' }
-        : null
-      : { column, direction: 'ascending' };
+  const next = (column: number): Sort | null => {
+    if (sort?.column !== column) return { column, direction: 'ascending' };
+
+    return sort.direction === 'ascending'
+      ? { column, direction: 'descending' }
+      : null;
+  };
 
   return (
     <div className="overflow-x-auto">

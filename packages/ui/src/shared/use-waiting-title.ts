@@ -31,8 +31,9 @@ export function useWaitingAsker(
   const locale = LanguageSchema.parse(useLocale());
   const isAssistant = useIsAssistant(decision.agentId);
   const conversationName = useConversationName();
+  const chatAsker = isAssistant ? 'assistant' : 'chat';
   return {
-    who: byChat ? (isAssistant ? 'assistant' : 'chat') : 'agent',
+    who: byChat ? chatAsker : 'agent',
     name: conversationName({ id: decision.agentId, title: null }),
     description: agentDescription(decision, locale),
   };

@@ -81,6 +81,7 @@ export {
   type CliAgentNames,
   type CliRefusal,
   type CliStartRefusal,
+  descriptionLine,
   inRootLaunchSet,
   type RecordHeader,
   type RecordLibrary,

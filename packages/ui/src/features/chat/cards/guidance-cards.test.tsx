@@ -1,5 +1,4 @@
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { ApiRequestError } from '@overture-os/client';
@@ -12,9 +11,9 @@ import {
 } from '@overture-os/contracts';
 import { confirmation } from '@overture-os/contracts/testing';
 
-import { WaitingFrameContext } from '../../../elements/card-parts';
 import {
   fireEvent,
+  inStack,
   render,
   screen,
   ShellServicesProvider,
@@ -23,21 +22,6 @@ import {
 
 import { InstructionsCard } from './instructions-card';
 import { QuestionCard } from './question-card';
-
-/** A card as the open card of the waiting stack shows it. */
-const inStack = (card: ReactElement) => (
-  <WaitingFrameContext.Provider
-    value={{
-      head: null,
-      matter: null,
-      expanded: true,
-      bodyId: 'body',
-      fold: () => undefined,
-    }}
-  >
-    {card}
-  </WaitingFrameContext.Provider>
-);
 
 /** The decisions a card sent, and how the server answers the next one. */
 function decisions() {

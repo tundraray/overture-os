@@ -124,6 +124,7 @@ export function linesOf(text: string): string[] {
  * The page of lines from `offset` (1 = first): lines are added while `limit` lasts and the body stays
  * within `maxTokens`, at least one. The text is a banner line, a line break and the body — an exact
  * substring of `text`, so consecutive pages join into it.
+ * @internal
  */
 export function pageOf(
   text: string,

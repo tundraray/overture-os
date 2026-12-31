@@ -671,7 +671,7 @@ export const AgentNodeSchema: z.ZodType<AgentNode> = AgentViewSchema.extend({
 // History
 
 /** How a child agent ended, as its parent learns it. */
-const ChildEndSchema = AgentStatusSchema.extract([
+export const ChildEndSchema = AgentStatusSchema.extract([
   'completed',
   'failed',
   'stopped',

@@ -23,6 +23,8 @@ import {
   historyOf,
   setRootRecord,
   START_TEST_DEEP_AGENT,
+  startedChild,
+  startedChildrenOf,
   taskCall,
   TEST_AUTHOR_ID,
   TEST_MODEL_CHOSEN,
@@ -30,7 +32,6 @@ import {
   testDeepAgent,
   testRecord,
   testSubagent,
-  toolCallRowsOf,
   waitForStatus,
   waitForTaskStatus,
   ZOMBIE_RUNTIME,
@@ -56,37 +57,6 @@ function startAgent(args: {
   prompt: string;
 }): ScriptedToolCall {
   return { tool: 'start_agent', args };
-}
-
-/** Agents the agent started, in the order of its starting calls (`start_agent`, `start_test_deep_agent`). */
-async function startedChildrenOf(
-  harness: AgentsHarness,
-  agentId: string,
-): Promise<string[]> {
-  const calls = await toolCallRowsOf(harness.db, agentId);
-  return calls.flatMap((call) =>
-    call.childTaskId === null ? [] : [call.childTaskId],
-  );
-}
-
-/** Waits until the agent has started `count` children (1 by default) and returns the last of them. */
-async function startedChild(
-  harness: AgentsHarness,
-  agentId: string,
-  count = 1,
-): Promise<string> {
-  const children = await waitFor(
-    () => startedChildrenOf(harness, agentId),
-    (started) => started.length >= count,
-    `child ${count} of agent ${agentId}`,
-  );
-
-  const child = children[count - 1];
-  if (child === undefined) {
-    throw new Error(`agent ${agentId} started no child ${count}`);
-  }
-
-  return child;
 }
 
 /**

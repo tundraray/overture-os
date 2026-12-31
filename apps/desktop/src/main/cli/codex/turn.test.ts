@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
 import { expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import type { CliSession, CliTurnRun } from '../adapter';
 
@@ -76,7 +76,7 @@ it.each<{
     folder: tmpdir(),
     env: {},
     launch: () => programAnswering(lines),
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
     filesFolder: tmpdir(),
     session: undefined,
     saveSession: async (session) => {

@@ -291,6 +291,7 @@ export {
   VISIBLE_TRAY_ROWS,
 } from './message-tray';
 export {
+  GROUP_LABEL,
   ModelFieldList,
   type ModelListState,
   ModelSearchAnnouncer,
@@ -386,7 +387,7 @@ export {
 export { Skeleton } from './skeleton';
 export { AnswerSourcesContext, SourceChips, SourceMark } from './source-link';
 export { StateBadge, type StateBadgeState } from './state-badge';
-export { FadeSlot, StatusGlyph } from './status-glyph';
+export { FadeSlot, StatusGlyph, toneTransition } from './status-glyph';
 export { Switch } from './switch';
 export {
   type GoneItem,

@@ -246,6 +246,28 @@ export function PluginPage({
 
   useFocusPageTitle(plugin.id);
 
+  const pluginBody = () => {
+    if (shipped) {
+      return (
+        <>
+          <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
+          <PluginDefinition plugin={plugin} enabled={enabled} />
+          {executor === null ? (
+            <PluginActionList pluginId={plugin.id} />
+          ) : (
+            <CliProgram executor={executor} />
+          )}
+        </>
+      );
+    }
+
+    return plugin.canEdit ? (
+      <LeadPlugin plugin={plugin} reload={reload} />
+    ) : (
+      <RecipientPlugin plugin={plugin} enabled={enabled} />
+    );
+  };
+
   return (
     <>
       <PageHeader
@@ -279,21 +301,7 @@ export function PluginPage({
         />
       )}
       <RecordLabel variant="under" summary={plugin} showVersion={!shipped} />
-      {shipped ? (
-        <>
-          <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
-          <PluginDefinition plugin={plugin} enabled={enabled} />
-          {executor === null ? (
-            <PluginActionList pluginId={plugin.id} />
-          ) : (
-            <CliProgram executor={executor} />
-          )}
-        </>
-      ) : plugin.canEdit ? (
-        <LeadPlugin plugin={plugin} reload={reload} />
-      ) : (
-        <RecipientPlugin plugin={plugin} enabled={enabled} />
-      )}
+      {pluginBody()}
     </>
   );
 }

@@ -357,6 +357,7 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
 const TextPayloadSchema = z.object({ text: z.string() });
 
 const UserPayloadSchema = TextPayloadSchema.extend({
+  trackerTaskId: z.string().optional(),
   fromAssistant: z.literal(true).optional(),
   files: z.array(FileSummarySchema),
   mentions: z.array(MentionSchema),
@@ -381,7 +382,7 @@ const {
  * shows only as the turn running again; so is a `compact`, a command the history's row
  * shows done; so is a subagent's `child_waiting`, which its
  * card shows; so is a followed conversation's `conversation_news`; so is the end of a question: the decision shows
- * it. `confirmations` —
+ * it; so is a message a tracker task sent: its instruction shows only on the task's page. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
  * holds only these eight.
  */
@@ -400,6 +401,10 @@ export function toPending(
     confirmations.map((confirmation) => confirmation.decisionId),
   );
 
+  const isSentByTask = (message: StepMessage): boolean =>
+    message.kind === userMessage &&
+    UserPayloadSchema.parse(message.payload).trackerTaskId !== undefined;
+
   const isQuestionEnd = (message: StepMessage): boolean =>
     message.kind === CHILD_FINISHED_KIND &&
     questions.has(ChildFinishedPayloadSchema.parse(message.payload).taskId);
@@ -412,6 +417,7 @@ export function toPending(
         message.kind !== compact &&
         message.kind !== childWaiting &&
         message.kind !== conversationNews &&
+        !isSentByTask(message) &&
         !isQuestionEnd(message),
     )
     .sort((left, right) => left.seq - right.seq)

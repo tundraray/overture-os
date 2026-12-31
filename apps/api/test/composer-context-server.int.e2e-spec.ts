@@ -12,46 +12,31 @@ import {
   ThreadSummarySchema,
   TrackerTaskViewSchema,
   type ConversationView,
-  type HistoryEntry,
   type MentionRef,
 } from '@overture-os/contracts';
-import { waitFor } from '@overture-os/db/testing';
 
 import { ConversationsService } from '../src/chat/threads/conversations.service';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
+import { runModel } from './support/access';
 import {
   chatApi,
   expectBody,
   expectError,
+  untilMessagesAnswered,
+  userEntries,
   type ChatApi,
   type Method,
+  type UserEntry,
 } from './support/api';
 import { chatReplies, type ChatReply } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import { pointBuiltinsAt } from './support/library';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 180_000;
 /** The model of the file's built-in records: the chat runs on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
-
-type UserEntry = Extract<HistoryEntry, { kind: 'task' | 'user_message' }>;
-
-/** The user's messages of a conversation, in order: the first is the root's `task`. */
-function userEntries(view: ConversationView): UserEntry[] {
-  return view.entries.filter(
-    (entry): entry is UserEntry =>
-      entry.kind === 'task' || entry.kind === 'user_message',
-  );
-}
 
 /** The user's message with this text. */
 function entryWith(view: ConversationView, text: string): UserEntry {
@@ -93,23 +78,6 @@ function sendWith(
   );
 }
 
-/** Waits until the conversation is free with `count` messages of the user, the last answered. */
-function untilIdle(
-  api: ChatApi,
-  threadId: string,
-  count: number,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) =>
-      view.chat.status === 'idle' &&
-      view.pending.length === 0 &&
-      userEntries(view).length === count &&
-      view.entries.at(-1)?.kind === 'model_answer',
-    `${count} answered messages in ${threadId}`,
-  );
-}
-
 /** A new conversation from its first message, answered, under `title`. */
 async function titled(
   api: ChatApi,
@@ -118,7 +86,7 @@ async function titled(
 ): Promise<string> {
   const { id } = await api.createThread();
   await api.send(id, text);
-  await untilIdle(api, id, 1);
+  await untilMessagesAnswered(api, id, 1);
   await api.renameThread(id, title);
   return id;
 }
@@ -187,12 +155,7 @@ function prompts(api: ChatApi, query = '') {
 
 describe('composer-context / server - integration (real AppModule + real Postgres, scripted model)', () => {
   let harness: TestApp;
-  let admin: Session;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations and tasks by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
 
@@ -200,45 +163,20 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
 
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'composer-context',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-
-    const role = await allowRole(harness.app, admin, {
-      name: 'composer-context',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    roleId = role.id;
-
-    user = async () => {
-      const session = await createUser(harness.app, admin);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -350,7 +288,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
       const { id: bAsk } = await apiB.createThread();
       await sendWith(apiB, bAsk, '[cc1-b] what about these?', foreign);
-      const bView = await untilIdle(apiB, bAsk, 1);
+      const bView = await untilMessagesAnswered(apiB, bAsk, 1);
 
       expect(userEntries(bView)[0]?.content).toMatchObject({
         mentions: foreign.map((ref) => ({
@@ -457,7 +395,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
       const { id: thread } = await api.createThread();
       await sendWith(api, thread, '[cc2-ask] prepare the report', refs);
-      const sent = await untilIdle(api, thread, 1);
+      const sent = await untilMessagesAnswered(api, thread, 1);
       const [first] = userEntries(sent);
       if (first === undefined) throw new Error('No first message');
 
@@ -509,7 +447,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       await tracker.patch(task.id, { instruction: 'CC2 instruction two' });
       await api.renameThread(source, 'CC2 renamed');
       await api.send(thread, '[cc2-next] and now?');
-      const later = await untilIdle(api, thread, 2);
+      const later = await untilMessagesAnswered(api, thread, 2);
       expect(userEntries(later)[0]).toEqual(first);
       const reread = modelRead(next, 0, '[cc2-ask]');
       expect(reread).toContain('CC2 instruction one');
@@ -546,7 +484,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         ThreadSummarySchema,
       );
 
-      const editedFirst = userEntries(await untilIdle(api, edited.id, 1))[0];
+      const editedFirst = userEntries(
+        await untilMessagesAnswered(api, edited.id, 1),
+      )[0];
 
       expect(editedFirst?.content).toMatchObject({
         text: '[cc2-edit] the report again',
@@ -585,20 +525,20 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
       const { id: fillerThread } = await api.createThread();
       for (const filler of fillers) await api.send(fillerThread, filler);
-      await untilIdle(api, fillerThread, fillers.length);
+      await untilMessagesAnswered(api, fillerThread, fillers.length);
 
       // The same text in two conversations, another user's too; a message of a task at its time
       const { id: first } = await api.createThread();
       await api.send(first, queue);
-      await untilIdle(api, first, 1);
+      await untilMessagesAnswered(api, first, 1);
       await api.send(first, weekly);
-      await untilIdle(api, first, 2);
+      await untilMessagesAnswered(api, first, 2);
       const { id: second } = await api.createThread();
       await api.send(second, weekly);
-      await untilIdle(api, second, 1);
+      await untilMessagesAnswered(api, second, 1);
       const { id: bThread } = await apiB.createThread();
       await apiB.send(bThread, weekly);
-      await untilIdle(apiB, bThread, 1);
+      await untilMessagesAnswered(apiB, bThread, 1);
       const trackerTaskId = randomUUID();
 
       await harness.app
@@ -610,7 +550,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           { trackerTaskId },
         );
 
-      const secondView = await untilIdle(api, second, 2);
+      const secondView = await untilMessagesAnswered(api, second, 2);
 
       expect(entryWith(secondView, instruction).content).toMatchObject({
         trackerTaskId,

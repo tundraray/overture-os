@@ -2,7 +2,7 @@ import type { MessageEvent } from '@nestjs/common';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { DesktopAddress } from '@overture-os/agents';
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { DesktopCommandResult } from '@overture-os/contracts';
 
 import { DesktopActions } from './desktop-actions';
@@ -27,10 +27,7 @@ afterEach(() => {
 function openServer() {
   const channels = new DesktopChannels();
 
-  const actions = new DesktopActions(
-    channels,
-    createLogger({ sinks: [], minLevel: 'error' }),
-  );
+  const actions = new DesktopActions(channels, silentLogger);
 
   const connect = (to: DesktopAddress) => {
     const events: MessageEvent[] = [];

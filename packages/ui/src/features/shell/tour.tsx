@@ -205,6 +205,13 @@ function TourHint({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const primaryLabel = (): string => {
+    if (asking) return t('enabling');
+    if (canEnable) return t('enable');
+
+    return isLast ? t('done') : t('next');
+  };
+
   return (
     <DialogPrimitive.Root
       open
@@ -295,13 +302,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
               {asking && (
                 <LoaderCircleIcon aria-hidden className="animate-spin" />
               )}
-              {asking
-                ? t('enabling')
-                : canEnable
-                  ? t('enable')
-                  : isLast
-                    ? t('done')
-                    : t('next')}
+              {primaryLabel()}
             </Button>
           </div>
         </DialogPopup>

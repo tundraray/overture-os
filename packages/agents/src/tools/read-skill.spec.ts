@@ -7,6 +7,7 @@ import {
   type SkillContent,
   type SkillVersion,
 } from '@overture-os/contracts';
+import { fixtureId } from '@overture-os/contracts/testing';
 
 import { type RecordHeader } from '../start/record-library';
 
@@ -16,10 +17,6 @@ import type { ToolCaller, ToolRunResult } from './tool';
 
 const OWNER = '00000000-0000-4000-8000-0000000000b1';
 const COLLEAGUE = '00000000-0000-4000-8000-0000000000c1';
-
-function id(n: number): string {
-  return `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
-}
 
 interface Skill {
   readonly header: RecordHeader;
@@ -34,12 +31,12 @@ function skill(
 ): Skill {
   return {
     header: {
-      id: id(n),
+      id: fixtureId(n),
       kind: 'skill',
       name,
       description: `When ${name}`,
       version: 1,
-      versionId: id(n + 100),
+      versionId: fixtureId(n + 100),
       builtinKey: null,
       author: { id: OWNER, name: 'Boris', disabled: false },
       mine: true,
@@ -48,8 +45,8 @@ function skill(
       ...header,
     },
     version: {
-      id: id(n + 100),
-      recordId: id(n),
+      id: fixtureId(n + 100),
+      recordId: fixtureId(n),
       name,
       description: `When ${name}`,
       ownerId: null,
@@ -109,7 +106,7 @@ const SYSTEM_NAMESAKE = skill(
 /** The version of the system skill the agent's version pins: older than the one its list row names. */
 const SYSTEM_PINNED: SkillVersion = {
   ...SYSTEM_NAMESAKE.version,
-  id: id(205),
+  id: fixtureId(205),
   content: { ...SYSTEM_NAMESAKE.version.content, text: 'SYSTEM pinned text' },
 };
 
@@ -118,8 +115,8 @@ const ALL = [OWN, FOREIGN, OFF, PLUGIN, SYSTEM_NAMESAKE];
 
 function versionOf(preloaded: readonly SkillVersion[]): AgentVersion {
   return {
-    id: id(900),
-    agentId: id(901),
+    id: fixtureId(900),
+    agentId: fixtureId(901),
     number: 1,
     personalOwnerId: null,
     kind: 'agent',
@@ -144,9 +141,9 @@ function callerOf(
   own: Partial<ToolCaller> = {},
 ): ToolCaller {
   return {
-    agentId: id(800),
+    agentId: fixtureId(800),
     ownerId: OWNER,
-    rootId: id(800),
+    rootId: fixtureId(800),
     parentId: null,
     root: true,
     depth: 0,
@@ -339,7 +336,7 @@ describe('read_skill opens the tools of the scripts of the skill', () => {
   /** The version of the own skill the history read first: the step runs its scripts. */
   const READ_BEFORE: SkillVersion = {
     ...OWN.version,
-    id: id(301),
+    id: fixtureId(301),
     content: {
       ...OWN.version.content,
       scripts: OWN.version.content.scripts.map((script) => ({

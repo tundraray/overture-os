@@ -90,3 +90,10 @@ function optionalParam<Name extends string>(
   const value = params.get(name);
   return value === null ? {} : ({ [name]: value } as Record<Name, string>);
 }
+
+/** The `logs` tools as the model names them, in the registry's order (by tool name). */
+export const LOGS_TOOLS = [
+  `mcp__${LOGS_SERVER}__aggregate_logs`,
+  `mcp__${LOGS_SERVER}__get_trace`,
+  `mcp__${LOGS_SERVER}__search_logs`,
+];

@@ -10,7 +10,11 @@ export const VISIBLE_TRAY_ROWS = 3;
 export const entryText = (
   { text, files }: { text: string; files: number },
   count: string,
-): string => (files === 0 ? text : text === '' ? count : `${text} · ${count}`);
+): string => {
+  if (files === 0) return text;
+
+  return text === '' ? count : `${text} · ${count}`;
+};
 
 export function useTrayDisclosure(folded: boolean) {
   const [unfolded, setUnfolded] = useState(false);

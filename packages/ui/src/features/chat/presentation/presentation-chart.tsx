@@ -461,6 +461,12 @@ function useWidth() {
   return [ref, width] as const;
 }
 
+function legendNames(chart: Chart) {
+  if (chart.variant === 'pie') return chart.points.map((p) => p.label);
+
+  return chart.variant === 'scatter' ? chart.series.slice(1) : chart.series;
+}
+
 /** Bounded, static chart from validated numeric values; nulls are gaps, never zeroes. */
 export function PresentationChart({ chart: given }: { chart: Chart }) {
   // A ring with more slices than the palette has colours would repeat a colour: its slices are drawn as bars instead.
@@ -482,15 +488,7 @@ export function PresentationChart({ chart: given }: { chart: Chart }) {
       <div ref={plotRef} className="mt-2">
         <Plot chart={chart} width={width} />
       </div>
-      <Legend
-        names={
-          chart.variant === 'pie'
-            ? chart.points.map((p) => p.label)
-            : chart.variant === 'scatter'
-              ? chart.series.slice(1)
-              : chart.series
-        }
-      />
+      <Legend names={legendNames(chart)} />
       <ValuesTable chart={chart} />
     </figure>
   );

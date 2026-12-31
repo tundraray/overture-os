@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import {
   CliTurnEventsSchema,
   type CliEvent,
@@ -21,6 +21,7 @@ import {
 } from '@overture-os/contracts';
 
 import type { AskServer } from '../command-channel';
+import { isRunning } from '../testing';
 
 import type { CliAdapter, CliEnd } from './adapter';
 
@@ -116,7 +117,6 @@ const { createTurns } = await import('./turns');
 const { filesFolder, preparePlace, readPlace } = await import('./place');
 const { changeProject } = await import('../employee-projects');
 
-const logger = createLogger({ sinks: [], minLevel: 'error' });
 const TURN = '00000000-0000-4000-8000-0000000000a1';
 const PLACE = 'thread-1';
 
@@ -181,15 +181,6 @@ const START = {
   actions: [],
 };
 
-const isRunning = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 beforeAll(() => {
   system.base = realpathSync.native(mkdtempSync(join(tmpdir(), 'cli-turn-')));
   system.script = join(system.base, 'program.cjs');
@@ -211,7 +202,7 @@ async function openPlace(placeId: string): Promise<void> {
       userId: 'anna',
       send: () => Promise.reject(new Error('no files')),
       signal: new AbortController().signal,
-      logger,
+      logger: silentLogger,
     },
   );
 }
@@ -222,7 +213,7 @@ it('goes on without the channel and tells the server everything once', async () 
   await openPlace(PLACE);
   vi.stubEnv('CLAUDECODE', '1');
   vi.stubEnv('ANTHROPIC_BASE_URL', 'https://provider.test');
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
   const server = openServer();
   const employee = { userId: 'anna', send: server.send };
 
@@ -296,7 +287,7 @@ it('goes on without the channel and tells the server everything once', async () 
 
 // Catches: the reason a turn did not start is lost with the step that was attached, and the feed names another one.
 it('tells why it did not start to the step that comes later', async () => {
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
   const server = openServer();
   server.mode = 409;
   const employee = { userId: 'anna', send: server.send };
@@ -359,7 +350,7 @@ it('works in the folder of the project with the files of its messages', async ()
 
   body.messages[0].files.push(file);
 
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
 
   await expect(
     turns.run(body, new AbortController().signal, {
@@ -401,7 +392,7 @@ it.concurrent.each([
   },
 ])('leaves no process after $by', async ({ by, placeId, end }) => {
   await openPlace(placeId);
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
   const server = openServer();
   const employee = { userId: 'anna', send: server.send };
   const channel = new AbortController();

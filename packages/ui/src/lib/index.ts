@@ -188,6 +188,7 @@ export {
   changedFields,
   type RecordDefinition,
   type RecordField,
+  sameSet,
   type SubagentField,
 } from './record-changes';
 export { firstMessageRefusal, replyFailureText } from './reply-failure';
@@ -299,3 +300,4 @@ export {
   MERMAID_LANGUAGE,
 } from './visualization-fence';
 export { askedByChat, type WaitingAsker, waitingSource } from './waiting-title';
+export { unavailable } from './unavailable';

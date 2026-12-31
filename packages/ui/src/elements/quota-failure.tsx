@@ -35,7 +35,7 @@ export function quotaRowOf(
  * The quota failure line without the time, which the event line adds; without a row or a quota — "Failed: quota used
  * up".
  */
-export function quotaFailureText(
+function quotaFailureText(
   t: ErrorsTranslator,
   format: Formatter,
   row: MyModel | null,

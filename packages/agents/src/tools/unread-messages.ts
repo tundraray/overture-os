@@ -28,7 +28,7 @@ export const UNREAD_MESSAGE_REFUSAL = {
  * conversation, in the assistant's own one also the user's and the parent agent's messages. `inAssistant` — the agent
  * works in the assistant's conversation.
  */
-export function holdsExternalChange({
+function holdsExternalChange({
   inAssistant,
   waiting,
 }: {

@@ -20,7 +20,6 @@ import {
   JUDGE_BUILTIN_KEY,
   pinnedRecordIds,
   QualityDimensionSchema,
-  SelfLearningSettingsSchema,
   START_TRAINER_TOOL,
   TestRunRunningErrorSchema,
   TestRunViewSchema,
@@ -30,11 +29,9 @@ import {
   TrainingStateSchema,
   type ConversationView,
   type DeepAgentContent,
-  type HistoryEntry,
   type TestRunView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { readFixtureLog } from '@overture-os/mcp-fixture';
 
 import {
   allowRole,
@@ -50,6 +47,7 @@ import { chatApi, expectBody, expectError } from './support/api';
 import {
   appOfBoot,
   createTestApp,
+  sentTools,
   type TestApp,
 } from './support/createTestApp';
 import {
@@ -65,13 +63,14 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import { briefTask } from './support/record-tools';
+import { briefTask, toolResultsOf } from './support/record-tools';
 import {
   apiRequest,
   createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
+import { hypothesisOf, withTrainingCap } from './support/training';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-test-run');
@@ -141,16 +140,6 @@ function createAgentCall(
       },
     ],
   });
-}
-
-/** The hypothesis of a proposed version whose change is `change`. */
-function hypothesisOf(change: string) {
-  return {
-    observation: 'The past runs read the same data twice.',
-    change,
-    expectedEffect: 'Fewer tool calls at the same quality.',
-    risk: 'A shorter prompt may skip a step.',
-  };
 }
 
 function proposeCall(prompts: Prompts): ScriptedToolCall {
@@ -234,17 +223,6 @@ const judgeAnswer: ScriptedReply = (_messages, recorded) => {
   };
 };
 
-function toolResults(
-  entries: readonly HistoryEntry[],
-  tool: string,
-): Extract<HistoryEntry, { kind: 'tool_result' }>['content'][] {
-  return entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [entry.content]
-      : [],
-  );
-}
-
 let harness: TestApp;
 let admin: Session;
 /** Users who may train their own agents and use the back office. */
@@ -257,13 +235,6 @@ let judge: { readonly calls: readonly RecordedModelCall[] };
 let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
-
-async function user(role: RunRole): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  made.users.push(session.id);
-  await role.add(session);
-  return session;
-}
 
 async function runRole(
   name: string,
@@ -387,45 +358,6 @@ async function openCard(
   return find(view)!;
 }
 
-/** Starts a test run with the cap of the settings set to `capUsd` for the start only. */
-async function startedUnderCap(
-  session: Session,
-  description: string,
-  capUsd: number,
-): Promise<string> {
-  const settingsPath = '/admin/self-learning/settings';
-
-  const settings = await expectBody(
-    apiRequest(harness.app, admin, 'get', settingsPath),
-    200,
-    SelfLearningSettingsSchema,
-  );
-
-  const putCap = (trainingCapUsd: number) =>
-    expectBody(
-      apiRequest(harness.app, admin, 'put', settingsPath, {
-        memoryIndexTokens: settings.memoryIndexTokens,
-        trainingCapUsd,
-        nightlyReview: settings.nightlyReview,
-        trainingAttempts: settings.trainingAttempts,
-        trainingPastTasks: settings.trainingPastTasks,
-        qualityThreshold: settings.qualityThreshold,
-        qualityDrop: settings.qualityDrop,
-        vectorStore: { store: 'postgres' },
-      }),
-      200,
-      SelfLearningSettingsSchema,
-    );
-
-  await putCap(capUsd);
-
-  try {
-    return await started(session, description);
-  } finally {
-    await putCap(settings.trainingCapUsd);
-  }
-}
-
 function testRunView(
   session: Session,
   testRunId: string,
@@ -502,11 +434,6 @@ function startTraining(session: Session, agentId: string) {
   );
 }
 
-/** The calls that reached the back office, by tool. */
-function sentTools(): string[] {
-  return readFixtureLog(harness.fixtureLog.callLog).map((entry) => entry.tool);
-}
-
 /** The judge's calls about the test `task`. */
 function judgeCallsOf(task: string): RecordedModelCall[] {
   return judge.calls.filter((recorded) => judgeText(recorded).includes(task));
@@ -530,6 +457,13 @@ function boot(): Promise<TestApp> {
     mcpServers: ['backoffice'],
     ...(harness === undefined ? {} : { model: harness.model }),
   });
+}
+
+async function user(role: RunRole): Promise<Session> {
+  const session = await createUser(harness.app, admin);
+  made.users.push(session.id);
+  await role.add(session);
+  return session;
 }
 
 describe('create-and-test / test-run - the trainer agrees a plan, creates and tests a new agent, sends nothing outside, stays under its cap', () => {
@@ -611,7 +545,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         },
       ]);
 
-      const sentBefore = sentTools();
+      const sentBefore = sentTools(harness);
 
       const testRunId = await started(anya, description);
 
@@ -663,14 +597,17 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const done = await untilStatus(anya, testRunId, 'done');
 
       // The write barrier
-      expect(sentTools().slice(sentBefore.length)).toEqual(['get_order']);
+      expect(sentTools(harness).slice(sentBefore.length)).toEqual([
+        'get_order',
+      ]);
+
       const runPage = await api.agentPage(runId);
 
-      expect(toolResults(runPage.entries, 'create_incident_note')).toEqual([
+      expect(toolResultsOf(runPage.entries, 'create_incident_note')).toEqual([
         expect.objectContaining({ outcome: 'recorded', args: NOTE_ARGS }),
       ]);
 
-      expect(toolResults(runPage.entries, 'get_order')[0]?.outcome).toBe(
+      expect(toolResultsOf(runPage.entries, 'get_order')[0]?.outcome).toBe(
         'success',
       );
 
@@ -765,7 +702,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
       const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
 
-      expect(toolResults(entries, 'library_overview')[0]?.text).toContain(
+      expect(toolResultsOf(entries, 'library_overview')[0]?.text).toContain(
         BACKOFFICE_SERVER,
       );
 
@@ -881,7 +818,9 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
 
       expect(
-        toolResults(entries, 'propose_version').map((result) => result.outcome),
+        toolResultsOf(entries, 'propose_version').map(
+          (result) => result.outcome,
+        ),
       ).toEqual(['refused', 'success']);
 
       expect(done).toMatchObject({
@@ -1208,10 +1147,10 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const page = await api.agentPage(testRunId);
 
       expect(
-        toolResults(page.entries, 'create_agent').map((one) => one.outcome),
+        toolResultsOf(page.entries, 'create_agent').map((one) => one.outcome),
       ).toEqual(['refused', 'success']);
 
-      expect(toolResults(page.entries, 'propose_plan')[0]).toMatchObject({
+      expect(toolResultsOf(page.entries, 'propose_plan')[0]).toMatchObject({
         outcome: 'rejected',
         text: comment,
       });
@@ -1314,7 +1253,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       });
 
       const { entries } = await api.agentPage(testRunId);
-      const listing = toolResults(entries, 'library_overview')[0]?.text;
+      const listing = toolResultsOf(entries, 'library_overview')[0]?.text;
       expect(listing).toContain(listedNameOf(shared));
       expect(listing).not.toContain(hidden.name);
 
@@ -1361,10 +1300,10 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const done = await untilStatus(anya, testRunId, 'done');
 
       const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
-      expect(toolResults(entries, 'offer_agent')[0]?.outcome).toBe('refused');
+      expect(toolResultsOf(entries, 'offer_agent')[0]?.outcome).toBe('refused');
 
       expect(
-        toolResults(entries, 'propose_plan').map((result) => [
+        toolResultsOf(entries, 'propose_plan').map((result) => [
           result.outcome,
           result.refusalReason ?? null,
         ]),
@@ -1431,7 +1370,10 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         [{ latch: workingHeld, text: PASS }],
       );
 
-      const workingId = await startedUnderCap(gleb, workingDescription, 0.1);
+      const workingId = await withTrainingCap(harness.app, admin, 0.1, () =>
+        started(gleb, workingDescription),
+      );
+
       await confirmPlan(gleb, workingId);
       await workingRuns.called(1);
       const before = await testRunView(gleb, workingId);

@@ -190,12 +190,7 @@ export function HistoryGroups({
       dragged: drag?.kind === 'section' && drag.sectionId === group.section.id,
       dropTarget:
         drag?.kind === 'thread' && drag.sectionId === group.section.id,
-      insertLine:
-        insert === index
-          ? 'before'
-          : insert === sections.length && index === sections.length - 1
-            ? 'after'
-            : null,
+      insertLine: insertLineAt(insert, index, sections.length),
     };
   };
 
@@ -262,6 +257,17 @@ type SectionControls = Pick<
   insertLine: 'before' | 'after' | null;
 };
 
+/** Where the dragged section would land beside the section at `index`: `gap` counts the places between them. */
+function insertLineAt(
+  gap: number | null,
+  index: number,
+  count: number,
+): 'before' | 'after' | null {
+  if (gap === index) return 'before';
+
+  return gap === count && index === count - 1 ? 'after' : null;
+}
+
 /** One group of the list: a date group or the pinned ones under their label, a section under its header. */
 function ListGroup({
   group,
@@ -285,6 +291,26 @@ function ListGroup({
         }
       : {};
 
+  const heading = () => {
+    if (group.kind === 'section' && section !== null) {
+      return (headingId: string) => (
+        <SectionHeader
+          section={group.section}
+          headingId={headingId}
+          first={section.first}
+          last={section.last}
+          onRename={section.onRename}
+          onMove={section.onMove}
+          onRequestDelete={section.onRequestDelete}
+        />
+      );
+    }
+
+    return group.kind === 'date'
+      ? t(`dateGroup.${group.key}`)
+      : t('list.pinned');
+  };
+
   return (
     <>
       {before}
@@ -300,23 +326,7 @@ function ListGroup({
             {section?.insertLine === 'after' && <InsertLine edge="bottom" />}
           </>
         }
-        heading={
-          group.kind === 'section' && section !== null
-            ? (headingId) => (
-                <SectionHeader
-                  section={group.section}
-                  headingId={headingId}
-                  first={section.first}
-                  last={section.last}
-                  onRename={section.onRename}
-                  onMove={section.onMove}
-                  onRequestDelete={section.onRequestDelete}
-                />
-              )
-            : group.kind === 'date'
-              ? t(`dateGroup.${group.key}`)
-              : t('list.pinned')
-        }
+        heading={heading()}
         emptyLabel={t('section.empty')}
       >
         {group.entries.map(renderItem)}

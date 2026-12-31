@@ -16,17 +16,14 @@ import {
   toolOutputOf,
   waitForTaskStatus,
 } from './support/agentsHarness';
-import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
+import {
+  BACKOFFICE_SERVER,
+  LOGS_SERVER,
+  LOGS_TOOLS,
+} from './support/mcp-servers';
 
 /** Bound of one in-process test; the story settles far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
-
-/** The `logs` tools as the model names them, in the registry's order (by tool name). */
-const LOGS_TOOLS = [
-  `mcp__${LOGS_SERVER}__aggregate_logs`,
-  `mcp__${LOGS_SERVER}__get_trace`,
-  `mcp__${LOGS_SERVER}__search_logs`,
-];
 
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 /** A `backoffice` tool: the definition names every server, the user has no right to this one. */

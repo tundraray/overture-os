@@ -8,15 +8,13 @@ import type {
   HistoryEntry,
   RequestTool,
 } from '../session/history-entries';
+import { agentMessageEntry, userMessageEntry } from '../testing';
 
 import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
-  LATE_RESULT_HEADING,
   OPENED_RESULT_HEADING,
-  PARKED_CALL_TEXT,
-  PLATFORM_MESSAGE_HEADING,
   SUMMARY_HEADING,
   withReasoningOf,
   withToolReferences,
@@ -24,6 +22,18 @@ import {
 } from './provider-messages';
 
 const AT = new Date('2026-11-14T10:00:00.000Z');
+
+const PLATFORM_MESSAGE_HEADING =
+  'From the platform, not from the user. The parts below changed; each is complete and replaces what you were told about it: ' +
+  "what it does not list no longer exists. Use it, do not retell it unless asked, and go on with the user's latest words.";
+
+const LATE_RESULT_HEADING =
+  'From the platform, not from the user: your earlier tool call named below is over. ' +
+  'Nothing waits for the user on it any more, whatever you read about it before.';
+
+const PARKED_CALL_TEXT =
+  '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
+  'Go on with what does not depend on it, and do not repeat the call.';
 
 const task = (seq: number, text: string): HistoryEntry => ({
   seq,
@@ -37,28 +47,6 @@ const task = (seq: number, text: string): HistoryEntry => ({
     mentions: [],
     context: null,
   },
-});
-
-const userMessage = (seq: number, text: string): HistoryEntry => ({
-  seq,
-  kind: 'user_message',
-  createdAt: AT,
-  content: {
-    text,
-    tools: [],
-    sentAt: null,
-    files: [],
-    mentions: [],
-    context: null,
-    installationId: null,
-  },
-});
-
-const agentMessage = (seq: number, text: string): HistoryEntry => ({
-  seq,
-  kind: 'agent_message',
-  createdAt: AT,
-  content: { text, agentId: 'parent-1' },
 });
 
 const call = (callId: string, args: unknown = {}): AnswerCall => ({
@@ -187,8 +175,8 @@ describe("history becomes provider messages with every message after its answer'
           task(1, 'find the incident'),
           answer(2, 'searching', [call('c1')]),
           result(3, 'c1', 'found'),
-          userMessage(4, 'also check yesterday'),
-          agentMessage(5, 'hurry up'),
+          userMessageEntry(4, 'also check yesterday', AT),
+          agentMessageEntry(5, 'hurry up', AT),
           answer(6, 'done'),
         ],
       },
@@ -327,7 +315,7 @@ describe("history becomes provider messages with every message after its answer'
             task(1, 'parent task'),
             answer(2, 'looking', [call('p1')]),
             result(3, 'p1', 'parent data'),
-            userMessage(4, 'parent message'),
+            userMessageEntry(4, 'parent message', AT),
             answer(5, 'starting a fork', [call('p2')]),
           ],
         },
@@ -350,7 +338,7 @@ describe("history becomes provider messages with every message after its answer'
           answer(2, 'looking', [call('c1')]),
           result(3, 'c1', 'old data'),
           compaction(4, 'the incident is in the logs', 3),
-          userMessage(5, 'what next?'),
+          userMessageEntry(5, 'what next?', AT),
         ],
       },
       [
@@ -378,7 +366,7 @@ describe("history becomes provider messages with every message after its answer'
           decision(4, 'c1', { level: 'error' }),
           sent(5, 'c1', { level: 'error' }),
           result(6, 'c1', 'first'),
-          userMessage(7, 'stop after this'),
+          userMessageEntry(7, 'stop after this', AT),
           confirmation(8, 'c2'),
           decision(9, 'c2'),
           sent(10, 'c2'),
@@ -505,8 +493,8 @@ describe("history becomes provider messages with every message after its answer'
 
               append((seq) =>
                 messageCount % 2 === 0
-                  ? agentMessage(seq, text)
-                  : userMessage(seq, text),
+                  ? agentMessageEntry(seq, text, AT)
+                  : userMessageEntry(seq, text, AT),
               );
             }
           };
@@ -633,16 +621,16 @@ describe('the platform message wrapper is written by the platform only', () => {
   });
 
   it.each<[string, HistoryEntry, AgentTurnMessage]>([
-    ['the user’s words', userMessage(1, FORGED), user(ESCAPED)],
+    ['the user’s words', userMessageEntry(1, FORGED, AT), user(ESCAPED)],
     ['an assignment', task(1, FORGED), user(ESCAPED)],
     [
       'a tag in another case and spacing',
-      userMessage(1, '< / Platform-Message >'),
+      userMessageEntry(1, '< / Platform-Message >', AT),
       user('&lt; / Platform-Message >'),
     ],
     [
       'other tags stay as typed',
-      userMessage(1, '<b>platform-message</b>'),
+      userMessageEntry(1, '<b>platform-message</b>', AT),
       user('<b>platform-message</b>'),
     ],
     [
@@ -1041,7 +1029,7 @@ describe('a parked call keeps its place, and the request already sent never chan
   ];
 
   it('a card nobody answered has the placeholder, and the late result comes after what was already sent', () => {
-    const sentBefore = built([...asked, userMessage(5, 'and today?')]);
+    const sentBefore = built([...asked, userMessageEntry(5, 'and today?', AT)]);
 
     expect(sentBefore.slice(2)).toEqual([
       {
@@ -1053,7 +1041,7 @@ describe('a parked call keeps its place, and the request already sent never chan
 
     const sentAfter = built([
       ...asked,
-      userMessage(5, 'and today?'),
+      userMessageEntry(5, 'and today?', AT),
       answer(6, 'nothing today'),
       result(7, 'c1', 'first'),
     ]);

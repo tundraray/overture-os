@@ -40,11 +40,10 @@ import {
 import { ShellLink } from '../../shared';
 import { describeLibraryError } from '../library/library-errors';
 
+import { LINK } from './link';
+
 /** Three lines of the goal at first, growing with its text up to eight. */
 const GOAL_HEIGHT = 'min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)]';
-
-const LINK =
-  'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /**
  * «Train» and its start window: an optional goal, the spend line and «Start training». The goal goes trimmed and

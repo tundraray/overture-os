@@ -15,30 +15,22 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
+import { runModel } from './support/access';
 import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
   BUILTIN,
   createRecord,
-  pointBuiltinsAt,
   recordName,
 } from './support/library';
 import {
-  createUser,
-  seedSuperAdmin,
   signInWithPassword,
   type NewUser,
   type Session,
 } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows and events settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -162,12 +154,7 @@ function seqsOf(view: {
 
 describe('live-feed / server - integration (real AppModule + real Postgres, scripted model)', () => {
   let harness: TestApp;
-  let admin: Session;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: (fields?: NewUser) => Promise<Session>;
   /** Streams the tests opened: closed in `afterAll` whatever a test left. */
   const streams: SseStream[] = [];
@@ -182,29 +169,13 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: GENERATED_TITLE });
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
 
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'live-feed',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-
-    const role = await allowRole(harness.app, admin, {
-      name: 'live-feed',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    roleId = role.id;
-
-    user = async (fields) => {
-      const session = await createUser(harness.app, admin, fields);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -213,16 +184,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     for (const opened of streams) opened.close();
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }

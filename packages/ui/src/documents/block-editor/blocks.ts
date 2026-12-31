@@ -103,6 +103,12 @@ const trackedOf = (state: EditorState): Tracked => {
   return now;
 };
 
+/** Where the dragged block stands after the change. */
+const draggedAfter = (
+  tr: Transaction,
+  dragged: number | null,
+): number | null => (dragged === null ? null : placeAfter(tr, dragged));
+
 /** Puts the caret back into the chosen block, or into the text nearest to a block without one. */
 function toText(state: EditorState, { pos, node }: Block): Transaction | null {
   const { doc, tr } = state;
@@ -308,12 +314,7 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
                 tr.selection instanceof NodeSelection
                   ? tr.mapping.map(caret)
                   : tr.selection.head,
-              dragged:
-                taken === undefined
-                  ? dragged === null
-                    ? null
-                    : placeAfter(tr, dragged)
-                  : taken,
+              dragged: taken === undefined ? draggedAfter(tr, dragged) : taken,
             };
           },
         },

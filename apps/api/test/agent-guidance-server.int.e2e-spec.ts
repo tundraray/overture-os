@@ -32,7 +32,13 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  expectError,
+  untilAnswered,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -121,27 +127,6 @@ async function openCard(
   if (card === undefined) throw new Error(`no open ${kind} card`);
 
   return card;
-}
-
-/** Waits until the chat is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        view.pending.length === 0 &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}"`,
-  );
 }
 
 describe('instructions, questions and skills: server integration (real AppModule + real Postgres, scripted model)', () => {

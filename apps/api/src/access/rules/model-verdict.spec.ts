@@ -1,5 +1,6 @@
 import type { ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
+import { FIXTURE_PRICES } from '@overture-os/contracts/testing';
 
 import { effectiveAccess } from './effective-access';
 import type { GrantRow } from './grant-rows';
@@ -8,13 +9,6 @@ import { embeddingVerdict, modelVerdict } from './model-verdict';
 const A = 'anthropic/a';
 const B = 'anthropic/b';
 const MONTH = '2026-11';
-
-const PRICES = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.1,
-};
 
 const LONG_PRICES = {
   inputUsdPerMTok: 2,
@@ -29,7 +23,7 @@ const MODEL_A = {
   name: 'A',
   purpose: 'chat',
   provider: 'anthropic',
-  prices: PRICES,
+  prices: FIXTURE_PRICES,
   longContext: null,
   reasoningLevels: [],
   vision: false,
@@ -65,7 +59,7 @@ const allowEmbedding: GrantRow = {
 
 const ALLOWED: ModelVerdict = {
   kind: 'allowed',
-  price: { prices: PRICES, longContext: null },
+  price: { prices: FIXTURE_PRICES, longContext: null },
   reasoningLevels: [],
   vision: false,
   pdfInput: false,
@@ -239,7 +233,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       expected: {
         kind: 'allowed',
         price: {
-          prices: PRICES,
+          prices: FIXTURE_PRICES,
           longContext: { aboveInputTokens: 200_000, prices: LONG_PRICES },
         },
         reasoningLevels: [],
@@ -266,7 +260,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       spentUsd: 0,
       expected: {
         kind: 'allowed',
-        price: { prices: PRICES, longContext: null },
+        price: { prices: FIXTURE_PRICES, longContext: null },
         reasoningLevels: ['low', 'high'],
         vision: true,
         pdfInput: true,

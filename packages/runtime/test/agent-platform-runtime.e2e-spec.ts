@@ -23,6 +23,7 @@ import {
   inboxOf,
   recoveriesOf,
   statusesOf,
+  statusOf,
   type HandlerRow,
 } from './support/runtimeDb';
 import {
@@ -280,10 +281,6 @@ async function stepRowsOf(taskId: string): Promise<number[]> {
   return (await handlerRowsOf([taskId]))
     .filter(isStepRow)
     .map((row) => row.stepNo);
-}
-
-async function statusOf(taskId: string): Promise<string | undefined> {
-  return (await statusesOf([taskId])).get(taskId);
 }
 
 /** Step numbers of the rows of one task with this note. */

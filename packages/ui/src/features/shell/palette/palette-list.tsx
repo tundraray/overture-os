@@ -18,6 +18,7 @@ import type { ConversationMatch } from '@overture-os/contracts';
 import {
   DIALOG_OVERLAY,
   DialogPopup,
+  GROUP_LABEL,
   KeyPlate,
   ShortcutKeys,
   useSpokenShortcut,
@@ -44,9 +45,6 @@ const POPUP =
 
 const ROW =
   'flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-ui text-foreground outline-hidden select-none data-highlighted:bg-state-active max-md:h-10 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-subtle-foreground';
-
-const GROUP_LABEL =
-  'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
 /** The second step of a command; a section step carries the conversation it places. */
 export type PaletteStep =
@@ -191,23 +189,60 @@ export function PaletteList({
     }
   };
 
-  const placeholder =
-    step === null
-      ? t('palette.placeholder')
-      : step.kind === 'move'
-        ? t('palette.steps.findSection')
-        : step.kind === 'section-name'
-          ? t('palette.steps.sectionName')
-          : t('palette.steps.conversationName');
+  const inputPlaceholder = (): string => {
+    if (step === null) return t('palette.placeholder');
+    if (step.kind === 'move') return t('palette.steps.findSection');
 
-  const stepTitle =
-    step?.kind === 'move'
-      ? t('palette.commands.move')
-      : step?.kind === 'section-name'
-        ? t('palette.steps.newSection')
-        : step?.kind === 'rename'
-          ? t('palette.commands.rename')
-          : null;
+    return step.kind === 'section-name'
+      ? t('palette.steps.sectionName')
+      : t('palette.steps.conversationName');
+  };
+
+  const placeholder = inputPlaceholder();
+
+  const stepHeading = (): string | null => {
+    if (step?.kind === 'move') return t('palette.commands.move');
+    if (step?.kind === 'section-name') return t('palette.steps.newSection');
+
+    return step?.kind === 'rename' ? t('palette.commands.rename') : null;
+  };
+
+  const stepTitle = stepHeading();
+
+  const conversationRows = (): ReactNode => {
+    if (search.status === 'failed') {
+      return (
+        <>
+          <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
+            {t('palette.searchFailed')}
+          </p>
+          <Combobox.Item value={{ kind: 'retry' }} className={ROW}>
+            <span className="min-w-0 flex-1 truncate">
+              {t('palette.retry')}
+            </span>
+          </Combobox.Item>
+        </>
+      );
+    }
+    if (search.matches.length === 0) {
+      return (
+        search.status === 'loading' && (
+          <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
+            {t('palette.searching')}
+          </p>
+        )
+      );
+    }
+
+    return search.matches.map((match, index) => (
+      <PaletteMatch
+        key={`${match.threadId}:${match.place}:${match.seq ?? match.callId ?? ''}:${match.agent?.agentId ?? ''}`}
+        match={match}
+        position={index + 1}
+        now={now}
+      />
+    ));
+  };
 
   const list = (): ReactNode => {
     if (step?.kind === 'move') {
@@ -321,33 +356,7 @@ export function PaletteList({
             <Combobox.GroupLabel className={GROUP_LABEL}>
               {t('palette.groups.conversations')}
             </Combobox.GroupLabel>
-            {search.status === 'failed' ? (
-              <>
-                <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
-                  {t('palette.searchFailed')}
-                </p>
-                <Combobox.Item value={{ kind: 'retry' }} className={ROW}>
-                  <span className="min-w-0 flex-1 truncate">
-                    {t('palette.retry')}
-                  </span>
-                </Combobox.Item>
-              </>
-            ) : search.matches.length === 0 ? (
-              search.status === 'loading' && (
-                <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
-                  {t('palette.searching')}
-                </p>
-              )
-            ) : (
-              search.matches.map((match, index) => (
-                <PaletteMatch
-                  key={`${match.threadId}:${match.place}:${match.seq ?? match.callId ?? ''}:${match.agent?.agentId ?? ''}`}
-                  match={match}
-                  position={index + 1}
-                  now={now}
-                />
-              ))
-            )}
+            {conversationRows()}
           </Combobox.Group>
         )}
       </>

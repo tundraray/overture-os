@@ -311,7 +311,7 @@ describe('record tools: the chat is a second door into the library and opens it 
         // Then: every call refused with its reason and a text naming the record, and no card was asked
         expect(
           calls.map(({ tool }) => {
-            const [result] = toolResultsOf(view, tool);
+            const [result] = toolResultsOf(view.entries, tool);
             return [
               result?.outcome,
               result?.refusalReason,
@@ -413,8 +413,8 @@ describe('record tools: the chat is a second door into the library and opens it 
       // Then: the private record answers exactly as a missing one, to the read and to the edit
       expect(
         [
-          ...toolResultsOf(aView, 'read_record'),
-          ...toolResultsOf(aView, 'edit_record'),
+          ...toolResultsOf(aView.entries, 'read_record'),
+          ...toolResultsOf(aView.entries, 'edit_record'),
         ].map((result) => [result.refusalReason, result.text]),
       ).toEqual([
         ['record_unavailable', UNAVAILABLE],
@@ -426,7 +426,7 @@ describe('record tools: the chat is a second door into the library and opens it 
 
       // Then: the list holds A's own, the turned-on plugin's record under `<plugin>:<name>` and `deep-research`; not the private
       //   record, not the record of the plugin A did not turn on, no plugin itself, not B's personal original
-      const [list] = toolResultsOf(aView, 'list_records');
+      const [list] = toolResultsOf(aView.entries, 'list_records');
       expect(list?.outcome).toBe('success');
       const text = list?.text ?? '';
 
@@ -481,7 +481,7 @@ describe('record tools: the chat is a second door into the library and opens it 
 
       // When: A's chat lists the records; Then: the logs server with `search_logs` only, no back office
       const first = await untilAnswered(a, thread);
-      const [firstList] = toolResultsOf(first, 'list_records');
+      const [firstList] = toolResultsOf(first.entries, 'list_records');
       const firstText = firstList?.text ?? '';
       expect(firstText).toContain(`- ${LOGS_SERVER}: search_logs`);
       expect(firstText).not.toContain('get_trace');
@@ -501,7 +501,7 @@ describe('record tools: the chat is a second door into the library and opens it 
 
       await chatApi(harness.app, a).send(thread, 'Show the list again');
       const again = await untilAnswered(a, thread, second);
-      const secondList = toolResultsOf(again, 'list_records')[1];
+      const secondList = toolResultsOf(again.entries, 'list_records')[1];
 
       const serverLine =
         (secondList?.text ?? '')
@@ -538,7 +538,7 @@ describe('record tools: the chat is a second door into the library and opens it 
       const view = await untilAnswered(a, thread);
 
       // Then: `server_not_allowed` naming `subagents.1.servers` and the server, no card, no record
-      const [result] = toolResultsOf(view, 'create_record');
+      const [result] = toolResultsOf(view.entries, 'create_record');
       expect(result?.refusalReason).toBe('server_not_allowed');
       expect(result?.text).toContain('subagents.1.servers');
       expect(result?.text).toContain(BACKOFFICE_SERVER);
@@ -600,7 +600,9 @@ describe('record tools: the chat is a second door into the library and opens it 
       );
 
       expect(
-        toolResultsOf(second, 'create_record').map((result) => result.outcome),
+        toolResultsOf(second.entries, 'create_record').map(
+          (result) => result.outcome,
+        ),
       ).toEqual(['rejected']);
 
       await expectError(api.raw('get', `/library/${first.card.recordId}`), 404);
@@ -710,7 +712,7 @@ describe('record tools: the chat is a second door into the library and opens it 
       const view = await untilAnswered(a, thread);
 
       // Then: `version_conflict` with a text, the stored record is the library's version 4, and the card wrote no audit event
-      const [result] = toolResultsOf(view, 'edit_record');
+      const [result] = toolResultsOf(view.entries, 'edit_record');
       expect(result?.refusalReason).toBe('version_conflict');
       expect(result?.text).toMatch(/^recordId: /);
       const stored = await getRecord(harness.app, a, created.id);

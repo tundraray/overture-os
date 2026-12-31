@@ -34,6 +34,7 @@ export function ComposerAddMenu({
   const picker = useRef<HTMLInputElement>(null);
   // A chosen item sends focus to the message field when the menu closes; any other close returns it to «+».
   const [chose, setChose] = useState(false);
+  const openedFocus = chose ? field : true;
 
   return (
     <>
@@ -73,7 +74,7 @@ export function ComposerAddMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          finalFocus={field === false ? false : chose ? field : true}
+          finalFocus={field === false ? false : openedFocus}
           className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
         >
           <ComposerActionRow

@@ -8,12 +8,16 @@ import { promisify } from 'node:util';
 
 import type { Logger } from '@overture-os/common';
 
-import { isRunning, stopTree, systemProgram } from '../project-folder/process';
+import {
+  isRunning,
+  isWindows,
+  stopTree,
+  systemProgram,
+} from '../project-folder/process';
 
 import type { CliRun } from './adapter';
 import { cliEnvironment } from './environment';
 
-const isWindows = process.platform === 'win32';
 /** How long the program may take to leave after its input is closed. */
 const LEAVE_MS = 2000;
 

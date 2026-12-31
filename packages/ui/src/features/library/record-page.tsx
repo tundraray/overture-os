@@ -259,6 +259,27 @@ function RecordView({ record }: { record: ShownRecord }) {
 
   useFocusPageTitle(record.id);
 
+  // A skill is not launched: how it reaches the chat is its own page's business.
+  const launchHint = () => {
+    if (record.kind === 'skill') return null;
+
+    if (usable) {
+      return (
+        <Hint>
+          <LaunchHint record={record} />
+        </Hint>
+      );
+    }
+
+    return (
+      !record.mine &&
+      record.author !== null &&
+      !record.offerInChat && (
+        <Hint>{t('recordPage.readOnly', { kind: record.kind })}</Hint>
+      )
+    );
+  };
+
   return (
     <>
       <PageHeader
@@ -306,18 +327,7 @@ function RecordView({ record }: { record: ShownRecord }) {
       {copy.dialog}
       <div className="flex flex-col gap-1">
         <RecordLabel variant="under" summary={record} />
-        {/* A skill is not launched: how it reaches the chat is its own page's business. */}
-        {record.kind === 'skill' ? null : usable ? (
-          <Hint>
-            <LaunchHint record={record} />
-          </Hint>
-        ) : (
-          !record.mine &&
-          record.author !== null &&
-          !record.offerInChat && (
-            <Hint>{t('recordPage.readOnly', { kind: record.kind })}</Hint>
-          )
-        )}
+        {launchHint()}
         {unavailable !== null && (
           <Hint>
             <span id={reasonId}>{unavailable.reason}</span>{' '}

@@ -167,9 +167,7 @@ export function groupThreads<Entry extends HistoryRow>(
 }
 
 export function historyGroupKey(group: HistoryGroup<unknown>): string {
-  return group.kind === 'section'
-    ? `section:${group.section.id}`
-    : group.kind === 'date'
-      ? `date:${group.key}`
-      : 'pinned';
+  if (group.kind === 'section') return `section:${group.section.id}`;
+
+  return group.kind === 'date' ? `date:${group.key}` : 'pinned';
 }

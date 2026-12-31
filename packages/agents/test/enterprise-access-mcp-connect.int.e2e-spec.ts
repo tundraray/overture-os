@@ -45,6 +45,7 @@ import {
   BACKOFFICE_SERVER,
   connectAccount,
   LOGS_SERVER,
+  LOGS_TOOLS,
   runName,
   TRACKER_SERVER,
 } from './support/mcp-servers';
@@ -83,13 +84,6 @@ const SESSION_TOOLS = [
   'read_file',
   'save_file',
   'run_code',
-];
-
-/** The run's tools as the model names them; the registry keeps a server's tools sorted by name. */
-const LOGS_TOOLS = [
-  `mcp__${LOGS_SERVER}__aggregate_logs`,
-  `mcp__${LOGS_SERVER}__get_trace`,
-  `mcp__${LOGS_SERVER}__search_logs`,
 ];
 
 const BACKOFFICE_TOOLS = [

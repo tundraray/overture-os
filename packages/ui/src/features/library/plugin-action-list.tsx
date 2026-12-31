@@ -17,24 +17,28 @@ export function PluginActionList({ pluginId }: { pluginId: string }) {
   const headingId = useId();
   const { data, status, reload } = usePluginActions();
   const plugin = data?.find((item) => item.pluginId === pluginId);
+
+  const unread = () =>
+    status === 'loading' ? (
+      <Skeleton className="h-24 w-full" />
+    ) : (
+      <div role="alert" className="flex items-center gap-3">
+        <p className="text-foreground text-ui">
+          {t('pluginPage.actionsFailed')}
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={reload}>
+          {t('retry')}
+        </Button>
+      </div>
+    );
+
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2 id={headingId} className="text-ui font-medium">
         {t('pluginPage.actions')}
       </h2>
       {plugin === undefined ? (
-        status === 'loading' ? (
-          <Skeleton className="h-24 w-full" />
-        ) : (
-          <div role="alert" className="flex items-center gap-3">
-            <p className="text-foreground text-ui">
-              {t('pluginPage.actionsFailed')}
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={reload}>
-              {t('retry')}
-            </Button>
-          </div>
-        )
+        unread()
       ) : (
         <ul className="flex flex-col gap-2">
           {plugin.actions.map((action) => (

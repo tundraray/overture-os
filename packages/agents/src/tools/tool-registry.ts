@@ -232,7 +232,7 @@ export interface ExternalTools {
  * The servers the owner may connect: among the given enabled ones, those in a personal mode he has no
  * live connection to where the gate allows him at least one tool the admin left on; none for a disabled owner.
  */
-export function connectableServers(
+function connectableServers(
   rows: readonly McpServerRow[],
   connected: ReadonlySet<string>,
   access: ToolAccess,

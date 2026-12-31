@@ -61,16 +61,20 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
     .sort((a, b) => a.id - b.id)
     .find((task) => task.status === 'in_progress');
 
-  const line =
-    list.length === 0
-      ? t('empty')
-      : current === undefined
-        ? t('progress', { done, total: list.length })
-        : t('progressNow', {
-            done,
-            total: list.length,
-            subject: taskSubject(current.subject),
-          });
+  const progressLine = (): string => {
+    if (list.length === 0) return t('empty');
+    if (current === undefined) {
+      return t('progress', { done, total: list.length });
+    }
+
+    return t('progressNow', {
+      done,
+      total: list.length,
+      subject: taskSubject(current.subject),
+    });
+  };
+
+  const line = progressLine();
 
   return (
     <CompactCard Icon={ListTodo} name={name} line={line} onOpen={open}>

@@ -120,6 +120,27 @@ type Frame =
       error: string | null;
     };
 
+/** The failure the block shows; `before` — the page failed before it got a height. */
+function failureOf(
+  shown: Frame | null,
+): { before: boolean; text: string } | null {
+  if (shown === null) return null;
+  if ('buildError' in shown) return { before: true, text: shown.buildError };
+  if (shown.error === null) return null;
+
+  return { before: shown.height === null, text: shown.error };
+}
+
+function frameHeight(
+  height: number | null,
+  inTab: boolean,
+  captionHeight: number,
+): number | string {
+  if (height === null) return 0;
+
+  return inTab ? tabFrameHeight(captionHeight) : height;
+}
+
 function applyMessage(
   frame: Frame,
   message: Exclude<FrameMessage, { type: 'link' }>,
@@ -256,14 +277,7 @@ function VisualizationBlock({
     return subscribeThemeChange(() => sendTokens(iframeRef.current));
   }, [srcdoc]);
 
-  const failure =
-    shown === null
-      ? null
-      : 'buildError' in shown
-        ? { before: true, text: shown.buildError }
-        : shown.error === null
-          ? null
-          : { before: shown.height === null, text: shown.error };
+  const failure = failureOf(shown);
 
   const failedBefore = failure?.before === true;
   const failedText = failure?.text ?? null;
@@ -329,12 +343,7 @@ function VisualizationBlock({
           style={{
             // In its tab the frame runs to the bottom of the body, less the caption row; elsewhere the
             // page's own height within 70 % of the window.
-            height:
-              height === null
-                ? 0
-                : inTab
-                  ? tabFrameHeight(captionHeight)
-                  : height,
+            height: frameHeight(height, inTab, captionHeight),
           }}
           className={cn(
             'block w-full border-0 bg-transparent',

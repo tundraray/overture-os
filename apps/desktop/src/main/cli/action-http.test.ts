@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import { openActionHttp, type ActionHttp } from './action-http';
 import { openActionServer } from './action-server';
@@ -24,7 +24,7 @@ it('serves only the holder of the key and withdraws a cancelled call', async () 
         asked.resolve(withdrawn);
         return new Promise(() => {});
       }),
-    createLogger({ sinks: [], minLevel: 'error' }),
+    silentLogger,
   );
 
   expect((await fetch(http.url, { method: 'POST' })).status).toBe(401);

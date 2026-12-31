@@ -14,33 +14,23 @@ import {
   START_AGENT_TOOL,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
-  type ConversationView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
+import { runModel } from './support/access';
 import {
   chatApi,
   expectBody,
   expectError,
+  untilAnswered,
   type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import { BUILTIN, pointBuiltinsAt } from './support/library';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { BUILTIN } from './support/library';
+import { apiRequest, createUser, type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 240_000;
@@ -93,27 +83,6 @@ interface ExportFile {
 }
 
 const NoBodySchema = z.unknown();
-
-/** Waits until the conversation is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        view.pending.length === 0 &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}" in ${threadId}`,
-  );
-}
 
 /** A send with the user's uploaded files. */
 function sendFiles(
@@ -288,11 +257,7 @@ let harness: TestApp;
 
 describe('history-organisation / server - integration (real AppModule + real Postgres, scripted model)', () => {
   let admin: Session;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations, sections and files by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
 
@@ -315,46 +280,22 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
 
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'history-organisation',
     });
 
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-
-    const role = await allowRole(harness.app, admin, {
-      name: 'history-organisation',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    roleId = role.id;
-    await role.add(admin);
-
-    user = async () => {
-      const session = await createUser(harness.app, admin);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+    admin = suiteRows.admin;
+    await suiteRows.role.add(admin);
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -941,7 +882,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const author = await user();
       const importer = await user();
       const outsider = await createUser(harness.app, admin);
-      users.push(outsider.id);
+      suiteRows!.users.push(outsider.id);
       const apiAuthor = chatApi(harness.app, author);
 
       const attached = await upload(

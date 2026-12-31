@@ -24,11 +24,11 @@ function useLineText(): (line: RoundLine) => string {
     switch (line.kind) {
       case 'recommended': {
         const [k, m, l] = line.attempts;
-        return l === undefined
-          ? m === undefined
-            ? t('recommendedOne', { k })
-            : t('recommendedTwo', { k, m })
-          : t('recommendedThree', { k, m, l });
+        if (l !== undefined) return t('recommendedThree', { k, m, l });
+
+        return m === undefined
+          ? t('recommendedOne', { k })
+          : t('recommendedTwo', { k, m });
       }
       case 'none_better':
         return t('noneBetter', { b: line.baseVersion });
@@ -77,12 +77,13 @@ export function TrainingCompact({
   }
 
   // A training that left no result notice ended without a version or was stopped: its status is all it has.
-  const line =
-    data.result === null
-      ? data.last
-        ? null
-        : tStatus('done')
-      : lineText(roundLine(data.result));
+  const resultLine = (): string | null => {
+    if (data.result !== null) return lineText(roundLine(data.result));
+
+    return data.last ? null : tStatus('done');
+  };
+
+  const line = resultLine();
 
   return (
     <CompactCard Icon={FlaskConical} name={name} line={line} onOpen={onOpen} />
@@ -108,16 +109,20 @@ function LatestTrainingCompact({
   const working = data?.status === 'running';
   const current = data?.pool.find((task) => task.status === 'in_progress');
 
-  const line =
-    data === undefined
-      ? null
-      : working
-        ? current === undefined
-          ? tStatus('running')
-          : t('now', { task: taskSubject(current.subject) })
-        : data.status === 'done'
-          ? lineText(roundSummary(data).line)
-          : tStatus(trainingStatusKey(data.status, data.cappedAt !== null));
+  const latestLine = (): string | null => {
+    if (data === undefined) return null;
+    if (working) {
+      return current === undefined
+        ? tStatus('running')
+        : t('now', { task: taskSubject(current.subject) });
+    }
+
+    return data.status === 'done'
+      ? lineText(roundSummary(data).line)
+      : tStatus(trainingStatusKey(data.status, data.cappedAt !== null));
+  };
+
+  const line = latestLine();
 
   return (
     <CompactCard

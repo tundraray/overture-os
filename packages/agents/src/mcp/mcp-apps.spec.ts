@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { McpServerRow, McpServersRepository } from '@overture-os/db';
 
 import type { AuditRecord, ToolAccess } from '../shared/access-gate';
+import { listedTool } from '../testing';
 
 import type { McpAccounts } from './mcp-accounts';
 import { McpApps, type McpAppScope } from './mcp-apps';
@@ -13,27 +14,15 @@ import type { McpClient } from './mcp-client';
 // changing tool sent from an app, a refusal without its audit record or with unmasked arguments, an
 // app's call written as a widget's, a widget's audit record changed by the app source.
 
-function listed(tool: string, readOnly: boolean): unknown {
-  return {
-    name: `mcp__tracker__${tool}`,
-    server: 'tracker',
-    tool,
-    description: '',
-    inputSchema: { type: 'object' },
-    readOnly,
-    display: {},
-  };
-}
-
 const TRACKER: McpServerRow = {
   name: 'tracker',
   url: 'https://tracker.test/mcp',
   mode: 'shared',
   enabled: true,
   tools: [
-    listed('search', true),
-    listed('write', false),
-    listed('denied', true),
+    listedTool('search', true),
+    listedTool('write', false),
+    listedTool('denied', true),
   ],
   toolSettings: {},
   newTools: [],
@@ -50,18 +39,6 @@ const ACCESS: ToolAccess = {
   kind: 'allowed',
   allows: (tool) => tool.tool !== 'denied',
 };
-
-function loggerDouble(): Logger {
-  const logger: Logger = {
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-    child: () => logger,
-  };
-
-  return logger;
-}
 
 function bridge() {
   const audits: AuditRecord[] = [];
@@ -89,7 +66,7 @@ function bridge() {
       }),
     } as unknown as Pick<McpAccounts, 'credentialsFor'>,
     (text) => text.replaceAll('s3cret', '[masked]'),
-    loggerDouble(),
+    silentLogger,
     { mcpCallTimeoutMs: 1000 },
   );
 

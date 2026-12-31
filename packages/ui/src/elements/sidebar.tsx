@@ -490,6 +490,26 @@ function Sidebar({
   );
 }
 
+/** The width a key asks for; null for a key that does not resize. */
+function keyedWidth(
+  key: string,
+  step: number,
+  drawnWidth: () => number,
+): number | null {
+  switch (key) {
+    case 'ArrowRight':
+      return drawnWidth() + step;
+    case 'ArrowLeft':
+      return drawnWidth() - step;
+    case 'Home':
+      return SIDEBAR_MIN_WIDTH;
+    case 'End':
+      return SIDEBAR_MAX_WIDTH;
+    default:
+      return null;
+  }
+}
+
 /**
  * On the line between the two cards: a 12 px grab zone below the chrome row. While dragged the width goes
  * straight into the shell root's style, with no React render per move, and transitions and text selection are off;
@@ -549,16 +569,7 @@ function SidebarResizeHandle({ label }: { label: string }) {
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
 
-    const target =
-      event.key === 'ArrowRight'
-        ? drawnWidth() + step
-        : event.key === 'ArrowLeft'
-          ? drawnWidth() - step
-          : event.key === 'Home'
-            ? SIDEBAR_MIN_WIDTH
-            : event.key === 'End'
-              ? SIDEBAR_MAX_WIDTH
-              : null;
+    const target = keyedWidth(event.key, step, drawnWidth);
 
     if (target === null) return;
 

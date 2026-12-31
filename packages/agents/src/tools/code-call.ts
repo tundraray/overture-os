@@ -51,6 +51,16 @@ export interface CodeCallScope {
 /** Whether the owner may call this tool, asked with its effective class: the answer of `AccessGate.tools` for him. */
 type PairAllowed = Extract<ToolAccess, { readonly kind: 'allowed' }>['allows'];
 
+/** Why a call of this MCP tool is refused; `null` — it may be sent. */
+function accessRefusalOf(
+  mcp: Parameters<PairAllowed>[0] & { readonly enabled: boolean },
+  allows: PairAllowed,
+): AccessRefusal | null {
+  if (!mcp.enabled) return 'tool_disabled';
+
+  return allows(mcp) ? null : 'no_access';
+}
+
 /** Refusals of a call from code written as `access_denied`: no right, or the admin switched the tool off. */
 type AccessRefusal = 'no_access' | 'tool_disabled';
 
@@ -207,11 +217,7 @@ export class CodeCalls {
     // Before the rights: a switched-off tool is refused alike for everyone, the super-administrator included.
     const listed = tools.find((tool) => tool.name === name);
     if (listed !== undefined) {
-      const denied: AccessRefusal | null = listed.mcp.enabled
-        ? allows(listed.mcp)
-          ? null
-          : 'no_access'
-        : 'tool_disabled';
+      const denied = accessRefusalOf(listed.mcp, allows);
 
       if (denied !== null) {
         await this.auditAccessRefusal(scope, listed.mcp, denied);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import { percentile } from '@overture-os/common/testing';
 import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
@@ -32,12 +33,6 @@ const RESULT_TEXT = Array.from(
   (_, line) =>
     `${line} provider-adapter timeout payment-service request abandoned after local timeout`,
 ).join('\n');
-
-/** The nearest-rank percentile `fraction` (0.5, 0.95). */
-function percentile(values: readonly number[], fraction: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
-}
 
 describe('the search of a user with 1 000 conversations stays in its budget', () => {
   it(

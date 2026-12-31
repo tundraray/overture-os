@@ -1,5 +1,9 @@
 export { type AgentSnapshot, startedWork } from './agents/agent-control-tools';
-export { RuntimeTools, runtimeToolsOf } from './agents/runtime-tools';
+export {
+  RuntimeTools,
+  runtimeToolsOf,
+  START_TOOLS,
+} from './agents/runtime-tools';
 export { CHILD_FILES_ARG, WAITING_RULE } from './agents/start-agent';
 export {
   childTooDeep,
@@ -54,7 +58,6 @@ export {
   memoryTarget,
 } from './memory/memory-tools';
 export { QdrantVectors } from './memory/qdrant-vectors';
-export type { VectorStore } from './memory/vector-store';
 export {
   NotepadDocuments,
   type UserAccept,

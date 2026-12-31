@@ -17,7 +17,6 @@ import {
   GrantSchema,
   MyModelsSchema,
   StartRefusedErrorSchema,
-  type AgentNode,
   type ConversationView,
   type CreateGrantBody,
   type CreateRecordBody,
@@ -43,7 +42,14 @@ import {
   type ModelPrices,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  expectError,
+  hasAnswer,
+  untilIdle,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -56,6 +62,7 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
+import { agentNamed, toolOutcomesOf, treeOf } from './support/record-tools';
 import {
   apiRequest,
   insertUser,
@@ -217,60 +224,12 @@ function offered(call: RecordedModelCall | undefined): string[] {
     .sort();
 }
 
-/** `<outcome> <refusal reason>` of every result of `tool` in the history, in order. */
-function resultsOf(view: ConversationView, tool: string): string[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [`${entry.content.outcome} ${entry.content.refusalReason}`]
-      : [],
-  );
-}
-
 /** The reports of child agents in the history. */
 function reportsOf(
   view: ConversationView,
 ): Extract<HistoryEntry, { kind: 'child_report' }>['content'][] {
   return view.entries.flatMap((entry) =>
     entry.kind === 'child_report' ? [entry.content] : [],
-  );
-}
-
-function hasAnswer(view: ConversationView, text: string): boolean {
-  return view.entries.some(
-    (entry) => entry.kind === 'model_answer' && entry.content.text === text,
-  );
-}
-
-function agentNamed(
-  nodes: readonly AgentNode[],
-  description: string,
-): AgentNode {
-  const found = nodes.find((node) => node.description === description);
-  if (found === undefined) {
-    throw new Error(
-      `No agent "${description}" among [${nodes.map((node) => node.description).join(', ')}]`,
-    );
-  }
-
-  return found;
-}
-
-function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
-  return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
-}
-
-/** Waits until the chat of the conversation is free (`idle`) and the view satisfies `done`. */
-function untilIdle(
-  api: ChatApi,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
   );
 }
 
@@ -899,9 +858,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       );
 
       expect([
-        ...resultsOf(borisTurn, GET_TRACE),
-        ...resultsOf(borisTurn, 'search_tickets'),
-        ...resultsOf(borisTurn, RUN_CODE),
+        ...toolOutcomesOf(borisTurn, GET_TRACE),
+        ...toolOutcomesOf(borisTurn, 'search_tickets'),
+        ...toolOutcomesOf(borisTurn, RUN_CODE),
       ]).toEqual([
         'refused tool_not_in_definition',
         'success null',
@@ -968,7 +927,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         "Gleb's chat after the refusal",
       );
 
-      expect(resultsOf(afterApproval, 'create_incident_note')).toEqual([
+      expect(toolOutcomesOf(afterApproval, 'create_incident_note')).toEqual([
         'refused tool_not_in_definition',
       ]);
 
@@ -1024,7 +983,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect(offered(removedTurn.calls[0])).toEqual([RUN_CODE]);
 
       // The tool was not offered, so its result keeps the name the model asked for
-      expect(resultsOf(refusedLogs, GET_TRACE)).toEqual([
+      expect(toolOutcomesOf(refusedLogs, GET_TRACE)).toEqual([
         'refused tool_not_in_definition',
       ]);
 
@@ -1190,7 +1149,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         'the refused starts',
       );
 
-      expect(resultsOf(refusedStarts, 'start_agent')).toEqual([
+      expect(toolOutcomesOf(refusedStarts, 'start_agent')).toEqual([
         'refused model_not_allowed',
         'refused model_not_connected',
         'refused model_not_allowed',
@@ -1395,7 +1354,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         'the start on D again',
       );
 
-      expect(resultsOf(refusedAgain, 'start_agent')).toEqual([
+      expect(toolOutcomesOf(refusedAgain, 'start_agent')).toEqual([
         'success null',
         'success null',
         'refused model_not_connected',

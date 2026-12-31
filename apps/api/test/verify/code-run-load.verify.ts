@@ -4,6 +4,7 @@ import type { Response } from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { consoleSink, createLogger } from '@overture-os/common';
+import { percentile } from '@overture-os/common/testing';
 import type { ConversationView } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
@@ -46,12 +47,6 @@ const logger = createLogger({
   sinks: [consoleSink()],
   minLevel: 'info',
 });
-
-/** The nearest-rank 95th percentile. */
-function p95(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * 0.95) - 1] ?? Number.NaN;
-}
 
 /** The duration of one request, in ms; fails unless it answered `status`. */
 async function timed(
@@ -236,10 +231,10 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
 
         logger.info("UC-N3: user B under user A's runs at their limits", {
           rounds: TIMED_ROUNDS,
-          listP95Ms: Math.round(p95(listMs)),
+          listP95Ms: Math.round(percentile(listMs, 0.95)),
           listMaxMs: Math.round(Math.max(...listMs)),
           listBudgetMs: LIST_P95_BUDGET_MS,
-          messageP95Ms: Math.round(p95(messageMs)),
+          messageP95Ms: Math.round(percentile(messageMs, 0.95)),
           messageMaxMs: Math.round(Math.max(...messageMs)),
           messageBudgetMs: MESSAGE_P95_BUDGET_MS,
           heapRunsFinished: finishedRuns(heapAfter),
@@ -248,13 +243,14 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
         expect(hasScriptEnded(loopAfter)).toBe(false);
 
         // Then: B's p95 is within the budgets
-        expect(p95(listMs), 'list p95, ms').toBeLessThanOrEqual(
+        expect(percentile(listMs, 0.95), 'list p95, ms').toBeLessThanOrEqual(
           LIST_P95_BUDGET_MS,
         );
 
-        expect(p95(messageMs), 'message p95, ms').toBeLessThanOrEqual(
-          MESSAGE_P95_BUDGET_MS,
-        );
+        expect(
+          percentile(messageMs, 0.95),
+          'message p95, ms',
+        ).toBeLessThanOrEqual(MESSAGE_P95_BUDGET_MS);
       } finally {
         try {
           try {

@@ -220,6 +220,17 @@ function useDeepAgentBrief(
   return deepAgent ? brief : null;
 }
 
+function threadComponentsOf(
+  tasksShown: boolean,
+  brief: Brief | null,
+): ThreadComponents {
+  if (tasksShown) {
+    return brief === null ? TASKS_COMPONENTS : BRIEF_TASKS_COMPONENTS;
+  }
+
+  return brief === null ? COMPONENTS : BRIEF_COMPONENTS;
+}
+
 type AgentChatProps = {
   view: AgentView;
   onView: (view: AgentView) => void;
@@ -265,14 +276,7 @@ export function AgentChat({
   const deepAgent = agent !== null && isDeepAgentRun(agent);
   const brief = useDeepAgentBrief(agent?.agentId ?? null, deepAgent);
 
-  const components =
-    deepAgent && view === 'tasks'
-      ? brief === null
-        ? TASKS_COMPONENTS
-        : BRIEF_TASKS_COMPONENTS
-      : brief === null
-        ? COMPONENTS
-        : BRIEF_COMPONENTS;
+  const components = threadComponentsOf(deepAgent && view === 'tasks', brief);
 
   const thread = (
     <FeedRuntimeProvider runtime={runtime}>

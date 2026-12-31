@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ControlOperations } from '@overture-os/agents';
@@ -18,24 +17,19 @@ import {
 import { waitFor } from '@overture-os/db/testing';
 import { argsHash, fixtureCallsOf } from '@overture-os/mcp-fixture';
 
+import { runModel } from './support/access';
 import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-  type RunRole,
-} from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+  chatApi,
+  expectBody,
+  expectError,
+  untilAnswered,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import { BUILTIN, pointBuiltinsAt } from './support/library';
+import { BUILTIN } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { apiRequest, type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 const TEST_TIMEOUT_MS = 120_000;
 const MODEL = runModel('haiku-fork');
@@ -83,17 +77,8 @@ function linesOf(view: ConversationView): string[] {
 
 let harness: TestApp;
 let admin: Session;
-let role: RunRole;
-let restoreModels: (() => Promise<void>) | undefined;
-let restoreBuiltins: (() => Promise<void>) | undefined;
-const madeUsers: string[] = [];
-
-async function user(): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  madeUsers.push(session.id);
-  await role.add(session);
-  return session;
-}
+let suiteRows: SuiteRows | undefined;
+let user: SuiteRows['newUser'];
 
 function fork(api: ChatApi, threadId: string) {
   return api.raw('post', `/threads/${threadId}/fork`);
@@ -117,26 +102,6 @@ async function refusal(api: ChatApi, threadId: string): Promise<string> {
   const error = await expectError(fork(api, threadId), 409);
   expect(error.errorCode).toBe('FORK_REFUSED');
   return error.reason ?? '';
-}
-
-/** Waits until the chat is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}"`,
-  );
 }
 
 /** Sends `text` and waits for the scripted `answer`. */
@@ -205,44 +170,31 @@ describe('create-and-test / fork - a conversation forks into an independent copy
 
     harness.model.completeText({ text: GENERATED_TITLE });
 
-    admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-fork-admin-${randomUUID().slice(0, 8)}`,
-    );
-
-    madeUsers.push(admin.id);
-
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: MODEL, ...HAIKU_TEST_PRICES },
-    });
-
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
-
-    role = await allowRole(harness.app, admin, {
-      name: 'fork',
-      models: [MODEL],
+    suiteRows = await openSuiteRows(() => harness, {
+      model: MODEL,
+      role: 'fork',
       servers: [LOGS_SERVER, BACKOFFICE_SERVER],
     });
 
-    await apiRequest(harness.app, admin, 'patch', `/admin/roles/${role.id}`, {
-      trainOwn: true,
-    }).expect(200);
+    admin = suiteRows.admin;
+    user = suiteRows.newUser;
+
+    await apiRequest(
+      harness.app,
+      admin,
+      'patch',
+      `/admin/roles/${suiteRows.role.id}`,
+      {
+        trainOwn: true,
+      },
+    ).expect(200);
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
 
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [MODEL],
-          roles: role === undefined ? [] : [role.id],
-          users: madeUsers,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }

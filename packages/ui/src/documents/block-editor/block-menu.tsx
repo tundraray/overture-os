@@ -7,7 +7,7 @@ import {
   MessageSquarePlus,
   Trash2,
 } from 'lucide-react';
-import { useId, useRef, type RefObject } from 'react';
+import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
@@ -151,28 +151,36 @@ function OwnItems({
   const t = useTranslations('agents.documents.editor.blocks');
   if (kind === 'divider') return null;
 
-  return (
-    <>
-      {isVerbatimKind(kind) ? (
+  const kindItems = (): ReactNode => {
+    if (isVerbatimKind(kind)) {
+      return (
         <p
           id={noteId}
           className="text-muted-foreground px-2 py-1.5 text-caption"
         >
           {t('agentChanges')}
         </p>
-      ) : kind === 'table' ? (
-        TABLE_EDITS.map((edit) => (
-          <DropdownMenuItem
-            key={edit}
-            disabled={!tableEdits.includes(edit)}
-            onClick={() => blocks.editTable(edit)}
-          >
-            {t(edit)}
-          </DropdownMenuItem>
-        ))
-      ) : (
-        <KindMenu kind={kind} onPick={blocks.turnInto} />
-      )}
+      );
+    }
+
+    if (kind === 'table') {
+      return TABLE_EDITS.map((edit) => (
+        <DropdownMenuItem
+          key={edit}
+          disabled={!tableEdits.includes(edit)}
+          onClick={() => blocks.editTable(edit)}
+        >
+          {t(edit)}
+        </DropdownMenuItem>
+      ));
+    }
+
+    return <KindMenu kind={kind} onPick={blocks.turnInto} />;
+  };
+
+  return (
+    <>
+      {kindItems()}
       <DropdownMenuSeparator />
     </>
   );

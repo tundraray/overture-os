@@ -31,6 +31,7 @@ import { useLiveRecord } from '../library/record-label';
 import { RecordSkeleton } from '../library/record-skeleton';
 
 import { ActivateAttemptDialog } from './activate-attempt-dialog';
+import { LINK } from './link';
 import { RoundResult } from './round-result';
 import { roundSummary, type RoundSummary } from './round-summary';
 import { TestRunRounds } from './test-run-rounds';
@@ -39,9 +40,6 @@ import { PoolProgress, useUsdAmount } from './training-parts';
 
 const CAPTION = 'text-muted-foreground text-caption';
 const TEXT = 'text-foreground text-ui whitespace-pre-wrap';
-
-const LINK =
-  'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /**
  * The tab "Test" / "Training" of the run's own conversation: one component — the line "when and from what", the summary

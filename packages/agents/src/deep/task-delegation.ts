@@ -133,6 +133,16 @@ function describeTask(
   ].join('\n');
 }
 
+/** Which shape of `task` the call takes; null — neither. */
+function taskForm(
+  description: TaskArgs['description'],
+  items: TaskArgs['items'],
+): 'single' | 'list' | null {
+  if (description !== undefined) return 'single';
+
+  return items === undefined ? null : 'list';
+}
+
 /** The fields of a call the log may name: never the assignment, the instruction, the items or the fields' texts. */
 function loggedTaskArgs({
   subagentType,
@@ -143,12 +153,7 @@ function loggedTaskArgs({
 }: TaskArgs): Record<string, unknown> {
   return {
     subagentType: descriptionLine(subagentType).slice(0, 80),
-    form:
-      description === undefined
-        ? items === undefined
-          ? null
-          : 'list'
-        : 'single',
+    form: taskForm(description, items),
     items: items?.length ?? null,
     answerFields: answerFields?.length ?? null,
     files: files ?? null,

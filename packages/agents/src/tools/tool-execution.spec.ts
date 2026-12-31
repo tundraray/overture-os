@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import type { McpCallResponse } from '../mcp/mcp-client';
 import type { SignInOutcome } from '../mcp/mcp-sign-in';
@@ -112,7 +112,7 @@ async function directCall(options: {
 
   const execution = await calls.direct(changingCall(options.attendance), {
     signal: new AbortController().signal,
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
     deadline: Date.now() + 60_000,
     description: 'Look up',
     yieldSlot: () => {},

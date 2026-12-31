@@ -97,6 +97,14 @@ export type CallView = {
   details: ReactNode;
 };
 
+const PROCEDURE_OUTCOME: Record<ProcedureCallView['status'], CallOutcome> = {
+  pending: 'running',
+  running: 'running',
+  completed: 'success',
+  incomplete: 'tool_error',
+  stopped: 'interrupted',
+};
+
 /** The calls that ask the user a question. */
 const QUESTION_TOOLS: ReadonlySet<string> = new Set([
   ASK_USER_TOOL,
@@ -117,6 +125,42 @@ export type ToolBlockProps = {
   /** The words and the details of a CLI's call. */
   view?: CallView;
 };
+
+function technicalNameOf(
+  server: string | null,
+  toolName: string,
+  toolTitle: string | null,
+  scriptName: string | null,
+): string | null {
+  if (server === null) return null;
+
+  return toolTitle !== null && scriptName === null
+    ? `${toolName} · ${server}`
+    : server;
+}
+
+const resultTextOf = (result: unknown): string =>
+  typeof result === 'string' ? result : JSON.stringify(result, null, 2);
+
+/** What stands under the row also while it is folded: the view's note, else why the call did not go through. */
+function foldedNote(
+  view: CallView | undefined,
+  procedure: ProcedureCallView | null,
+  refusal: ReactNode,
+  reason: ReturnType<typeof reasonLine>,
+): ReactNode {
+  if (view !== undefined) return view.note;
+  if (procedure !== null && 'reason' in procedure) {
+    return (
+      <p className="text-muted-foreground px-2 text-caption break-words">
+        {procedure.reason}
+      </p>
+    );
+  }
+  if (refusal !== null) return refusal;
+
+  return reason === null ? null : <ReasonParagraph {...reason} />;
+}
 
 /** The link to the user's connected accounts inside a reason's text. */
 const accountLink = (children: ReactNode): ReactNode => (
@@ -209,13 +253,7 @@ export function ToolBlock({
   const outcome =
     procedure === null
       ? outcomeOf({ artifact, toolName, approval }, warn)
-      : procedure.status === 'completed'
-        ? 'success'
-        : procedure.status === 'incomplete'
-          ? 'tool_error'
-          : procedure.status === 'stopped'
-            ? 'interrupted'
-            : 'running';
+      : PROCEDURE_OUTCOME[procedure.status];
 
   const look = OUTCOME_LOOK[view?.look ?? outcome];
 
@@ -256,12 +294,12 @@ export function ToolBlock({
       : null;
 
   /** The technical part of a titled MCP tool, or the bare server of an untitled one (tool-call.md, part 4). */
-  const technicalName =
-    server === null
-      ? null
-      : toolTitle !== null && scriptName === null
-        ? `${toolName} · ${server}`
-        : server;
+  const technicalName = technicalNameOf(
+    server,
+    toolName,
+    toolTitle,
+    scriptName,
+  );
 
   const changes = view === undefined ? edit?.diff : view.changes;
 
@@ -278,6 +316,20 @@ export function ToolBlock({
     textField(artifact, 'fileName') ??
     connectServer ??
     technicalName;
+
+  /** The arguments as rows: a file edit's path, a command, else the values themselves. */
+  const argumentRows = () => {
+    if (edit !== null) return [codeRow('path', edit.path, labels)];
+
+    if (command !== null) return [codeRow('command', command, labels)];
+
+    return valueRows(
+      connectUrl === undefined
+        ? args
+        : { server: connectServer, url: connectUrl },
+      labels,
+    );
+  };
 
   const format = useFormatter();
   const { at, time } = callTime(artifact, createdAt, format);
@@ -316,15 +368,13 @@ export function ToolBlock({
       ? NO_RUN_VALUE
       : result;
 
-  const resultText =
+  const showsResultText =
     view === undefined &&
     look.showsResult &&
     folderResult === null &&
-    shownResult !== undefined
-      ? typeof shownResult === 'string'
-        ? shownResult
-        : JSON.stringify(shownResult, null, 2)
-      : null;
+    shownResult !== undefined;
+
+  const resultText = showsResultText ? resultTextOf(shownResult) : null;
 
   const output =
     runCode !== null && look.showsResult ? textField(artifact, 'output') : null;
@@ -438,21 +488,7 @@ export function ToolBlock({
         </span>
         <TimelineChevron />
       </Collapsible.Trigger>
-      {view === undefined ? (
-        procedure !== null && 'reason' in procedure ? (
-          <p className="text-muted-foreground px-2 text-caption break-words">
-            {procedure.reason}
-          </p>
-        ) : refusal === null ? (
-          reason === null ? null : (
-            <ReasonParagraph {...reason} />
-          )
-        ) : (
-          refusal
-        )
-      ) : (
-        view.note
-      )}
+      {foldedNote(view, procedure, refusal, reason)}
       <Collapsible.Panel
         data-slot="tool-fallback-content"
         className={cn(
@@ -467,19 +503,7 @@ export function ToolBlock({
           {view?.details ?? (
             <ValueRows
               label={tChat('tool.arguments')}
-              rows={
-                runCode?.rows ??
-                (edit === null
-                  ? command === null
-                    ? valueRows(
-                        connectUrl === undefined
-                          ? args
-                          : { server: connectServer, url: connectUrl },
-                        labels,
-                      )
-                    : [codeRow('command', command, labels)]
-                  : [codeRow('path', edit.path, labels)])
-              }
+              rows={runCode?.rows ?? argumentRows()}
               script={runCode?.script}
               raw={argsText}
               disclosure

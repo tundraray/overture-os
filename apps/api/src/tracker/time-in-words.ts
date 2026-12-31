@@ -4,6 +4,7 @@ import { refused, type ToolRefusal } from '@overture-os/agents';
 import {
   ApiErrorSchema,
   TrackerTimeInvalidReasonSchema,
+  WEEKDAYS,
   type TrackerTimeInvalidReason,
   type TrackerWhen,
 } from '@overture-os/contracts';
@@ -15,16 +16,6 @@ import { errorCodeOf } from '../common';
 /** The forms of a rule and what its time is counted in, for the description of a tool. */
 export const RULE_FORMS =
   'rule is in local time: {kind:"once",date:"YYYY-MM-DD",time:"HH:MM"}, {kind:"daily",time}, {kind:"weekdays",days:[1..7, 1 is Monday],time}, {kind:"every_hours",hours}. Leave timeZone out unless the user names one: a new time takes the zone of the user, a saved one keeps its zone.';
-
-const WEEKDAYS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
 
 /** `YYYY-MM-DD HH:MM, <weekday>` of an instant in a time zone. */
 export function localTime(instant: Date, timeZone: string): string {
