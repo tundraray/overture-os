@@ -1,6 +1,5 @@
 import {
   DeepAgentContentSchema,
-  parseSettingsValue,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   TaskStatusSchema,
@@ -12,26 +11,19 @@ import type {
   AgentTrainingRow,
   ConversationsRepository,
   RuntimeModelCallsRepository,
-  SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
 
-import type { AccessGate } from '../access-gate';
-import type { History } from '../session/history';
-import { refused, type ToolCaller, type ToolRefusal } from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+import type { History } from '../session';
+import type { AccessGate } from '../shared';
+import {
+  refused,
+  type ToolCaller,
+  type ToolRefusal,
+  type ToolRegistry,
+} from '../tools';
 
 import { pickPastTasks } from './round-rules';
-
-/** The administrator's `self_learning_settings`, read where a training or a test run needs them. */
-export async function selfLearningSettings(
-  settingsRows: Pick<SettingsRepository, 'read'>,
-) {
-  return parseSettingsValue(
-    'self_learning_settings',
-    (await settingsRows.read('self_learning_settings')).value,
-  );
-}
 
 /** The options of `ConversationsRepository.pastTasks`. */
 type PastTasksOptions = Parameters<ConversationsRepository['pastTasks']>[1];

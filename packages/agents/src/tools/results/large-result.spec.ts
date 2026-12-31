@@ -1,5 +1,6 @@
+import { cutText } from '../../shared/text';
+
 import {
-  cutText,
   fullChars,
   linesOf,
   pageOf,

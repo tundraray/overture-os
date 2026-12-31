@@ -11,38 +11,37 @@ import type {
 } from '@overture-os/contracts';
 import { SettingsRepository, type StoredToolResult } from '@overture-os/db';
 
-import { AGENTS_CONFIG, MASK_SECRETS } from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { McpAccounts } from '../mcp/mcp-accounts';
-import { McpClient, type McpElicitationHandler } from '../mcp/mcp-client';
-import { McpElicitations } from '../mcp/mcp-elicitations';
-import type { McpFailureReason } from '../mcp/mcp-failure';
 import {
   answerParts,
+  McpAccounts,
+  McpClient,
+  McpElicitations,
+  McpSignIn,
   scriptValueOf,
+  sendToMcp,
   toOutcome,
   type AuthRequiredReason,
   type McpCallEnd,
+  type McpCallScope,
+  type McpElicitationHandler,
+  type McpFailureReason,
   type McpImage,
   type McpLink,
   type McpOutcome,
-} from '../mcp/mcp-outcome';
-import { sendToMcp } from '../mcp/mcp-send';
-import { McpSignIn, type SignInOutcome } from '../mcp/mcp-sign-in';
-import type { McpCallScope } from '../mcp/mid-step-questions';
-import type {
-  AgentToolDefinition,
-  SkillRead,
-} from '../session/history-entries';
-import { recordedMcpCall } from '../training/training-tree';
+  type SignInOutcome,
+} from '../mcp';
+import type { AgentToolDefinition, SkillRead } from '../session';
+import {
+  AGENTS_CONFIG,
+  cutText,
+  MASK_SECRETS,
+  maskValue,
+  type AgentsConfig,
+} from '../shared';
+import { recordedMcpCall } from '../training/mark';
 
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
-import {
-  cutText,
-  maskValue,
-  readToolResultSettings,
-  resultForModel,
-} from './results/large-result';
+import { readToolResultSettings, resultForModel } from './results/large-result';
 import type { BackgroundExecution } from './tool';
 import { callTarget, loggedArgs } from './tool-registry';
 import type { OutsideContext } from './tool-runner';

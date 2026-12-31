@@ -9,8 +9,6 @@ import type {
   ToolRefusalReason,
 } from '@overture-os/contracts';
 
-import type { CallOrigin } from './session/call-state';
-
 /** A tool the gate is asked about: its server, its name and its effective class. */
 export interface GateTool {
   readonly server: string;
@@ -372,3 +370,14 @@ export class ModelRefusedError extends Error {
     super(message);
   }
 }
+
+/** The origin of a call is recorded before any attempt to execute it. */
+export type CallOrigin =
+  | { readonly kind: 'model' }
+  /** A call of a plugin's action by the CLI of the conversation. */
+  | { readonly kind: 'cli' }
+  | {
+      readonly kind: 'procedure';
+      readonly procedureCallId: string;
+      readonly operationId: string;
+    };

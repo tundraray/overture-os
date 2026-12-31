@@ -15,18 +15,18 @@ import {
 } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
+import { ChatAgent } from '../chat/chat-agent';
 import { DeepAgent } from '../deep/deep-agent';
-import { subagentStart, type DeepAgentVersion } from '../deep/deep-definition';
+import type { RunStart } from '../session/run-start';
 import type { Session } from '../session/sessions';
+import { subagentStart, type DeepAgentVersion } from '../start/deep-definition';
 import { type RecordHeader } from '../start/record-library';
-import type { RunStart } from '../start/run-definition';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import { ToolRegistry } from '../tools/tool-registry';
 
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
-import { ChatAgent } from './chat-agent';
 import { startTools, toolsToLoad } from './rules/request-tools';
 import { catalogueSections } from './step/catalogue-sections';
 import { assembleTurnTools, stepToolsOf } from './step/turn-tools';

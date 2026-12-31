@@ -3,9 +3,9 @@ import {
   ScriptSchema,
 } from '@overture-os/contracts';
 
-import { procedureStoredResult } from '../../session/call-records';
 import type { CallState } from '../../session/call-state';
 import type { HistoryContent } from '../../session/history-entries';
+import { procedureStoredResult } from '../../tools/call-records';
 
 import {
   nextProcedureAction,

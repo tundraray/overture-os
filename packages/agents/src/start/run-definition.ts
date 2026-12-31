@@ -1,31 +1,14 @@
 import {
   nameWinners,
-  type AgentVersion,
   type DeepAgentContent,
   type RecordPin,
 } from '@overture-os/contracts';
 
-import {
-  deepAgentDefinition,
-  subagentDefinition,
-} from '../deep/deep-definition';
+import type { RunStart } from '../session';
 
 import { listingLine } from './chat-listing';
+import { deepAgentDefinition, subagentDefinition } from './deep-definition';
 import { type RecordHeader } from './record-library';
-
-/**
- * What a run is started on: the immutable version, the run's name, the team member of a deep agent's version a subagent
- * run is, and the model the start chose by the model chain. The task input keeps the version by id; the agent reads the
- * version once, when its object is made.
- */
-export interface RunStart {
-  readonly version: AgentVersion;
-  /** The agent's name, the team member's, or the name a call gave a temporary agent. */
-  readonly name: string;
-  /** The team member of a deep agent's version; `null` — the version's agent itself. */
-  readonly subagent: string | null;
-  readonly model: string;
-}
 
 /**
  * What a step hands the model, computed from the run's start by one pure function. No port and no database: whatever
@@ -62,7 +45,7 @@ export interface RunDefinition {
 
 /**
  * The definition of a run of any kind — the single entry every reader of a run's version goes through. An
- * agent is read here; a deep agent and its team member in `deep/`.
+ * agent is read here; a deep agent and its team member in `deep-definition.ts`.
  */
 export function runDefinition(
   run: RunStart,

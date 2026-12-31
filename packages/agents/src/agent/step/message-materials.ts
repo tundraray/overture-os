@@ -4,13 +4,12 @@ import {
   type Mention,
 } from '@overture-os/contracts';
 
-import {
-  envelope,
-  escapeData,
-  MODEL_AUTHOR,
-} from '../../model/provider-messages';
-import type { UserMessageEntry } from '../../session/history';
-import type { HistoryEntry, StateSection } from '../../session/history-entries';
+import { envelope, escapeData, MODEL_AUTHOR } from '../../model';
+import type {
+  HistoryEntry,
+  StateSection,
+  UserMessageEntry,
+} from '../../session';
 
 /**
  * A snapshot a message carries: the line naming it, then its text in the data envelope or the name of the file holding

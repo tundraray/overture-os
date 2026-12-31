@@ -15,22 +15,19 @@ import type {
   TrainingsRepository,
 } from '@overture-os/db';
 
-import type { AccessGate } from '../access-gate';
-import type { History } from '../session/history';
+import type { History } from '../session';
+import type { AccessGate } from '../shared';
 import {
   done,
   refused,
   type InCommitAgentTool,
+  type ToolRegistry,
   type ToolRunResult,
-} from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+} from '../tools';
 
+import { selfLearningSettings } from './mark';
 import { POOL_TASKS } from './pool';
-import {
-  roundTasks,
-  selfLearningSettings,
-  type RoundTasks,
-} from './training-reads';
+import { roundTasks, type RoundTasks } from './training-reads';
 
 /** The trainer's tool that starts a new round of a training. */
 const RETRAIN_TOOL = TRAINER_TOOLS[6];

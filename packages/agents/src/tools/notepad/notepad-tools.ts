@@ -16,7 +16,7 @@ import type {
   SettingsRepository,
 } from '@overture-os/db';
 
-import { descriptionLine } from '../../start/chat-listing';
+import { descriptionLine } from '../../start';
 import { REPORT_BLOCK_RULE } from '../presentation/report-block';
 import {
   linesOf,

@@ -7,7 +7,7 @@ import {
   type ModelCallRecord,
 } from '@overture-os/runtime';
 
-import type { AuditRecord, ModelVerdict } from '../access-gate';
+import type { AuditRecord, ModelVerdict } from '../shared/access-gate';
 import { createProviderRegistryDouble } from '../testing';
 
 import type { AgentTurnModelClient } from './mastra-turn';

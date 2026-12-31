@@ -2,9 +2,8 @@ import type { Logger } from '@overture-os/common';
 import { ToolCallStateSchema } from '@overture-os/contracts';
 import type { TaskEndHookInput } from '@overture-os/runtime';
 
-import { endingAtEnd, isActionCall } from '../../session/call-records';
-import { isDelegated, openCalls } from '../../session/call-state';
-import { agentOwner } from '../agent-state';
+import { agentOwner, isDelegated, openCalls } from '../../session';
+import { endingAtEnd, isActionCall } from '../../tools';
 import type { BaseAgent } from '../base-agent';
 
 import { readParkedCalls } from './parked-calls';

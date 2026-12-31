@@ -10,11 +10,13 @@ import {
   type SkillVersion,
 } from '@overture-os/contracts';
 
-import { unescapeData } from '../model/provider-messages';
-import type { History } from '../session/history';
-import type { AgentToolDefinition } from '../session/history-entries';
-import { descriptionLine } from '../start/chat-listing';
-import { type RecordHeader, type RecordLibrary } from '../start/record-library';
+import { unescapeData } from '../model';
+import type { AgentToolDefinition, History } from '../session';
+import {
+  descriptionLine,
+  type RecordHeader,
+  type RecordLibrary,
+} from '../start';
 
 import { procedureReadTool } from './procedure-read-only';
 import type { RunCodeTool } from './run-code/run-code';

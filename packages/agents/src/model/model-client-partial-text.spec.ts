@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@overture-os/common';
 import { systemClock, type Clock } from '@overture-os/runtime';
 
-import type { ModelVerdict } from '../access-gate';
+import type { ModelVerdict } from '../shared/access-gate';
 import {
   createLatch,
   createProviderRegistryDouble,

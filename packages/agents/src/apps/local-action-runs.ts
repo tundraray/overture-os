@@ -4,15 +4,14 @@ import type { PluginAction, SettingsValue } from '@overture-os/contracts';
 import { ConversationsRepository, SettingsRepository } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
-import { LOCAL_ACTIONS, MASK_SECRETS } from '../agents.tokens';
-import { ConversationFiles } from '../files/conversation-files';
-import { LOST_ON_COMPUTER_TEXT } from '../session/call-records';
+import { ConversationFiles } from '../files';
+import { LOCAL_ACTIONS, MASK_SECRETS, maskValue } from '../shared';
 import {
-  maskValue,
+  LOST_ON_COMPUTER_TEXT,
   readToolResultSettings,
-} from '../tools/results/large-result';
-import { storedValueResult } from '../tools/results/value-result';
-import type { ToolRunResult } from '../tools/tool';
+  storedValueResult,
+  type ToolRunResult,
+} from '../tools';
 
 import type { AppFunctionRunAnswer } from './app-functions';
 import type {

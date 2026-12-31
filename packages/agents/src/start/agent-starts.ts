@@ -4,29 +4,31 @@ import type { Logger } from '@overture-os/common';
 import { Db } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
+import { AgentsProviders } from '../model';
+import {
+  Sessions,
+  type AgentTaskInput,
+  type RunStart,
+  type SessionStart,
+} from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_LOGGER,
+  AgentsError,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import { AgentsError } from '../errors';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import {
-  Sessions,
-  type AgentTaskInput,
-  type SessionStart,
-} from '../session/sessions';
-import type { RecordLibrary } from '../start/record-library';
+  type AccessAudit,
+  type AccessGate,
+} from '../shared';
+
+import type { RecordLibrary } from './record-library';
 import {
   auditStartRefusal,
   resolveStart,
+  type NamedStartResolution,
   type StartResolution,
   type StartSource,
-} from '../start/resolve-start';
-import type { RunStart } from '../start/run-definition';
-import { startLogFields } from '../tools/agents/start-child';
+} from './resolve-start';
 
 /** An agent created outside a step: its task and its start. */
 interface AgentCreation {
@@ -170,4 +172,55 @@ export class AgentStarts {
         ),
     };
   }
+}
+
+/** One start as the log gets it (Logging): no prompt and no record content. */
+export interface StartLogEntry {
+  readonly ownerId: string;
+  readonly rootId: string | null;
+  readonly parentId: string | null;
+  /** The started agent; `null` when the start was refused. */
+  readonly agentId: string | null;
+  /** The kind of the start's source, `name` for a call by name; `null` when nothing was resolved. */
+  readonly source: StartSource['kind'] | 'name' | null;
+  /** The record the start named, when it named one by id. */
+  readonly recordId?: string;
+  /** The name a call gave. */
+  readonly name?: string;
+  /** The records chosen for the message a call by name answers; absent — none. */
+  readonly chosenRecordIds?: readonly string[];
+  /** What the start procedure answered; `null` when it was not asked. */
+  readonly resolution: NamedStartResolution | null;
+  /** The refusal of the start, when it was refused. */
+  readonly refusal: string | null;
+  readonly startedAt: number;
+}
+
+/**
+ * The fields of the `agents start done` or `agents start refused` record: the record, its version and the
+ * subagent (Logging).
+ */
+export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
+  const run =
+    entry.resolution?.kind === 'started' || entry.resolution?.kind === 'cli'
+      ? entry.resolution.run
+      : null;
+  return {
+    ownerId: entry.ownerId,
+    rootId: entry.rootId,
+    parentId: entry.parentId,
+    agentId: entry.agentId,
+    source: entry.source,
+    recordId: run?.version.agentId ?? entry.recordId ?? null,
+    name: run?.name ?? entry.name ?? null,
+    chosenRecordIds: entry.chosenRecordIds ?? [],
+    versionId: run?.version.id ?? null,
+    version: run?.version.number ?? null,
+    subagent: run?.subagent ?? null,
+    model: run?.model ?? null,
+    outcome: entry.refusal ?? 'started',
+    refusedModel:
+      entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
+    durationMs: Date.now() - entry.startedAt,
+  };
 }

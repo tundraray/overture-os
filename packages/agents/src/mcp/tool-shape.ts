@@ -1,4 +1,4 @@
-import { isJsonObject } from '../json-object';
+import { isJsonObject } from '../shared';
 
 import type { McpTool } from './mcp-tool';
 

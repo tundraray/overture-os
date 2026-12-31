@@ -8,13 +8,19 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import type { NewHistoryEntry, UserMessageEntry } from '../../session/history';
-import { procedureReadTool } from '../../tools/procedure-read-only';
-import type { Attendance, ToolCaller, TurnWork } from '../../tools/tool';
-import { isMcp, type SessionTool } from '../../tools/tool-registry';
-import { awaitsTrainer } from '../../training/start-trainer';
+import type { NewHistoryEntry, UserMessageEntry } from '../../session';
+import {
+  answeredByTheUser,
+  isMcp,
+  procedureReadTool,
+  type Attendance,
+  type SessionTool,
+  type ToolCaller,
+  type ToolFacts,
+  type TurnWork,
+} from '../../tools';
+import { awaitsTrainer } from '../../training/mark';
 import type { BaseAgent } from '../base-agent';
-import { answeredByTheUser, type ToolFacts } from '../rules/call-rule';
 
 import { tasksOfTurn } from './turn-tasks';
 

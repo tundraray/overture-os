@@ -5,14 +5,14 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import type { HistoryEntry, StateSection } from '../../session/history-entries';
-import { descriptionLine } from '../../start/chat-listing';
+import type { HistoryEntry, StateSection } from '../../session';
 import {
+  descriptionLine,
   pinnedSkills,
   type RecordHeader,
   type SkippedPin,
-} from '../../start/record-library';
-import { skillReading } from '../../tools/read-skill';
+} from '../../start';
+import { skillReading } from '../../tools';
 import type { SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { skillKey } from '../rules/request-start';

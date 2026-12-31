@@ -5,7 +5,8 @@ import {
 } from '@overture-os/contracts';
 import { holdsNul } from '@overture-os/db';
 
-import { FileNameSchema } from '../files/file-rules';
+import { FileNameSchema } from '../files';
+import { filesWithoutOpenDocument } from '../session';
 
 import {
   ExportFileSchema,
@@ -14,7 +15,6 @@ import {
   type ExportEntry,
   type ExportFile,
 } from './export-file';
-import { filesWithoutOpenDocument } from './history-entries';
 
 /** Why a text is not an export file, for the log; the user gets one answer, IMPORT_INVALID. */
 export type ImportInvalidReason =

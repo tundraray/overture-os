@@ -14,12 +14,12 @@ import {
   type SearchableMemoryRow,
 } from '@overture-os/db';
 
-import { MASK_SECRETS } from '../../agents.tokens';
 import {
   AgentsEmbeddings,
   EMBEDDING_BATCH_SIZE,
   type EmbedRequest,
-} from '../../model/embeddings/embeddings';
+} from '../../model';
+import { MASK_SECRETS } from '../../shared';
 import { done, type MemoryTarget, type OutsideAgentTool } from '../tool';
 
 import { indexLine, NO_MEMORY, visibleMemories } from './memory-tools';

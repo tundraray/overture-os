@@ -34,9 +34,12 @@ import {
   type NewMcpServerRow,
 } from '@overture-os/db';
 
-import { SECRET_MARK } from '../access-gate';
-import { AGENTS_CONFIG, AGENTS_LOGGER } from '../agents.tokens';
-import type { AgentsConfig } from '../config';
+import {
+  AGENTS_CONFIG,
+  AGENTS_LOGGER,
+  SECRET_MARK,
+  type AgentsConfig,
+} from '../shared';
 
 import type { ConnectTarget } from './connect-requests';
 import { McpAccounts, type McpConnectReturn } from './mcp-accounts';

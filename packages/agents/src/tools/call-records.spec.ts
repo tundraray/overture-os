@@ -3,7 +3,8 @@ import type {
   ToolResultsRepository,
 } from '@overture-os/db';
 
-import type { BackgroundRuns } from '../tools/run-code/background-runs';
+import type { CallState } from '../session/call-state';
+import type { History, NewHistoryEntry } from '../session/history';
 
 import {
   CallRecords,
@@ -11,8 +12,7 @@ import {
   lostEnding,
   type CallEnding,
 } from './call-records';
-import type { CallState } from './call-state';
-import type { History, NewHistoryEntry } from './history';
+import type { BackgroundRuns } from './run-code/background-runs';
 
 const SENT_AT = '2026-11-20T10:00:05.000Z';
 

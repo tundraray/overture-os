@@ -6,10 +6,10 @@ import type {
 } from '@overture-os/db';
 import type { Task } from '@overture-os/runtime';
 
-import type { AccessGate } from '../access-gate';
-import type { History } from '../session/history';
+import type { History } from '../../session';
+import type { AccessGate } from '../../shared';
 
-import { selfLearningSettings } from './training-reads';
+import { selfLearningSettings } from './self-learning-settings';
 import { runTasks } from './training-tree';
 
 /** What the revival of a test run's trainer by its chat works with. */

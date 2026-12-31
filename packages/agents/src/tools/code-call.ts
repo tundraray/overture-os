@@ -8,13 +8,14 @@ import type {
 } from '@overture-os/contracts';
 
 import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  isMcpToolName,
   OwnerDisabledError,
   type AccessAudit,
   type AccessGate,
   type ToolAccess,
-} from '../access-gate';
-import { ACCESS_AUDIT, ACCESS_GATE } from '../agents.tokens';
-import { isMcpToolName } from '../mcp/mcp-tool';
+} from '../shared';
 
 import { checkCall, reportCheck, type McpCall } from './call-check';
 import type { CanCallEntry } from './run-code/can-call';

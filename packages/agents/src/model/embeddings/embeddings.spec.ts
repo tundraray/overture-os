@@ -1,7 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import type { Clock, ModelCallRecord } from '@overture-os/runtime';
 
-import type { EmbeddingVerdict } from '../../access-gate';
+import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
   createProviderRegistryDouble,
   createScriptedEmbeddings,

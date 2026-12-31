@@ -12,8 +12,7 @@ import type {
 } from '@overture-os/contracts';
 import { AppRecordsRepository } from '@overture-os/db';
 
-import type { AccessAudit } from '../access-gate';
-import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
+import { ACCESS_AUDIT, AGENTS_LOGGER, type AccessAudit } from '../shared';
 
 import { storeListQuery, storeRecordOf } from './app-store-rules';
 

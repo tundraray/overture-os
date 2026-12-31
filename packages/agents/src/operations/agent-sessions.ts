@@ -14,10 +14,11 @@ import type {
   ToolCallState,
 } from '@overture-os/contracts';
 
-import type { PageEntry } from '../session/history';
-import type { ImportInvalidReason } from '../session/import-file';
-import type { DeepAgentBrief } from '../start/brief';
-import type { ToolDisplay } from '../tools/tool';
+import type { ToolDisplay } from '../mcp';
+import type { PageEntry } from '../session';
+import type { DeepAgentBrief } from '../start';
+
+import type { ImportInvalidReason } from './import-file';
 
 /**
  * The requests and results of the agent operations over the runtime: `StartOperations`, `ControlOperations` and

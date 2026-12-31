@@ -16,15 +16,15 @@ import {
 import { AssistantActivitiesRepository } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
-import { descriptionOf } from '../session/sessions';
-import type { CatalogueLines } from '../start/chat-listing';
-import type { RecordHeader } from '../start/record-library';
-import type { RunDefinition, RunStart } from '../start/run-definition';
+import {
+  writtenTurn,
+  type InstructionBlocks,
+  type ToldActivities,
+} from '../agent';
+import { descriptionOf, type RunStart } from '../session';
+import type { CatalogueLines, RecordHeader, RunDefinition } from '../start';
 
 import { ChatAgent } from './chat-agent';
-import type { InstructionBlocks } from './prompt-blocks';
-import type { ToldActivities } from './step/state-message';
-import { writtenTurn } from './step/turn-tasks';
 
 /** How many activities the model is told of on every step; `list_work` names every open one. */
 const OPEN_TOLD = 20;

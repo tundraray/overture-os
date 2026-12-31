@@ -5,24 +5,25 @@ import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
 import { ConversationsRepository, type FinishedWindow } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import { OwnerDisabledError, type AccessGate } from '../access-gate';
+import { envelope, MODEL_AUTHOR } from '../model';
+import { History } from '../session';
 import {
   ACCESS_GATE,
   AGENTS_LOGGER,
+  cutText,
   MASK_SECRETS,
+  OwnerDisabledError,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
-import { History } from '../session/history';
-import type { RecordLibrary } from '../start/record-library';
-import type { StartRefusal } from '../start/resolve-start';
-import { startLogFields } from '../tools/agents/start-child';
-import { cutText } from '../tools/results/large-result';
-import { ToolRegistry } from '../tools/tool-registry';
-import { answerOf, firstPhrase, pastRun } from '../training/past-run';
-import { pastTaskIds } from '../training/training-reads';
-
-import { AgentStarts } from './agent-starts';
+  type AccessGate,
+} from '../shared';
+import {
+  AgentStarts,
+  startLogFields,
+  type RecordLibrary,
+  type StartRefusal,
+} from '../start';
+import { ToolRegistry } from '../tools';
+import { answerOf, firstPhrase, pastRun, pastTaskIds } from '../training';
 
 /** At most this many runs, the newest, go into one review. */
 const REVIEW_RUNS_MAX = 20;

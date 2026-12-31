@@ -35,45 +35,38 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage } from '@overture-os/runtime';
 
-import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import {
   CATALOGUE_HEADINGS,
+  COMPACTION_REQUEST,
+  LEADING_SENT_LINE,
+  MODE_HEADINGS,
   serverToolsHeading,
   UNAVAILABLE_HEADING,
-} from './agent/step/catalogue-sections';
-import { COMPACTION_REQUEST } from './agent/step/compaction-step';
-import { MODE_HEADINGS } from './agent/step/mode-sections';
-import { LEADING_SENT_LINE } from './agent/step/turn-context';
-import { McpError } from './mcp/mcp-errors';
-import type { McpRegistry, McpServerWrite } from './mcp/mcp-registry';
-import type { EmbeddingClient } from './model/embeddings/embedding-client';
-import type {
-  AgentToolCall,
-  AgentTurnCall,
-  AgentTurnGeneration,
-  AgentTurnMessage,
-  AgentTurnModelClient,
-  StreamTurnOptions,
-} from './model/mastra-turn';
+} from './agent';
+import { McpError, type McpRegistry, type McpServerWrite } from './mcp';
 import {
   OPENED_RESULT_HEADING,
-  SUMMARY_HEADING,
-} from './model/provider-messages';
-import type { EmbeddingInputType } from './model/providers/adapters';
-import {
   readyConnectionOf,
+  SUMMARY_HEADING,
   type AgentsProviders,
-} from './model/providers/provider-registry';
-import { foldCalls } from './session/call-state';
-import { History } from './session/history';
-import { cliExecutorOf } from './start/cli-start';
+  type AgentToolCall,
+  type AgentTurnCall,
+  type AgentTurnGeneration,
+  type AgentTurnMessage,
+  type AgentTurnModelClient,
+  type EmbeddingClient,
+  type EmbeddingInputType,
+  type StreamTurnOptions,
+} from './model';
+import { foldCalls, History } from './session';
+import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './shared';
 import {
+  cliExecutorOf,
   type RecordHeader,
   type RecordLibrary,
   type ResolvedAgent,
-} from './start/record-library';
-import { LOAD_TOOLS_TOOL } from './tools/load-tools';
-import type { VectorStore } from './tools/memory/vector-store';
+} from './start';
+import { LOAD_TOOLS_TOOL, type VectorStore } from './tools';
 
 /**
  * The scripted model of the integration tests (a test double of the package's contract,

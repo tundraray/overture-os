@@ -11,8 +11,10 @@ import {
   type Subagent,
 } from '@overture-os/contracts';
 
-import { descriptionLine } from '../start/chat-listing';
-import type { RunDefinition, RunStart } from '../start/run-definition';
+import type { RunStart } from '../session';
+
+import { descriptionLine } from './chat-listing';
+import type { RunDefinition } from './run-definition';
 
 /**
  * The notepad without past documents: a subagent's in its deep agent's notepad and the chat

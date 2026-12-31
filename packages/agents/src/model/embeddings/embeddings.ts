@@ -13,8 +13,7 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import type { AccessGate } from '../../access-gate';
-import { ACCESS_GATE, EMBEDDING_CLIENT } from '../../agents.tokens';
+import { ACCESS_GATE, EMBEDDING_CLIENT, type AccessGate } from '../../shared';
 import { classifyRejection, type ProviderError } from '../provider-rejection';
 import {
   providerAdapter,

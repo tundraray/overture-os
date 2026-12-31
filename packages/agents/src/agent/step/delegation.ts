@@ -1,9 +1,7 @@
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
-import type { CallEnding } from '../../session/call-records';
-import type { CallState } from '../../session/call-state';
-import type { HistoryEntry } from '../../session/history-entries';
-import type { ToolCaller } from '../../tools/tool';
+import type { CallState, HistoryEntry } from '../../session';
+import type { CallEnding, ToolCaller } from '../../tools';
 
 /**
  * Closes one call inside the step's commit transaction and returns its appended `tool_result`; `undefined`

@@ -11,13 +11,18 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import type { AgentToolCall } from '../../model/mastra-turn';
-import type { NewHistoryEntry } from '../../session/history';
-import type { HistoryEntry, RequestTool } from '../../session/history-entries';
-import type { Session } from '../../session/sessions';
-import { agentTasksOf, scriptTasksOf } from '../../session/task-tree';
-import { callTargetOf, isLocalAction } from '../../tools/tool-registry';
-import { agentOwner, type SessionHistory } from '../agent-state';
+import type { AgentToolCall } from '../../model';
+import {
+  agentOwner,
+  agentTasksOf,
+  scriptTasksOf,
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type RequestTool,
+  type Session,
+} from '../../session';
+import { callTargetOf, isLocalAction } from '../../tools';
+import { type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { startText } from '../rules/request-start';
 import {

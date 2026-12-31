@@ -10,8 +10,8 @@ import {
   type TaskControl,
 } from '@overture-os/runtime';
 
-import { AgentsError } from '../errors';
-import { isQuestion, isScript } from '../session/task-tree';
+import { isQuestion, isScript } from '../session';
+import { AgentsError } from '../shared';
 
 /** The part of a confirmation request (`ToolRunner.confirmationRequest`) the operations read. */
 export const ConfirmationPayloadSchema = z.object({

@@ -19,11 +19,9 @@ import {
   type TaskEndHookInput,
 } from '@overture-os/runtime';
 
-import { agentOwner } from '../../agent/agent-state';
-import { AGENTS_LOGGER } from '../../agents.tokens';
-import { CallRecords } from '../../session/call-records';
-import { SCRIPT_FAILURE, type ScriptResult } from '../../session/script-ending';
-import { ScriptTaskInputSchema } from '../../session/task-tree';
+import { agentOwner, ScriptTaskInputSchema } from '../../session';
+import { AGENTS_LOGGER } from '../../shared';
+import { CallRecords } from '../call-records';
 import {
   readToolResultSettings,
   resultForModel,
@@ -42,6 +40,7 @@ import {
   INTERRUPTED_RUN_TEXTS,
   partlyDone,
 } from './run-texts';
+import { SCRIPT_FAILURE, type ScriptResult } from './script-ending';
 
 /**
  * Creates the task of a script that goes on in the background and gives the call's result, which names the task. Runs

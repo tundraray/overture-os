@@ -27,36 +27,37 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
+import { PromptBlocks } from '../agent/prompt-blocks';
+import { historyFacts } from '../agent/rules/compaction-rules';
+import { readStepRequest } from '../agent/step/step-request';
+import { ChatAgent } from '../chat/chat-agent';
+import { ModelClient } from '../model/model-client';
+import { History } from '../session/history';
+import type { RunStart } from '../session/run-start';
+import {
+  Sessions,
+  type AgentTaskInput,
+  type Session,
+} from '../session/sessions';
+import {
+  createAccessGateDouble,
+  createLibraryDouble,
+  createProviderRegistryDouble,
+  createScriptedModel,
+} from '../testing';
+import { CallRecords } from '../tools/call-records';
+import { BackgroundRuns } from '../tools/run-code/background-runs';
+import type { AgentTool } from '../tools/tool';
+import { McpCalls } from '../tools/tool-execution';
+import { ToolRegistry } from '../tools/tool-registry';
+import { ToolRunner } from '../tools/tool-runner';
+
 import type {
   AccessDeniedEntry,
   AccessGate,
   AuditRecord,
   ModelVerdict,
 } from './access-gate';
-import { ChatAgent } from './agent/chat-agent';
-import { PromptBlocks } from './agent/prompt-blocks';
-import { historyFacts } from './agent/rules/compaction-rules';
-import { readStepRequest } from './agent/step/step-request';
-import { ModelClient } from './model/model-client';
-import { CallRecords } from './session/call-records';
-import { History } from './session/history';
-import {
-  Sessions,
-  type AgentTaskInput,
-  type Session,
-} from './session/sessions';
-import type { RunStart } from './start/run-definition';
-import {
-  createAccessGateDouble,
-  createLibraryDouble,
-  createProviderRegistryDouble,
-  createScriptedModel,
-} from './testing';
-import { BackgroundRuns } from './tools/run-code/background-runs';
-import type { AgentTool } from './tools/tool';
-import { McpCalls } from './tools/tool-execution';
-import { ToolRegistry } from './tools/tool-registry';
-import { ToolRunner } from './tools/tool-runner';
 
 const OWNER = 'user-1';
 const AGENT = 'agent-1';

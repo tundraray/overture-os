@@ -11,9 +11,12 @@ import {
 } from '@overture-os/contracts';
 import { isFinished, type StepContext, type Task } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { askTellingParent } from '../agent/step/wait-notice';
-import { ConfirmationResolutionSchema, isQuestion } from '../session/task-tree';
+import { askTellingParent } from '../agent';
+import {
+  agentOwner,
+  ConfirmationResolutionSchema,
+  isQuestion,
+} from '../session';
 
 import type { RunningCli } from './attached-turn';
 import type { CliAgent } from './cli-agent';

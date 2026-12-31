@@ -18,11 +18,12 @@ import type { StepContext, StepEffects } from '@overture-os/runtime';
 
 import type {
   AgentToolDefinition,
+  RunStart,
+  ScriptTaskInput,
   SkillRead,
-} from '../session/history-entries';
-import type { ScriptTaskInput, TrackerWork } from '../session/task-tree';
-import { type RecordHeader } from '../start/record-library';
-import type { RunStart } from '../start/run-definition';
+  TrackerWork,
+} from '../session';
+import { type RecordHeader } from '../start';
 
 import type { ConnectableServer, SessionTool } from './tool-registry';
 
@@ -324,18 +325,6 @@ export type ToolConfirmation<Args> = {
       readonly content?: never;
     }
 );
-
-/**
- * How a tool call reads for the user: for an MCP tool the server's title of the tool and the labels of
- * its arguments by key, a nested one by its dotted path without list indexes (`message.to`); for a saved script its description and its code. Built when a view is read, never
- * stored; a tool or an argument without a title has none. Another built-in tool has none: the web takes its
- * labels from its catalogue by the tool's name.
- */
-export interface ToolDisplay {
-  readonly toolTitle?: string;
-  readonly argLabels?: Readonly<Record<string, string>>;
-  readonly scriptCode?: string;
-}
 
 interface AgentToolBase<Args> {
   /** The name the model sees. */

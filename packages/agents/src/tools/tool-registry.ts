@@ -8,24 +8,28 @@ import {
   type McpServerRow,
 } from '@overture-os/db';
 
-import type { AccessGate, ToolAccess } from '../access-gate';
-import { ACCESS_GATE } from '../agents.tokens';
-import { isConnected } from '../mcp/connection-term';
 import {
   allowedServerTools,
+  isConnected,
   isModelVisible,
   isPersonalServer,
-  mcpToolNameParts,
+  mcpToolDescription,
   storedMcpTools,
   usableServer,
   type McpTool,
-} from '../mcp/mcp-tool';
-import { mcpToolDescription } from '../mcp/tool-shape';
-import type { JsonSchemaObject } from '../model/mastra-turn';
-import type { AgentToolDefinition } from '../session/history-entries';
+  type ToolDisplay,
+} from '../mcp';
+import type { JsonSchemaObject } from '../model';
+import type { AgentToolDefinition } from '../session';
+import {
+  ACCESS_GATE,
+  mcpToolNameParts,
+  type AccessGate,
+  type ToolAccess,
+} from '../shared';
 
 import type { ListedAction } from './plugin-action';
-import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
+import type { AgentTool, ToolDeclaration } from './tool';
 
 /** What every tool of an agent's list has for the model; `toolDefinitionOf` gives the form it is sent in. */
 interface OfferedTool {

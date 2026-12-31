@@ -1,8 +1,7 @@
 import type { StepContext } from '@overture-os/runtime';
 
-import type { NewHistoryEntry } from '../../session/history';
-import type { RequestTool, StateSection } from '../../session/history-entries';
-import type { Attendance } from '../../tools/tool';
+import type { NewHistoryEntry, RequestTool, StateSection } from '../../session';
+import type { Attendance } from '../../tools';
 import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';

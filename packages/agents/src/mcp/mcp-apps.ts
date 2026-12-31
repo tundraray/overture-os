@@ -12,21 +12,19 @@ import {
 } from '@overture-os/contracts';
 import { McpServersRepository } from '@overture-os/db';
 
-import type {
-  AccessAudit,
-  AccessGate,
-  AuditRecord,
-  McpAppToolCallEntry,
-} from '../access-gate';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
   MASK_SECRETS,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { maskValue } from '../tools/results/large-result';
+  maskValue,
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+  type AuditRecord,
+  type McpAppToolCallEntry,
+} from '../shared';
 
 import { McpAccounts } from './mcp-accounts';
 import { McpClient, type McpAnswer } from './mcp-client';

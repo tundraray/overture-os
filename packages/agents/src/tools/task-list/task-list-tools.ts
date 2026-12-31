@@ -10,7 +10,7 @@ import {
 } from '@overture-os/contracts';
 import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
 
-import { descriptionLine } from '../../start/chat-listing';
+import { descriptionLine } from '../../start';
 import {
   done,
   refused,

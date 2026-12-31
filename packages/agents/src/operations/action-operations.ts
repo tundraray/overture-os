@@ -8,17 +8,21 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  checkAction,
+  PluginActionTools,
+  type ActionRefusal,
+  type AppFunctionRunAnswer,
+  type TabCall,
+} from '../apps';
+import {
+  ACCESS_AUDIT,
+  MASK_SECRETS,
+  maskValue,
   pluginActionCallEntry,
   type AccessAudit,
   type PluginActionCallEntry,
-} from '../access-gate';
-import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
-import { checkAction, type ActionRefusal } from '../apps/action-check';
-import type { AppFunctionRunAnswer } from '../apps/app-functions';
-import { PluginActionTools, type TabCall } from '../apps/plugin-action-tools';
-import { maskValue } from '../tools/results/large-result';
-import { valueResult } from '../tools/results/value-result';
-import type { ActionTool } from '../tools/tool-registry';
+} from '../shared';
+import { valueResult, type ActionTool } from '../tools';
 
 /** An action of a shipped plugin as one user has it. */
 export interface ActionTarget {

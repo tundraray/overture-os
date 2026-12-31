@@ -14,8 +14,7 @@ import {
   type NewFileRow,
 } from '@overture-os/db';
 
-import { History, type NewHistoryEntry } from '../session/history';
-import { Sessions } from '../session/sessions';
+import { History, Sessions, type NewHistoryEntry } from '../session';
 
 import { agentFiles, givenFiles } from './agent-files';
 import {

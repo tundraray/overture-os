@@ -4,24 +4,13 @@ import {
   type ToolCallState,
 } from '@overture-os/contracts';
 
-import { mcpToolName } from '../mcp/mcp-tool';
+import { mcpToolName, type CallOrigin } from '../shared';
 
 import type {
   AnswerCall,
   HistoryContent,
   HistoryEntry,
 } from './history-entries';
-
-/** The origin of a call is recorded before any attempt to execute it. */
-export type CallOrigin =
-  | { readonly kind: 'model' }
-  /** A call of a plugin's action by the CLI of the conversation. */
-  | { readonly kind: 'cli' }
-  | {
-      readonly kind: 'procedure';
-      readonly procedureCallId: string;
-      readonly operationId: string;
-    };
 
 /** One tool call with what its records say about it. */
 export interface CallState {

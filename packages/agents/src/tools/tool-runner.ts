@@ -8,11 +8,11 @@ import {
 import type { CallKey } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
-import { OwnerDisabledError } from '../access-gate';
-import { CallRecords } from '../session/call-records';
-import type { ToolGrant } from '../session/history-entries';
+import type { ToolGrant } from '../session';
+import { OwnerDisabledError } from '../shared';
 
 import { isInCommit, type InCommitCall, type ResolvedCall } from './call-check';
+import { CallRecords } from './call-records';
 import type {
   BackgroundExecution,
   InCommitToolInput,

@@ -7,15 +7,13 @@ import { z } from 'zod';
 import type { Logger } from '@overture-os/common';
 import type { ToolRefusalReason } from '@overture-os/contracts';
 
-import type { AccessAudit } from '../access-gate';
-import { isJsonObject } from '../json-object';
-import type { McpTool } from '../mcp/mcp-tool';
+import type { McpTool } from '../mcp';
+import { cutText, isJsonObject, type AccessAudit } from '../shared';
 
 import {
   PROCEDURE_READ_ONLY_TEXT,
   procedureReadTool,
 } from './procedure-read-only';
-import { cutText } from './results/large-result';
 import type { InCommitAgentTool, ToolCaller } from './tool';
 import { isMcp, type McpSessionTool, type SessionTool } from './tool-registry';
 

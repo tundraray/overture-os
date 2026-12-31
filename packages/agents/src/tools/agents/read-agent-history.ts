@@ -3,9 +3,12 @@ import { z } from 'zod';
 import type { SettingsRepository } from '@overture-os/db';
 import type { TaskControl } from '@overture-os/runtime';
 
-import type { History } from '../../session/history';
-import type { AnswerCall, HistoryEntry } from '../../session/history-entries';
-import { descendantOf } from '../../session/task-tree';
+import {
+  descendantOf,
+  type AnswerCall,
+  type History,
+  type HistoryEntry,
+} from '../../session';
 import { pageAnswer, PageArgsShape, readPage } from '../results/large-result';
 import type { OutsideAgentTool } from '../tool';
 

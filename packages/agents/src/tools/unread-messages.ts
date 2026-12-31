@@ -7,7 +7,7 @@ import {
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { Inbox, type StepMessage } from '@overture-os/runtime';
 
-import { MessageMarksSchema } from '../session/message-marks';
+import { MessageMarksSchema } from '../session';
 
 import type { ToolCaller } from './tool';
 

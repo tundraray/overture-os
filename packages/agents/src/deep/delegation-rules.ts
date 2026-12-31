@@ -5,12 +5,12 @@ import {
 } from '@overture-os/contracts';
 import { AWAITED_CHILDREN_MAX } from '@overture-os/runtime';
 
-import { reportOf } from '../agent/step/deliver';
-import { FILE_NOT_FOUND, givenFiles } from '../files/agent-files';
-import { jsonObjectOf } from '../json-object';
-import type { CallState } from '../session/call-state';
-import { descriptionLine } from '../start/chat-listing';
-import { failureTextOf } from '../tools/tool-runner';
+import { reportOf } from '../agent';
+import { FILE_NOT_FOUND, givenFiles } from '../files';
+import type { CallState } from '../session';
+import { jsonObjectOf } from '../shared';
+import { descriptionLine } from '../start';
+import { failureTextOf } from '../tools';
 
 /** The longest result table of a list delegation, in characters. */
 export const TASK_TABLE_MAX_CHARS = 20_000;

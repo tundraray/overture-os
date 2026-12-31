@@ -31,33 +31,37 @@ import {
 } from '@overture-os/db';
 import { TaskControl, type Task } from '@overture-os/runtime';
 
-import { reportOf } from '../agent/step/deliver';
-import { RECORD_LIBRARY } from '../agents.tokens';
-import { procedureView } from '../deep/procedures/procedure-view';
-import { AgentsError } from '../errors';
-import {
-  reasoningText,
-  toAgentView,
-  type AgentView,
-} from '../session/agent-view';
-import { interruptedResults } from '../session/call-records';
-import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
-import { History, type PageEntry } from '../session/history';
-import type { HistoryEntry } from '../session/history-entries';
-import { stopEvent, stoppedTogether } from '../session/resume';
-import { backgroundScriptsOf } from '../session/script-ending';
-import { Sessions, type Session } from '../session/sessions';
-import { ShownMessages } from '../session/shown-messages';
+import { reportOf } from '../agent';
+import { procedureView } from '../deep';
+import type { ToolDisplay } from '../mcp';
 import {
   agentTasksOf,
   ConfirmationResolutionSchema,
+  foldCalls,
   hasOpenQuestion,
+  History,
   isQuestion,
-} from '../session/task-tree';
-import { DeepAgentBriefSchema } from '../start/brief';
-import type { RecordLibrary } from '../start/record-library';
-import type { ToolDisplay } from '../tools/tool';
-import { ToolRegistry, type ToolTarget } from '../tools/tool-registry';
+  launchedAgentIds,
+  openCalls,
+  reasoningText,
+  Sessions,
+  ShownMessages,
+  stopEvent,
+  stoppedTogether,
+  toAgentView,
+  type AgentView,
+  type HistoryEntry,
+  type PageEntry,
+  type Session,
+} from '../session';
+import { AgentsError, RECORD_LIBRARY } from '../shared';
+import { DeepAgentBriefSchema, type RecordLibrary } from '../start';
+import {
+  backgroundScriptsOf,
+  interruptedResults,
+  ToolRegistry,
+  type ToolTarget,
+} from '../tools';
 
 import type {
   AgentConfirmation,

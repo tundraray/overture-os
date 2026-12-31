@@ -7,8 +7,7 @@ import {
   type CodeCallOfRun,
 } from '@overture-os/db';
 
-import { MASK_SECRETS } from '../../agents.tokens';
-import { mcpToolName } from '../../mcp/mcp-tool';
+import { MASK_SECRETS, mcpToolName } from '../../shared';
 import { actionArguments } from '../call-arguments';
 import { ToolRegistry } from '../tool-registry';
 

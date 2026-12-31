@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { McpToolSettings } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
 
-import type { ToolAccess } from '../access-gate';
+import type { ToolAccess } from '../shared/access-gate';
 
 import {
   mcpAppCallVerdict,

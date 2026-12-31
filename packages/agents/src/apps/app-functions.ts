@@ -23,18 +23,22 @@ import {
   type McpAppToolResult,
 } from '@overture-os/contracts';
 
-import type { AccessAudit } from '../access-gate';
+import {
+  answerText,
+  McpApps,
+  scriptValueOf,
+  type McpAppToolAnswer,
+} from '../mcp';
 import {
   ACCESS_AUDIT,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
   APP_CODE_RUNNER,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { isJsonObject } from '../json-object';
-import { McpApps, type McpAppToolAnswer } from '../mcp/mcp-apps';
-import { answerText, scriptValueOf } from '../mcp/mcp-outcome';
-import { mcpToolNameParts } from '../mcp/mcp-tool';
+  isJsonObject,
+  mcpToolNameParts,
+  type AccessAudit,
+  type AgentsConfig,
+} from '../shared';
 
 import {
   APP_FUNCTION_TIMEOUT_MS,

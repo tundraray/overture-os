@@ -1,4 +1,4 @@
-import { DATA_PREAMBLE, LANGUAGE_RULE } from '../model/provider-messages';
+import { DATA_PREAMBLE, LANGUAGE_RULE } from '../model';
 
 import type { BaseAgent } from './base-agent';
 

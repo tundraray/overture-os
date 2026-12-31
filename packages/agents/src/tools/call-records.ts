@@ -21,24 +21,31 @@ import {
   type StoredToolResult,
 } from '@overture-os/db';
 
-import { pluginActionCallEntry, type AccessAudit } from '../access-gate';
-import { ACCESS_AUDIT, MASK_SECRETS } from '../agents.tokens';
-import { pluginActionPair } from '../tools/plugin-action';
-import { maskValue } from '../tools/results/large-result';
-import { BackgroundRuns } from '../tools/run-code/background-runs';
-import { INTERRUPTED_RUN_TEXTS } from '../tools/run-code/run-texts';
-import { ScriptChanges } from '../tools/run-code/script-changes';
+import {
+  History,
+  isDelegated,
+  openCalls,
+  type AgentToolDefinition,
+  type AnswerCall,
+  type CallState,
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type ProcedureValue,
+  type SkillRead,
+  type ToolGrant,
+} from '../session';
+import {
+  ACCESS_AUDIT,
+  MASK_SECRETS,
+  maskValue,
+  pluginActionCallEntry,
+  type AccessAudit,
+} from '../shared';
 
-import { isDelegated, openCalls, type CallState } from './call-state';
-import { History, type NewHistoryEntry } from './history';
-import type {
-  AgentToolDefinition,
-  AnswerCall,
-  HistoryEntry,
-  ProcedureValue,
-  SkillRead,
-  ToolGrant,
-} from './history-entries';
+import { pluginActionPair } from './plugin-action';
+import { BackgroundRuns } from './run-code/background-runs';
+import { INTERRUPTED_RUN_TEXTS } from './run-code/run-texts';
+import { ScriptChanges } from './run-code/script-changes';
 
 /** How a call ends; the times default to the moment of the write. */
 export interface CallEnding {

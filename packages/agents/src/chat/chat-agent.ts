@@ -12,29 +12,29 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER } from '../agents.tokens';
-import { NOTEPAD_TOOLS_WITHOUT_PAST } from '../deep/deep-definition';
+import {
+  BaseAgent,
+  chatTurns,
+  childrenInFlight,
+  FILES_AND_CODE,
+  GO_ON,
+  isBlank,
+  onlyStoppedWork,
+  withCoreAgentPolicy,
+  type TurnAnswer,
+  type TurnEnd,
+} from '../agent';
+import { agentOwner } from '../session';
+import { AGENTS_LOGGER } from '../shared';
 import {
   CHAT_LISTING_BUDGET,
   chatListing,
+  NOTEPAD_TOOLS_WITHOUT_PAST,
   type CatalogueLines,
-} from '../start/chat-listing';
-import { type RecordHeader } from '../start/record-library';
-import { presentTool } from '../tools/presentation/present';
-import type { AgentTool } from '../tools/tool';
-import { StartTrainer } from '../training/start-trainer';
-
-import { agentOwner } from './agent-state';
-import { BaseAgent } from './base-agent';
-import { withCoreAgentPolicy } from './core-policy';
-import { FILES_AND_CODE } from './own-tools';
-import { GO_ON, isBlank } from './rules/turn-rules';
-import { chatTurns, onlyStoppedWork } from './step/deliver';
-import {
-  childrenInFlight,
-  type TurnAnswer,
-  type TurnEnd,
-} from './step/model-step';
+  type RecordHeader,
+} from '../start';
+import { presentTool, type AgentTool } from '../tools';
+import { StartTrainer } from '../training';
 
 /**
  * The chat: the root of a conversation, the agent the user talks to. Its task

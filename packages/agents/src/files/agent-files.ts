@@ -1,6 +1,6 @@
 import type { FileSummary, ThreadFile } from '@overture-os/contracts';
 
-import type { NewHistoryEntry } from '../session/history';
+import type { NewHistoryEntry } from '../session';
 
 /** The answer to an id the agent does not see: another's, a missing and an unreferenced id alike. */
 export const FILE_NOT_FOUND = 'file not found';

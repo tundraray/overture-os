@@ -14,14 +14,10 @@ import type {
   VisibleMemories,
 } from '@overture-os/db';
 
-import { envelope, MODEL_AUTHOR } from '../../model/provider-messages';
-import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
-import { descriptionLine } from '../../start/chat-listing';
-import type { RunStart } from '../../start/run-definition';
-import {
-  recordedMemoryCall,
-  trainingMemory,
-} from '../../training/training-tree';
+import { envelope, MODEL_AUTHOR, tokensOfBytes, utf8Bytes } from '../../model';
+import type { RunStart } from '../../session';
+import { descriptionLine } from '../../start';
+import { recordedMemoryCall, trainingMemory } from '../../training/mark';
 import {
   done,
   refused,

@@ -6,7 +6,7 @@ import type {
 } from '@overture-os/db';
 import type { TaskControl } from '@overture-os/runtime';
 
-import { descendantOf } from '../../session/task-tree';
+import { descendantOf } from '../../session';
 import {
   done,
   type OutsideAgentTool,

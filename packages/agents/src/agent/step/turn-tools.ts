@@ -1,20 +1,20 @@
 import type { StepContext } from '@overture-os/runtime';
 
-import { latestComputer } from '../../apps/call-address';
-import type { NewHistoryEntry } from '../../session/history';
-import { type RecordHeader } from '../../start/record-library';
-import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
-import { loadToolsTool } from '../../tools/load-tools';
-import { skillScriptTools } from '../../tools/skill-script-tools';
-import type { AgentTool } from '../../tools/tool';
+import { latestComputer } from '../../apps';
+import { agentOwner, type NewHistoryEntry } from '../../session';
+import { type RecordHeader } from '../../start';
 import {
   isDeferred,
+  loadToolsTool,
+  runtimeToolsOf,
   sessionToolOf,
+  skillScriptTools,
   type ActionTool,
+  type AgentTool,
   type ConnectableServer,
   type SessionTool,
-} from '../../tools/tool-registry';
-import { agentOwner, type SessionHistory } from '../agent-state';
+} from '../../tools';
+import { type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { ownToolsOf } from '../own-tools';
 

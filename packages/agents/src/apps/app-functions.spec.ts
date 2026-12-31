@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CodeRunner, RequestAnswer } from '@overture-os/code-runner';
 import type { Logger } from '@overture-os/common';
 
-import type { AgentsConfig } from '../config';
 import type { McpApps, McpAppToolAnswer } from '../mcp/mcp-apps';
+import type { AgentsConfig } from '../shared/config';
 
 import { AppFunctions } from './app-functions';
 import type { AppStore } from './app-store';

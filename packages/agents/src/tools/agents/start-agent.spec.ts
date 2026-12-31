@@ -2,8 +2,8 @@ import { createLogger } from '@overture-os/common';
 import type { MessagesRepository } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
-import type { CliStartRefusal } from '../../cli/cli-access';
 import type { SessionStart } from '../../session/sessions';
+import type { CliStartRefusal } from '../../start/cli-access';
 import {
   createAccessGateDouble,
   createLibraryDouble,

@@ -8,13 +8,13 @@ import {
   type ModelCallRecord,
 } from '@overture-os/runtime';
 
+import type { McpTool } from '../mcp/mcp-tool';
 import type {
   AccessDeniedEntry,
   AccessGate,
   AuditRecord,
   ModelVerdict,
-} from '../access-gate';
-import type { McpTool } from '../mcp/mcp-tool';
+} from '../shared/access-gate';
 import { createProviderRegistryDouble } from '../testing';
 import { toolDefinitionOf } from '../tools/tool-registry';
 

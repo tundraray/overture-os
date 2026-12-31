@@ -17,10 +17,10 @@ import type {
   TaskEndHookInput,
 } from '@overture-os/runtime';
 
-import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
-import type { CallRecords } from '../../session/call-records';
 import type { ScriptTaskInput } from '../../session/task-tree';
+import type { AgentsConfig } from '../../shared/config';
+import type { CallRecords } from '../call-records';
 import type { CodeCalls } from '../code-call';
 import type { OutsideAgentTool, ToolCaller } from '../tool';
 import type { ToolRegistry } from '../tool-registry';

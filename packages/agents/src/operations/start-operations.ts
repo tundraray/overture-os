@@ -12,27 +12,31 @@ import {
 import { ConversationsRepository, MessagesRepository } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
-import { latestComputer } from '../apps/call-address';
-import { AgentsError } from '../errors';
-import { History } from '../session/history';
+import { latestComputer } from '../apps';
 import {
   agentTaskInputOf,
   descriptionOf,
+  History,
   Sessions,
   type AgentTaskInput,
+  type RunStart,
   type Session,
   type SessionStart,
-} from '../session/sessions';
-import { cliRun, newCli } from '../start/cli-start';
-import type { RecordLibrary } from '../start/record-library';
-import type { StartSource } from '../start/resolve-start';
-import type { RunStart } from '../start/run-definition';
-import { childTypeOf, startLogFields } from '../tools/agents/start-child';
-import { trainingIdOf } from '../training/training-tree';
+} from '../session';
+import { AGENTS_LOGGER, AgentsError, RECORD_LIBRARY } from '../shared';
+import {
+  AgentStarts,
+  cliRun,
+  newCli,
+  startLogFields,
+  type RecordLibrary,
+  type StartedRun,
+  type StartSource,
+} from '../start';
+import { childTypeOf } from '../tools';
+import { trainingIdOf } from '../training/mark';
 
 import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
-import { AgentStarts, type StartedRun } from './agent-starts';
 import { agentNotFound, agentTask, asAgent } from './operation-support';
 
 /**

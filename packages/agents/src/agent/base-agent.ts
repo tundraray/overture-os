@@ -24,65 +24,63 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import type { AccessAudit, AccessGate, ModelVerdict } from '../access-gate';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_CONFIG,
-  RECORD_LIBRARY,
-} from '../agents.tokens';
-import { PluginActionTools } from '../apps/plugin-action-tools';
-import type { AgentsConfig } from '../config';
-import { ConversationFiles } from '../files/conversation-files';
+import { PluginActionTools } from '../apps';
+import { ConversationFiles } from '../files';
 import {
   ModelClient,
   outputLimitOf,
   type ModelCallRequest,
   type ModelCallResult,
-} from '../model/model-client';
-import { CallRecords } from '../session/call-records';
-import { isDelegated, type CallState } from '../session/call-state';
-import { ConversationNews } from '../session/conversation-news';
-import { History } from '../session/history';
-import type { ProcedureValue } from '../session/history-entries';
+} from '../model';
 import {
+  agentOwner,
   agentTaskInputOf,
+  ConversationNews,
+  History,
+  isDelegated,
   Sessions,
   type AgentTaskInput,
+  type CallState,
+  type ProcedureValue,
+  type RunStart,
   type Session,
-} from '../session/sessions';
+} from '../session';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_CONFIG,
+  RECORD_LIBRARY,
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+  type ModelVerdict,
+} from '../shared';
 import {
   CHAT_LISTING_BUDGET,
   chatListing,
-  type CatalogueLines,
-} from '../start/chat-listing';
-import { type RecordHeader, type RecordLibrary } from '../start/record-library';
-import {
   runDefinition,
+  type CatalogueLines,
+  type RecordHeader,
+  type RecordLibrary,
   type RunDefinition,
-  type RunStart,
-} from '../start/run-definition';
-import { RuntimeTools } from '../tools/agents/runtime-tools';
-import { memoryTarget } from '../tools/memory/memory-tools';
-import { ScriptChanges } from '../tools/run-code/script-changes';
-import type {
-  AgentTool,
-  Attendance,
-  MemoryTarget,
-  ToolCaller,
-  ToolDeclaration,
-} from '../tools/tool';
-import { ToolRegistry, type SessionTool } from '../tools/tool-registry';
-import { ToolRunner } from '../tools/tool-runner';
-import { TrainingBudget } from '../training/training-budget';
-import { trainingIdOf } from '../training/training-tree';
-
+} from '../start';
 import {
-  agentOwner,
-  loadState,
-  type AgentState,
-  type SessionHistory,
-} from './agent-state';
+  CallRecords,
+  memoryTarget,
+  RuntimeTools,
+  ScriptChanges,
+  ToolRegistry,
+  ToolRunner,
+  type AgentTool,
+  type Attendance,
+  type MemoryTarget,
+  type SessionTool,
+  type ToolCaller,
+  type ToolDeclaration,
+} from '../tools';
+import { TrainingBudget, trainingIdOf } from '../training/mark';
+
+import { loadState, type AgentState, type SessionHistory } from './agent-state';
 import { FILES_AND_CODE, OwnTools } from './own-tools';
 import { PromptBlocks, type InstructionBlocks } from './prompt-blocks';
 import {
@@ -197,8 +195,8 @@ interface Launch {
  * are read on every step.
  *
  * The class is abstract and holds what every agent does. Its seven subclasses, one task type each: `Agent`
- * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat-agent.ts`) — a conversation's
- * root; `AssistantAgent` (`assistant-agent.ts`) — the root of a user's permanent conversation; `DeepAgent`
+ * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat/chat-agent.ts`) — a conversation's
+ * root; `AssistantAgent` (`chat/assistant-agent.ts`) — the root of a user's permanent conversation; `DeepAgent`
  * (`deep/deep-agent.ts`); `Trainer` (`training/trainer.ts`) — a training's root; `MemoryReview`
  * (`review/memory-review.ts`) — a nightly review's root; `CliAgent` (`cli/cli-agent.ts`) — an agent whose turns a CLI
  * on the user's computer runs. The methods

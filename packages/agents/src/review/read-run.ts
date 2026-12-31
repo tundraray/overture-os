@@ -4,18 +4,14 @@ import type { Logger } from '@overture-os/common';
 import { READ_RUN_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
 
-import { agentTaskInputOf } from '../session/sessions';
-import {
-  refused,
-  type OutsideAgentTool,
-  type ToolRunResult,
-} from '../tools/tool';
+import { agentTaskInputOf } from '../session';
+import { refused, type OutsideAgentTool, type ToolRunResult } from '../tools';
 import {
   pastRunTree,
   readPastRun,
   storedAnswer,
   type PastRunDeps,
-} from '../training/past-run';
+} from '../training';
 
 const RunArgsSchema = z.object({
   run: z.uuid().describe('The id of a run, as your task lists it'),

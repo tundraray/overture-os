@@ -5,7 +5,7 @@ import {
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
 
-import { hasOpenQuestion } from '../session/task-tree';
+import { hasOpenQuestion } from '../session';
 
 /** Failures a retry of the same turn would hit again: the quota, the disabled account and the model's refusal, whose messages are not sent again. */
 const UNRETRYABLE_REASONS: readonly string[] = [

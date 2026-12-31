@@ -12,18 +12,22 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import type { TurnWork } from '../agent/base-agent';
-import { entriesOf } from '../agent/step/deliver';
 import {
+  entriesOf,
   failedEvent,
   FAILURE_REASONS,
   stepLogFields,
-} from '../agent/step/step-common';
-import { STEP_RESERVE_MS } from '../apps/local-action-runs';
-import { foldCalls } from '../session/call-state';
-import { attachedFiles, type HistoryEntry } from '../session/history-entries';
-import { cutText, readToolResultSettings } from '../tools/results/large-result';
+  type TurnWork,
+} from '../agent';
+import { STEP_RESERVE_MS } from '../apps';
+import {
+  agentOwner,
+  attachedFiles,
+  foldCalls,
+  type HistoryEntry,
+} from '../session';
+import { cutText } from '../shared';
+import { readToolResultSettings } from '../tools';
 
 import { ActionCalls } from './action-calls';
 import { AttachedTurn, type RunningCli, type TurnRole } from './attached-turn';

@@ -11,10 +11,14 @@ import type {
   StepResult,
 } from '@overture-os/runtime';
 
-import { isDelegated, type CallState } from '../../session/call-state';
-import type { NewHistoryEntry } from '../../session/history';
-import { stopEvent, type ResumeMark } from '../../session/resume';
-import type { Session } from '../../session/sessions';
+import {
+  isDelegated,
+  stopEvent,
+  type CallState,
+  type NewHistoryEntry,
+  type ResumeMark,
+  type Session,
+} from '../../session';
 import type { BaseAgent } from '../base-agent';
 
 import { resumeMarkOf, startsTurn } from './deliver';

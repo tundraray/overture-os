@@ -11,17 +11,16 @@ import {
   type Script,
 } from '@overture-os/contracts';
 
-import { envelope } from '../../model/provider-messages';
-import type { CallState } from '../../session/call-state';
-import type { AnswerCall, ProcedureValue } from '../../session/history-entries';
-import { INTERRUPTED_RUN_TEXTS } from '../../tools/run-code/run-texts';
+import { envelope } from '../../model';
+import type { AnswerCall, CallState, ProcedureValue } from '../../session';
 import {
   checkFields,
+  INTERRUPTED_RUN_TEXTS,
   procedureArgsSchema,
+  scriptToolName,
   type FieldValues,
-} from '../../tools/run-code/typed-fields';
-import { scriptToolName } from '../../tools/script-tool-name';
-import type { InCommitAgentTool } from '../../tools/tool';
+  type InCommitAgentTool,
+} from '../../tools';
 
 type Binding = ProcedureOperation['inputs'][number];
 type JsonValue = FieldValues[string];

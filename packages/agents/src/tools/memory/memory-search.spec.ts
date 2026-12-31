@@ -3,8 +3,8 @@ import type { VectorStoreSettings } from '@overture-os/contracts';
 import type { SearchableMemoryRow } from '@overture-os/db';
 import type { Clock } from '@overture-os/runtime';
 
-import type { EmbeddingVerdict } from '../../access-gate';
 import { AgentsEmbeddings } from '../../model/embeddings/embeddings';
+import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
   createProviderRegistryDouble,
   createScriptedEmbeddings,

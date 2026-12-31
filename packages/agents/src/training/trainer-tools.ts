@@ -22,26 +22,24 @@ import type {
 } from '@overture-os/db';
 import type { TaskControl } from '@overture-os/runtime';
 
-import type { AccessGate } from '../access-gate';
-import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
-import type { History } from '../session/history';
+import type { History } from '../session';
+import type { AccessGate } from '../shared';
 import {
   pinnedSkills,
+  REPORT_PLATFORM_RULE,
   type RecordHeader,
   type RecordLibrary,
-} from '../start/record-library';
+} from '../start';
 import {
   pageAnswer,
   PageArgsShape,
   readPage,
-} from '../tools/results/large-result';
-import {
   refused,
   type OutsideAgentTool,
   type ToolCaller,
+  type ToolRegistry,
   type ToolRunResult,
-} from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+} from '../tools';
 
 import { behaviourProfile } from './behaviour-profile';
 import {

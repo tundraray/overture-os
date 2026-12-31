@@ -6,21 +6,20 @@ import type {
 } from '@overture-os/db';
 import type { Task, TaskControl } from '@overture-os/runtime';
 
-import { reportOf } from '../agent/step/deliver';
-import { foldCalls } from '../session/call-state';
-import type { History } from '../session/history';
-import { taskQuestion } from '../start/brief';
+import { reportOf } from '../agent';
+import { foldCalls, type History } from '../session';
+import { maskValue } from '../shared';
+import { taskQuestion } from '../start';
 import {
   fullChars,
-  maskValue,
   readToolResultSettings,
   resultForModel,
-} from '../tools/results/large-result';
-import type { ToolRunResult } from '../tools/tool';
+  type ToolRunResult,
+} from '../tools';
 
 import type { ProfiledCall } from './behaviour-profile';
+import { runTasks } from './mark';
 import { reAsksOf } from './training-reads';
-import { runTasks } from './training-tree';
 
 /** The most characters of a task's first phrase in a list of past runs. */
 const FIRST_PHRASE_MAX = 200;

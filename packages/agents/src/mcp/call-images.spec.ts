@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { createLogger } from '@overture-os/common';
 
+import type { BytesSave, FileWrite } from '../files/conversation-files';
+
 import { saveCallImages } from './call-images';
-import type { BytesSave, FileWrite } from './conversation-files';
 
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 

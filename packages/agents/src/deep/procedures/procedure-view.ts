@@ -3,8 +3,8 @@ import type {
   ProcedureDefinition,
 } from '@overture-os/contracts';
 
-import { jsonObjectOf } from '../../json-object';
-import { launchedAgentIds, type CallState } from '../../session/call-state';
+import { launchedAgentIds, type CallState } from '../../session';
+import { jsonObjectOf } from '../../shared';
 
 type OperationView = ProcedureCallView['operations'][number];
 

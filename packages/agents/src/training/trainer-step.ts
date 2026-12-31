@@ -26,21 +26,17 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
-import { withPrelude } from '../agent/step/prelude';
-import type { StepPrelude } from '../agent/step/step-common';
-import type { NewHistoryEntry } from '../session/history';
 import {
-  auditStartRefusal,
-  resolveStart,
-  type StartRefusal,
-} from '../start/resolve-start';
-import type { RunStart } from '../start/run-definition';
-import {
-  startChild,
-  type StartChildRequest,
-} from '../tools/agents/start-child';
+  entriesOf,
+  reportOf,
+  startsTurn,
+  withPrelude,
+  type SessionHistory,
+  type StepPrelude,
+} from '../agent';
+import { agentOwner, type NewHistoryEntry, type RunStart } from '../session';
+import { auditStartRefusal, resolveStart, type StartRefusal } from '../start';
+import { startChild, type StartChildRequest } from '../tools';
 
 import {
   assessOne,
@@ -59,6 +55,7 @@ import {
   type PastTask,
   type RunText,
 } from './judge';
+import { selfLearningSettings } from './mark';
 import { runsOf } from './past-run';
 import {
   attemptTaskNumbers,
@@ -83,7 +80,7 @@ import {
   type RunStatuses,
 } from './stopped-runs';
 import type { Trainer } from './trainer';
-import { reAsksOf, selfLearningSettings } from './training-reads';
+import { reAsksOf } from './training-reads';
 
 /** Why a past task its owner deleted, or one of a project the starter does not see, leaves the round. */
 const PAST_UNAVAILABLE = 'The past task is not available.';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunStart } from '../../start/run-definition';
+import type { RunStart } from '../../session/run-start';
 
 import { memoryCheckReason, memoryTarget } from './memory-tools';
 

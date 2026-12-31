@@ -27,19 +27,20 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 
-import { OwnerDisabledError } from '../../access-gate';
-import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
+import { ConversationFiles, FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files';
 import {
+  AGENTS_CONFIG,
   CODE_RUN_RESULT_MAX_BYTES,
+  CODE_RUNNER,
+  MASK_SECRETS,
+  maskValue,
+  OwnerDisabledError,
   type AgentsConfig,
   type CodeRunConfig,
-} from '../../config';
-import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
-import { ConversationFiles } from '../../files/conversation-files';
-import { CallRecords } from '../../session/call-records';
+} from '../../shared';
+import { CallRecords } from '../call-records';
 import { CodeCalls, type CodeCallScope } from '../code-call';
 import {
-  maskValue,
   readToolResultSettings,
   resultForModel,
 } from '../results/large-result';

@@ -6,11 +6,11 @@ import {
 import type { SessionTask, TrainingRow } from '@overture-os/db';
 import type { StepContext, Task } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
+import { agentOwner } from '../session';
 
+import { runTasks } from './mark';
 import { attemptTaskNumbers, poolWrite } from './pool';
 import type { Trainer } from './trainer';
-import { runTasks } from './training-tree';
 
 const { completed } = SessionTaskStatusSchema.enum;
 

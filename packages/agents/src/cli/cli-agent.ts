@@ -11,11 +11,11 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { BaseAgent, type TurnWork } from '../agent/base-agent';
-import { CLI_TURNS, ON_TEXT_DELTA } from '../agents.tokens';
-import { MidStepQuestions } from '../mcp/mid-step-questions';
-import type { OnTextDelta } from '../model/model-client';
-import type { CallState } from '../session/call-state';
+import { BaseAgent, type TurnWork } from '../agent';
+import { MidStepQuestions } from '../mcp';
+import type { OnTextDelta } from '../model';
+import type { CallState } from '../session';
+import { CLI_TURNS, ON_TEXT_DELTA } from '../shared';
 
 import { runCliStep } from './cli-step';
 import type { CliTurns } from './cli-turns';

@@ -5,11 +5,11 @@ import {
 } from '@overture-os/contracts';
 import type { DocumentRow } from '@overture-os/db';
 
-import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryContent,
   HistoryEntry,
-} from '../../session/history-entries';
+  NewHistoryEntry,
+} from '../../session';
 import type { FinalSubagentReport } from '../step/delegation';
 
 /** The entry is the chat's request to go on from the cut-off answer right before it. */

@@ -9,27 +9,23 @@ import {
   type FileSummary,
 } from '@overture-os/contracts';
 
-import type { AccessAudit } from '../../access-gate';
-import type { ConversationFiles } from '../../files/conversation-files';
-import { unescapeData } from '../../model/provider-messages';
-import type { History } from '../../session/history';
-import type { Sessions } from '../../session/sessions';
-import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
+import type { ConversationFiles } from '../../files';
+import { unescapeData } from '../../model';
+import type { History, Sessions } from '../../session';
+import type { AccessAudit } from '../../shared';
 import {
   auditStartRefusal,
+  briefJson,
+  DeepAgentBriefSchema,
   resolveNamedStart,
+  startLogFields,
   type NamedStartResolution,
   type StartDeps,
-} from '../../start/resolve-start';
+} from '../../start';
 import type { InCommitAgentTool } from '../tool';
 
 import { CHILD_FILES_ARG, CHOSEN_RULE, WAITING_RULE } from './start-agent';
-import {
-  refuseMissingFile,
-  refuseStart,
-  startChild,
-  startLogFields,
-} from './start-child';
+import { refuseMissingFile, refuseStart, startChild } from './start-child';
 
 /** Arguments of `start_deep_agent`: the name of the deep agent and the brief. */
 const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({

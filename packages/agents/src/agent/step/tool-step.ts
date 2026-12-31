@@ -17,56 +17,52 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { OwnerDisabledError } from '../../access-gate';
 import {
   checkAction,
   namedAction,
   type ActionRefusal,
   type NamedAction,
-} from '../../apps/action-check';
-import { saveCallImages, type SavedImages } from '../../files/call-images';
+} from '../../apps';
+import { saveCallImages, type SavedImages } from '../../mcp';
 import {
-  lostEnding,
-  procedureStoredResult,
-  type CallEnding,
-} from '../../session/call-records';
-import {
+  agentOwner,
   isDelegated,
+  isQuestion,
   requestedName,
   type CallState,
-} from '../../session/call-state';
-import type { HistoryEntry, ToolGrant } from '../../session/history-entries';
-import { isQuestion } from '../../session/task-tree';
-import {
-  checkCall,
-  isInCommit,
-  reportCheck,
-  type ResolvedCall,
-} from '../../tools/call-check';
-import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
-import { startScriptTask } from '../../tools/run-code/code-run-task';
-import type { BackgroundExecution, ToolCaller } from '../../tools/tool';
-import type { NotSent, ToolExecution } from '../../tools/tool-execution';
-import {
-  callTarget,
-  callTargetOf,
-  isMcp,
-  loggedArgsOf,
-} from '../../tools/tool-registry';
-import type {
-  ConfirmationRequest,
-  ConfirmContext,
-  ConfirmedSend,
-} from '../../tools/tool-runner';
-import { agentOwner, type AgentState } from '../agent-state';
-import type { BaseAgent } from '../base-agent';
+  type HistoryEntry,
+  type ToolGrant,
+} from '../../session';
+import { OwnerDisabledError } from '../../shared';
 import {
   answeredByTheUser,
   ATTENDED_ONLY_REFUSAL,
   callRule,
+  callTarget,
+  callTargetOf,
+  checkCall,
+  isInCommit,
+  isMcp,
+  LOAD_TOOLS_TOOL,
+  loggedArgsOf,
+  lostEnding,
   planRefusal,
+  procedureStoredResult,
+  reportCheck,
+  startScriptTask,
+  type BackgroundExecution,
+  type CallEnding,
   type CallRuling,
-} from '../rules/call-rule';
+  type ConfirmationRequest,
+  type ConfirmContext,
+  type ConfirmedSend,
+  type NotSent,
+  type ResolvedCall,
+  type ToolCaller,
+  type ToolExecution,
+} from '../../tools';
+import { type AgentState } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import { awaitsLoading } from '../rules/request-tools';
 import { sourcesOfTurn } from '../rules/turn-rules';
 

@@ -8,9 +8,8 @@ import {
 } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
 
-import type { ToolAccess } from '../access-gate';
-import type { JsonSchemaObject } from '../model/mastra-turn';
-import type { ToolDisplay } from '../tools/tool';
+import type { JsonSchemaObject } from '../model';
+import { mcpToolName, type ToolAccess } from '../shared';
 
 /** A schema property that carries a human title. */
 const TitledSchema = z.object({ title: z.string().min(1) });
@@ -201,31 +200,6 @@ export function newToolsAfterRefresh(
     .map((tool) => tool.tool);
 }
 
-const MCP_TOOL_PREFIX = 'mcp';
-
-export function mcpToolName(serverId: string, tool: string): string {
-  return `${MCP_TOOL_PREFIX}__${serverId}__${tool}`;
-}
-
-/** The name has the shape of an MCP tool's (`mcpToolName`); every other tool is the platform's. */
-export function isMcpToolName(name: string): boolean {
-  return name.startsWith(`${MCP_TOOL_PREFIX}__`);
-}
-
-/**
- * The server and the tool of a name in the shape `mcpToolName` builds; `null` for any other name. A server's name
- * is kebab-case, so the first `__` after the prefix ends it.
- */
-export function mcpToolNameParts(
-  name: string,
-): { readonly server: string; readonly tool: string } | null {
-  if (!isMcpToolName(name)) return null;
-  const rest = name.slice(`${MCP_TOOL_PREFIX}__`.length);
-  const split = rest.indexOf('__');
-  if (split <= 0 || split + 2 === rest.length) return null;
-  return { server: rest.slice(0, split), tool: rest.slice(split + 2) };
-}
-
 /** The MCP Apps part of a listed tool's `_meta`; a malformed one is read as absent. */
 const ToolUiMetaSchema = z.object({
   ui: z.object({
@@ -300,4 +274,16 @@ function titlesIn(schema: unknown, prefix: string): [string, string][] {
     }),
     ...titlesIn(items, prefix),
   ];
+}
+
+/**
+ * How a tool call reads for the user: for an MCP tool the server's title of the tool and the labels of
+ * its arguments by key, a nested one by its dotted path without list indexes (`message.to`); for a saved script its description and its code. Built when a view is read, never
+ * stored; a tool or an argument without a title has none. Another built-in tool has none: the web takes its
+ * labels from its catalogue by the tool's name.
+ */
+export interface ToolDisplay {
+  readonly toolTitle?: string;
+  readonly argLabels?: Readonly<Record<string, string>>;
+  readonly scriptCode?: string;
 }

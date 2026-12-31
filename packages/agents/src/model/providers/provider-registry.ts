@@ -21,8 +21,7 @@ import {
   type ModelProviderRow,
 } from '@overture-os/db';
 
-import { SECRET_MARK } from '../../access-gate';
-import { AGENTS_LOGGER } from '../../agents.tokens';
+import { AGENTS_LOGGER, SECRET_MARK } from '../../shared';
 
 import { providerAdapter } from './adapters';
 import {

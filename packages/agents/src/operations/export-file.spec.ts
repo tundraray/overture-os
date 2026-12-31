@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { HistoryEntryKind } from '@overture-os/contracts';
 
+import type { HistoryEntry } from '../session/history-entries';
+
 import { exportedEntries, filesExceedExportLimit } from './export-file';
-import type { HistoryEntry } from './history-entries';
 
 // the files of the tree are measured in base64 against 25 MiB before any byte is read — exactly the
 // limit passes, one character more does not, and every file is padded to its own group of three bytes. The text of

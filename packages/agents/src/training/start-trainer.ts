@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import type { Logger } from '@overture-os/common';
 import {
-  choosesTrainer,
   START_TRAINER_TOOL,
   TEST_RUN_DESCRIPTION_MAX,
   TRAINER_BUILTIN_KEY,
@@ -16,49 +15,43 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
+import { ConversationFiles } from '../files';
+import { AgentsProviders } from '../model';
+import { History, Sessions } from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { ConversationFiles } from '../files/conversation-files';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import { History, type UserMessageEntry } from '../session/history';
-import { Sessions } from '../session/sessions';
-import type { RecordLibrary } from '../start/record-library';
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+} from '../shared';
 import {
   auditStartRefusal,
   resolveStart,
+  startLogFields,
+  type RecordLibrary,
   type StartResolution,
-} from '../start/resolve-start';
-import { CHILD_FILES_ARG, WAITING_RULE } from '../tools/agents/start-agent';
+} from '../start';
 import {
+  CHILD_FILES_ARG,
+  refused,
   refuseMissingFile,
   refuseStart,
   startChild,
-  startLogFields,
-} from '../tools/agents/start-child';
-import { refused, type AgentTool, type InCommitAgentTool } from '../tools/tool';
+  WAITING_RULE,
+  type AgentTool,
+  type InCommitAgentTool,
+} from '../tools';
 
+import {
+  awaitsTrainer,
+  selfLearningSettings,
+  testRunRunningText,
+} from './mark';
 import { TEST_RUN_POOL_TASKS } from './pool';
-import { testRunRunningText } from './trainer-revival';
-import { selfLearningSettings } from './training-reads';
-
-/** The root's last message asks for the trainer, and none was started since it. */
-export async function awaitsTrainer(
-  messageRows: Pick<MessagesRepository, 'succeededSinceLastMessage'>,
-  rootId: string,
-  last: UserMessageEntry,
-): Promise<boolean> {
-  return (
-    choosesTrainer(last.content.tools) &&
-    !(await messageRows.succeededSinceLastMessage(rootId, START_TRAINER_TOOL))
-  );
-}
 
 const StartTrainerArgsSchema = z.object({
   description: z

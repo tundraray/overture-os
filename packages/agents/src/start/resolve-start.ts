@@ -9,16 +9,15 @@ import {
   type StartRefusedError,
 } from '@overture-os/contracts';
 
+import { modelDeniedEntry, unescapeData, type AgentsProviders } from '../model';
+import type { RunStart } from '../session';
 import {
   OwnerDisabledError,
   type AccessAudit,
   type AccessDeniedEntry,
   type AccessGate,
   type ModelRefusalReason,
-} from '../access-gate';
-import { modelDeniedEntry } from '../model/model-client';
-import { unescapeData } from '../model/provider-messages';
-import type { AgentsProviders } from '../model/providers/provider-registry';
+} from '../shared';
 
 import { cliExecutorOf, cliRun } from './cli-start';
 import {
@@ -27,7 +26,6 @@ import {
   type ResolvedAgent,
   type ResolvedRecord,
 } from './record-library';
-import type { RunStart } from './run-definition';
 
 /**
  * Where a start takes its version. Only `builtin` and `record` ask the library; the others repeat a start the run

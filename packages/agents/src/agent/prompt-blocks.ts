@@ -16,13 +16,11 @@ import {
 } from '@overture-os/db';
 import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
 
-import { AGENTS_CONFIG } from '../agents.tokens';
-import { assistantNameOf, type AgentsConfig } from '../config';
-import { escapeData } from '../model/provider-messages';
-import { memoryBlock } from '../tools/memory/memory-tools';
-import { readToolResultSettings } from '../tools/results/large-result';
+import { escapeData } from '../model';
+import { agentOwner } from '../session';
+import { AGENTS_CONFIG, assistantNameOf, type AgentsConfig } from '../shared';
+import { memoryBlock, readToolResultSettings } from '../tools';
 
-import { agentOwner } from './agent-state';
 import { turnContextOf, type TurnContext } from './step/turn-context';
 
 /** The line before the administrator's text: no envelope, it is instructions. */

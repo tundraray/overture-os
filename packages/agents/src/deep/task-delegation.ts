@@ -13,23 +13,30 @@ import {
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
-import type { CallEnding } from '../session/call-records';
-import type { CallState } from '../session/call-state';
-import type { History } from '../session/history';
-import type { HistoryEntry } from '../session/history-entries';
-import { AnswerFieldSchema } from '../session/sessions';
-import { briefOfTask, type DeepAgentBrief } from '../start/brief';
-import { descriptionLine } from '../start/chat-listing';
-import { childTooDeep, startChild } from '../tools/agents/start-child';
-import { resultForModel } from '../tools/results/large-result';
-import type {
-  InCommitAgentTool,
-  ToolCaller,
-  ToolDeclaration,
-} from '../tools/tool';
+import {
+  AnswerFieldSchema,
+  type CallState,
+  type History,
+  type HistoryEntry,
+} from '../session';
+import {
+  briefOfTask,
+  delegationTeam,
+  descriptionLine,
+  subagentStart,
+  type DeepAgentBrief,
+} from '../start';
+import {
+  childTooDeep,
+  resultForModel,
+  startChild,
+  type CallEnding,
+  type InCommitAgentTool,
+  type ToolCaller,
+  type ToolDeclaration,
+} from '../tools';
 
 import type { DeepAgent } from './deep-agent';
-import { delegationTeam, subagentStart } from './deep-definition';
 import {
   decideDelegations,
   itemText,

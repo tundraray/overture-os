@@ -24,7 +24,7 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER } from '../agents.tokens';
+import { AGENTS_LOGGER } from '../shared';
 
 import { MessageMarksSchema } from './message-marks';
 import { resumeOf } from './resume';

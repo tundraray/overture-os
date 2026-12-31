@@ -2,17 +2,15 @@ import { activityPath, type ThreadFile } from '@overture-os/contracts';
 import type { ActivityRow, SessionTask } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
-import { fileLine } from '../../files/agent-files';
-import { envelope, MODEL_AUTHOR } from '../../model/provider-messages';
-import type { NewHistoryEntry } from '../../session/history';
-import type { StateSection } from '../../session/history-entries';
-import type { RunningScript } from '../../session/task-tree';
+import { fileLine } from '../../files';
+import { envelope, MODEL_AUTHOR } from '../../model';
 import {
-  startedWork,
-  type AgentSnapshot,
-} from '../../tools/agents/agent-control-tools';
-import { taskLine } from '../../tools/task-list/task-list-rules';
-import { agentOwner } from '../agent-state';
+  agentOwner,
+  type NewHistoryEntry,
+  type RunningScript,
+  type StateSection,
+} from '../../session';
+import { startedWork, taskLine, type AgentSnapshot } from '../../tools';
 import type { BaseAgent } from '../base-agent';
 
 /** The assistant's activities its model is told of, each with its address. */

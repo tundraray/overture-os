@@ -12,9 +12,9 @@ import type {
   ToolResultsRepository,
 } from '@overture-os/db';
 
-import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
-import type { CallRecords } from '../../session/call-records';
+import type { AgentsConfig } from '../../shared/config';
+import type { CallRecords } from '../call-records';
 import type { CodeCalls } from '../code-call';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';

@@ -12,9 +12,8 @@ import type {
 } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { failedEvent, interruptedEvent } from '../agent/step/step-common';
-import type { NewHistoryEntry } from '../session/history';
+import { failedEvent, interruptedEvent } from '../agent';
+import { agentOwner, type NewHistoryEntry } from '../session';
 
 import type { ActionCalls } from './action-calls';
 import type { CliAgent } from './cli-agent';

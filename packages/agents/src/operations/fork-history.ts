@@ -6,8 +6,7 @@ import {
 } from '@overture-os/contracts';
 import { isFinished, type Task, type TaskControl } from '@overture-os/runtime';
 
-import type { HistoryEntry } from '../session/history-entries';
-import { isQuestion } from '../session/task-tree';
+import { isQuestion, type HistoryEntry } from '../session';
 
 import type { ForkBoundary } from './agent-sessions';
 import { agentNotFound } from './operation-support';

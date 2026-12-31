@@ -6,7 +6,7 @@ import type {
   CliTurnResult,
 } from '@overture-os/contracts';
 
-import type { DesktopAddress } from '../apps/local-actions';
+import type { DesktopAddress } from '../apps';
 
 /**
  * What became of a batch of events: accepted through this number; `invalid` — an event is missing, and the turn is

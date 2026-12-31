@@ -4,15 +4,19 @@ import {
   type CompactionFailureReason,
 } from '@overture-os/contracts';
 
-import type { ModelAnswer } from '../../model/model-client';
-import { previewCharsOf, resultText } from '../../model/provider-messages';
-import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
-import type { NewHistoryEntry } from '../../session/history';
+import {
+  previewCharsOf,
+  resultText,
+  tokensOfBytes,
+  utf8Bytes,
+  type ModelAnswer,
+} from '../../model';
 import {
   withoutInnerCalls,
   type HistoryEntry,
+  type NewHistoryEntry,
   type RequestStart,
-} from '../../session/history-entries';
+} from '../../session';
 
 import { startText } from './request-start';
 

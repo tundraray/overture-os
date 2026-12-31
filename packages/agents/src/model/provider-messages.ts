@@ -8,15 +8,16 @@ import {
   type ReasoningLevel,
 } from '@overture-os/contracts';
 
-import { foldCalls, requestedName } from '../session/call-state';
 import {
+  foldCalls,
+  requestedName,
   withoutInnerCalls,
   type AgentToolDefinition,
   type HistoryContent,
   type HistoryEntry,
   type RequestTool,
-} from '../session/history-entries';
-import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
+} from '../session';
+import { cutText, STORED_RESULT_MARK } from '../shared';
 
 import type {
   AgentToolCall,

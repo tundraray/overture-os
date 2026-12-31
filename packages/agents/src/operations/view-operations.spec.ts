@@ -9,8 +9,8 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import { AgentsError } from '../errors';
 import type { Session } from '../session/sessions';
+import { AgentsError } from '../shared/errors';
 
 import { ViewOperations } from './view-operations';
 

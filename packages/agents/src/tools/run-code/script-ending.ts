@@ -7,12 +7,9 @@ import type {
 } from '@overture-os/contracts';
 import type { Task, TaskFailure } from '@overture-os/runtime';
 
-import {
-  INTERRUPTED_RUN_TEXTS,
-  STOPPED_BY_USER_TEXT,
-} from '../tools/run-code/run-texts';
+import { ScriptTaskInputSchema, scriptTasksOf } from '../../session';
 
-import { ScriptTaskInputSchema, scriptTasksOf } from './task-tree';
+import { INTERRUPTED_RUN_TEXTS, STOPPED_BY_USER_TEXT } from './run-texts';
 
 /** Why the task of a background script fails: the script itself failed, or its run was lost with the server. */
 export const SCRIPT_FAILURE = {

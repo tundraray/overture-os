@@ -6,10 +6,9 @@ import {
 import type { SessionPatch } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 
-import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
-import type { NewHistoryEntry } from '../../session/history';
-import type { Session } from '../../session/sessions';
-import { agentOwner, type SessionHistory } from '../agent-state';
+import { tokensOfBytes, utf8Bytes } from '../../model';
+import { agentOwner, type NewHistoryEntry, type Session } from '../../session';
+import { type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import {
   compactionFailureOutcome,

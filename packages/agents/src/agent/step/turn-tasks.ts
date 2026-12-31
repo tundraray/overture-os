@@ -4,10 +4,13 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import type { NewHistoryEntry } from '../../session/history';
-import type { HistoryEntry } from '../../session/history-entries';
-import { TrackerWorkSchema, type TrackerWork } from '../../session/task-tree';
-import { agentOwner } from '../agent-state';
+import {
+  agentOwner,
+  TrackerWorkSchema,
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type TrackerWork,
+} from '../../session';
 import type { BaseAgent } from '../base-agent';
 import { lastTurnEnd, owesAnswer } from '../rules/turn-rules';
 

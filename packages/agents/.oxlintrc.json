@@ -4,6 +4,28 @@
     "node": true
   },
   "rules": {
+    // The folders of `src`, lowest first: a folder imports only the ones before it, through their index.
+    "overture/folder-order": [
+      "error",
+      [
+        "shared",
+        "session",
+        "files",
+        "model",
+        "start",
+        "mcp",
+        "training/mark",
+        "tools",
+        "apps",
+        "agent",
+        "deep",
+        "cli",
+        "training",
+        "review",
+        "chat",
+        "operations"
+      ]
+    ],
     // The one package that declares Mastra: the shared list without the Mastra ban, plus the rule
     // that its code builds no SQL — every table query lives in the repositories of @overture-os/db.
     "no-restricted-imports": [
@@ -28,9 +50,10 @@
   },
   "overrides": [
     {
-      // Tests check rows with raw queries: the same list without the drizzle-orm ban.
+      // Tests check rows with raw queries: the same list without the drizzle-orm ban. They import files directly.
       "files": ["**/*.spec.ts", "test/**"],
       "rules": {
+        "overture/folder-order": "off",
         "no-restricted-imports": [
           "error",
           {

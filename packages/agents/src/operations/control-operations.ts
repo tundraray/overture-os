@@ -34,22 +34,31 @@ import {
   type TaskFailure,
 } from '@overture-os/runtime';
 
-import { conversationGrantEntry, type AccessAudit } from '../access-gate';
-import { OwnTools } from '../agent/own-tools';
-import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
-import { AgentsError } from '../errors';
-import { McpAccounts } from '../mcp/mcp-accounts';
-import { hasOpenDelegation } from '../session/call-state';
-import { signalChange } from '../session/conversation-signal';
-import { History } from '../session/history';
-import { messagePayload } from '../session/resume';
-import { STOPPED_BY_USER } from '../session/script-ending';
-import { revivedInputOf } from '../session/sessions';
-import { isQuestion, isScript } from '../session/task-tree';
-import { RuntimeTools } from '../tools/agents/runtime-tools';
-import { connectMismatch } from '../tools/connect-server';
-import { ToolRegistry } from '../tools/tool-registry';
-import { trainingMember } from '../training/training-tree';
+import { OwnTools } from '../agent';
+import { McpAccounts } from '../mcp';
+import {
+  hasOpenDelegation,
+  History,
+  isQuestion,
+  isScript,
+  messagePayload,
+  revivedInputOf,
+  signalChange,
+} from '../session';
+import {
+  ACCESS_AUDIT,
+  AGENTS_LOGGER,
+  AgentsError,
+  conversationGrantEntry,
+  type AccessAudit,
+} from '../shared';
+import {
+  connectMismatch,
+  RuntimeTools,
+  STOPPED_BY_USER,
+  ToolRegistry,
+} from '../tools';
+import { trainingMember } from '../training/mark';
 
 import type {
   AgentRef,

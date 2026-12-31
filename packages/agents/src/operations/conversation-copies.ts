@@ -18,25 +18,19 @@ import {
 } from '@overture-os/db';
 import { Inbox, TaskControl } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
-import { ConversationFiles } from '../files/conversation-files';
-import { exceedsFileLimit } from '../files/file-rules';
-import { interruptedResults } from '../session/call-records';
-import { openCalls } from '../session/call-state';
-import { History } from '../session/history';
-import { attachedFiles, callIdOf } from '../session/history-entries';
+import { ConversationFiles, exceedsFileLimit } from '../files';
 import {
-  importedEntries,
-  importedTitle,
-  mentionedRootsByFile,
-  parseImportFile,
-  withNewFileIds,
-  withNewReportDocuments,
-} from '../session/import-file';
-import { descriptionOf, Sessions } from '../session/sessions';
-import type { RecordLibrary } from '../start/record-library';
-import type { RunStart } from '../start/run-definition';
-import { NotepadDocuments } from '../tools/notepad/notepad-documents';
+  attachedFiles,
+  callIdOf,
+  descriptionOf,
+  History,
+  openCalls,
+  Sessions,
+  type RunStart,
+} from '../session';
+import { AGENTS_LOGGER, RECORD_LIBRARY } from '../shared';
+import { AgentStarts, type RecordLibrary } from '../start';
+import { interruptedResults, NotepadDocuments } from '../tools';
 
 import type {
   ForkBoundary,
@@ -45,7 +39,6 @@ import type {
   ImportRequest,
   ImportResult,
 } from './agent-sessions';
-import { AgentStarts } from './agent-starts';
 import {
   FIRST_COPIED_SEQ,
   FORKED_REASON,
@@ -53,6 +46,14 @@ import {
   inheritedThrough,
   readForkRefusal,
 } from './fork-history';
+import {
+  importedEntries,
+  importedTitle,
+  mentionedRootsByFile,
+  parseImportFile,
+  withNewFileIds,
+  withNewReportDocuments,
+} from './import-file';
 
 /** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
 const IMPORT_INSERT_CHUNK = 2000;

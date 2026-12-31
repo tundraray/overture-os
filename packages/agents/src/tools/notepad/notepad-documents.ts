@@ -16,7 +16,7 @@ import {
   type StoredDocumentRow,
 } from '@overture-os/db';
 
-import { AGENTS_LOGGER } from '../../agents.tokens';
+import { AGENTS_LOGGER } from '../../shared';
 
 import { editDocument, type DocumentEdit } from './edit-document';
 

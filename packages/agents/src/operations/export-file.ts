@@ -12,7 +12,7 @@ import {
   HistoryContentSchemas,
   type AnswerCall,
   type HistoryEntry,
-} from './history-entries';
+} from '../session';
 
 /** The mark of an export file; a file without it is not one (history-organisation DD «Файл выгрузки»). */
 export const EXPORT_FORMAT = 'overture-os.conversation';

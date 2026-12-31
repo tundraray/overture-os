@@ -13,20 +13,24 @@ import {
 } from '@overture-os/db';
 import { TaskControl, withTxRetry } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER } from '../agents.tokens';
-import { exceedsFileLimit } from '../files/file-rules';
-import { hasOpenDelegation } from '../session/call-state';
-import { signalChange } from '../session/conversation-signal';
+import { exceedsFileLimit } from '../files';
+import {
+  hasOpenDelegation,
+  History,
+  ShownMessages,
+  signalChange,
+  toRootSession,
+  type RootSession,
+  type UserMessageEntry,
+} from '../session';
+import { AGENTS_LOGGER } from '../shared';
+
 import {
   EXPORT_FORMAT,
   exportedEntries,
   ExportFileSchema,
   filesExceedExportLimit,
-} from '../session/export-file';
-import { History, type UserMessageEntry } from '../session/history';
-import { toRootSession, type RootSession } from '../session/sessions';
-import { ShownMessages } from '../session/shown-messages';
-
+} from './export-file';
 import { asAgent } from './operation-support';
 
 /**

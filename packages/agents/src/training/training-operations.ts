@@ -13,12 +13,16 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
-import { ACCESS_AUDIT, ACCESS_GATE, AGENTS_LOGGER } from '../agents.tokens';
-import { AgentStarts } from '../operations/agent-starts';
-import { History } from '../session/history';
-import type { StartRefusal } from '../start/resolve-start';
-import { ToolRegistry } from '../tools/tool-registry';
+import { History } from '../session';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_LOGGER,
+  type AccessAudit,
+  type AccessGate,
+} from '../shared';
+import { AgentStarts, type StartRefusal } from '../start';
+import { ToolRegistry } from '../tools';
 
 import { POOL_TASKS } from './pool';
 import { roundTasks } from './training-reads';

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { PROJECT_FOLDER_ACTIONS } from '@overture-os/contracts';
 
-import { cutText, tailOf } from '../tools/results/large-result';
+import { cutText, tailOf } from '../shared';
 
 const CUT_START = '[the start of the output is left out]\n';
 

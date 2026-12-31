@@ -1,11 +1,12 @@
-import type { ForkPrefix } from '../model/provider-messages';
-import { foldCalls, type CallState } from '../session/call-state';
+import type { ForkPrefix } from '../model';
 import {
+  foldCalls,
   RequestStartSchema,
+  type CallState,
   type HistoryEntry,
   type RequestStart,
-} from '../session/history-entries';
-import type { Session } from '../session/sessions';
+  type Session,
+} from '../session';
 
 import type { BaseAgent } from './base-agent';
 import { withoutOldState } from './rules/request-start';
@@ -73,18 +74,4 @@ export async function loadState(
     lastSeq: entries.at(-1)?.seq ?? 0,
     calls: foldCalls(entries),
   };
-}
-
-/**
- * The owner of an agent's task. Only the platform's own work runs without an owner; an agent always runs for a user,
- * so a task without one is a broken invariant, not a case to handle.
- */
-export function agentOwner(task: {
-  readonly taskId: string;
-  readonly ownerId: string | null;
-}): string {
-  if (task.ownerId === null) {
-    throw new Error(`Agent task ${task.taskId} has no owner`);
-  }
-  return task.ownerId;
 }

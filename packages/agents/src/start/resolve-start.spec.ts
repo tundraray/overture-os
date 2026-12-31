@@ -5,7 +5,8 @@ import type {
   ModelPrice,
 } from '@overture-os/contracts';
 
-import { OwnerDisabledError, type AuditRecord } from '../access-gate';
+import type { RunStart } from '../session/run-start';
+import { OwnerDisabledError, type AuditRecord } from '../shared/access-gate';
 import {
   createAccessGateDouble,
   createLibraryDouble,
@@ -22,7 +23,6 @@ import {
   type NamedStartResolution,
   type StartSource,
 } from './resolve-start';
-import type { RunStart } from './run-definition';
 
 const HAIKU = 'anthropic/claude-haiku-5-5';
 const SONNET = 'anthropic/claude-sonnet-5-5';

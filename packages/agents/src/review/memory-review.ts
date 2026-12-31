@@ -2,16 +2,15 @@ import { Inject } from '@nestjs/common';
 
 import { MEMORY_TOOLS, READ_RUN_TOOL } from '@overture-os/contracts';
 
-import { agentOwner } from '../agent/agent-state';
-import { BaseAgent } from '../agent/base-agent';
-import type { InstructionBlocks } from '../agent/prompt-blocks';
+import { BaseAgent, type InstructionBlocks } from '../agent';
+import { agentOwner, type RunStart } from '../session';
+import { runDefinition, type RunDefinition } from '../start';
 import {
-  runDefinition,
-  type RunDefinition,
-  type RunStart,
-} from '../start/run-definition';
-import { memoryTarget } from '../tools/memory/memory-tools';
-import type { AgentTool, Attendance, MemoryTarget } from '../tools/tool';
+  memoryTarget,
+  type AgentTool,
+  type Attendance,
+  type MemoryTarget,
+} from '../tools';
 
 import { ReviewTools } from './review-tools';
 

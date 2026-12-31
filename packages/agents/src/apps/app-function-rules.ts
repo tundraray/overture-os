@@ -8,7 +8,7 @@ import type {
   McpAppRefusalReason,
 } from '@overture-os/contracts';
 
-import type { CodeRunConfig } from '../config';
+import type { CodeRunConfig } from '../shared';
 
 /**
  * The rules of an app function's run: its limits and how its end

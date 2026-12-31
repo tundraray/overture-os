@@ -13,8 +13,9 @@ import {
   type TrackerAccess,
 } from '@overture-os/contracts';
 
-import type { ToolGrant } from '../../session/history-entries';
-import type { Attendance } from '../../tools/tool';
+import type { ToolGrant } from '../session';
+
+import type { Attendance } from './tool';
 
 /** What the rule decides on, read by the step before it. */
 export interface CallRuleFacts {

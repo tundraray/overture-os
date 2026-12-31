@@ -28,24 +28,21 @@ import {
   TaskInterruptHooks,
 } from '@overture-os/runtime';
 
-import { AgentFactory } from './agent/agent-factory';
-import { agentOwner } from './agent/agent-state';
-import { writeDelivered } from './agent/step/deliver';
-import { writePartialAnswer } from './agent/step/partial-answer';
-import { closeSentCalls } from './agent/step/sent-calls';
-import { AGENTS_CONFIG, AGENTS_LOGGER } from './agents.tokens';
-import { endCliTurn } from './cli/cli-end';
-import type { AgentsConfig } from './config';
-import { ModelClient } from './model/model-client';
-import { logReviewSummary } from './review/review-summary';
-import { CallRecords } from './session/call-records';
-import { ConversationNews } from './session/conversation-news';
-import { History } from './session/history';
-import { AgentTaskInputSchema, Sessions } from './session/sessions';
-import { ScriptTaskInputSchema } from './session/task-tree';
-import { CodeRunTask } from './tools/run-code/code-run-task';
-import { ScriptChanges } from './tools/run-code/script-changes';
-import { ToolRegistry } from './tools/tool-registry';
+import { closeSentCalls, writeDelivered, writePartialAnswer } from './agent';
+import { AgentFactory } from './agent-factory';
+import { endCliTurn } from './cli';
+import { ModelClient } from './model';
+import { logReviewSummary } from './review';
+import {
+  agentOwner,
+  AgentTaskInputSchema,
+  ConversationNews,
+  History,
+  ScriptTaskInputSchema,
+  Sessions,
+} from './session';
+import { AGENTS_CONFIG, AGENTS_LOGGER, type AgentsConfig } from './shared';
+import { CallRecords, CodeRunTask, ScriptChanges, ToolRegistry } from './tools';
 
 /**
  * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`,

@@ -5,7 +5,7 @@ import type {
 } from '@overture-os/contracts';
 import type { ConversationCli } from '@overture-os/db';
 
-import type { RunStart } from './run-definition';
+import type { RunStart } from '../session';
 
 /** The CLI on the user's computer that runs the agent; `null` — a model does. */
 export function cliExecutorOf(version: AgentVersion): CliExecutor | null {

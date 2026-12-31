@@ -6,10 +6,13 @@ import {
   type ToolOutcome,
 } from '@overture-os/contracts';
 
-import { failedEvent, interruptedEvent } from '../agent/step/step-common';
-import { openCalls } from '../session/call-state';
-import type { NewHistoryEntry } from '../session/history';
-import type { AnswerCall, HistoryEntry } from '../session/history-entries';
+import { failedEvent, interruptedEvent } from '../agent';
+import {
+  openCalls,
+  type AnswerCall,
+  type HistoryEntry,
+  type NewHistoryEntry,
+} from '../session';
 
 /** A call of a CLI that has no result yet. */
 interface OpenCliCall {

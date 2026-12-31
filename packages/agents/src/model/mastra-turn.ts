@@ -8,8 +8,8 @@ import { createTool } from '@mastra/core/tools';
 import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
 import type { CallUsage } from '@overture-os/runtime';
 
-import { jsonObjectOf } from '../json-object';
-import type { AnswerPart, RequestTool } from '../session/history-entries';
+import type { AnswerPart, RequestTool } from '../session';
+import { jsonObjectOf } from '../shared';
 
 import {
   providerAdapter,

@@ -13,16 +13,13 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER } from '../agents.tokens';
-import { CliAgent } from '../cli/cli-agent';
-import { DeepAgent } from '../deep/deep-agent';
-import { MemoryReview } from '../review/memory-review';
-import { Trainer } from '../training/trainer';
-
-import { Agent } from './agent';
-import { AssistantAgent } from './assistant-agent';
-import type { BaseAgent } from './base-agent';
-import { ChatAgent } from './chat-agent';
+import { Agent, type BaseAgent } from './agent';
+import { AssistantAgent, ChatAgent } from './chat';
+import { CliAgent } from './cli';
+import { DeepAgent } from './deep';
+import { MemoryReview } from './review';
+import { AGENTS_LOGGER } from './shared';
+import { Trainer } from './training';
 
 /** The agent class of each agent task type. */
 const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {

@@ -4,18 +4,18 @@ import {
   type DeepAgentContent,
 } from '@overture-os/contracts';
 
+import { type RunStart } from '../session/run-start';
+
 import {
   DEEP_AGENT_RULES,
   LIST_DELEGATION_RULES,
   subagentStart,
-} from '../deep/deep-definition';
-
+} from './deep-definition';
 import { type RecordHeader } from './record-library';
 import {
   agentLines,
   runDefinition,
   type RunDefinition,
-  type RunStart,
 } from './run-definition';
 
 /** a subagent has every notepad tool but the past documents. */

@@ -6,9 +6,7 @@ import type {
 } from '@overture-os/db';
 import type { TaskControl, TaskEndHookInput } from '@overture-os/runtime';
 
-import type { History } from '../session/history';
-import type { HistoryEntry } from '../session/history-entries';
-import { agentTaskInputOf } from '../session/sessions';
+import { agentTaskInputOf, type History, type HistoryEntry } from '../session';
 
 const [REMEMBER_TOOL, , FORGET_TOOL] = MEMORY_TOOLS;
 

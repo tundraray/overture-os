@@ -17,29 +17,32 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentOwner, type AgentState } from '../agent/agent-state';
-import { BaseAgent } from '../agent/base-agent';
-import { withCoreAgentPolicy } from '../agent/core-policy';
-import { isBlank } from '../agent/rules/turn-rules';
-import type {
-  CallClosing,
-  Delegation,
-  DelegationInput,
-  FinalAnswer,
-  FinalSubagentReport,
-} from '../agent/step/delegation';
-import { entriesOf, reportOf } from '../agent/step/deliver';
-import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
-import type { TurnTools } from '../agent/step/turn-tools';
-import { MASK_SECRETS } from '../agents.tokens';
-import { procedureStoredResult } from '../session/call-records';
-import type { CallState } from '../session/call-state';
-import type { ProcedureValue } from '../session/history-entries';
-import { resultForModel } from '../tools/results/large-result';
-import type { AgentTool } from '../tools/tool';
-import type { SessionTool } from '../tools/tool-registry';
+import {
+  BaseAgent,
+  entriesOf,
+  isBlank,
+  reportOf,
+  withCoreAgentPolicy,
+  type AgentState,
+  type CallClosing,
+  type Delegation,
+  type DelegationInput,
+  type FinalAnswer,
+  type FinalSubagentReport,
+  type TurnAnswer,
+  type TurnEnd,
+  type TurnTools,
+} from '../agent';
+import { agentOwner, type CallState, type ProcedureValue } from '../session';
+import { MASK_SECRETS } from '../shared';
+import type { DeepAgentVersion } from '../start';
+import {
+  procedureStoredResult,
+  resultForModel,
+  type AgentTool,
+  type SessionTool,
+} from '../tools';
 
-import type { DeepAgentVersion } from './deep-definition';
 import type { TaskArgs } from './delegation-rules';
 import {
   nextProcedureAction,

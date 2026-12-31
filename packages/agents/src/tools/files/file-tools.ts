@@ -4,9 +4,12 @@ import type { Logger } from '@overture-os/common';
 import { READ_FILE_TOOL, SAVE_FILE_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
 
-import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
-import type { ConversationFiles } from '../../files/conversation-files';
-import { FileNameSchema } from '../../files/file-rules';
+import {
+  FILE_NOT_FOUND,
+  FILE_NOT_TEXT,
+  FileNameSchema,
+  type ConversationFiles,
+} from '../../files';
 import { pageAnswer, PageArgsShape, readPage } from '../results/large-result';
 import type {
   InCommitAgentTool,

@@ -44,22 +44,20 @@ import {
   TaskControl,
 } from '@overture-os/runtime';
 
-import {
-  SECRET_MARK,
-  SYSTEM_ACTOR,
-  type AccessAudit,
-  type AccessGate,
-  type McpTokenChangedEntry,
-  type ToolAccess,
-} from '../access-gate';
+import { signalConversation } from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { signalConversation } from '../session/conversation-signal';
+  SECRET_MARK,
+  SYSTEM_ACTOR,
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+  type McpTokenChangedEntry,
+  type ToolAccess,
+} from '../shared';
 
 import {
   ConnectRequests,

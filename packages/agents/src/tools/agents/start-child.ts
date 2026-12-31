@@ -9,16 +9,17 @@ import {
 } from '@overture-os/contracts';
 import type { StepEffects } from '@overture-os/runtime';
 
-import { AgentsError } from '../../errors';
-import { FILE_NOT_FOUND } from '../../files/agent-files';
-import type { AgentTaskInput, Sessions } from '../../session/sessions';
-import { descriptionLine } from '../../start/chat-listing';
-import { cliExecutorOf, newCli, type CliPlace } from '../../start/cli-start';
-import type {
-  NamedStartResolution,
-  StartSource,
-} from '../../start/resolve-start';
-import type { RunStart } from '../../start/run-definition';
+import { FILE_NOT_FOUND } from '../../files';
+import type { AgentTaskInput, RunStart, Sessions } from '../../session';
+import { AgentsError } from '../../shared';
+import {
+  cliExecutorOf,
+  descriptionLine,
+  newCli,
+  startLogFields,
+  type CliPlace,
+  type StartLogEntry,
+} from '../../start';
 import { inheritedWork, type ToolCaller, type ToolRunResult } from '../tool';
 
 /**
@@ -140,57 +141,6 @@ export async function startChild(
     },
   );
   return agentId;
-}
-
-/** One start as the log gets it (Logging): no prompt and no record content. */
-interface StartLogEntry {
-  readonly ownerId: string;
-  readonly rootId: string | null;
-  readonly parentId: string | null;
-  /** The started agent; `null` when the start was refused. */
-  readonly agentId: string | null;
-  /** The kind of the start's source, `name` for a call by name; `null` when nothing was resolved. */
-  readonly source: StartSource['kind'] | 'name' | null;
-  /** The record the start named, when it named one by id. */
-  readonly recordId?: string;
-  /** The name a call gave. */
-  readonly name?: string;
-  /** The records chosen for the message a call by name answers; absent — none. */
-  readonly chosenRecordIds?: readonly string[];
-  /** What the start procedure answered; `null` when it was not asked. */
-  readonly resolution: NamedStartResolution | null;
-  /** The refusal of the start, when it was refused. */
-  readonly refusal: string | null;
-  readonly startedAt: number;
-}
-
-/**
- * The fields of the `agents start done` or `agents start refused` record: the record, its version and the
- * subagent (Logging).
- */
-export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
-  const run =
-    entry.resolution?.kind === 'started' || entry.resolution?.kind === 'cli'
-      ? entry.resolution.run
-      : null;
-  return {
-    ownerId: entry.ownerId,
-    rootId: entry.rootId,
-    parentId: entry.parentId,
-    agentId: entry.agentId,
-    source: entry.source,
-    recordId: run?.version.agentId ?? entry.recordId ?? null,
-    name: run?.name ?? entry.name ?? null,
-    chosenRecordIds: entry.chosenRecordIds ?? [],
-    versionId: run?.version.id ?? null,
-    version: run?.version.number ?? null,
-    subagent: run?.subagent ?? null,
-    model: run?.model ?? null,
-    outcome: entry.refusal ?? 'started',
-    refusedModel:
-      entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
-    durationMs: Date.now() - entry.startedAt,
-  };
 }
 
 /** A start that did not happen, as its log record describes it. */

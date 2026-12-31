@@ -15,23 +15,27 @@ import type {
   StepResult,
 } from '@overture-os/runtime';
 
-import type { AccessAudit } from '../../access-gate';
-import type { AgentTurnMessage } from '../../model/mastra-turn';
 import {
+  buildProviderMessages,
   modelDeniedEntry,
   modelErrorMessage,
   modelRefusalMessage,
   refusalFields,
+  type AgentTurnMessage,
   type ModelError,
   type ModelNotStarted,
   type ModelRefusal,
-} from '../../model/model-client';
-import { buildProviderMessages } from '../../model/provider-messages';
-import { signalConversation } from '../../session/conversation-signal';
-import type { NewHistoryEntry } from '../../session/history';
-import type { HistoryEntry, RequestTool } from '../../session/history-entries';
-import type { Session } from '../../session/sessions';
-import { agentOwner, type SessionHistory } from '../agent-state';
+} from '../../model';
+import {
+  agentOwner,
+  signalConversation,
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type RequestTool,
+  type Session,
+} from '../../session';
+import type { AccessAudit } from '../../shared';
+import { type SessionHistory } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { withoutRefusedMessages } from '../rules/refused-turn';
 

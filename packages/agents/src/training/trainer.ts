@@ -29,22 +29,27 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import type { AccessGate } from '../access-gate';
-import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import { BaseAgent, type AgentTask } from '../agent/base-agent';
-import { FILES_AND_CODE } from '../agent/own-tools';
-import { lastWord, noticeContent } from '../agent/rules/turn-rules';
-import { chatTurns } from '../agent/step/deliver';
-import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
-import { continuationOf, withPrelude } from '../agent/step/prelude';
-import { stepLogFields, type StepPrelude } from '../agent/step/step-common';
-import type { StepRequest } from '../agent/step/step-request';
-import { ACCESS_GATE } from '../agents.tokens';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import { agentTaskInputOf, type Session } from '../session/sessions';
-import type { StartDeps } from '../start/resolve-start';
-import { taskLine } from '../tools/task-list/task-list-rules';
-import type { AgentTool, Attendance } from '../tools/tool';
+import {
+  BaseAgent,
+  chatTurns,
+  continuationOf,
+  FILES_AND_CODE,
+  lastWord,
+  noticeContent,
+  stepLogFields,
+  withPrelude,
+  type AgentTask,
+  type SessionHistory,
+  type StepPrelude,
+  type StepRequest,
+  type TurnAnswer,
+  type TurnEnd,
+} from '../agent';
+import { AgentsProviders } from '../model';
+import { agentOwner, agentTaskInputOf, type Session } from '../session';
+import { ACCESS_GATE, type AccessGate } from '../shared';
+import type { StartDeps } from '../start';
+import { taskLine, type AgentTool, type Attendance } from '../tools';
 
 import {
   isModelTask,

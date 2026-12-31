@@ -8,9 +8,9 @@ import {
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER, MASK_SECRETS } from '../agents.tokens';
-import { History } from '../session/history';
-import type { AgentTool } from '../tools/tool';
+import { History } from '../session';
+import { AGENTS_LOGGER, MASK_SECRETS } from '../shared';
+import type { AgentTool } from '../tools';
 
 import { createReadRunTool } from './read-run';
 

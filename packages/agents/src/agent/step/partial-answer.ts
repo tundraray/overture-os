@@ -1,8 +1,8 @@
 import type { Logger } from '@overture-os/common';
 import type { TaskInterruptHookInput } from '@overture-os/runtime';
 
-import type { ModelClient } from '../../model/model-client';
-import type { History } from '../../session/history';
+import type { ModelClient } from '../../model';
+import type { History } from '../../session';
 
 /** What the partial answer reads and writes through. */
 export interface PartialAnswerDeps {

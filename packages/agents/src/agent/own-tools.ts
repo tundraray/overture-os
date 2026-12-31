@@ -13,33 +13,32 @@ import {
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import { AGENTS_LOGGER, MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
-import { ConversationFiles } from '../files/conversation-files';
-import { McpAccounts } from '../mcp/mcp-accounts';
-import { History } from '../session/history';
-import type { RecordLibrary } from '../start/record-library';
-import { createAskUserTool } from '../tools/ask-user';
-import { createConnectServerTool } from '../tools/connect-server';
-import { createFileTools } from '../tools/files/file-tools';
-import { MemoryRecords } from '../tools/memory/memory-records';
+import { ConversationFiles } from '../files';
+import { McpAccounts } from '../mcp';
+import { History } from '../session';
+import { AGENTS_LOGGER, MASK_SECRETS, RECORD_LIBRARY } from '../shared';
+import type { RecordLibrary } from '../start';
 import {
+  createAskUserTool,
+  createConnectServerTool,
+  createFileTools,
+  createMemoryTools,
+  createNotepadTools,
+  createReadSkillTool,
   createSearchMemoryTool,
-  MemorySearch,
-} from '../tools/memory/memory-search';
-import { createMemoryTools } from '../tools/memory/memory-tools';
-import { NotepadDocuments } from '../tools/notepad/notepad-documents';
-import { createNotepadTools } from '../tools/notepad/notepad-tools';
-import { proposeStepsTool } from '../tools/propose-steps';
-import { createReadSkillTool } from '../tools/read-skill';
-import { createToolResultTools } from '../tools/results/tool-result-tools';
-import { RunCodeTool } from '../tools/run-code/run-code';
-import { scriptToolName } from '../tools/script-tool-name';
-import type { AgentTool, ToolDeclaration } from '../tools/tool';
-import {
+  createToolResultTools,
   declaredTools,
+  MemoryRecords,
+  MemorySearch,
+  NotepadDocuments,
+  proposeStepsTool,
+  RunCodeTool,
+  scriptToolName,
   sessionToolOf,
+  type AgentTool,
   type SessionTool,
-} from '../tools/tool-registry';
+  type ToolDeclaration,
+} from '../tools';
 
 /** The file tools and `run_code` a kind declares (`BaseAgent.kindTools`): every kind but the nightly review. */
 export const FILES_AND_CODE: readonly string[] = [

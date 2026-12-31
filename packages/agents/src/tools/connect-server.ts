@@ -9,8 +9,8 @@ import {
   type McpPersonalMode,
 } from '@overture-os/contracts';
 
-import type { McpAccounts } from '../mcp/mcp-accounts';
-import { descriptionLine } from '../start/chat-listing';
+import type { McpAccounts } from '../mcp';
+import { descriptionLine } from '../start';
 
 import { done, refused, type OutsideAgentTool } from './tool';
 import type { ConnectableServer } from './tool-registry';

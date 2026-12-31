@@ -2,12 +2,33 @@ import type { Logger } from '@overture-os/common';
 import { MEMORY_TOOLS, TRAINER_TASK_TYPE } from '@overture-os/contracts';
 import type { StepContext, Task, TaskControl } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { agentTaskInputOf } from '../session/sessions';
-import { descendantsOf } from '../session/task-tree';
-import type { McpCall } from '../tools/call-check';
-import type { MemoryTarget, ToolRunResult } from '../tools/tool';
-import type { ToolExecution } from '../tools/tool-execution';
+import { agentOwner, agentTaskInputOf, descendantsOf } from '../../session';
+
+/** The end of a call that was not done: what it would have answered is recorded. */
+interface RecordedCall {
+  readonly kind: 'done';
+  readonly outcome: 'recorded';
+  readonly text: string;
+}
+
+/** What the record of a changing MCP call is made from. */
+interface ChangingCall {
+  readonly callId: string;
+  readonly tool: {
+    readonly name: string;
+    readonly mcp: {
+      readonly server: string;
+      readonly tool: string;
+      readonly readOnly: boolean;
+    };
+  };
+  readonly caller: {
+    readonly agentId: string;
+    readonly rootId: string;
+    readonly ownerId: string;
+    readonly trainingId: string | null;
+  };
+}
 
 /**
  * The training a task belongs to: the nearest `trainer` task on the way from the task itself up to its root; `null` —
@@ -56,7 +77,12 @@ export function takesChildReports(task: Pick<Task, 'type' | 'input'>): boolean {
 }
 
 /** The memory of a training tree's run: it has no user and changes nothing, so it reads the agent's memory only. */
-export function trainingMemory(agentId: string): MemoryTarget {
+export function trainingMemory(agentId: string): {
+  readonly agentId: string;
+  readonly userId: null;
+  readonly writes: false;
+  readonly agentScope: true;
+} {
   return { agentId, userId: null, writes: false, agentScope: true };
 }
 
@@ -69,9 +95,9 @@ const [REMEMBER_TOOL, , FORGET_TOOL] = MEMORY_TOOLS;
  */
 export function recordedMemoryCall(
   tool: string,
-  memory: MemoryTarget,
+  memory: { readonly writes: boolean },
   description: string,
-): ToolRunResult | null {
+): RecordedCall | null {
   if (memory.writes) return null;
   const verb =
     tool === REMEMBER_TOOL ? 'Saved' : tool === FORGET_TOOL ? 'Deleted' : null;
@@ -84,9 +110,9 @@ export function recordedMemoryCall(
  * goes out.
  */
 export function recordedMcpCall(
-  call: McpCall,
+  call: ChangingCall,
   logger: Logger,
-): ToolExecution | null {
+): RecordedCall | null {
   const { server, tool, readOnly } = call.tool.mcp;
   if (call.caller.trainingId === null || readOnly) return null;
   logger.info('mcp call recorded', {

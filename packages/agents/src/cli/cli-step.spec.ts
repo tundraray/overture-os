@@ -14,15 +14,15 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import type { PluginActionCallEntry } from '../access-gate';
 import type { TurnWork } from '../agent/base-agent';
 import { interruptedEvent } from '../agent/step/step-common';
 import type { LocalLaunch } from '../apps/local-action-runs';
 import { PluginActionTools } from '../apps/plugin-action-tools';
 import type { AskedCall } from '../mcp/mid-step-questions';
-import { CallRecords } from '../session/call-records';
 import type { NewHistoryEntry } from '../session/history';
 import type { ActionCall, HistoryEntry } from '../session/history-entries';
+import type { PluginActionCallEntry } from '../shared/access-gate';
+import { CallRecords } from '../tools/call-records';
 import { ToolRunner } from '../tools/tool-runner';
 
 import type { CliAgent } from './cli-agent';

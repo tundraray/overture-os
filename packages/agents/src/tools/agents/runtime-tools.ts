@@ -15,7 +15,9 @@ import {
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import type { AccessAudit, AccessGate } from '../../access-gate';
+import { ConversationFiles } from '../../files';
+import { AgentsProviders } from '../../model';
+import { History, Sessions } from '../../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
@@ -23,14 +25,11 @@ import {
   AGENTS_LOGGER,
   CLI_ACCESS,
   RECORD_LIBRARY,
-} from '../../agents.tokens';
-import type { CliAccess } from '../../cli/cli-access';
-import type { AgentsConfig } from '../../config';
-import { ConversationFiles } from '../../files/conversation-files';
-import { AgentsProviders } from '../../model/providers/provider-registry';
-import { History } from '../../session/history';
-import { Sessions } from '../../session/sessions';
-import type { RecordLibrary } from '../../start/record-library';
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+} from '../../shared';
+import type { CliAccess, RecordLibrary } from '../../start';
 import { createTaskListTools } from '../task-list/task-list-tools';
 import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
 import { declaredTools, type SessionTool } from '../tool-registry';

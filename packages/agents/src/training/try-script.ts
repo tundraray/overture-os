@@ -5,15 +5,15 @@ import {
   type TryScriptArgs,
 } from '@overture-os/contracts';
 
-import { canCallOf } from '../tools/run-code/can-call';
-import type { RunCodeTool } from '../tools/run-code/run-code';
 import {
+  canCallOf,
   refused,
   type OutsideAgentTool,
+  type RunCodeTool,
   type ToolCaller,
   type ToolRefusal,
-} from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+  type ToolRegistry,
+} from '../tools';
 
 import type { TrainerToolsDeps } from './trainer-tools';
 import { trainingBase } from './training-reads';

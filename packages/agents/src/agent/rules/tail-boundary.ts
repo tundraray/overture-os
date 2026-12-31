@@ -1,8 +1,5 @@
-import { tokensOfBytes } from '../../model/token-estimate';
-import {
-  withoutInnerCalls,
-  type HistoryEntry,
-} from '../../session/history-entries';
+import { tokensOfBytes } from '../../model';
+import { withoutInnerCalls, type HistoryEntry } from '../../session';
 
 import { entryBytes } from './compaction-rules';
 

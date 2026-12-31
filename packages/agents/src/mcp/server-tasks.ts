@@ -8,9 +8,8 @@ import {
 } from '@overture-os/contracts';
 import { TrackerTasksRepository, type AheadTaskRow } from '@overture-os/db';
 
-import { RECORD_LIBRARY } from '../agents.tokens';
-import { inRootLaunchSet } from '../start/chat-listing';
-import type { RecordLibrary } from '../start/record-library';
+import { RECORD_LIBRARY } from '../shared';
+import { inRootLaunchSet, type RecordLibrary } from '../start';
 
 /** The built-in record that takes a message without an agent: that of the conversation it goes to. */
 const builtinKeyOf = ({ ledBy }: AheadTaskRow) =>

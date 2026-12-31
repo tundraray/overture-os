@@ -1,10 +1,13 @@
 import { JUDGE_BUILTIN_KEY } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
-import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
-import { resolveStart, type StartResolution } from '../start/resolve-start';
+import { envelope, MODEL_AUTHOR } from '../model';
+import { agentOwner } from '../session';
+import {
+  REPORT_PLATFORM_RULE,
+  resolveStart,
+  type StartResolution,
+} from '../start';
 
 import type { Trainer } from './trainer';
 

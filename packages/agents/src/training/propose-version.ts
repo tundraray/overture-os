@@ -31,14 +31,14 @@ import type {
   TrainingsRepository,
 } from '@overture-os/db';
 
-import type { AccessGate } from '../access-gate';
-import type {
-  AttachableSkill,
-  RecordHeader,
-  RecordLibrary,
-} from '../start/record-library';
-import { done, refused, type InCommitAgentTool } from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+import type { AccessGate } from '../shared';
+import type { AttachableSkill, RecordHeader, RecordLibrary } from '../start';
+import {
+  done,
+  refused,
+  type InCommitAgentTool,
+  type ToolRegistry,
+} from '../tools';
 
 import { FIX_TASK } from './pool';
 import { openAttemptOf } from './round-move';

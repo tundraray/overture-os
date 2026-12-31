@@ -24,18 +24,18 @@ import type {
   TaskEndHookInput,
 } from '@overture-os/runtime';
 
-import { envelope } from '../../model/provider-messages';
-import type { NewHistoryEntry } from '../../session/history';
-import { ResumeMarkSchema, type ResumeMark } from '../../session/resume';
-import { scriptEndingOf } from '../../session/script-ending';
+import { envelope } from '../../model';
 import {
+  agentOwner,
   isQuestion,
   isScript,
+  ResumeMarkSchema,
   ScriptTaskInputSchema,
-} from '../../session/task-tree';
-import { failureTextOf } from '../../tools/tool-runner';
-import { takesChildReports } from '../../training/training-tree';
-import { agentOwner } from '../agent-state';
+  type NewHistoryEntry,
+  type ResumeMark,
+} from '../../session';
+import { failureTextOf, scriptEndingOf } from '../../tools';
+import { takesChildReports } from '../../training/mark';
 import type { BaseAgent } from '../base-agent';
 
 import { failedEvent } from './step-common';

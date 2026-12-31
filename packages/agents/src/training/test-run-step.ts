@@ -21,17 +21,22 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
-import { withPrelude } from '../agent/step/prelude';
-import type { StepPrelude } from '../agent/step/step-common';
-import { briefJson } from '../start/brief';
+import {
+  entriesOf,
+  reportOf,
+  startsTurn,
+  withPrelude,
+  type SessionHistory,
+  type StepPrelude,
+} from '../agent';
+import { agentOwner } from '../session';
 import {
   auditStartRefusal,
+  briefJson,
   resolveStart,
   type StartResolution,
-} from '../start/resolve-start';
-import { startChild } from '../tools/agents/start-child';
+} from '../start';
+import { startChild } from '../tools';
 
 import {
   assessOne,
@@ -41,6 +46,7 @@ import {
   testVerdict,
 } from './assessment';
 import { judgeStart, testBrief } from './judge';
+import { selfLearningSettings } from './mark';
 import { runsOf } from './past-run';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
 import { readRunProfile } from './run-profile';
@@ -52,7 +58,6 @@ import {
   reportDocument,
   trainingClosedPatch,
 } from './trainer-step';
-import { selfLearningSettings } from './training-reads';
 
 const FIRST_ROUND_TASK = 2;
 const SUMMARY_TASK = 4;

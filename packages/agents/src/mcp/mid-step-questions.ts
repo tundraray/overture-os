@@ -13,8 +13,7 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import { ConversationNews } from '../session/conversation-news';
-import { signalConversation } from '../session/conversation-signal';
+import { ConversationNews, signalConversation } from '../session';
 
 /** The call a card asks the user about in the middle of a step, as every card of it names it. */
 export interface AskedCall {

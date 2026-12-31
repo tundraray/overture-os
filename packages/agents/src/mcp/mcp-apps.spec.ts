@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Logger } from '@overture-os/common';
 import type { McpServerRow, McpServersRepository } from '@overture-os/db';
 
-import type { AuditRecord, ToolAccess } from '../access-gate';
+import type { AuditRecord, ToolAccess } from '../shared/access-gate';
 
 import type { McpAccounts } from './mcp-accounts';
 import { McpApps, type McpAppScope } from './mcp-apps';

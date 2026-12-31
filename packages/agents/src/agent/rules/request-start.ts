@@ -1,11 +1,11 @@
-import { escapePlatformTag } from '../../model/provider-messages';
-import type { NewHistoryEntry } from '../../session/history';
+import { escapePlatformTag } from '../../model';
 import type {
   HistoryEntry,
+  NewHistoryEntry,
   RequestStart,
   RequestTool,
   StateSection,
-} from '../../session/history-entries';
+} from '../../session';
 
 /** A platform message to append. */
 export type NewPlatformMessage = Extract<

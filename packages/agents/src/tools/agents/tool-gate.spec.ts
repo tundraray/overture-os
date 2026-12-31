@@ -18,23 +18,23 @@ import {
 } from '@overture-os/db';
 import type { StepContext, Task } from '@overture-os/runtime';
 
+import type { BaseAgent } from '../../agent/base-agent';
+import { ChatAgent } from '../../chat/chat-agent';
+import type { McpAccounts } from '../../mcp/mcp-accounts';
+import type { JsonSchemaObject } from '../../model/mastra-turn';
+import type { CallState } from '../../session/call-state';
+import { History } from '../../session/history';
+import type { RunStart } from '../../session/run-start';
+import type { AgentTaskInput, Session } from '../../session/sessions';
 import {
   OwnerDisabledError,
   type AccessDeniedEntry,
   type AccessGate,
   type AuditRecord,
   type GateTool,
-} from '../../access-gate';
-import type { BaseAgent } from '../../agent/base-agent';
-import { ChatAgent } from '../../agent/chat-agent';
-import type { McpAccounts } from '../../mcp/mcp-accounts';
-import type { JsonSchemaObject } from '../../model/mastra-turn';
-import { CallRecords } from '../../session/call-records';
-import type { CallState } from '../../session/call-state';
-import { History } from '../../session/history';
-import type { AgentTaskInput, Session } from '../../session/sessions';
-import type { RunStart } from '../../start/run-definition';
+} from '../../shared/access-gate';
 import { checkCall } from '../call-check';
+import { CallRecords } from '../call-records';
 import { CodeCalls } from '../code-call';
 import { BackgroundRuns } from '../run-code/background-runs';
 import type { AgentTool, ToolCaller } from '../tool';

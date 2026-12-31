@@ -7,25 +7,26 @@ import {
 } from '@overture-os/contracts';
 import type { TaskControl } from '@overture-os/runtime';
 
-import { CLI_REFUSAL_TEXT, type CliAccess } from '../../cli/cli-access';
-import { agentStatus } from '../../session/agent-view';
-import { messagePayload } from '../../session/resume';
-import { revivedInputOf, type Sessions } from '../../session/sessions';
 import {
+  agentStatus,
   descendantOf,
   descendantsOf,
   hasOpenQuestion,
+  messagePayload,
+  revivedInputOf,
   runningScriptsOf,
   scriptTasksOf,
   type RunningScript,
-} from '../../session/task-tree';
+  type Sessions,
+} from '../../session';
+import { CLI_REFUSAL_TEXT, type CliAccess } from '../../start';
 import {
   admitTrainerRevival,
   revivalTerms,
+  trainingIdOf,
   type RevivalTerms,
   type TrainerRevivalDeps,
-} from '../../training/trainer-revival';
-import { trainingIdOf } from '../../training/training-tree';
+} from '../../training/mark';
 import {
   done,
   inheritedWork,

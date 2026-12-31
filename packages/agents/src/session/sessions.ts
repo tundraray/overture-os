@@ -27,10 +27,9 @@ import {
 } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
 
-import type { AccessGate } from '../access-gate';
-import { ACCESS_GATE } from '../agents.tokens';
-import type { RunStart } from '../start/run-definition';
+import { ACCESS_GATE, type AccessGate } from '../shared';
 
+import type { RunStart } from './run-start';
 import { TrackerWorkSchema, type TrackerWork } from './task-tree';
 
 /** A field of the answer a `task` call asks its subagent for. */

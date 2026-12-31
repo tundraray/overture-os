@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { descriptionLine } from '../start/chat-listing';
+import { descriptionLine } from '../start';
 
 import type { OutsideAgentTool } from './tool';
 import { toolDefinitionOf, type SessionTool } from './tool-registry';

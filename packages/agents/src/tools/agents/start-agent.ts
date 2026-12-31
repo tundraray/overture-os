@@ -10,32 +10,25 @@ import {
 } from '@overture-os/contracts';
 import type { MessagesRepository } from '@overture-os/db';
 
-import type { AccessAudit, AccessGate } from '../../access-gate';
-import {
-  CLI_REFUSAL_TEXT,
-  type CliAccess,
-  type CliStartRefusal,
-} from '../../cli/cli-access';
-import type { ConversationFiles } from '../../files/conversation-files';
-import type { History } from '../../session/history';
-import type { Sessions } from '../../session/sessions';
-import type { RecordLibrary } from '../../start/record-library';
+import type { ConversationFiles } from '../../files';
+import type { History, Sessions } from '../../session';
+import type { AccessAudit, AccessGate } from '../../shared';
 import {
   auditStartRefusal,
+  CLI_REFUSAL_TEXT,
   resolveNamedStart,
   resolveStart,
+  startLogFields,
+  type CliAccess,
+  type CliStartRefusal,
   type NamedStartRequest,
   type NamedStartResolution,
+  type RecordLibrary,
   type StartDeps,
-} from '../../start/resolve-start';
+} from '../../start';
 import { FORK_AGENT, type InCommitAgentTool, type ToolCaller } from '../tool';
 
-import {
-  refuseMissingFile,
-  refuseStart,
-  startChild,
-  startLogFields,
-} from './start-child';
+import { refuseMissingFile, refuseStart, startChild } from './start-child';
 
 /**
  * How an agent waits for what it started: the model reads it in the description and in every

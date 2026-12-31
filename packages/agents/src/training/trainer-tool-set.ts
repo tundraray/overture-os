@@ -14,18 +14,16 @@ import {
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import type { AccessGate } from '../access-gate';
+import { History } from '../session';
 import {
   ACCESS_GATE,
   AGENTS_LOGGER,
   MASK_SECRETS,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import { History } from '../session/history';
-import type { RecordLibrary } from '../start/record-library';
-import { RunCodeTool } from '../tools/run-code/run-code';
-import type { AgentTool } from '../tools/tool';
-import { ToolRegistry } from '../tools/tool-registry';
+  type AccessGate,
+} from '../shared';
+import type { RecordLibrary } from '../start';
+import { RunCodeTool, ToolRegistry, type AgentTool } from '../tools';
 
 import { createProposeVersionTool } from './propose-version';
 import { createRetrainTool } from './retrain';

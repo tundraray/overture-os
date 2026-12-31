@@ -7,8 +7,8 @@ import {
   type TrackerAccess,
 } from '@overture-os/contracts';
 
-import type { StateSection } from '../../session/history-entries';
-import type { Attendance } from '../../tools/tool';
+import type { StateSection } from '../../session';
+import type { Attendance } from '../../tools';
 
 import type { MessageMarks } from './offered-tools';
 

@@ -19,24 +19,22 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import {
-  ModelNotConfiguredError,
-  ModelRefusedError,
-  OwnerDisabledError,
-  type AccessAudit,
-  type AccessDeniedEntry,
-  type AccessGate,
-  type ModelVerdict,
-} from '../access-gate';
+import { ConversationFiles } from '../files';
+import type { RequestTool } from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENT_TURN_CLIENT,
   AGENTS_LOGGER,
+  ModelNotConfiguredError,
+  ModelRefusedError,
   ON_TEXT_DELTA,
-} from '../agents.tokens';
-import { ConversationFiles } from '../files/conversation-files';
-import type { RequestTool } from '../session/history-entries';
+  OwnerDisabledError,
+  type AccessAudit,
+  type AccessDeniedEntry,
+  type AccessGate,
+  type ModelVerdict,
+} from '../shared';
 
 import {
   base64Size,
