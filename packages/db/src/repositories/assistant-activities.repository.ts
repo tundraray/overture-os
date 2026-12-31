@@ -2,8 +2,6 @@ import { and, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import {
   ActivityStatusSchema,
-  TrackerAuthorSchema,
-  TrackerEventKindSchema,
   type ActivityStatus,
 } from '@overture-os/contracts';
 
@@ -162,7 +160,7 @@ export class AssistantActivitiesRepository {
     return this.db.client
       .select({
         id: trackerTaskEvents.id,
-        text: sql<string>`${trackerTaskEvents.text}`,
+        text: trackerTaskEvents.text,
         status: sql<ActivityStatus | null>`${trackerTaskEvents.status}`,
         links: trackerTaskEvents.links,
         createdAt: trackerTaskEvents.createdAt,
@@ -179,8 +177,6 @@ export class AssistantActivitiesRepository {
   ): Promise<void> {
     await this.db.client.insert(trackerTaskEvents).values({
       taskId,
-      kind: TrackerEventKindSchema.enum.progress,
-      author: TrackerAuthorSchema.enum.agent,
       text,
       status,
       links: [...links],
@@ -191,7 +187,7 @@ export class AssistantActivitiesRepository {
 
   private listRows(where: SQL | undefined) {
     const last = this.db.client
-      .select({ text: sql<string>`${trackerTaskEvents.text}`.as('text') })
+      .select({ text: trackerTaskEvents.text })
       .from(trackerTaskEvents)
       .where(eq(trackerTaskEvents.taskId, trackerTasks.id))
       .orderBy(desc(trackerTaskEvents.createdAt))

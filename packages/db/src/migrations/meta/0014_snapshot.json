@@ -1,5 +1,5 @@
 {
-  "id": "d7cec822-119b-4046-ae6e-6c9813e2e7a6",
+  "id": "0d69ae17-c59b-48cd-81dd-4741d4564e8c",
   "prevId": "bf425b31-b31a-4987-84be-b1123d416e2b",
   "version": "7",
   "dialect": "postgresql",
@@ -566,7 +566,7 @@
       "checkConstraints": {
         "runtime_model_calls_purpose_check": {
           "name": "runtime_model_calls_purpose_check",
-          "value": "\"app\".\"runtime_model_calls\".\"purpose\" in ('turn', 'compaction', 'schedule')"
+          "value": "\"app\".\"runtime_model_calls\".\"purpose\" in ('turn', 'compaction', 'task_run')"
         }
       },
       "isRLSEnabled": false
@@ -5317,419 +5317,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.schedules": {
-      "name": "schedules",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "instruction": {
-          "name": "instruction",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rule": {
-          "name": "rule",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target": {
-          "name": "target",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conversation_id": {
-          "name": "conversation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "access": {
-          "name": "access",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'read'"
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "paused_because": {
-          "name": "paused_because",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_run_at": {
-          "name": "next_run_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rule_set_at": {
-          "name": "rule_set_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "schedules_owner_idx": {
-          "name": "schedules_owner_idx",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "schedules_agent_idx": {
-          "name": "schedules_agent_idx",
-          "columns": [
-            {
-              "expression": "agent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "schedules_conversation_idx": {
-          "name": "schedules_conversation_idx",
-          "columns": [
-            {
-              "expression": "conversation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "schedules_due_idx": {
-          "name": "schedules_due_idx",
-          "columns": [
-            {
-              "expression": "next_run_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"app\".\"schedules\".\"state\" = 'active'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "schedules_owner_id_identity_users_id_fk": {
-          "name": "schedules_owner_id_identity_users_id_fk",
-          "tableFrom": "schedules",
-          "tableTo": "identity_users",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "schedules_agent_id_agents_id_fk": {
-          "name": "schedules_agent_id_agents_id_fk",
-          "tableFrom": "schedules",
-          "tableTo": "agents",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "schedules_conversation_id_conversations_id_fk": {
-          "name": "schedules_conversation_id_conversations_id_fk",
-          "tableFrom": "schedules",
-          "tableTo": "conversations",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "schedules_language_check": {
-          "name": "schedules_language_check",
-          "value": "\"app\".\"schedules\".\"language\" in ('en', 'ru')"
-        },
-        "schedules_target_check": {
-          "name": "schedules_target_check",
-          "value": "\"app\".\"schedules\".\"target\" in ('new_conversation', 'this_conversation')"
-        },
-        "schedules_access_check": {
-          "name": "schedules_access_check",
-          "value": "\"app\".\"schedules\".\"access\" in ('read', 'full')"
-        },
-        "schedules_state_check": {
-          "name": "schedules_state_check",
-          "value": "\"app\".\"schedules\".\"state\" in ('active', 'paused', 'completed')"
-        },
-        "schedules_paused_because_check": {
-          "name": "schedules_paused_because_check",
-          "value": "\"app\".\"schedules\".\"paused_because\" in ('conversation_deleted')"
-        },
-        "schedules_next_run_check": {
-          "name": "schedules_next_run_check",
-          "value": "(\"app\".\"schedules\".\"next_run_at\" is not null) = (\"app\".\"schedules\".\"state\" = 'active')"
-        },
-        "schedules_pause_reason_state_check": {
-          "name": "schedules_pause_reason_state_check",
-          "value": "\"app\".\"schedules\".\"paused_because\" is null or \"app\".\"schedules\".\"state\" = 'paused'"
-        },
-        "schedules_target_conversation_check": {
-          "name": "schedules_target_conversation_check",
-          "value": "\"app\".\"schedules\".\"target\" <> 'this_conversation' or \"app\".\"schedules\".\"conversation_id\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "app.schedule_runs": {
-      "name": "schedule_runs",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "schedule_id": {
-          "name": "schedule_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "manual": {
-          "name": "manual",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "conversation_id": {
-          "name": "conversation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refusal": {
-          "name": "refusal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "schedule_runs_term_idx": {
-          "name": "schedule_runs_term_idx",
-          "columns": [
-            {
-              "expression": "schedule_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "not \"app\".\"schedule_runs\".\"manual\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "schedule_runs_page_idx": {
-          "name": "schedule_runs_page_idx",
-          "columns": [
-            {
-              "expression": "schedule_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "schedule_runs_conversation_idx": {
-          "name": "schedule_runs_conversation_idx",
-          "columns": [
-            {
-              "expression": "conversation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "schedule_runs_schedule_id_schedules_id_fk": {
-          "name": "schedule_runs_schedule_id_schedules_id_fk",
-          "tableFrom": "schedule_runs",
-          "tableTo": "schedules",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "schedule_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "schedule_runs_conversation_id_conversations_id_fk": {
-          "name": "schedule_runs_conversation_id_conversations_id_fk",
-          "tableFrom": "schedule_runs",
-          "tableTo": "conversations",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "schedule_runs_refusal_check": {
-          "name": "schedule_runs_refusal_check",
-          "value": "\"app\".\"schedule_runs\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted', 'interrupted')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.tracker_tasks": {
       "name": "tracker_tasks",
       "schema": "app",
@@ -5760,42 +5347,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "status": {
           "name": "status",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "priority": {
-          "name": "priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'none'"
-        },
-        "due_date": {
-          "name": "due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "labels": {
-          "name": "labels",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -5803,8 +5357,7 @@
           "name": "instruction",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "''"
+          "notNull": true
         },
         "agent_id": {
           "name": "agent_id",
@@ -5912,21 +5465,6 @@
           "method": "btree",
           "with": {}
         },
-        "tracker_tasks_parent_idx": {
-          "name": "tracker_tasks_parent_idx",
-          "columns": [
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "tracker_tasks_agent_idx": {
           "name": "tracker_tasks_agent_idx",
           "columns": [
@@ -5989,20 +5527,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "tracker_tasks_parent_id_tracker_tasks_id_fk": {
-          "name": "tracker_tasks_parent_id_tracker_tasks_id_fk",
-          "tableFrom": "tracker_tasks",
-          "tableTo": "tracker_tasks",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "tracker_tasks_agent_id_agents_id_fk": {
           "name": "tracker_tasks_agent_id_agents_id_fk",
           "tableFrom": "tracker_tasks",
@@ -6038,11 +5562,7 @@
       "checkConstraints": {
         "tracker_tasks_status_check": {
           "name": "tracker_tasks_status_check",
-          "value": "\"app\".\"tracker_tasks\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled', 'failed')"
-        },
-        "tracker_tasks_priority_check": {
-          "name": "tracker_tasks_priority_check",
-          "value": "\"app\".\"tracker_tasks\".\"priority\" in ('none', 'low', 'medium', 'high', 'urgent')"
+          "value": "\"app\".\"tracker_tasks\".\"status\" in ('in_progress', 'needs_decision', 'done', 'failed', 'cancelled')"
         },
         "tracker_tasks_access_check": {
           "name": "tracker_tasks_access_check",
@@ -6234,130 +5754,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.tracker_task_conversations": {
-      "name": "tracker_task_conversations",
-      "schema": "app",
-      "columns": {
-        "conversation_id": {
-          "name": "conversation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "agent_name": {
-          "name": "agent_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "delegated_at": {
-          "name": "delegated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "tracker_task_conversations_task_idx": {
-          "name": "tracker_task_conversations_task_idx",
-          "columns": [
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delegated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "tracker_task_conversations_agent_idx": {
-          "name": "tracker_task_conversations_agent_idx",
-          "columns": [
-            {
-              "expression": "agent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "tracker_task_conversations_conversation_id_conversations_id_fk": {
-          "name": "tracker_task_conversations_conversation_id_conversations_id_fk",
-          "tableFrom": "tracker_task_conversations",
-          "tableTo": "conversations",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "tracker_task_conversations_task_id_tracker_tasks_id_fk": {
-          "name": "tracker_task_conversations_task_id_tracker_tasks_id_fk",
-          "tableFrom": "tracker_task_conversations",
-          "tableTo": "tracker_tasks",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "tracker_task_conversations_agent_id_agents_id_fk": {
-          "name": "tracker_task_conversations_agent_id_agents_id_fk",
-          "tableFrom": "tracker_task_conversations",
-          "tableTo": "agents",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "app.tracker_task_events": {
       "name": "tracker_task_events",
       "schema": "app",
@@ -6375,29 +5771,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author": {
-          "name": "author",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conversation_id": {
-          "name": "conversation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "text": {
           "name": "text",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "status": {
           "name": "status",
@@ -6441,21 +5819,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "tracker_task_events_conversation_idx": {
-          "name": "tracker_task_events_conversation_idx",
-          "columns": [
-            {
-              "expression": "conversation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -6472,41 +5835,15 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "tracker_task_events_conversation_id_conversations_id_fk": {
-          "name": "tracker_task_events_conversation_id_conversations_id_fk",
-          "tableFrom": "tracker_task_events",
-          "tableTo": "conversations",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "tracker_task_events_kind_check": {
-          "name": "tracker_task_events_kind_check",
-          "value": "\"app\".\"tracker_task_events\".\"kind\" in ('comment', 'status', 'progress')"
-        },
-        "tracker_task_events_author_check": {
-          "name": "tracker_task_events_author_check",
-          "value": "\"app\".\"tracker_task_events\".\"author\" in ('user', 'agent')"
-        },
         "tracker_task_events_status_check": {
           "name": "tracker_task_events_status_check",
-          "value": "\"app\".\"tracker_task_events\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled', 'failed')"
-        },
-        "tracker_task_events_content_check": {
-          "name": "tracker_task_events_content_check",
-          "value": "case \"app\".\"tracker_task_events\".\"kind\" when 'comment' then \"app\".\"tracker_task_events\".\"text\" is not null and \"app\".\"tracker_task_events\".\"status\" is null when 'status' then \"app\".\"tracker_task_events\".\"text\" is null and \"app\".\"tracker_task_events\".\"status\" is not null when 'progress' then \"app\".\"tracker_task_events\".\"text\" is not null end"
+          "value": "\"app\".\"tracker_task_events\".\"status\" in ('in_progress', 'needs_decision', 'done', 'failed', 'cancelled')"
         }
       },
       "isRLSEnabled": false

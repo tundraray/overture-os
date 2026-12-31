@@ -107,7 +107,7 @@ async function userOf(
   return user;
 }
 
-describe('schedules-search-memory / memory-hygiene - a memory record keeps its versions, refuses what looks like a secret or an order, and answers to the one who may see it', () => {
+describe('a memory record keeps its versions, refuses what looks like a secret or an order, and answers to the one who may see it', () => {
   beforeAll(async () => {
     world = await openMemoryWorld(runModel('haiku-memory-hygiene'));
   }, TEST_TIMEOUT_MS);

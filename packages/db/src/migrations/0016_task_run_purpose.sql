@@ -1,2 +1,0 @@
-ALTER TABLE "app"."runtime_model_calls" DROP CONSTRAINT "runtime_model_calls_purpose_check";--> statement-breakpoint
-ALTER TABLE "app"."runtime_model_calls" ADD CONSTRAINT "runtime_model_calls_purpose_check" CHECK ("app"."runtime_model_calls"."purpose" in ('turn', 'compaction', 'task_run', 'schedule'));

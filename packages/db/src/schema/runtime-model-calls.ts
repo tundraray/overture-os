@@ -50,7 +50,7 @@ export const runtimeModelCalls = app.table(
   (t) => [
     check(
       'runtime_model_calls_purpose_check',
-      isOneOf(t.purpose, [...ModelCallPurposeSchema.options, 'schedule']),
+      isOneOf(t.purpose, ModelCallPurposeSchema.options),
     ),
     index('runtime_model_calls_owner_called_idx').on(t.ownerId, t.calledAt),
     /** The `set null` from a deleted task. */

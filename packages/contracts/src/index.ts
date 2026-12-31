@@ -28,7 +28,6 @@ export * from './conversations/plugin-actions';
 export * from './conversations/presentation';
 export * from './conversations/project-folder';
 export * from './conversations/projects';
-export * from './conversations/schedules';
 export * from './conversations/screen';
 export * from './conversations/space';
 export * from './conversations/threads';

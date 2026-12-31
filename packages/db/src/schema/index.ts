@@ -110,20 +110,11 @@ export * from './files';
 export * from './trainings';
 
 // ---------------------------------------------------------------------------------------------
-// Schedules: a user's schedules and the
-// history of their terms, one row per term; both go with the user and the schedule by cascade.
-// ---------------------------------------------------------------------------------------------
-export * from './schedules';
-export * from './schedule-runs';
-
-// ---------------------------------------------------------------------------------------------
-// Task tracker: a user's tasks, their runs, their links with the
-// conversations their delegations opened and their feed; runs, links and feed go with the task by cascade,
-// the conversations stay.
+// Task tracker: a user's tasks and the assistant's activities, their runs and the progress entries of the
+// activities; runs and entries go with their row by cascade, the conversations stay.
 // ---------------------------------------------------------------------------------------------
 export * from './tracker-tasks';
 export * from './tracker-task-runs';
-export * from './tracker-task-conversations';
 export * from './tracker-task-events';
 
 // ---------------------------------------------------------------------------------------------

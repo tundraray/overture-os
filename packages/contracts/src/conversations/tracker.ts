@@ -26,32 +26,6 @@ export const TRACKER_RUN_ANSWER_MAX_LENGTH = 200;
 /** Max period of an `every_hours` rule: a year; a larger one would overflow the date of the next run. */
 export const TRACKER_EVERY_HOURS_MAX = 8760;
 
-/** The statuses a stored row of a task may have. */
-export const TrackerTaskStatusSchema = z.enum([
-  'todo',
-  'in_progress',
-  'in_review',
-  'needs_decision',
-  'done',
-  'cancelled',
-]);
-export type TrackerTaskStatus = z.infer<typeof TrackerTaskStatusSchema>;
-
-/** The priorities a stored row of a task may have. */
-export const TrackerTaskPrioritySchema = z.enum([
-  'none',
-  'low',
-  'medium',
-  'high',
-  'urgent',
-]);
-
-/** Who wrote a stored entry: the user or an agent. */
-export const TrackerAuthorSchema = z.enum(['user', 'agent']);
-
-/** The kind of a stored entry; `progress` is an entry of an activity of the assistant. */
-export const TrackerEventKindSchema = z.enum(['comment', 'status', 'progress']);
-
 /** The title of a task or of an activity. */
 export const TrackerTitleSchema = z
   .string()

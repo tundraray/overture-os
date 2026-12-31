@@ -103,29 +103,15 @@
     {
       "idx": 14,
       "version": "7",
-      "when": 1798670830158,
-      "tag": "0014_tracker_task_runs",
+      "when": 1798676449109,
+      "tag": "0014_tasks_with_time",
       "breakpoints": true
     },
     {
       "idx": 15,
       "version": "7",
-      "when": 1798672124859,
-      "tag": "0015_tracker_task_status",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1798673757753,
-      "tag": "0016_task_run_purpose",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1798675770221,
-      "tag": "0017_assistant_tasks_prompt",
+      "when": 1798676450109,
+      "tag": "0015_assistant_tasks_prompt",
       "breakpoints": true
     }
   ]

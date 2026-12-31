@@ -73,7 +73,7 @@ const conflictBody = {
   message: 'The record has a newer version',
 };
 
-describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MSW)', () => {
+describe('memory records on the screen', () => {
   it('a deleted row opens its history; a revert shows «Restored» on top and the row live again; a second revert answered 409 re-reads the history and shows the conflict warning', async () => {
     // The server's record: created by the agent, then deleted by it.
     let versions = [

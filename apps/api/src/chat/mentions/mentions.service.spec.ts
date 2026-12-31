@@ -89,12 +89,7 @@ function service(): MentionsService {
               task: {
                 id,
                 title: 'Secret task',
-                description: '',
                 status: null,
-                priority: 'none',
-                dueDate: null,
-                labels: [],
-                parentId: null,
                 instruction: SECRET,
                 agentId: null,
                 rule: null,
