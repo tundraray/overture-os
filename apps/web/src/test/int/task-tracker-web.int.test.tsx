@@ -18,7 +18,7 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 const THREAD_ID = fixtureId(71);
-const TASK_ID = 'tk-1';
+const TASK_ID = fixtureId(72);
 
 describe('task-tracker web', () => {
   // Catches: a task conversation with no way back to its task; a caption that keeps the task's old title or
@@ -103,7 +103,7 @@ describe('task-tracker web', () => {
         newChatPerRun: false,
         access: 'read',
         lastRun: {
-          id: 'run-1',
+          id: fixtureId(73),
           at: '2026-12-01T09:00:00.000Z',
           conversation: { deleted: false, id: THREAD_ID, title: 'Payments' },
           refusal: null,

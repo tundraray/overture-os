@@ -38,7 +38,7 @@ describe('TabState', () => {
     {
       name: 'nothing where the key points',
       state: { status: 'ready', data: null, error: null },
-      text: 'This task no longer exists',
+      text: 'Task deleted',
       button: 'Close tab',
     },
     {
@@ -48,7 +48,7 @@ describe('TabState', () => {
         data: undefined,
         error: readFailed('not_found', 404),
       },
-      text: 'This task no longer exists',
+      text: 'Task deleted',
       button: 'Close tab',
     },
     {
