@@ -13,11 +13,10 @@ import type {
   PluginPlace,
 } from '@overture-os/contracts';
 
-import { ownedRoot } from '../chat/threads/owned-root';
-import { httpError } from '../common/api-error';
-import { LibraryService } from '../library/library.service';
-import type { ShippedPlugin } from '../library/library.types';
-import { ProjectsService } from '../projects/projects.service';
+import { ownedRoot } from '../chat';
+import { httpError } from '../common';
+import { LibraryService, type ShippedPlugin } from '../library';
+import { ProjectsService } from '../projects';
 
 import { appFunctionResult } from './app-function-result';
 

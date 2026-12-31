@@ -29,10 +29,8 @@ import {
   type UserListPosition,
 } from '@overture-os/db';
 
-import { AuditLog, PASSWORD_SET } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
-import { decodeCursor, pageOf } from '../../common/opaque-cursor';
+import { AuditLog, PASSWORD_SET } from '../../audit';
+import { decodeCursor, httpError, isUuid, pageOf } from '../../common';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import { ENDED_BY_BLOCK } from '../session/session.store';
 import {

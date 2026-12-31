@@ -35,8 +35,7 @@ import {
 } from '@overture-os/db';
 import { CLOCK, inSavepoint, type Clock } from '@overture-os/runtime';
 
-import { errorCodeOf } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
+import { errorCodeOf, isUuid } from '../common';
 
 import {
   localTime,

@@ -16,10 +16,8 @@ import {
   type TrackerTaskRunListRow,
 } from '@overture-os/db';
 
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { TaskReader } from '../tracker/task-reader';
-import { stateOf, whenOf } from '../tracker/tracker-view';
+import { httpError, isUuid } from '../common';
+import { stateOf, TaskReader, whenOf } from '../tracker/state';
 
 import { ActivityLinksService } from './activity-links.service';
 import { shownStatus, targetsOf, type LinkedWork } from './activity-state';

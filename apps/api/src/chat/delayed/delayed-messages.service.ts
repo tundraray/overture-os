@@ -28,12 +28,11 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
-import { IdentityDirectory } from '../../identity/identity-directory';
+import { httpError, isUuid } from '../../common';
+import { IdentityDirectory } from '../../identity';
+import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../../runtime';
 import { AgentControlService } from '../agent-control.service';
-import { CliAccessService } from '../cli/cli-access.service';
-import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../due-pass';
+import { CliAccessService } from '../cli';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';

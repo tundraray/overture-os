@@ -27,12 +27,14 @@ import {
 } from '@overture-os/contracts';
 import type { LibraryViewer } from '@overture-os/db';
 
-import { IdentityDirectory } from '../identity/identity-directory';
-import type { SaveResult } from '../library/library.types';
-import { appComponentLibrary } from '../library/records/app-library';
-import { appProgramProblems } from '../library/records/app-program';
-import { LibraryRecords } from '../library/records/library-records';
-import { LibrarySave } from '../library/records/library-save';
+import { IdentityDirectory } from '../identity';
+import {
+  appComponentLibrary,
+  appProgramProblems,
+  LibraryRecords,
+  LibrarySave,
+  type SaveResult,
+} from '../library';
 
 import {
   appEditTarget,

@@ -28,13 +28,12 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import { DUE_PASS_BATCH } from '../chat/due-pass';
-import { refusalOf } from '../chat/send-refusal';
-import { ConversationsService } from '../chat/threads/conversations.service';
+import { ConversationsService, refusalOf } from '../chat';
+import { DUE_PASS_BATCH } from '../runtime';
 
 import { noticesRefusal } from './refusal-notice';
+import { whenOf } from './state';
 import { nextTermAfter, termsThrough, type RuleInput } from './task-rule';
-import { whenOf } from './tracker-view';
 
 /** The chip of the task's agent; none for the chat agent. */
 export const chipOf = (agentId: string | null): ToolChoice[] =>

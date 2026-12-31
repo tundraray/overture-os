@@ -33,12 +33,10 @@ import {
 } from '@overture-os/contracts';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
 
-import { AccessService } from '../access/access.service';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { parseOrValidationFailed } from '../common/zod-validation.pipe';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { SettingsService } from '../settings/settings.service';
+import { AccessService } from '../access';
+import { httpError, isUuid, parseOrValidationFailed } from '../common';
+import { IdentityDirectory } from '../identity';
+import { SettingsService } from '../settings';
 
 import { kindChangedError } from './library.errors';
 import type {

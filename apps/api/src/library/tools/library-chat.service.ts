@@ -10,7 +10,7 @@ import {
   type RecordBody,
 } from '@overture-os/contracts';
 
-import { IdentityDirectory } from '../../identity/identity-directory';
+import { IdentityDirectory } from '../../identity';
 import type {
   ChatChange,
   ChatContext,

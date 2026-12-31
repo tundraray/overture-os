@@ -11,7 +11,7 @@ import {
   type RecordPin,
 } from '@overture-os/contracts';
 
-import { TEXTS } from '../../i18n/texts';
+import { TEXTS } from '../../i18n';
 
 import { isNameTaken, pinSkills } from './record-content';
 

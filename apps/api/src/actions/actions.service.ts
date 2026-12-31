@@ -23,8 +23,7 @@ import {
   type SentChangeRow,
 } from '@overture-os/db';
 
-import { apiError } from '../common/api-error';
-import { decodeCursor, pageOf } from '../common/opaque-cursor';
+import { apiError, decodeCursor, pageOf } from '../common';
 
 const ActionCursorSchema = z.strictObject({
   sentMicros: z.number().int().nonnegative(),

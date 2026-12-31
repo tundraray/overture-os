@@ -29,10 +29,9 @@ import {
   TrackerTasksRepository,
 } from '@overture-os/db';
 
-import { documentNumber } from '../../common/document-number';
-import { ASSISTANT_NAMES } from '../../i18n/texts';
-import { TaskReader } from '../../tracker/task-reader';
-import { stateOf } from '../../tracker/tracker-view';
+import { documentNumber } from '../../common';
+import { ASSISTANT_NAMES } from '../../i18n';
+import { stateOf, TaskReader } from '../../tracker/state';
 
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';

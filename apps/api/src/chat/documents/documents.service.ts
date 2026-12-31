@@ -24,10 +24,9 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 
-import { apiError, httpError } from '../../common/api-error';
-import { documentNumber } from '../../common/document-number';
-import { ItemAccess, liveThreadId } from '../../space/item-access';
-import { TrainingService } from '../../training/training.service';
+import { apiError, documentNumber, httpError } from '../../common';
+import { ItemAccess, liveThreadId } from '../../space';
+import { TrainingService } from '../../training';
 
 import { toDocument, toDocumentVersionSummary } from './document-view';
 

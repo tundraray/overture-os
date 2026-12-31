@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 
-import { AgentsModule } from '../agents/agents.module';
-import { IdentityModule } from '../identity/identity.module';
-import { SettingsModule } from '../settings/settings.module';
+import { AgentsModule } from '../../agents';
+import { IdentityModule } from '../../identity';
+import { SettingsModule } from '../../settings';
+import { LibraryModule } from '../index';
 
 import { AdminLibraryController } from './admin-library.controller';
 import { LibraryController } from './library.controller';
-import { LibraryModule } from './library.module';
-import { PersonalInstructionsTool } from './tools/personal-instructions-tool';
-import { RecordTools } from './tools/record-tools';
+import { PersonalInstructionsTool } from './personal-instructions-tool';
+import { RecordTools } from './record-tools';
 
 /**
  * The library's routes: the controllers import `AgentsModule` for the MCP registry and the default model, which

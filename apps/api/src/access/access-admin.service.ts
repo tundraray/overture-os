@@ -20,16 +20,10 @@ import {
   type GrantHolderQuery,
 } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { RolesService } from '../identity/users/roles.service';
-import { UsersService } from '../identity/users/users.service';
-import {
-  settingsResponse,
-  SettingsService,
-} from '../settings/settings.service';
+import { AuditLog } from '../audit';
+import { httpError, isUuid } from '../common';
+import { IdentityDirectory, RolesService, UsersService } from '../identity';
+import { settingsResponse, SettingsService } from '../settings';
 
 import { foreignFieldsError, modelError } from './access.errors';
 import { AccessService, MODEL_DEFAULTS } from './access.service';

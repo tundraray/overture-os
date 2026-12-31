@@ -19,7 +19,7 @@ import {
 } from '@overture-os/contracts';
 import { ConversationsRepository } from '@overture-os/db';
 
-import { httpError } from '../common/api-error';
+import { httpError } from '../common';
 
 import { DesktopChannels, type CommandEnd } from './desktop-channels';
 

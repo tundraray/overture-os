@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 
-import { AgentsModule } from '../agents/agents.module';
-import { SettingsModule } from '../settings/settings.module';
+import { AgentsModule } from '../agents';
+import { SettingsModule } from '../settings';
 
 import { PushSender } from './push-sender';
 import { PushController } from './push.controller';

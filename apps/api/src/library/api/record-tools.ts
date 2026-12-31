@@ -33,11 +33,15 @@ import {
   type StartableKind,
 } from '@overture-os/contracts';
 
-import type { ChatChange, ChatContext, ChatRefusal } from '../library.types';
-import { recordListText, recordText } from '../records/record-listing';
-import { panelServerFacts } from '../server-facts';
-
-import { LibraryChatService } from './library-chat.service';
+import {
+  LibraryChatService,
+  panelServerFacts,
+  recordListText,
+  recordText,
+  type ChatChange,
+  type ChatContext,
+  type ChatRefusal,
+} from '../index';
 
 // ---------- Arguments ----------
 

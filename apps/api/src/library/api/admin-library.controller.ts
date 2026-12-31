@@ -25,18 +25,20 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  AdminOnly,
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-
-import { LibraryPanelService } from './library-panel.service';
-import { LibrarySettingsService } from './library-settings';
-import { recordFields } from './records/library-records';
-import { panelServerFacts, serverFacts } from './server-facts';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+import {
+  LibraryPanelService,
+  LibrarySettingsService,
+  panelServerFacts,
+  recordFields,
+  serverFacts,
+} from '../index';
 
 /**
  * The library of the admin panel: the

@@ -19,9 +19,8 @@ import {
   type RoleSummaryRow,
 } from '@overture-os/db';
 
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
 import { takenField } from '../identity-fields';
 
 import { roleRefs, UsersService } from './users.service';

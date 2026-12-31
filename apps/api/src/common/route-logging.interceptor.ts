@@ -21,9 +21,8 @@ import type {
 } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
 
-import type { AuthedRequest } from '../identity/auth-user';
-
 import { httpError, httpErrorWith } from './api-error';
+import type { AuthedRequest } from './auth-user';
 
 const ROUTE_REQUEST = 'route_request';
 const ROUTE_OUTCOME = 'route_outcome';

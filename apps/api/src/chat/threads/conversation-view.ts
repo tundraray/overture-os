@@ -43,8 +43,7 @@ import {
 import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 
-import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
-import type { TrainingService } from '../../training/training.service';
+import { TEST_RUN_SUMMARY_TOOLS, type TrainingService } from '../../training';
 
 /**
  * The views of `agents` and `runtime` as the chat API returns them (* ConversationView, AgentNode, Confirmation):

@@ -27,9 +27,8 @@ import {
   type PushSubscriptionRow,
 } from '@overture-os/db';
 
-import type { ApiTexts } from '../i18n/en';
-import { ASSISTANT_NAMES, TEXTS } from '../i18n/texts';
-import { SettingsService } from '../settings/settings.service';
+import { ASSISTANT_NAMES, TEXTS, type ApiTexts } from '../i18n';
+import { SettingsService } from '../settings';
 
 import { PushSender } from './push-sender';
 

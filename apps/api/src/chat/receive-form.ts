@@ -4,8 +4,7 @@ import multer, { MulterError } from 'multer';
 import { fileLimitBytes } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 
-import { httpError } from '../common/api-error';
-import type { AuthedRequest } from '../identity/auth-user';
+import { httpError, type AuthedRequest } from '../common';
 
 import { fileTooLarge } from './chat.errors';
 

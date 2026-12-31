@@ -6,12 +6,8 @@ import type {
   IdentityUsersRepository,
 } from '@overture-os/db';
 
-import {
-  PASSWORD_SET,
-  SYSTEM_ACTOR,
-  type AuditLog,
-} from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
+import { PASSWORD_SET, SYSTEM_ACTOR, type AuditLog } from '../../audit';
+import { httpError } from '../../common';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import { checkNewPassword, hashPassword } from '../sign-in/password';
 

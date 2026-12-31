@@ -14,7 +14,7 @@ import {
   settingsResponse,
   SettingsService,
   type StoredSettings,
-} from '../settings/settings.service';
+} from '../settings';
 
 const SELF_LEARNING_SETTINGS = 'self_learning_settings';
 const VECTOR_STORE_SETTINGS = 'vector_store_settings';

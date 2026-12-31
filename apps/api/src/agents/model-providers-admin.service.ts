@@ -16,8 +16,8 @@ import {
 } from '@overture-os/contracts';
 import { ModelsRepository } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { apiError } from '../common/api-error';
+import { AuditLog } from '../audit';
+import { apiError } from '../common';
 
 /** HTTP status of each refusal of `AgentsProviders`. */
 const STATUS_OF: Record<ModelProviderErrorCode, number> = {

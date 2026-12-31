@@ -14,8 +14,8 @@ import {
   type SessionOrigin,
 } from '@overture-os/db';
 
-import { SettingsService } from '../../settings/settings.service';
-import type { AuthUser } from '../auth-user';
+import type { AuthUser } from '../../common';
+import { SettingsService } from '../../settings';
 import { hashToken, newToken } from '../opaque-token';
 
 import { isSessionExpired, needsTouch } from './session-lifetime';

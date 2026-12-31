@@ -16,9 +16,8 @@ import type {
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
 
-import { AuditLog } from '../audit/audit-log';
-import { frontendOrigin } from '../identity/session/session-cookie';
-import { IdentitySettings } from '../identity/sign-in/identity-settings';
+import { AuditLog } from '../audit';
+import { frontendOrigin, IdentitySettings } from '../identity';
 
 import { mcpAnswer } from './mcp.errors';
 

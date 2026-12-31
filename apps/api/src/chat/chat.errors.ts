@@ -6,7 +6,7 @@ import type {
   ImportFileTooLargeError,
 } from '@overture-os/contracts';
 
-import { httpErrorWith } from '../common/api-error';
+import { httpErrorWith } from '../common';
 
 /** 413 FILE_TOO_LARGE: the file is larger than the limit `limitMb`, named in the body. */
 export function fileTooLarge(limitMb: number): HttpException {

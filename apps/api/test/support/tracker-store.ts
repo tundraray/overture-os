@@ -18,7 +18,7 @@ import type { Clock } from '@overture-os/runtime';
 import type { AuditLog } from '../../src/audit/audit-log';
 import type { ConversationsService } from '../../src/chat/threads/conversations.service';
 import type { TitleService } from '../../src/chat/threads/title.service';
-import { TaskReader } from '../../src/tracker/task-reader';
+import { TaskReader } from '../../src/tracker/state/task-reader';
 import { TrackerService } from '../../src/tracker/tracker.service';
 
 export const silentLogger = createLogger({ sinks: [], minLevel: 'error' });

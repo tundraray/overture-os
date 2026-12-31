@@ -13,13 +13,8 @@ import {
   type DocumentCommentRow,
 } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
-import { personName } from '../../common/person-name';
-import {
-  ItemAccess,
-  liveThreadId,
-  type DocumentItem,
-} from '../../space/item-access';
+import { httpError, personName } from '../../common';
+import { ItemAccess, liveThreadId, type DocumentItem } from '../../space';
 import { ConversationsService } from '../threads/conversations.service';
 
 import { commentMessage } from './comment-message';

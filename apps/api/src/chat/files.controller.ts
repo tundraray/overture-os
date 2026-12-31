@@ -24,19 +24,19 @@ import {
   type FileSummary,
 } from '@overture-os/contracts';
 
-import { httpError } from '../common/api-error';
-import { personName } from '../common/person-name';
 import {
+  httpError,
   PackageErrors,
+  personName,
   RouteOutcome,
-} from '../common/route-logging.interceptor';
-import type { AuthedRequest } from '../identity/auth-user';
+  type AuthedRequest,
+} from '../common';
 import {
   ItemAccess,
   liveThreadId,
   type FileItemRow,
   type Opened,
-} from '../space/item-access';
+} from '../space';
 
 import { receiveForm } from './receive-form';
 

@@ -11,12 +11,9 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import { AuditLog, SYSTEM_ACTOR } from '../audit/audit-log';
-import { DUE_PASS_PERIOD_MS } from '../chat/due-pass';
-import {
-  SettingsService,
-  type StoredSettings,
-} from '../settings/settings.service';
+import { AuditLog, SYSTEM_ACTOR } from '../audit';
+import { DUE_PASS_PERIOD_MS } from '../runtime';
+import { SettingsService, type StoredSettings } from '../settings';
 
 import { nightlyReviewDue } from './nightly-review-due';
 

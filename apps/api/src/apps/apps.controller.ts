@@ -30,15 +30,15 @@ import {
   type McpAppToolResult,
 } from '@overture-os/contracts';
 
-import { httpError } from '../common/api-error';
 import {
+  httpError,
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { refuseCrossSite } from '../identity/session/session.guard';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+import { refuseCrossSite } from '../identity';
 
 import { AppsService } from './apps.service';
 

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 
-import { AuditModule } from '../audit/audit.module';
+import { AuditModule } from '../audit';
 
 import { AdminAppearanceController } from './admin-appearance.controller';
 import { AdminFilesController } from './admin-files.controller';

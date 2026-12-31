@@ -41,19 +41,23 @@ import {
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
-import { AuditLog } from '../audit/audit-log';
-import { errorCodeOf, httpError, httpErrorWith } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { TEXTS } from '../i18n/texts';
-import type { AuthUser } from '../identity/auth-user';
+import { AuditLog } from '../audit';
 import {
-  IdentityDirectory,
-  type UserRights,
-} from '../identity/identity-directory';
-import { LibraryService } from '../library/library.service';
-import type { LibraryActor, TrainingTarget } from '../library/library.types';
-import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
-import { SettingsService } from '../settings/settings.service';
+  errorCodeOf,
+  httpError,
+  httpErrorWith,
+  isUuid,
+  type AuthUser,
+} from '../common';
+import { TEXTS } from '../i18n';
+import { IdentityDirectory, type UserRights } from '../identity';
+import {
+  AUDIT_OBJECT_TYPE,
+  LibraryService,
+  type LibraryActor,
+  type TrainingTarget,
+} from '../library';
+import { SettingsService } from '../settings';
 
 import { contentOf, versionTexts } from './run-numbers';
 import { testRunSummary } from './test-run-summary';

@@ -6,6 +6,11 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "sideEffects": [
+    "./src/main.ts",
+    "./src/instrument.ts",
+    "./src/cli/*.ts"
+  ],
   "engines": {
     "node": ">=26"
   },

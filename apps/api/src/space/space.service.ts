@@ -24,16 +24,16 @@ import {
   type SpaceRow,
 } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
+import { AuditLog } from '../audit';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
   pageOf,
-} from '../common/opaque-cursor';
-import { personName } from '../common/person-name';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { assertViewOnly, Audiences } from '../library/records/audiences';
+  personName,
+} from '../common';
+import { IdentityDirectory } from '../identity';
+import { assertViewOnly, Audiences } from '../library';
 
 import { ItemAccess, itemNotFound, liveThreadId } from './item-access';
 

@@ -27,9 +27,9 @@ import {
   type TreeTaskRow,
 } from '@overture-os/db';
 
-import { AccessService, type OverspentModel } from '../access/access.service';
-import { timeLines } from '../tracker/time-in-words';
-import { whenOf } from '../tracker/tracker-view';
+import { AccessService, type OverspentModel } from '../access';
+import { timeLines } from '../tracker';
+import { whenOf } from '../tracker/state';
 
 import { ActivityLinksService } from './activity-links.service';
 import { targetsOf } from './activity-state';

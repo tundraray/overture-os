@@ -26,9 +26,9 @@ import {
 } from '@overture-os/db';
 import { CLOCK, monthOf, TokenLedger, type Clock } from '@overture-os/runtime';
 
-import { isUuid } from '../common/is-uuid';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { SettingsService } from '../settings/settings.service';
+import { isUuid } from '../common';
+import { IdentityDirectory } from '../identity';
+import { SettingsService } from '../settings';
 
 import {
   allowedCatalogue,

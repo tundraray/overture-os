@@ -18,12 +18,12 @@ import {
   type SentTextRow,
 } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
   pageOf,
-} from '../../common/opaque-cursor';
+} from '../../common';
 import { parseHeadline } from '../search/search-snippet';
 import { strictThenLoose } from '../search/strict-then-loose';
 import { ownedRoot } from '../threads/owned-root';

@@ -11,7 +11,7 @@ import {
 } from '@overture-os/contracts';
 import type { IdentityProviderRow } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
+import { httpError } from '../../common';
 
 /**
  * Settings of a provider as `identity_providers.options` stores them, the client secret as is;

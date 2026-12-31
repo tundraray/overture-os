@@ -36,29 +36,28 @@ import {
 } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
 
-import { AuditLog } from '../audit/audit-log';
-import { ConversationsService } from '../chat/threads/conversations.service';
-import { failureReason, TitleService } from '../chat/threads/title.service';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
+import { AuditLog } from '../audit';
+import { ConversationsService, failureReason, TitleService } from '../chat';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
+  isUuid,
   pageOf,
-} from '../common/opaque-cursor';
+} from '../common';
 
-import { TaskReader } from './task-reader';
-import { nextTermAfter, timeProblem, type RuleInput } from './task-rule';
-import { chipOf } from './task-runs.service';
 import {
   answerStart,
   stateOf,
+  TaskReader,
   toRun,
   toSummary,
   toView,
   whenOf,
   type TaskReading,
-} from './tracker-view';
+} from './state';
+import { nextTermAfter, timeProblem, type RuleInput } from './task-rule';
+import { chipOf } from './task-runs.service';
 
 /** Position of the last row of a page of runs: `createdAt` in ms and `id`. */
 const RunCursorSchema = z.strictObject({

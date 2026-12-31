@@ -25,22 +25,21 @@ import {
   type NewAccessGrantRow,
 } from '@overture-os/db';
 
-import { mcpAnswer } from '../agents/mcp.errors';
-import { AuditLog } from '../audit/audit-log';
-import { apiError, httpError } from '../common/api-error';
-import { RolesService } from '../identity/users/roles.service';
-import { UsersService } from '../identity/users/users.service';
-
-import { toGrantRow, type GrantRow } from './rules/grant-rows';
+import { mcpAnswer } from '../../agents';
+import { AuditLog } from '../../audit';
+import { apiError, httpError } from '../../common';
+import { RolesService, UsersService } from '../../identity';
 import {
   grantsOfLevel,
   levelOf,
   NO_LEVEL,
   roleLevelOf,
   serverLevels,
+  toGrantRow,
+  type GrantRow,
   type LevelGrant,
   type ServerLevel,
-} from './rules/levels';
+} from '../index';
 
 /** A registry server as a level tab needs it: `tools` is `null` until the server has given its list. */
 interface ServerTools {

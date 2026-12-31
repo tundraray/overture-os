@@ -8,8 +8,7 @@ import {
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 
-import type { Refused } from '../library/library.types';
-import { isPersonalOf } from '../library/records/plugin-rules';
+import { isPersonalOf, type Refused } from '../library';
 
 /**
  * The decisions of the app build tools of the main chat: which app an `edit_app` call may change, the version its

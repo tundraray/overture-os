@@ -38,12 +38,15 @@ import {
 } from '@overture-os/contracts';
 import { TrainingsRepository, type TrainingRow } from '@overture-os/db';
 
-import { errorCodeOf } from '../common/api-error';
-import type { ChatContext, ChatReview } from '../library/library.types';
-import { recordListText } from '../library/records/record-listing';
-import { LibraryChatService } from '../library/tools/library-chat.service';
-import { chatContextOf, refusalOf } from '../library/tools/record-tools';
-import { SettingsService } from '../settings/settings.service';
+import { errorCodeOf } from '../common';
+import {
+  LibraryChatService,
+  recordListText,
+  type ChatContext,
+  type ChatReview,
+} from '../library';
+import { chatContextOf, refusalOf } from '../library/api';
+import { SettingsService } from '../settings';
 
 import { TestRunService } from './test-run.service';
 

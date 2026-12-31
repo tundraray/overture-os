@@ -9,13 +9,16 @@ import type {
 } from '@overture-os/contracts';
 import { AppConsentsRepository } from '@overture-os/db';
 
-import { mcpAppToolResult } from '../agents/mcp.errors';
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { LibraryService } from '../library/library.service';
-import { LibraryRecords, notFound } from '../library/records/library-records';
-import { isShipped } from '../library/records/plugin-rules';
+import { mcpAppToolResult } from '../agents';
+import { AuditLog } from '../audit';
+import { httpError } from '../common';
+import { IdentityDirectory } from '../identity';
+import {
+  isShipped,
+  LibraryRecords,
+  LibraryService,
+  notFound,
+} from '../library';
 
 import { appFunctionResult } from './app-function-result';
 import { PluginActionsService } from './plugin-actions.service';

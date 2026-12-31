@@ -57,12 +57,11 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
-import { apiError, httpError, httpErrorWith } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { TrainingService } from '../training/training.service';
+import { mcpAnswer, mcpAppToolResult } from '../agents';
+import { apiError, httpError, httpErrorWith, isUuid } from '../common';
+import { TrainingService } from '../training';
 
-import { CliAccessService } from './cli/cli-access.service';
+import { CliAccessService } from './cli';
 import { shownDelayed } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,

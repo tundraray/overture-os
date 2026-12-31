@@ -31,8 +31,7 @@ import {
   RuntimeTasksRepository,
 } from '@overture-os/db';
 
-import { refusalOf } from '../chat/send-refusal';
-import { ConversationsService } from '../chat/threads/conversations.service';
+import { ConversationsService, refusalOf } from '../chat';
 
 import { counted, linkTo } from './work-overview-text';
 import { conversationPlace, isRootAtRest } from './work-state';

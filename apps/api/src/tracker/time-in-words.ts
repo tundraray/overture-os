@@ -8,7 +8,7 @@ import {
   type TrackerWhen,
 } from '@overture-os/contracts';
 
-import { errorCodeOf } from '../common/api-error';
+import { errorCodeOf } from '../common';
 
 /** How the tools of the chat and of the assistant read and tell the time of a task or an activity. */
 

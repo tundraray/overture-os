@@ -19,11 +19,8 @@ import type {
   UnfinishedTaskRow,
 } from '@overture-os/db';
 
-import {
-  conversationState,
-  conversationStateAt,
-} from '../chat/threads/chat-status';
-import { stateOf, type TaskReading } from '../tracker/tracker-view';
+import { conversationState, conversationStateAt } from '../chat';
+import { stateOf, type TaskReading } from '../tracker/state';
 
 import type {
   ActivityWork,

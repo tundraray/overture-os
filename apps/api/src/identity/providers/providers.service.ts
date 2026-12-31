@@ -11,9 +11,8 @@ import {
 } from '@overture-os/contracts';
 import { Db, IdentityProvidersRepository } from '@overture-os/db';
 
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
 import { IdentitySettings } from '../sign-in/identity-settings';
 import { redirectUriOf, SIGN_IN_SCOPES } from '../sign-in/oidc-sign-in';
 

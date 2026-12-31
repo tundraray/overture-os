@@ -8,7 +8,7 @@ import type {
 } from '@overture-os/contracts';
 import { Db } from '@overture-os/db';
 
-import { IdentityDirectory } from '../identity/identity-directory';
+import { IdentityDirectory } from '../identity';
 
 import type {
   LibraryActor,

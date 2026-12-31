@@ -15,12 +15,12 @@ import {
   type ConversationSearchRow,
 } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
   pageOf,
-} from '../../common/opaque-cursor';
+} from '../../common';
 
 import { parseHeadline, snippetOf } from './search-snippet';
 import { strictThenLoose } from './strict-then-loose';

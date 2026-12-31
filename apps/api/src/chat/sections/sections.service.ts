@@ -4,8 +4,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import type { Section } from '@overture-os/contracts';
 import { ConversationSectionsRepository, Db } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { httpError, isUuid } from '../../common';
 
 import { sectionOrder } from './section-order';
 

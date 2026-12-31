@@ -5,6 +5,37 @@
   },
   "rules": {
     "typescript/no-explicit-any": "off",
+    // The folders of `src`, lowest first: a folder imports only the ones before it, through their index.
+    "overture/folder-order": [
+      "error",
+      [
+        "logging",
+        "i18n",
+        "runtime",
+        "common",
+        "audit",
+        "settings",
+        "identity",
+        "access",
+        "library",
+        "desktop",
+        "chat/cli",
+        "agents",
+        "access/admin",
+        "library/api",
+        "push",
+        "space",
+        "training",
+        "tracker/state",
+        "chat",
+        "projects",
+        "memory",
+        "tracker",
+        "apps",
+        "assistant",
+        "actions"
+      ]
+    ],
     // The application is where Nest and Sentry live: the Mastra ban and the package entry rule apply,
     // and its code builds no SQL — every table query lives in the repositories of @overture-os/db.
     "no-restricted-imports": [
@@ -29,9 +60,15 @@
   },
   "overrides": [
     {
-      // Tests check rows with raw queries: the same list without the drizzle-orm ban.
+      // An index would load every module of its folder, and with them the agents package, into a CLI entry; Sentry is set up before anything else loads.
+      "files": ["src/cli/**", "src/instrument.ts"],
+      "rules": { "overture/folder-order": "off" }
+    },
+    {
+      // Tests check rows with raw queries: the same list without the drizzle-orm ban. They import files directly.
       "files": ["**/*.spec.ts", "test/**"],
       "rules": {
+        "overture/folder-order": "off",
         "no-restricted-imports": [
           "error",
           {

@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 
-import { AgentsModule } from '../agents/agents.module';
-import { IdentityModule } from '../identity/identity.module';
-import { LibraryModule } from '../library/library.module';
-import { ProjectsModule } from '../projects/projects.module';
+import { AgentsModule } from '../agents';
+import { IdentityModule } from '../identity';
+import { LibraryModule } from '../library';
+import { ProjectsModule } from '../projects';
 
 import { AppsController } from './apps.controller';
 import { AppsService } from './apps.service';

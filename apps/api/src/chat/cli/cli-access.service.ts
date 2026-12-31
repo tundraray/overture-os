@@ -17,9 +17,9 @@ import {
   type ConversationRow,
 } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
-import { DesktopChannels } from '../../desktop/desktop-channels';
-import { LibraryService } from '../../library/library.service';
+import { httpError } from '../../common';
+import { DesktopChannels } from '../../desktop';
+import { LibraryService } from '../../library';
 
 /** The part of a conversation's row the rules of its CLI read. */
 type CliRow = Pick<ConversationRow, 'agentId' | 'ownerId' | 'model' | 'cli'>;

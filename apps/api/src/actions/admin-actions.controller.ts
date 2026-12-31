@@ -7,12 +7,12 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  AdminOnly,
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
+  ZodValidationPipe,
+} from '../common';
 
 import { ActionsService } from './actions.service';
 

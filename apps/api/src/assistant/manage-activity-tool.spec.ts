@@ -21,7 +21,7 @@ import {
   taskRow,
   trackerOver,
 } from '../../test/support/tracker-store';
-import type { TaskReader } from '../tracker/task-reader';
+import type { TaskReader } from '../tracker/state/task-reader';
 
 import { ActivitiesService } from './activities.service';
 import type { ActivityLinksService } from './activity-links.service';

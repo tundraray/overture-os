@@ -17,7 +17,7 @@ import type {
   TrackerTasksRepository,
 } from '@overture-os/db';
 
-import type { TaskReader } from '../../tracker/task-reader';
+import type { TaskReader } from '../../tracker/state/task-reader';
 
 import { MentionsService } from './mentions.service';
 

@@ -7,9 +7,8 @@ import {
 } from '@overture-os/agents';
 import { CHAT_BUILTIN_KEY, type MyModels } from '@overture-os/contracts';
 
-import type { AuthedRequest } from '../identity/auth-user';
-
-import { AccessService } from './access.service';
+import type { AuthedRequest } from '../../common';
+import { AccessService } from '../index';
 
 /**
  * "My access" of the signed-in user (Contract Definitions). It lives in

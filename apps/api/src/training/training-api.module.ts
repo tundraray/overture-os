@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 
-import { AgentsModule } from '../agents/agents.module';
-import { AuditModule } from '../audit/audit.module';
-import { IdentityModule } from '../identity/identity.module';
-import { LibraryModule } from '../library/library.module';
-import { SettingsModule } from '../settings/settings.module';
+import { AgentsModule } from '../agents';
+import { AuditModule } from '../audit';
+import { IdentityModule } from '../identity';
+import { LibraryModule } from '../library';
+import { SettingsModule } from '../settings';
 
 import { TestRunTools } from './test-run-tools';
 import { TestRunController } from './test-run.controller';

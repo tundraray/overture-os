@@ -7,8 +7,7 @@ import {
 } from '@overture-os/contracts';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { httpError, isUuid } from '../../common';
 import { kindChangedError } from '../library.errors';
 import type {
   LibraryActor,

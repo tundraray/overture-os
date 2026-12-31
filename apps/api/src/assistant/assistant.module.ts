@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 
-import { AccessModule } from '../access/access.module';
-import { AgentsModule } from '../agents/agents.module';
-import { ChatModule } from '../chat/chat.module';
-import { SpaceModule } from '../space/space.module';
-import { TrackerModule } from '../tracker/tracker.module';
+import { AccessModule } from '../access';
+import { AgentsModule } from '../agents';
+import { ChatModule } from '../chat';
+import { SpaceModule } from '../space';
+import { TrackerModule } from '../tracker';
 
 import { ActivitiesController } from './activities.controller';
 import { ActivitiesService } from './activities.service';

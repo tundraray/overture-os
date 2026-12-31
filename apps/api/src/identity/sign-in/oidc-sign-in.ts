@@ -9,7 +9,7 @@ import {
 } from '@overture-os/contracts';
 import { IdentityProvidersRepository } from '@overture-os/db';
 
-import { isUuid } from '../../common/is-uuid';
+import { isUuid } from '../../common';
 import { GOOGLE_ISSUER_URL } from '../identity.tokens';
 import { isComplete, toProvider } from '../providers/provider-options';
 

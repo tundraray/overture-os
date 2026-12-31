@@ -2,8 +2,7 @@ import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 
 import type { DesktopAddress } from '@overture-os/agents';
 
-import { httpError } from '../common/api-error';
-import type { AuthedRequest } from '../identity/auth-user';
+import { httpError, type AuthedRequest } from '../common';
 
 /** The installation whose session sent the request; a session of the web gets 403. */
 export const DesktopSession = createParamDecorator(

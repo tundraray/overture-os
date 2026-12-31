@@ -15,14 +15,11 @@ import {
   type ProjectRow,
 } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { ConversationsService } from '../chat/threads/conversations.service';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { personName } from '../common/person-name';
-import type { AuthUser } from '../identity/auth-user';
-import { assertViewOnly, Audiences } from '../library/records/audiences';
-import { SpaceService } from '../space/space.service';
+import { AuditLog } from '../audit';
+import { ConversationsService } from '../chat';
+import { httpError, isUuid, personName, type AuthUser } from '../common';
+import { assertViewOnly, Audiences } from '../library';
+import { SpaceService } from '../space';
 
 const toProject = (row: ProjectRow): Project => ({
   id: row.id,

@@ -13,7 +13,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
 
-import { httpError } from '../../common/api-error';
+import { httpError } from '../../common';
 
 import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { toThreadSummary } from './thread-summary';

@@ -9,10 +9,8 @@ import {
   type SharedSubject,
 } from '@overture-os/db';
 
-import { httpError } from '../common/api-error';
-import { documentNumber } from '../common/document-number';
-import { isUuid } from '../common/is-uuid';
-import { IdentityDirectory } from '../identity/identity-directory';
+import { documentNumber, httpError, isUuid } from '../common';
+import { IdentityDirectory } from '../identity';
 
 import { allows, decideAccess } from './access-rules';
 

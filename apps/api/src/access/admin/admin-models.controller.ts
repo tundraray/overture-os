@@ -21,12 +21,8 @@ import {
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-
-import { AccessAdminService } from './access-admin.service';
-import { AccessService } from './access.service';
+import { AdminOnly, ZodValidationPipe, type AuthedRequest } from '../../common';
+import { AccessAdminService, AccessService } from '../index';
 
 /**
  * The model catalogue for an administrator (Contract Definitions).

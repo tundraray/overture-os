@@ -36,10 +36,10 @@ import {
   RULE_FORMS,
   timeLines,
   timeRefusalOf,
+  TrackerService,
   whenWith,
-} from '../tracker/time-in-words';
-import { whenOf } from '../tracker/tracker-view';
-import { TrackerService } from '../tracker/tracker.service';
+} from '../tracker';
+import { whenOf } from '../tracker/state';
 
 import { ActivitiesService } from './activities.service';
 import { ActivityLinksService } from './activity-links.service';

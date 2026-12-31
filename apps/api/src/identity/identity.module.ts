@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
-import { SettingsModule } from '../settings/settings.module';
+import { SettingsModule } from '../settings';
 
 import { HealthController } from './health.controller';
 import { IdentityDirectory } from './identity-directory';

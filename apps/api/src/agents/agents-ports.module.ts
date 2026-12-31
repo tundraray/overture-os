@@ -15,15 +15,11 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import { Db, RuntimeTasksRepository } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
 
-import { AccessModule } from '../access/access.module';
-import { AccessService } from '../access/access.service';
-import { AuditLog } from '../audit/audit-log';
-import { CliAccessService } from '../chat/cli/cli-access.service';
-import { DesktopActions } from '../desktop/desktop-actions';
-import { DesktopTurns } from '../desktop/desktop-turns';
-import { DesktopModule } from '../desktop/desktop.module';
-import { LibraryModule } from '../library/library.module';
-import { LibraryService } from '../library/library.service';
+import { AccessModule, AccessService } from '../access';
+import { AuditLog } from '../audit';
+import { CliAccessService } from '../chat/cli';
+import { DesktopActions, DesktopModule, DesktopTurns } from '../desktop';
+import { LibraryModule, LibraryService } from '../library';
 
 import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
 

@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
-import { NoNulPipe } from './common/no-nul.pipe';
+import { NoNulPipe } from './common';
 
 /**
  * Room for a deep agent with tens of scripts of 64 KiB each and for the largest batch of a CLI's events: an

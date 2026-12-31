@@ -19,14 +19,10 @@ import {
   type LibraryViewer,
 } from '@overture-os/db';
 
-import { AccessService, isChatModel } from '../../access/access.service';
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
-import {
-  IdentityDirectory,
-  type UserName,
-} from '../../identity/identity-directory';
+import { AccessService, isChatModel } from '../../access';
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
+import { IdentityDirectory, type UserName } from '../../identity';
 import type {
   LibraryActor,
   LibraryRecord,

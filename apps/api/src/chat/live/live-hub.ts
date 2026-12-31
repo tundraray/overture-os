@@ -30,8 +30,8 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
-import { PushService } from '../../push/push.service';
+import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents';
+import { PushService } from '../../push';
 
 import {
   deltaTargets,

@@ -11,7 +11,7 @@ import {
 } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
 
-import { ItemAccess, itemNotFound } from '../../space/item-access';
+import { ItemAccess, itemNotFound } from '../../space';
 import { storedSnapshot } from '../mentions/stored-snapshot';
 
 /** What the user had open as the message keeps it, and the file of a snapshot too long for the entry. */

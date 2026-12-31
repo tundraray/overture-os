@@ -7,8 +7,7 @@ import {
   type LibraryViewer,
 } from '@overture-os/db';
 
-import { isUuid } from '../common/is-uuid';
-import { personName } from '../common/person-name';
+import { isUuid, personName } from '../common';
 
 /** Role ids and user ids, read together. */
 export interface HolderIds {

@@ -22,10 +22,9 @@ import {
   type IdentityUserRow,
 } from '@overture-os/db';
 
-import { AuditLog, SYSTEM_ACTOR } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { SettingsService } from '../../settings/settings.service';
-import type { AuthUser } from '../auth-user';
+import { AuditLog, SYSTEM_ACTOR } from '../../audit';
+import { httpError, type AuthUser } from '../../common';
+import { SettingsService } from '../../settings';
 import { normalizeIdentifier } from '../identity-fields';
 import { hashToken, newToken } from '../opaque-token';
 import { SessionStore, type OpenedSession } from '../session/session.store';

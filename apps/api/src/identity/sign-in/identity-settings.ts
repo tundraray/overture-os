@@ -3,8 +3,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { PublicUrlSchema } from '@overture-os/contracts';
 
-import { httpError } from '../../common/api-error';
-import { SettingsService } from '../../settings/settings.service';
+import { httpError } from '../../common';
+import { SettingsService } from '../../settings';
 import { frontendOrigin } from '../session/session-cookie';
 
 export const SIGN_IN_SETTINGS = 'sign_in_settings';

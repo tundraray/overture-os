@@ -11,8 +11,8 @@ import {
   type SharedSubject,
 } from '@overture-os/db';
 
-import { apiError, httpError } from '../../common/api-error';
-import { IdentityDirectory } from '../../identity/identity-directory';
+import { apiError, httpError } from '../../common';
+import { IdentityDirectory } from '../../identity';
 
 import { decideAudience } from './audience-rules';
 

@@ -10,10 +10,13 @@ import type { Request } from 'express';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { UserStatusSchema } from '@overture-os/contracts';
 
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { IS_ADMIN_ONLY } from '../admin-only.decorator';
-import type { AuthedRequest, AuthUser } from '../auth-user';
+import { AuditLog } from '../../audit';
+import {
+  httpError,
+  IS_ADMIN_ONLY,
+  type AuthedRequest,
+  type AuthUser,
+} from '../../common';
 import { IS_PUBLIC } from '../public.decorator';
 
 import { frontendOrigin, readSessionToken } from './session-cookie';

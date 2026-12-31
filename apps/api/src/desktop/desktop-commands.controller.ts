@@ -17,7 +17,7 @@ import {
   type DesktopCommandResult,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { ZodValidationPipe } from '../common';
 
 import { DesktopChannels } from './desktop-channels';
 import { DesktopSession } from './desktop-session.decorator';

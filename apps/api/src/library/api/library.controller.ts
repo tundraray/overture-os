@@ -35,13 +35,15 @@ import {
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-
-import { LibraryService } from './library.service';
-import { recordFields } from './records/library-records';
-import { panelServerFacts, serverFacts } from './server-facts';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+import {
+  LibraryService,
+  panelServerFacts,
+  recordFields,
+  serverFacts,
+} from '../index';
 
 /**
  * The user's library. The user is only

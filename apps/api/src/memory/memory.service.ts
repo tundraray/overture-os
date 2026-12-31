@@ -17,10 +17,8 @@ import {
   type MemoryOwner,
 } from '@overture-os/db';
 
-import { apiError, httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { LibraryService } from '../library/library.service';
-import type { LibraryActor } from '../library/library.types';
+import { apiError, httpError, isUuid } from '../common';
+import { LibraryService, type LibraryActor } from '../library';
 
 /** A deleted record keeps the text of its last version with text; `updatedAt` is its current version's time. */
 function viewsOf(rows: readonly ListedMemoryRow[]): MemoryRecordView[] {

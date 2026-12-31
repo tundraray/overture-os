@@ -90,15 +90,13 @@ import {
   type Task,
 } from '@overture-os/runtime';
 
-import { AccessService } from '../../access/access.service';
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
-import { pageOf } from '../../common/opaque-cursor';
-import { LibraryService } from '../../library/library.service';
-import { TrainingService } from '../../training/training.service';
+import { AccessService } from '../../access';
+import { AuditLog } from '../../audit';
+import { httpError, isUuid, pageOf } from '../../common';
+import { LibraryService } from '../../library';
+import { TrainingService } from '../../training';
 import { exportTooLarge, importFileTooLarge } from '../chat.errors';
-import { CliAccessService } from '../cli/cli-access.service';
+import { CliAccessService } from '../cli';
 import { shownDelayed } from '../delayed/delayed-message';
 import { MentionsService } from '../mentions/mentions.service';
 import { PromptsService } from '../prompts/prompts.service';

@@ -8,7 +8,7 @@ import {
 } from '@overture-os/contracts';
 import { Db, SettingsRepository, type SettingsRow } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
+import { AuditLog } from '../audit';
 
 /** The value of a key, parsed by its schema, with the time of the last administrator's change. */
 export interface StoredSettings<K extends SettingsKey> {

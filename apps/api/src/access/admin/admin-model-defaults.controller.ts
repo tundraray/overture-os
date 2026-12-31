@@ -6,11 +6,8 @@ import {
   type UpdateModelDefaultsBody,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-
-import { AccessAdminService } from './access-admin.service';
+import { AdminOnly, ZodValidationPipe, type AuthedRequest } from '../../common';
+import { AccessAdminService } from '../index';
 
 /**
  * The default chat and embedding models for an administrator. The service checks and audits the change in one

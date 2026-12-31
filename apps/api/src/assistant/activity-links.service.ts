@@ -15,9 +15,8 @@ import {
   TrackerTasksRepository,
 } from '@overture-os/db';
 
-import { documentNumber } from '../common/document-number';
-import { isUuid } from '../common/is-uuid';
-import { ItemAccess } from '../space/item-access';
+import { documentNumber, isUuid } from '../common';
+import { ItemAccess } from '../space';
 
 /** What an entry of an activity may link to. */
 type LinkTarget = Exclude<PathTarget, { kind: 'activity' }>;

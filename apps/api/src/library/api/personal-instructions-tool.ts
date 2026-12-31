@@ -13,7 +13,7 @@ import {
   type SetPersonalInstructionsArgs,
 } from '@overture-os/contracts';
 
-import { UsersService } from '../../identity/users/users.service';
+import { UsersService } from '../../identity';
 
 /** What the model reads of the tool. */
 const DESCRIPTION = [

@@ -9,8 +9,7 @@ import {
 } from '@overture-os/agents';
 import type { AppBodyContent, AppFunction } from '@overture-os/contracts';
 
-import { appProgramParser } from '../library/records/app-library';
-import { literalName } from '../library/records/app-program';
+import { appProgramParser, literalName } from '../library';
 
 /** What a tried call runs: a function of the version or a tool of an MCP server. */
 type TrialTarget =

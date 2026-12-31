@@ -26,10 +26,9 @@ import {
   type Clock,
 } from '@overture-os/runtime';
 
-import { conversationState } from '../chat/threads/chat-status';
-import { TaskReader } from '../tracker/task-reader';
-import { stateOf } from '../tracker/tracker-view';
-import { TrackerService } from '../tracker/tracker.service';
+import { conversationState } from '../chat';
+import { TrackerService } from '../tracker';
+import { stateOf, TaskReader } from '../tracker/state';
 
 import { isOpen, targetsOf } from './activity-state';
 import { ownCards, workItems, type OwnCard, type WorkItem } from './work-items';

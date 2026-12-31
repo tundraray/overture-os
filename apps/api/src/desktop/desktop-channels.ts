@@ -13,7 +13,7 @@ import type {
   DesktopEvent,
 } from '@overture-os/contracts';
 
-import { httpError } from '../common/api-error';
+import { httpError } from '../common';
 
 /** How often a channel gets a `ping`: the desktop app closes one that stays silent. */
 const PING_MS = 20_000;

@@ -2,9 +2,9 @@ import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 
 import { BackgroundPasses } from '@overture-os/runtime';
 
-import { AgentsModule } from '../agents/agents.module';
-import { ChatModule } from '../chat/chat.module';
-import { DUE_PASS_PERIOD_MS } from '../chat/due-pass';
+import { AgentsModule } from '../agents';
+import { ChatModule } from '../chat';
+import { DUE_PASS_PERIOD_MS } from '../runtime';
 
 import { TaskRunsService } from './task-runs.service';
 import { TaskTools } from './task-tools';

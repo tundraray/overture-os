@@ -5,7 +5,7 @@ import {
   type PathTarget,
 } from '@overture-os/contracts';
 
-import type { TaskReading } from '../tracker/tracker-view';
+import type { TaskReading } from '../tracker/state';
 
 import type {
   ActivityWork,

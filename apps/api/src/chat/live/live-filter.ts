@@ -4,7 +4,7 @@ import {
   type RuntimeTreeSignal,
 } from '@overture-os/contracts';
 
-import { isUuid } from '../../common/is-uuid';
+import { isUuid } from '../../common';
 
 const { running, queued } = TaskStatusSchema.enum;
 

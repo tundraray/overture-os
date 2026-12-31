@@ -6,13 +6,13 @@ import type {
   ThreadListItem,
 } from '@overture-os/contracts';
 
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
+  isUuid,
   pageOf,
-} from '../../common/opaque-cursor';
+} from '../../common';
 
 /** The groups of the notification centre in their order. */
 const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;
