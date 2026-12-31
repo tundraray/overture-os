@@ -563,9 +563,7 @@ export const MyModelSchema = z.object({
   exhausted: z.boolean(),
   /** The levels the model supports, ascending; empty — the model does not reason. */
   reasoningLevels: z.array(ModelReasoningLevelSchema),
-  vision: VisionMarkSchema,
   toolCalling: ToolCallingMarkSchema,
-  contextWindowTokens: TokenCountSchema,
   description: ModelDescriptionSchema,
   main: MainMarkSchema,
 });

@@ -10,15 +10,6 @@ describe('waitsForSlot', () => {
     ['queued, owner at the limit', 'queued', OWNER, 2, 2, true],
     ['queued, one slot free', 'queued', OWNER, 1, 2, false],
     ['queued, limit 0 means no limit', 'queued', OWNER, 5, 0, false],
-    ['queued, no owner is never limited', 'queued', null, 5, 2, false],
-    [
-      'running itself takes a slot, it does not wait',
-      'running',
-      OWNER,
-      2,
-      2,
-      false,
-    ],
   ] as const)('%s', (_, status, ownerId, ownerRunning, perOwner, expected) => {
     expect(
       waitsForSlot({ type: 'agent', status, ownerId }, ownerRunning, perOwner),

@@ -274,7 +274,6 @@ export const MentionOptionsResponseSchema = z.object({
         threadId: IdSchema,
         title: z.string(),
         threadTitle: z.string().min(1).nullable(),
-        updatedAt: z.iso.datetime(),
       }),
     )
     .max(MENTION_OPTIONS_MAX),
@@ -284,7 +283,6 @@ export const MentionOptionsResponseSchema = z.object({
         id: IdSchema,
         title: z.string(),
         state: TrackerTaskStateSchema,
-        updatedAt: z.iso.datetime(),
       }),
     )
     .max(MENTION_OPTIONS_MAX),
@@ -453,11 +451,11 @@ export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
  * A delayed message of a conversation: `sendAt` — its term in UTC; `refusal` — `null` while it waits, otherwise why its
  * send was refused.
  */
-export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
+export const DelayedMessageSchema = DelayedMessageContentSchema.omit({
+  mentions: true,
+}).extend({
   id: IdSchema,
-  mentions: z.array(ShownMentionRefSchema),
   sendAt: z.iso.datetime(),
-  createdAt: z.iso.datetime(),
   refusal: SendRefusalSchema.nullable(),
 });
 export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
@@ -634,8 +632,7 @@ export type AgentWaitReason = z.infer<typeof AgentWaitReasonSchema>;
 
 /**
  * An agent (AgentView) as the API returns it. `name` is the run's name from its
- * snapshot; `origin` is `null` for a conversation's root; `firstRun` — the owner had no earlier
- * session with this record.
+ * snapshot; `origin` is `null` for a conversation's root.
  */
 export const AgentViewSchema = z.object({
   agentId: z.string().min(1),
@@ -644,7 +641,6 @@ export const AgentViewSchema = z.object({
   depth: z.number().int().nonnegative(),
   name: z.string().min(1),
   origin: RunOriginSchema.nullable(),
-  firstRun: z.boolean(),
   description: z.string(),
   model: z.string().min(1),
   status: AgentStatusSchema,
@@ -1001,7 +997,6 @@ export const PendingMessageSchema = z.discriminatedUnion('source', [
     messageId: z.string().min(1),
     source: z.literal('report'),
     agentDescription: z.string(),
-    status: ChildEndSchema,
     createdAt: z.iso.datetime(),
   }),
 ]);
@@ -1174,7 +1169,6 @@ export const BackgroundScriptSchema = z.discriminatedUnion('state', [
   z.object({
     ...BackgroundScriptShape,
     state: z.literal('finished'),
-    finishedAt: z.iso.datetime(),
     outcome: ToolOutcomeSchema,
     text: z.string().nullable(),
     /** What the script printed; `null` when the run failed. */

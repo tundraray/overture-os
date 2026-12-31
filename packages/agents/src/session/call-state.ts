@@ -18,8 +18,6 @@ export interface CallState {
   readonly origin: CallOrigin;
   /** The seq of the record that opened the call: a model answer, a procedure's operation or an `action_call`. */
   readonly answerSeq: number;
-  /** Position of the call within its answer. */
-  readonly position: number;
   readonly tool: string;
   /** MCP server id; null for built-in and registered tools. */
   readonly server: string | null;
@@ -108,14 +106,12 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
     call: AnswerCall,
     origin: CallOrigin,
     answerSeq: number,
-    position = 0,
   ): void => {
     calls.set(call.callId, {
       call: {
         ...call,
         origin,
         answerSeq,
-        position,
         sentAt: null,
         delegation: null,
         result: null,
@@ -132,8 +128,8 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   for (const entry of entries) {
     switch (entry.kind) {
       case 'model_answer':
-        for (const [position, call] of entry.content.toolCalls.entries()) {
-          open(call, { kind: 'model' }, entry.seq, position);
+        for (const call of entry.content.toolCalls) {
+          open(call, { kind: 'model' }, entry.seq);
         }
 
         break;

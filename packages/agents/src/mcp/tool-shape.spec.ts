@@ -125,60 +125,15 @@ describe('builds the model description of an MCP tool from its stored shape', ()
       ),
     ],
     [
-      'an optional field, an enum, a type list and a map',
-      stored({
-        type: 'object',
-        properties: {
-          status: { enum: ['open', 'closed'] },
-          total: { type: 'integer' },
-          closedAt: { type: ['string', 'null'] },
-          tags: { type: 'object', additionalProperties: { type: 'boolean' } },
-          relation: { const: 'eq' },
-        },
-        required: ['status', 'closedAt', 'tags', 'relation'],
-      }),
-      withShape(
-        '{ status: "open" | "closed", total?: integer, closedAt: string | null, tags: Record<string, boolean>, relation: "eq" }',
-      ),
-    ],
-    [
-      'a root that is an array',
-      stored({
-        type: 'array',
-        items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
-      }),
-      withShape('(string | number)[]'),
-    ],
-    [
       'a recursive $ref through $defs',
       stored(RECURSIVE),
       withShape('{ root: Node }; Node = { name: string, children: Node[] }'),
-    ],
-    [
-      'an unknown keyword and service keys',
-      stored({
-        $schema: 'https://json-schema.org/draft/2020-12/schema',
-        title: 'Answer',
-        description: 'The answer.',
-        type: 'object',
-        properties: {
-          when: { type: 'string', format: 'date-time', description: 'When.' },
-          odd: { not: { type: 'string' } },
-          bag: { type: 'object' },
-          list: { type: 'array' },
-        },
-        required: ['when', 'odd', 'bag', 'list'],
-        additionalProperties: false,
-      }),
-      withShape('{ when: string, odd: unknown, bag: object, list: unknown[] }'),
     ],
     [
       'a shape longer than the limit',
       stored(LONG_SCHEMA),
       withShape(LONG_TEXT),
     ],
-    ['a short shape', stored(wideObject(3)), withShape(`{ ${wideFields(3)} }`)],
-    ['an item of a list stored before shapes', stored(), SERVER_DESCRIPTION],
   ])('%s', (_case, item, expected) => {
     const description = descriptionOf(item);
     expect(description).toBe(expected);

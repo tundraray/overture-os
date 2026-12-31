@@ -19,7 +19,6 @@ import {
   pinnedRecordIds,
   QualityDimensionSchema,
   RecordDetailSchema,
-  SelfLearningSettingsSchema,
   TrainingActivatedSchema,
   TrainingStartedSchema,
   TrainingStateSchema,
@@ -433,17 +432,6 @@ function untilTraining(
   );
 }
 
-/** The settings' cap of a training's spend window. */
-async function settingsCapUsd(): Promise<number> {
-  return (
-    await expectBody(
-      apiRequest(harness.app, admin, 'get', '/admin/self-learning/settings'),
-      200,
-      SelfLearningSettingsSchema,
-    )
-  ).trainingCapUsd;
-}
-
 /** The agent's memory as its author sees it. */
 function agentMemory(
   session: Session,
@@ -522,10 +510,8 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   //   wakes the
   //   trainer; the user's own memory reaching the trainer; a read of a conversation that is not the agent's past task;
   //   an activation that does not move the active version or writes no audit; a message to a replay that is not refused
-  //   as missing; a message to the finished training refused or answered without a new
-  //   spend window; `retrain` that starts no new round, builds on another version than the active one or makes a
-  //   version of
-  //   another agent; a round's outcome not summed up in its notice.
+  //   as missing; `retrain` that starts no new round, builds on another
+  //   version than the active one or makes a version of another agent.
   it(
     'start -> the base replay -> the trainer reads and proposes attempt 1 -> its replay writes nothing outside, the judge decides -> attempt 2 closed without a version -> done -> the starter switches the version on -> a message to the finished training -> retrain -> round 2 makes version 4 of the same agent',
     async () => {
@@ -644,11 +630,6 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           },
         ],
       });
-
-      // Attempt 2 left with its two phases: the three common ones, attempt 1's two and the summary stay.
-      expect(done.pool.map((task) => task.status)).toEqual(
-        Array(6).fill('completed'),
-      );
 
       expect(done.tasks).toHaveLength(PAST_TASKS);
       expect(done.attempts[0]?.outcome).not.toBeNull();
@@ -781,18 +762,9 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         }),
       ]);
 
-      // A message to the finished training is taken and opens a new spend window: the spend so far plus the settings' cap
-      const capUsd = await settingsCapUsd();
-
-      const spentBefore = (await trainingView(anya, record.id, trainingId))
-        .spentUsd;
-
       await api.send(trainingId, 'Train it again, please.');
-      const reopened = await trainingView(anya, record.id, trainingId);
-      expect(reopened.capUsd).toBeCloseTo(spentBefore + capUsd, 6);
-      expect(reopened.cappedAt).toBeNull();
 
-      // retrain: round 2 on the active version 3 proposes version 4 of the same agent; each round is summed up in a notice
+      // retrain: round 2 on the active version 3 proposes version 4 of the same agent
       const second = await waitFor(
         () => trainingView(anya, record.id, trainingId),
         (view) => view.round === 2 && view.status === 'done',
@@ -801,7 +773,6 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       );
 
       expect(second).toMatchObject({
-        agent: { id: record.id },
         round: 2,
         baseVersion: 3,
         activeVersion: 3,
@@ -812,20 +783,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
 
       expect(trainer.calls).toHaveLength(6);
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
-
-      expect(
-        (await api.history(trainingId)).entries.flatMap((entry) =>
-          entry.kind === 'notice' && entry.content.trainingRound
-            ? [entry.content.trainingRound.attempts]
-            : [],
-        ),
-      ).toEqual([1, 1]);
     },
     TEST_TIMEOUT_MS,
   );
 
   // Ordering case of the pool: the trainer closes its proposal task without a version; its first model call fails and is retried.
-  // Catches: a training that waits forever or starts attempt replays without a version; no feed line for it; a failed
+  // Catches: a training that waits forever or starts attempt replays without a version; a failed
   // trainer whose retry is refused or not offered.
   it(
     'the base replay -> the trainer fails -> its retry is taken -> attempt 1 closed without a version -> done at once, no attempt replay, no judge',
@@ -862,17 +825,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         roundEnd: 'nothing_to_improve',
       });
 
-      // The base was replayed before the trainer's turn; the attempt without a version leaves with its two phases: the
-      // three common ones and the summary stay.
+      // The base was replayed before the trainer's turn; the attempt without a version starts no replay.
       const baseReplayIds = done.tasks.map(
         ({ replay }) => replay?.conversationId,
       );
 
       expect(baseReplayIds).toEqual(Array(PAST_TASKS).fill(expect.any(String)));
-
-      expect(done.pool.map((task) => task.status)).toEqual(
-        Array(4).fill('completed'),
-      );
 
       expect(
         new Set(
@@ -881,14 +839,6 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
             .map((agent) => agent.agentId),
         ),
       ).toEqual(new Set(baseReplayIds));
-
-      // The feed's line of a training without a version.
-      expect(
-        (await api.history(trainingId)).entries.filter(
-          (entry) =>
-            entry.kind === 'notice' && entry.content.trainingRound === null,
-        ),
-      ).toHaveLength(1);
     },
     TEST_TIMEOUT_MS,
   );
@@ -1052,7 +1002,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   );
 
   it(
-    "the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no activation; another agent's training is 404; a stale base is refused and moves nothing; no past tasks, or only ones calling a tool the starter is denied, is 409",
+    "the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no activation; another agent's training is 404; a stale base is refused and moves nothing; past tasks that all call a tool the starter is denied are 409",
     async () => {
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
@@ -1182,11 +1132,6 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           )
         ).errorCode,
       ).toBe('TRAINING_NOT_FOUND');
-
-      // ... and an agent without past tasks has nothing to compare
-      expect(
-        (await expectError(startTraining(anya, other.id), 409)).errorCode,
-      ).toBe('TRAINING_NO_PAST_TASKS');
 
       // The lead saves a new version: the activation is stale and the active version stays the saved one
       const current = await getRecord(harness.app, anya, record.id);

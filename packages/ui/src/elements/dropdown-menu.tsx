@@ -25,7 +25,7 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
 type MenuPopupProps = MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'anchor'
+    'align' | 'side' | 'sideOffset' | 'anchor'
   >;
 
 const POSITIONER = cn('isolate z-50', SHEET_POSITIONER);
@@ -45,7 +45,6 @@ export const DROPDOWN_MENU_ROW =
 
 function DropdownMenuContent({
   align = 'start',
-  alignOffset = 0,
   side = 'bottom',
   sideOffset = 4,
   anchor,
@@ -59,7 +58,6 @@ function DropdownMenuContent({
       <MenuPrimitive.Positioner
         className={POSITIONER}
         align={align}
-        alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
         anchor={anchor}
@@ -146,21 +144,18 @@ function DropdownMenuSubTrigger({
 /** A submenu has no backdrop of its own: the root menu's already covers the page. */
 function DropdownMenuSubContent({
   align = 'start',
-  alignOffset = -5,
   side = 'right',
-  sideOffset = 0,
   className,
   children,
   ...props
-}: Omit<MenuPopupProps, 'anchor'>) {
+}: Omit<MenuPopupProps, 'anchor' | 'sideOffset'>) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
         className={POSITIONER}
         align={align}
-        alignOffset={alignOffset}
+        alignOffset={-5}
         side={side}
-        sideOffset={sideOffset}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-sub-content"

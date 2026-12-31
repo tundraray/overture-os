@@ -125,13 +125,13 @@ function heldKinds(agentCount: number, scriptCount: number) {
 export function AgentTreeSection({
   agents,
   openAgent,
-  scriptCount = 0,
+  scriptCount,
   children,
 }: {
   agents: readonly AgentNode[];
   openAgent: OpenAgent;
-  scriptCount?: number;
-  children?: ReactNode;
+  scriptCount: number;
+  children: ReactNode;
 }) {
   const t = useTranslations('chat.conversationAgents');
   const [open, setOpen] = useState(false);

@@ -117,13 +117,6 @@ describe('«Connections»: a row per server with its badge and action, and the O
 
   it.each([
     {
-      name: 'connected → notice',
-      search: '?connected=jira',
-      focus: { row: 'jira', role: 'button', name: 'Disconnect' },
-      notice: 'jira account connected',
-      alert: null,
-    },
-    {
       name: 'error=connect_failed → the error under the row',
       search: '?error=connect_failed&server=sentry',
       focus: { row: 'sentry', role: 'link', name: 'Connect' },
@@ -131,16 +124,6 @@ describe('«Connections»: a row per server with its badge and action, and the O
       alert: {
         row: 'sentry',
         text: "Couldn't connect the sentry account: sign-in was canceled or not finished. Try again.",
-      },
-    },
-    {
-      name: "error=connect_failed without a server → the section's alert",
-      search: '?error=connect_failed',
-      focus: null,
-      notice: null,
-      alert: {
-        row: null,
-        text: "Couldn't connect the account. Try again.",
       },
     },
   ] as const)('return $name', async ({ search, focus, notice, alert }) => {

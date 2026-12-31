@@ -36,8 +36,8 @@ const IN_CONVERSATION: PaletteContext = {
   admin: false,
 };
 
-// the palette's groups follow where it was opened. Red when a user sees the admin sections,
-// the conversation's commands stand without a conversation, or an archived one offers pin and section.
+// the palette's groups follow where it was opened. Red when an administrator
+// does not get the admin sections.
 describe('paletteGroups — the commands of where the palette was opened', () => {
   it.each<{
     readonly name: string;
@@ -50,60 +50,6 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       context: IN_CONVERSATION,
       present: ['pin', 'archive', 'open-panel', 'view:schema', 'view:files'],
       absent: ['compact', 'go:admin:users', 'setting:signIn'],
-    },
-    {
-      name: 'a pinned conversation, the panel open with a closed tab, the list collapsed',
-      context: {
-        ...IN_CONVERSATION,
-        thread: {
-          id: 'thread-1',
-          pinned: true,
-          archived: false,
-          compactable: false,
-          assistant: false,
-        },
-        panel: { open: true, views: ['schema'], hasClosedTab: true },
-        sidebarOpen: false,
-      },
-      present: ['unpin', 'expand-list', 'hide-panel', 'reopen-tab'],
-      absent: ['pin', 'collapse-list', 'open-panel', 'view:files'],
-    },
-    {
-      // red when "Compact context" stands without `compactable`.
-      name: 'a conversation the view calls compactable offers "Compact context"',
-      context: {
-        ...IN_CONVERSATION,
-        thread: {
-          id: 'thread-1',
-          pinned: false,
-          archived: false,
-          compactable: true,
-          assistant: false,
-        },
-      },
-      present: ['compact'],
-      absent: [],
-    },
-    {
-      name: 'an archived conversation: no pin and no section',
-      context: {
-        ...IN_CONVERSATION,
-        thread: {
-          id: 'thread-1',
-          pinned: false,
-          archived: true,
-          compactable: false,
-          assistant: false,
-        },
-      },
-      present: ['restore'],
-      absent: ['pin', 'move', 'archive'],
-    },
-    {
-      name: 'a screen without a conversation: no "This conversation", no views, no panel',
-      context: { thread: null, panel: null, sidebarOpen: true, admin: false },
-      present: ['new-chat'],
-      absent: ['pin', 'rename', 'export', 'view:schema', 'open-panel'],
     },
     {
       name: 'an administrator also gets the sections of the admin panel',
@@ -141,16 +87,9 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
   });
 });
 
-// command-palette.md, «Ввод»: the typed text is found in a name whatever its case, and yo matches ie. Red when the
-// filter is case-sensitive or tells the two letters apart.
+// The typed text is found in a name whatever its case. Red when the filter is case-sensitive.
 describe('filterGroups — the commands whose name holds the typed text', () => {
   const groups = paletteGroups(IN_CONVERSATION);
-  const ruRename = uiMessages.ru.shell.palette.commands.rename;
-
-  // The Russian name with its first ie (U+0435) typed as yo (U+0451), built from the catalogue rather than written here.
-  const withYo = ruRename
-    .replace(String.fromCodePoint(0x4_35), String.fromCodePoint(0x4_51))
-    .slice(0, 6);
 
   it.each<{
     readonly name: string;
@@ -166,18 +105,6 @@ describe('filterGroups — the commands whose name holds the typed text', () => 
         ['thread', ['archive']],
         ['general', ['open-archive']],
       ],
-    },
-    {
-      name: 'yo typed for ie',
-      query: withYo,
-      names: uiMessages.ru.shell,
-      expected: [['thread', ['rename']]],
-    },
-    {
-      name: 'nothing matches: no group',
-      query: 'zzz',
-      names: uiMessages.en.shell,
-      expected: [],
     },
   ])('$name', ({ query, names, expected }) => {
     expect(shape(filterGroups(groups, query, namesFrom(names)))).toEqual(

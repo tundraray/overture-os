@@ -64,7 +64,7 @@ import { pastePictures } from './paste-pictures';
 import { definedNames, plainCharacters } from './plain-characters';
 import { createTextMenus, type TextMenus } from './text-menus';
 import {
-  DRAWN_CODE,
+  EXACT_SOURCE,
   formulaSchema,
   verbatimSchema,
   verbatimSource,
@@ -152,7 +152,7 @@ function setMarkdownStyle(ctx: Ctx): void {
     const handlers = {
       ...options.handlers,
       text,
-      [DRAWN_CODE]: ({ value }: { value: string }) => value,
+      [EXACT_SOURCE]: ({ value }: { value: string }) => value,
     };
 
     return { ...options, bullet: '-' as const, rule: '-' as const, handlers };

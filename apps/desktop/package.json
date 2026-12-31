@@ -11,7 +11,7 @@
     "build": "node build.ts",
     "start": "electron .",
     "package": "node build.ts --package",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
     "lint": "oxlint --type-aware --deny-warnings",
     "test": "vitest run"
   },

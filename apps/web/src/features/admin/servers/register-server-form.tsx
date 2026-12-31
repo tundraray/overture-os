@@ -33,15 +33,13 @@ import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
 
-import { serverModeLabel } from './server-list';
-
 /** the credentials modes, each with what it means under its radio. */
 const modes = (
   t: ServersTranslator,
 ): readonly AdminRadioOption<McpServerMode>[] =>
   (['shared', 'oauth', 'token'] as const).map((mode) => ({
     value: mode,
-    label: serverModeLabel(t, mode),
+    label: t(`mode.${mode}`),
     hint: t(`modeHint.${mode}`),
   }));
 

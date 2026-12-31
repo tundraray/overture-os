@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   createLatch,
-  modelError,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import {
@@ -51,18 +50,7 @@ const CHAT = BUILTIN.chat;
 const GENERAL_PURPOSE = BUILTIN.generalPurpose;
 const DEEP_RESEARCH = BUILTIN.deepResearch;
 
-/** The origin of a research run's deep agent; its version is the record's at the start, left out. */
-const DEEP_RESEARCH_ORIGIN = {
-  recordId: DEEP_RESEARCH.id,
-  kind: 'deep_agent',
-  name: DEEP_RESEARCH.name,
-  author: null,
-  builtinKey: DEEP_RESEARCH.builtinKey,
-  subagent: null,
-} as const;
-
-/** Subagents of the built-in research deep agent, which it gives work to by name with `task`. */
-const PLAN_STEP = 'deep-research-plan';
+/** A subagent of the built-in research deep agent, which it gives work to by name with `task`. */
 const ANSWER_STEP = 'deep-research-answer';
 const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
@@ -92,7 +80,6 @@ const TRACE_INT3_C = { traceId: 'c3'.repeat(16) };
 const TRACE_INT3_C_NEXT = { traceId: 'c4'.repeat(16) };
 const TRACE_INT3_CONTROL = { traceId: 'c5'.repeat(16) };
 const NOTE_B = { orderId: 'ORD-1001', text: 'INT-1 B: customer charged twice' };
-const NOTE_INT2_A = { orderId: 'ORD-2001', text: 'INT-2 A: grandchild note' };
 const NOTE_INT2_B = { orderId: 'ORD-2002', text: 'INT-2 B: helper note' };
 const NOTE_INT4 = { orderId: 'ORD-4001', text: "INT-4: the owner's note" };
 
@@ -269,11 +256,6 @@ function briefArgs(question: string): {
     boundaries: '',
     result: '',
   };
-}
-
-/** An agent subtree as one literal line: `<description> [<children>]`. */
-function nodeLine(node: AgentNode): string {
-  return `${node.description} [${node.children.map(nodeLine).join(', ')}]`;
 }
 
 /** Every agent id of a subtree. */
@@ -473,22 +455,6 @@ async function grantedTools(
   );
 
   return rows[0]?.grantedTools;
-}
-
-async function deletedTreeState(
-  harness: TestApp,
-  rootId: string,
-): Promise<Record<string, unknown[]>> {
-  const ledger = await harness.pool.query(
-    `SELECT c.call_id, c.cost_usd FROM app.runtime_model_calls c
-       JOIN app.runtime_tasks t ON t.task_id = c.task_id WHERE t.root_id = $1 ORDER BY c.call_id`,
-    [rootId],
-  );
-
-  return {
-    ...(await treeSnapshot(harness, rootId, rootId)),
-    ledger: ledger.rows,
-  };
 }
 
 /**
@@ -962,7 +928,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
   );
 
   it(
-    "a new stream opens with ready, and after the hub's LISTEN connection is cut the stream gets ready again and notes resume without duplicated or lost entries",
+    "after the hub's LISTEN connection is cut the open stream gets ready again and notes resume without duplicated or lost entries",
     async () => {
       // Given: a conversation with one answered message, read live through a first stream
       const api = chatApi(harness.app, INT1.e);
@@ -971,26 +937,23 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
       harness.model.script({ task }, [
         { text: 'First answer.' },
         { text: 'Second answer.' },
-        { text: 'Third answer.' },
       ]);
 
       const thread = await api.createThread();
       const reader = liveReader(api, thread.id);
 
-      const firstStream = await openStream(
+      const stream = await openStream(
         harness.app,
         INT1.e,
         `thread:${thread.id}`,
       );
 
-      let secondStream: SseStream | undefined;
-
       try {
-        await firstStream.next('ready');
+        await stream.next('ready');
         await api.send(thread.id, task);
 
         await untilNoted(
-          firstStream,
+          stream,
           thread.id,
           () => reader.read(),
           () => reader.entries.some((entry) => entry.kind === 'model_answer'),
@@ -1003,53 +966,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
           (view) => view.entries.length === 2,
           'the first answer to settle',
         );
-
-        await reader.read();
-        const lastSeq = reader.entries.at(-1)?.seq ?? 0;
-
-        // When: the client drops the stream and opens a new one
-        firstStream.close();
-
-        secondStream = await openStream(
-          harness.app,
-          INT1.e,
-          `thread:${thread.id}`,
-        );
-
-        // Then: its first event is `ready` and no earlier note is replayed
-        const ready = await secondStream.next('ready');
-        expect(ready.retry).toBe(STREAM_RETRY_MS);
-
-        expect(secondStream.events.map((event) => event.type)).toEqual([
-          'ready',
-        ]);
-
-        // Then: a re-read from the last known number returns only the entries after it
-        await api.send(thread.id, 'INT-1 E: second message');
-
-        await untilNoted(
-          secondStream,
-          thread.id,
-          () => reader.read(),
-          () =>
-            reader.entries.filter((entry) => entry.kind === 'model_answer')
-              .length === 2,
-          'the second answer',
-        );
-
-        await untilIdle(
-          api,
-          thread.id,
-          (view) => view.entries.length === 4,
-          'the second answer to settle',
-        );
-
-        expect(
-          linesOf((await api.history(thread.id, lastSeq)).entries),
-        ).toEqual([
-          'user_message: INT-1 E: second message',
-          'model_answer: Second answer. []',
-        ]);
 
         // When: the hub's LISTEN connection is terminated in the database
         const { rows: hubSessions } = await harness.pool.query<{ pid: number }>(
@@ -1064,24 +980,24 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         }
 
         // Then: the open stream gets `ready` again once LISTEN is back, and a new entry is announced by a note
-        await secondStream.next('ready', 15_000);
-        await api.send(thread.id, 'INT-1 E: third message');
+        await stream.next('ready', 15_000);
+        await api.send(thread.id, 'INT-1 E: second message');
 
         await untilNoted(
-          secondStream,
+          stream,
           thread.id,
           () => reader.read(),
           () =>
             reader.entries.filter((entry) => entry.kind === 'model_answer')
-              .length === 3,
-          'the third answer after LISTEN came back',
+              .length === 2,
+          'the second answer after LISTEN came back',
         );
 
         await untilIdle(
           api,
           thread.id,
-          (view) => view.entries.length === 6,
-          'the third answer to settle',
+          (view) => view.entries.length === 4,
+          'the second answer to settle',
         );
 
         await reader.read();
@@ -1092,8 +1008,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
           'model_answer: First answer. []',
           'user_message: INT-1 E: second message',
           'model_answer: Second answer. []',
-          'user_message: INT-1 E: third message',
-          'model_answer: Third answer. []',
         ]);
 
         const reloaded = await api.history(thread.id, 0);
@@ -1102,8 +1016,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
           reader.entries.map((entry) => entry.seq),
         );
       } finally {
-        firstStream.close();
-        secondStream?.close();
+        stream.close();
       }
     },
     TEST_TIMEOUT_MS,
@@ -1174,180 +1087,15 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
   );
 
   it(
-    'a conversation lists its agents without the root, and the awaiting count includes deep requests and drops resolved ones',
+    "an agent page returns its entries, pending, own requests and children, and a fork's inherited history stops at the fork point",
     async () => {
-      // Given: three conversations of one owner — the first with a parent-child pair (the grandchild asks
-      // for a confirmation) and a second agent, the second with three agents (one held working), and
-      // the id of a third without a first message
-      const api = chatApi(harness.app, INT2.a);
-      const firstTask = 'INT-2 A: first conversation';
-      const secondTask = 'INT-2 A: second conversation';
-      const threeHeld = createLatch();
-
-      harness.model.script(
-        { task: firstTask },
-        [
-          {
-            calls: [
-              startAgent('A1 parent', 'INT-2 A: parent assignment'),
-              startAgent('A1 second', 'INT-2 A: second assignment'),
-            ],
-          },
-        ],
-        { thereafter: { text: 'First conversation noted.' } },
-      );
-
-      harness.model.script(
-        { task: 'INT-2 A: parent assignment' },
-        [
-          {
-            calls: [
-              startAgent('A1 grandchild', 'INT-2 A: grandchild assignment'),
-            ],
-          },
-        ],
-        { thereafter: { text: 'Parent noted.' } },
-      );
-
-      harness.model.script(
-        { task: 'INT-2 A: grandchild assignment' },
-        [{ calls: [{ tool: CREATE_INCIDENT_NOTE, args: NOTE_INT2_A }] }],
-        { thereafter: { text: 'Grandchild done.' } },
-      );
-
-      harness.model.script({ task: 'INT-2 A: second assignment' }, [], {
-        thereafter: { text: 'Second done.' },
-      });
-
-      harness.model.script(
-        { task: secondTask },
-        [
-          {
-            calls: [
-              startAgent('A2 one', 'INT-2 A: one assignment'),
-              startAgent('A2 two', 'INT-2 A: two assignment'),
-              startAgent('A2 three', 'INT-2 A: three assignment'),
-            ],
-          },
-        ],
-        { thereafter: { text: 'Second conversation noted.' } },
-      );
-
-      harness.model.script({ task: 'INT-2 A: one assignment' }, [], {
-        thereafter: { text: 'One done.' },
-      });
-
-      harness.model.script({ task: 'INT-2 A: two assignment' }, [], {
-        thereafter: { text: 'Two done.' },
-      });
-
-      harness.model.script({ task: 'INT-2 A: three assignment' }, [
-        { text: 'Three done.', latch: threeHeld },
-      ]);
-
-      try {
-        const first = await api.createThread();
-        await api.send(first.id, firstTask);
-        await api.renameThread(first.id, 'INT-2 A: first');
-
-        const firstView = await waitFor(
-          () => api.history(first.id),
-          (view) =>
-            view.agents.length === 2 &&
-            view.agents.some((agent) => agent.children.length === 1) &&
-            view.decisions.some((decision) => decision.status === 'open'),
-          "the first conversation's agents and the grandchild's open request",
-        );
-
-        const second = await api.createThread();
-        await api.send(second.id, secondTask);
-        await api.renameThread(second.id, 'INT-2 A: second');
-        await threeHeld.reached();
-
-        const secondView = await waitFor(
-          () => api.history(second.id),
-          (view) => view.agents.length === 3,
-          "the second conversation's three agents",
-        );
-
-        const third = await api.createThread();
-
-        const agents = [...firstView.agents, ...secondView.agents];
-
-        // Then: each top agent carries the record it started from (here the general agent for every one)
-        expect(agents.map((agent) => agent.origin?.recordId)).toEqual(
-          agents.map(() => GENERAL_PURPOSE.id),
-        );
-
-        // Then: a conversation lists its own agents without the root; an id without a first message is no conversation
-        expect((await api.threadAgents(first.id)).map(nodeLine)).toEqual([
-          'A1 parent [A1 grandchild []]',
-          'A1 second []',
-        ]);
-
-        expect(
-          (await api.threadAgents(second.id)).map(nodeLine).sort(),
-        ).toEqual(['A2 one []', 'A2 three []', 'A2 two []']);
-
-        expect(
-          await expectError(api.raw('get', `/threads/${third.id}/agents`), 404),
-        ).toEqual(THREAD_NOT_FOUND_BODY);
-
-        // Then: the awaiting count holds the grandchild's request and drops it once it is decided
-        expect(await api.awaiting()).toEqual({ count: 1 });
-        const [request] = firstView.decisions;
-        if (request === undefined) {
-          throw new Error('no request of the grandchild');
-        }
-
-        const grandchild = agentNamed(
-          agentNamed(firstView.agents, 'A1 parent').children,
-          'A1 grandchild',
-        );
-
-        expect([request.agentId, grandchild.depth]).toEqual([
-          grandchild.agentId,
-          2,
-        ]);
-
-        expect(await api.decide(request.decisionId, { approve: true })).toEqual(
-          { outcome: 'resolved' },
-        );
-
-        expect(await api.awaiting()).toEqual({ count: 0 });
-
-        // When: a working agent is stopped; Then: its conversation's tree shows its new status
-        const three = agentNamed(agents, 'A2 three');
-        expect(three.status).toBe('working');
-
-        expect(await api.stopAgent(three.agentId)).toEqual({
-          stopped: [three.agentId],
-        });
-
-        expect(
-          agentNamed(await api.threadAgents(second.id), 'A2 three').status,
-        ).toBe('stopped');
-      } finally {
-        threeHeld.open();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "an agent page returns its entries, pending, own requests and children, a fork's inherited history stops at the fork point, and a run view exists only for a deep agent",
-    async () => {
-      // Given: the chat starts a reader and a fork of itself, then asks for a research brief; the
-      // reader reads a trace (held), starts a helper that asks for a confirmation (the reader answers the notice
-      // that it waits) and reports; the deep agent starts a plan and an answer step
+      // Given: the chat starts a reader and a fork of itself; the reader reads a trace (held), starts a helper
+      // that asks for a confirmation (the reader answers the notice that it waits) and reports
       const api = chatApi(harness.app, INT2.b);
-      const task = 'INT-2 B: read, fork and research';
+      const task = 'INT-2 B: read and fork';
       const readerTask = 'INT-2 B: reader assignment';
       const forkTask = 'INT-2 B: fork assignment';
       const helperTask = 'INT-2 B: helper assignment';
-      const question = 'INT-2 B: how do payments fail?';
-      const planTask = 'INT-2 B: plan assignment';
-      const answerTask = 'INT-2 B: answer assignment';
       const queued = 'INT-2 B: also check the queue';
       const held = harness.fixtureLog.latch(FIXTURE_LATCHES.int2b);
       const helperHeld = createLatch();
@@ -1361,7 +1109,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
               startAgent('B fork', forkTask, FORK),
             ],
           },
-          { calls: [{ tool: START_DEEP_AGENT, args: briefArgs(question) }] },
         ],
         { thereafter: { text: 'Noted.' } },
       );
@@ -1392,23 +1139,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         thereafter: { text: 'Fork done.' },
       });
 
-      harness.model.script(
-        { task: briefTask(question) },
-        [
-          { calls: [delegate(PLAN_STEP, planTask)] },
-          { calls: [delegate(ANSWER_STEP, answerTask)] },
-        ],
-        { thereafter: { text: 'Run done.' } },
-      );
-
-      harness.model.script({ task: subagentTask(question, planTask) }, [], {
-        thereafter: { text: '1. logs' },
-      });
-
-      harness.model.script({ task: subagentTask(question, answerTask) }, [], {
-        thereafter: { text: 'The answer.' },
-      });
-
       try {
         const thread = await api.createThread();
         await api.send(thread.id, task);
@@ -1417,14 +1147,8 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
 
         const started = await waitFor(
           () => api.history(thread.id),
-          (view) =>
-            view.agents.length === 2 &&
-            view.decisions.some(
-              (decision) =>
-                decision.kind === AGENTS_BRIEF_CONFIRMATION &&
-                decision.status === 'open',
-            ),
-          'the reader, the fork and the brief',
+          (view) => view.agents.length === 2,
+          'the reader and the fork',
         );
 
         const rootId = started.chat.rootAgentId;
@@ -1451,17 +1175,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
           sent.messageId,
         ]);
 
-        // When: the brief is confirmed and the read call is released
-        const brief = started.decisions.find(
-          (decision) => decision.kind === AGENTS_BRIEF_CONFIRMATION,
-        );
-
-        if (brief === undefined) throw new Error('no brief in the view');
-
-        expect(await api.decide(brief.decisionId, { approve: true })).toEqual({
-          outcome: 'resolved',
-        });
-
+        // When: the read call is released
         held.release();
 
         // Then: the helper's request is on the helper's page only, and the helper names its parent
@@ -1580,7 +1294,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         const inherited = await api.inherited(forkId);
 
         expect(linesOf(inherited.entries)).toEqual([
-          'task: INT-2 B: read, fork and research',
+          'task: INT-2 B: read and fork',
         ]);
 
         expect(inherited.nextAfterSeq).toBeNull();
@@ -1603,36 +1317,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
           entries: [],
           nextAfterSeq: null,
         });
-
-        // Then: the run view exists for the deep agent (with the record it started from) and not for a plain agent
-        const ran = await waitFor(
-          () => api.history(thread.id),
-          (view) =>
-            view.agents.some(
-              (agent) =>
-                agent.origin?.recordId === DEEP_RESEARCH.id &&
-                agent.status === 'completed',
-            ),
-          'the deep agent run to finish',
-        );
-
-        const deepAgent = agentNamed(ran.agents, question);
-        expect(deepAgent.origin).toMatchObject(DEEP_RESEARCH_ORIGIN);
-        const run = await api.run(deepAgent.agentId);
-
-        expect([run.origin.recordId, run.brief]).toEqual([
-          DEEP_RESEARCH.id,
-          { question, boundaries: '', result: '' },
-        ]);
-
-        const deepAgentPage = await api.agentPage(deepAgent.agentId);
-        expect(deepAgentPage.agent.origin).toMatchObject(DEEP_RESEARCH_ORIGIN);
-        expect(deepAgentPage.agent).not.toHaveProperty('parentDescription');
-
-        expect(
-          (await expectError(api.raw('get', `/agents/${readerId}/run`), 404))
-            .errorCode,
-        ).toBe('RUN_NOT_FOUND');
       } finally {
         held.release();
         helperHeld.open();
@@ -1642,21 +1326,16 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
   );
 
   it(
-    "the agent routes message, interrupt, stop and restart give the documented outcomes and codes, and the chat's list, message and stop tools act on the conversation's own agents",
+    'the agent routes message, interrupt, stop and restart give the documented outcomes and codes',
     async () => {
       // Given: a worker that started a sub-agent (held) and reads a trace (held on the fixture)
       const api = chatApi(harness.app, INT2.c);
       const task = 'INT-2 C: start a worker';
       const workerTask = 'INT-2 C: worker assignment';
       const subTask = 'INT-2 C: sub assignment';
-      const toolsTask = 'INT-2 C: start a helper';
-      const helperTask = 'INT-2 C: helper assignment';
       const held = harness.fixtureLog.latch(FIXTURE_LATCHES.int2c);
       const workerHeld = createLatch();
       const subHeld = createLatch();
-      const helperHeld = createLatch();
-      // The chat's own tools target the helper, whose id is known once it started.
-      let helperId = '';
 
       harness.model.script(
         { task },
@@ -1679,34 +1358,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
 
       harness.model.script({ task: subTask }, [
         { text: 'Sub done.', latch: subHeld },
-      ]);
-
-      harness.model.script(
-        { task: toolsTask },
-        [
-          { calls: [startAgent('C2 helper', helperTask)] },
-          { text: 'Helper started.' },
-          { calls: [{ tool: 'list_agents', args: {} }] },
-          { text: 'One agent works.' },
-          () => ({
-            calls: [
-              {
-                tool: 'message_agent',
-                args: { agentId: helperId, message: 'Hurry up.' },
-              },
-            ],
-          }),
-          { text: 'Told it.' },
-          () => ({
-            calls: [{ tool: 'stop_agent', args: { agentId: helperId } }],
-          }),
-          { text: 'Stopped it.' },
-        ],
-        { thereafter: { text: 'Noted.' } },
-      );
-
-      harness.model.script({ task: helperTask }, [
-        { text: 'Helper done.', latch: helperHeld },
       ]);
 
       try {
@@ -1801,247 +1452,26 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         expect(await api.interruptAgent(restarted.agentId)).toEqual({
           outcome: 'not_active',
         });
-
-        // Given: a second conversation of the same owner whose chat starts a helper (held working)
-        const tools = await api.createThread();
-        await api.send(tools.id, toolsTask);
-        await helperHeld.reached();
-
-        const withHelper = await untilIdle(
-          api,
-          tools.id,
-          (view) =>
-            view.agents.length === 1 &&
-            linesOf(view.entries).includes('model_answer: Helper started. []'),
-          "the chat's helper",
-        );
-
-        helperId = agentNamed(withHelper.agents, 'C2 helper').agentId;
-
-        // When: the user asks which agents work; Then: list_agents lists this conversation's helper only
-        await api.send(tools.id, 'INT-2 C: which agents work?');
-
-        const listed = await untilIdle(
-          api,
-          tools.id,
-          (view) =>
-            linesOf(view.entries).includes('model_answer: One agent works. []'),
-          "the chat's answer after list_agents",
-        );
-
-        const listResult = listed.entries.find(
-          (entry) =>
-            entry.kind === 'tool_result' &&
-            entry.content.tool === 'list_agents',
-        );
-
-        expect(
-          listResult?.kind === 'tool_result'
-            ? JSON.parse(listResult.content.text ?? 'null')
-            : null,
-        ).toEqual([
-          {
-            agentId: helperId,
-            description: 'C2 helper',
-            name: GENERAL_PURPOSE.name,
-            model: DEFAULT_MODEL,
-            status: 'working',
-          },
-        ]);
-
-        // When: the user asks to write to the helper; Then: the parent's message stands in the helper's queue
-        await api.send(tools.id, 'INT-2 C: tell it to hurry');
-
-        await untilIdle(
-          api,
-          tools.id,
-          (view) => linesOf(view.entries).includes('model_answer: Told it. []'),
-          "the chat's answer after message_agent",
-        );
-
-        expect(
-          (await api.agentPage(helperId)).pending.map((message) =>
-            message.source === 'report'
-              ? 'report'
-              : `${message.source} ${message.text}`,
-          ),
-        ).toEqual(['parent Hurry up.']);
-
-        // When: the user asks to stop the helper; Then: the helper reads `stopped`
-        await api.send(tools.id, 'INT-2 C: stop it');
-
-        await untilIdle(
-          api,
-          tools.id,
-          (view) =>
-            linesOf(view.entries).includes('model_answer: Stopped it. []'),
-          "the chat's answer after stop_agent",
-        );
-
-        expect((await api.agentPage(helperId)).agent.status).toBe('stopped');
-
-        // Then: nothing of the first conversation was touched by the chat's tools
-        expect((await api.agentPage(restarted.agentId)).agent.status).toBe(
-          'completed',
-        );
-
-        expect(
-          (await api.threadAgents(thread.id))
-            .map((node) => `${node.description} ${node.status}`)
-            .sort(),
-        ).toEqual(['C worker completed', 'C worker stopped']);
       } finally {
         held.release();
         workerHeld.open();
         subHeld.open();
-        helperHeld.open();
       }
     },
     TEST_TIMEOUT_MS,
   );
 
   it(
-    'a send moves a conversation to the top, and deletion hides it while preserving its history and refusing new messages',
+    'the generated title is written only into an empty title, and the title call is a ledger row without a task',
     async () => {
-      // Given: three conversations of one owner, each started by its first message, listed last changed first
-      const api = chatApi(harness.app, INT3.a);
-
-      const firsts = [1, 2, 3].map(
-        (number) => `INT-3 A: first message of conversation ${number}`,
-      );
-
-      for (const first of firsts) {
-        harness.model.script({ task: first }, [], {
-          thereafter: { text: 'Answered.' },
-        });
-
-        const { id } = await api.createThread();
-        expect(await api.send(id, first)).toEqual({ messageId: null });
-      }
-
-      const before = (await api.listThreads()).threads.map(
-        (summary) => summary.id,
-      );
-
-      expect(before).toHaveLength(3);
-      const bottom = before[2];
-      if (bottom === undefined) throw new Error('no bottom conversation');
-
-      await untilIdle(
-        api,
-        bottom,
-        (view) => view.entries.length === 2,
-        'the first answer in the bottom conversation',
-      );
-
-      // When: a message goes into the conversation at the bottom
-      expect(
-        (await api.send(bottom, 'INT-3 A: summarise the bottom conversation'))
-          .messageId,
-      ).toEqual(expect.any(String));
-
-      // Then: it moves to the top; the others keep their order
-      expect(
-        (await api.listThreads()).threads.map((summary) => summary.id),
-      ).toEqual([bottom, before[0], before[1]]);
-
-      await untilIdle(
-        api,
-        bottom,
-        (view) => view.entries.length === 4,
-        'the answer in the bottom conversation',
-      );
-
-      // When: the conversation is deleted
-      const conversationRow =
-        'SELECT *, xmin::text AS version FROM app.conversations WHERE id = $1';
-
-      const conversationBefore = (
-        await harness.pool.query(conversationRow, [bottom])
-      ).rows;
-
-      await api.deleteThread(bottom);
-      const rightAfterDelete = await deletedTreeState(harness, bottom);
-
-      // Then: the list has only the other two
-      expect(
-        (await api.listThreads()).threads.map((summary) => summary.id),
-      ).toEqual([before[0], before[1]]);
-
-      for (const route of THREAD_ROUTES) {
-        await expectSameAsMissing(api, route, bottom, 'THREAD_NOT_FOUND');
-      }
-
-      // And: a send to the deleted id is 404 with the constant body — a random id would be a first message
-      const sentToDeleted = await api.raw(
-        'post',
-        `/threads/${bottom}/messages`,
-        {
-          text: 'INT-3 A: a message to the deleted conversation',
-          sendKey: randomUUID(),
-        },
-      );
-
-      expect({
-        status: sentToDeleted.status,
-        body: sentToDeleted.body as unknown,
-      }).toEqual({
-        status: 404,
-        body: THREAD_NOT_FOUND_BODY,
-      });
-
-      // And: the rows stay, marked deleted; the root is stopped and its history kept
-      const read = async (sql: string): Promise<unknown[]> =>
-        (await harness.pool.query(sql, [bottom])).rows;
-
-      expect(
-        await read(
-          'SELECT status, deleted_at IS NOT NULL AS deleted FROM app.runtime_tasks WHERE task_id = $1',
-        ),
-      ).toEqual([{ status: 'stopped', deleted: true }]);
-
-      // And: the one mark is on every task of the tree; the conversation's row is not written
-      expect(
-        await read(
-          'SELECT count(*)::int AS live FROM app.runtime_tasks WHERE root_id = $1 AND deleted_at IS NULL',
-        ),
-      ).toEqual([{ live: 0 }]);
-
-      expect(await read(conversationRow)).toEqual(conversationBefore);
-
-      // Four entries were shown before the delete: two messages and their two answers.
-      const [history] = await read(
-        'SELECT count(*)::int AS entries FROM app.messages WHERE conversation_id = $1',
-      );
-
-      expect((history as { entries: number }).entries).toBeGreaterThanOrEqual(
-        4,
-      );
-
-      // And: nothing woke after those requests — no new queue message, no status change, no model call
-      expect(await deletedTreeState(harness, bottom)).toEqual(rightAfterDelete);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'the generated title is written only into an empty title, a failure leaves it empty and the next send retries, and the title call is a ledger row without a task',
-    async () => {
-      // Given: three conversations, each answered by the chat; the title model's script changes per case
+      // Given: two conversations, each answered by the chat; the title model's script changes per case
       const api = chatApi(harness.app, INT3.b);
       const titledFirst = 'INT-3 B: first message of the titled conversation';
-      const failingFirst = 'INT-3 B: first message whose title fails';
-      const failingSecond = 'INT-3 B: second message retries the title';
       const renamedFirst = 'INT-3 B: first message renamed meanwhile';
       const manualTitle = 'INT-3 B: my own title';
       harness.model.script({ task: titledFirst }, [{ text: 'Answer one.' }]);
 
-      harness.model.script({ task: failingFirst }, [
-        { text: 'Answer two.' },
-        { text: 'Answer three.' },
-      ]);
-
-      harness.model.script({ task: renamedFirst }, [{ text: 'Answer four.' }]);
+      harness.model.script({ task: renamedFirst }, [{ text: 'Answer two.' }]);
       const titleHeld = createLatch();
 
       try {
@@ -2075,60 +1505,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
           withoutTask: 1,
         });
 
-        // Case 2 - Given: the title model fails; When: the first message is sent
-        const callsBeforeFailure = titles.calls.length;
-        harness.model.completeText(modelError());
-        const failing = await api.createThread();
-
-        expect(await api.send(failing.id, failingFirst)).toEqual({
-          messageId: null,
-        });
-
-        // Then: after its one request the title stays empty and no ledger row is written
-        // for it (the provider rejected it before any output), while the message itself was accepted and answered
-        await titles.called(callsBeforeFailure + 1);
-
-        await untilIdle(
-          api,
-          failing.id,
-          (view) => view.entries.length === 2,
-          'the answer despite the failed title',
-        );
-
-        expect((await api.getThread(failing.id)).title).toBeNull();
-
-        expect(await ledgerCalls(harness, INT3.b.id)).toEqual({
-          agentCalls: 2,
-          withoutTask: 1,
-        });
-
-        // Case 3 - Given: the title model answers again; When: the next message is sent
-        harness.model.completeText({ text: 'Failed then retried' });
-
-        expect((await api.send(failing.id, failingSecond)).messageId).toEqual(
-          expect.any(String),
-        );
-
-        // Then: the send retries the generation and the title is written
-        await waitFor(
-          () => api.getThread(failing.id),
-          (summary) => summary.title === 'Failed then retried',
-          'the retried title',
-        );
-
-        await untilIdle(
-          api,
-          failing.id,
-          (view) => view.entries.length === 4,
-          'the answer to the second message',
-        );
-
-        expect(await ledgerCalls(harness, INT3.b.id)).toEqual({
-          agentCalls: 3,
-          withoutTask: 2,
-        });
-
-        // Case 4 - Given: the title call is held; When: the first message is sent
+        // Case 2 - Given: the title call is held; When: the first message is sent
         harness.model.completeText({
           text: 'Generated while renamed',
           latch: titleHeld,
@@ -2161,27 +1538,24 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
 
         await waitFor(
           () => ledgerCalls(harness, INT3.b.id),
-          (counts) => counts.withoutTask === 3,
+          (counts) => counts.withoutTask === 2,
           'the ledger row of the held title call',
         );
 
         expect((await api.getThread(renamed.id)).title).toBe(manualTitle);
 
         expect(await ledgerCalls(harness, INT3.b.id)).toEqual({
-          agentCalls: 4,
-          withoutTask: 3,
+          agentCalls: 2,
+          withoutTask: 2,
         });
 
-        // Then: every title call was made from the conversation's first message, the next send's generation included;
-        // the failing prompt appears once per generation
+        // Then: every title call was made from the conversation's first message
         expect(
           titles.calls
             .filter((call) => call.prompt.includes('INT-3 B'))
             .map((call) => call.prompt),
         ).toEqual([
           '<message>\nINT-3 B: first message of the titled conversation\n</message>',
-          '<message>\nINT-3 B: first message whose title fails\n</message>',
-          '<message>\nINT-3 B: first message whose title fails\n</message>',
           '<message>\nINT-3 B: first message renamed meanwhile\n</message>',
         ]);
       } finally {
@@ -2194,7 +1568,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
   );
 
   it(
-    "deleting a conversation with a working agent removes the agent for every route, stops its tool and model calls, and leaves the month's spend unchanged",
+    "deleting a conversation with a working agent removes the conversation and the agent for every route, stops its tool and model calls, and leaves the month's spend unchanged",
     async () => {
       // Given: the chat starts a reader whose read call is held on the fixture; the reader would read a
       // second trace next and the chat would answer its report
@@ -2259,7 +1633,11 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         // When: the conversation is deleted while the reader's call is held
         await api.deleteThread(thread.id);
 
-        // Then: the reader answers every agent route exactly as a missing agent
+        // Then: the conversation and the reader answer every route exactly as missing ones
+        for (const route of THREAD_ROUTES) {
+          await expectSameAsMissing(api, route, thread.id, 'THREAD_NOT_FOUND');
+        }
+
         for (const route of AGENT_ROUTES) {
           await expectSameAsMissing(api, route, readerId, 'AGENT_NOT_FOUND');
         }
@@ -2757,13 +2135,12 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
   );
 
   it(
-    '«allow in this conversation» sends the same pair without a card, other tools and the fork still ask, a non-MCP card refuses the third answer',
+    '«allow in this conversation» sends the same pair without a card, other tools and the fork still ask, a non-MCP card refuses the permission',
     async () => {
       const anna = chatApi(harness.app, UC9.anna);
       const boris = chatApi(harness.app, UC9.boris);
       const task = 'UC-9: file the incident notes';
       const forkTask = 'UC-9: file the note in the fork too';
-      const question = 'UC-9: why were the notes needed?';
       const noteCode = `await callTool(${JSON.stringify(CREATE_INCIDENT_NOTE)}, ${JSON.stringify(NOTE_UC9_CODE)}); return "sent";`;
 
       const chat = harness.model.script(
@@ -2783,7 +2160,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
               },
             ],
           },
-          { calls: [{ tool: START_DEEP_AGENT, args: briefArgs(question) }] },
         ],
         { thereafter: { text: 'UC-9: the notes are filed.' } },
       );
@@ -2821,7 +2197,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
       const thread = await anna.createThread();
       await anna.send(thread.id, task);
 
-      // The first card of the pair: the third answer with a rejection is a schema error, and the card stays open
+      // The first card of the pair
       const first = await openDecision(thread.id, 'the card of the first note');
 
       expect(first).toMatchObject({
@@ -2829,18 +2205,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         server: BACKOFFICE_SERVER,
         tool: 'create_incident_note',
       });
-
-      expect(
-        (
-          await expectError(
-            anna.raw('post', `/decisions/${first.decisionId}`, {
-              approve: false,
-              allowInConversation: true,
-            }),
-            400,
-          )
-        ).errorCode,
-      ).toBe('VALIDATION_FAILED');
 
       // Boris's third answer on Anna's card answers as a missing decision and changes nothing
       expect(
@@ -2885,25 +2249,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
       expect(await statusOf(thread.id, code.decisionId)).toBe('open');
       await anna.decide(code.decisionId, { approve: false });
 
-      // The brief's card refuses the third answer too
-      const brief = await openDecision(thread.id, 'the brief');
-      expect(brief.kind).toBe(AGENTS_BRIEF_CONFIRMATION);
-
-      expect(
-        (
-          await expectError(
-            anna.raw('post', `/decisions/${brief.decisionId}`, {
-              approve: true,
-              allowInConversation: true,
-            }),
-            400,
-          )
-        ).errorCode,
-      ).toBe('VALIDATION_FAILED');
-
-      expect(await statusOf(thread.id, brief.decisionId)).toBe('open');
-      await anna.decide(brief.decisionId, { approve: false });
-      await chat.called(5);
+      await chat.called(4);
 
       const done = await untilIdle(
         anna,
@@ -2923,7 +2269,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
       expect(done.decisions.map((one) => [one.tool, one.status])).toEqual([
         ['create_incident_note', 'resolved'],
         ['run_code', 'resolved'],
-        [START_DEEP_AGENT, 'resolved'],
       ]);
 
       expect(done.decisions[0]?.resolution).toEqual({
@@ -2939,7 +2284,6 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
       expect(await decisionGrants(harness, thread.id)).toEqual([
         [true, { kind: 'conversation' }],
         [true, { kind: 'conversation' }],
-        [false, null],
         [false, null],
       ]);
 

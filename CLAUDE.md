@@ -10,6 +10,7 @@ Overture OS is a proof of concept, not a product in production.
 - Trust the model and do not do its work in code: what it can judge from its context (whether to repeat, wait, continue, remember, report or stay silent) is one prompt line, not a check, a comparison, a state or a reminder. Code holds only what the model cannot know or grant: rights, isolation between users, the user's consent, and honest facts about what happened.
 - An example given to explain an idea is an illustration, not scope. Check the design against it; do not build it as a requirement, built-in record, seed or test.
 - Delete unused code in the change that leaves it without a caller: a replaced module, a dead branch, an orphaned helper or export, its tests and config. Nothing is kept "just in case".
+- Production code holds nothing that exists only for tests: no injected clock, `fetch` or path, no parameter, method, field or export for a spec. Tests use the runner's own means (`vi.setSystemTime`, `vi.stubGlobal`, `vi.spyOn`); only the seams to paid or external services stay.
 
 ## Code rules
 
@@ -56,15 +57,16 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 
 ## Tests
 
-- E2E and verify suites migrate the database in `DATABASE_URL` as soon as their config loads, even for a listing: point them at a test database, never the development one.
+- E2E suites migrate the database in `DATABASE_URL` as soon as their config loads, even for a listing: point them at a test database, never the development one.
 - Few tests, on what is critical: security and rights checks, isolation between users, data integrity, money and limits, restarts and concurrency, and the main path of each feature. Tests are a cost: before adding one, check that no existing test already catches the same defect.
 - No tests for trivial code, library behaviour, or the same behaviour at several levels: one test at the lowest level that catches the defect.
 - When code is deleted or replaced, delete its tests with it.
 - Before writing a test, answer: which concrete defect does it catch, which acceptance criterion or risk does it trace to, and would it fail if the code under it were wrong? No answer, no test.
+- A rule that holds for any input (saving and reading back changes nothing, cut pieces join into the whole, a parser never throws) gets one property test with `fast-check` instead of rows of examples. An input that once broke it stays as a named example.
 - Junk tests to avoid: asserting a constant, an enum's members or a type's shape; asserting what a mock returns or how often it was called as the outcome; an expected value computed by the code under test; a whole-object snapshot; a test with no assertion, or skipped; one test per case where rows of one table do.
 
 - During a build run static checks and only the unit tests the change touched. Full suites run before a merge or on request.
-- E2E, integration and verify suites are not run locally: CI runs them on the pull request. Say once what was not run.
+- E2E and integration suites are not run locally: CI runs them on the pull request. Say once what was not run.
 - E2E and integration tests are written after the feature is built and checked in a real browser; not during build phases, no skeletons up front.
 - An existing E2E or integration spec the change breaks (a renamed code, a removed field, a deleted setting) is found by searching the test folders and updated in the same build phase; CI must not be the first to find it.
 - One heavy command at a time (test suite, build, typecheck or lint across packages, knip), subagents included.

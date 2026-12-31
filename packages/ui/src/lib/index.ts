@@ -266,6 +266,7 @@ export { isFinePointer, useMediaQuery } from './use-media-query';
 export { useNow } from './use-now';
 export { useOpenTarget } from './use-open-target';
 export { type PointerDragMove, usePointerDrag } from './use-pointer-drag';
+export { useRecordDialog } from './use-record-dialog';
 export {
   type Page,
   type PagedResource,

@@ -18,7 +18,6 @@ describe('the turn counter after delivery', () => {
       0,
     ],
     ['a chat resets on a retry', [message('retry', {})], 0],
-    ['a chat keeps the counter on an interrupt', [message('interrupt', {})], 3],
     // a compaction the user asked for starts no turn.
     ['a chat keeps the counter on a compact', [message('compact', {})], 3],
     ['a chat keeps the counter without messages', [], 3],
@@ -169,19 +168,6 @@ describe('the end of a background script is one notice', () => {
       },
       ['ended: success.', '42 errors'],
     ],
-    [
-      "the script's own failure",
-      {
-        status: 'failed',
-        failure: { reason: 'script_failed', message: 'exception: boom' },
-      },
-      ['ended: tool_error.', 'exception: boom'],
-    ],
-    [
-      'a stop',
-      { status: 'stopped' },
-      ['ended: interrupted (stopped).', 'the run was stopped'],
-    ],
   ])('%s', async (_name, end, texts) => {
     const messages = [
       {
@@ -231,7 +217,6 @@ describe('what keeps the turn of an agent from ending', () => {
 
   it.each<[string, Task[], number]>([
     ['its running script', [inTree(CODE_RUN_TASK_TYPE, 'a1', 'running')], 1],
-    ['its queued script', [inTree(CODE_RUN_TASK_TYPE, 'a1', 'queued')], 1],
     ['not its ended script', [inTree(CODE_RUN_TASK_TYPE, 'a1', 'failed')], 0],
     [
       "its subagent, not the subagent's script",
@@ -365,7 +350,6 @@ describe('what the end of an agent writes into its history', () => {
       reason: 'model_error',
       expected: [],
     },
-    { name: 'an end without a failure', delivered: [], expected: [] },
   ])('$name', async ({ delivered, reason, expected }) => {
     const written: NewHistoryEntry[] = [];
 

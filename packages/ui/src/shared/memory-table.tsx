@@ -1,7 +1,6 @@
 'use client';
 
 import { BrainIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useFormatter, useTranslations } from 'use-intl';
 
@@ -16,7 +15,14 @@ import {
   resourceTableState,
   StateBadge,
 } from '../elements';
-import { cn, failedText, formatDay, useLogger, type Resource } from '../lib';
+import {
+  cn,
+  failedText,
+  formatDay,
+  useLogger,
+  useRecordDialog,
+  type Resource,
+} from '../lib';
 
 import {
   MemoryHistoryDialog,
@@ -39,7 +45,7 @@ export type MemoryTableProps = MemoryHistoryFunctions & {
  * Memory records in the server's order (newest change first) as expandable rows; the text is React text only. A record
  * the agent deleted stays, muted and marked "Deleted"; expanded it says so and opens its history. "Delete" in the row
  * menu confirms, then the re-read takes the row away and `DataTable` moves focus to the next row's menu; a refusal
- * stays under the row. Logs carry ids only, never a record's description or text.
+ * stays in the open confirmation. Logs carry ids only, never a record's description or text.
  */
 export function MemoryTable({
   caption,
@@ -54,18 +60,8 @@ export function MemoryTable({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const logger = useLogger();
-  // Kept while the dialog closes, so its content does not change during the exit animation.
-  const [deleting, setDeleting] = useState<MemoryRecordView | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [errors, setErrors] = useState<Record<string, ReactNode>>({});
-  // Kept while the dialog closes, like `deleting`.
-  const [historyOf, setHistoryOf] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-
-  const openHistory = (memoryId: string): void => {
-    setHistoryOf(memoryId);
-    setHistoryOpen(true);
-  };
+  const deleting = useRecordDialog<MemoryRecordView>();
+  const reading = useRecordDialog<string>();
 
   async function confirmDelete(record: MemoryRecordView): Promise<void> {
     const started = performance.now();
@@ -90,10 +86,7 @@ export function MemoryTable({
         logger.error(`${DELETE_EVENT}: failed`, { ...fields(), error });
       }
 
-      setErrors((current) => ({
-        ...current,
-        [record.id]: failedText(tErrors, 'delete', error),
-      }));
+      throw error;
     }
   }
 
@@ -129,7 +122,7 @@ export function MemoryTable({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => openHistory(record.id)}
+            onClick={() => reading.show(record.id)}
           >
             {t('memory.history')}
           </Button>
@@ -140,21 +133,19 @@ export function MemoryTable({
       actions: [
         {
           label: t('memory.history'),
-          onSelect: () => openHistory(record.id),
+          onSelect: () => reading.show(record.id),
         },
         {
           label: t('memory.delete'),
-          onSelect: () => {
-            setErrors((current) => ({ ...current, [record.id]: undefined }));
-            setDeleting(record);
-            setDialogOpen(true);
-          },
+          onSelect: () => deleting.show(record),
         },
       ],
-      error: errors[record.id],
     })),
     empty: { Icon: BrainIcon, ...empty },
   }));
+
+  const deleted = deleting.record;
+  const historyOf = reading.record;
 
   return (
     <>
@@ -168,17 +159,16 @@ export function MemoryTable({
         state={state}
         actionsAs="menu"
       />
-      {deleting !== null && (
+      {deleted !== null && (
         <ConfirmDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          open={deleting.open}
+          onOpenChange={deleting.onOpenChange}
           title={t('memory.deleteDialog.title')}
           body={t('memory.deleteDialog.body', {
-            description: deleting.description,
+            description: deleted.description,
           })}
           confirmLabel={t('memory.delete')}
-          onConfirm={() => confirmDelete(deleting)}
-          // `confirmDelete` never rejects: its refusal stays under the row.
+          onConfirm={() => confirmDelete(deleted)}
           renderError={(cause) => (
             <FormError>{failedText(tErrors, 'delete', cause)}</FormError>
           )}
@@ -188,8 +178,8 @@ export function MemoryTable({
         <MemoryHistoryDialog
           key={historyOf}
           memoryId={historyOf}
-          open={historyOpen}
-          onOpenChange={setHistoryOpen}
+          open={reading.open}
+          onOpenChange={reading.onOpenChange}
           history={history}
           revert={revert}
           author={author}

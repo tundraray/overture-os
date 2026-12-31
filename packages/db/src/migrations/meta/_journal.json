@@ -113,6 +113,13 @@
       "when": 1798676450109,
       "tag": "0015_assistant_tasks_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798729403935,
+      "tag": "0016_drop_unread_columns",
+      "breakpoints": true
     }
   ]
 }

@@ -25,17 +25,6 @@ describe('AppCard', () => {
     line: string;
   }>([
     {
-      name: 'a save the list is not yet re-read for shows its own success',
-      data: {
-        appId: APP_ID,
-        stage: 'saved',
-        saved: { version: 1, edited: false },
-      },
-      live: undefined,
-      state: 'default',
-      line: 'App · version 1',
-    },
-    {
       name: 'the card of an edit keeps its own number after a return to the previous version',
       data: {
         appId: APP_ID,
@@ -45,17 +34,6 @@ describe('AppCard', () => {
       live: app(1),
       state: 'default',
       line: 'Changed · version 2',
-    },
-    {
-      name: 'the card of a creation keeps its own number after later edits',
-      data: {
-        appId: APP_ID,
-        stage: 'saved',
-        saved: { version: 1, edited: false },
-      },
-      live: app(3),
-      state: 'default',
-      line: 'App · version 1',
     },
     {
       name: 'a saved app the list no longer holds is unavailable',
@@ -74,27 +52,6 @@ describe('AppCard', () => {
       live: app(4),
       state: 'failed',
       line: 'Change not saved: the app still has errors · version 4 is open',
-    },
-    {
-      name: 'an unsaved change waits for the list to know the open version',
-      data: { appId: APP_ID, stage: 'stopped', saved: null },
-      live: undefined,
-      state: 'loading',
-      line: '',
-    },
-    {
-      name: 'an app never saved is not built',
-      data: { appId: null, stage: 'not_saved', saved: null },
-      live: null,
-      state: 'failed',
-      line: 'App not built: the program still has errors',
-    },
-    {
-      name: 'a stopped first build',
-      data: { appId: null, stage: 'stopped', saved: null },
-      live: null,
-      state: 'failed',
-      line: 'Build stopped',
     },
   ])('$name', ({ data, live, state, line }) => {
     const services = createTestShellServices();

@@ -7,11 +7,7 @@ import type { CallState } from '../../session/call-state';
 import type { HistoryContent } from '../../session/history-entries';
 import { procedureStoredResult } from '../../tools/call-records';
 
-import {
-  nextProcedureAction,
-  procedureTool,
-  projectOperation,
-} from './procedure';
+import { nextProcedureAction, projectOperation } from './procedure';
 
 const definition = ProcedureDefinitionSchema.parse({
   name: 'investigate',
@@ -79,7 +75,6 @@ function operation(
     callId: id,
     origin: { kind: 'procedure', procedureCallId: 'parent', operationId: id },
     answerSeq: 2,
-    position: 0,
     tool: id,
     server: null,
     args: {},
@@ -112,19 +107,6 @@ function result(
 }
 
 describe('procedure sequence', () => {
-  it('uses the strict typed tool schema', () => {
-    const { argsSchema } = procedureTool(definition);
-    expect(argsSchema.safeParse(parent.args).success).toBe(true);
-
-    expect(argsSchema.safeParse({ input: { customer: 1 } }).success).toBe(
-      false,
-    );
-
-    expect(
-      argsSchema.safeParse({ input: { customer: 'A', extra: 1 } }).success,
-    ).toBe(false);
-  });
-
   it('binds only checked fields and resumes a committed call without opening it twice', () => {
     const next = (calls: CallState[]) =>
       nextProcedureAction(definition, parent, calls, 'coordinator');
@@ -261,19 +243,5 @@ describe('stored procedure results', () => {
     expect(
       procedureStoredResult({ kind: 'valid', fields: { count: 4 } }, undefined),
     ).toEqual({ value: { count: 4 }, text: '{\n  "count": 4\n}' });
-  });
-
-  it('preserves an existing full result and never stores invalid fields', () => {
-    const full = { value: { count: 4 }, text: 'original' };
-
-    expect(
-      procedureStoredResult({ kind: 'valid', fields: { count: 4 } }, full),
-    ).toBe(full);
-
-    expect(
-      procedureStoredResult({ kind: 'invalid', reason: 'missing' }, null),
-    ).toBeUndefined();
-
-    expect(procedureStoredResult(undefined, undefined)).toBeUndefined();
   });
 });

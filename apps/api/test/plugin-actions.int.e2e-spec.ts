@@ -195,7 +195,7 @@ describe('the actions of a shipped plugin', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: an administrator who edits, releases, rolls back, shares, copies, restores or deletes a shipped plugin or a record of it, on
+  // Catches: an administrator who edits, releases, shares, copies, restores or deletes a shipped plugin or a record of it, on
   //   the library's routes or the panel's; any read of the records that gives out the code of the plugin's functions.
   it(
     'an administrator changes nothing of a shipped plugin, and no read gives the code of its functions',
@@ -222,28 +222,17 @@ describe('the actions of a shipped plugin', () => {
         content: { text: 'Forged', parts: [], scripts: [] },
       };
 
-      const appEdit = {
-        ...text,
-        kind: 'app',
-        content: { program: 'root = App("Forged", [])', functions: [] },
-      };
-
       const release = { ...text, kind: 'plugin', content: { servers: [] } };
       const audience = { everyone: true, roleIds: [], userIds: [] };
 
       const changes: [Method, string, object?][] = [
         ['put', `/library/${pluginId}`, release],
-        ['put', `/library/${appId}`, appEdit],
         ['put', `/library/${skillId}`, skillEdit],
-        ['post', `/library/${pluginId}/rollback`, { version: 1 }],
         ['put', `/library/${pluginId}/audience`, audience],
         ['post', `/library/${skillId}/copy`, { language: 'en' }],
         ['post', `/library/${skillId}/restore`],
-        ['delete', `/library/${pluginId}`],
-        ['delete', `/library/${appId}`],
         ['delete', `/library/${skillId}`],
         ['put', `/admin/library/${skillId}`, skillEdit],
-        ['delete', `/admin/library/${pluginId}`],
         ['delete', `/admin/library/${appId}`],
       ];
 

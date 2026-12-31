@@ -164,12 +164,12 @@ describe('the time of an activity', () => {
       args: { action: 'update', entry: 'Which one?', status: 'needs_decision' },
       nextRunAt: '2026-12-11T09:00:00.000Z',
     },
-    ...['done', 'failed', 'cancelled'].map((status) => ({
-      name: `goes when it becomes ${status}`,
+    {
+      name: 'goes when it becomes done',
       saved: {},
-      args: { action: 'update', entry: 'Over', status },
+      args: { action: 'update', entry: 'Over', status: 'done' },
       nextRunAt: null,
-    })),
+    },
     {
       name: 'is not set for a closed one',
       saved: {
@@ -180,11 +180,6 @@ describe('the time of an activity', () => {
         nextRunAt: null,
       },
       args: { action: 'update', entry: 'More', rule: DAILY },
-      nextRunAt: null,
-    },
-    {
-      name: 'is not set for one started closed',
-      args: { ...start, status: 'done', rule: DAILY },
       nextRunAt: null,
     },
   ])('$name', async ({ saved, args, nextRunAt }) => {

@@ -43,22 +43,25 @@ function service(): MentionsService {
   } as unknown as ConversationOperations;
 
   const views = {
-    history: () =>
-      Promise.resolve([
-        {
-          seq: 1,
-          kind: 'task',
-          createdAt: new Date(),
-          content: {
-            text: SECRET,
-            tools: [],
-            sentAt: null,
-            files: [],
-            mentions: [],
-            context: null,
+    window: () =>
+      Promise.resolve({
+        hasOlder: false,
+        entries: [
+          {
+            seq: 1,
+            kind: 'task',
+            createdAt: new Date(),
+            content: {
+              text: SECRET,
+              tools: [],
+              sentAt: null,
+              files: [],
+              mentions: [],
+              context: null,
+            },
           },
-        },
-      ] satisfies AgentHistoryEntry[]),
+        ] satisfies AgentHistoryEntry[],
+      }),
   } as unknown as ViewOperations;
 
   const documents = {

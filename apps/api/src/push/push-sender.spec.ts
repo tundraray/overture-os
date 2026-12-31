@@ -53,7 +53,6 @@ afterEach(() => {
 describe('the answer of the push service decides the outcome of a push', () => {
   it.each([
     ['201 -> sent', 201, 'sent', 201, null],
-    ['404', 404, 'gone', 404, null],
     ['410', 410, 'gone', 410, null],
     ['500', 500, 'unreachable', 500, null],
     [

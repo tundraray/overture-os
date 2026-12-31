@@ -657,7 +657,6 @@ describe('a turn of a CLI', () => {
   // Catches: the CLI never gets the first message or the assignment when another one came before its first turn, or gets
   // again what an earlier turn has brought.
   it.each([
-    { name: 'a message came at once', options: {}, ids: ['1', '2'] },
     {
       name: 'the start was interrupted',
       options: { written: [interruptedEvent(null)] },
@@ -1027,11 +1026,6 @@ describe('a turn of a CLI', () => {
     [
       'the CLI no longer waits for never runs',
       { written: OPENED, says: [] },
-      { outcome: 'interrupted' },
-    ],
-    [
-      'ends with the turn',
-      { written: OPENED, says: 'ended' },
       { outcome: 'interrupted' },
     ],
     [

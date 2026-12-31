@@ -45,8 +45,8 @@ export type HandoffState = { page: string | null };
 export type Handoff = StoreApi<HandoffState> & {
   /** Replaces any earlier handoff. */
   put: (page: string) => void;
-  /** Whether the handoff is for `page`, once. A handoff to another page is dropped too: that page was left. */
-  take: (page: string) => boolean;
+  /** Drops the handoff once the opened page has read it, or once another page shows that it was left. */
+  clear: () => void;
 };
 
 export type ThreadFeeds = {

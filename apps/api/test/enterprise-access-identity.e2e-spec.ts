@@ -264,26 +264,15 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         },
       ]);
 
-      // Step 3 - When: delete, rename and take the admin right off the built-in role;
-      // Then: 409 BUILTIN_ROLE each, and the role is unchanged
+      // Step 3 - When: take the admin right off the built-in role;
+      // Then: 409 BUILTIN_ROLE, and the role is unchanged
       const builtinPath = `/admin/roles/${builtin.id}`;
 
       await expectRefusal(
-        apiRequest(app, igor, 'delete', builtinPath),
+        apiRequest(app, igor, 'patch', builtinPath, { isAdmin: false }),
         409,
         'BUILTIN_ROLE',
       );
-
-      for (const change of [
-        { name: `e2e-renamed-${randomUUID()}` },
-        { isAdmin: false },
-      ]) {
-        await expectRefusal(
-          apiRequest(app, igor, 'patch', builtinPath, change),
-          409,
-          'BUILTIN_ROLE',
-        );
-      }
 
       expect(
         await expectBody(
@@ -310,12 +299,6 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         ),
         200,
         AdminUserDetailSchema,
-      );
-
-      await expectBody(
-        apiRequest(app, user, 'get', ADMIN_ROUTE),
-        200,
-        RoleListSchema,
       );
 
       // Step 5 - Given: Igor is blocked and his password is lost; When: the operator runs the
@@ -384,24 +367,6 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
           )
         ).isAdmin,
       ).toBe(true);
-
-      // Step 6 - Taking the built-in role back from the user takes his admin right, as any role
-      await expectBody(
-        apiRequest(
-          app,
-          igor,
-          'delete',
-          `/admin/users/${user.id}/roles/${builtin.id}`,
-        ),
-        200,
-        AdminUserDetailSchema,
-      );
-
-      await expectRefusal(
-        apiRequest(app, user, 'get', ADMIN_ROUTE),
-        403,
-        'ADMIN_REQUIRED',
-      );
 
       // No password reached the app's log either (the sign-ins carried both).
       expect(

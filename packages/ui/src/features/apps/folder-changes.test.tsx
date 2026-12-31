@@ -35,7 +35,6 @@ import { FeedProvider } from '../chat/feed/feed-context';
 
 import type { AppRecord } from './app-read';
 import { AppView } from './app-view';
-import type { OpenPlugin } from './plugin-calls';
 
 const FOLDER_APP: AppRecord = {
   id: 'app-1',
@@ -121,20 +120,14 @@ function renderTab({
   read = () => HttpResponse.json({ value: CHANGES }),
   addError = null,
   picked = { status: 'cancelled' },
-  place = { threadId: 't1' },
-  projectId = 'p1',
-  desktop = true,
-  folder = 'D:\\Work\\Reports',
   feed = null,
 }: {
   read?: () => Response;
   /** Why adding a file fails; `null` — it is added. */
   addError?: string | null;
   picked?: ProjectFileChoice;
-  desktop?: boolean;
-  folder?: string | null;
   feed?: Parameters<typeof FeedProvider>[0]['feed'];
-} & Partial<Pick<OpenPlugin, 'place' | 'projectId'>> = {}) {
+} = {}) {
   const reads: unknown[] = [];
   const fields: ComposerSeed[] = [];
 
@@ -160,20 +153,24 @@ function renderTab({
   );
 
   const projectsOnComputer: ProjectsOnComputer = {
-    read: () => Promise.resolve({ folder, sidebar: {} }),
+    read: () => Promise.resolve({ folder: 'D:\\Work\\Reports', sidebar: {} }),
     chooseFolder: () => Promise.resolve(null),
     chooseFile: () => Promise.resolve(picked),
     saveSidebar: () => Promise.resolve(),
   };
 
   render(
-    <TestAppPlatform overrides={desktop ? { projectsOnComputer } : {}}>
+    <TestAppPlatform overrides={{ projectsOnComputer }}>
       <ShellServicesProvider>
         <Fields />
         <FeedProvider feed={feed}>
           <AppView
             record={FOLDER_APP}
-            plugin={{ actions: ACTIONS, place, projectId }}
+            plugin={{
+              actions: ACTIONS,
+              place: { threadId: 't1' },
+              projectId: 'p1',
+            }}
             onUnavailable={() => {}}
             toChat={null}
             toField={() => {}}
@@ -289,21 +286,6 @@ describe("the project folder's tab", () => {
     },
   );
 
-  // Catches: a new chat of a project that reads no folder or lets a file be added to no conversation.
-  it("reads the project's folder in a new chat, where nothing is added yet", async () => {
-    const { reads } = renderTab({ place: { projectId: 'p1' } });
-    const row = within(await rowOf('totals.csv'));
-    expect(reads).toEqual([{ args: {}, projectId: 'p1' }]);
-
-    for (const button of [
-      row.getByRole('button'),
-      screen.getByRole('button', { name: 'Add another file…' }),
-    ]) {
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).toHaveAccessibleDescription('Start a chat first');
-    }
-  });
-
   // Catches: a list that failed without its error, or no way out of it.
   it.each<{
     name: string;
@@ -312,41 +294,9 @@ describe("the project folder's tab", () => {
     buttons: string[];
   }>([
     {
-      name: 'nothing changed',
-      tab: {
-        read: () => HttpResponse.json({ value: { ...CHANGES, files: [] } }),
-      },
-      text: 'No uncommitted changes',
-      buttons: ['Refresh', 'Add another file…'],
-    },
-    {
-      name: 'a folder without git',
-      tab: { read: () => HttpResponse.json({ value: { repository: false } }) },
-      text: 'The folder is not under git, so there is no list of changes',
-      buttons: ['Refresh', 'Add another file…'],
-    },
-    {
       name: 'an action that failed on the computer',
       tab: { read: () => failed('git is not installed') },
       text: 'git is not installed',
-      buttons: ['Try again', 'Change', 'Add another file…'],
-    },
-    {
-      name: 'no folder chosen',
-      tab: { read: () => failed('No folder is chosen'), folder: null },
-      text: 'No folder is chosen',
-      buttons: ['Try again', 'Choose folder'],
-    },
-    {
-      name: 'Web',
-      tab: { read: () => failed('No computer'), desktop: false },
-      text: 'No computer',
-      buttons: ['Try again'],
-    },
-    {
-      name: 'a failed reading',
-      tab: { read: () => new HttpResponse(null, { status: 500 }) },
-      text: "Couldn't read the changes",
       buttons: ['Try again', 'Change', 'Add another file…'],
     },
   ])('$name', async ({ tab, text, buttons }) => {

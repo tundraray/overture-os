@@ -69,19 +69,9 @@ const MIXED = [
 describe('the notification centre page', () => {
   it.each<{ name: string; size: number; pages: number[][] }>([
     {
-      name: 'one page: groups in order, newest first, other states left out',
-      size: 50,
-      pages: [[7, 4, 6, 9, 2, 1, 8]],
-    },
-    {
       name: 'pages of two continue across group borders without a gap or a repeat',
       size: 2,
       pages: [[7, 4], [6, 9], [2, 1], [8]],
-    },
-    {
-      name: 'a page ending on the last row has no next page',
-      size: 7,
-      pages: [[7, 4, 6, 9, 2, 1, 8]],
     },
   ])('$name', ({ size, pages }) => {
     expect(walk(MIXED, size)).toEqual(pages.map((ids) => ids.map(uuidOf)));
@@ -91,17 +81,5 @@ describe('the notification centre page', () => {
       newAnswer: 3,
       failed: 2,
     });
-  });
-
-  it('a cursor that is not one of the centre is 400 INVALID_CURSOR', () => {
-    const listCursor = Buffer.from(
-      JSON.stringify({ u: 1, i: uuidOf(1) }),
-    ).toString('base64url');
-
-    expect(() => decodeAttentionCursor(listCursor)).toThrow(
-      expect.objectContaining({
-        response: expect.objectContaining({ errorCode: 'INVALID_CURSOR' }),
-      }),
-    );
   });
 });

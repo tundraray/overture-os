@@ -74,7 +74,6 @@ export function useChatTasks(feed: FeedStore | null): ChatTasks {
   }
 
   return {
-    rootAgentId,
     tasks,
     tabShown: rootAgentId !== null && (hasTasks || listedRoot === rootAgentId),
   };

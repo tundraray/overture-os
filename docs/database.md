@@ -674,7 +674,6 @@ erDiagram
 | `next_model` | `text null` |  | Set only on a root: the user's choice for the next turn, empty while there is none. |
 | `next_reasoning` | `text null` |  |  |
 | `subagent` | `text null` |  | The team member of a deep agent's version a subagent run is; null otherwise. |
-| `first_run` | `boolean = false` |  | The owner had no earlier conversation on a version of the same agent. |
 | `forked_through_seq` | `integer null` |  | Entries up to this one are inherited: a subagent reads them from its parent, a forked root holds a copy of its source's. |
 | `forked_from_id` | `uuid null` | `conversations.id`, set null | The conversation a forked root was copied from; set only on a root, together with `forked_through_seq`. |
 | `turns` | `integer = 0` |  |  |
@@ -1378,7 +1377,6 @@ Check:
 | `p256dh` | `text` |  | The browser's encryption keys of `PushSubscription.toJSON()`. |
 | `auth` | `text` |  |  |
 | `language` | `text` |  | The interface language of the tab that last wrote the subscription; the language of the push texts. |
-| `written_at` | `timestamp with time zone = now()` |  | The time of the last write. |
 
 Unique:
 

@@ -68,20 +68,6 @@ describe('the journal tells what a call was about and hides its content', () => 
       },
     ],
     [
-      'the texts of a list are added up under one name',
-      mail({
-        rows: [{ note: 'one two' }, { note: 'three four' }],
-        draft: true,
-      }),
-      {
-        target: [],
-        otherArgs: [
-          { name: 'rows.note', chars: 17 },
-          { name: 'draft', chars: 4 },
-        ],
-      },
-    ],
-    [
       'the code of a run is content even without a space',
       {
         tool: 'run_code',

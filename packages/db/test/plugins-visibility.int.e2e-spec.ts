@@ -36,7 +36,6 @@ type Label =
 type ViewerLabel =
   | 'userHolder'
   | 'roleHolder'
-  | 'everyoneWithRole'
   | 'everyoneWithoutRoles'
   | 'notEnabled'
   | 'shareRemoved'
@@ -193,7 +192,6 @@ async function buildWorld(client: pg.Client): Promise<World> {
   const viewers = {
     userHolder: await user(client),
     roleHolder: await user(client),
-    everyoneWithRole: await user(client),
     everyoneWithoutRoles: await user(client),
     notEnabled: await user(client),
     shareRemoved: await user(client),
@@ -201,7 +199,6 @@ async function buildWorld(client: pg.Client): Promise<World> {
   };
 
   const holders = await role(client, [viewers.roleHolder]);
-  await role(client, [viewers.everyoneWithRole]);
 
   const P1 = await record(
     client,
@@ -292,7 +289,6 @@ async function buildWorld(client: pg.Client): Promise<World> {
   for (const viewer of [
     viewers.userHolder,
     viewers.roleHolder,
-    viewers.everyoneWithRole,
     viewers.everyoneWithoutRoles,
     viewers.shareRemoved,
     viewers.disabled,
@@ -301,11 +297,7 @@ async function buildWorld(client: pg.Client): Promise<World> {
     await enable(client, viewer, P2.id);
   }
 
-  for (const viewer of [
-    viewers.everyoneWithRole,
-    viewers.everyoneWithoutRoles,
-    viewers.disabled,
-  ]) {
+  for (const viewer of [viewers.everyoneWithoutRoles, viewers.disabled]) {
     await enable(client, viewer, PE.id);
   }
 
@@ -395,7 +387,6 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
   }>([
     { viewer: 'userHolder', expected: P1_RELEASED, builtins: true },
     { viewer: 'roleHolder', expected: P1_RELEASED, builtins: true },
-    { viewer: 'everyoneWithRole', expected: PE_RELEASED, builtins: true },
     // "All users" reaches every user, one without an assignment too, as in the rights check.
     { viewer: 'everyoneWithoutRoles', expected: PE_RELEASED, builtins: true },
     { viewer: 'notEnabled', expected: ['P1@3', 'PE@2'], builtins: true },

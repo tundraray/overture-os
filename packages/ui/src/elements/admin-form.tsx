@@ -91,7 +91,7 @@ export type AdminTextFieldProps = {
   id: string;
   label: string;
   value: string;
-  error: string | undefined;
+  error: ReactNode;
   onChange: (value: string) => void;
   hint?: string;
   /** Mono 13 / 20 for technical values: addresses, ids, tokens. */
@@ -101,8 +101,6 @@ export type AdminTextFieldProps = {
   maxLength?: number;
   /** The unit after the input, e.g. "hours". */
   suffix?: string;
-  /** A button in the input's row, for saving one field in place. */
-  action?: ReactNode;
   /** The input's own width, e.g. `w-24` for a short number. */
   inputClassName?: string;
   /** "(optional)" after the label. */
@@ -126,7 +124,6 @@ export function AdminTextField({
   inputMode,
   maxLength,
   suffix,
-  action,
   inputClassName,
   optional,
   multiline = false,
@@ -177,15 +174,12 @@ export function AdminTextField({
           <span className="font-normal text-muted-foreground"> {optional}</span>
         )}
       </FieldLabel>
-      {suffix === undefined && action === undefined ? (
+      {suffix === undefined ? (
         input
       ) : (
         <div className="flex items-center gap-2">
           {input}
-          {suffix !== undefined && (
-            <span className="text-ui text-muted-foreground">{suffix}</span>
-          )}
-          {action}
+          <span className="text-ui text-muted-foreground">{suffix}</span>
         </div>
       )}
       {hint !== undefined && (
@@ -294,7 +288,6 @@ export type AdminSelectOption = {
   label: string;
   /** What the open list shows for the option; the label when absent. */
   content?: ReactNode;
-  disabled?: boolean;
 };
 
 export type AdminSelectFieldProps = {
@@ -308,12 +301,10 @@ export type AdminSelectFieldProps = {
   onChange: (value: string) => void;
   error: string | undefined;
   hint?: string;
-  /** The warning under the field: the consequence of the choice; it does not block saving. */
-  warning?: ReactNode;
   disabled?: boolean;
 };
 
-/** A drop-down field of a form (shadcn `select`): label, trigger, hint, warning, field error. */
+/** A drop-down field of a form (shadcn `select`): label, trigger, hint, field error. */
 export function AdminSelectField({
   id,
   label,
@@ -323,16 +314,13 @@ export function AdminSelectField({
   onChange,
   error,
   hint,
-  warning,
   disabled = false,
 }: AdminSelectFieldProps) {
   const hintId = `${id}-hint`;
-  const warningId = `${id}-warning`;
   const errorId = `${id}-error`;
 
   const describedBy = [
     hint === undefined ? null : hintId,
-    warning === undefined ? null : warningId,
     error === undefined ? null : errorId,
   ]
     .filter((part) => part !== null)
@@ -364,11 +352,7 @@ export function AdminSelectField({
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem
-              key={option.value}
-              value={option.value}
-              disabled={option.disabled === true}
-            >
+            <SelectItem key={option.value} value={option.value}>
               {option.content ?? option.label}
             </SelectItem>
           ))}
@@ -381,11 +365,6 @@ export function AdminSelectField({
         >
           {hint}
         </FieldDescription>
-      )}
-      {warning !== undefined && (
-        <div id={warningId}>
-          <FormWarning>{warning}</FormWarning>
-        </div>
       )}
       <FieldError id={errorId} className={cn(CAPTION, '-mt-1')}>
         {error}

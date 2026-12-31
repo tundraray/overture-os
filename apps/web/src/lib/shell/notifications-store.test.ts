@@ -81,34 +81,24 @@ function fakeBrowser(existingKey: string | null) {
     value: true,
   });
 
-  return {
-    subscription: () => subscription,
-    dropSubscription: async () => {
-      await subscription?.unsubscribe();
-    },
-  };
+  return { subscription: () => subscription };
 }
 
 /**
  * The server: the key it hands out and every subscription body written, answering `status` to writes; the test send
- * answers `test` (an outcome, or 500).
+ * answers `test`.
  */
 function fakeServer() {
   const written: { endpoint: string; language: string }[] = [];
 
-  const answer: { status: number; test: PushOutcome | 500 } = {
+  const answer: { status: number; test: PushOutcome } = {
     status: 204,
     test: 'sent',
   };
 
   server.use(
     http.post(`${API}/api/push/test`, () =>
-      answer.test === 500
-        ? HttpResponse.json(
-            { statusCode: 500, errorCode: 'INTERNAL' },
-            { status: 500 },
-          )
-        : HttpResponse.json({ outcome: answer.test }),
+      HttpResponse.json({ outcome: answer.test }),
     ),
     http.get(`${API}/api/push/key`, () =>
       HttpResponse.json({ publicKey: SERVER_KEY }),
@@ -194,78 +184,6 @@ const ROWS: readonly {
     ],
   },
   {
-    name: 'subscription under the same key -> kept and written',
-    browserKey: SERVER_KEY,
-    run: ({ store }) => store.connect('en'),
-    device: 'connected',
-    subscribed: true,
-    written: [
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-    ],
-  },
-  {
-    name: 'back on the tab, the browser lost the subscription -> not connected',
-    browserKey: null,
-    run: async ({ store, browser }) => {
-      await store.connect('en');
-      await browser.dropSubscription();
-      await store.refresh();
-    },
-    device: 'failed',
-    subscribed: false,
-    written: [
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-    ],
-  },
-  {
-    name: 'not connected and the browser holds a subscription -> connected again',
-    browserKey: null,
-    run: async ({ store, api }) => {
-      api.answer.status = 400;
-      await store.connect('en');
-      api.answer.status = 204;
-      await store.refresh();
-    },
-    device: 'connected',
-    subscribed: true,
-    written: [
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-    ],
-  },
-  {
-    name: 'the interface language changes -> written again in the new language',
-    browserKey: null,
-    run: async ({ store }) => {
-      await store.connect('en');
-      await store.connect('ru');
-    },
-    device: 'connected',
-    subscribed: true,
-    written: [
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'ru',
-      },
-    ],
-  },
-  {
     name: 'test answers gone -> not connected, the browser unsubscribed',
     browserKey: null,
     run: async ({ store, api }) => {
@@ -276,42 +194,6 @@ const ROWS: readonly {
     result: 'gone',
     device: 'failed',
     subscribed: false,
-    written: [
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-    ],
-  },
-  {
-    name: 'test answers unreachable -> still connected',
-    browserKey: null,
-    run: async ({ store, api }) => {
-      await store.connect('en');
-      api.answer.test = 'unreachable';
-      return store.sendTest();
-    },
-    result: 'unreachable',
-    device: 'connected',
-    subscribed: true,
-    written: [
-      {
-        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
-        language: 'en',
-      },
-    ],
-  },
-  {
-    name: 'the test request fails -> unreachable, still connected',
-    browserKey: null,
-    run: async ({ store, api }) => {
-      await store.connect('en');
-      api.answer.test = 500;
-      return store.sendTest();
-    },
-    result: 'unreachable',
-    device: 'connected',
-    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -359,24 +241,12 @@ describe('the notifications the browser allows', () => {
     browser: NotificationPermission | null;
     permission: NotificationPermissionState;
   }>([
-    {
-      name: 'not asked',
-      secure: true,
-      browser: 'default',
-      permission: 'default',
-    },
     { name: 'denied', secure: true, browser: 'denied', permission: 'denied' },
     {
       name: 'a page without https',
       secure: false,
       browser: 'default',
       permission: 'insecure',
-    },
-    {
-      name: 'a browser without notifications',
-      secure: true,
-      browser: null,
-      permission: 'unsupported',
     },
   ])('$name', ({ secure, browser, permission }) => {
     Object.defineProperty(window, 'isSecureContext', {

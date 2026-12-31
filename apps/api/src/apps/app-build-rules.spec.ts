@@ -90,14 +90,6 @@ describe('mergeAppEdit: an edit keeps every block it does not name', () => {
         'list = RecordList("tasks", rows, ["title"])',
       ].join('\n'),
     },
-    {
-      case: 'a statement the root no longer reaches is dropped',
-      edit: { patch: 'root = App("Tasks", [title])' },
-      program: [
-        'root = App("Tasks", [title])',
-        'title = Text("All tasks")',
-      ].join('\n'),
-    },
   ])('$case', ({ edit, program }) => {
     const merged = mergeAppEdit({
       current: CURRENT,

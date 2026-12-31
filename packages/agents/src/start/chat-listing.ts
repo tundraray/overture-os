@@ -6,7 +6,7 @@ import { type RecordHeader } from './record-library';
  * Characters the lines of the chat listing may take (Runtime settings). Names
  * always stay: past the budget only descriptions are dropped.
  */
-export const CHAT_LISTING_BUDGET = 12_000;
+const CHAT_LISTING_BUDGET = 12_000;
 
 /** The mark of the user's own record in the listing. */
 const OWN_MARK = 'yours';
@@ -34,7 +34,6 @@ export interface ChatListingInput {
   readonly headers: readonly RecordHeader[];
   /** Sessions the user started per record id; a record without a row counts 0. */
   readonly sessionCounts: ReadonlyMap<string, number>;
-  readonly budget: number;
 }
 
 /** The lines of the records an agent is told it may start or read; the model gets each list as a section of the state. */
@@ -107,7 +106,6 @@ function displayOrder(left: RecordHeader, right: RecordHeader): number {
 export function chatListing({
   headers,
   sessionCounts,
-  budget,
 }: ChatListingInput): ChatListing {
   // Skills share the budget and the drop order: they start no session, so they lose
   // their descriptions first.
@@ -130,7 +128,7 @@ export function chatListing({
   );
 
   for (const header of dropOrder) {
-    if (size <= budget) break;
+    if (size <= CHAT_LISTING_BUDGET) break;
 
     size -=
       listingLine(header, true).length - listingLine(header, false).length;

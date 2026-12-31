@@ -1,11 +1,8 @@
-import { z } from 'zod';
-
 import { type Logger } from '@overture-os/common';
 import { spyLogger } from '@overture-os/common/testing';
 import type { ModelPrice } from '@overture-os/contracts';
 import type { ModelCallRecord } from '@overture-os/runtime/testing';
 
-import type { McpTool } from '../mcp/mcp-tool';
 import type {
   AccessDeniedEntry,
   AccessGate,
@@ -19,7 +16,6 @@ import {
   FIXTURE_USAGE,
   QUOTA_REFUSAL,
 } from '../testing';
-import { toolDefinitionOf } from '../tools/tool-registry';
 
 import {
   createMastraTurnClient,
@@ -250,7 +246,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       ledger: {
         record: async (call) => {
           ledgerRows.push(call);
-          return { callId: 'model-call-1', costUsd: 0 };
+          return 'model-call-1';
         },
       },
       providers: READY_PROVIDERS,
@@ -416,18 +412,6 @@ describe('the model verdict comes before the request: a refusal makes no call, a
         audits: [],
       },
     ],
-    [
-      'a title of a disabled owner rejects without the audit hook',
-      {
-        act: 'completeText',
-        verdict: { kind: 'refused', reason: 'owner_disabled' },
-        attempts: [],
-        outcome: 'rejects',
-        providerCalls: 0,
-        ledgerRows: [],
-        audits: [],
-      },
-    ],
   ])('%s', async (_, row) => {
     const verdictAsks: string[] = [];
     const ledgerRows: ModelCallRecord[] = [];
@@ -453,7 +437,7 @@ describe('the model verdict comes before the request: a refusal makes no call, a
       ledger: {
         record: async (call) => {
           ledgerRows.push(call);
-          return { callId: 'model-call-1', costUsd: 0 };
+          return 'model-call-1';
         },
       },
       providers: READY_PROVIDERS,
@@ -591,7 +575,7 @@ it('an answer the model declined to give is an error with its own reason', async
         usage: FIXTURE_USAGE,
       }),
     },
-    ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+    ledger: { record: async () => 'model-call-1' },
     logger,
   });
 
@@ -663,7 +647,7 @@ it('an answer whose whole limit went to reasoning is an error with its own reaso
     ledger: {
       record: async (call) => {
         ledgerRows.push(call);
-        return { callId: 'model-call-1', costUsd: 0 };
+        return 'model-call-1';
       },
     },
     logger,
@@ -710,7 +694,7 @@ describe('ModelClient sends the system text as it is and marks a cut-off answer'
           };
         },
       },
-      ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+      ledger: { record: async () => 'model-call-1' },
       logger,
     });
 
@@ -719,82 +703,4 @@ describe('ModelClient sends the system text as it is and marks a cut-off answer'
     expect(result).toMatchObject({ kind: 'answer', cutOff });
     expect(sent).toEqual(['You are a chat.']);
   });
-});
-
-// Red if the schema of a built-in tool is not counted: a chat with many built-in tools is then compacted too late.
-it('a built-in tool and an MCP tool of the same schema add the same to the size of a request', async () => {
-  const name = 'search';
-  const description = 'Searches';
-  const argsSchema = z.object({ query: z.string() });
-
-  const builtIn = toolDefinitionOf({
-    kind: 'own',
-    name,
-    description,
-    inputSchema: argsSchema,
-    tool: {
-      name,
-      description,
-      argsSchema,
-      mode: 'outside',
-      execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
-    },
-  });
-
-  const mcp = toolDefinitionOf({
-    kind: 'external',
-    name,
-    description,
-    inputSchema: {
-      $schema: 'https://json-schema.org/draft/2020-12/schema',
-      type: 'object',
-      properties: { query: { type: 'string' } },
-      required: ['query'],
-    },
-    mcp: {} as McpTool,
-    serverNote: '',
-  });
-
-  // A request that fails after its answer began is recorded by the estimate of its size.
-  const estimates: number[] = [];
-  const logger = spyLogger();
-
-  for (const tools of [[], [builtIn], [mcp]]) {
-    const client = createTestModelClient({
-      turnClient: portDouble([{ parts: ['Go'], failWith: 503 }]),
-      ledger: {
-        record: async ({ usage }) => {
-          estimates.push(usage.inputTokens);
-          return { callId: 'model-call-1', costUsd: 0 };
-        },
-      },
-      providers: READY_PROVIDERS,
-      logger,
-      access: ALLOWING_GATE,
-      audit: async () => {},
-    });
-
-    await client.call({
-      ownerId: 'owner-1',
-      rootId: 'root-1',
-      taskId: 'agent-1',
-      agentName: 'chat',
-      model: 'anthropic/claude-turn',
-      instructions: 'You are a chat.',
-      messages: [{ role: 'user', content: 'Hi' }],
-      tools: tools.map((tool) => ({ ...tool, loaded: false })),
-      streamsText: false,
-      reasoning: 'off',
-      payerId: 'owner-1',
-      purpose: 'turn',
-      verdict: ALLOWED_VERDICT,
-      signal: new AbortController().signal,
-      logger,
-    });
-  }
-
-  const [without = 0, withBuiltIn = 0, withMcp = 0] = estimates;
-  expect(withBuiltIn).toBe(withMcp);
-  // The schema alone is over a hundred bytes, four to a token.
-  expect(withBuiltIn - without).toBeGreaterThan(25);
 });

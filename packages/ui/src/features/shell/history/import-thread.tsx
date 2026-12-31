@@ -5,7 +5,11 @@ import type { Ref } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
-import { describeApiError, threadImportSizeRefusal } from '@overture-os/client';
+import {
+  describeApiError,
+  isApiRequestError,
+  threadImportSizeRefusal,
+} from '@overture-os/client';
 
 import {
   SidebarMenuAction,
@@ -75,7 +79,7 @@ export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
 
       onImported(thread.id);
     } catch (error) {
-      const refusal = importRefusal(error);
+      const refusal = isApiRequestError(error) ? importRefusal(error) : null;
       const fields = { bytes: file.size, ...describeApiError(error) };
       if (refusal === null) logger.error('conversation import failed', fields);
       else logger.info('conversation import refused', fields);

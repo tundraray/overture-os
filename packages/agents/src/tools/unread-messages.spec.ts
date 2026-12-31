@@ -64,7 +64,6 @@ describe('the waiting messages that hold an external change', () => {
       assistant: false,
       chat: false,
     },
-    { name: 'a report', waiting: [report], assistant: false, chat: false },
     {
       name: 'passed-on words behind a report and the message of a task',
       waiting: [report, sentByTask, passedOn],

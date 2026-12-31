@@ -2,7 +2,6 @@ export { ActionOperations, type ActionTarget } from './action-operations';
 export type {
   AgentConfirmation,
   AgentHistoryEntry,
-  DeepAgentRun,
   HistoryWindow,
 } from './agent-sessions';
 export { ControlOperations } from './control-operations';

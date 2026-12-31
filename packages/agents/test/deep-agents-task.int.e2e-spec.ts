@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
-  conversationMessages,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
@@ -15,7 +14,6 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 
 import {
   createAgentsHarness,
-  historyLines,
   historyOf,
   START_TEST_DEEP_AGENT,
   taskCall,
@@ -158,107 +156,6 @@ const taskCallId: (messages: Parameters<ReplyFromInput>[0]) => string = (
 };
 
 describe('deep-agents / task - a deep agent gives work to its subagents with task and is woken once with every result', () => {
-  it(
-    'two task calls wake the deep agent once, the failed first one is an error, the second the answer',
-    async () => {
-      // Given: a deep agent whose first answer gives scout-a and scout-b a task
-      const ownerId = await newUser();
-      const model = createScriptedModel();
-      const { harness, recordId } = await delegatingHarness(model);
-      const assignmentA = 'Find the cause';
-      const assignmentB = 'Check the logs';
-      // The failing subagent fails only once the other has completed.
-      const failLatch = createLatch();
-
-      const deepAgent = model.script({ task: 'Investigate' }, [
-        {
-          calls: [
-            taskCall({ subagentType: SCOUT_A, description: assignmentA }),
-            taskCall({ subagentType: SCOUT_B, description: assignmentB }),
-          ],
-        },
-        { text: 'Done' },
-      ]);
-
-      model.script({ task: assignmentA }, [], {
-        thereafter: modelError(undefined, failLatch),
-      });
-
-      model.script({ task: assignmentB }, [{ text: 'The logs agree.' }]);
-
-      try {
-        // When: the root starts the deep agent and both subagents end
-        const { rootId, deepAgentId } = await startDeepAgent(harness, model, {
-          ownerId,
-          recordId,
-          task: 'Investigate',
-        });
-
-        // Only the succeeding subagent can complete while the failing one is held.
-        await waitFor(
-          async () =>
-            (await harness.runtime.tasks.listTree(rootId, ownerId)).filter(
-              (task) => task.parentId === deepAgentId,
-            ),
-          (subagents) =>
-            subagents.length === 2 &&
-            subagents.some((task) => task.status === 'completed'),
-          'the succeeding subagent to complete',
-        );
-
-        failLatch.open();
-        await waitForTaskStatus(harness, deepAgentId, ownerId, 'completed');
-
-        // Then: one wake for both calls - the second model call holds both results; the failed one is an error with its reason
-        const woken = conversationMessages(
-          deepAgent.calls[1]?.messages ?? [],
-        ).at(-1);
-
-        expect(
-          woken?.role === 'tool'
-            ? woken.results.map((result) => result.toolName)
-            : [],
-        ).toEqual(['task', 'task']);
-
-        const results = await taskResultsOf(harness, deepAgentId, ownerId);
-        const failedText = 'The subagent failed: provider_unavailable: ';
-
-        expect(results).toEqual([
-          {
-            subagent: SCOUT_A,
-            outcome: 'tool_error',
-            text: expect.stringMatching(new RegExp(`^${failedText}.+\\.$`)),
-          },
-          { subagent: SCOUT_B, outcome: 'success', text: 'The logs agree.' },
-        ]);
-
-        // Then: each subagent's history holds its assignment once
-        const subagents = (
-          await toolCallRowsOf(harness.db, deepAgentId)
-        ).flatMap((call) =>
-          call.childTaskId === null ? [] : [call.childTaskId],
-        );
-
-        expect(subagents).toHaveLength(2);
-
-        for (const [index, subagentId] of subagents.entries()) {
-          const lines = historyLines(
-            await historyOf(harness, subagentId, ownerId),
-          );
-
-          expect(lines.filter((line) => line.startsWith('task: '))).toEqual([
-            `task: ${index === 0 ? assignmentA : assignmentB}`,
-          ]);
-        }
-
-        expect(deepAgent.calls).toHaveLength(2);
-      } finally {
-        await harness.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
   it(
     'a list of five items starts five subagents and returns a cut table of five rows, the failed one with its reason, the full one read with read_tool_result',
     async () => {

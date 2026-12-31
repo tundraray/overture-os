@@ -77,7 +77,7 @@ const tools = createTrainerTools({
     serversCalled: async () => [],
     findMany: async () => [],
   },
-  history: { after: async () => [] },
+  history: { all: async () => [] },
   tasks: {
     listTree: async () => [],
     get: async () => ({
@@ -145,7 +145,6 @@ describe('read_past_document opens the documents of past tasks and of the replay
   it.each([
     ['a replay of another training', FOREIGN_REPLAY, DOCUMENT],
     ['a conversation that is not a past task', FOREIGN_CHAT, DOCUMENT],
-    ['a number the replay does not have', BASE_REPLAY, 8],
   ])('refuses %s with one text', async (_, conversation, document) => {
     expect(await readDocument(conversation, document)).toEqual({
       kind: 'refused',

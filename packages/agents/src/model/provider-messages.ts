@@ -111,8 +111,8 @@ export interface ProviderMessagesInput {
    * compaction is cut so by its `tailPreviewChars`.
    */
   readonly toolResultPreviewChars?: number;
-  /** The address of a subagent, put after its report; `null` or absent — the report stands alone. */
-  readonly reportPathOf?: (agentId: string) => string | null;
+  /** The address of a subagent, put after its report; `null` — the report stands alone. */
+  readonly reportPathOf: (agentId: string) => string | null;
 }
 
 function lastCompactionOf(
@@ -427,7 +427,7 @@ function messageOf(
         childReportText(entry.content),
       );
 
-      const path = reportPathOf?.(agentId) ?? null;
+      const path = reportPathOf(agentId);
       return {
         role: 'user',
         content:

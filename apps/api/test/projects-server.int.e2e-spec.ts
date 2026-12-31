@@ -786,10 +786,6 @@ describe('projects, the server side (real AppModule, real Postgres, scripted mod
         },
       ]);
 
-      expect(closed.view.delayed.map(({ mentions }) => mentions)).toEqual([
-        [{ kind: 'conversation', id: null }],
-      ]);
-
       for (const secret of [
         thread,
         title,
@@ -830,10 +826,6 @@ describe('projects, the server side (real AppModule, real Postgres, scripted mod
       expect(mentionsOf(after.view, mentioning)).toEqual(
         mentionsOf(before.view, mentioning),
       );
-
-      expect(after.view.delayed.map(({ mentions }) => mentions)).toEqual([
-        [mention],
-      ]);
 
       expect(after.text).not.toContain(documentFile);
 

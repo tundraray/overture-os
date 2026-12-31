@@ -84,23 +84,8 @@ describe('reAsksOf', () => {
       ],
       expected: ['not quite'],
     },
-    {
-      name: 'a start by start_agent ends the re-asks too',
-      entries: [report('run'), user('new task'), started('start_agent')],
-      expected: [],
-    },
-    {
-      name: 'a call of another tool does not end the re-asks',
-      entries: [report('run'), user('check it'), started('read_skill')],
-      expected: ['check it'],
-    },
-    {
-      name: 'no report of the run, no re-asks',
-      entries: [report('other'), user('again')],
-      expected: [],
-    },
   ])('$name', async ({ entries, expected }) => {
-    const history = { after: () => Promise.resolve(entries) };
+    const history = { all: () => Promise.resolve(entries) };
     expect(await reAsksOf(history, 'chat', 'run')).toEqual(expected);
   });
 });

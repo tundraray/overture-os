@@ -26,7 +26,6 @@ import {
   createArgs,
   pendingCardOf,
   recordToolCall,
-  toolResultsOf,
   treeOf,
 } from './support/record-tools';
 import { openSuiteRows, type SuiteRows } from './support/suite-rows';
@@ -42,14 +41,6 @@ const RUN_REQUEST = "run it on last night's logs";
 const STARTED = 'Started the review.';
 const QUESTION = "What was in last night's logs?";
 
-/** The chat's own tasks: three created, the first started with its `progressLabel`. */
-const CHAT_TASKS = [
-  'Describe the deep agent',
-  'Create the record',
-  'Start the review',
-] as const;
-
-const CHAT_ACTIVE = 'Describing the deep agent';
 /** The deep agent's tasks, one per subagent. */
 const DEEP_TASKS = ["Gather last night's logs", 'Write the answer'] as const;
 const GATHER = 'gather';
@@ -65,14 +56,10 @@ let harness: TestApp;
 let suiteRows: SuiteRows | undefined;
 let newUser: SuiteRows['newUser'];
 
-function taskCreate(subject: string, progressLabel?: string): ScriptedToolCall {
+function taskCreate(subject: string): ScriptedToolCall {
   return {
     tool: 'task_create',
-    args: {
-      subject,
-      description: `Description: ${subject}`,
-      ...(progressLabel === undefined ? {} : { progressLabel }),
-    },
+    args: { subject, description: `Description: ${subject}` },
   };
 }
 
@@ -92,25 +79,15 @@ function assignment(description: string): string {
   return `Question: ${QUESTION}\n\n${description}`;
 }
 
-function subagentName(index: number): string {
-  if (index === 0) return GATHER;
-
-  return index === 1 ? ANSWER : `gather ${index}`;
-}
-
 /** The deep agent "Log review": subagents "gather" and "answer", the second final. */
-function journeyBody(name: string, subagentCount = 2): CreateRecordBody {
-  const body = deepAgentBody(
-    name,
-    MODEL,
-    Array.from({ length: subagentCount }, (_, index) => ({
-      name: subagentName(index),
-      description:
-        index === 1
-          ? 'Writes the answer from what was gathered'
-          : 'Gathers logs',
-    })),
-  );
+function journeyBody(name: string): CreateRecordBody {
+  const body = deepAgentBody(name, MODEL, [
+    { name: GATHER, description: 'Gathers logs' },
+    {
+      name: ANSWER,
+      description: 'Writes the answer from what was gathered',
+    },
+  ]);
 
   return { ...body, content: { ...body.content, finalSubagent: ANSWER } };
 }
@@ -138,13 +115,12 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
     }
   }, TEST_TIMEOUT_MS);
 
-  // E2E-1: the chat keeps its own tasks -> describe a deep agent in chat -> confirm the card -> it is in the library and in focus -> start it by brief -> its task list
+  // E2E-1: describe a deep agent in chat -> confirm the card -> it is in the library -> start it by brief -> its task list
   //   is readable -> the report is the answer
-  // Catches: a deep agent that the chat creates but the runtime cannot start (the saved content differs from what `resolveStart` snapshots), a `focus` that does not move from
-  //   `created` to `started`, a route that does not give the chat's own tasks at the root or the deep agent's to its owner, an answer that is not the final subagent's
-  //   report.
+  // Catches: a deep agent that the chat creates but the runtime cannot start (the saved content differs from what `resolveStart` snapshots), a route that does not give the deep agent's
+  //   tasks to its owner, an answer that is not the final subagent's report.
   it(
-    "E2E-1: a deep agent described in chat is created through the card, is the record the runtime starts by brief, and shows the chat's and its own task lists and its final subagent's report through the API",
+    "E2E-1: a deep agent described in chat is created through the card, is the record the runtime starts by brief, and shows its task list and its final subagent's report through the API",
     async () => {
       const user = await newUser();
       const other = await newUser();
@@ -156,22 +132,6 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
       harness.model.script(
         { task: ASK },
         [
-          {
-            calls: [
-              taskCreate(CHAT_TASKS[0], CHAT_ACTIVE),
-              taskCreate(CHAT_TASKS[1]),
-              taskCreate(CHAT_TASKS[2]),
-            ],
-          },
-          { calls: [taskUpdate(1, 'in_progress')] },
-          {
-            calls: [
-              recordToolCall(
-                'create_record',
-                createArgs(journeyBody(name, 11)),
-              ),
-            ],
-          },
           {
             calls: [
               recordToolCall('create_record', createArgs(journeyBody(name))),
@@ -236,10 +196,6 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           'the card of the deep agent',
         );
 
-        const [refused] = toolResultsOf(waiting.entries, 'create_record');
-        expect(refused?.refusalReason).toBe('invalid_arguments');
-        expect(refused?.text).toContain('subagents');
-        expect(refused?.text).toContain('10');
         const pending = pendingCardOf(waiting);
         if (pending === undefined) throw new Error('no card');
 
@@ -263,54 +219,20 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           (await listLibrary(harness.app, user)).map((record) => record.name),
         ).not.toContain(name);
 
-        // the route of the conversation's root gives the chat's own tasks, the started one with its `progressLabel`
-        const chatTasks = await expectBody(
-          api.raw('get', `/agents/${waiting.chat.rootAgentId}/tasks`),
-          200,
-          AgentTasksViewSchema,
-        );
-
-        expect(chatTasks.delegations).toEqual([]);
-
-        expect(
-          chatTasks.tasks.map(({ id, subject, status, progressLabel }) => ({
-            id,
-            subject,
-            status,
-            progressLabel,
-          })),
-        ).toEqual([
-          {
-            id: 1,
-            subject: CHAT_TASKS[0],
-            status: 'in_progress',
-            progressLabel: CHAT_ACTIVE,
-          },
-          {
-            id: 2,
-            subject: CHAT_TASKS[1],
-            status: 'pending',
-            progressLabel: null,
-          },
-          {
-            id: 3,
-            subject: CHAT_TASKS[2],
-            status: 'pending',
-            progressLabel: null,
-          },
-        ]);
-
-        // 3. approved: the record is in the library with the card's id, and in focus as `created`
-        const approvedAt = new Date().toISOString();
-
+        // 3. approved: the record is in the library with the card's id
         expect(
           await api.decide(pending.decision.decisionId, { approve: true }),
         ).toEqual({ outcome: 'resolved' });
 
-        const created = await waitFor(
+        await waitFor(
           () => api.history(threadId),
-          (view) => view.focus !== null && view.chat.status === 'idle',
-          'the created record in focus',
+          (view) =>
+            view.chat.status === 'idle' &&
+            view.entries.some(
+              (entry) =>
+                entry.kind === 'model_answer' && entry.content.text === CREATED,
+            ),
+          'the answer after the save',
         );
 
         createdId = pending.card.recordId;
@@ -326,13 +248,6 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
         expect(
           record.kind === 'deep_agent' && record.content.selfLearning,
         ).toBe(false);
-
-        expect(created.focus).toMatchObject({
-          recordId: createdId,
-          action: 'created',
-        });
-
-        expect((created.focus?.at ?? '') >= approvedAt).toBe(true);
 
         // 4. the brief waits and no deep agent exists; confirmed, exactly one deep agent of the record's version with the brief as its first task
         await api.send(threadId, RUN_REQUEST);
@@ -385,7 +300,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           briefTask(QUESTION),
         );
 
-        // 5. the deep agent's tasks and its delegation while "gather" works, the focus `started`, 404 to another user; then both tasks and both delegations completed, "gather" with its answer
+        // 5. the deep agent's tasks and its delegation while "gather" works, 404 to another user; then both tasks and both delegations completed, "gather" with its answer
         const tasksOf = () =>
           expectBody(
             api.raw('get', `/agents/${deepAgent.agentId}/tasks`),
@@ -425,11 +340,6 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
             (agent) => agent.agentId === gathering?.agentId,
           )?.origin?.subagent,
         ).toBe(GATHER);
-
-        expect((await api.history(threadId)).focus).toMatchObject({
-          recordId: createdId,
-          action: 'started',
-        });
 
         const foreign = await expectError(
           chatApi(harness.app, other).raw(

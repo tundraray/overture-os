@@ -22,6 +22,7 @@ import {
 import { useTranslations } from 'use-intl';
 
 import { DROPDOWN_MENU_ROW, SEARCH_EMPTY, TextPopover } from '../../elements';
+import { foldForMatch } from '../../lib';
 
 import type { BlockEditor } from './block-editor';
 import type { InsertKind } from './insert-block';
@@ -63,7 +64,7 @@ export function InsertMenu({
   const items = /^\s/.test(query)
     ? []
     : ITEMS.filter(({ kind }) =>
-        t(kind).toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+        foldForMatch(t(kind)).includes(foldForMatch(query)),
       );
 
   const shown = items.length > 0 || !/\s/.test(query);

@@ -25,7 +25,6 @@ function sent(
     callId: 'c1',
     origin: { kind: 'model' },
     answerSeq: 2,
-    position: 0,
     tool,
     server,
     args,
@@ -47,7 +46,6 @@ const LOST =
 // MCP call closed as a script.
 describe('a sent call without a result closes by its kind and by what cut it off', () => {
   it.each([
-    ['a read run', sent('run_code', null, { class: 'read' }), true],
     ['a write run', sent('run_code', null, { class: 'write' }), true],
     ['a saved script', sent('script__collect', null), true],
     ['an MCP call named as a run', sent('run_code', 'logs'), false],
@@ -116,12 +114,6 @@ describe('the end of a code run tells the changes it made', () => {
       run,
       { outcome: 'tool_error', resultText: 'boom' },
       'boom + changes of c1',
-    ],
-    [
-      'a stopped run',
-      run,
-      lostEnding(run, 'stopped'),
-      `the run was stopped. ${PARTLY} + changes of c1`,
     ],
     [
       'a run that goes on in the background',

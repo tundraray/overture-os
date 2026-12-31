@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 
 import type { LevelTool } from '@overture-os/contracts';
-import { Button, CAPTION, cn } from '@overture-os/ui';
+import { Button, CAPTION, cn, foldForMatch } from '@overture-os/ui';
 
 export type ToolGroup = 'changes' | 'reads';
 
@@ -34,10 +34,10 @@ export const matchesTool = (
   tool: Pick<LevelTool, 'title' | 'name'>,
   query: string,
 ): boolean => {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
   return (
-    titleOf(tool).toLocaleLowerCase().includes(needle) ||
-    tool.name.toLocaleLowerCase().includes(needle)
+    foldForMatch(titleOf(tool)).includes(needle) ||
+    foldForMatch(tool.name).includes(needle)
   );
 };
 

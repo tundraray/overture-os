@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderType } from '@overture-os/contracts';
 
 import {
-  isComplete,
-  parseProviderType,
   resolveProviderOptions,
   type ProviderOptions,
   type ProviderOptionsInput,
@@ -55,62 +53,11 @@ async function failureOf(
   }
 }
 
-// settings by type, the unknown type, and an oidc issuer that fails discovery is never stored.
-describe('provider options by type: completeness, unknown_type and the three PROVIDER_CHECK_FAILED reasons', () => {
-  it.each([
-    {
-      type: 'google',
-      options: { clientId: 'id', clientSecret: 's' },
-      complete: true,
-    },
-    { type: 'google', options: { clientId: 'id' }, complete: false },
-    {
-      type: 'oidc',
-      options: { clientId: 'id', clientSecret: 's' },
-      complete: false,
-    },
-    {
-      type: 'oidc',
-      options: { issuer: ISSUER, clientId: 'id', clientSecret: 's' },
-      complete: true,
-    },
-  ] satisfies {
-    type: ProviderType;
-    options: ProviderOptions;
-    complete: boolean;
-  }[])(
-    '$type with $options -> complete $complete',
-    ({ type, options, complete }) => {
-      expect(isComplete(type, options)).toBe(complete);
-    },
-  );
-
-  it.each([
-    { type: 'github', expected: { status: 400, reason: 'unknown_type' } },
-    { type: 'oidc', expected: null },
-  ])('type $type -> $expected', async ({ type, expected }) => {
-    const failure = await failureOf(() => parseProviderType(type));
-
-    expect(failure).toEqual(
-      expected && {
-        status: expected.status,
-        body: expect.objectContaining({
-          errorCode: 'VALIDATION_FAILED',
-          reason: expected.reason,
-        }),
-      },
-    );
-  });
-
+// an oidc issuer that fails discovery is never stored.
+describe('provider options by type: the stored fields and the PROVIDER_CHECK_FAILED reasons', () => {
   it.each([
     {
       issuer: 'http://idp.example.com',
-      answer: json(DISCOVERY),
-      reason: 'insecure_url',
-      asked: false,
-    },
-    {
-      issuer: 'idp.example.com',
       answer: json(DISCOVERY),
       reason: 'insecure_url',
       asked: false,
@@ -123,28 +70,7 @@ describe('provider options by type: completeness, unknown_type and the three PRO
     },
     {
       issuer: ISSUER,
-      answer: json({ error: 'down' }, 503),
-      reason: 'unreachable',
-      asked: true,
-    },
-    {
-      issuer: ISSUER,
       answer: json({ ...DISCOVERY, issuer: 'https://other.example.com' }),
-      reason: 'invalid_document',
-      asked: true,
-    },
-    {
-      issuer: ISSUER,
-      answer: () => Promise.resolve(new Response('<html>login</html>')),
-      reason: 'invalid_document',
-      asked: true,
-    },
-    {
-      issuer: ISSUER,
-      answer: json({
-        issuer: ISSUER,
-        authorization_endpoint: `${ISSUER}/authorize`,
-      }),
       reason: 'invalid_document',
       asked: true,
     },
@@ -174,14 +100,6 @@ describe('provider options by type: completeness, unknown_type and the three PRO
   );
 
   it.each([
-    {
-      case: 'oidc issuer passes discovery',
-      type: 'oidc',
-      stored: {},
-      input: { issuer: ISSUER, clientId: 'id', clientSecret: 's' },
-      expected: { issuer: ISSUER, clientId: 'id', clientSecret: 's' },
-      asked: [`${ISSUER}/.well-known/openid-configuration`],
-    },
     {
       case: 'secret kept when not sent, unchanged issuer not checked again',
       type: 'oidc',

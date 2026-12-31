@@ -8,7 +8,6 @@ import { toast } from 'sonner';
 
 import {
   adminPath,
-  adminRecordPath,
   adminRecordTabPath,
   isApiRequestError,
   type AdminRecordTab,
@@ -16,6 +15,7 @@ import {
 import {
   ACCOUNT_PATH,
   McpErrorCode,
+  type McpServerMode,
   type McpServerView,
 } from '@overture-os/contracts';
 import {
@@ -28,9 +28,7 @@ import {
   describeRefusal,
   FormError,
   FormNote,
-  isNotFound,
   PageHeader,
-  RecordPlaceholder,
   rereadOnNotFound,
   SavingSwitch,
   serverNoteRules,
@@ -39,7 +37,6 @@ import {
   StateBadge,
   Tabs,
   TabsContent,
-  ThreadNotice,
   useAdminTitles,
   useShellServices,
 } from '@overture-os/ui';
@@ -50,10 +47,11 @@ import { takeAdminConnectReturn } from '@/features/account/connect-return';
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
+import { RecordPage } from '../record-page';
 import { RecordTabList } from '../record-tab-list';
 
 import { ServerAccessTab, useServerAccess } from './server-access-tab';
-import { serverModeLabel, ServerStatusBadge } from './server-list';
+import { ServerStatusBadge } from './server-list';
 import { ServerToolsTab } from './server-tools-tab';
 
 const isAccountRequired = (error: unknown): boolean =>
@@ -72,11 +70,6 @@ const myAccessLink = (chunks: ReactNode): ReactNode => (
 /** "Tools" lives at the server's own address, "Access" after it (access-levels C3 web, addresses). */
 export type ServerTab = 'tools' | AdminRecordTab<'servers'>;
 const SERVER_TABS: readonly ServerTab[] = ['tools', 'access'];
-
-const tabHref = (name: string, tab: ServerTab): string =>
-  tab === 'tools'
-    ? adminRecordPath('servers', name)
-    : adminRecordTabPath('servers', name, tab);
 
 /** A failed connection return; the page names it in its own language when it renders. */
 type ConnectFailure = 'connect_failed' | 'tools_failed';
@@ -137,21 +130,6 @@ export function ServerPage({
   const [refreshing, setRefreshing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  if (isNotFound(server.error)) {
-    return <ThreadNotice variant="record-not-found" section="servers" />;
-  }
-
-  const data = server.data;
-  if (data === undefined) {
-    return (
-      <RecordPlaceholder
-        section="servers"
-        resource={server}
-        loadFailed={t('loadFailed')}
-      />
-    );
-  }
-
   const toolsNotice: ReactNode =
     toolsError ??
     (connectFailure === null ? null : t(`connectReturn.${connectFailure}`));
@@ -164,7 +142,7 @@ export function ServerPage({
     server.reload();
   };
 
-  const refresh = async (): Promise<void> => {
+  const refresh = async (mode: McpServerMode): Promise<void> => {
     setToolsError(null);
     setConnectFailure(null);
     setRefreshing(true);
@@ -187,7 +165,7 @@ export function ServerPage({
       server.reload();
       access.read.reload();
     } catch (error) {
-      if (isAccountRequired(error) && data.mode === 'token') {
+      if (isAccountRequired(error) && mode === 'token') {
         // the admin's own token is entered in "My access", not here.
         logger.info('admin: server tools refresh: no own token', {
           server: name,
@@ -225,93 +203,103 @@ export function ServerPage({
   };
 
   return (
-    <>
-      <PageHeader
-        area={titles.panel}
-        parents={[titles.parent('servers')]}
-        title={data.name}
-        badge={<ServerStatusBadge status={data.status} />}
-      >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={refreshing}
-          onClick={() => void refresh()}
-        >
-          {refreshing && <LoaderCircle className="animate-spin" aria-hidden />}
-          {refreshing ? t('refreshing') : t('refresh')}
-        </Button>
-        <ActionsMenu
-          name={data.name}
-          actions={[{ label: t('remove'), onSelect: () => setDeleting(true) }]}
-        />
-      </PageHeader>
-      <div className="flex flex-col gap-6 text-ui">
-        {/* Under the header, as on a provider's page: a refusal reads under the switch, which the header would clip. */}
-        <SavingSwitch
-          label={t('enabled')}
-          labelOff={t('disabled')}
-          checked={data.status === 'enabled'}
-          onSave={saveEnabled}
-          logEvent="admin: server enable"
-        />
-        <ServerAddress server={data} />
-        {data.mode === 'shared' && (
-          <SharedTokenForm
-            isSet={data.sharedTokenSet}
-            onSave={(sharedToken) =>
-              change(() => adminApi.servers.update(name, { sharedToken }))
-            }
-            onSaved={server.reload}
-          />
-        )}
-        <NoteForm
-          // A saved note opens the block anew: a note of whitespace only reads back as an empty field.
-          key={data.note}
-          saved={data.note}
-          onSave={(note) =>
-            change(() => adminApi.servers.update(name, { note }))
-          }
-          onSaved={server.reload}
-        />
-        {data.status === 'disabled' && <FormNote>{t('disabledHint')}</FormNote>}
-        {toolsNotice !== null && <FormError>{toolsNotice}</FormError>}
-      </div>
-      <Tabs value={tab} className="mt-6 gap-4">
-        <RecordTabList
-          tabs={SERVER_TABS}
-          label={(value) => tTabs(value)}
-          href={(value) => tabHref(name, value)}
-          changedTab={access.draft.changedCount > 0 ? 'access' : null}
-        />
-        <TabsContent value={tab}>
-          {tab === 'tools' ? (
-            <ServerToolsTab
-              server={data}
-              connectUrl={adminApi.servers.connectUrl(name)}
-              change={change}
-              onToolSaved={() => {
-                // The page's server is the one truth of the tools: the tab, opened again, shows the saved class.
-                server.reload();
-                access.read.reload();
-              }}
+    <RecordPage section="servers" record={server} loadFailed={t('loadFailed')}>
+      {(data) => (
+        <>
+          <PageHeader
+            area={titles.panel}
+            parents={[titles.parent('servers')]}
+            title={data.name}
+            badge={<ServerStatusBadge status={data.status} />}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              onClick={() => void refresh(data.mode)}
+            >
+              {refreshing && (
+                <LoaderCircle className="animate-spin" aria-hidden />
+              )}
+              {refreshing ? t('refreshing') : t('refresh')}
+            </Button>
+            <ActionsMenu
+              name={data.name}
+              actions={[
+                { label: t('remove'), onSelect: () => setDeleting(true) },
+              ]}
             />
-          ) : (
-            <ServerAccessTab server={name} state={access} />
-          )}
-        </TabsContent>
-      </Tabs>
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={t('removeTitle', { server: data.name })}
-        body={t('removeBody')}
-        confirmLabel={t('remove')}
-        onConfirm={remove}
-        logEvent="admin: server delete"
-        focusTitleAfterConfirm
-      />
-    </>
+          </PageHeader>
+          <div className="flex flex-col gap-6 text-ui">
+            {/* Under the header, as on a provider's page: a refusal reads under the switch, which the header would clip. */}
+            <SavingSwitch
+              label={t('enabled')}
+              labelOff={t('disabled')}
+              checked={data.status === 'enabled'}
+              onSave={saveEnabled}
+              logEvent="admin: server enable"
+            />
+            <ServerAddress server={data} />
+            {data.mode === 'shared' && (
+              <SharedTokenForm
+                isSet={data.sharedTokenSet}
+                onSave={(sharedToken) =>
+                  change(() => adminApi.servers.update(name, { sharedToken }))
+                }
+                onSaved={server.reload}
+              />
+            )}
+            <NoteForm
+              // A saved note opens the block anew: a note of whitespace only reads back as an empty field.
+              key={data.note}
+              saved={data.note}
+              onSave={(note) =>
+                change(() => adminApi.servers.update(name, { note }))
+              }
+              onSaved={server.reload}
+            />
+            {data.status === 'disabled' && (
+              <FormNote>{t('disabledHint')}</FormNote>
+            )}
+            {toolsNotice !== null && <FormError>{toolsNotice}</FormError>}
+          </div>
+          <Tabs value={tab} className="mt-6 gap-4">
+            <RecordTabList
+              tabs={SERVER_TABS}
+              label={(value) => tTabs(value)}
+              href={(value) => adminRecordTabPath('servers', name, value)}
+              changedTab={access.draft.changedCount > 0 ? 'access' : null}
+            />
+            <TabsContent value={tab}>
+              {tab === 'tools' ? (
+                <ServerToolsTab
+                  server={data}
+                  connectUrl={adminApi.servers.connectUrl(name)}
+                  change={change}
+                  onToolSaved={() => {
+                    // The page's server is the one truth of the tools: the tab, opened again, shows the saved class.
+                    server.reload();
+                    access.read.reload();
+                  }}
+                />
+              ) : (
+                <ServerAccessTab server={name} state={access} />
+              )}
+            </TabsContent>
+          </Tabs>
+          <ConfirmDialog
+            open={deleting}
+            onOpenChange={setDeleting}
+            title={t('removeTitle', { server: data.name })}
+            body={t('removeBody')}
+            confirmLabel={t('remove')}
+            onConfirm={remove}
+            logEvent="admin: server delete"
+            focusTitleAfterConfirm
+          />
+        </>
+      )}
+    </RecordPage>
   );
 }
 
@@ -330,7 +318,7 @@ function ServerAddress({ server }: { server: McpServerView }) {
         <span aria-hidden className="text-muted-foreground">
           ·
         </span>
-        <span>{serverModeLabel(t, server.mode)}</span>
+        <span>{t(`mode.${server.mode}`)}</span>
       </p>
       {server.mode === 'token' && (
         <p className="text-ui text-foreground">

@@ -108,3 +108,36 @@ describe('createSearchStore — a search scoped to one conversation', () => {
     });
   });
 });
+
+describe('createSearchStore — answers out of order', () => {
+  it('keeps the matches of the last typed text when an older answer arrives late', async () => {
+    const older = Promise.withResolvers<ReturnType<typeof searchResponse>>();
+
+    const searchConversations = vi
+      .fn()
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce(
+        searchResponse([conversationMatch({ threadId: 't-2', seq: 4 })]),
+      );
+
+    const store = createSearchStore({
+      api: { searchConversations },
+      feedTargets: createFeedTargetStore(),
+      panel: { open: vi.fn() },
+      logger,
+    });
+
+    await typeAndSettle(store, 'pay');
+    await typeAndSettle(store, 'payment');
+
+    older.resolve(
+      searchResponse([conversationMatch({ threadId: 't-3', seq: 2 })]),
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getState().matches.map((match) => match.threadId)).toEqual([
+      't-2',
+    ]);
+  });
+});

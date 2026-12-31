@@ -4,11 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import {
-  describeApiError,
-  userApi,
-  type CurrentUserStore,
-} from '@overture-os/client';
+import { describeApiError, userApi } from '@overture-os/client';
 import { ASSISTANT_NAME_MAX_LENGTH } from '@overture-os/contracts';
 
 import { Button, Input, Label } from '../../elements';
@@ -19,14 +15,10 @@ import { useShellServices } from '../../lib/shell';
  * The name the user gives the assistant, saved by the button; an empty field brings the default back. The menu, the
  * header and the replies take the saved name from the user's record at once.
  */
-export function AssistantSection({
-  currentUser,
-}: {
-  currentUser: CurrentUserStore;
-}) {
+export function AssistantSection() {
   const t = useTranslations('account.assistant');
   const logger = useLogger();
-  const { announcer } = useShellServices();
+  const { announcer, currentUser } = useShellServices();
   const headingId = useId();
   const fieldId = useId();
   const hintId = useId();

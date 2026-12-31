@@ -66,7 +66,6 @@ import {
 import { windowMarks } from './history';
 import {
   decisionsByCallOf,
-  draftToolProgress,
   fileNamesOf,
   savesFile,
   stringField,
@@ -1195,16 +1194,29 @@ function draftParts(draft: Draft): FeedPart[] {
  * A call the model is writing: a running call with the raw text of its arguments and what of them already
  * parses; its id is the call's, so the answer's stored call takes its place.
  */
-function draftCallPart(call: DraftCall): FeedToolCallPart {
-  const progress = draftToolProgress(call);
+function draftCallPart({
+  callId,
+  tool,
+  args,
+  at,
+}: DraftCall): FeedToolCallPart {
   return {
     type: 'tool-call',
-    toolCallId: progress.callId,
-    toolName: progress.toolName,
-    args: parsePartialJsonObject(progress.argsText) ?? {},
-    argsText: progress.argsText,
-    artifact: { ...progress.artifact, stepSeq: 0 } satisfies ToolCallArtifact,
-    timing: { startedAt: call.at },
+    toolCallId: callId,
+    toolName: tool,
+    args: parsePartialJsonObject(args) ?? {},
+    argsText: args,
+    artifact: {
+      state: 'requested',
+      outcome: null,
+      server: null,
+      refusalReason: null,
+      output: null,
+      startedAt: null,
+      finishedAt: null,
+      stepSeq: 0,
+    } satisfies ToolCallArtifact,
+    timing: { startedAt: at },
   };
 }
 

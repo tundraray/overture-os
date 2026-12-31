@@ -6,7 +6,6 @@ import type {
   ChatCatalogModel,
   ConnectedSkill,
   PluginContent,
-  RecordAuthor,
   RecordBody,
   RecordDetail,
   RecordSummary,
@@ -22,7 +21,7 @@ import {
 import { AccessService, isChatModel } from '../../access';
 import { AuditLog } from '../../audit';
 import { httpError, isUuid } from '../../common';
-import { IdentityDirectory, type UserName } from '../../identity';
+import { IdentityDirectory } from '../../identity';
 import type {
   LibraryActor,
   LibraryRecord,
@@ -151,10 +150,6 @@ function namedHolders(
     .flatMap((id) => names.get(id) ?? [])
     .sort((a, b) => a.place - b.place)
     .map(({ row }) => ({ id: row.id, name: row.name }));
-}
-
-function authorOf(user: UserName): RecordAuthor {
-  return { id: user.id, name: user.name, disabled: !user.active };
 }
 
 /**
@@ -290,15 +285,12 @@ export class LibraryRecords {
       records: rows.map((row) => ({
         id: row.id,
         name: row.name,
-        description: row.description,
         deleted: row.deletedAt !== null,
         versionId: row.versionId,
-        version: row.version,
         body: recordBody(row.kind, row.content),
       })),
       releaseVersions: releaseVersions.map((row) => ({
         id: row.id,
-        number: row.number,
         body: recordBody(row.kind, row.content),
       })),
       versions: versions.map((version) => {
@@ -308,7 +300,7 @@ export class LibraryRecords {
         return {
           version: version.number,
           createdAt: version.createdAt.toISOString(),
-          author: author === undefined ? null : authorOf(author.row),
+          author: author?.row ?? null,
           active: version.id === activeVersionId,
         };
       }),
@@ -434,24 +426,13 @@ export class LibraryRecords {
     actor: LibraryActor,
     viewer: LibraryViewer,
     id: string,
-    operation: string,
   ): Promise<LibraryRecord | undefined> {
     const record = isUuid(id) ? await this.panelOne(id) : undefined;
     if (record === undefined || !inPlugin(record)) return undefined;
     if (leadsPlugin(actor, record)) return record;
 
     const seen = await this.visibleOne(viewer, id);
-    const refusal = seen === undefined ? notFound() : readOnly();
-
-    this.logger.info('plugin lead action refused', {
-      operation,
-      actorId: actor.id,
-      recordId: id,
-      pluginId: record.plugin?.id ?? record.id,
-      errorCode: seen === undefined ? 'RECORD_NOT_FOUND' : 'RECORD_READ_ONLY',
-    });
-
-    throw refusal;
+    throw seen === undefined ? notFound() : readOnly();
   }
 
   /**
@@ -462,9 +443,8 @@ export class LibraryRecords {
     actor: LibraryActor,
     viewer: LibraryViewer,
     id: string,
-    operation: string,
   ): Promise<LibraryRecord> {
-    const led = await this.ledOne(actor, viewer, id, operation);
+    const led = await this.ledOne(actor, viewer, id);
     if (led !== undefined) return led;
 
     const record = await this.visibleOr404(viewer, id);
@@ -474,7 +454,7 @@ export class LibraryRecords {
   }
 
   async allowedModelIds(ownerId: string): Promise<string[]> {
-    return (await this.access.allowedModels(ownerId)).map((model) => model.id);
+    return this.access.allowedModels(ownerId);
   }
 
   /** Chat models of the catalogue: a record's model is a chat model, never an embedding one. */
@@ -517,7 +497,7 @@ export class LibraryRecords {
 
       return {
         ...record,
-        author: owner && authorOf(owner.row),
+        author: owner?.row ?? null,
         holders: {
           everyone: record.holders.everyone,
           roles: namedHolders(record.holders.roleIds, roleById),

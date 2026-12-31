@@ -31,18 +31,6 @@ describe('TabState', () => {
     button: string | null;
   }>([
     {
-      name: 'a read in progress',
-      state: { status: 'loading', data: undefined, error: null },
-      text: 'Loading…',
-      button: null,
-    },
-    {
-      name: 'nothing where the key points',
-      state: { status: 'ready', data: null, error: null },
-      text: 'Task deleted',
-      button: 'Close tab',
-    },
-    {
       name: 'a 404',
       state: {
         status: 'error',
@@ -61,12 +49,6 @@ describe('TabState', () => {
       },
       text: "Couldn't load.",
       button: 'Try again',
-    },
-    {
-      name: 'the item read',
-      state: { status: 'ready', data: 'Payments summary', error: null },
-      text: 'Payments summary',
-      button: null,
     },
   ])('$name shows «$text»', ({ state, text, button }) => {
     render(

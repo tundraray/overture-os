@@ -4,7 +4,6 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  TrainingErrorCode,
   type ConversationView,
   type LibraryChoices,
   type StopResponse,
@@ -65,24 +64,12 @@ function recordPageHandlers() {
 }
 
 describe('self-learning / training-web - integration (jsdom + MSW)', () => {
-  // Catches: a refused start that shows nothing (or navigates anyway); a started training that does not open its conversation.
-  it('WEB-T1: the start window shows the refusal TRAINING_RUNNING as its text, and a started training opens its conversation', async () => {
-    let answer: 'running' | 'started' = 'running';
-
+  // Catches: a started training that does not open its conversation.
+  it('WEB-T1: a started training opens its conversation', async () => {
     server.use(
       ...recordPageHandlers(),
       http.post(`${API}/api/library/${AGENT_ID}/training`, () =>
-        answer === 'running'
-          ? HttpResponse.json(
-              {
-                statusCode: 409,
-                error: 'Conflict',
-                errorCode: TrainingErrorCode.TRAINING_RUNNING,
-                message: 'A training is running',
-              },
-              { status: 409 },
-            )
-          : HttpResponse.json({ trainingId: TRAINING_ID }, { status: 201 }),
+        HttpResponse.json({ trainingId: TRAINING_ID }, { status: 201 }),
       ),
     );
 
@@ -91,15 +78,6 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Train' }));
     const start = await screen.findByRole('button', { name: 'Start training' });
-    await user.click(start);
-
-    expect(
-      await screen.findByText(/A training is running/),
-    ).toBeInTheDocument();
-
-    expect(router.push).not.toHaveBeenCalled();
-
-    answer = 'started';
     await user.click(start);
 
     await vi.waitFor(() =>
@@ -188,9 +166,8 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     ),
   ];
 
-  // Catches: a tab other than «Training» opened by «Progress and outcome»; the round's
-  //   attempts missing or the main attempt folded; an activation past the training's route.
-  it('«Progress and outcome» opens the tab «Training» with the spend and the attempts, the main one open with its changes and tasks; activation calls the route', async () => {
+  // Catches: a tab other than «Training» opened by «Progress and outcome»; an activation past the training's route.
+  it('«Progress and outcome» opens the tab «Training»; activation calls the route', async () => {
     const thread = threadSummary({
       id: TRAINING_ID,
       title: `Training "${AGENT_NAME}"`,
@@ -265,7 +242,6 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       ),
       http.get(`${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}`, () =>
         HttpResponse.json({
-          agent: { id: AGENT_ID, name: AGENT_NAME },
           startedAt: fixtureTime(0),
           round: 1,
           baseVersion: 1,
@@ -280,7 +256,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
           attemptLimit: 3,
           openAttempt: null,
           base: texts('Old instructions'),
-          tasks: [{ task: "Yesterday's errors", replay: null, excluded: null }],
+          tasks: [{ task: "Yesterday's errors", replay: null }],
           attempts: [
             {
               number: 1,
@@ -341,10 +317,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
             ((await request.json()) as { version: number }).version,
           );
 
-          return HttpResponse.json({
-            version: 2,
-            activatedAt: fixtureTime(60),
-          } satisfies TrainingActivated);
+          return HttpResponse.json({ version: 2 } satisfies TrainingActivated);
         },
       ),
     );
@@ -364,41 +337,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       within(panel).getByRole('tab', { name: 'Training' }),
     ).toBeInTheDocument();
 
-    expect(within(panel).queryByRole('tab', { name: /Diagram/ })).toBeNull();
-    expect(within(panel).queryByRole('tab', { name: /Plan/ })).toBeNull();
-
-    expect(
-      await within(panel).findByRole('heading', { name: 'Attempts' }),
-    ).toBeInTheDocument();
-
-    const attempt = within(panel).getByRole('article', {
-      name: 'Attempt 1 · version 2',
-    });
-
-    expect(attempt).toHaveTextContent('best on balance');
-
-    expect(attempt).toHaveTextContent(
-      'Passed the quality check: 3.6 against 3.4 for version 1.',
-    );
-
-    expect(
-      within(attempt).getByRole('button', { name: 'Collapse attempt 1' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-
-    expect(
-      within(attempt).getByRole('heading', {
-        name: 'What the attempt changes',
-      }),
-    ).toBeInTheDocument();
-
-    const task = within(
-      within(attempt).getByRole('list', { name: 'Tasks' }),
-    ).getByRole('listitem');
-
-    expect(task).toHaveTextContent("Yesterday's errors");
-    expect(task).toHaveTextContent('Attempt 1: quality 4.0, solved');
-    expect(task).toHaveTextContent('Version 1: quality 2.0, not solved');
-    expect(panel).toHaveTextContent('spent $0.42 of $2.00');
+    await within(panel).findByRole('heading', { name: 'Attempts' });
 
     await user.click(
       within(panel).getByRole('button', { name: 'Make attempt 1 active' }),

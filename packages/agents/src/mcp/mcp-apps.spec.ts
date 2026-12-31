@@ -82,7 +82,7 @@ const APP: McpAppScope = {
 const WIDGET: McpAppScope = {
   ownerId: 'viewer',
   server: 'tracker',
-  source: { kind: 'widget', agentId: 'agent-1' },
+  source: { kind: 'widget' },
 };
 
 const ARGS = { query: 's3cret' };

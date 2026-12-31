@@ -37,6 +37,7 @@ import {
   type TextKind,
 } from './block-kinds';
 import { canEditTable, cellAt, editTable } from './table-edits';
+import type { TextMenus } from './text-menus';
 
 /** The block a menu was opened at and what the menu can do with it. */
 export type BlockMenuState = {
@@ -436,4 +437,10 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
   };
 
   return { plugin, actions };
+}
+
+/** Opens the insert menu at the block that has the field; nothing without one. */
+export function insertAtBlock(blocks: Blocks, menus: TextMenus): void {
+  const { block } = blocks.state.getState();
+  if (block !== null) menus.openInsert(block.pos);
 }

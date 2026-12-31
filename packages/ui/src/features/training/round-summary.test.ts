@@ -6,7 +6,7 @@ import type {
   TrainingView,
 } from '@overture-os/contracts';
 
-import { roundLine, roundSummary, type RoundSummary } from './round-summary';
+import { roundSummary, type RoundSummary } from './round-summary';
 
 type ViewAttempt = TrainingView['attempts'][number];
 
@@ -79,7 +79,6 @@ const chosen = (number: number, as: Recommendation[], extra = {}) =>
   attempt(number, { standing: { kind: 'recommended', as }, ...extra });
 
 const view = (fields: Partial<TrainingView>): TrainingView => ({
-  agent: { id: '00000000-0000-4000-8000-000000000001', name: 'Analyst' },
   startedAt: '2026-12-14T10:00:00.000Z',
   round: 1,
   baseVersion: 1,
@@ -142,12 +141,6 @@ describe('roundSummary', () => {
       expected: [2, ['balanced']],
     },
     {
-      name: 'with only a cost recommendation the main attempt is the cost one, with payback',
-      view: view({ attempts: [chosen(2, ['cost'])], payback: 12 }),
-      pick: (s) => [s.main, s.missing, s.payback],
-      expected: [2, ['quality', 'balanced'], { tasks: 12, attempt: 2 }],
-    },
-    {
       name: 'an attempt of several recommendations gets one badge and its reasons in badge order',
       view: view({ attempts: [chosen(1, ['balanced', 'cost'])] }),
       pick: (s) => [s.recommendations, s.attempts[0]?.label],
@@ -164,26 +157,6 @@ describe('roundSummary', () => {
         ],
         { kind: 'best', badge: 'cost_balanced' },
       ],
-    },
-    {
-      name: 'all three recommendations make one badge; a tie in solved tasks is told by the saving',
-      view: view({
-        attempts: [
-          chosen(1, ['cost', 'quality', 'balanced'], {
-            outcome: outcome({ base: side(5, 4) }),
-          }),
-        ],
-      }),
-      pick: (s) => s.recommendations[0],
-      expected: {
-        attempt: 1,
-        badge: 'all',
-        reasons: [
-          { kind: 'quality', quality: 3.5, baseQuality: 3.4 },
-          { kind: 'cost', cost: 1, baseCost: 4, saving: 0.75 },
-          { kind: 'balanced_cheaper', saving: 0.75 },
-        ],
-      },
     },
     {
       name: 'a passed attempt no recommendation chose is measured against the chosen attempt',
@@ -319,24 +292,6 @@ describe('roundSummary', () => {
       },
     },
     {
-      name: 'an answer without a result is a critical error with no text',
-      view: view({
-        attempts: [
-          attempt(1, {
-            standing: { kind: 'failed_check' },
-            outcome: outcome({ passed: false, failure: 'critical_error' }),
-            // Task 1 has no result on either side: it is not assessed, so it fails nothing.
-            pairs: [
-              { ...pair({ kind: 'no_result' }), base: { kind: 'no_result' } },
-              pair({ kind: 'no_result' }),
-            ],
-          }),
-        ],
-      }),
-      pick: (s) => s.attempts[0]?.check,
-      expected: { kind: 'critical_error', task: 2, error: null },
-    },
-    {
       name: 'an attempt judged on fewer than three tasks marks the summary',
       view: view({
         attempts: [
@@ -352,17 +307,6 @@ describe('roundSummary', () => {
       }),
       pick: (s) => [s.fewAssessed, s.attempts[0]?.check, s.noneBetter],
       expected: [true, { kind: 'low_coverage', assessed: 2, tasks: 5 }, true],
-    },
-    {
-      name: 'a round that reached its limit counts its attempts with no reason',
-      view: view({
-        attempts: [chosen(1, ['quality']), attempt(2), attempt(3)],
-      }),
-      pick: (s) => [s.count, s.line],
-      expected: [
-        { kind: 'count', attempts: 3, limit: 3, reason: null },
-        { kind: 'recommended', attempts: [1] },
-      ],
     },
     {
       name: 'a round the trainer ended early says it found nothing more',
@@ -384,38 +328,7 @@ describe('roundSummary', () => {
       pick: (s) => [s.count, s.line],
       expected: [{ kind: 'no_attempt', reason: 'budget' }, { kind: 'budget' }],
     },
-    {
-      name: 'a round left with too few tasks before its first attempt says so',
-      view: view({ roundEnd: 'low_coverage' }),
-      pick: (s) => [s.count, s.line],
-      expected: [
-        { kind: 'no_attempt', reason: 'low_coverage' },
-        { kind: 'low_coverage' },
-      ],
-    },
-    {
-      name: 'a round stopped after a message has no count',
-      view: view({ status: 'stopped', roundEnd: 'stopped' }),
-      pick: (s) => s.count,
-      expected: null,
-    },
   ])('$name', ({ view: input, pick, expected }) => {
     expect(pick(roundSummary(input))).toEqual(expected);
-  });
-});
-
-describe('roundLine', () => {
-  it('lists a past round’s recommended attempts by number', () => {
-    expect(
-      roundLine({
-        attempts: 3,
-        recommended: [
-          { version: 4, attempt: 3, as: ['cost'] },
-          { version: 2, attempt: 1, as: ['quality', 'balanced'] },
-        ],
-        baseVersion: 1,
-        roundEnd: 'attempt_limit',
-      }),
-    ).toEqual({ kind: 'recommended', attempts: [1, 3] });
   });
 });

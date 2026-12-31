@@ -179,7 +179,7 @@ const HISTORY_PAGE = 500;
  * writes its records' rows with their owners, so the owner's foreign key
  * must hold.
  */
-export const TEST_AUTHOR_ID = await newUser();
+const TEST_AUTHOR_ID = await newUser();
 
 /** An agent record of the library double. */
 export type TestRecord = Extract<LibraryDoubleRecord, { kind: 'agent' }>;
@@ -246,13 +246,7 @@ export type TestSubagent = DeepAgentContent['subagents'][number];
 export type TestDeepAgentOverrides = Partial<
   Pick<
     TestDeepAgentRecord,
-    | 'id'
-    | 'description'
-    | 'ownerId'
-    | 'ownerName'
-    | 'everyone'
-    | 'viewers'
-    | 'offerInChat'
+    'id' | 'description' | 'ownerId' | 'everyone' | 'viewers' | 'offerInChat'
   >
 >;
 
@@ -486,8 +480,6 @@ interface AgentsHarnessSettings {
   readonly mcpServers?: readonly FixtureSource[];
   /** Owners the access gate double answers `owner_disabled` for; every owner is active by default. */
   readonly refusedOwners?: readonly string[];
-  /** `{ <owner id>: { <model>: <refusal> } }` of the access gate double; read on every question, so a test may withdraw a model mid-run. */
-  readonly ownerModelRefusals?: AccessGateDoubleOptions['ownerModelRefusals'];
   /** The code executor; the real one (`createCodeRunner`) by default. */
   readonly codeRunner?: CodeRunner;
   /** Runtime settings over the harness defaults (workers on, 6 slots, short polls). */
@@ -531,7 +523,7 @@ type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
 /** The agent operations the tests call, over the four operation services. */
 export type HarnessSessions = Pick<StartOperations, 'restart'> &
   Pick<ControlOperations, 'interrupt' | 'stop' | 'compact'> &
-  Pick<ViewOperations, 'get' | 'list' | 'history' | 'taskList' | 'run'> & {
+  Pick<ViewOperations, 'get' | 'list' | 'window' | 'taskList' | 'run'> & {
     /** The tests write from the web unless a request names a computer. */
     readonly start: (
       request: FromWeb<Parameters<StartOperations['start']>[0]>,
@@ -711,9 +703,6 @@ export async function createAgentsHarness(
     ...(options.refusedOwners === undefined
       ? {}
       : { refusedOwners: options.refusedOwners }),
-    ...(options.ownerModelRefusals === undefined
-      ? {}
-      : { ownerModelRefusals: options.ownerModelRefusals }),
     ...(options.contextLimits === undefined
       ? {}
       : { contextLimits: options.contextLimits }),
@@ -787,7 +776,7 @@ export async function createAgentsHarness(
       control.resolveConfirmation({ installationId: null, ...request }),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
-    history: (request) => views.history(request),
+    window: (request) => views.window(request),
     confirmations: async (rootId, ownerId) =>
       (
         await views.historyTree({
@@ -948,13 +937,20 @@ export async function childReportsOf(
   );
 }
 
-/** The whole history of an agent through `agents.history`. */
-export function historyOf(
+/** The whole history of an agent through `ViewOperations.window`. */
+export async function historyOf(
   harness: AgentsHarness,
   agentId: string,
   ownerId: string,
 ): Promise<AgentHistoryEntry[]> {
-  return harness.sessions.history({ agentId, ownerId, limit: HISTORY_PAGE });
+  const { entries } = await harness.sessions.window({
+    agentId,
+    ownerId,
+    afterSeq: 0,
+    limit: HISTORY_PAGE,
+  });
+
+  return entries;
 }
 
 /**

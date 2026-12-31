@@ -21,11 +21,10 @@ export interface RoleName {
   readonly name: string;
 }
 
-/** A user as another module shows him: the name, or else the email, and whether he is on. */
-export interface UserName {
+/** A user as another module shows him: the name, or else the email. */
+interface UserName {
   readonly id: string;
   readonly name: string;
-  readonly active: boolean;
 }
 
 /** The rights of a user as his session reads them (`AuthUser`). */
@@ -114,13 +113,12 @@ export class IdentityDirectory {
     return this.roles.names(uniqueUuids(roleIds));
   }
 
-  /** The same for users, each with whether he is on. */
+  /** The same for users. */
   async userNames(userIds: readonly string[]): Promise<UserName[]> {
     const users = await this.users.names(uniqueUuids(userIds));
-    return users.map(({ id, name, email, status }) => ({
+    return users.map(({ id, name, email }) => ({
       id,
       name: personName(name, email),
-      active: status === UserStatusSchema.enum.active,
     }));
   }
 }

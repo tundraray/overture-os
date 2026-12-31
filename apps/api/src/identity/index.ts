@@ -1,8 +1,4 @@
-export {
-  IdentityDirectory,
-  type UserName,
-  type UserRights,
-} from './identity-directory';
+export { IdentityDirectory, type UserRights } from './identity-directory';
 export { IdentityModule } from './identity.module';
 export { frontendOrigin } from './session/session-cookie';
 export { refuseCrossSite } from './session/session.guard';

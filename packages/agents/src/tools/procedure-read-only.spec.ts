@@ -51,7 +51,6 @@ describe('procedure read-only scope', () => {
     ['read MCP', mcp(true), true],
     ['write MCP', mcp(false), false],
     ['start agent', own('start_agent'), false],
-    ['write memory', own('remember'), false],
     ['read memory', own('read_memory', true), true],
     ['local list', own('task_update'), true],
     ['read script', own('script__collect'), true],

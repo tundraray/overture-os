@@ -298,14 +298,12 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
   );
 
   it(
-    'a chat edit of the prompt keeps the scripts; an edit that renames the subagent owning a script is refused script_owner',
+    'a chat edit of the prompt keeps the scripts',
     async () => {
       const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       if (record.kind !== 'deep_agent') throw new Error('not a deep agent');
 
-      const renamed = editArgs(record);
-      const content = renamed.content as typeof record.content;
       const task = `Fix ${record.name}`;
 
       harness.model.script(
@@ -317,20 +315,6 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
                 'edit_record',
                 editArgs(record, { prompt: 'A new prompt from the chat' }),
               ),
-            ],
-          },
-          {
-            calls: [
-              recordToolCall('edit_record', {
-                ...renamed,
-                content: {
-                  ...content,
-                  subagents: content.subagents.map((subagent) => ({
-                    ...subagent,
-                    name: 'writer',
-                  })),
-                },
-              }),
             ],
           },
         ],
@@ -351,10 +335,10 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
         approve: true,
       });
 
-      const done = await waitFor(
+      await waitFor(
         () => api.history(threadId),
-        (view) => toolResultsOf(view.entries, 'edit_record').length === 2,
-        'both edits',
+        (view) => toolResultsOf(view.entries, 'edit_record').length === 1,
+        'the edit',
       );
 
       const saved = await getRecord(harness.app, anya, record.id);
@@ -368,16 +352,6 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
         LOOKUP,
         NOTE,
       ]);
-
-      const [, refused] = toolResultsOf(done.entries, 'edit_record');
-
-      expect(refused).toMatchObject({
-        outcome: 'refused',
-        refusalReason: 'invalid_arguments',
-      });
-
-      expect(refused?.text).toContain(READER);
-      expect((await getRecord(harness.app, anya, record.id)).version).toBe(2);
     },
     TEST_TIMEOUT_MS,
   );

@@ -54,7 +54,6 @@ export function LibraryRefusalLine({
     live == null
       ? null
       : describeRefusal(t, refusalReasonOf(artifact), {
-          tool: toolName,
           kind: call.kind,
           model: refusedModel(artifact),
           recordId: live.id,

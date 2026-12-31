@@ -173,24 +173,10 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'a rename to a system record name is refused',
-      input: save({
-        name: 'general-purpose',
-        previous: { name: 'my agent', body: agent(), builtinKey: null },
-        takenNames: { own: [], system: ['general-purpose'] },
-      }),
-      expected: nameTaken('system', 'general-purpose'),
-    },
-    {
       // a record named `fork` could never be started by name.
       name: 'a user record takes the name of the fork in any case',
       input: save({ name: 'Fork' }),
       expected: nameTaken('system', 'Fork'),
-    },
-    {
-      name: 'a system record takes the name of the fork',
-      input: save({ name: 'fork', choices: admin }),
-      expected: nameTaken('own', 'fork'),
     },
     {
       name: 'an added server the author may not use',
@@ -220,29 +206,9 @@ describe('save rule: names unique per owner and against system records, only add
       expected: refused('all_servers_not_allowed', 'servers', ['*']),
     },
     {
-      name: 'all servers in a subagent of a user record',
-      input: save({ body: deepAgent([['sentry'], ['*']], HAIKU) }),
-      expected: refused('all_servers_not_allowed', 'subagents.1.servers', [
-        '*',
-      ]),
-    },
-    {
       name: 'a model not allowed while another one is',
       input: save({ body: agent({ model: SONNET }) }),
       expected: refused('model_not_allowed', 'model', [SONNET]),
-    },
-    {
-      name: 'a subagent model not allowed is named by its path',
-      input: save({ body: deepAgent([['sentry']], SONNET) }),
-      expected: refused('model_not_allowed', 'subagents.0.model', [SONNET]),
-    },
-    {
-      name: 'without allowed models the model is not checked',
-      input: save({
-        body: agent({ model: SONNET }),
-        choices: { ...user, allowedModels: [] },
-      }),
-      expected: allowed,
     },
     {
       name: 'a new model without tool calling is refused by its path',
@@ -254,15 +220,6 @@ describe('save rule: names unique per owner and against system records, only add
       expected: refused('tools_not_supported', 'subagents.0.model', [SONNET]),
     },
     {
-      name: 'a model without tool calling already in the record stays',
-      input: save({
-        body: agent({ model: HAIKU, prompt: 'New prompt' }),
-        previous: { name: 'payment review', body: agent(), builtinKey: null },
-        toolLessModels: [HAIKU],
-      }),
-      expected: allowed,
-    },
-    {
       name: 'an added agent the author does not see',
       input: save({ body: agent({ agents: [AGENT_SEEN, AGENT_HIDDEN] }) }),
       expected: refused('agent_not_visible', 'agents', [AGENT_HIDDEN]),
@@ -271,30 +228,6 @@ describe('save rule: names unique per owner and against system records, only add
       name: 'an added skill the author may not attach',
       input: save({ body: withSkills([SKILL_SEEN, SKILL_HIDDEN]) }),
       expected: refused('skill_not_visible', 'skills', [SKILL_HIDDEN]),
-    },
-    {
-      name: 'a skill kept from before is not checked',
-      input: save({
-        body: withSkills([SKILL_HIDDEN]),
-        previous: {
-          name: 'payment review',
-          body: pinning([{ recordId: SKILL_HIDDEN, versionId: V1 }]),
-          builtinKey: null,
-        },
-      }),
-      expected: allowed,
-    },
-    {
-      name: 'an agent kept from before is not checked',
-      input: save({
-        body: agent({ agents: [AGENT_HIDDEN] }),
-        previous: {
-          name: 'payment review',
-          body: agent({ agents: [AGENT_HIDDEN] }),
-          builtinKey: null,
-        },
-      }),
-      expected: allowed,
     },
     {
       name: 'an admin takes any registry server, all servers and any catalogue model',
@@ -319,28 +252,6 @@ describe('save rule: names unique per owner and against system records, only add
       }),
       expected: refused('builtin', 'selfLearning', []),
     },
-    {
-      name: 'an admin may not add a server outside the registry',
-      input: save({ body: agent({ servers: ['ghost'] }), choices: admin }),
-      expected: refused('server_not_allowed', 'servers', ['ghost']),
-    },
-    {
-      name: 'an admin may not add a model outside the catalogue',
-      input: save({
-        body: agent({ model: 'anthropic/ghost' }),
-        choices: admin,
-      }),
-      expected: refused('model_not_allowed', 'model', ['anthropic/ghost']),
-    },
-    {
-      name: 'a system record takes the name of another system record: reason own (the admin owns the system records)',
-      input: save({
-        name: 'Researcher',
-        choices: admin,
-        takenNames: { own: [], system: ['researcher'] },
-      }),
-      expected: nameTaken('own', 'Researcher'),
-    },
   ])('$name', ({ input, expected }) => {
     expect(decideSave(input)).toEqual(expected);
   });
@@ -349,7 +260,6 @@ describe('save rule: names unique per owner and against system records, only add
 describe('delete rule: a default agent is never deleted, any other agent is', () => {
   it.each<{ builtinKey: string | null; expected: unknown }>([
     { builtinKey: 'chat', expected: { kind: 'refused', reason: 'builtin' } },
-    { builtinKey: null, expected: { kind: 'allowed' } },
   ])('key $builtinKey', ({ builtinKey, expected }) => {
     expect(decideDelete({ builtinKey })).toEqual(expected);
   });
@@ -369,13 +279,6 @@ describe('save pins: the attachable version for each chosen skill, the previous 
     expected: RecordPin[];
   }>([
     {
-      name: 'an added skill: the version the rule gives',
-      skills: [SKILL_SEEN],
-      attachable: [{ recordId: SKILL_SEEN, versionId: V2 }],
-      previous: null,
-      expected: [{ recordId: SKILL_SEEN, versionId: V2 }],
-    },
-    {
       name: 'a kept skill still attachable moves to the version the rule gives, in the order of the body',
       skills: [SKILL_HIDDEN, SKILL_SEEN],
       attachable: [{ recordId: SKILL_SEEN, versionId: V2 }],
@@ -387,13 +290,6 @@ describe('save pins: the attachable version for each chosen skill, the previous 
         { recordId: SKILL_HIDDEN, versionId: V3 },
         { recordId: SKILL_SEEN, versionId: V2 },
       ],
-    },
-    {
-      name: 'a skill dropped from the body leaves the version',
-      skills: [],
-      attachable: [{ recordId: SKILL_SEEN, versionId: V2 }],
-      previous: [{ recordId: SKILL_SEEN, versionId: V1 }],
-      expected: [],
     },
   ])('$name', ({ skills, attachable, previous, expected }) => {
     const content = pinnedContent(

@@ -27,8 +27,6 @@ import { ToolRegistry } from '../tools/tool-registry';
 
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
-import { startTools, toolsToLoad } from './rules/request-tools';
-import { catalogueSections } from './step/catalogue-sections';
 import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 
 const OWNER = 'user-1';
@@ -331,37 +329,6 @@ function registryOfStubs() {
   return registry;
 }
 
-// data of the version: the list fields exist only with the list form on.
-describe("a deep agent's task follows its version", () => {
-  async function taskOf(content: Partial<DeepAgentContent>) {
-    const run = deepRun({ ...DEEP_CONTENT, ...content });
-
-    const task = (await toolsOf(DEEP, run)).find(
-      (tool) => tool.name === 'task',
-    );
-
-    if (task?.kind !== 'own') throw new Error('the deep agent has no task');
-
-    return task;
-  }
-
-  const LIST = { subagentType: 'searcher', instruction: 'Find', items: ['a'] };
-
-  it.each<[string, Partial<DeepAgentContent>, object, boolean]>([
-    [
-      'the list form on takes instruction and items',
-      { listDelegation: true },
-      LIST,
-      true,
-    ],
-    ['the list form off refuses them', { listDelegation: false }, LIST, false],
-  ])('%s', async (_, content, args, accepted) => {
-    expect((await taskOf(content)).inputSchema.safeParse(args).success).toBe(
-      accepted,
-    );
-  });
-});
-
 const TRIAGE: RecordHeader = {
   id: '00000000-0000-4000-8000-000000000501',
   kind: 'agent',
@@ -370,7 +337,7 @@ const TRIAGE: RecordHeader = {
   version: 1,
   versionId: '00000000-0000-4000-8000-000000000502',
   builtinKey: null,
-  author: { id: OWNER, name: 'Boris', disabled: false },
+  author: { id: OWNER, name: 'Boris' },
   mine: true,
   shared: false,
   offerInChat: false,
@@ -432,50 +399,4 @@ it('an agent created after the tools were assembled is in the next step list and
     tools: turn.tools.map((tool) => tool.name),
     agents: ['Triage (yours) — Sorts the incidents'],
   });
-});
-
-// Red if the first right, connection or skill of the owner changes the list of tools.
-it('an agent with declared servers has load_tools, connect_server and read_skill before its owner may use any of them, and no list names anything', async () => {
-  const run = agentRun();
-  if (run.version.kind !== 'agent') throw new Error('not an agent');
-
-  const agent = withTools(
-    await AGENT({
-      ...run,
-      version: {
-        ...run.version,
-        content: { ...run.version.content, servers: ['*'] },
-      },
-    }),
-    {
-      registry: {
-        toolsFor: async () => ({ tools: [], connectable: [] }),
-      } as unknown as BaseAgent['registry'],
-    },
-  );
-
-  const turn = await assembleTurnTools(agent, CTX);
-  const step = await stepToolsOf(agent, CTX, turn, NO_HISTORY);
-
-  expect(step.ordinary.map((tool) => tool.name)).toEqual([
-    'start_agent',
-    'ask_user',
-    'read_skill',
-    'run_code',
-    'load_tools',
-    'connect_server',
-  ]);
-
-  expect(
-    catalogueSections({
-      lines: await agent.catalogueLines(CTX, step.listed),
-      candidates: step.candidates,
-      toLoad: toolsToLoad({
-        candidates: step.candidates,
-        start: { tools: startTools({ ...step, history: [] }), seq: 0 },
-        entries: [],
-      }),
-      connectable: turn.connectable,
-    }),
-  ).toEqual([]);
 });

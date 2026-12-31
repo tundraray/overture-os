@@ -4,43 +4,26 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
-  ConversationView,
   CurrentUser,
   LibraryChoices,
   RecordDetail,
   RecordSummary,
-  RunOrigin,
 } from '@overture-os/contracts';
 import {
   agentContent,
-  agentNode,
-  agentPageView,
-  confirmation,
-  conversationView,
   currentUser,
   fixtureId,
-  fixtureTime,
-  historyEntry,
   recordSummary,
   threadList,
-  threadSummary,
 } from '@overture-os/contracts/testing';
-import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import {
   bodiesSince,
-  logRecords,
   trackRequests,
   type RecordedRequest,
 } from '@/test/admin-support';
 import { copyResult, RECORD_NOT_FOUND, recordDetail } from '@/test/fixtures';
-import {
-  conversationHandlers,
-  resetRow,
-  server,
-  threadListHandler,
-} from '@/test/msw-server';
-import { saveAgentTab } from '@/test/panel';
+import { resetRow, server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -57,7 +40,7 @@ const BORIS = currentUser({
   name: 'Bob Peters',
 });
 
-const ANYA = { id: fixtureId(1), name: 'Anna Smith', disabled: false };
+const ANYA = { id: fixtureId(1), name: 'Anna Smith' };
 /** The plugin Anna leads: a colleague's record reaches Bob only through it. */
 const SRE_TOOLS = { id: fixtureId(100), name: 'sre-tools', key: null };
 
@@ -112,10 +95,8 @@ const libraryRequestsSince = (
     .filter((request) => request.path.startsWith('/api/library'))
     .map((request) => `${request.method} ${request.path}`);
 
-const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
-
 describe('custom-agents / web - integration (jsdom + MSW)', () => {
-  it("a colleague's record shows only the actions its flags allow with the recipient's explanation, a copy tells what was dropped, and every 404 is one screen", async () => {
+  it("a colleague's record shows only the actions its flags allow with the recipient's explanation, and a copy tells what was dropped", async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
 
@@ -139,25 +120,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       content: agentContent({ servers: ['logs', 'jira'], model: SONNET }),
     });
 
-    const company = recordSummary({
-      id: fixtureId(12),
-      name: 'general-purpose',
-      builtinKey: 'general-purpose',
-      mine: false,
-      author: null,
-      offerInChat: true,
-      canEdit: false,
-      canShare: false,
-      canDelete: false,
-    });
-
-    const adminMade = recordSummary({
-      ...company,
-      id: fixtureId(13),
-      name: 'Deep research',
-      builtinKey: null,
-    });
-
     const sreToolsPlugin = recordSummary({
       id: SRE_TOOLS.id,
       kind: 'plugin',
@@ -170,7 +132,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     });
 
     serveLibrary({
-      list: [recordSummary(sharedFields), company, adminMade, sreToolsPlugin],
+      list: [recordSummary(sharedFields), sreToolsPlugin],
       records: [shared],
     });
 
@@ -183,7 +145,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
             record: recordDetail({
               id: copyId,
               name: 'Incident review',
-              author: { id: BORIS.id, name: BORIS.name, disabled: false },
+              author: { id: BORIS.id, name: BORIS.name },
             }),
             removedServers: [{ subagent: null, servers: ['jira'] }],
             replacedModels: [{ subagent: null, from: SONNET, to: HAIKU }],
@@ -205,10 +167,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         "jira isn't available to you — the agent will run without it",
       ),
     ).toBeInTheDocument();
-
-    const system = screen.getByRole('region', { name: 'System · 2' });
-    expect(within(system).getByText('built-in')).toBeInTheDocument();
-    expect(within(system).getByText('system')).toBeInTheDocument();
 
     await user.click(
       within(pluginGroup).getByRole('button', {
@@ -285,64 +243,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.click(screen.getByRole('button', { name: 'Open' }));
     expect(view.router.push).toHaveBeenLastCalledWith(`/library/${copyId}`);
     view.unmount();
-
-    // Arrange (row 3): a deleted record (the list still holds it, read a moment before the deletion) and a missing one; every
-    //   `GET /api/library/:id` answers the same 404
-    resetRow();
-    const hidden = [fixtureId(33), fixtureId(34)];
-
-    const deletedRow = recordSummary({
-      id: hidden[0] ?? '',
-      name: 'Releases report',
-      mine: false,
-      author: ANYA,
-    });
-
-    serveLibrary({ list: [deletedRow] });
-    const beforeHidden = tracked.requests.length;
-
-    const hiddenView = renderWithRuntime({
-      pathname: `/library/${hidden[0] ?? ''}`,
-    });
-
-    const screens: string[] = [];
-
-    for (const [index, id] of hidden.entries()) {
-      if (index > 0) hiddenView.setPathname(`/library/${id}`);
-
-      const heading = await screen.findByRole('heading', {
-        level: 1,
-        name: 'Not found',
-      });
-
-      await waitFor(() => expect(heading).toHaveFocus());
-
-      expect(
-        screen.getByRole('link', { name: 'Go to library' }),
-      ).toHaveAttribute('href', '/library');
-
-      expect(document.title).toBe('Not found — Overture OS');
-      expect(document.body.textContent).not.toContain('Releases report');
-      screens.push(heading.closest('section')?.textContent ?? '');
-    }
-
-    expect(screens).toEqual(
-      hidden.map(
-        () =>
-          "Not foundThis agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong.Go to library",
-      ),
-    );
-
-    expect(
-      libraryRequestsSince(tracked.requests, beforeHidden).filter((request) =>
-        request.startsWith('GET /api/library/'),
-      ),
-    ).toEqual(hidden.map((id) => `GET /api/library/${id}`));
-
-    hiddenView.unmount();
   });
 
-  it('the editor saves with the version the edit started from, keeps the typed values through a conflict, and asks before leaving with unsaved changes', async () => {
+  it('the editor keeps the typed values through a conflict and asks before leaving with unsaved changes', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
     const ANYA_VIEWER = currentUser();
@@ -419,50 +322,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       };
     };
 
-    // Row 1: Jira is marked and does not block «Save»; the `PUT` carries version 3 and the new instruction
-    putAnswer = () =>
-      HttpResponse.json(
-        recordDetail({
-          ...agentFields,
-          version: 4,
-          content: agentContent({ servers: ['logs', 'jira'], prompt: TYPED }),
-        }),
-      );
-
-    const first = await openAgentEditor();
-
-    expect(
-      screen.getByText('not available to you').closest('div'),
-    ).toHaveTextContent('jira');
-
-    await user.clear(first.prompt);
-    await user.type(first.prompt, TYPED);
-    const beforeSave = tracked.requests.length;
-    await user.click(within(first.panel).getByRole('button', { name: 'Save' }));
-    expect(await within(first.panel).findByText('Saved')).toBeInTheDocument();
-
-    await waitFor(() =>
-      expect(
-        bodiesSince(tracked.requests, beforeSave, 'PUT', agentPath),
-      ).toEqual([
-        expect.objectContaining({
-          version: 3,
-          content: expect.objectContaining({
-            prompt: TYPED,
-            servers: ['logs', 'jira'],
-          }),
-        }),
-      ]),
-    );
-
-    await waitFor(() =>
-      expect(libraryRequestsSince(tracked.requests, beforeSave)).toContain(
-        'GET /api/library',
-      ),
-    );
-
-    first.view.unmount();
-
     // Row 2: the save answers 409 and the record reads as version 4 with another description
     resetRow();
     putAnswer = () => HttpResponse.json(VERSION_CONFLICT, { status: 409 });
@@ -504,56 +363,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       ).toEqual([expect.objectContaining({ version: 4 })]),
     );
 
-    await screen.findByRole('button', { name: 'Take the saved version' });
-
-    // Act (row 2): «Take the saved version» makes form and saved version 4; «Undo» puts the typed instruction back over it
-    await user.click(
-      screen.getByRole('button', { name: 'Take the saved version' }),
-    );
-
-    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
-      'Looks for the causes of errors in logs and metrics',
-    );
-
-    expect(conflicted.prompt).toHaveValue(
-      'Find the causes of the errors in the logs and list them.',
-    );
-
-    expect(screen.queryByText(CONFLICT_HEAD)).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Undo' }));
-    expect(conflicted.prompt).toHaveValue(TYPED);
     conflicted.view.unmount();
-
-    // Row 2, second pass: the read after the conflict fails -> the block without the field list and without «Take the saved version»
-    resetRow();
-    putAnswer = () => HttpResponse.json(VERSION_CONFLICT, { status: 409 });
-    const unread = await openAgentEditor();
-
-    answerRecord(agentFields.id, () =>
-      HttpResponse.json(
-        { statusCode: 500, message: 'Internal server error' },
-        { status: 500 },
-      ),
-    );
-
-    await user.clear(unread.prompt);
-    await user.type(unread.prompt, TYPED);
-
-    await user.click(
-      within(unread.panel).getByRole('button', { name: 'Save' }),
-    );
-
-    expect(await screen.findByText(CONFLICT_HEAD)).toBeInTheDocument();
-
-    expect(
-      screen.getByRole('button', { name: 'Save my changes' }),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.queryByRole('button', { name: 'Take the saved version' }),
-    ).toBeNull();
-
-    unread.view.unmount();
 
     resetRow();
 
@@ -585,333 +395,11 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.click(within(sidebar()).getByRole('link', { name: 'Space' }));
     await askedThenStay();
 
-    await user.click(
-      within(sidebar()).getByRole('button', { name: 'New chat' }),
-    );
-
-    await askedThenStay();
-
     // Assert (row 3): «Stay» keeps the route and the typed instruction
     expect(guarded.view.router.push).not.toHaveBeenCalled();
     expect(guarded.view.router.replace).not.toHaveBeenCalled();
     expect(guarded.prompt).toHaveValue(TYPED);
 
-    // Act (row 3): «Leave without saving» goes
-    await user.click(
-      within(sidebar()).getByRole('button', { name: 'New chat' }),
-    );
-
-    const leave = await screen.findByRole('alertdialog', {
-      name: 'Leave without saving?',
-    });
-
-    await user.click(
-      within(leave).getByRole('button', { name: 'Leave without saving' }),
-    );
-
-    await waitFor(() =>
-      expect(guarded.view.router.replace.mock.calls).toEqual([['/']]),
-    );
-
     guarded.view.unmount();
-
-    // Row 3, a clean form: the same two go at once, without a question
-    const clean = await openAgentEditor();
-    await user.click(within(sidebar()).getByRole('link', { name: 'Space' }));
-
-    await user.click(
-      within(sidebar()).getByRole('button', { name: 'New chat' }),
-    );
-
-    expect(clean.view.router.push.mock.calls.map(([href]) => href)).toEqual([
-      '/space',
-      '/',
-    ]);
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    clean.view.unmount();
-  });
-
-  it('record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
-    const user = userEvent.setup();
-    const tracked = trackRequests(server);
-    const THREAD = threadSummary({ id: 'a', title: 'Export' });
-    const anyaAuthor = { id: ANYA.id, name: ANYA.name };
-
-    const colleagues = {
-      mine: false,
-      author: ANYA,
-      plugin: SRE_TOOLS,
-      canEdit: false,
-      canShare: false,
-      canDelete: false,
-    };
-
-    // Anna's agent: the runs started on version 1 «Incident review»; the live row is version 2, renamed, in her plugin «sre-tools»
-    const agentId = fixtureId(71);
-
-    const agentOrigin = {
-      recordId: agentId,
-      kind: 'agent',
-      version: 1,
-      name: 'Incident review',
-      author: anyaAuthor,
-      builtinKey: null,
-      subagent: null,
-    } satisfies RunOrigin;
-
-    const liveAgent = recordSummary({
-      id: agentId,
-      name: 'Incident and outage review',
-      version: 2,
-      ...colleagues,
-    });
-
-    /** Conversation `a` as the server holds it; the history of `a3`, Anna's agent run again later. */
-    const held: ConversationView = conversationView({
-      thread: THREAD,
-      entries: [
-        historyEntry({
-          kind: 'task',
-          seq: 1,
-          content: { text: 'Look into incident 42' },
-        }),
-        historyEntry({
-          kind: 'model_answer',
-          seq: 2,
-          content: { text: 'Starting the review.' },
-        }),
-      ],
-      decisions: [
-        confirmation({
-          decisionId: 'd1',
-          agentId: 'a1',
-          description: 'Check of incident 42',
-          origin: agentOrigin,
-          createdAt: fixtureTime(6),
-        }),
-      ],
-      agents: [
-        agentNode({
-          agentId: 'a1',
-          origin: agentOrigin,
-          firstRun: true,
-          description: 'Check of incident 42',
-          status: 'awaiting_confirmation',
-          createdAt: fixtureTime(3),
-        }),
-      ],
-    });
-
-    const historyOfA3 = agentPageView({
-      agent: {
-        agentId: 'a3',
-        origin: agentOrigin,
-        description: 'Check of incident 41',
-        status: 'completed',
-        threadId: 'a',
-      },
-      entries: [
-        historyEntry({
-          kind: 'task',
-          seq: 1,
-          content: { text: 'Check incident 41' },
-        }),
-      ],
-    });
-
-    const serveRuns = (list: RecordSummary[]): void => {
-      serveLibrary({ list });
-
-      server.use(
-        ...conversationHandlers(THREAD, () => held),
-        http.get(`${API}/api/agents/a3/history`, () =>
-          HttpResponse.json(historyOfA3),
-        ),
-      );
-    };
-
-    /** The record label a card shows: the element around the record's name link. */
-    const labelOf = (scope: HTMLElement, name: string): HTMLElement => {
-      const label = within(scope).getByRole('link', { name }).parentElement;
-      if (label === null) {
-        throw new Error(`the label of «${name}» is not rendered`);
-      }
-
-      return label;
-    };
-
-    serveRuns([liveAgent]);
-    const live = createTestLiveSource();
-    const view = renderWithRuntime({ pathname: '/chat/a', liveSource: live });
-    await screen.findByText('Starting the review.');
-
-    await waitFor(() =>
-      expect(live.current()?.url).toBe(`${API}/api/events?watch=thread%3Aa`),
-    );
-
-    // Assert (row 1): the decision card names the asking agent's record - name and author from `origin`
-    const decision = within(view.container).getByRole('group', {
-      name: /^Decision needed: /,
-    });
-
-    const decisionLabel = labelOf(decision, 'Incident review');
-
-    expect(
-      within(decision).getByRole('link', { name: 'Incident review' }),
-    ).toHaveAttribute('href', `/library/${agentId}`);
-
-    expect(decisionLabel).toHaveTextContent(', plugin sre-tools');
-    expect(decisionLabel).toHaveTextContent('· plugin sre-tools');
-    expect(decision).not.toHaveTextContent('Incident and outage review');
-
-    view.unmount();
-
-    // Arrange (row 3, the tab): `a3` ran Anna's agent on version 1; the live record is at version 2
-    resetRow();
-    serveRuns([liveAgent]);
-
-    saveAgentTab(
-      'a',
-      { agentId: 'a3', name: 'Check of incident 41' },
-      BORIS.id,
-    );
-
-    const tabView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
-    const tab = await screen.findByRole('complementary', { name: 'Panel' });
-
-    const restart = await within(tab).findByRole('button', {
-      name: 'Start over',
-    });
-
-    await waitFor(() =>
-      expect(restart).toHaveAccessibleDescription('Will run on version 2'),
-    );
-
-    expect(restart).toBeEnabled();
-    const tabLabel = labelOf(tab, 'Incident review');
-    expect(tabLabel).toHaveTextContent('version 1');
-    expect(tabLabel).not.toHaveTextContent('version 2');
-
-    expect(
-      within(tab).getByText('The agent changed after the run: now version 2'),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
-
-    // Act (row 3, the tab): «Start over» while the restart answers 409 `START_REFUSED` `model_not_allowed`
-    server.use(
-      http.post(`${API}/api/agents/a3/restart`, () =>
-        HttpResponse.json(
-          {
-            statusCode: 409,
-            message: 'Start refused',
-            errorCode: 'START_REFUSED',
-            reason: 'model_not_allowed',
-            model: SONNET,
-          },
-          { status: 409 },
-        ),
-      ),
-    );
-
-    await user.click(restart);
-
-    // Assert (row 3, the tab): the notice says why and offers the record; no new agent is opened, the address stays
-    expect(
-      await screen.findByText(
-        "The Sonnet model isn't available to you — the agent didn't start. Copy it to yourself — the copy gets your model",
-      ),
-    ).toBeInTheDocument();
-
-    expect(
-      tracked.requests.filter(
-        (request) =>
-          request.method === 'POST' &&
-          request.path === '/api/agents/a3/restart',
-      ),
-    ).toHaveLength(1);
-
-    expect(tabView.router.push).not.toHaveBeenCalled();
-    expect(tabView.router.replace).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Open' }));
-    expect(tabView.router.push.mock.calls).toEqual([[`/library/${agentId}`]]);
-    tabView.unmount();
-
-    resetRow();
-    serveRuns([]);
-    const goneView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
-    const goneTab = await screen.findByRole('complementary', { name: 'Panel' });
-
-    const blocked = await within(goneTab).findByRole('button', {
-      name: 'Start over',
-    });
-
-    await waitFor(() => expect(blocked).toBeDisabled());
-
-    expect(blocked).toHaveAccessibleDescription(
-      "The agent isn't available — can't start over",
-    );
-
-    expect(screen.queryByRole('link', { name: 'Incident review' })).toBeNull();
-    expect(document.body).not.toHaveTextContent('changed after the run');
-    goneView.unmount();
-    window.localStorage.clear();
-
-    // Row 4: `GET /api/library` fails - the labels render without the plugin and without the «changed» line, logged once
-    resetRow();
-    serveRuns([liveAgent]);
-
-    server.use(
-      http.get(`${API}/api/library`, () =>
-        HttpResponse.json(
-          {
-            statusCode: 500,
-            message: 'Internal server error',
-            reason: 'database_unavailable',
-          },
-          { status: 500 },
-        ),
-      ),
-    );
-
-    const listFailures = (): unknown[] =>
-      logRecords.filter(
-        (record) => record.message === 'library: list read failed',
-      );
-
-    const failedView = renderWithRuntime({ pathname: '/chat/a' });
-    await screen.findByText('Starting the review.');
-    await waitFor(() => expect(listFailures()).toHaveLength(1));
-
-    // Assert (row 4): the labels keep name and author of the origin, with no audience, no «changed» line, no restart, no note
-    expect(document.body).not.toHaveTextContent('changed after the run');
-    expect(document.body).not.toHaveTextContent('unavailable');
-    expect(document.body).not.toHaveTextContent('work with your permissions');
-    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
-
-    // ...and nothing else breaks: the conversation and the decision card are on screen
-    expect(
-      within(failedView.container).getByRole('group', {
-        name: /^Decision needed: /,
-      }),
-    ).toHaveTextContent('wants to run:');
-
-    expect(screen.getByText('Look into incident 42')).toBeInTheDocument();
-
-    expect(listFailures()).toEqual([
-      {
-        level: 'warn',
-        message: 'library: list read failed',
-        fields: expect.objectContaining({
-          method: 'GET',
-          path: '/api/library',
-          status: 500,
-          reason: 'database_unavailable',
-        }),
-      },
-    ]);
-
-    failedView.unmount();
   });
 });

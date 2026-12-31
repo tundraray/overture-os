@@ -43,12 +43,6 @@ describe('versionSkills', () => {
       [],
     ],
     [
-      "an existing skill's version 1 in the base is no draft",
-      row({ number: 1 }),
-      LISTED,
-      [{ name: 'Tone', version: 1, draft: null }],
-    ],
-    [
       "the starter's unlisted draft the training created is new",
       row({
         number: 1,
@@ -58,16 +52,6 @@ describe('versionSkills', () => {
       }),
       [],
       [{ name: 'Tone', version: 1, draft: 'new' }],
-    ],
-    [
-      'an activated skill the training created stays new at its second version',
-      row({
-        number: 2,
-        trainingId: 'training',
-        recordTrainingId: 'training',
-      }),
-      LISTED,
-      [{ name: 'Tone', version: 2, draft: 'new' }],
     ],
     [
       "the training's version of an existing skill is a version",

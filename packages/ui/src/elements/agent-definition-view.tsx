@@ -59,6 +59,11 @@ type DefinitionViewProps = {
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
 
+const sortByName = <Item extends { name: string }>(
+  items: readonly Item[],
+  locale: string,
+): Item[] => [...items].sort((a, b) => a.name.localeCompare(b.name, locale));
+
 export function AgentDefinitionView({
   definition,
   missingRights,
@@ -516,9 +521,7 @@ function Team({
   const locale = useLocale();
   const [details, setDetails] = useState(variant === 'page');
 
-  const subagents = [...content.subagents].sort((a, b) =>
-    a.name.localeCompare(b.name, locale),
-  );
+  const subagents = sortByName(content.subagents, locale);
 
   return (
     <div className="flex flex-col gap-1">
@@ -636,20 +639,13 @@ function SubagentItem({
 function SchemaRows({
   definition,
   missingRights,
-}: Pick<DefinitionViewProps, 'missingRights'> & {
-  definition: { readonly description: string } & Extract<
-    ShownBody,
-    { kind: 'agent' | 'deep_agent' }
-  >;
-}) {
+}: Pick<DefinitionViewProps, 'definition' | 'missingRights'>) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();
 
   const subagents =
     definition.kind === 'deep_agent'
-      ? [...definition.content.subagents].sort((a, b) =>
-          a.name.localeCompare(b.name, locale),
-        )
+      ? sortByName(definition.content.subagents, locale)
       : [];
 
   return (

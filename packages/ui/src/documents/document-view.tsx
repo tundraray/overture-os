@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, LoaderCircle, PencilOff } from 'lucide-react';
+import { LoaderCircle, PencilOff } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -17,7 +17,6 @@ import type { EditableDocument, ShownDocument } from '@overture-os/client';
 import type { Document } from '@overture-os/contracts';
 
 import {
-  Button,
   PanelReadError,
   TabReloadError,
   useCopyToClipboard,
@@ -46,6 +45,7 @@ import { BlockEditorView } from './block-editor-view';
 import { isEditable, isReadOnly, takesComments } from './document-access';
 import { DocumentEditor, type LostAccess } from './document-editor';
 import {
+  BackButton,
   DocumentCommentedText,
   DocumentText,
   useReloadDocument,
@@ -420,17 +420,10 @@ export function useDocumentView({
       {historyOf(document) ??
         (listShown ? (
           <div className="flex flex-col gap-2">
-            <div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="touch:h-9"
-                onClick={() => toText('comments')}
-              >
-                <ArrowLeft aria-hidden className="size-3.5" />
-                {t('comments.back')}
-              </Button>
-            </div>
+            <BackButton
+              label={t('comments.back')}
+              onClick={() => toText('comments')}
+            />
             {list}
           </div>
         ) : (

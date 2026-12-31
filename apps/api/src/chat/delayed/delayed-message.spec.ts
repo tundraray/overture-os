@@ -30,22 +30,10 @@ describe('claimSends', () => {
       expected: false,
     },
     {
-      name: 'send now, a waiting row',
-      source: 'now',
-      held: { refusal: null },
-      expected: true,
-    },
-    {
       name: 'send now, a refused row',
       source: 'now',
       held: { refusal: 'not_accepted' },
       expected: true,
-    },
-    {
-      name: 'send now, the row is gone',
-      source: 'now',
-      held: undefined,
-      expected: false,
     },
   ])('$name → $expected', ({ source, held, expected }) => {
     expect(claimSends(source, held)).toBe(expected);

@@ -11,27 +11,20 @@ import type {
 } from '@overture-os/contracts';
 import {
   AdminForm,
-  CAPTION,
   catalogueReadiness,
-  cn,
   DataTable,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FormWarning,
-  ModelFieldList,
   modelListRow,
   modelOptions,
   settingsHeading,
   type DataTableState,
-  type ModelListRow,
   type ModelOption,
   type ModelsTranslator,
   type Resource,
 } from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
+
+import { ModelField } from './model-field';
 
 /** Constant ids, so "Make default" of the model dialog can move focus into the field of its purpose. */
 export const MODEL_DEFAULT_FIELD_ID = {
@@ -167,12 +160,14 @@ export function ModelDefaultsForm({
               );
 
               return (
-                <DefaultModelField
+                <ModelField
                   key={purpose}
                   id={MODEL_DEFAULT_FIELD_ID[purpose]}
                   label={t(`defaults.${purpose}.label`)}
                   value={value}
                   rows={options.map((option) => modelListRow(t, option))}
+                  pinned={{ label: t('defaults.none') }}
+                  state="ready"
                   onChange={(next) => form.set(purpose, next)}
                   error={form.field(purpose).error}
                   hint={t(
@@ -190,78 +185,5 @@ export function ModelDefaultsForm({
         </AdminForm>
       )}
     </section>
-  );
-}
-
-type DefaultModelFieldProps = {
-  id: string;
-  label: string;
-  /** `null` — not chosen: the pinned row «Not chosen». */
-  value: string | null;
-  rows: readonly ModelListRow[];
-  onChange: (value: string | null) => void;
-  error: string | undefined;
-  hint: string;
-  /** settings-form warning under the field: the consequence of the choice; it does not block saving. */
-  warning: string | undefined;
-  disabled: boolean;
-};
-
-/** A default model in `ModelFieldList`, «Not chosen» pinned above the models; hint, warning, field error. */
-function DefaultModelField({
-  id,
-  label,
-  value,
-  rows,
-  onChange,
-  error,
-  hint,
-  warning,
-  disabled,
-}: DefaultModelFieldProps) {
-  const t = useTranslations('admin.models');
-  const hintId = `${id}-hint`;
-  const warningId = `${id}-warning`;
-  const errorId = `${id}-error`;
-
-  const describedBy = [
-    hintId,
-    warning !== undefined ? warningId : null,
-    error !== undefined ? errorId : null,
-  ]
-    .filter((part) => part !== null)
-    .join(' ');
-
-  return (
-    <Field data-invalid={error !== undefined} className="gap-2">
-      <FieldLabel htmlFor={id} className="font-medium text-foreground">
-        {label}
-      </FieldLabel>
-      <ModelFieldList
-        id={id}
-        rows={rows}
-        selected={value}
-        pinned={{ label: t('defaults.none') }}
-        onSelect={onChange}
-        state="ready"
-        disabled={disabled}
-        invalid={error !== undefined}
-        describedBy={describedBy}
-      />
-      <FieldDescription
-        id={hintId}
-        className={cn(CAPTION, '-mt-1 text-muted-foreground')}
-      >
-        {hint}
-      </FieldDescription>
-      {warning !== undefined && (
-        <div id={warningId}>
-          <FormWarning>{warning}</FormWarning>
-        </div>
-      )}
-      <FieldError id={errorId} className={cn(CAPTION, '-mt-1')}>
-        {error}
-      </FieldError>
-    </Field>
   );
 }

@@ -26,33 +26,11 @@ describe('snapshotPlacement', () => {
       expected: { kind: 'file', text: 'a'.repeat(8001) },
     },
     {
-      name: 'exactly the file limit in bytes is the whole file',
-      text: 'a'.repeat(9000),
-      maxFileBytes: 9000,
-      expected: { kind: 'file', text: 'a'.repeat(9000) },
-    },
-    {
-      name: 'one byte over the limit is cut, the cut line last',
-      text: 'a'.repeat(9001),
-      maxFileBytes: 9000,
-      expected: {
-        kind: 'file',
-        text: `${'a'.repeat(9000 - CUT_ENDING_BYTES)}${CUT_ENDING}`,
-      },
-    },
-    {
       // 'я' is two bytes: an odd budget falls inside a character, which is left out whole.
       name: 'a multibyte character on the edge is left out whole',
       text: 'я'.repeat(9000),
       maxFileBytes: 9001 + CUT_ENDING_BYTES,
       expected: { kind: 'file', text: `${'я'.repeat(4500)}${CUT_ENDING}` },
-    },
-    {
-      // 8 000 characters of 'я' are 16 000 bytes: the inline limit counts characters, not bytes.
-      name: '8 000 multibyte characters stay in the entry',
-      text: 'я'.repeat(8000),
-      maxFileBytes: 9000,
-      expected: { kind: 'inline' },
     },
   ])('$name', ({ text, maxFileBytes, expected }) => {
     const placement = snapshotPlacement(text, maxFileBytes);

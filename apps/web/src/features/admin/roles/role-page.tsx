@@ -23,15 +23,12 @@ import {
   builtinRoleName,
   CAPTION,
   DataTable,
-  isNotFound,
   PageHeader,
-  RecordPlaceholder,
   rereadOnNotFound,
   SavingSwitch,
   StateBadge,
   Tabs,
   TabsContent,
-  ThreadNotice,
   useAdminTitles,
   type DataTableRow,
 } from '@overture-os/ui';
@@ -40,6 +37,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 import { GrantsSection } from '../grants/grants-section';
+import { RecordPage } from '../record-page';
 import { RecordTabList } from '../record-tab-list';
 
 import { RoleNameDialog } from './role-name-dialog';
@@ -50,11 +48,6 @@ const ADMIN_RIGHT_LOG_EVENT = 'admin: role admin right';
 /** "Tools" lives at the role's own address; the others after it. */
 type RoleTab = 'tools' | AdminRecordTab<'roles'>;
 const ROLE_TABS: readonly RoleTab[] = ['tools', 'models', 'rights', 'members'];
-
-const tabHref = (id: string, tab: RoleTab): string =>
-  tab === 'tools'
-    ? adminRecordPath('roles', id)
-    : adminRecordTabPath('roles', id, tab);
 
 /** Error handling: like a role that is gone (404), a built-in one (409) is read again; the page shows what the server holds. */
 const isBuiltinRefusal = (error: unknown): boolean =>
@@ -77,23 +70,6 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const [deleting, setDeleting] = useState(false);
   const [grantingAdmin, setGrantingAdmin] = useState(false);
 
-  if (isNotFound(role.error)) {
-    return <ThreadNotice variant="record-not-found" section="roles" />;
-  }
-
-  const data = role.data;
-  if (data === undefined) {
-    return (
-      <RecordPlaceholder
-        section="roles"
-        resource={role}
-        loadFailed={t('loadFailed')}
-      />
-    );
-  }
-
-  const name = builtinRoleName(data.name, locale);
-
   /** Every change: the refusal of a gone or built-in role reads the role again and still reaches its control. */
   const change = rereadOnNotFound(role.reload, isBuiltinRefusal);
 
@@ -108,10 +84,9 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
     router.push(adminPath('roles'));
   };
 
-  const kind = data.builtinKind;
   const copyAction = { label: t('copy'), onSelect: () => setCopying(true) };
 
-  const actionsOfRole = () => {
+  const actionsOf = (kind: RoleDetail['builtinKind']) => {
     if (kind === 'super_admin') return [];
     if (kind === 'everyone') return [copyAction];
 
@@ -122,88 +97,104 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
     ];
   };
 
-  const actions = actionsOfRole();
-
   return (
-    <>
-      <PageHeader
-        area={titles.panel}
-        parents={[titles.parent('roles')]}
-        title={name}
-        badge={
-          kind !== null ? (
-            <StateBadge variant="source">{t('builtin')}</StateBadge>
-          ) : undefined
-        }
-      >
-        {actions.length > 0 && <ActionsMenu name={name} actions={actions} />}
-      </PageHeader>
-      <Tabs value={tab} className="gap-4">
-        <RecordTabList
-          tabs={ROLE_TABS}
-          label={(value) => t(`tabs.${value}`)}
-          href={(value) => tabHref(id, value)}
-          changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
-        />
-        <TabsContent value={tab}>
-          {tab === 'tools' && (
-            <RoleToolsTab roleName={name} builtinKind={kind} levels={levels} />
-          )}
-          {tab === 'models' && <GrantsSection holder={{ kind: 'role', id }} />}
-          {tab === 'rights' && (
-            <RightsTab
-              role={data}
-              onSave={save}
-              confirmAdmin={setGrantingAdmin}
-            />
-          )}
-          {tab === 'members' &&
-            (kind === 'everyone' ? (
-              <p className="text-body text-muted-foreground">
-                {t('everyoneMembers')}
-              </p>
-            ) : (
-              <MembersTab members={data.members} />
-            ))}
-        </TabsContent>
-      </Tabs>
-      {kind !== 'super_admin' && (
-        <RoleNameDialog
-          open={copying}
-          onOpenChange={setCopying}
-          copyOf={{ id, name: data.name }}
-        />
-      )}
-      {kind === null && (
-        <>
-          <RoleNameDialog
-            open={renaming}
-            onOpenChange={setRenaming}
-            role={{ id, name: data.name }}
-            onRenamed={role.reload}
-          />
-          <ConfirmDialog
-            open={deleting}
-            onOpenChange={setDeleting}
-            title={t('removeTitle', { role: name })}
-            body={t('removeBody')}
-            confirmLabel={t('remove')}
-            onConfirm={remove}
-            logEvent="admin: role delete"
-            focusTitleAfterConfirm
-          />
-          <ConfirmDialog
-            open={grantingAdmin}
-            onOpenChange={setGrantingAdmin}
-            title={t('grantAdminTitle', { role: name })}
-            body={t('grantAdminBody', { members: data.members.length })}
-            confirmLabel={t('grantAdmin')}
-            onConfirm={() => save({ isAdmin: true })}
-            logEvent={ADMIN_RIGHT_LOG_EVENT}
-          />
-        </>
-      )}
-    </>
+    <RecordPage section="roles" record={role} loadFailed={t('loadFailed')}>
+      {(data) => {
+        const kind = data.builtinKind;
+        const name = builtinRoleName(data.name, locale);
+        const actions = actionsOf(kind);
+
+        return (
+          <>
+            <PageHeader
+              area={titles.panel}
+              parents={[titles.parent('roles')]}
+              title={name}
+              badge={
+                kind !== null ? (
+                  <StateBadge variant="source">{t('builtin')}</StateBadge>
+                ) : undefined
+              }
+            >
+              {actions.length > 0 && (
+                <ActionsMenu name={name} actions={actions} />
+              )}
+            </PageHeader>
+            <Tabs value={tab} className="gap-4">
+              <RecordTabList
+                tabs={ROLE_TABS}
+                label={(value) => t(`tabs.${value}`)}
+                href={(value) => adminRecordTabPath('roles', id, value)}
+                changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
+              />
+              <TabsContent value={tab}>
+                {tab === 'tools' && (
+                  <RoleToolsTab
+                    roleName={name}
+                    builtinKind={kind}
+                    levels={levels}
+                  />
+                )}
+                {tab === 'models' && (
+                  <GrantsSection holder={{ kind: 'role', id }} />
+                )}
+                {tab === 'rights' && (
+                  <RightsTab
+                    role={data}
+                    onSave={save}
+                    confirmAdmin={setGrantingAdmin}
+                  />
+                )}
+                {tab === 'members' &&
+                  (kind === 'everyone' ? (
+                    <p className="text-body text-muted-foreground">
+                      {t('everyoneMembers')}
+                    </p>
+                  ) : (
+                    <MembersTab members={data.members} />
+                  ))}
+              </TabsContent>
+            </Tabs>
+            {kind !== 'super_admin' && (
+              <RoleNameDialog
+                open={copying}
+                onOpenChange={setCopying}
+                copyOf={{ id, name: data.name }}
+              />
+            )}
+            {kind === null && (
+              <>
+                <RoleNameDialog
+                  open={renaming}
+                  onOpenChange={setRenaming}
+                  role={{ id, name: data.name }}
+                  onRenamed={role.reload}
+                />
+                <ConfirmDialog
+                  open={deleting}
+                  onOpenChange={setDeleting}
+                  title={t('removeTitle', { role: name })}
+                  body={t('removeBody')}
+                  confirmLabel={t('remove')}
+                  onConfirm={remove}
+                  logEvent="admin: role delete"
+                  focusTitleAfterConfirm
+                />
+                <ConfirmDialog
+                  open={grantingAdmin}
+                  onOpenChange={setGrantingAdmin}
+                  title={t('grantAdminTitle', { role: name })}
+                  body={t('grantAdminBody', { members: data.members.length })}
+                  confirmLabel={t('grantAdmin')}
+                  onConfirm={() => save({ isAdmin: true })}
+                  logEvent={ADMIN_RIGHT_LOG_EVENT}
+                />
+              </>
+            )}
+          </>
+        );
+      }}
+    </RecordPage>
   );
 }
 

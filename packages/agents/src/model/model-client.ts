@@ -162,7 +162,7 @@ export interface CompleteTextRequest {
   readonly signal: AbortSignal;
 }
 
-/** The model answered; its call is in the token ledger as `modelCallId`. */
+/** The model answered; its call is in the token ledger. */
 export interface ModelAnswer {
   readonly kind: 'answer';
   readonly text: string;
@@ -172,7 +172,6 @@ export interface ModelAnswer {
   /** The order the model wrote the parts in; absent for the usual one (`AgentTurnGeneration.parts`). */
   readonly parts?: AgentTurnGeneration['parts'];
   readonly usage: CallUsage;
-  readonly modelCallId: string;
   /** The id every part of this answer carried, made before the request; the history keeps it with the answer. */
   readonly generationId: string;
   /**
@@ -322,7 +321,8 @@ interface SentRequest extends PartReceivers {
   readonly signal: AbortSignal;
   readonly logger: Logger;
   /** Writes the ledger row of the request at the verdict's price. */
-  readonly record: (usage: CallUsage) => Promise<{ readonly callId: string }>;
+  /** Writes the request to the ledger; returns the id of its row. */
+  readonly record: (usage: CallUsage) => Promise<string>;
 }
 
 /**
@@ -741,7 +741,6 @@ export class ModelClient {
       toolCalls: generation.toolCalls,
       parts: generation.parts,
       usage,
-      modelCallId: callId,
       generationId,
       firstTokenAt: firstTokenAt?.toISOString() ?? null,
       cutOff,
@@ -969,7 +968,7 @@ export class ModelClient {
           : null);
 
       if (usage !== null) {
-        const { callId } = await sent.record(usage);
+        const callId = await sent.record(usage);
 
         sent.logger.warn(
           reported === null
@@ -1016,7 +1015,7 @@ export class ModelClient {
       sentBytes,
     );
 
-    const { callId } = await sent.record(answered.usage);
+    const callId = await sent.record(answered.usage);
     // Whatever was streamed before a refusal is no answer.
     if (answered.finishReason === 'content-filter') {
       sent.logger.warn('model declined to answer', {

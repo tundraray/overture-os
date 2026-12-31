@@ -47,16 +47,13 @@ export class RunningTaskRegistry {
     let isReleased = false;
     return {
       signal: controller.signal,
-      abort: (reason) => abortWith(controller, reason),
+      abort: (reason) => controller.abort(reason),
       release: () => {
         if (isReleased) return;
 
         isReleased = true;
         steps.delete(entry);
-
-        if (steps.size === 0 && this.running.get(step.taskId) === steps) {
-          this.running.delete(step.taskId);
-        }
+        if (steps.size === 0) this.running.delete(step.taskId);
 
         markReleased();
       },
@@ -70,17 +67,14 @@ export class RunningTaskRegistry {
     );
   }
 
-  /**
-   * Aborts the task's steps in this process whose attempt is below `currentAttempt` (all of them
-   * when it is not given); resolves when they are released.
-   */
+  /** Aborts the task's steps in this process whose attempt is below `currentAttempt`; resolves when they are released. */
   abortTask(
     taskId: string,
     reason: StepSignalReason,
-    currentAttempt?: number,
+    currentAttempt: number,
   ): Promise<void> {
     const steps = [...(this.running.get(taskId) ?? [])].filter(
-      (step) => currentAttempt === undefined || step.attempt < currentAttempt,
+      (step) => step.attempt < currentAttempt,
     );
 
     return abortAndWait(steps, reason);
@@ -97,15 +91,6 @@ async function abortAndWait(
   steps: readonly RunningStep[],
   reason: StepSignalReason,
 ): Promise<void> {
-  for (const step of steps) abortWith(step.controller, reason);
+  for (const step of steps) step.controller.abort(reason);
   await Promise.all(steps.map((step) => step.released));
-}
-
-function abortWith(
-  controller: AbortController,
-  reason: StepSignalReason,
-): void {
-  if (controller.signal.aborted) return;
-
-  controller.abort(reason);
 }

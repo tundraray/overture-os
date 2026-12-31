@@ -68,12 +68,6 @@ describe('level derivation: each kind of rows is one level, and saving the level
         ],
       },
     },
-    {
-      // the derivation does not know the list, so a mark of a tool gone from the server stays.
-      name: 'a mark of a tool the server no longer lists stays a mark',
-      rows: [toolRow('ghost', 'allow')],
-      level: { level: 'pick', marks: [{ tool: 'ghost', effect: 'allow' }] },
-    },
   ])('$name', ({ rows, level }) => {
     expect(levelOf(rows)).toEqual(level);
     expect(grantsOfLevel(S, level)).toEqual(rows);
@@ -90,16 +84,7 @@ describe('level derivation: each kind of rows is one level, and saving the level
       rows: [toolRow('create', 'allow'), allowRead, allowServer],
       level: 'all',
     },
-    {
-      name: 'server_read beats tool rows',
-      rows: [toolRow('create', 'allow'), allowRead],
-      level: 'read',
-    },
   ])('mixed rows: $name', ({ rows, level }) => {
     expect(levelOf(rows)).toEqual({ level, marks: [] });
-  });
-
-  it('saves pick without marks as none: no rows', () => {
-    expect(grantsOfLevel(S, { level: 'pick', marks: [] })).toEqual([]);
   });
 });

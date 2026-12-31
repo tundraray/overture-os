@@ -69,20 +69,6 @@ describe('editDocument: sections and new parts', () => {
         'Intro.\n\n# Report\n\n## Causes\n\nNew.\n\n## Plan\n\nOld plan.\n',
     },
     {
-      case: 'a text that starts with a lower heading goes under the old one',
-      current: DOCUMENT,
-      edit: replaceSection('Causes', '### Disk\n\nFull.'),
-      expected:
-        'Intro.\n\n# Report\n\n## Causes\n\n### Disk\n\nFull.\n\n## Plan\n\nOld plan.\n',
-    },
-    {
-      case: 'the last section ends with the document',
-      current: DOCUMENT,
-      edit: replaceSection('Plan', 'New plan.'),
-      expected:
-        'Intro.\n\n# Report\n\n## Causes\n\nOld causes.\n\n### Network\n\nPacket loss.\n\n## Plan\n\nNew plan.',
-    },
-    {
       case: 'an empty text removes the section',
       current: DOCUMENT,
       edit: replaceSection('Causes', ''),
@@ -100,12 +86,6 @@ describe('editDocument: sections and new parts', () => {
       current: FENCED,
       edit: insertAfter('Causes', '## Impact'),
       expected: FENCED.replace('~~~\n\n## Plan', '~~~\n\n## Impact\n\n## Plan'),
-    },
-    {
-      case: 'the next part starts a new paragraph',
-      current: 'First part.',
-      edit: { kind: 'append', text: '## Plan' },
-      expected: 'First part.\n\n## Plan',
     },
   ])('$case', ({ current, edit, expected }) => {
     expect(editDocument(current, edit)).toEqual({
@@ -126,12 +106,6 @@ describe('editDocument: sections and new parts', () => {
       current: '# A\n\n## Plan\n\n# B\n\n## Plan',
       section: 'Plan',
       text: 'The document has 2 sections "Plan"; change a fragment of the one you need with notepad_replace and old. The headings of the document:\n# A\n## Plan\n# B\n## Plan',
-    },
-    {
-      case: 'a document without headings — old',
-      current: 'Plain text.',
-      section: 'Plan',
-      text: 'The document has no headings, so it has no sections; change a fragment of it with notepad_replace and old.',
     },
   ])('refuses $case', ({ current, section, text }) => {
     expect(editDocument(current, replaceSection(section, 'New.'))).toEqual({

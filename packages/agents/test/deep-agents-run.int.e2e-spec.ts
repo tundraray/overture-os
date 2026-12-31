@@ -28,7 +28,6 @@ import {
   historyOf,
   taskCall,
   TEST_MODEL_CHOSEN,
-  TEST_MODEL_DEFAULT,
   testDeepAgent,
   testRecord,
   testSubagent,
@@ -101,30 +100,6 @@ function deepResearchRecord(): TestDeepAgentRecord {
       }),
     ],
     finalSubagent: ANSWER_AGENT,
-    listDelegation: true,
-    selfLearning: false,
-    scripts: [],
-  });
-}
-
-const LIMITS_DEEP_AGENT = 'limits-check';
-const LIMITS_ANSWER_AGENT = 'answer';
-
-/** `limits-check`: a cheap deep agent with `maxTurns` 6 and one subagent `answer`, started at most twice, as `finalSubagent`. */
-function limitsRecord(): TestDeepAgentRecord {
-  return testDeepAgent(LIMITS_DEEP_AGENT, {
-    prompt: 'Give the subagent answer a task and wait for its answer.',
-    servers: [],
-    model: TEST_MODEL_DEFAULT,
-    maxTurns: 6,
-    subagents: [
-      testSubagent(LIMITS_ANSWER_AGENT, {
-        description: 'Writes the answer of the limits check.',
-        maxTurns: 2,
-        maxRuns: 2,
-      }),
-    ],
-    finalSubagent: LIMITS_ANSWER_AGENT,
     listDelegation: true,
     selfLearning: false,
     scripts: [],
@@ -456,8 +431,6 @@ async function closeDeepResearch(
     await harness.close();
   }
 }
-
-const ANSWER_RUN_TASK = 'Write the answer of the limits check.';
 
 describe('deep agents: the brief and the deep agent run (in-process runtime + agents, real Postgres, real MCP fixture, scripted model)', () => {
   it(
@@ -929,168 +902,6 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
       } finally {
         gatherRead.release();
         await closeDeepResearch(harness, ownerId);
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'a deep agent that finishes in text while the answer subagent has failed twice gets a notice each time, the run ends failed by the turn limit and the root is told with status and reason',
-    async () => {
-      const model = createScriptedModel();
-      const ownerId = await newUser();
-      const harness = await createDeepAgentsHarness(model);
-      harness.library.add(limitsRecord());
-
-      try {
-        // Two tasks to `answer` (each fails), then texts until the turn limit: 2 task calls, 4 texts, then turn_limit.
-        const coordinatorScript = model.script(
-          {
-            task: '{"question":"Does the run fail without its answer (INT-3 B)?","boundaries":"","result":""}',
-          },
-          [
-            {
-              calls: [
-                taskCall({
-                  subagentType: LIMITS_ANSWER_AGENT,
-                  description: ANSWER_RUN_TASK,
-                }),
-              ],
-            },
-            {
-              calls: [
-                taskCall({
-                  subagentType: LIMITS_ANSWER_AGENT,
-                  description: ANSWER_RUN_TASK,
-                }),
-              ],
-            },
-          ],
-          { thereafter: { text: 'I could not get the answer.' } },
-        );
-
-        // The answer agent's model fails on every attempt.
-        model.script({ agent: LIMITS_ANSWER_AGENT }, [], {
-          thereafter: modelError(),
-        });
-
-        const root = await rootWithWaitingBrief(harness, model, ownerId, {
-          deepAgent: LIMITS_DEEP_AGENT,
-          task: 'Check the final step (INT-3 B)',
-          firstReply: 'Root reply one (INT-3 B).',
-          followUp: 'Go on (INT-3 B)',
-          secondReply: 'Root reply two (INT-3 B): here is the brief.',
-          brief: {
-            question: 'Does the run fail without its answer (INT-3 B)?',
-            boundaries: '',
-            result: '',
-          },
-        });
-
-        expect(
-          await harness.sessions.resolveConfirmation({
-            decisionId: root.decisionId,
-            ownerId,
-            approve: true,
-          }),
-        ).toEqual({ outcome: 'resolved' });
-
-        const [coordinator] = await waitFor(
-          () => deepAgentsUnder(harness, root.rootId, ownerId),
-          (found) => found.length > 0,
-          'the coordinator of limits-check',
-        );
-
-        // The run ends failed by the coordinator's turn limit after exactly six model calls.
-        expect(
-          await waitForStatus(harness, coordinator.agentId, ownerId, 'failed'),
-        ).toMatchObject({
-          status: 'failed',
-          failureReason: 'turn_limit',
-        });
-
-        expect(coordinatorScript.calls).toHaveLength(6);
-
-        // Both runs of the answer agent failed.
-        expect(
-          (
-            await childrenOf(harness, root.rootId, coordinator.agentId, ownerId)
-          ).map(({ name, status, failureReason }) => ({
-            name,
-            status,
-            failureReason,
-          })),
-        ).toEqual([
-          {
-            name: 'answer',
-            status: 'failed',
-            failureReason: 'provider_unavailable',
-          },
-          {
-            name: 'answer',
-            status: 'failed',
-            failureReason: 'provider_unavailable',
-          },
-        ]);
-
-        // Every text answer after the second failure is met by a notice, not by the end of the session.
-        const history = await historyOf(harness, coordinator.agentId, ownerId);
-
-        const secondFailure = history.filter(
-          (entry) =>
-            entry.kind === 'tool_result' && entry.content.tool === 'task',
-        )[1];
-
-        expect(secondFailure).toMatchObject({
-          content: {
-            outcome: 'tool_error',
-            text: expect.stringMatching(
-              /^The subagent failed: provider_unavailable: .+\.$/,
-            ),
-          },
-        });
-
-        const textsAfter = history.flatMap((entry, index) =>
-          entry.kind === 'model_answer' &&
-          entry.seq > secondFailure.seq &&
-          entry.content.toolCalls.length === 0
-            ? [index]
-            : [],
-        );
-
-        expect(textsAfter.length).toBeGreaterThanOrEqual(1);
-
-        for (const index of textsAfter) {
-          expect(history[index + 1]).toMatchObject({
-            kind: 'notice',
-            content: {
-              text: 'You cannot finish: the last task of subagent "answer" ended as failed. The deep agent ends only with a completed answer of subagent "answer"; give it a single task with the task tool.',
-            },
-          });
-        }
-
-        // The root is told once: status "failed" with its reason.
-        const rootReports = await waitFor(
-          () => childReportsOf(harness, root.rootId, ownerId),
-          (reports) => reports.length > 0,
-          'the run report at the root',
-        );
-
-        expect(
-          rootReports.map(({ agentId, status, reason }) => ({
-            agentId,
-            status,
-            reason,
-          })),
-        ).toEqual([
-          {
-            agentId: coordinator.agentId,
-            status: 'failed',
-            reason: 'turn_limit',
-          },
-        ]);
-      } finally {
-        await harness.close();
       }
     },
     TEST_TIMEOUT_MS,

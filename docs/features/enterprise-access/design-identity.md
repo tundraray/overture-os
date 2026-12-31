@@ -576,7 +576,7 @@ sequenceDiagram
 #### Вход и сеанс — для веба
 
 - **`GET /api/health`** (открыт) — 200 с пустым телом, когда процесс принимает запросы.
-- **`GET /api/auth/providers`** (открыт) — включённые провайдеры в порядке создания: `id`, `name` (название кнопки), `type`. Форма логина и пароля есть всегда и в списке не значится.
+- **`GET /api/auth/providers`** (открыт) — включённые провайдеры в порядке создания: `id`, `name` (название кнопки). Форма логина и пароля есть всегда и в списке не значится.
 - **`POST /api/auth/password`** (открыт) с `login` и `password` — вход по логину и паролю. Returns 204 и cookie `aos_session`. 401 `INVALID_CREDENTIALS` — неизвестный логин или неверный пароль, одним ответом. 401 `ACCOUNT_DISABLED` — пароль верен, сотрудник отключён.
 - **`GET /api/auth/sign-in/:providerId?next=<путь>`** (открыт) — начинает вход у провайдера: 302 к провайдеру и cookie `aos_login` (`HttpOnly; SameSite=Lax`, 10 минут, значение — `state` запроса входа). `next` — путь веба, который начинается с одного `/`; иной заменяется на `/`. Выключенный или неизвестный провайдер, как и несохранённый публичный адрес (KD-2), — 302 на `{FRONTEND_ORIGIN}/login?error=provider_unavailable`.
 - **`GET /api/auth/oauth/:providerId/callback`** (открыт) — возврат от провайдера. Успех — 302 на `{FRONTEND_ORIGIN}{next}` с cookie `aos_session`. Отказ — 302 на `{FRONTEND_ORIGIN}/login?error=<причина>&provider=<id>`, где причина — `cancelled`, `failed`, `no_email`, `account_disabled` или `provider_unavailable`. Тексты к причинам — `uxrd.md` MC-3.
@@ -599,7 +599,7 @@ sequenceDiagram
 
 #### Операции администратора — для `admin`
 
-Все маршруты помечены `@AdminOnly()`, кроме `GET /api/admin/users`: его пометка `@OpenToUsers()` пускает каждого вошедшего сотрудника, потому что этим поиском окно «Поделиться» выбирает сотрудников ([plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions)). Не администратору тот же маршрут с теми же `query` и `cursor` отвечает `ShareUserPage`: только включённые сотрудники, у каждого `id`, `name`, `email`, и `nextCursor` (`UsersService.listForShare`, фильтр `status` запроса страницы). Почему не `AdminUserPage`: она отдала бы сотруднику логин, статус, роли и право администратора коллег, которые окну не нужны. Каждое изменение пишет `admin_change` с «было» и «стало».
+Все маршруты помечены `@AdminOnly()`, кроме `GET /api/admin/users`: его пометка `@OpenToUsers()` пускает каждого вошедшего сотрудника, потому что этим поиском окно «Поделиться» выбирает сотрудников ([plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions)). Не администратору тот же маршрут с тем же `query` отвечает `ShareUserPage`: первые найденные включённые сотрудники, не больше 50, у каждого `id`, `name`, `email` (`UsersService.listForShare`). Почему не `AdminUserPage`: она отдала бы сотруднику логин, статус, роли и право администратора коллег, которые окну не нужны. Каждое изменение пишет `admin_change` с «было» и «стало».
 
 - **`GET /api/admin/users?query=&cursor=`** — сотрудники по имени, 50 на страницу, поиск по имени, почте и логину без учёта регистра. Returns страницу `AdminUserSummary` и `nextCursor`. 400 `VALIDATION_FAILED` с `reason` `invalid_cursor`, если `cursor` — не `nextCursor` прошлой страницы.
 - **`POST /api/admin/users`** с `login`, `name`, `email`, `password` — заводит локальную учётную запись без ролей (FR-33). Returns `AdminUserSummary`. 409 `LOGIN_TAKEN` или `EMAIL_TAKEN`; 400 `VALIDATION_FAILED` с `reason` `weak_password`. Аудит пишет `password_changed` вместо пароля.
@@ -626,7 +626,7 @@ sequenceDiagram
 
 **ProviderView**
 
-- `id`, `type` (`google` или `oidc`), `name`, `enabled`, `complete` — заданы ли все настройки типа.
+- `id`, `type` (`google` или `oidc`), `name`, `enabled`.
 - `options` — `clientId` и, у `oidc`, `issuer` (`null`, пока не заданы), и `clientSecretSet` — задан ли секрет; значения секрета нет ни в одном ответе.
 - `providerData` — значения для настройки приложения у провайдера: `redirectUri` (`{publicUrl}/api/auth/oauth/<id>/callback`) и `scopes` (`openid email profile`).
 
@@ -727,3 +727,4 @@ sequenceDiagram
 | 2.8 | 2026-12-06 | `GET /api/admin/users` открыт каждому вошедшему сотруднику пометкой `@OpenToEmployees()`; не администратор получает `ShareUserPage` — включённых сотрудников с `id`, `name`, `email` |
 | 2.9 | 2026-12-24 | Сверка с кодом: ID-токен с `email_verified`, равным `false`, получает отказ `no_email` |
 | 2.10 | 2026-12-31 | По коду: роли для `access` — `IdentityRolesRepository.ofUser`, для других модулей — `IdentityDirectory.viewerOf` (Contract Definitions) |
+| 2.11 | 2026-12-31 | По коду: поля ответов входа, провайдеров и `ShareUserPage` |

@@ -518,7 +518,7 @@ sequenceDiagram
 **`RecordSummary`** — строка списка
 
 - `id`, `kind`, `name`, `description`, `version` (номер активной версии), `updatedAt`, `offerInChat`, `builtinKey`.
-- `mine` — смотрящий — владелец; `author` — `{ id, name, disabled }` владельца или `null` у системной записи.
+- `mine` — смотрящий — владелец; `author` — `{ id, name }` владельца или `null` у системной записи.
 - `audience` — держатели: `everyone`, `roles` (`{ id, name, member }`), `users`. Кто может менять запись, и панель видят их целиком; остальные — только роли, где `member` истинно.
 - `plugin`, `enabled`, `composition` — поля плагина ([plugins](../plugins/design-plugins.md#contract-definitions)); у других записей `null`.
 - `missingRights` — список `{ subagent, servers, model }`: чего смотрящему не хватает для запуска. `subagent` — имя сабагента или `null` для самой записи. Пустой список — хватает всего. «Все серверы» и модель `null` пропусков не дают.
@@ -664,3 +664,4 @@ sequenceDiagram
 | 1.11 | 2026-12-23 | `rollback` принимает и личное приложение владельца |
 | 1.12 | 2026-12-26 | `decideAudience` сравнивает держателей вместе с уровнем (KD-10) |
 | 1.13 | 2026-12-31 | По коду: смотрящего с ролями отдаёт `IdentityDirectory.viewerOf` (KD-2) |
+| 1.14 | 2026-12-31 | По коду: поля `author` |

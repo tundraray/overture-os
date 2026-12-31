@@ -15,7 +15,7 @@ Run from the repository root, each server as a background process.
 2. `pnpm --filter web dev` — web on `http://localhost:3000`; it proxies `/api/...` to port 4000.
 3. Only when a recipe needs a changing action (decision card, «Без вас»): `pnpm --filter @overture-os/mcp-fixture start` — the MCP fixture on `http://localhost:4100` (prints `fixture listening 4100`).
 
-Vitest never runs against the dev database: no `vitest` command (`test`, `test:e2e`, `test:verify`, `vitest list`) is part of this check. Anything that loads a vitest config migrates the database in `DATABASE_URL`.
+Vitest never runs against the dev database: no `vitest` command (`test`, `test:e2e`, `vitest list`) is part of this check. Anything that loads a vitest config migrates the database in `DATABASE_URL`.
 
 ## Sign in
 

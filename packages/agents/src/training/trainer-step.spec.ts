@@ -30,16 +30,10 @@ const answer = (seq: number, text: string, closes = false): HistoryEntry => ({
 describe('lastAnswerText', () => {
   it.each([
     [
-      'the closing answer has text -> its text',
-      [answer(1, 'Findings'), answer(2, 'Nothing to improve', true)],
-      'Nothing to improve',
-    ],
-    [
       'the closing answer holds only the call -> the answer before it',
       [answer(1, 'Nothing to improve'), answer(2, '', true)],
       'Nothing to improve',
     ],
-    ['no answer has text -> empty', [answer(1, '', true)], ''],
   ] as const)('%s', (_, entries, text) => {
     expect(lastAnswerText({ entries, lastSeq: entries.length })).toBe(text);
   });

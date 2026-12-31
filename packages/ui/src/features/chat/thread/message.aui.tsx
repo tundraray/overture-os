@@ -35,6 +35,7 @@ import {
   ChatMessageRow,
   MessageActions,
   QuoteAction,
+  RunActivitySteps,
   TurnTimeCaption,
 } from '../../../elements';
 import { cn, outcomeOf } from '../../../lib';
@@ -67,7 +68,6 @@ import {
 } from './tool-call-outcome';
 import { ToolFallback } from './tool-fallback.aui';
 import {
-  ChainSteps,
   isLaunchGroup,
   LaunchGroup,
   TurnChain,
@@ -307,7 +307,7 @@ export const AssistantMessage: FC = () => {
                         </TurnChain>
                       );
                     case 'group-steps':
-                      return <ChainSteps>{children}</ChainSteps>;
+                      return <RunActivitySteps>{children}</RunActivitySteps>;
                     case 'group-reasoning': {
                       const running =
                         part.status.type === 'running' || isDraftReasoning;

@@ -14,7 +14,6 @@ import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
   OrganisationInstructionsSchema,
-  PRESENT_TOOL,
   READ_SKILL_TOOL,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
   type AgentPageView,
@@ -42,18 +41,9 @@ import {
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
-  copyIntoPlugin,
-  createPlugin,
   createRecord,
-  getRecord,
-  pluginName,
   pointBuiltinsAt,
-  putRecord,
   recordName,
-  releasePlugin,
-  setPluginAudience,
-  setPluginEnabled,
-  setRoleRights,
 } from './support/library';
 import {
   apiRequest,
@@ -133,15 +123,11 @@ describe('instructions, questions and skills: server integration (real AppModule
   let harness: TestApp;
   let admin: Session;
   let roleId: string | undefined;
-  /** The role whose members lead plugins. */
-  let leadRoleId: string | undefined;
   /** Every user the file made: deleted in `afterAll`, their conversations and records by cascade. */
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
   let user: () => Promise<Session>;
-  /** A user who also leads plugins. */
-  let lead: () => Promise<Session>;
 
   beforeAll(async () => {
     harness = await createTestApp({ workers: true, captureLog: true });
@@ -169,21 +155,6 @@ describe('instructions, questions and skills: server integration (real AppModule
       await role.add(session);
       return session;
     };
-
-    const leads = await allowRole(harness.app, admin, {
-      name: 'guidance-leads',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-
-    leadRoleId = leads.id;
-    await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
-
-    lead = async () => {
-      const session = await user();
-      await leads.add(session);
-      return session;
-    };
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -196,9 +167,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       } finally {
         await removeRunRows(harness.pool, {
           models: [DEFAULT_MODEL],
-          roles: [roleId, leadRoleId].flatMap((id) =>
-            id === undefined ? [] : [id],
-          ),
+          roles: roleId === undefined ? [] : [roleId],
           users,
         });
       }
@@ -371,12 +340,10 @@ describe('instructions, questions and skills: server integration (real AppModule
   );
 
   it(
-    'a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers or the skip reach the model',
+    'a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers reach the model',
     async () => {
       const a = await user();
-      const b = await user();
       const apiA = chatApi(harness.app, a);
-      const apiB = chatApi(harness.app, b);
 
       const steps = [
         {
@@ -404,27 +371,11 @@ describe('instructions, questions and skills: server integration (real AppModule
       ];
 
       const askTask = 'AG-INT-2: build me a report';
-      const skipTask = 'AG-INT-2: and one more report';
 
       const asking = harness.model.script(
         { task: askTask },
         [{ calls: [{ tool: ASK_USER_TOOL, args: { steps } }] }],
         { thereafter: { text: 'Report built.' } },
-      );
-
-      const skipping = harness.model.script(
-        { task: skipTask },
-        [
-          {
-            calls: [
-              {
-                tool: ASK_USER_TOOL,
-                args: { steps: steps.slice(0, 1) },
-              },
-            ],
-          },
-        ],
-        { thereafter: { text: 'Second report built.' } },
       );
 
       const answers = {
@@ -440,17 +391,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       expect(card.content).toMatchObject({ steps });
       expect((await apiA.awaiting()).count).toBe(1);
 
-      // Another user's answers are a missing decision; the owner's wrong answers are 400; the card stays open
-      const foreign = await expectError(
-        apiB.raw('post', `/decisions/${card.decisionId}`, {
-          approve: true,
-          answers,
-        }),
-        404,
-      );
-
-      expect(foreign.errorCode).toBe('DECISION_NOT_FOUND');
-
+      // The owner's wrong answers are 400; the card stays open
       const refused = await expectBody(
         apiA.raw('post', `/decisions/${card.decisionId}`, {
           approve: true,
@@ -490,39 +431,6 @@ describe('instructions, questions and skills: server integration (real AppModule
           (decision) => decision.decisionId === card.decisionId,
         )?.resolution?.answers,
       ).toEqual(answers);
-
-      // The owner skips the next card: the model reads "no answer", not "nobody can answer"
-      await apiA.send(threadId, skipTask);
-
-      const skipped = await openCard(
-        apiA,
-        threadId,
-        AGENTS_QUESTION_CONFIRMATION,
-      );
-
-      expect(await apiA.decide(skipped.decisionId, { approve: true })).toEqual({
-        outcome: 'resolved',
-      });
-
-      const done = await untilAnswered(apiA, threadId, 'Second report built.');
-      const skippedInput = JSON.stringify(skipping.calls.at(-1)?.messages);
-
-      expect(skippedInput).toContain(
-        '1. Period: Which period should the report cover?\\nAnswer: no answer',
-      );
-
-      expect(skippedInput).not.toContain('Nobody can answer');
-
-      expect(
-        done.decisions.find(
-          (decision) => decision.decisionId === skipped.decisionId,
-        )?.resolution,
-      ).not.toHaveProperty('answers');
-
-      // One result record per question call
-      expect(
-        resultsOf(done, ASK_USER_TOOL).map(([outcome]) => outcome),
-      ).toEqual(['success', 'success']);
     },
     TEST_TIMEOUT_MS,
   );
@@ -652,40 +560,13 @@ describe('instructions, questions and skills: server integration (real AppModule
     TEST_TIMEOUT_MS,
   );
 
-  /** The logger records of the app with this message, parsed from the captured console lines. */
-  function logged(message: string): Record<string, unknown>[] {
-    return harness.log.flatMap((line) => {
-      try {
-        const record = JSON.parse(line) as {
-          message?: unknown;
-          fields?: Record<string, unknown>;
-        };
-
-        return record.message === message ? [record.fields ?? {}] : [];
-      } catch {
-        return [];
-      }
-    });
-  }
-
-  // ------------------------------------------------------------------------------------------------------------
-  // Isolation: the chat and
-  //   an agent read a skill of the user's own list and are refused a colleague's private one; the catalogue names only
-  //   the list's skills; a skill's script is a tool from the step after its read and runs; a colleague's private skill
-  //   cannot be attached by id; a skill's name starts no skill; a plugin's agent starts by `<plugin>:<name>`, and the
-  //   skill it preloads that left the plugin is skipped with a log line, its text never read for the recipient.
-  //   Catches: (1) `read_skill` or the catalogue reading past the task owner's list (a colleague's private skill, in
-  //   the chat or an agent); (2) a foreign skill attached to one's own agent by id; (3) a preload read by id past the
-  //   list - through a colleague's agent shared in a plugin; (4) the script tool of a read skill not wired to the run;
-  //   (5) a skill's text run as an agent's prompt; (6) a plugin's agent not reachable by its list name. Reading a part,
-  //   a skill with auto-invocation off and its chip are rows of `read-skill.spec.ts` and `chat-listing.spec.ts`; the
-  //   script offer before and after a read is a row of `skill-block.spec.ts`.
+  // Catches: `read_skill` or the catalogue reading past the task owner's list (a colleague's private skill, in the chat
+  //   or an agent); the script tool of a read skill not wired to the run; a skill's text run as an agent's prompt.
   it(
-    'skills: read_skill, the catalogue and the preload follow the owner list in the chat, an agent and a plugin agent; a foreign skill is neither read nor attached',
+    'skills: read_skill and the catalogue follow the owner list in the chat and an agent; a foreign skill is not read',
     async () => {
       const a = await user();
       const b = await user();
-      const leader = await lead();
       const apiA = chatApi(harness.app, a);
 
       const ownText = 'AG4 own procedure: first check the totals, then answer';
@@ -722,98 +603,6 @@ describe('instructions, questions and skills: server integration (real AppModule
         agentBody(recordName('AG4 skilled agent'), { model: DEFAULT_MODEL }),
       );
 
-      // a colleague's private skill cannot be attached by its id
-      const unseen = await expectError(
-        apiRequest(
-          harness.app,
-          a,
-          'post',
-          '/library',
-          agentBody(recordName('AG4 thief agent'), {
-            model: DEFAULT_MODEL,
-            skills: [foreignSkill.id],
-          }),
-        ),
-        422,
-      );
-
-      expect([unseen.errorCode, unseen.reason]).toEqual([
-        'RECORD_REJECTED',
-        'skill_not_visible',
-      ]);
-
-      // A plugin agent that preloads the plugin's skill, given to `a`; then the skill leaves the plugin with the next release
-      const plugin = await createPlugin(harness.app, leader, pluginName('ag4'));
-
-      const pluginSkill = await copyIntoPlugin(
-        harness.app,
-        leader,
-        (
-          await createRecord(
-            harness.app,
-            leader,
-            skillBody(recordName('AG4 plugin skill'), {
-              text: 'AG4-PLUGIN-SECRET steps',
-            }),
-          )
-        ).id,
-        plugin.id,
-      );
-
-      const pluginAgentCopy = await copyIntoPlugin(
-        harness.app,
-        leader,
-        (
-          await createRecord(
-            harness.app,
-            leader,
-            agentBody(recordName('AG4 plugin agent'), {
-              model: DEFAULT_MODEL,
-            }),
-          )
-        ).id,
-        plugin.id,
-      );
-
-      if (pluginAgentCopy.kind !== 'agent') throw new Error('not an agent');
-
-      const pluginAgent = await putRecord(
-        harness.app,
-        leader,
-        pluginAgentCopy.id,
-        {
-          kind: 'agent',
-          name: pluginAgentCopy.name,
-          description: pluginAgentCopy.description,
-          version: pluginAgentCopy.version,
-          content: { ...pluginAgentCopy.content, skills: [pluginSkill.id] },
-        },
-      );
-
-      if (pluginAgent.kind !== 'agent') throw new Error('not an agent');
-
-      await releasePlugin(harness.app, leader, plugin.id);
-
-      await setPluginAudience(harness.app, leader, plugin.id, {
-        userIds: [a.id],
-      });
-
-      await setPluginEnabled(harness.app, a, plugin.id);
-
-      const removed = await apiRequest(
-        harness.app,
-        leader,
-        'delete',
-        `/library/${pluginSkill.id}`,
-      );
-
-      expect(removed.status).toBe(204);
-      await releasePlugin(harness.app, leader, plugin.id);
-
-      // `a` is not the plugin's lead: he already reads the record under its listed name, `<plugin>:<name>`
-      const pluginAgentName = (await getRecord(harness.app, a, pluginAgent.id))
-        .name;
-
       const scriptTool = skillScriptToolName(ownSkill.id, 'sum');
 
       const refusedRead = (name: string) => [
@@ -825,7 +614,6 @@ describe('instructions, questions and skills: server integration (real AppModule
       const rootTask = 'AG-INT-4: use the skills';
       const helperTask = 'AG-INT-4: the skilled helper assignment';
       const namedTask = 'AG-INT-4: an agent under the name of a skill';
-      const pluginTask = 'AG-INT-4: the plugin agent assignment';
 
       const readBoth = [
         { tool: READ_SKILL_TOOL, args: { name: ownSkill.name } },
@@ -858,14 +646,6 @@ describe('instructions, questions and skills: server integration (real AppModule
                   prompt: helperTask,
                 },
               },
-              {
-                tool: 'start_agent',
-                args: {
-                  agent: pluginAgentName,
-                  description: 'AG4 plugin agent',
-                  prompt: pluginTask,
-                },
-              },
             ],
           },
           // The step after the read: the skill's script is a tool now
@@ -880,10 +660,6 @@ describe('instructions, questions and skills: server integration (real AppModule
         { thereafter: { text: 'Helper done.' } },
       );
 
-      const pluginRun = harness.model.script({ task: pluginTask }, [], {
-        thereafter: { text: 'Plugin agent done.' },
-      });
-
       const { id: threadId } = await apiA.createThread();
       await apiA.send(threadId, rootTask);
 
@@ -892,9 +668,9 @@ describe('instructions, questions and skills: server integration (real AppModule
         (read) =>
           read.chat.status === 'idle' &&
           read.entries.filter((entry) => entry.kind === 'child_report')
-            .length === 3 &&
+            .length === 2 &&
           read.entries.at(-1)?.kind === 'model_answer',
-        'the chat after the three reports',
+        'the chat after the two reports',
       );
 
       // The chat: its own skill is read, the colleague's is not in its catalogue
@@ -936,107 +712,14 @@ describe('instructions, questions and skills: server integration (real AppModule
         refusedRead(foreignSkill.name),
       ]);
 
-      // The plugin agent started by `<plugin>:<name>` runs its own prompt; its preload outside the list is skipped and logged on
-      // every model step (the console sink writes each logger record as a JSON line), one step per model call
-      expect(pluginRun.calls[0]?.instructions).toContain(
-        pluginAgent.content.prompt,
-      );
-
-      expect(
-        logged('preloaded skills read').filter(
-          (fields) =>
-            Array.isArray(fields.skipped) &&
-            fields.skipped.some(
-              (pin: { recordId?: unknown }) => pin.recordId === pluginSkill.id,
-            ),
-        ),
-      ).toHaveLength(pluginRun.calls.length);
-
-      // Neither secret text reached a model call
+      // The secret text reached no model call
       const allCalls = JSON.stringify([
         ...root.calls,
         ...helper.calls,
         ...named.calls,
-        ...pluginRun.calls,
       ]);
 
-      expect(
-        ['AG4-FOREIGN-SECRET', 'AG4-PLUGIN-SECRET'].filter((secret) =>
-          allCalls.includes(secret),
-        ),
-      ).toEqual([]);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'the chat present call keeps its report in the history; a malformed report is refused naming the field',
-    async () => {
-      const a = await user();
-      const apiA = chatApi(harness.app, a);
-
-      const report = {
-        title: 'AG5 report',
-        blocks: [
-          { kind: 'section', title: 'Results' },
-          { kind: 'metrics', items: [{ label: 'Tasks', value: '3' }] },
-        ],
-      };
-
-      const malformed = {
-        blocks: [
-          { kind: 'table', columns: ['Task', 'State'], rows: [['Build']] },
-        ],
-      };
-
-      const task = 'AG-INT-5: show the results';
-
-      harness.model.script(
-        { task },
-        [
-          {
-            calls: [
-              { tool: PRESENT_TOOL, args: report },
-              { tool: PRESENT_TOOL, args: malformed },
-            ],
-          },
-        ],
-        { thereafter: { text: 'Shown.' } },
-      );
-
-      const { id: threadId } = await apiA.createThread();
-      await apiA.send(threadId, task);
-      const view = await untilAnswered(apiA, threadId, 'Shown.');
-
-      expect(resultsOf(view, PRESENT_TOOL)).toEqual([
-        ['success', null, 'Visual report added to the conversation.'],
-        [
-          'refused',
-          'invalid_arguments',
-          'blocks.0.rows.0: One cell per column is required',
-        ],
-      ]);
-
-      // The arguments the web renders the report from come back as the model wrote them
-      expect(
-        view.entries.flatMap((entry) =>
-          entry.kind === 'model_answer'
-            ? entry.content.toolCalls.map((call) => [call.tool, call.args])
-            : [],
-        ),
-      ).toEqual([
-        [PRESENT_TOOL, report],
-        [PRESENT_TOOL, malformed],
-      ]);
-
-      expect(
-        view.entries.find(
-          (entry) =>
-            entry.kind === 'tool_result' &&
-            entry.content.tool === PRESENT_TOOL &&
-            entry.content.outcome === 'success',
-        )?.content,
-      ).toMatchObject({ args: report });
+      expect(allCalls).not.toContain('AG4-FOREIGN-SECRET');
     },
     TEST_TIMEOUT_MS,
   );

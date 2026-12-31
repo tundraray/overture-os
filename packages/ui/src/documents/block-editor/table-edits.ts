@@ -25,7 +25,7 @@ export function cellAt(doc: Node, table: Block, place: number): Cell | null {
   return null;
 }
 
-/** A Markdown table always has its header, a row under it and a column. */
+/** The menu leaves a table its header, a row under it and a column. */
 export function canEditTable(
   { node }: Block,
   { row }: Cell,

@@ -102,7 +102,6 @@ function parkedCall(
     callId,
     origin: { kind: 'model' },
     answerSeq: Math.min(...records.map(({ seq }) => seq)),
-    position: 0,
     tool,
     server,
     args: sent?.args ?? args,

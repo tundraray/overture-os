@@ -11,11 +11,8 @@ import {
   ThreadFilesResponseSchema,
   ThreadSummarySchema,
   TrackerTaskViewSchema,
-  type ConversationView,
   type MentionRef,
 } from '@overture-os/contracts';
-
-import { ConversationsService } from '../src/chat/threads/conversations.service';
 
 import { runModel } from './support/access';
 import {
@@ -26,7 +23,6 @@ import {
   userEntries,
   type ChatApi,
   type Method,
-  type UserEntry,
 } from './support/api';
 import { chatReplies, type ChatReply } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -37,14 +33,6 @@ import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 const TEST_TIMEOUT_MS = 180_000;
 /** The model of the file's built-in records: the chat runs on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
-
-/** The user's message with this text. */
-function entryWith(view: ConversationView, text: string): UserEntry {
-  const found = userEntries(view).find((entry) => entry.content.text === text);
-  if (found === undefined) throw new Error(`No message "${text}"`);
-
-  return found;
-}
 
 /** The text of the user's message as the model read it in the call: the last user message with `marker`. */
 function modelRead(reply: ChatReply, call: number, marker: string): string {
@@ -506,28 +494,14 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   );
 
   it(
-    'the history lists each own sent text once, starred first, by pages; a message a task sent at its time stays out',
+    'the history lists each own sent text once; the texts of a deleted conversation leave',
     async () => {
-      const a = await user();
-      const b = await user();
-      const api = chatApi(harness.app, a);
-      const apiB = chatApi(harness.app, b);
+      const api = chatApi(harness.app, await user());
       replies.on('[cc3]', { text: 'CC3 ok.' });
       const weekly = '[cc3] send the weekly report';
       const queue = '[cc3] check the queue';
-      const instruction = '[cc3] instruction of a task';
 
-      // The oldest: twenty texts of their own conversation
-      const fillers = Array.from(
-        { length: 20 },
-        (_, index) => `[cc3] filler ${String(index + 1).padStart(2, '0')}`,
-      );
-
-      const { id: fillerThread } = await api.createThread();
-      for (const filler of fillers) await api.send(fillerThread, filler);
-      await untilMessagesAnswered(api, fillerThread, fillers.length);
-
-      // The same text in two conversations, another user's too; a message of a task at its time
+      // The same text in two conversations
       const { id: first } = await api.createThread();
       await api.send(first, queue);
       await untilMessagesAnswered(api, first, 1);
@@ -536,95 +510,21 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const { id: second } = await api.createThread();
       await api.send(second, weekly);
       await untilMessagesAnswered(api, second, 1);
-      const { id: bThread } = await apiB.createThread();
-      await apiB.send(bThread, weekly);
-      await untilMessagesAnswered(apiB, bThread, 1);
-      const trackerTaskId = randomUUID();
 
-      await harness.app
-        .get(ConversationsService)
-        .sendWithoutKey(
-          second,
-          a.id,
-          { text: instruction, tools: [], installationId: null },
-          { trackerTaskId },
-        );
-
-      const secondView = await untilMessagesAnswered(api, second, 2);
-
-      expect(entryWith(secondView, instruction).content).toMatchObject({
-        trackerTaskId,
-        files: [],
-        mentions: [],
-      });
-
-      const rows = async (query = '') =>
-        (await prompts(api, query)).prompts.map(
-          ({ text, threadId, starred }) => [text, threadId, starred],
-        );
-
-      const newestFillers = [...fillers]
-        .reverse()
-        .map((filler) => [filler, fillerThread, false]);
+      const rows = async () =>
+        (await prompts(api)).prompts.map(({ text, threadId, starred }) => [
+          text,
+          threadId,
+          starred,
+        ]);
 
       expect(await rows()).toEqual([
         [weekly, second, false],
         [queue, first, false],
-        ...newestFillers.slice(0, 18),
       ]);
 
-      expect(await rows(`threadId=${second}`)).toEqual([
-        [weekly, second, false],
-      ]);
-
-      const searched = await prompts(api, 'q=WEEKLY');
-      expect(searched.prompts.map(({ text }) => text)).toEqual([weekly]);
-      expect(searched.prompts[0]?.marks).not.toEqual([]);
-
-      // A star on the older message stars the text; the second page goes on in the unstarred group
-      const firstWeekly = entryWith(await api.history(first), weekly).seq;
-      const secondWeekly = entryWith(secondView, weekly).seq;
-      await star(api, 'put', first, firstWeekly);
-      const page = await prompts(api);
-
-      expect(
-        page.prompts.map(({ text, threadId, starred }) => [
-          text,
-          threadId,
-          starred,
-        ]),
-      ).toEqual([
-        [weekly, second, true],
-        [queue, first, false],
-        ...newestFillers.slice(0, 18),
-      ]);
-
-      expect(page.nextCursor).not.toBeNull();
-
-      expect(
-        (
-          await prompts(
-            api,
-            `cursor=${encodeURIComponent(page.nextCursor ?? '')}`,
-          )
-        ).prompts.map(({ text }) => text),
-      ).toEqual(newestFillers.slice(18).map(([text]) => text));
-
-      expect((await api.history(second)).starredSeqs).toEqual([secondWeekly]);
-
-      // Taken off through the other message: off every message of the text
-      await star(api, 'delete', second, secondWeekly);
-      expect((await api.history(first)).starredSeqs).toEqual([]);
-      expect((await rows())[0]).toEqual([weekly, second, false]);
-
-      // A star only in a deleted conversation stars nothing; that conversation's texts leave
-      await star(api, 'put', first, firstWeekly);
       await api.deleteThread(first);
-
-      expect((await rows()).slice(0, 2)).toEqual([
-        [weekly, second, false],
-        [fillers[19], fillerThread, false],
-      ]);
+      expect(await rows()).toEqual([[weekly, second, false]]);
     },
     TEST_TIMEOUT_MS,
   );

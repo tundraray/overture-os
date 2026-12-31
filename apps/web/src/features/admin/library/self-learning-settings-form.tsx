@@ -46,8 +46,6 @@ const NUMBER_FIELDS = [
   inputMode: 'numeric' | 'decimal';
 }[];
 
-type NumberField = (typeof NUMBER_FIELDS)[number]['name'];
-
 const valuesOf = (
   settings: SelfLearningSettings,
 ): SelfLearningSettingsValues => ({
@@ -88,25 +86,15 @@ function vectorStoreMoved(
   );
 }
 
-/** Called after `selfLearningSettingsRules` passed, so every text reads as a number. */
 async function save(values: SelfLearningSettingsValues): Promise<void> {
-  const numberOf = (field: NumberField): number => {
-    const value = parseDecimal(values[field]);
-    if (value === null) {
-      throw new Error(`Self-learning settings: ${field} was sent unchecked`);
-    }
-
-    return value;
-  };
-
   await adminApi.selfLearning.save({
-    memoryIndexTokens: numberOf('memoryIndexTokens'),
-    trainingCapUsd: numberOf('trainingCapUsd'),
+    memoryIndexTokens: parseDecimal(values.memoryIndexTokens),
+    trainingCapUsd: parseDecimal(values.trainingCapUsd),
     nightlyReview: values.nightlyReview,
-    trainingAttempts: numberOf('trainingAttempts'),
-    trainingPastTasks: numberOf('trainingPastTasks'),
-    qualityThreshold: numberOf('qualityThreshold'),
-    qualityDrop: numberOf('qualityDrop'),
+    trainingAttempts: parseDecimal(values.trainingAttempts),
+    trainingPastTasks: parseDecimal(values.trainingPastTasks),
+    qualityThreshold: parseDecimal(values.qualityThreshold),
+    qualityDrop: parseDecimal(values.qualityDrop),
     vectorStore: vectorStoreBodyOf(values),
   });
 }

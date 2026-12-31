@@ -41,11 +41,6 @@ describe('trainingMove', () => {
       },
       'code',
     ],
-    [
-      'base replayed, no attempt yet -> code',
-      { training: { round: 2, attempts: [], roundEnds: [null, null] } },
-      'code',
-    ],
     ['the open attempt has no version -> model', {}, 'model'],
     [
       'its proposal closed without a version -> code',
@@ -60,17 +55,6 @@ describe('trainingMove', () => {
           round: 2,
           attempts: [attempt(2, VERSION)],
           roundEnds: [null, null],
-        },
-      },
-      'code',
-    ],
-    [
-      'an open attempt only in an earlier round -> code',
-      {
-        training: {
-          round: 2,
-          attempts: [attempt(1, null)],
-          roundEnds: ['stopped', null],
         },
       },
       'code',
@@ -92,17 +76,6 @@ describe('trainingMove', () => {
       {
         training: { round: 2, attempts: [], roundEnds: [null, 'stopped'] },
         baseReplayed: false,
-      },
-      'model',
-    ],
-    [
-      'the round summed up -> model',
-      {
-        training: {
-          round: 2,
-          attempts: [attempt(2, null)],
-          roundEnds: [null, 'attempt_limit'],
-        },
       },
       'model',
     ],

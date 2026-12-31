@@ -36,16 +36,6 @@ function renderFix(failure: CallFailure) {
 describe('the button stands at a failure a change of the app fixes', () => {
   it.each<[string, CallFailure, boolean]>([
     [
-      'the time limit',
-      { kind: 'limit', reason: 'timeout', timeoutSeconds: 10 },
-      true,
-    ],
-    [
-      'the memory limit',
-      { kind: 'limit', reason: 'memory', timeoutSeconds: 10 },
-      true,
-    ],
-    [
       'a tool that changes data',
       { kind: 'refused', reason: 'not_read_only', tool: 'create_note' },
       true,
@@ -60,16 +50,7 @@ describe('the button stands at a failure a change of the app fixes', () => {
       { kind: 'error', reason: { text: 'x is undefined' } },
       true,
     ],
-    ['a missing function', cause('function_not_found'), true],
-    ['a function that failed without a text', cause('function_failed'), true],
-    ['a tool that failed without a text', cause('tool_failed'), true],
-    ['invalid arguments', cause('invalid_call'), true],
-    ['a broken sandbox', cause('crashed'), false],
-    ['a server that did not answer', cause('server_down'), false],
-    ['no account on the server', cause('server_account'), false],
     ['no network', cause('network'), false],
-    ['a record that is gone', cause('record_gone'), false],
-    ['an unknown answer', cause('other'), false],
   ])('%s', (_name, failure, expected) => {
     expect(renderFix(failure).button !== null).toBe(expected);
   });

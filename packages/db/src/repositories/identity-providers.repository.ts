@@ -59,11 +59,7 @@ export class IdentityProvidersRepository {
   /** The enabled providers in creation order, as the sign-in page shows them. */
   listEnabled() {
     return this.db.client
-      .select({
-        id: identityProviders.id,
-        name: identityProviders.name,
-        type: identityProviders.type,
-      })
+      .select({ id: identityProviders.id, name: identityProviders.name })
       .from(identityProviders)
       .where(eq(identityProviders.enabled, true))
       .orderBy(...CREATION_ORDER);

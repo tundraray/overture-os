@@ -174,8 +174,6 @@ export interface ScriptedAnswer {
   readonly latch?: Latch;
   /** Waited on after the text parts streamed, so a step is held with its text already in the feed. */
   readonly latchAfterText?: Latch;
-  /** The answer ends at the output length limit: the double reports `finishReason: 'length'`. */
-  readonly cutOff?: true;
 }
 
 /**
@@ -340,15 +338,6 @@ function resolveWaiters(
   }
 }
 
-function finishReasonOf(
-  cutOff: true | undefined,
-  callCount: number,
-): 'length' | 'tool-calls' | 'stop' {
-  if (cutOff) return 'length';
-
-  return callCount > 0 ? 'tool-calls' : 'stop';
-}
-
 /**
  * Answers a call as the provider would stream it: after the latch (if any), each text part goes to
  * `onText` in order, then, after `latchAfterText` (if any), the generation with the tool calls
@@ -382,7 +371,7 @@ async function streamAnswer(
   }
 
   return {
-    finishReason: finishReasonOf(answer.cutOff, calls.length),
+    finishReason: calls.length > 0 ? 'tool-calls' : 'stop',
     text: parts.join(''),
     reasoning: [],
     toolCalls: calls,
@@ -1149,8 +1138,7 @@ export interface LibraryDoubleEdit {
 /**
  * The `RecordLibrary` double (the `RecordLibrary` port): records and
  * their versions in memory, and the changes an author or an admin makes while runs go on. A record is visible
- * to its owner always, to others while they are its audience. A
- * version is never dropped: a removed record's conversations still read theirs.
+ * to its owner always, to others while they are its audience.
  *
  * Given a database (`useDatabase`), the double writes the rows of every agent and version it gives out into
  * `agents` and `agent_versions` at the first read that gives them out (`ON CONFLICT (id) DO NOTHING`), so a
@@ -1164,7 +1152,6 @@ export interface LibraryDouble extends RecordLibrary {
   add(record: LibraryDoubleRecord): string;
   /** Saves a new version. */
   edit(recordId: string, change: LibraryDoubleEdit): void;
-  remove(recordId: string): void;
   /**
    * Writes and reads the rows through `db` from now on; the returned release stops that, unless another
    * database was given since.
@@ -1308,7 +1295,7 @@ export function createLibraryDouble(): LibraryDouble {
       author:
         record.ownerId === null
           ? null
-          : { id: record.ownerId, name: record.ownerName, disabled: false },
+          : { id: record.ownerId, name: record.ownerName },
       mine: viewerId !== null && record.ownerId === viewerId,
       shared: record.shared,
       offerInChat: record.offerInChat,
@@ -1381,10 +1368,6 @@ export function createLibraryDouble(): LibraryDouble {
           : { kind: 'deep_agent', content: current.content });
 
       record.versionId = addVersion(record, body);
-    },
-    remove(recordId) {
-      stored(recordId);
-      records.delete(recordId);
     },
     useDatabase(database) {
       db = database;
@@ -1477,7 +1460,6 @@ export interface ToolCallRow {
   readonly taskId: string;
   readonly callId: string;
   readonly answerSeq: number;
-  readonly position: number;
   readonly tool: string;
   readonly server: string | null;
   readonly args: unknown;
@@ -1493,16 +1475,15 @@ export interface ToolCallRow {
 }
 
 /**
- * The tool calls of an agent, by answer and position, folded from its whole history in `messages`
- * (every entry after `seq` 0) by the package's own `foldCalls` — one row per call, whatever was compacted since.
+ * The tool calls of an agent, in the order they were made, folded from its whole history in `messages`
+ * by the package's own `foldCalls` — one row per call, whatever was compacted since.
  */
 export async function toolCallRowsOf(
   db: Database,
   agentId: string,
 ): Promise<ToolCallRow[]> {
-  const entries = await new History(new MessagesRepository(new Db(db))).after(
+  const entries = await new History(new MessagesRepository(new Db(db))).all(
     agentId,
-    0,
   );
 
   return foldCalls(entries).map(({ sentAt, result, ...call }) => {

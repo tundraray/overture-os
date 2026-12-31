@@ -24,6 +24,7 @@ import {
   SavingSwitch,
   settingsHeading,
   StateBadge,
+  useRecordDialog,
   type DataTableColumn,
   type DataTableRow,
   type Formatter,
@@ -36,7 +37,6 @@ import { adminApi } from '@/features/admin/admin-api';
 import { logger } from '@/lib/logger';
 
 import { ModelDialog } from './model-dialog';
-import { useRecordDialog } from './use-record-dialog';
 
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
   PRICE_FIELDS.map((field) => format.number(prices[field], 'usdPrice'));

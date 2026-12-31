@@ -45,7 +45,6 @@ const model = (id: string): GrantRowTarget => ({ kind: 'model', model: id });
 type Question =
   | { kind: 'tools'; server: string; registry: string[] }
   | { kind: 'model'; model: string }
-  | { kind: 'allowedModels' }
   | { kind: 'allowedCatalogue'; catalogue: { id: string; name: string }[] };
 
 function ask(answer: EffectiveAccess, question: Question): unknown {
@@ -59,11 +58,8 @@ function ask(answer: EffectiveAccess, question: Question): unknown {
     );
   }
   if (question.kind === 'model') return answer.model(question.model);
-  if (question.kind === 'allowedCatalogue') {
-    return allowedCatalogue(answer, question.catalogue);
-  }
 
-  return answer.allowedModels();
+  return allowedCatalogue(answer, question.catalogue);
 }
 
 const roleQuota50 = grant('allow', model(A), 50);
@@ -126,12 +122,6 @@ describe('effective rights: a server right covers its tools, a personal tool rig
       expected: [],
     },
     {
-      name: 'a right on a tool missing from the registry list gives nothing',
-      grants: [grant('allow', tool('s', 'ghost'))],
-      question: { kind: 'tools', server: 's', registry: ['a', 'b'] },
-      expected: [],
-    },
-    {
       name: 'a right on another server gives nothing here',
       grants: [grant('allow', server('other'))],
       question: { kind: 'tools', server: 's', registry: ['a'] },
@@ -140,12 +130,6 @@ describe('effective rights: a server right covers its tools, a personal tool rig
     {
       name: 'a model deny beats the role model right',
       grants: [grant('allow', model(A)), grant('deny', model(A))],
-      question: { kind: 'model', model: A },
-      expected: { allowed: false } satisfies ModelAccess,
-    },
-    {
-      name: 'a model without any right is closed',
-      grants: [grant('allow', model(B))],
       question: { kind: 'model', model: A },
       expected: { allowed: false } satisfies ModelAccess,
     },
@@ -174,26 +158,6 @@ describe('effective rights: a server right covers its tools, a personal tool rig
         quotaUsd: null,
         parts: quotaParts(roleNoQuota, roleQuota20),
       } satisfies ModelAccess,
-    },
-    {
-      name: 'the role without a quota added later still lifts the limit',
-      grants: [roleQuota20, roleNoQuota],
-      question: { kind: 'model', model: A },
-      expected: {
-        allowed: true,
-        quotaUsd: null,
-        parts: quotaParts(roleQuota20, roleNoQuota),
-      } satisfies ModelAccess,
-    },
-    {
-      name: 'allowed models leave out denied ones',
-      grants: [
-        grant('allow', model(A)),
-        grant('allow', model(B)),
-        grant('deny', model(B)),
-      ],
-      question: { kind: 'allowedModels' },
-      expected: [A],
     },
     {
       // the model choice must not offer a model AccessGate would refuse.

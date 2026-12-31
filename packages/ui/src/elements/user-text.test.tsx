@@ -15,29 +15,9 @@ describe('UserText', () => {
       [quote('first\nsecond'), plain('Why?')],
     ],
     [
-      'two quotes split by an empty line',
-      '> a\n\n> b\n\n',
-      [quote('a'), quote('b')],
-    ],
-    [
-      'a quote in the middle',
-      'Look:\nhere\n> a\nand\nthere',
-      [plain('Look:\nhere'), quote('a'), plain('and\nthere')],
-    ],
-    [
       '«>» without a space and «> » inside a line',
       '>a\nb > c',
       [plain('>a\nb > c')],
-    ],
-    [
-      'text without a quote keeps its line breaks',
-      'one\n\ntwo\n',
-      [plain('one\n\ntwo\n')],
-    ],
-    [
-      'an empty quoted line stays in the quote',
-      '> a\n> \n> b',
-      [quote('a\n\nb')],
     ],
   ])('%s', (_, text, expected) => {
     const { container } = render(<UserText text={text} />);

@@ -12,7 +12,7 @@ import {
   descendantOf,
   descendantsOf,
   hasOpenQuestion,
-  messagePayload,
+  resumeOf,
   revivedInputOf,
   runningScriptsOf,
   scriptTasksOf,
@@ -210,7 +210,8 @@ export function createMessageAgentTool(deps: {
         recipientId: target.taskId,
         kind: AgentMessageKindSchema.enum.agent_message,
         payload: {
-          ...messagePayload(args.message, target, targetParent),
+          text: args.message,
+          ...resumeOf(target, targetParent),
           fromAgentId: caller.agentId,
         },
         revive: true,

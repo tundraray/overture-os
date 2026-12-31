@@ -172,13 +172,6 @@ export interface DeepAgentRun {
   readonly brief: DeepAgentBrief;
 }
 
-export interface HistoryRequest extends AgentRef {
-  /** Entries with a greater `seq`; 0 by default. */
-  readonly afterSeq?: number;
-  /** At most this many entries. */
-  readonly limit: number;
-}
-
 /**
  * A window of the user's history: the last `limit` shown entries, the `limit` before `beforeSeq`,
  * or the `limit` after `afterSeq`; at most one of the two numbers.

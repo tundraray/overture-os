@@ -3,12 +3,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import type { Db } from '@overture-os/db';
-import { newUser, waitFor } from '@overture-os/db/testing';
-import type {
-  StepContext,
-  StepResult,
-  TaskInterruptHookInput,
-} from '@overture-os/runtime';
+import { newUser } from '@overture-os/db/testing';
+import type { StepContext, StepResult } from '@overture-os/runtime';
 
 import type { TaskHandler } from '../src/steps/step-contract';
 
@@ -39,17 +35,15 @@ const LATE_NOTE = 'late-step';
 /** The task row and its interrupt messages as the transaction open where it is read sees them. */
 interface TaskSeen {
   readonly attempt: number;
-  readonly status: string;
   readonly interruptMessages: number;
 }
 
 async function taskSeen(db: Db, taskId: string): Promise<TaskSeen> {
   const { rows } = await db.client.execute<{
     attempt: number;
-    status: string;
     interruptMessages: number;
   }>(sql`
-    SELECT t.attempt, t.status,
+    SELECT t.attempt,
            (SELECT count(*)::int FROM app.runtime_inbox i
              WHERE i.recipient_id = t.task_id AND i.kind = ${INTERRUPT_KIND}) AS "interruptMessages"
       FROM app.runtime_tasks t WHERE t.task_id = ${taskId}`);
@@ -108,108 +102,15 @@ async function heldTask(
   };
 }
 
-describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
+describe('the interrupt hook of the runtime', () => {
   afterAll(closeRuntimeDb);
 
   it(
-    'the interrupt hook runs after the fence in the interrupt transaction; a hook that throws rolls back only its writes and the interrupt commits; a second handler is refused',
+    'an interrupt hook that throws rolls back only its writes and the interrupt commits',
     async () => {
       const ownerId = await newUser();
 
-      // Row A - Given: a hook that reads the task row in its call and writes its own row; a task held in its step
-      const orderingType = uniqueType('int4-ordering');
-      const orderingGates = createGateBook();
-
-      const ordering = await createRuntimeHarness({
-        handlers: [heldTaskHandler(orderingType, orderingGates)],
-      });
-
-      const hookName = `test.int4-hook-${orderingType}`;
-      const calls: { input: TaskInterruptHookInput; seen: TaskSeen }[] = [];
-
-      ordering.interruptHooks.register(hookName, async (input) => {
-        calls.push({
-          input,
-          seen: await taskSeen(ordering.runtimeDb, input.taskId),
-        });
-
-        await writeHookRow(ordering.runtimeDb, input.taskId);
-      });
-
-      let orderingTaskId: string | undefined;
-
-      try {
-        const { taskId, attemptBefore } = await heldTask(
-          ordering,
-          orderingType,
-          ownerId,
-          orderingGates,
-        );
-
-        orderingTaskId = taskId;
-
-        // When: the task is interrupted
-        await expect(
-          ordering.tasks.interrupt(taskId, ownerId, {
-            kind: INTERRUPT_KIND,
-            payload: { by: 'test' },
-          }),
-        ).resolves.toBe('interrupted');
-
-        // Then: the hook was called once with the task, inside the transaction after the fence and the message
-        expect(calls).toEqual([
-          {
-            input: { taskId, rootId: taskId, ownerId, type: orderingType },
-            seen: {
-              attempt: attemptBefore + 1,
-              status: 'queued',
-              interruptMessages: 1,
-            },
-          },
-        ]);
-
-        // Then: its row is committed with the interrupt
-        expect((await handlerRowsOf([taskId])).map((row) => row.note)).toEqual([
-          HOOK_NOTE,
-        ]);
-
-        // When: the held step answers late; Then: the fence rejects it, and only the hook's row is there
-        orderingGates.of(taskId).open();
-
-        await waitFor(
-          async () =>
-            ordering.logs.filter(
-              (record) =>
-                record.message ===
-                  'step result rejected: the attempt is no longer current' &&
-                record.fields.taskId === taskId,
-            ),
-          (records) => records.length === 1,
-          'the late step result to be rejected',
-        );
-
-        expect((await handlerRowsOf([taskId])).map((row) => row.note)).toEqual([
-          HOOK_NOTE,
-        ]);
-
-        // Row C - When: a second hook is registered under another name; Then: it is refused, the first stays
-        expect(() =>
-          ordering.interruptHooks.register(
-            `${hookName}-second`,
-            async () => {},
-          ),
-        ).toThrow(/already registered/);
-
-        expect(ordering.interruptHooks.current()?.name).toBe(hookName);
-      } finally {
-        if (orderingTaskId !== undefined) {
-          orderingGates.of(orderingTaskId).open();
-        }
-
-        await ordering.close();
-      }
-
-      // Row B - Given: a hook that writes its row and then throws; a task held in its step
+      // Given: a hook that writes its row and then throws; a task held in its step
       const throwingType = uniqueType('int4-throwing');
       const throwingGates = createGateBook();
 

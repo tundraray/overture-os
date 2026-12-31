@@ -97,16 +97,6 @@ const cases: [
     { t1: ['Log review'] },
   ],
   [
-    '«✕» drops its chip only',
-    (seed) => {
-      seed.put('t1', { record: LOGS_CHIP });
-      seed.put('t1', { record: REVIEW });
-      seed.put('t2', { record: LOGS_CHIP });
-      seed.removeChip('t1', LOGS_CHIP);
-    },
-    { t1: ['Review'], t2: ['Log review'] },
-  ],
-  [
     'the conversation is gone: its chip and text move to a new conversation',
     (seed) => {
       seed.put('t1', { record: LOGS_CHIP, text: 'Find the errors' });

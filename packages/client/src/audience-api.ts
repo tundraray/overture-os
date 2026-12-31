@@ -34,7 +34,10 @@ export const audienceApi = {
   /** The administrator's full page of users. */
   users: (page: UserPageQuery): Promise<AdminUserPage> =>
     apiRequest({ path: usersPath(page), schema: AdminUserPageSchema }),
-  /** What "Share" picks from: a user who is not an administrator gets only active users in this shape. */
-  shareUsers: (page: UserPageQuery): Promise<ShareUserPage> =>
-    apiRequest({ path: usersPath(page), schema: ShareUserPageSchema }),
+  /** What "Share" picks from, the first page alone: a user who is not an administrator gets only active users. */
+  shareUsers: (query: string): Promise<ShareUserPage> =>
+    apiRequest({
+      path: usersPath({ query, cursor: null }),
+      schema: ShareUserPageSchema,
+    }),
 };

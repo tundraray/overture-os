@@ -52,47 +52,15 @@ const newModel = (providers: readonly ModelProviderView[]): ModelValues =>
   newModelValues(providers.length === 1 ? providers[0].name : null);
 
 /**
- * An edit sends the name and the fields of the model's own purpose that changed; `null` erases a description, a
- * window or an output limit. Prices and levels are built in the contract's key order, so their JSON compares them.
+ * An edit sends every field of the model's own purpose; `null` erases a description, a window, an output limit or the
+ * long-request prices.
  */
-function updateBodyOf(
-  model: CatalogModel,
-  values: ModelValues,
-): UpdateCatalogModelBody {
+function updateBodyOf(values: ModelValues): UpdateCatalogModelBody {
   const name = values.name.trim();
-  if (model.purpose === 'embedding') {
-    return { name, inputUsdPerMTok: embeddingPriceOf(values) };
-  }
 
-  const next = chatFieldsOf(values);
-
-  const same = (a: unknown, b: unknown): boolean =>
-    JSON.stringify(a) === JSON.stringify(b);
-
-  return {
-    name,
-    ...(same(next.prices, model.prices) ? {} : { prices: next.prices }),
-    ...(same(next.longContext, model.longContext)
-      ? {}
-      : { longContext: next.longContext }),
-    ...(same(next.reasoningLevels, model.reasoningLevels)
-      ? {}
-      : { reasoningLevels: next.reasoningLevels }),
-    ...(next.vision === model.vision ? {} : { vision: next.vision }),
-    ...(next.contextWindowTokens === model.contextWindowTokens
-      ? {}
-      : { contextWindowTokens: next.contextWindowTokens }),
-    ...(next.maxOutputTokens === model.maxOutputTokens
-      ? {}
-      : { maxOutputTokens: next.maxOutputTokens }),
-    ...(next.toolCalling === model.toolCalling
-      ? {}
-      : { toolCalling: next.toolCalling }),
-    ...(next.pdfInput === model.pdfInput ? {} : { pdfInput: next.pdfInput }),
-    ...(next.description === model.description
-      ? {}
-      : { description: next.description }),
-  };
+  return values.purpose === 'embedding'
+    ? { name, inputUsdPerMTok: embeddingPriceOf(values) }
+    : { name, ...chatFieldsOf(values) };
 }
 
 /** Adding a model: provider, purpose, the name at the provider with the id it makes. */
@@ -325,7 +293,7 @@ export function ModelDialog({
     }
 
     try {
-      await adminApi.models.update(model.id, updateBodyOf(model, values));
+      await adminApi.models.update(model.id, updateBodyOf(values));
     } catch (error) {
       if (
         isApiRequestError(error) &&

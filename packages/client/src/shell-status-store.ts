@@ -50,7 +50,7 @@ export type ShellStatusState = {
   history: Readonly<Record<string, HistoryStatus>>;
   /** The last `list({ after })` call failed. */
   loadMoreFailed: boolean;
-  /** A title poll is running for the thread, keyed by remoteId. */
+  /** The thread waits for its title from the server, keyed by remoteId. */
   titleWaiting: Readonly<Record<string, true>>;
   /** Local activity time (ms since epoch) of a thread list item, keyed by item id. */
   activityAt: Readonly<Record<string, number>>;

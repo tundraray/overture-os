@@ -17,10 +17,7 @@ export function modelError(
   model: string,
   reason?: ModelProviderInvalidReason | ModelDefaultInvalidReason,
 ): HttpException {
-  return httpErrorWith(code, {
-    ...(reason === undefined ? {} : { reason }),
-    model,
-  });
+  return httpErrorWith(code, { reason, model });
 }
 
 /** 400 VALIDATION_FAILED: an update of a catalogue model names fields of the other purpose. */

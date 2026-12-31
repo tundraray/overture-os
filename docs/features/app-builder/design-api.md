@@ -565,14 +565,14 @@ sequenceDiagram
     end
     Web->>Api: GET /api/apps/appId/consent
     Api->>DB: согласие Бориса на версию
-    Api-->>Web: version и consented false
+    Api-->>Web: consented false
     Note over Web: экран согласия вместо дашборда
     Web->>Api: POST /api/apps/appId/consent с version
     alt версия не действующая
         Api-->>Web: 409 RECORD_VERSION_CONFLICT
     else версия действующая
         Api->>DB: строка app_consents
-        Api-->>Web: version и consented true
+        Api-->>Web: consented true
     end
     Web->>Api: POST /api/apps/appId/code/errorsByService с args
     Api->>DB: согласие Бориса на версию
@@ -699,7 +699,7 @@ flowchart TB
 
 **`AppConsentBody`** — тело `POST /api/apps/:appId/consent`: `version` — номер версии, которую видел смотрящий.
 
-**`AppConsentState`** — ответ маршрутов согласия: `version` — действующая версия приложения, `consented` — есть ли у смотрящего согласие на неё (у владельца всегда `true`).
+**`AppConsentState`** — ответ маршрутов согласия: `consented` — есть ли у смотрящего согласие на действующую версию приложения (у владельца всегда `true`).
 
 **`AppFunctionResult`** — `value`: значение, которое вернула функция, или `null`.
 
@@ -796,3 +796,4 @@ erDiagram
 | 1.11 | 2026-12-26 | По коду: приложения на экране стоят в разделе Space (KD-1, Contract Definitions) |
 | 1.12 | 2026-12-30 | По коду: запуск кода — метод `RunCodeTool.codeRun` |
 | 1.13 | 2026-12-31 | По коду: маршруты коллекций берут приложение из `AppsService.personalApp` |
+| 1.14 | 2026-12-31 | По коду: поля `AppConsentState` |

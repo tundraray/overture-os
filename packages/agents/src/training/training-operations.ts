@@ -37,7 +37,7 @@ export interface TrainingStartRequest {
   readonly agentId: string;
   readonly title: string;
   readonly firstMessage: string;
-  readonly baseVersion: { readonly id: string; readonly number: number };
+  readonly baseVersionId: string;
   readonly goal: string | null;
   readonly capUsd: number;
   readonly pastTasks: number;
@@ -66,7 +66,7 @@ export class TrainingOperations {
       RuntimeModelCallsRepository,
       'sumRuns'
     >,
-    @Inject(History) private readonly history: Pick<History, 'after'>,
+    @Inject(History) private readonly history: Pick<History, 'all'>,
     @Inject(TrainingsRepository)
     private readonly trainingRows: Pick<
       TrainingsRepository,
@@ -87,14 +87,14 @@ export class TrainingOperations {
    * conversation, the title, the pool, the `trainings` row and the audit record. A taken key writes nothing.
    */
   async start(request: TrainingStartRequest): Promise<TrainingStart> {
-    const { ownerId, agentId, baseVersion, capUsd } = request;
+    const { ownerId, agentId, baseVersionId, capUsd } = request;
     const startedAt = Date.now();
     const result = await this.trainingStart(request);
 
     this.logger.info('agents.training.start answered', {
       ownerId,
       agentId,
-      baseVersionId: baseVersion.id,
+      baseVersionId,
       capUsd,
       outcome: 'ok',
       ...result,
@@ -109,7 +109,7 @@ export class TrainingOperations {
     agentId,
     title,
     firstMessage,
-    baseVersion,
+    baseVersionId,
     goal,
     capUsd,
     pastTasks,
@@ -166,7 +166,7 @@ export class TrainingOperations {
         await this.trainingRows.insert({
           id: trainingId,
           agentId,
-          baseVersionId: baseVersion.id,
+          baseVersionId,
           capUsd,
           goal,
           baseReplays: tasks.baseReplays,
@@ -189,7 +189,7 @@ export class TrainingOperations {
         ownerId,
         agentId,
         trainingId: created.agentId,
-        baseVersionId: baseVersion.id,
+        baseVersionId,
         capUsd,
         goalChars: goal?.length ?? 0,
         tasks: tasks.baseReplays.length,

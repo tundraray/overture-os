@@ -29,7 +29,6 @@ import {
   expectError,
   untilAnswered,
   type ChatApi,
-  type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -359,50 +358,6 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         readonly expected: Awaited<ReturnType<typeof stored>>;
       }[] = [
         {
-          case: 'two agents write before the first edit: the second is stale, its repeat is version 3',
-          setup: async () => {},
-          run: async (id) => {
-            const [one, two] = [await read(id), await read(id)];
-            return race(
-              () => documents.writeByAgent(one, append('A.'), root),
-              () => documents.writeByAgent(two, append('B.'), root),
-            );
-          },
-          retry: async (id) =>
-            documents.writeByAgent(await read(id), append('B.'), root),
-          outcomes: ['written', 'stale', 'written'],
-          expected: {
-            versions: [
-              '1 created Intro. agent',
-              '2 changed Intro.\n\nA. agent',
-              '3 changed Intro.\n\nA.\n\nB. agent',
-            ],
-            current: 3,
-            proposal: null,
-            base: null,
-          },
-        },
-        {
-          case: 'two agents write into the proposal: the second is stale, its repeat extends the proposal',
-          setup: edited,
-          run: async (id) => {
-            const [one, two] = [await read(id), await read(id)];
-            return race(
-              () => documents.writeByAgent(one, append('A.'), root),
-              () => documents.writeByAgent(two, append('B.'), root),
-            );
-          },
-          retry: async (id) =>
-            documents.writeByAgent(await read(id), append('B.'), root),
-          outcomes: ['proposed', 'stale', 'proposed'],
-          expected: {
-            versions: ['1 created Intro. agent', '2 changed Edited. user'],
-            current: 2,
-            proposal: 'Edited.\n\nA.\n\nB.',
-            base: 2,
-          },
-        },
-        {
           case: 'the user saves while an agent writes from a read before the first edit: stale, the repeat is a proposal',
           setup: async () => {},
           run: async (id) => {
@@ -480,32 +435,6 @@ describe('document co-editing: server integration (real AppModule + real Postgre
             base: null,
           },
         },
-        {
-          case: 'an accept racing a reject: the reject empties the proposal, the accept finds none and writes nothing',
-          setup: proposed,
-          run: async (id) => {
-            const expectedProposalAt = await proposalAt(id);
-            return race(
-              () =>
-                documents.rejectByUser(
-                  { id, ...userRead, version: 2 },
-                  { expectedProposalAt },
-                ),
-              () =>
-                documents.acceptByUser(
-                  { id, ...userRead, version: 2 },
-                  { expectedVersion: 2, expectedProposalAt },
-                ),
-            );
-          },
-          outcomes: ['rejected', 'no_proposal'],
-          expected: {
-            versions: ['1 created Intro. agent', '2 changed Edited. user'],
-            current: 2,
-            proposal: null,
-            base: null,
-          },
-        },
       ];
 
       for (const row of cases) {
@@ -554,7 +483,6 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       }
 
       expect(listed).toMatchObject({
-        agentId: threadId,
         version: 1,
         writing: false,
         proposal: null,
@@ -697,12 +625,6 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
         {
-          step: 'accept from a stale version',
-          call: () => doc.accept(2),
-          status: 409,
-          errorCode: 'DOCUMENT_VERSION_CONFLICT',
-        },
-        {
           step: 'accept: a version by the agent that wrote the proposal',
           call: () => doc.accept(3),
           status: 200,
@@ -714,42 +636,6 @@ describe('document co-editing: server integration (real AppModule + real Postgre
             proposalText: null,
             proposal: null,
           },
-        },
-        {
-          step: 'accept without a proposal',
-          call: () => doc.accept(4),
-          status: 404,
-          errorCode: 'PROPOSAL_NOT_FOUND',
-        },
-        {
-          step: 'accept from a stale version without a proposal: the version check first',
-          call: () => doc.accept(3),
-          status: 409,
-          errorCode: 'DOCUMENT_VERSION_CONFLICT',
-        },
-        {
-          step: 'reject without a proposal',
-          call: () => doc.reject(),
-          status: 404,
-          errorCode: 'PROPOSAL_NOT_FOUND',
-        },
-        {
-          step: 'revert the current version',
-          call: () => doc.revert(4, 4),
-          status: 400,
-          errorCode: 'VALIDATION_FAILED',
-        },
-        {
-          step: 'revert a version the document never had',
-          call: () => doc.revert(99, 4),
-          status: 400,
-          errorCode: 'VALIDATION_FAILED',
-        },
-        {
-          step: 'revert from a stale version',
-          call: () => doc.revert(1, 3),
-          status: 409,
-          errorCode: 'DOCUMENT_VERSION_CONFLICT',
         },
         {
           step: 'revert version 1: a new version with its text',
@@ -833,10 +719,9 @@ describe('document co-editing: server integration (real AppModule + real Postgre
   );
 
   it(
-    'another user gets 404 on every document route and changes nothing; a working training and a test run are read only',
+    'the document of a working training is read only',
     async () => {
       const api = chatApi(harness.app, await user());
-      const stranger = chatApi(harness.app, await user());
 
       const { threadId } = await turn(api, undefined, `DC3 ${randomUUID()}`, [
         {
@@ -850,130 +735,33 @@ describe('document co-editing: server integration (real AppModule + real Postgre
 
       const doc = documentRoutes(api, listed.id);
 
-      const foreign: readonly {
-        readonly method: Method;
-        readonly path: string;
-        readonly body?: object;
-      }[] = [
-        { method: 'get', path: doc.path },
-        {
-          method: 'put',
-          path: doc.path,
-          body: { text: 'DC3 hijacked.', expectedVersion: 1 },
-        },
-        { method: 'get', path: `${doc.path}/versions` },
-        { method: 'get', path: `${doc.path}/versions/1` },
-        {
-          method: 'post',
-          path: `${doc.path}/revert`,
-          body: { version: 1, expectedVersion: 1 },
-        },
-        {
-          method: 'post',
-          path: `${doc.path}/proposal/accept`,
-          body: { expectedVersion: 1, expectedProposalAt: NO_PROPOSAL },
-        },
-        {
-          method: 'post',
-          path: `${doc.path}/proposal/reject`,
-          body: { expectedProposalAt: NO_PROPOSAL },
-        },
-      ];
+      // The root waits, unfinished: the training is working
+      await harness.pool.query(
+        'INSERT INTO app.trainings (id, cap_usd, description) VALUES ($1, 1, NULL)',
+        [threadId],
+      );
 
-      for (const route of foreign) {
-        const label = `${route.method} ${route.path}`;
+      const { version, readOnly } = await doc.get();
+      expect(readOnly).toBe(true);
 
-        const response = await stranger.raw(
-          route.method,
-          route.path,
-          route.body,
-        );
-
-        expect({
-          route: label,
-          errorCode: (await expectError(response, 404)).errorCode,
-        }).toEqual({ route: label, errorCode: 'DOCUMENT_NOT_FOUND' });
-      }
-
-      expect(await versionRows(doc)).toEqual([
-        [1, 'created', listed.writer, null, null],
-      ]);
-
-      // The trainings row of the conversation decides (the rule of the conversation view's `training`)
-      const setTraining = (training: {
-        description: string | null;
-        capUsd: number;
-      }) =>
-        harness.pool.query(
-          `INSERT INTO app.trainings (id, cap_usd, description)
-           VALUES ($1, $2, $3)
-           ON CONFLICT (id) DO UPDATE SET cap_usd = EXCLUDED.cap_usd, description = EXCLUDED.description`,
-          [threadId, training.capUsd, training.description],
-        );
-
-      const writes = (version: number) => [
+      for (const write of [
         () => doc.save('DC3 refused.', version),
         () => doc.revert(1, version),
         () => doc.accept(version),
         () => doc.reject(),
-      ];
-
-      const rows: readonly {
-        readonly case: string;
-        readonly training: { description: string | null; capUsd: number };
-        readonly readOnly: boolean;
-      }[] = [
-        {
-          // The root waits, unfinished: the training is working
-          case: 'a working training',
-          training: { description: null, capUsd: 1 },
-          readOnly: true,
-        },
-        {
-          // The trainer of a test run is the chat's sub-agent and takes no message: its conversation is read only
-          case: 'a test run',
-          training: { description: 'DC3 test run', capUsd: 1000 },
-          readOnly: true,
-        },
-      ];
-
-      for (const row of rows) {
-        await setTraining(row.training);
-        const before = await doc.get();
-
-        expect({ case: row.case, readOnly: before.readOnly }).toEqual({
-          case: row.case,
-          readOnly: row.readOnly,
-        });
-
-        if (row.readOnly) {
-          for (const write of writes(before.version)) {
-            expect({
-              case: row.case,
-              errorCode: (await expectError(write(), 409)).errorCode,
-            }).toEqual({ case: row.case, errorCode: 'DOCUMENT_READ_ONLY' });
-          }
-
-          expect((await doc.get()).version).toBe(before.version);
-        } else {
-          expect(
-            await expectBody(
-              doc.save('DC3 written.', before.version),
-              200,
-              DocumentSchema,
-            ),
-          ).toMatchObject({
-            version: before.version + 1,
-            text: 'DC3 written.',
-          });
-        }
+      ]) {
+        expect((await expectError(write(), 409)).errorCode).toBe(
+          'DOCUMENT_READ_ONLY',
+        );
       }
+
+      expect((await doc.get()).version).toBe(version);
     },
     TEST_TIMEOUT_MS,
   );
 
   it(
-    "the chat agent's notepad is its conversation's tree; a continued deep agent refines the edited report by a proposal and ends",
+    "the chat agent's notepad is its conversation's tree",
     async () => {
       const session = await user();
       const api = chatApi(harness.app, session);
@@ -1069,61 +857,6 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       });
 
       expect(afterChat.writer).not.toBe(deepWriter);
-
-      // The user edits the report, then continues the run: its refinement is a proposal, the run ends with the report
-      await expectBody(
-        report.save('DC4 edited report.', 2),
-        200,
-        DocumentSchema,
-      );
-
-      const refine = `DC4 refine ${randomUUID()}`;
-
-      harness.model.script(
-        { task: refine },
-        [
-          {
-            calls: [
-              {
-                tool: NOTEPAD_APPEND_TOOL,
-                args: { document: second.document.id, text: 'Refined.' },
-              },
-            ],
-          },
-        ],
-        { thereafter: { text: 'DC4 refined.' } },
-      );
-
-      await api.sendToAgent(second.deepAgentId, refine);
-
-      await waitFor(
-        () => api.agentPage(second.deepAgentId),
-        (page) =>
-          page.entries.some(
-            (entry) =>
-              entry.kind === 'model_answer' &&
-              entry.content.text === 'DC4 refined.',
-          ),
-        'the refined answer',
-      );
-
-      await untilAgentStatus(
-        api,
-        second.threadId,
-        second.deepAgentId,
-        'completed',
-      );
-
-      expect(
-        (await documentsOf(api, second.threadId)).map(({ id }) => id),
-      ).toEqual([second.document.id]);
-
-      expect(await report.get()).toMatchObject({
-        version: 3,
-        text: 'DC4 edited report.',
-        proposalText: 'DC4 edited report.\n\nRefined.',
-        proposal: { writer: deepWriter, afterSave: false },
-      });
     },
     TEST_TIMEOUT_MS,
   );

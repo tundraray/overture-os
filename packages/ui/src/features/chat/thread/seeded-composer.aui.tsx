@@ -25,14 +25,13 @@ import {
   useShellServices,
   useThreadTaken,
 } from '../../../lib/shell';
-import { CLI_ICON, TEST_RUN_ICON } from '../../../shared';
+import { CLI_ICON, TEST_RUN_ICON, useCliUnavailable } from '../../../shared';
 import { RecordLabel } from '../../library/record-label';
 import {
   CliBlocked,
   CliFolder,
   CliPicker,
   CliStart,
-  useCliBlocked,
 } from '../cli/cli-composer';
 import { useCli } from '../cli/use-cli';
 
@@ -124,9 +123,11 @@ export const SeededComposer: FC<{
 
   const cliChip = chips.find(isCliChip);
   const feedCli = useCli().executor;
+  const cliUnavailable = useCliUnavailable();
   // The CLI the message goes to: the one a new chat starts with, or the conversation's own.
   const executor = cliChip?.cli ?? feedCli;
-  const blocked = useCliBlocked(cliChip?.cli);
+  // Why the chosen CLI cannot start a new chat here; null — it can, or none is chosen.
+  const blocked = cliChip === undefined ? null : cliUnavailable(cliChip.cli);
   const openMaterial = useOpenMaterial(target);
   const material = executor === null ? openMaterial : null;
   const materialNote = useMaterialNote(material);

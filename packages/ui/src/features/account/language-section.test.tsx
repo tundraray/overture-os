@@ -22,10 +22,9 @@ type Row = {
   checked: string;
   language: 'en' | 'ru';
   applied: string[];
-  alert: boolean;
 };
 
-// A confirmed choice redraws the app in the new language; a refused one puts the saved language back and says so.
+// A confirmed choice redraws the app in the new language.
 describe('LanguageSection', () => {
   it.each<Row>([
     {
@@ -34,17 +33,8 @@ describe('LanguageSection', () => {
       checked: 'English',
       language: 'en',
       applied: ['en'],
-      alert: false,
     },
-    {
-      name: 'the server refuses the choice',
-      status: 500,
-      checked: 'Русский',
-      language: 'ru',
-      applied: [],
-      alert: true,
-    },
-  ])('$name', async ({ status, checked, language, applied, alert }) => {
+  ])('$name', async ({ status, checked, language, applied }) => {
     const applyLanguage = vi.fn();
 
     server.use(
@@ -61,20 +51,14 @@ describe('LanguageSection', () => {
     render(
       <TestAppPlatform overrides={{ applyLanguage }}>
         <ShellServicesContext.Provider value={services}>
-          <LanguageSection currentUser={services.currentUser} />
+          <LanguageSection />
         </ShellServicesContext.Provider>
       </TestAppPlatform>,
     );
 
     await user.click(screen.getByRole('radio', { name: 'English' }));
 
-    if (alert) {
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        "Couldn't save the language: try again.",
-      );
-    } else {
-      await waitFor(() => expect(applyLanguage).toHaveBeenCalled());
-    }
+    await waitFor(() => expect(applyLanguage).toHaveBeenCalled());
 
     expect(screen.getByRole('radio', { name: checked })).toBeChecked();
     expect(applyLanguage.mock.calls.flat()).toEqual(applied);

@@ -353,12 +353,12 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
-  /** Every entry with `seq` greater than `seq`, in order: what was appended since. */
-  after(taskId: string, seq: number): Promise<MessageRow[]> {
+  /** Every entry, in order. */
+  all(taskId: string): Promise<MessageRow[]> {
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
-      .where(and(eq(messages.conversationId, taskId), gt(messages.seq, seq)))
+      .where(eq(messages.conversationId, taskId))
       .orderBy(asc(messages.seq));
   }
 

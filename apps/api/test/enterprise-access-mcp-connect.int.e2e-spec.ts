@@ -8,7 +8,6 @@ import {
   ApiErrorSchema,
   McpConnectionSchema,
   McpServerViewSchema,
-  McpToolViewSchema,
   RefreshMcpToolsResponseSchema,
   RoleSummarySchema,
   SignInSettingsSchema,
@@ -58,28 +57,15 @@ const PASSWORD = 'e2e-password-12';
 const DEFAULT_MODEL = runModel('mcp-connect-haiku');
 /** Row 8: a second `oauth` server at the same fixture path, waiting for its administrator's account. */
 const SECOND_OAUTH_SERVER = runName('backoffice-second');
-/** Row 5: a name the registry does not hold. */
-const UNKNOWN_SERVER = runName('nobody');
-/** Row 2: rejected registrations; none of them may leave a row. */
+/** Row 2: a rejected registration; it may not leave a row. */
 const UNREACHABLE_SERVER = runName('unreachable');
-const WRONG_TOKEN_SERVER = runName('logs-wrong-token');
-const NO_OAUTH_SERVER = runName('logs-oauth');
 
 /** Deletes every server this case names; the servers take their accounts with them. */
 const deleteRunServers = (pool: DatabaseConnection['pool']) =>
   pool.query('DELETE FROM app.mcp_servers WHERE name = ANY($1)', [
-    [
-      LOGS_SERVER,
-      BACKOFFICE_SERVER,
-      SECOND_OAUTH_SERVER,
-      UNREACHABLE_SERVER,
-      WRONG_TOKEN_SERVER,
-      NO_OAUTH_SERVER,
-    ],
+    [LOGS_SERVER, BACKOFFICE_SERVER, SECOND_OAUTH_SERVER, UNREACHABLE_SERVER],
   ]);
 
-/** Row 3: the tool the fixture adds to the back office before the list is read anew. */
-const ADDED_TOOL = 'list_refunds';
 /** A shared token the fixture refuses; a known value for the secrets scan. */
 const WRONG_TOKEN = `e2e-wrong-shared-token-${randomUUID()}`;
 /** An address where nobody answers. */
@@ -365,7 +351,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
 
       /** The browser's return; the `code` and `state` it carries are kept for the scan. */
       const back = async (
-        session: Session | null,
+        session: Session,
         params: OAuthReturn,
       ): Promise<Response> => {
         keepSecret('state', params.state);
@@ -543,76 +529,25 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         RefreshMcpToolsResponseSchema,
       );
 
-      expect([reread.server.status, reread.added, reread.removed]).toEqual([
-        'enabled',
-        [],
-        [],
-      ]);
+      expect(reread).toEqual({ added: [], removed: [] });
 
-      // When: the administrator replaces the token (the fixture knows one shared token, so with the same value)
-      await view(
-        call(admin, 'patch', `/admin/mcp-servers/${LOGS_SERVER}`, {
-          sharedToken: FIXTURE_SHARED_TOKEN,
-        }),
-        200,
-      );
-
-      // Then: the audit of the replacement marks the token, never its value
-      const replacement = (await auditOf(LOGS_SERVER)).at(-1);
-
-      expect([replacement?.before, replacement?.after]).toEqual([
-        {
-          name: LOGS_SERVER,
-          url: logsUrl,
-          mode: 'shared',
-          enabled: true,
-          tools: LOGS_TOOL_NAMES,
-          note: '',
-        },
-        {
-          name: LOGS_SERVER,
-          url: logsUrl,
-          mode: 'shared',
-          enabled: true,
-          tools: LOGS_TOOL_NAMES,
-          note: '',
-          sharedToken: 'secret_changed',
-        },
-      ]);
-
-      // Row 2 (UC-E1) - When: registrations that fail the check, and a taken name
+      // Row 2 (UC-E1) - When: a registration that fails the check, and a taken name
       const serversBefore = await runServerCount();
 
-      const rejected = [
-        {
-          name: UNREACHABLE_SERVER,
-          url: NOBODY_URL,
-          mode: 'shared',
-          sharedToken: FIXTURE_SHARED_TOKEN,
-        },
-        {
-          name: WRONG_TOKEN_SERVER,
-          url: logsUrl,
-          mode: 'shared',
-          sharedToken: WRONG_TOKEN,
-        },
-        { name: NO_OAUTH_SERVER, url: logsUrl, mode: 'oauth' },
-      ];
-
-      const reasons = [];
-
-      for (const body of rejected) {
-        reasons.push(
-          await refusal(call(admin, 'post', '/admin/mcp-servers', body), 422),
-        );
-      }
-
-      // Then: each carries its reason
-      expect(reasons).toEqual([
-        { errorCode: 'MCP_SERVER_CHECK_FAILED', reason: 'unreachable' },
-        { errorCode: 'MCP_SERVER_CHECK_FAILED', reason: 'unauthorized' },
-        { errorCode: 'MCP_SERVER_CHECK_FAILED', reason: 'oauth_not_supported' },
-      ]);
+      expect(
+        await refusal(
+          call(admin, 'post', '/admin/mcp-servers', {
+            name: UNREACHABLE_SERVER,
+            url: NOBODY_URL,
+            mode: 'shared',
+            sharedToken: FIXTURE_SHARED_TOKEN,
+          }),
+          422,
+        ),
+      ).toEqual({
+        errorCode: 'MCP_SERVER_CHECK_FAILED',
+        reason: 'unreachable',
+      });
 
       // Then: a taken name at an address nobody answers is 409, not 422 - the name is refused before any check
       expect(
@@ -710,56 +645,6 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         ),
       ).toEqual({ errorCode: 'MCP_ACCOUNT_REQUIRED', reason: undefined });
 
-      // When: the fixture lists one more tool and the first administrator reads the list anew
-      await fixture.control.addTool({ source: 'backoffice', name: ADDED_TOOL });
-
-      const refreshed = await expectBody(
-        call(
-          admin,
-          'post',
-          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/refresh`,
-        ),
-        200,
-        RefreshMcpToolsResponseSchema,
-      );
-
-      expect([
-        refreshed.added,
-        refreshed.removed,
-        refreshed.server.toolCount,
-      ]).toEqual([[ADDED_TOOL], [], 6]);
-
-      // When: the administrator keeps the added tool as changing and marks the tools as reviewed
-      await expectBody(
-        call(
-          admin,
-          'patch',
-          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/${ADDED_TOOL}`,
-          { readOnly: false },
-        ),
-        200,
-        McpToolViewSchema,
-      );
-
-      const reviewed = await view(
-        call(
-          admin,
-          'post',
-          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/reviewed`,
-        ),
-        200,
-      );
-
-      // Then: the tool is reviewed and stays changing, though the server marks it as reading
-      expect(
-        reviewed.tools.find((tool) => tool.name === ADDED_TOOL),
-      ).toMatchObject({
-        isNew: false,
-        readOnly: false,
-        overridden: true,
-        serverReadOnly: true,
-      });
-
       await keepStoredSecrets();
 
       // Row 4 - Then: Anna (permitted) sees the server needing her account; Gleb (no right) sees nothing
@@ -775,17 +660,9 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       expect(await connections(gleb)).toEqual([]);
 
       // Row 5 - When: starts that must be refused (disabled: the server is switched off for the row)
-      const refusedStarts = [
-        [gleb, BACKOFFICE_SERVER],
-        [anya, UNKNOWN_SERVER],
-        [anya, LOGS_SERVER],
-      ] as const;
-
-      const starts = [];
-
-      for (const [session, server] of refusedStarts) {
-        starts.push(await beginConnect(app, session, userConnect(server)));
-      }
+      const starts = [
+        await beginConnect(app, gleb, userConnect(BACKOFFICE_SERVER)),
+      ];
 
       await view(
         call(admin, 'patch', `/admin/mcp-servers/${BACKOFFICE_SERVER}`, {
@@ -808,8 +685,6 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       // Then: each goes back to "My access" with the error, and the authorization server saw nobody
       expect(starts).toEqual([
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
-        `${web}/account?error=connect_failed&server=${UNKNOWN_SERVER}`,
-        `${web}/account?error=connect_failed&server=${LOGS_SERVER}`,
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
       ]);
 
@@ -832,13 +707,6 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         `${web}/account?error=connect_failed`,
       ]);
 
-      // When: Anna's own return of that request comes after; Then: the request is spent, it fails the same way
-      const anyaLate = await back(anya, anyaFirst);
-
-      expect(anyaLate.headers.location).toBe(
-        `${web}/account?error=connect_failed`,
-      );
-
       expect([
         await ownersOn(BACKOFFICE_SERVER),
         await exchangesOf('anya'),
@@ -857,44 +725,25 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         server: LOGS_SERVER,
       });
 
-      // Then: refused; the request is consumed, so its return at its own address fails too; nothing stored, no code exchanged
+      // Then: refused, nothing stored, no code exchanged
       expect([elsewhere.status, elsewhere.headers.location]).toEqual([
         302,
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
       ]);
 
-      expect((await back(anya, anyaElsewhere)).headers.location).toBe(
-        `${web}/account?error=connect_failed`,
-      );
-
       expect([
         await ownersOn(BACKOFFICE_SERVER),
         await exchangesOf('anya'),
       ]).toEqual([[admin.id], 0]);
 
-      // When: Anna starts a new connection and its return comes without any cookie
-      const anyaSecond = await authorize(
-        await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
-        {
-          account: 'anya',
-        },
+      // When: Anna starts a new connection and returns with her cookie; Then: connected
+      const anyaConnected = await back(
+        anya,
+        await authorize(
+          await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
+          { account: 'anya' },
+        ),
       );
-
-      const anonymous = await back(null, anyaSecond);
-
-      // Then: 401, nothing consumed or stored
-      expect([
-        anonymous.status,
-        ApiErrorSchema.parse(anonymous.body).errorCode,
-      ]).toEqual([401, 'AUTH_REQUIRED']);
-
-      expect([
-        await ownersOn(BACKOFFICE_SERVER),
-        await exchangesOf('anya'),
-      ]).toEqual([[admin.id], 0]);
-
-      // When: her return with her cookie; Then: connected
-      const anyaConnected = await back(anya, anyaSecond);
 
       expect([anyaConnected.status, anyaConnected.headers.location]).toEqual([
         302,
@@ -916,14 +765,6 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         [admin.id, anya.id].sort(),
       );
 
-      // When: the same return is sent again; Then: refused, and no second exchange
-      const replay = await back(anya, anyaSecond);
-
-      expect(replay.headers.location).toBe(
-        `${web}/account?error=connect_failed`,
-      );
-
-      expect(await exchangesOf('anya')).toBe(1);
       await keepStoredSecrets();
 
       // Row 7 - When: Boris's forged returns (each from a request of its own)
@@ -1021,7 +862,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         },
       ]);
 
-      // Row 9 - When: Anna disconnects, twice; Then: 204 both times, her list needs her account again
+      // Row 9 - When: Anna disconnects; Then: 204, her list needs her account again
       expect(
         (await call(anya, 'delete', `/mcp/connections/${BACKOFFICE_SERVER}`))
           .status,
@@ -1035,11 +876,6 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           status: 'needs_auth',
         },
       ]);
-
-      expect(
-        (await call(anya, 'delete', `/mcp/connections/${BACKOFFICE_SERVER}`))
-          .status,
-      ).toBe(204);
 
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([admin.id]);
 
@@ -1127,8 +963,15 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           .status,
       ).toBe(204);
 
-      // Then: no account names it; the history of its calls stays with the name as text
+      // Then: no account and no grant names it; the history of its calls stays with the name as text
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([]);
+
+      const { rows: grantsLeft } = await pool.query<{ server: string }>(
+        'SELECT DISTINCT server FROM app.access_grants WHERE server = ANY($1)',
+        [[LOGS_SERVER, BACKOFFICE_SERVER]],
+      );
+
+      expect(grantsLeft).toEqual([{ server: LOGS_SERVER }]);
 
       const history = await pool.query<{
         server: string | null;

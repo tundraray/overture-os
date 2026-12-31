@@ -243,13 +243,10 @@ export class AccessService implements AccessGate {
     const month = monthOf(new Date());
     const { access, catalogue } = await this.allowedOf(ownerId);
 
-    const [spend, readiness] =
-      catalogue.length === 0
-        ? [new Map<string, number>(), new Map<string, ProviderReadiness>()]
-        : await Promise.all([
-            this.ledger.monthSpendByModel(ownerId, month),
-            readinessOf([...new Set(catalogue.map((model) => model.provider))]),
-          ]);
+    const [spend, readiness] = await Promise.all([
+      this.ledger.monthSpendByModel(ownerId, month),
+      readinessOf([...new Set(catalogue.map((model) => model.provider))]),
+    ]);
 
     // A model of a switched-off provider is not offered at all; a missing key still shows with its reason.
     const offered = catalogue.filter(
@@ -277,9 +274,7 @@ export class AccessService implements AccessGate {
           quotaUsd === null ? null : Math.max(0, quotaUsd - spentUsd),
         exhausted: quotaUsd !== null && quotaExhausted(spentUsd, quotaUsd),
         reasoningLevels: model.reasoningLevels,
-        vision: model.vision,
         toolCalling: model.toolCalling,
-        contextWindowTokens: model.contextWindowTokens,
         description: model.description,
         main: model.main,
       };
@@ -366,11 +361,9 @@ export class AccessService implements AccessGate {
    * The chat models allowed to the user and in the catalogue, by name then id, quota aside: the
    * list of "My access", whose top model is "the first allowed" of the model choice.
    */
-  async allowedModels(
-    ownerId: string,
-  ): Promise<{ id: string; name: string }[]> {
+  async allowedModels(ownerId: string): Promise<string[]> {
     const { catalogue } = await this.allowedOf(ownerId);
-    return catalogue.map(({ id, name }) => ({ id, name }));
+    return catalogue.map((model) => model.id);
   }
 
   /** The catalogue row of the default embedding model; `undefined` while none is chosen. */

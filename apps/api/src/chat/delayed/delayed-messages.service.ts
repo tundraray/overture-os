@@ -1,10 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 
-import {
-  ConversationOperations,
-  ShownMessages,
-  signalChange,
-} from '@overture-os/agents';
+import { ConversationOperations, signalChange } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   CLI_AGENT_TASK_TYPE,
@@ -37,8 +33,8 @@ import { ownedRoot } from '../threads/owned-root';
 
 import {
   claimSends,
-  shownDelayed,
   StoredDelayedMessageSchema,
+  toDelayedMessage,
   type ClaimSource,
 } from './delayed-message';
 
@@ -70,7 +66,6 @@ export class DelayedMessagesService implements OnModuleInit {
     private readonly cliAccess: CliAccessService,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
-    @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
     private readonly identity: IdentityDirectory,
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
@@ -151,8 +146,7 @@ export class DelayedMessagesService implements OnModuleInit {
       screen: screen ?? null,
     });
 
-    const [created] = await shownDelayed(this.shownMessages, ownerId, [row]);
-    return created!;
+    return toDelayedMessage(row);
   }
 
   /**

@@ -9,7 +9,6 @@ import {
   effectiveTheme,
   THEME_SECTION_ID,
   userApi,
-  type CurrentUserStore,
 } from '@overture-os/client';
 
 import {
@@ -26,14 +25,10 @@ import { useShellServices } from '../../lib/shell';
  * after a 204 the store knows the new own theme. A refusal returns the page and the check to the saved theme and says
  * so. It is the target of the menu's "Theme: …".
  */
-export function ThemeSection({
-  currentUser,
-}: {
-  currentUser: CurrentUserStore;
-}) {
+export function ThemeSection() {
   const t = useTranslations('account.theme');
   const { applyTheme, logger } = useAppPlatform();
-  const { announcer } = useShellServices();
+  const { announcer, currentUser } = useShellServices();
   const headingId = useId();
   const user = useStore(currentUser, (state) => state.user);
   /** The last choice while its save is in flight. */

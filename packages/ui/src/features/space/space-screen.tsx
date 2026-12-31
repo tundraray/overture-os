@@ -17,13 +17,13 @@ import { useAppPlatform, usePagedResource } from '../../lib';
 import {
   useFocusPageTitle,
   useReloadOnReconnect,
-  useShellServices,
   useSpaceFilter,
 } from '../../lib/shell';
 import { PageHeader } from '../../shared';
 import { CardGrid } from '../library/record-card';
 import { LoadingGroups, RecordGroup } from '../library/record-group';
 import { useInChat } from '../library/use-in-chat';
+import { useLibraryListRead } from '../library/use-library-list-read';
 
 import { SpaceCard } from './space-card';
 
@@ -57,18 +57,13 @@ export function SpaceScreen() {
   const t = useTranslations('space');
   const { navigate } = useAppPlatform();
   const inChat = useInChat();
-  const { libraryIndex } = useShellServices();
   const filter = useSpaceFilter();
   const askInChat = () => inChat({ text: t('askTemplate') });
 
   useFocusPageTitle();
 
-  useEffect(() => {
-    // The cards of the viewer's apps take what may be done to them from the library's list.
-    void libraryIndex.refresh();
-  }, [libraryIndex]);
-
-  useReloadOnReconnect({ reload: libraryIndex.refresh });
+  // The cards of the viewer's apps take what may be done to them from the library's list.
+  useLibraryListRead();
 
   return (
     <PageContainer variant="wide">

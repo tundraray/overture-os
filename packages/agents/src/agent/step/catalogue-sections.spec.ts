@@ -94,19 +94,3 @@ it('the names of the tools that cannot be called stay one escaped line of data e
     },
   ]);
 });
-
-// Red if a change of one server sends the tools of another again, or the line that ends a list fits two of them.
-it('two servers have sections of their own, and a change of one changes its section only', () => {
-  const logs = mcp('logs', 'Search the logs');
-  const before = sectionsOf([logs, mcp('wiki', 'Search the pages')]);
-  const after = sectionsOf([logs, mcp('wiki', 'Search all pages')]);
-
-  expect(before.map(({ text }) => text.split('\n')[0])).toEqual([
-    'Tools of server logs you may load with load_tools, by name:',
-    'Tools of server wiki you may load with load_tools, by name:',
-  ]);
-
-  expect(
-    after.filter(({ text }, index) => text !== before[index]?.text),
-  ).toMatchObject([{ key: 'tools:wiki' }]);
-});

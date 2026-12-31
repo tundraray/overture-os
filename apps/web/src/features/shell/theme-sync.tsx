@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 
-import { effectiveTheme, type CurrentUserStore } from '@overture-os/client';
-import { readTheme } from '@overture-os/ui';
+import { effectiveTheme } from '@overture-os/client';
+import { readTheme, useShellServices } from '@overture-os/ui';
 
 import { logger } from '@/lib/logger';
 import { chooseTheme } from '@/lib/theme';
@@ -15,7 +15,8 @@ import { chooseTheme } from '@/lib/theme';
  * the cookie — once per shell mount. Only that first read decides: a later change of the store is a save of the theme
  * section or the "Appearance" section, which apply the theme themselves.
  */
-export function ThemeSync({ currentUser }: { currentUser: CurrentUserStore }) {
+export function ThemeSync() {
+  const { currentUser } = useShellServices();
   const user = useStore(currentUser, (state) => state.user);
   const decided = useRef(false);
 

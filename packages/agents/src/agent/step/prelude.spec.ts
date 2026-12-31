@@ -11,7 +11,6 @@ const call = (callId: string): CallState => ({
   callId,
   origin: { kind: 'model' },
   answerSeq: 2,
-  position: 0,
   tool: 'create_issue',
   server: 'tracker',
   args: {},

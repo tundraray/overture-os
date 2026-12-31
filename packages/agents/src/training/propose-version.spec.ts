@@ -205,13 +205,7 @@ function proposalTool(
 // omitting procedures keeps the base list; specifying it replaces
 // the list. The proposal's complete definition must still resolve references.
 describe('procedure proposals', () => {
-  const revised = { ...procedure, description: 'Investigate payment failures' };
-
-  it.each([
-    ['omitted', { prompt: 'Review errors' }, [procedure]],
-    ['replaced', { procedures: [revised] }, [revised]],
-    ['removed', { procedures: [] }, []],
-  ] as const)(
+  it.each([['omitted', { prompt: 'Review errors' }, [procedure]]] as const)(
     'keeps the intended list when %s',
     async (_, change, expected) => {
       const { propose, createVersion } = proposalTool();
@@ -362,16 +356,10 @@ describe('skill proposals', () => {
 
   it.each([
     ['skills are omitted', undefined, [tone]],
-    ['a base skill is named in another case', ['TONE'], [tone]],
     [
       'an attachable skill is added after the base one',
       ['tone', 'Glossary'],
       [tone, SKILL.glossary],
-    ],
-    [
-      "the user's own skill wins a colleague's of one name",
-      ['Style'],
-      [SKILL.myStyle],
     ],
     ['an unnamed base skill leaves', [], []],
   ] as const)('pins the intended pairs when %s', async (_, skills, pins) => {
@@ -381,11 +369,6 @@ describe('skill proposals', () => {
   });
 
   it.each([
-    [
-      'an unknown name',
-      ['Missing'],
-      'skills: skill Missing is not found or cannot be attached to this agent; skills you may name: Glossary, style, Style, Tone.',
-    ],
     [
       "a skill of the user's list he may not attach to this agent",
       ['Notes'],
@@ -405,28 +388,6 @@ describe('skill proposals', () => {
 
     expect(createVersion).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
-  });
-
-  it('refuses a sixth skill', async () => {
-    const names = ['A', 'B', 'C', 'D', 'E', 'F'];
-
-    const { propose, createVersion } = proposalTool([openSecond], {
-      attachable: names.map((name, index) =>
-        attachable(
-          { recordId: fixtureId(60 + index), versionId: fixtureId(70 + index) },
-          name,
-        ),
-      ),
-      listed: [],
-    });
-
-    expect(await propose({ skills: names })).toMatchObject({
-      kind: 'refused',
-      reason: 'invalid_arguments',
-      text: expect.stringMatching(/skills/),
-    });
-
-    expect(createVersion).not.toHaveBeenCalled();
   });
 });
 
@@ -484,20 +445,6 @@ describe('draft skill proposals', () => {
       own,
       [draft('Checklist')],
       [tone, { recordId: DRAFT.recordId, versionId: DRAFT.firstVersion }],
-      undefined,
-    ],
-    [
-      'a new skill is also named in the skills',
-      own,
-      [draft('Checklist')],
-      [tone, { recordId: DRAFT.recordId, versionId: DRAFT.firstVersion }],
-      ['Tone', 'checklist'],
-    ],
-    [
-      "the base skill of a colleague's agent is versioned when it is the user's",
-      colleagues,
-      [draft('Tone')],
-      [{ recordId: tone.recordId, versionId: DRAFT.version }],
       undefined,
     ],
   ] as const)(

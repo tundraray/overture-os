@@ -180,13 +180,11 @@ export class MentionsService {
         threadId: row.rootId,
         title: row.title,
         threadTitle: row.rootTitle || null,
-        updatedAt: row.updatedAt.toISOString(),
       })),
       tasks: (await this.taskReader.read(tasks, ownerId)).map((reading) => ({
         id: reading.row.task.id,
         title: reading.row.task.title,
         state: stateOf(reading),
-        updatedAt: reading.row.task.updatedAt.toISOString(),
       })),
     };
   }
@@ -249,15 +247,15 @@ export class MentionsService {
     const entries: AgentHistoryEntry[] = [];
 
     for (;;) {
-      const page = await this.views.history({
+      const page = await this.views.window({
         agentId: threadId,
         ownerId,
         afterSeq: entries.at(-1)?.seq ?? 0,
         limit: HISTORY_PAGE_SIZE,
       });
 
-      entries.push(...page);
-      if (page.length < HISTORY_PAGE_SIZE) break;
+      entries.push(...page.entries);
+      if (page.entries.length < HISTORY_PAGE_SIZE) break;
     }
 
     return {

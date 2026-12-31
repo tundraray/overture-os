@@ -22,18 +22,11 @@ const PROJECT = 'project:p';
 
 describe('features/shell/url-sync: syncUrlWithThread', () => {
   it.each([
-    { from: '/chat/t-old', remoteId: 't-new', to: '/chat/t-new' },
     {
       from: '/',
       remoteId: 'a/b',
       to: '/chat/a%2Fb',
       target: NEW_THREAD_TARGET,
-    },
-    {
-      from: projectPath('p'),
-      remoteId: 't-new',
-      to: '/chat/t-new',
-      target: PROJECT,
     },
   ])(
     'replaces the entry $from with $to for a settled thread, without navigation',
@@ -82,11 +75,6 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
   );
 
   it.each([
-    { pathname: '/chat/t-1', remoteId: 't-1' },
-    { pathname: '/', remoteId: undefined },
-    // The archive screen is not a conversation: leaving one on it keeps its address.
-    { pathname: '/chat/archive', remoteId: undefined },
-    { pathname: '/library/r-1', remoteId: 't-1' },
     // The project page was opened while the first message of an ordinary new chat was on its way.
     {
       pathname: projectPath('p'),

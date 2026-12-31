@@ -1,4 +1,4 @@
-import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import {
   openSpendWindow,
@@ -164,7 +164,7 @@ export class TrainingService {
         target.activeVersion.number,
         goal,
       ),
-      baseVersion: target.activeVersion,
+      baseVersionId: target.activeVersion.id,
       goal,
       capUsd: trainingCapUsd,
       pastTasks: trainingPastTasks,
@@ -267,7 +267,6 @@ export class TrainingService {
     const roundEnd = training.roundEnds[training.round - 1] ?? null;
     const baseActive = target.activeVersion.id === training.baseVersionId;
     return {
-      agent: { id: target.agentId, name: target.name },
       // The latest round's start: the training's in round 1.
       startedAt: training.roundStartedAt.toISOString(),
       round: training.round,
@@ -298,7 +297,6 @@ export class TrainingService {
             ? this.textOf(texts, task.pastConversationId)
             : null,
           replay: await replay(task.replayId),
-          excluded: task.excluded,
         })),
       ),
       attempts: await Promise.all(
@@ -376,51 +374,39 @@ export class TrainingService {
         versionId: version.id,
       });
 
-    try {
-      // 409 TRAINING_NOT_ACTIVATABLE while it runs, for no assessed attempt of the round or once one is on.
-      if (version === undefined || attempt === undefined) {
-        throw httpError('TRAINING_NOT_ACTIVATABLE');
-      }
-
-      const activated = await this.activateFor(actor, target, {
-        trainingId: training.id,
-        version,
-        expectedNumber: base.number,
-        mark: (at) =>
-          this.trainings.update(training.id, {
-            attempts: training.attempts.map((each) =>
-              each === attempt
-                ? { ...attempt, activatedAt: at.toISOString() }
-                : each,
-            ),
-          }),
-      });
-
-      this.logger.info('training attempt activated', {
-        ...fields,
-        attempt: attempt.number,
-        outcome: 'ok',
-      });
-
-      return activated;
-    } catch (error) {
-      if (error instanceof HttpException) {
-        this.logger.info('training activation refused', {
-          ...fields,
-          outcome: 'refused',
-          reason: errorCodeOf(error),
-        });
-      }
-
-      throw error;
+    // 409 TRAINING_NOT_ACTIVATABLE while it runs, for no assessed attempt of the round or once one is on.
+    if (version === undefined || attempt === undefined) {
+      throw httpError('TRAINING_NOT_ACTIVATABLE');
     }
+
+    const activated = await this.activateFor(actor, target, {
+      trainingId: training.id,
+      version,
+      expectedNumber: base.number,
+      mark: () =>
+        this.trainings.update(training.id, {
+          attempts: training.attempts.map((each) =>
+            each === attempt
+              ? { ...attempt, activatedAt: new Date().toISOString() }
+              : each,
+          ),
+        }),
+    });
+
+    this.logger.info('training attempt activated', {
+      ...fields,
+      attempt: attempt.number,
+      outcome: 'ok',
+    });
+
+    return activated;
   }
 
   /**
    * The activation of a training's attempt or a test run's version by its starter after the caller's checks: one
    * transaction — the version's skill pairs
    * (`activateSkills`), the agent's pointer guarded by the expected active version — `stale` rolls back (409
-   * TRAINING_BASE_CHANGED) —, then the caller's mark with the activation's time and the audit.
+   * TRAINING_BASE_CHANGED) —, then the caller's mark of the activation and the audit.
    */
   async activateFor(
     actor: TrainingActor,
@@ -429,7 +415,7 @@ export class TrainingService {
       readonly trainingId: string;
       readonly version: AgentVersionRow;
       readonly expectedNumber: number;
-      readonly mark: (activatedAt: Date) => Promise<void>;
+      readonly mark: () => Promise<void>;
     },
   ): Promise<TrainingActivated> {
     const { trainingId, version, expectedNumber } = change;
@@ -451,8 +437,7 @@ export class TrainingService {
         );
       }
 
-      const activatedAt = new Date();
-      await change.mark(activatedAt);
+      await change.mark();
 
       await this.auditLog.record({
         kind: 'training_activate',
@@ -464,10 +449,7 @@ export class TrainingService {
         outcome: 'ok',
       });
 
-      return {
-        version: version.number,
-        activatedAt: activatedAt.toISOString(),
-      };
+      return { version: version.number };
     });
   }
 
@@ -581,14 +563,11 @@ export class TrainingService {
     row: TrainingRow,
     entries: readonly HistoryEntry[],
   ): Promise<TestRunSummary> {
-    const [status, pool, proposed, agent, takenAgent] = await Promise.all([
+    const [status, pool, proposed, agent] = await Promise.all([
       this.rootStatus(row.id),
       this.sessionTasks.list(row.id),
       this.agents.trainingVersions(row.id),
       row.agentId === null ? undefined : this.agents.findAny(row.agentId),
-      row.takenAgentId === null
-        ? undefined
-        : this.agents.findAny(row.takenAgentId),
     ]);
 
     return testRunSummary({
@@ -597,7 +576,6 @@ export class TrainingService {
       pool,
       proposed: proposed.length,
       agent,
-      takenAgent,
       entries,
     });
   }

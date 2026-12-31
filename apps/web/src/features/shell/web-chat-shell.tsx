@@ -58,7 +58,7 @@ export function WebChatShell({
           appWatches={
             <>
               <OtherUserWatch />
-              <ShellThemeSync />
+              <ThemeSync />
               <ProjectSidebarCookie drawnWith={defaultSidebarProject} />
               <LeaveGuardHistory />
               <PushNotifications />
@@ -91,12 +91,6 @@ function OtherUserWatch() {
   );
 
   return null;
-}
-
-/** A theme changed on another device or in the organisation takes over the page after the user is read. */
-function ShellThemeSync() {
-  const { currentUser } = useShellServices();
-  return <ThemeSync currentUser={currentUser} />;
 }
 
 /**

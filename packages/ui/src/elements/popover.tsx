@@ -36,14 +36,13 @@ function PopoverContent({
   side = 'bottom',
   sideOffset = 4,
   align = 'center',
-  alignOffset = 0,
   anchor,
   children,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'anchor'
+    'align' | 'side' | 'sideOffset' | 'anchor'
   >) {
   const sheet = useIsMobile();
   const t = useTranslations('common');
@@ -52,7 +51,6 @@ function PopoverContent({
       <PopoverPrimitive.Backdrop className={SHEET_BACKDROP} />
       <PopoverPrimitive.Positioner
         align={align}
-        alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
         anchor={anchor}

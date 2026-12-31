@@ -117,15 +117,8 @@ export class UsersService {
 
   /** The same page for a user's "Share": only active users, only what the picker shows. */
   async listForShare(query: AdminUserListQuery): Promise<ShareUserPage> {
-    const { page, nextCursor } = await this.page(
-      query,
-      UserStatusSchema.enum.active,
-    );
-
-    return {
-      users: page.map(({ id, name, email }) => ({ id, name, email })),
-      nextCursor,
-    };
+    const { page } = await this.page(query, UserStatusSchema.enum.active);
+    return { users: page.map(({ id, name, email }) => ({ id, name, email })) };
   }
 
   private async page(

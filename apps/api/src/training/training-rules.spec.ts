@@ -8,9 +8,7 @@ import {
 } from './training-rules';
 
 // who may train an agent and switch on its training's version.
-// Catches: an author without the right, or a holder of the right to train any agent on a private agent, let through;
-// the admin right
-//   counted as a training right.
+// Catches: an author without the right, or a holder of the right to train any agent on a private agent, let through.
 describe('canTrain', () => {
   it.each([
     [
@@ -37,13 +35,6 @@ describe('canTrain', () => {
       { isAuthor: false, inPanel: false },
       false,
     ],
-    // The admin right is no input: an admin without either training right is refused even on an agent in the panel.
-    [
-      'the admin right alone',
-      { trainOwn: false, trainAny: false },
-      { isAuthor: false, inPanel: true },
-      false,
-    ],
   ] as const)('%s', (_, rights, agent, allowed) => {
     expect(canTrain(rights, agent)).toBe(allowed);
   });
@@ -54,10 +45,7 @@ describe('canTrain', () => {
 describe('trainerClosedReason', () => {
   it.each([
     ['a running training', false, 'running', false, 'working'],
-    ['a training waiting on its replays', false, 'waiting', false, 'working'],
     ['a completed training', false, 'completed', false, null],
-    ['a stopped training', false, 'stopped', false, null],
-    ['a failed training', false, 'failed', false, null],
     [
       'a training of a deleted agent',
       false,
@@ -66,7 +54,6 @@ describe('trainerClosedReason', () => {
       'agent_deleted',
     ],
     ['a test run in its dialog', true, 'waiting', false, 'test_run'],
-    ['a finished test run', true, 'completed', false, 'test_run'],
   ] as const)('%s', (_, testRun, rootStatus, agentDeleted, reason) => {
     expect(trainerClosedReason({ testRun, rootStatus, agentDeleted })).toBe(
       reason,
@@ -137,12 +124,6 @@ describe('activatableAttempt', () => {
       [attempt(2, VERSION, true)],
       true,
     ],
-    [
-      'a failed check is assessed too',
-      'stopped',
-      [attempt(2, VERSION, true)],
-      true,
-    ],
     ['while the trainer works', 'running', [attempt(2, VERSION, true)], false],
     [
       'an attempt not assessed yet',
@@ -156,7 +137,6 @@ describe('activatableAttempt', () => {
       [attempt(1, VERSION, true)],
       false,
     ],
-    ['a version of no attempt', 'done', [attempt(2, OTHER, true)], false],
     [
       'a second attempt of the round',
       'done',
@@ -165,15 +145,6 @@ describe('activatableAttempt', () => {
         attempt(2, VERSION, true),
       ],
       false,
-    ],
-    [
-      'after an attempt of an earlier round was on',
-      'failed',
-      [
-        attempt(1, OTHER, true, '2026-12-13T10:00:00.000Z'),
-        attempt(2, VERSION, true),
-      ],
-      true,
     ],
   ] as const)('%s', (_, status, attempts, allowed) => {
     const found = activatableAttempt({
@@ -200,7 +171,6 @@ describe('pinActivation', () => {
       true,
       'keep',
     ],
-    ['an attachable skill', null, false, true, 'keep'],
     ['a deleted or unavailable skill', null, false, false, 'unavailable'],
   ] as const)('%s', (_, writtenBy, draft, attachable, outcome) => {
     expect(

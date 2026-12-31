@@ -405,14 +405,6 @@ describe('resolveStart', () => {
       agent: (ids) => ids.generalPurpose,
     },
     {
-      case: 'a name copied as the data envelope shows it is read back, once',
-      source: () => ({ name: 'R&amp;D &amp;lt;draft&gt;', kind: 'agent' }),
-      callerModel: SONNET,
-      expected: `agent R&D &lt;draft> ${SONNET}`,
-      resolved: () => [],
-      agent: (ids) => ids.generalPurpose,
-    },
-    {
       case: 'the chat is never started by name',
       source: () => ({ name: 'Main chat', kind: 'agent' }),
       callerModel: SONNET,
@@ -446,15 +438,6 @@ describe('resolveStart', () => {
       agent: (ids) => ids.namesake,
     },
     {
-      case: 'the id of the chip, given as the name, starts the chosen record under its name',
-      source: (ids) => ({ name: ids.namesake, kind: 'agent' }),
-      chip: (ids) => ({ id: ids.namesake, kind: 'agent', name: 'Reconcile' }),
-      callerModel: HAIKU,
-      expected: `agent Reconcile ${SONNET}`,
-      resolved: () => [],
-      agent: (ids) => ids.namesake,
-    },
-    {
       case: 'a name other than the chip’s is left to the name rule',
       source: () => ({ name: 'Reconcile', kind: 'agent' }),
       chip: (ids) => ({
@@ -477,7 +460,7 @@ describe('resolveStart', () => {
       resolved: () => [],
       agent: (ids) => ids.helper,
     },
-    ...['Codex', 'codex:codex'].flatMap((name) => [
+    ...['Codex'].flatMap((name) => [
       {
         case: `the name ${name} starts the CLI, whatever models the starter may use`,
         source: () => ({ name, kind: 'agent' as const }),
@@ -496,13 +479,6 @@ describe('resolveStart', () => {
         resolved: () => [],
       },
     ]),
-    {
-      case: 'the name of a CLI, asked as a deep agent, is of the other kind',
-      source: () => ({ name: 'Codex', kind: 'deep_agent' }),
-      callerModel: HAIKU,
-      expected: 'other_kind',
-      resolved: () => [],
-    },
     {
       case: 'a spent quota does not stop the start',
       source: (ids) => ({

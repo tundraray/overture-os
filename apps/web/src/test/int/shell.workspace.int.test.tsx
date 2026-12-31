@@ -21,39 +21,6 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 
-describe('Shell: workspace panel', () => {
-  it('the workspace is hidden on load; closing it by the panel button hides it and leaves focus on the header button', async () => {
-    // Arrange
-    server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
-    const user = userEvent.setup();
-
-    renderWithRuntime({
-      pathname: '/',
-      media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
-    });
-
-    // Act 1: load
-    await screen.findByText('No chats yet');
-
-    const toggle = screen.getByRole('button', { name: 'Open panel' });
-    expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-
-    // Act 2: open
-    await user.click(toggle);
-    const panel = screen.getByRole('complementary', { name: 'Panel' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-
-    // Act 3: close by the panel's «×»
-    await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
-
-    // Assert 2
-    expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(toggle).toHaveFocus();
-  });
-});
-
 describe('Shell: the beside conversation', () => {
   const SOURCE = fixtureId(81);
   const BRANCH = fixtureId(82);
@@ -286,79 +253,5 @@ describe('Shell: the beside conversation', () => {
     expect(panel.contains(mainPart)).toBe(false);
 
     expect(view.router.push).not.toHaveBeenCalled();
-  });
-
-  it('«To main chat» of an answer in the beside conversation sends its text as the main conversation’s next message', async () => {
-    const answer = 'The log collector failed at 03:12.';
-    const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
-
-    const entries = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'What failed overnight?' },
-      }),
-      historyEntry({ kind: 'model_answer', seq: 2, content: { text: answer } }),
-    ];
-
-    const sent: { threadId: unknown; body: unknown }[] = [];
-
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([thread]))),
-      http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
-      http.get(`${API}/api/threads/${SOURCE}/history`, () =>
-        HttpResponse.json(conversationView({ thread, entries })),
-      ),
-      http.get(`${API}/api/threads/${BRANCH}/history`, () =>
-        HttpResponse.json(
-          conversationView({
-            thread: threadSummary({ id: BRANCH, title: 'Analysis' }),
-            entries,
-          }),
-        ),
-      ),
-      http.post(`${API}/api/threads/${SOURCE}/fork`, () =>
-        HttpResponse.json(threadSummary({ id: BRANCH, title: 'Analysis' }), {
-          status: 201,
-        }),
-      ),
-      http.post(
-        `${API}/api/threads/:id/messages`,
-        async ({ params, request }) => {
-          sent.push({ threadId: params['id'], body: await request.json() });
-          return HttpResponse.json({ messageId: 'm-3' }, { status: 202 });
-        },
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderWithRuntime({ pathname: `/chat/${SOURCE}`, media: DESKTOP });
-    await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
-    const panel = await screen.findByRole('tabpanel', { name: 'Analysis' });
-
-    // Only the branch's answer has it; the main feed's answer has «Ask aside» instead.
-    const toMain = await within(panel).findByRole('button', {
-      name: 'To main chat',
-    });
-
-    expect(screen.getAllByRole('button', { name: 'To main chat' })).toEqual([
-      toMain,
-    ]);
-
-    await user.click(toMain);
-
-    expect(
-      await within(panel).findByRole('button', { name: 'Sent' }),
-    ).toBeInTheDocument();
-
-    expect(sent).toEqual([
-      { threadId: SOURCE, body: { text: answer, sendKey: expect.any(String) } },
-    ]);
-
-    const mainField = screen
-      .getAllByRole('textbox', { name: 'Message' })
-      .find((field) => !panel.contains(field));
-
-    expect(mainField).toHaveValue('');
   });
 });

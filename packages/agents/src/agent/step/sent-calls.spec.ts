@@ -7,7 +7,6 @@ import type {
 } from '@overture-os/db';
 import type { Task } from '@overture-os/runtime';
 
-import { foldCalls } from '../../session/call-state';
 import { History, type NewHistoryEntry } from '../../session/history';
 import { CallRecords } from '../../tools/call-records';
 import type { BackgroundRuns } from '../../tools/run-code/background-runs';
@@ -143,7 +142,7 @@ async function end(
     return [[callId, outcome, interruption ?? null]];
   });
 
-  return { results, closedRuns, history };
+  return { results, closedRuns };
 }
 
 // Catches: a letter that went out before the stop left without an outcome, so a repeat goes out unnoticed, and a call
@@ -204,15 +203,5 @@ describe('the end of an agent records the outcome of what it had sent', () => {
     );
 
     expect(closedRuns).toEqual(['run']);
-  });
-
-  it('the continuation finds nothing to close a second time', async () => {
-    const { history } = await end(
-      [answer(['sent', 'send_mail', 'mail']), card('sent'), sent('sent')],
-      'stopped',
-    );
-
-    const calls = foldCalls(await history.visible(END.taskId));
-    expect(calls.map(({ state }) => state)).toEqual(['done']);
   });
 });

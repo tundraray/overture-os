@@ -50,7 +50,7 @@ function filesOf(history: readonly HistoryEntry[]): ConversationFiles {
         ),
     } as unknown as FilesRepository,
     {} as SettingsRepository,
-    { after: async () => history } as unknown as History,
+    { all: async () => history } as unknown as History,
     {
       get: async () => ({ parentId: null, forkedThroughSeq: null }),
     } as unknown as Sessions,

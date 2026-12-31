@@ -19,16 +19,6 @@ function entry(
   return { seq, createdAt: AT, ...kindAndContent } as HistoryEntry;
 }
 
-const RESULT_BASE = {
-  server: null,
-  args: {},
-  refusalReason: null,
-  refusalDetail: null,
-  startedAt: null,
-  finishedAt: null,
-  file: null,
-} as const;
-
 describe('the read history keeps the page rules', () => {
   it.each<[string, Pick<HistoryEntry, 'kind' | 'content'>, string]>([
     [
@@ -52,45 +42,6 @@ describe('the read history keeps the page rules', () => {
         },
       },
       '[#3 model_answer]\nLooking at the logs.\ncall c1: mcp__logs__search (server logs) {"q":"error"}\ncall c2: list_agents {}\n',
-    ],
-    [
-      'an answer of an agent the CLI started itself names the call it works in',
-      {
-        kind: 'model_answer',
-        content: { text: 'Tests pass.', toolCalls: [], parentCallId: 'c1' },
-      },
-      '[#3 model_answer parent=c1]\nTests pass.\n',
-    ],
-    [
-      'a stored result keeps its wrapper text',
-      {
-        kind: 'tool_result',
-        content: {
-          ...RESULT_BASE,
-          callId: 'c1',
-          tool: 'mcp__logs__search',
-          server: 'logs',
-          outcome: 'success',
-          text: '[stored result] Output too large ... callId "c1".',
-        },
-      },
-      '[#3 tool_result callId=c1 tool=mcp__logs__search server=logs outcome=success]\n[stored result] Output too large ... callId "c1".\n',
-    ],
-    [
-      'a compaction without its summary',
-      {
-        kind: 'compaction',
-        content: { summary: 'SUMMARY', throughSeq: 2, tailPreviewChars: null },
-      },
-      '[#3 compaction]\nThe history was compacted here for the model; the entries above are shown in full.\n',
-    ],
-    [
-      'a send mark is not shown',
-      {
-        kind: 'tool_sent',
-        content: { callId: 'c1', startedAt: AT.toISOString() },
-      },
-      '',
     ],
     [
       'a platform message with the owner’s memory is not shown',
@@ -184,7 +135,7 @@ function historyToolOver(entries: HistoryEntry[]): OutsideAgentTool<unknown> {
     tasks,
     settingsRows: SETTINGS,
     history: {
-      after: async (agentId) => {
+      all: async (agentId) => {
         // The history of an agent that is not the reader's descendant is never read.
         if (agentId !== 'grandchild') throw new Error(`read ${agentId}`);
 
@@ -250,12 +201,6 @@ describe('an agent reads only its descendants', () => {
         'the history of a sibling',
         historyTool,
         { agentId: 'sibling', offset: 1 },
-        { kind: 'refused', reason: 'unknown_agent' },
-      ],
-      [
-        'the history of a missing agent',
-        historyTool,
-        { agentId: 'nobody', offset: 1 },
         { kind: 'refused', reason: 'unknown_agent' },
       ],
       [

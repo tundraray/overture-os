@@ -265,7 +265,7 @@
     "args": { "query": "Query", "path": "Path" }
   },
   "cli_web": { "title": "Web", "args": { "query": "Query", "url": "Address" } },
-  "cli_edit": { "title": "Edit file", "args": { "path": "File" } },
+  "cli_edit": { "title": "Edit file", "args": {} },
   "cli_tasks": { "title": "To-do list", "args": {} },
   "cli_mcp": { "title": "MCP", "args": {} },
   "cli_plan": { "title": "Plan", "args": {} },

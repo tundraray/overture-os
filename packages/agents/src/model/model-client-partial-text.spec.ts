@@ -63,7 +63,7 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
   const logger = silentLogger;
   return new ModelClient(
     turnClient,
-    { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
+    { record: async () => 'model-call-1' },
     logger,
     {
       model: async () => ALLOWED_VERDICT,
@@ -130,16 +130,6 @@ describe('ModelClient holds the text of a running agent call until the call ends
         end: 'answer',
         whileRunning: 'Hello',
         result: 'answer',
-      },
-    ],
-    [
-      'the call fails with model_error 503: nothing held afterwards',
-      {
-        parts: ['Start'],
-        streamsText: true,
-        end: 'model_error',
-        whileRunning: 'Start',
-        result: 'model_error',
       },
     ],
     [
@@ -278,14 +268,6 @@ describe('ModelClient takes the time of the first part of any kind', () => {
         { kind: 'text', at: '2026-12-12T10:00:05.000Z' },
       ],
       '2026-12-12T10:00:02.000Z',
-    ],
-    [
-      'tool call arguments first, text later',
-      [
-        { kind: 'toolArgs', at: '2026-12-12T10:00:03.000Z' },
-        { kind: 'text', at: '2026-12-12T10:00:06.000Z' },
-      ],
-      '2026-12-12T10:00:03.000Z',
     ],
   ])('%s', async (_, parts, firstTokenAt) => {
     const held = createLatch();

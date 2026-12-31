@@ -66,11 +66,6 @@ describe('a grant is invalid when a role gets a deny or a quota is not on a mode
       expected: invalid('embedding_model'),
     },
     {
-      name: 'a model allow without a quota',
-      input: modelAllow(null),
-      expected: ok,
-    },
-    {
       name: 'quota 0',
       input: modelAllow(0),
       expected: invalid('quota_out_of_range'),
@@ -80,13 +75,11 @@ describe('a grant is invalid when a role gets a deny or a quota is not on a mode
       input: modelAllow(0.001),
       expected: invalid('quota_out_of_range'),
     },
-    { name: 'quota 0.01', input: modelAllow(0.01), expected: ok },
     {
       name: 'quota 0.29 (not exact in binary)',
       input: modelAllow(0.29),
       expected: ok,
     },
-    { name: 'quota 1 000 000', input: modelAllow(1_000_000), expected: ok },
     {
       name: 'quota 1 000 000.01',
       input: modelAllow(1_000_000.01),

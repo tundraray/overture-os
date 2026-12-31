@@ -1,6 +1,4 @@
 import {
-  OAuthError,
-  OAuthErrorCode,
   ProtocolError,
   ProtocolErrorCode,
   SdkError,
@@ -32,12 +30,6 @@ describe('an MCP client error maps to its outcome and reason', () => {
       { kind: 'auth_required' },
     ],
     [
-      'a 401 of a personal token',
-      new UnauthorizedError(),
-      'token',
-      { kind: 'auth_required' },
-    ],
-    [
       'a 401 without a refresh hook, shared token',
       new UnauthorizedError(),
       'shared',
@@ -62,12 +54,6 @@ describe('an MCP client error maps to its outcome and reason', () => {
       { kind: 'failure', reason: 'connection_lost' },
     ],
     [
-      'a body cut mid-read',
-      new TypeError('terminated'),
-      'oauth',
-      { kind: 'failure', reason: 'connection_lost' },
-    ],
-    [
       'a request timeout',
       new SdkError(SdkErrorCode.RequestTimeout, 'Request timed out'),
       'shared',
@@ -86,21 +72,6 @@ describe('an MCP client error maps to its outcome and reason', () => {
       { kind: 'failure', reason: 'protocol_error' },
     ],
     [
-      'an unreadable response body',
-      new SyntaxError('Unexpected token < in JSON'),
-      'shared',
-      { kind: 'failure', reason: 'protocol_error' },
-    ],
-    [
-      'an OAuth error of the authorization server on a token refresh',
-      new OAuthError(
-        OAuthErrorCode.ServerError,
-        'HTTP 500: Invalid OAuth error response',
-      ),
-      'oauth',
-      { kind: 'failure', reason: 'protocol_error' },
-    ],
-    [
       'an unexpected content type',
       new SdkError(
         SdkErrorCode.ClientHttpUnexpectedContent,
@@ -109,27 +80,14 @@ describe('an MCP client error maps to its outcome and reason', () => {
       'shared',
       { kind: 'failure', reason: 'protocol_error' },
     ],
-    [
-      'an answer nested past what the client can check',
-      new RangeError('Maximum call stack size exceeded'),
-      'shared',
-      { kind: 'failure', reason: 'protocol_error' },
-    ],
   ] as const)('%s', (_case, error, mode, expected: McpFailure) => {
     expect(mcpFailureReason(error, mode)).toEqual(expected);
   });
 
-  it.each([
-    ['an error outside the client classes', new Error('a bug')],
-    [
-      'a TypeError that is not a fetch failure',
-      new TypeError('client.callTool is not a function'),
-    ],
-    [
-      'a RangeError that is not a stack overflow',
-      new RangeError('Invalid time value'),
-    ],
-  ])('%s propagates as a defect', (_case, error) => {
-    expect(() => mcpFailureReason(error, 'shared')).toThrow(error);
-  });
+  it.each([['an error outside the client classes', new Error('a bug')]])(
+    '%s propagates as a defect',
+    (_case, error) => {
+      expect(() => mcpFailureReason(error, 'shared')).toThrow(error);
+    },
+  );
 });

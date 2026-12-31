@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Hand } from 'lucide-react';
+import { Hand } from 'lucide-react';
 import { useMemo, useState, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
@@ -16,17 +16,13 @@ import { cn, useLogger } from '../lib';
 import { useShellServices } from '../lib/shell';
 
 import { isAccessLost } from './document-access';
+import { BackButton, focusOnAttach } from './document-parts';
 import { diffTextLines, keptText } from './line-diff';
 import { DiffSummary, TextDiff } from './text-diff';
 
 const DECIDE_EVENT = '[web-feed] document proposal';
 
 export type Decision = 'accept' | 'reject';
-
-/** The message of a gone proposal takes focus once drawn. */
-const focusOnAttach = (element: HTMLElement | null): void => {
-  element?.focus();
-};
 
 /**
  * The proposal block above the text (agent-report.md, part 12): who suggests and when, the
@@ -165,12 +161,7 @@ export function ProposalView({
   if (proposal === null || proposalText === null || notFound) {
     return (
       <section className="flex flex-col gap-2">
-        <div>
-          <Button variant="ghost" size="sm" onClick={onBack}>
-            <ArrowLeft aria-hidden className="size-3.5" />
-            {t('versions.backToDocument')}
-          </Button>
-        </div>
+        <BackButton label={t('versions.backToDocument')} onClick={onBack} />
         <p
           ref={focusOnAttach}
           tabIndex={-1}

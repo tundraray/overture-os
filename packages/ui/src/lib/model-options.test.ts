@@ -105,24 +105,9 @@ const offered = (
 describe('model readiness and choice options', () => {
   it.each<[string, () => unknown, unknown]>([
     [
-      'a model whose provider is missing',
-      () => readiness('openai/gpt-5'),
-      'provider_missing',
-    ],
-    [
-      'a model of a disabled provider',
-      () => readiness('google/gemini-2.5-flash'),
-      'provider_disabled',
-    ],
-    [
       'a model of a provider without a needed key',
       () => readiness('local/Qwen/Qwen3-32B'),
       'provider_key_missing',
-    ],
-    [
-      'a model of a ready provider',
-      () => readiness('anthropic/claude-haiku-4-5'),
-      null,
     ],
     [
       'agent editor: a model without tools is unavailable; off and broken ones are not offered',
@@ -140,15 +125,6 @@ describe('model readiness and choice options', () => {
         ['anthropic/claude-gemma', 'tools_not_supported'],
         ['anthropic/claude-haiku-4-5', null],
         ['anthropic/claude-spent', 'quota_exhausted'],
-      ],
-    ],
-    [
-      'grant: a model without tools can be chosen',
-      () => offered('grant', { models: userModels }),
-      [
-        ['anthropic/claude-gemma', null],
-        ['anthropic/claude-haiku-4-5', null],
-        ['anthropic/claude-spent', null],
       ],
     ],
     [

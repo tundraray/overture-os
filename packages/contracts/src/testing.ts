@@ -124,7 +124,6 @@ function agentView(
     depth: 1,
     name: 'researcher',
     origin: null,
-    firstRun: false,
     description: 'Agent',
     model: FIXTURE_MODEL,
     status: 'working',
@@ -357,9 +356,7 @@ export function confirmation(overrides: CardOverrides): Confirmation {
 /** What a chat model added without capabilities shows in "My access". */
 export const PLAIN_MY_MODEL = {
   reasoningLevels: [],
-  vision: false,
   toolCalling: true,
-  contextWindowTokens: null,
   description: null,
   main: false,
 } satisfies Partial<MyModel>;
@@ -560,7 +557,7 @@ export function recordSummary(
     offerInChat: false,
     builtinKey: null,
     mine: true,
-    author: { id: fixtureId(1), name: 'Anna Smith', disabled: false },
+    author: { id: fixtureId(1), name: 'Anna Smith' },
     audience: { roles: [] },
     plugin: null,
     enabled: null,

@@ -124,8 +124,6 @@ export const conversations = app.table(
     nextReasoning: text('next_reasoning'),
     /** The team member of a deep agent's version a subagent run is; null otherwise. */
     subagent: text('subagent'),
-    /** The owner had no earlier conversation on a version of the same agent. */
-    firstRun: boolean('first_run').notNull().default(false),
     /**
      * Entries up to this one are inherited: a subagent reads them from its parent, a forked root holds a copy
      * of its source's.
@@ -192,7 +190,7 @@ export const conversations = app.table(
     createdAt: createdAt(),
   },
   (t) => [
-    /** The owner's runs of an agent through its versions: the first-run mark and the chat listing's counts. */
+    /** The owner's runs of an agent through its versions: the counts of the chat listing. */
     index('conversations_owner_version_idx').on(t.ownerId, t.agentVersionId),
     /** The past tasks of an agent across every owner. */
     index('conversations_agent_version_idx').on(t.agentVersionId),

@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ScriptedReply } from '@overture-os/agents/testing';
 import {
   pinnedRecordIds,
-  RecordDetailSchema,
   type ConversationView,
   type RecordDetail,
   type UpdateRecordBody,
@@ -20,7 +19,7 @@ import {
   useRunModels,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   auditOfRecord,
@@ -44,12 +43,7 @@ import {
   recordToolCall,
   toolResultsOf,
 } from './support/record-tools';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 /** Bound of one row: a row runs a few chat turns of the scripted model. */
 const TEST_TIMEOUT_MS = 180_000;
@@ -99,15 +93,6 @@ async function newUser(roles: readonly RunRole[]): Promise<Session> {
   made.users.push(session.id);
   for (const role of roles) await role.add(session);
   return session;
-}
-
-/** `GET /api/admin/library/:id`. */
-function panelRecord(id: string): Promise<RecordDetail> {
-  return expectBody(
-    apiRequest(harness.app, admin, 'get', `/admin/library/${id}`),
-    200,
-    RecordDetailSchema,
-  );
 }
 
 /** The update body of a deep agent at its version, with the prompt given. */
@@ -241,10 +226,9 @@ describe('record tools: the chat is a second door into the library and opens it 
   }, TEST_TIMEOUT_MS);
 
   it(
-    '"rights": the chat refuses before any card a plugin record (read_only), a built-in record to a user (admin_only) and its delete to the administrator (builtin); nothing changes',
+    '"rights": the chat refuses to edit and delete a plugin record before any card (read_only); nothing changes',
     async () => {
-      // Given: A leads plugins and gives B his plugin with the deep agent R; B and A turned it on (only a turned-on plugin's
-      //   record is in A's own list, so his chat sees it: one not turned on answers as a missing record)
+      // Given: A leads plugins and gives B his plugin with the deep agent R, which B turned on
       const role = await newRole('records-int1a');
       const leads = await newRole('records-int1a-lead');
 
@@ -265,74 +249,41 @@ describe('record tools: the chat is a second door into the library and opens it 
         records: [inPlugin],
       } = await shareThroughPlugin(harness.app, a, [personal.id], {
         userIds: [b.id],
-        enabledBy: [b, a],
+        enabledBy: [b],
       });
 
       if (inPlugin === undefined) throw new Error('no plugin record');
 
-      const builtin = await panelRecord(BUILTIN.deepAgent.id);
+      const before = await getRecord(harness.app, a, inPlugin.id);
 
-      const readAll = async () => [
-        await getRecord(harness.app, a, inPlugin.id),
-        await panelRecord(builtin.id),
-      ];
-
-      const before = await readAll();
-
-      const auditBefore = await Promise.all(
-        before.map((record) => auditOfRecord(harness.pool, record.id)),
-      );
-
-      const edit = (record: RecordDetail) =>
+      // When: B's chat edits and deletes the plugin record
+      const calls = [
         recordToolCall(
           'edit_record',
-          editArgs(record, { prompt: 'A foreign instruction' }),
-        );
-
-      const remove = (record: RecordDetail) =>
-        recordToolCall('delete_record', { recordId: record.id });
-
-      // When: B's and A's chats edit and delete the plugin record, B's chat the built-in one, and the administrator's chat deletes the built-in one
-      const attempts: readonly (readonly [
-        Session,
-        ReturnType<typeof recordToolCall>[],
-        readonly string[],
-      ])[] = [
-        [b, [edit(inPlugin), remove(inPlugin)], ['read_only', 'read_only']],
-        [a, [edit(inPlugin), remove(inPlugin)], ['read_only', 'read_only']],
-        [b, [edit(builtin), remove(builtin)], ['admin_only', 'admin_only']],
-        [admin, [remove(builtin)], ['builtin']],
+          editArgs(inPlugin, { prompt: 'A foreign instruction' }),
+        ),
+        recordToolCall('delete_record', { recordId: inPlugin.id }),
       ];
 
-      for (const [session, calls, reasons] of attempts) {
-        const thread = await chat(session, [{ calls }]);
-        const view = await untilAnswered(session, thread);
+      const view = await untilAnswered(b, await chat(b, [{ calls }]));
 
-        // Then: every call refused with its reason and a text naming the record, and no card was asked
-        expect(
-          calls.map(({ tool }) => {
-            const [result] = toolResultsOf(view.entries, tool);
-            return [
-              result?.outcome,
-              result?.refusalReason,
-              result?.text?.startsWith('recordId: '),
-            ];
-          }),
-        ).toEqual(reasons.map((reason) => ['refused', reason, true]));
+      // Then: every call refused with its reason and a text naming the record, and no card was asked
+      expect(
+        calls.map(({ tool }) => {
+          const [result] = toolResultsOf(view.entries, tool);
+          return [
+            result?.outcome,
+            result?.refusalReason,
+            result?.text?.startsWith('recordId: '),
+          ];
+        }),
+      ).toEqual(calls.map(() => ['refused', 'read_only', true]));
 
-        expect(recordCardsOf(view)).toEqual([]);
-      }
+      expect(recordCardsOf(view)).toEqual([]);
 
-      // Then: every record as before - version, content - and no audit event after the start
-      const after = await readAll();
-      expect(after.map(stateOf)).toEqual(before.map(stateOf));
-
-      const auditAfter = await Promise.all(
-        after.map((record) => auditOfRecord(harness.pool, record.id)),
-      );
-
-      expect(auditAfter.map((events) => events.length)).toEqual(
-        auditBefore.map((events) => events.length),
+      // Then: the record as before - version, content
+      expect(stateOf(await getRecord(harness.app, a, inPlugin.id))).toEqual(
+        stateOf(before),
       );
     },
     TEST_TIMEOUT_MS,
@@ -454,7 +405,7 @@ describe('record tools: the chat is a second door into the library and opens it 
   );
 
   it(
-    '"servers": list_records names the server the user may use with only the tools he has a right to, and reads the rights at each call',
+    '"servers": list_records names the server the user may use with only the tools he has a right to',
     async () => {
       // Given: A's role may call only `search_logs` of the logs server and has no grant on the back office
       const roleC = await newRole('records-int1c');
@@ -470,13 +421,9 @@ describe('record tools: the chat is a second door into the library and opens it 
       );
 
       const a = await newUser([roleC]);
-      const second = 'Second list';
 
       const thread = await chat(a, [
         { calls: [recordToolCall('list_records')] },
-        { text: DONE },
-        { calls: [recordToolCall('list_records')] },
-        { text: second },
       ]);
 
       // When: A's chat lists the records; Then: the logs server with `search_logs` only, no back office
@@ -487,33 +434,6 @@ describe('record tools: the chat is a second door into the library and opens it 
       expect(firstText).not.toContain('get_trace');
       expect(firstText).not.toContain('aggregate_logs');
       expect(firstText).not.toContain(BACKOFFICE_SERVER);
-
-      // When: A gets `get_trace` too and writes again; Then: the next list names both tools
-      await grantTo(
-        harness.app,
-        admin,
-        { userId: a.id },
-        {
-          effect: 'allow',
-          target: { kind: 'tool', server: LOGS_SERVER, tool: 'get_trace' },
-        },
-      );
-
-      await chatApi(harness.app, a).send(thread, 'Show the list again');
-      const again = await untilAnswered(a, thread, second);
-      const secondList = toolResultsOf(again.entries, 'list_records')[1];
-
-      const serverLine =
-        (secondList?.text ?? '')
-          .split('\n')
-          .find((line) => line.startsWith(`- ${LOGS_SERVER}: `)) ?? '';
-
-      expect(serverLine.split(': ')[1]?.split(', ').sort()).toEqual([
-        'get_trace',
-        'search_logs',
-      ]);
-
-      expect(secondList?.text).not.toContain(BACKOFFICE_SERVER);
     },
     TEST_TIMEOUT_MS,
   );

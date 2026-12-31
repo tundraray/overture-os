@@ -10,6 +10,8 @@ export type SourceNode = {
   position?: { start: SourcePoint; end: SourcePoint };
   lang?: string | null;
   url?: string;
+  /** Of a list item: whether the task is done; null in an item that is not a task. */
+  checked?: boolean | null;
   /** The source text a drawn block or a formula carries. */
   raw?: string;
 };

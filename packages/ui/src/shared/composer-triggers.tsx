@@ -121,7 +121,7 @@ type TriggerProps = {
   addPill: (pill: Pill) => void;
   compact?: () => void;
   /** The `/` list has no other command: the message goes to a CLI. */
-  compactOnly?: boolean;
+  compactOnly: boolean;
   mentionOptions: ChatApi['mentionOptions'];
 };
 
@@ -135,7 +135,7 @@ export function useComposerTriggers({
   chooseRecord,
   addPill,
   compact,
-  compactOnly = false,
+  compactOnly,
   mentionOptions,
 }: TriggerProps) {
   const t = useTranslations('chat.composer');

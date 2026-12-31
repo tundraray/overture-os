@@ -14,7 +14,7 @@ import {
 } from './testHandlers';
 
 /**
- * Handlers of the task tree of the kill tests and of the on-demand measurements, shared by the
+ * Handlers of the task tree of the kill tests, shared by the
  * child process (which runs them) and the test process (which registers them, workers off, only to
  * create tasks of their types). Every row they write goes to {@link HANDLER_ROWS_TABLE}, told apart by `note`:
  *
@@ -47,8 +47,6 @@ export interface ChildTypes {
   writerHold?: WriterHold;
   /** C2: two steps, a committed row each. */
   reader?: string;
-  /** A step that holds until its signal aborts (measurements). */
-  hold?: string;
 }
 
 export const STEP_DONE = 'step:done';
@@ -167,30 +165,6 @@ function readerHandler(type: string): TaskHandler {
   });
 }
 
-/** Resolves once `signal` aborts. */
-function aborted(signal: AbortSignal): Promise<void> {
-  return new Promise<void>((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-
-    signal.addEventListener('abort', () => resolve(), { once: true });
-  });
-}
-
-/** Holds its step until the signal aborts; the late result is fenced. */
-function holdHandler(type: string): TaskHandler {
-  return {
-    type,
-    inputSchema: z.object({}),
-    async step(ctx): Promise<StepResult> {
-      await aborted(ctx.signal);
-      return { outcome: 'wait' };
-    },
-  };
-}
-
 /** The handlers of the roles in `types`, bound to `db`: the `Db` of the runtime they register in. */
 export function handlersFor(types: ChildTypes, db: Db): TaskHandler[] {
   const handlers: TaskHandler[] = [];
@@ -199,7 +173,6 @@ export function handlersFor(types: ChildTypes, db: Db): TaskHandler[] {
     handlers.push(writerHandler(types.writer, db, types.writerHold));
   }
   if (types.reader) handlers.push(readerHandler(types.reader));
-  if (types.hold) handlers.push(holdHandler(types.hold));
 
   return handlers.map((handler) => boundToDb(handler, db));
 }

@@ -197,10 +197,10 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** Id, name, email and status of the users named, by name; one without a name stands by the email. */
+  /** Id, name and email of the users named, by name; one without a name stands by the email. */
   async names(
     userIds: string[],
-  ): Promise<Pick<IdentityUserRow, 'id' | 'name' | 'email' | 'status'>[]> {
+  ): Promise<Pick<IdentityUserRow, 'id' | 'name' | 'email'>[]> {
     if (userIds.length === 0) return [];
 
     return this.db.client
@@ -208,7 +208,6 @@ export class IdentityUsersRepository {
         id: identityUsers.id,
         name: identityUsers.name,
         email: identityUsers.email,
-        status: identityUsers.status,
       })
       .from(identityUsers)
       .where(inArray(identityUsers.id, userIds))

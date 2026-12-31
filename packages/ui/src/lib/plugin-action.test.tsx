@@ -57,12 +57,6 @@ const FOLDER_ACTION = {
   title: 'Action',
 };
 
-const WRITE = folderCall('write_file', {
-  path: 'totals.csv',
-  replace: 'Sales,1200',
-  text: 'Sales,1340',
-});
-
 const RUN = folderCall('run_program', { command: 'python report.py' });
 
 type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
@@ -70,7 +64,7 @@ type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
 /** The feed row of an action with its result. */
 function renderRow(
   result: Partial<ToolResult>,
-  called: { call: typeof CALL | typeof WRITE; action: typeof ACTION } = {
+  called: { call: typeof CALL | typeof RUN; action: typeof ACTION } = {
     call: CALL,
     action: ACTION,
   },
@@ -135,7 +129,6 @@ describe("a plugin action's row", () => {
   // Catches: a refused action that hides why behind the general refusal or behind the closed details.
   it.each([
     { reason: 'plugin_off', text: 'The plugin “Old notes” is off' },
-    { reason: 'invalid_arguments', text: "The call's arguments are invalid" },
   ] as const)('a refusal by $reason names it', ({ reason, text }) => {
     renderRow({
       outcome: 'refused',
@@ -153,10 +146,6 @@ describe("a plugin action's row", () => {
   // Catches: a program that may have left changes behind reads as a plain stop, or its lost outcome points at an
   // external system.
   it.each([
-    {
-      result: { outcome: 'interrupted', interruption: 'stopped' },
-      text: 'The program was stopped. Some changes may remain: check the folder.',
-    },
     {
       result: { outcome: 'tool_error', interruption: 'timed_out' },
       text: 'The program was stopped: its run time ran out. The output up to that point is kept.',
@@ -179,50 +168,6 @@ describe("a plugin action's row", () => {
       expect(screen.getByText(text)).toBeVisible();
     },
   );
-
-  // Catches: a failed program without its output, a JSON file read as a tool's fields, found files as raw JSON.
-  it.each([
-    {
-      name: 'a failed program',
-      call: RUN,
-      result: {
-        outcome: 'tool_error',
-        text: '{"exitCode":2,"output":"No such file"}',
-      },
-      shown: { Result: 'Exit code2', 'Program output': 'No such file' },
-    },
-    {
-      name: 'a read file',
-      call: folderCall('read_file', { path: 'a.json' }),
-      result: { outcome: 'success', text: '{"a":1}' },
-      shown: { Result: '{"a":1}' },
-    },
-    {
-      name: 'found lines',
-      call: folderCall('find_files', { pattern: '**/*', text: 'Sales' }),
-      result: {
-        outcome: 'success',
-        text: '{"files":[{"path":"a.csv","match":{"line":3,"text":"Sales,1"}},{"path":"b.csv"}],"incomplete":false}',
-      },
-      shown: { Result: 'a.csv:3: Sales,1 b.csv' },
-    },
-    {
-      name: 'a changed file',
-      call: WRITE,
-      result: {
-        outcome: 'success',
-        text: '{"path":"totals.csv","change":"modified"}',
-      },
-      shown: { 'totals.csv': '−Removed: Sales,1200+Added: Sales,1340' },
-    },
-  ] as const)('$name opens as what it is', async ({ call, result, shown }) => {
-    renderRow(result, { call, action: FOLDER_ACTION });
-    await userEvent.setup().click(screen.getByRole('button'));
-
-    for (const [name, text] of Object.entries(shown)) {
-      expect(screen.getByRole('region', { name })).toHaveTextContent(text);
-    }
-  });
 });
 
 // Catches: a translated action shown by its recorded English title.

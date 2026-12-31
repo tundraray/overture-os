@@ -1,34 +1,20 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createLatch, modelError } from '@overture-os/agents/testing';
 import {
-  AgentPageViewSchema,
   AGENTS_QUESTION_CONFIRMATION,
   ASK_USER_TOOL,
   ConversationViewSchema,
-  CurrentUserSchema,
   LiveEventSchema,
-  READ_RECORD_TOOL,
-  type AgentPageView,
   type ConversationView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
 import { runModel } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import { chatApi, expectBody, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import {
-  agentBody,
-  BUILTIN,
-  createRecord,
-  recordName,
-} from './support/library';
-import {
-  signInWithPassword,
-  type NewUser,
-  type Session,
-} from './support/session';
+import { BUILTIN } from './support/library';
+import { type NewUser, type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
 import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
@@ -133,19 +119,6 @@ function threadWindow(
   );
 }
 
-/** `GET /agents/:id/history` with a window query, 200. */
-function agentWindow(
-  api: ChatApi,
-  agentId: string,
-  query?: WindowQuery,
-): Promise<AgentPageView> {
-  return expectBody(
-    api.raw('get', `/agents/${agentId}/history${windowQuery(query)}`),
-    200,
-    AgentPageViewSchema,
-  );
-}
-
 function seqsOf(view: {
   readonly entries: readonly { seq: number }[];
 }): number[] {
@@ -207,7 +180,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   }
 
   it(
-    'a committed step sends entries (with the agent), state and attention to the owner only; a subagent answer and a partial answer give no attention',
+    'a committed step sends entries (with the agent), state and attention to the owner only; a subagent answer gives no attention',
     async () => {
       const a = await user();
       const b = await user();
@@ -345,52 +318,11 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       await apiA.send(failedThread, failingTask);
       await untilLine(tab, failedThread, 'attention failure');
 
-      // Row D "interrupt with a partial answer": the partial answer is a record, and nobody is called about it
-      const cutTask = 'LF-INT-1 D: interrupted with text';
-      const nextTask = 'LF-INT-1 D: the next message';
-      const textHeld = createLatch();
-
-      harness.model.script({ task: cutTask }, [
-        { text: ['Partial ', 'answer'], latchAfterText: textHeld },
-      ]);
-
-      harness.model.script({ task: nextTask }, [], {
-        thereafter: { text: 'Whole answer.' },
-      });
-
-      const { id: cutThread } = await apiA.createThread();
-
-      try {
-        await apiA.send(cutThread, cutTask);
-        await textHeld.reached();
-
-        expect(await apiA.interrupt(cutThread)).toEqual({
-          outcome: 'interrupted',
-        });
-
-        const cut = await waitFor(
-          () => apiA.history(cutThread),
-          (view) => view.chat.status === 'interrupted',
-          'the interrupted chat',
-        );
-
-        expect(
-          cut.entries.flatMap((entry) =>
-            entry.kind === 'model_answer' ? [entry.content.text] : [],
-          ),
-        ).toEqual(['Partial answer']);
-
-        await apiA.send(cutThread, nextTask);
-        await untilLine(tab, cutThread, 'attention answer');
-      } finally {
-        textHeld.open();
-      }
-
       // B writes last: every signal of A's is handed out before B's own answer
       const ownThread = await answered(apiB, other, 'LF-INT-1: B own question');
 
       for (const one of tabs) {
-        await untilLine(one, cutThread, 'attention answer');
+        await untilLine(one, failedThread, 'attention failure');
 
         // Row C: one failure, no answer
         expect(
@@ -399,14 +331,6 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
           ),
         ).toEqual(['attention failure']);
 
-        // Row D: the interrupt's partial answer gave entries and no attention; the only answer is the later one
-        const lines = liveLines(one.events, cutThread);
-
-        expect(lines.filter((line) => line.startsWith('attention'))).toEqual([
-          'attention answer',
-        ]);
-
-        expect(lines).toContain(`change entries ${cutThread}`);
         expect(threadsOn(one).has(ownThread)).toBe(false);
       }
 
@@ -417,149 +341,27 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   );
 
   it(
-    'rename, title and mark-read send summary, delete sends one deleted with no stop noise',
-    async () => {
-      const a = await user();
-      const b = await user();
-      const apiA = chatApi(harness.app, a);
-      const apiB = chatApi(harness.app, b);
-      const tabs = [await stream(a), await stream(a)];
-      const [tab] = tabs;
-      if (tab === undefined) throw new Error('no stream of A');
-
-      const other = await stream(b);
-
-      // Row B "generated title": the first message's title reaches the list
-      const kept = await answered(apiA, tab, 'LF-INT-2: the kept conversation');
-      await untilLine(tab, kept, 'change summary');
-      expect((await apiA.getThread(kept)).title).toBe(GENERATED_TITLE);
-
-      // Row A "rename": one more summary on both tabs
-      await apiA.renameThread(kept, 'LF-INT-2 renamed once');
-      for (const one of tabs) await untilLine(one, kept, 'change summary', 2);
-
-      // Row C "mark-read": the mark, then a rename; the mark's summary comes first, then the rename's
-      const marks = tabs.map((one) => liveLines(one.events, kept).length);
-
-      expect(
-        (await apiA.raw('put', `/threads/${kept}/seen`, { throughSeq: 2 }))
-          .status,
-      ).toBe(204);
-
-      expect((await apiA.history(kept)).seenThroughSeq).toBe(2);
-      await apiA.renameThread(kept, 'LF-INT-2 renamed twice');
-
-      for (const [index, one] of tabs.entries()) {
-        await untilLine(one, kept, 'change summary', 4);
-
-        expect(liveLines(one.events, kept).slice(marks[index])).toEqual([
-          'change summary',
-          'change summary',
-        ]);
-      }
-
-      // Row D "delete": a conversation whose helper is working
-      const rootTask = 'LF-INT-2 D: start the helper';
-      const helperTask = 'LF-INT-2 D: the helper assignment';
-      const helperHeld = createLatch();
-
-      harness.model.script(
-        { task: rootTask },
-        [{ calls: [startHelper('LF busy helper', helperTask)] }],
-        { thereafter: { text: 'Helper started.' } },
-      );
-
-      harness.model.script({ task: helperTask }, [
-        { text: 'never answered', latch: helperHeld },
-      ]);
-
-      const { id: doomed } = await apiA.createThread();
-
-      try {
-        await apiA.send(doomed, rootTask);
-        await helperHeld.reached();
-        await untilLine(tab, doomed, 'attention answer');
-        // The generated title's summary, then a write of the test's own: every earlier signal of the conversation
-        // is on the tabs before the rename's summary
-        await untilLine(tab, doomed, 'change summary');
-        await apiA.renameThread(doomed, 'LF-INT-2 doomed');
-
-        for (const one of tabs) {
-          await untilLine(one, doomed, 'change summary', 2);
-        }
-
-        const before = tabs.map((one) => liveLines(one.events, doomed).length);
-
-        await apiA.deleteThread(doomed);
-        // A later write of the test's own: the stop signals of the deleted tree committed before it
-        await apiA.renameThread(kept, 'LF-INT-2 renamed thrice');
-
-        for (const [index, one] of tabs.entries()) {
-          await untilLine(one, kept, 'change summary', 5);
-
-          expect(liveLines(one.events, doomed).slice(before[index])).toEqual([
-            'change deleted',
-          ]);
-        }
-      } finally {
-        helperHeld.open();
-      }
-
-      // B's stream carried B's conversation only
-      const ownThread = await answered(apiB, other, 'LF-INT-2: B own question');
-      await untilLine(other, ownThread, 'change summary');
-      expect(threadsOn(other)).toEqual(new Set([ownThread]));
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'windows from the end tile the history exactly once; the middle record opens with two reads; the focus survives an old source record',
+    'windows from the end tile the history exactly once; the middle record opens with two reads',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
 
-      const record = await createRecord(
-        harness.app,
-        a,
-        agentBody(recordName('LF-INT-3 record'), { model: DEFAULT_MODEL }),
-      );
+      const rootTask = 'LF-INT-3: a question';
 
-      const rootTask = 'LF-INT-3: read the record and start the helper';
-      const helperTask = 'LF-INT-3: the helper assignment';
-
-      harness.model.script(
-        { task: rootTask },
-        [
-          {
-            calls: [
-              { tool: READ_RECORD_TOOL, args: { recordId: record.id } },
-              startHelper('LF window helper', helperTask),
-            ],
-          },
-        ],
-        { thereafter: { text: 'Noted.' } },
-      );
-
-      harness.model.script({ task: helperTask }, [], {
-        thereafter: { text: 'Helper done.' },
+      harness.model.script({ task: rootTask }, [], {
+        thereafter: { text: 'Noted.' },
       });
 
       const { id: threadId } = await api.createThread();
       await api.send(threadId, rootTask);
 
-      const settled = await waitFor(
+      await waitFor(
         () => api.history(threadId),
         (view) =>
           view.chat.status === 'idle' &&
-          view.pending.length === 0 &&
-          view.agents[0]?.status === 'completed' &&
-          view.entries.some((entry) => entry.kind === 'child_report') &&
           view.entries.at(-1)?.kind === 'model_answer',
         'the first turn to settle',
       );
-
-      const helperId = settled.agents[0]?.agentId ?? '';
 
       /** The seqs of the shown records of a history, read by the test's own query. */
       const shownSeqs = async (conversationId: string): Promise<number[]> => {
@@ -633,126 +435,6 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       expect(upTo.hasOlder).toBe(true);
       expect(seqsOf(after)).toEqual(shown.slice(115, 215));
       expect(after.nextAfterSeq).toBe(shown[214]);
-
-      // Row D "details beyond the window": the record the root read is still in focus
-      const readSeq = settled.entries.find(
-        (entry) =>
-          entry.kind === 'tool_result' &&
-          entry.content.tool === READ_RECORD_TOOL,
-      )?.seq;
-
-      expect(readSeq).toBeLessThan(last.entries[0]?.seq ?? -1);
-      expect(last.focus).toMatchObject({ recordId: record.id, action: 'read' });
-
-      // Row C "agent page": the helper's history is windowed the same way
-      const helperShown = await seedTo(helperId, 130);
-      expect(helperShown).toHaveLength(130);
-      const helperLast = await agentWindow(api, helperId);
-
-      const helperFirst = await agentWindow(api, helperId, {
-        beforeSeq: helperLast.entries[0]?.seq ?? -1,
-      });
-
-      expect(
-        [helperLast, helperFirst].map((view) => [
-          view.entries.length,
-          view.hasOlder,
-        ]),
-      ).toEqual([
-        [WINDOW, true],
-        [30, false],
-      ]);
-
-      expect([...seqsOf(helperFirst), ...seqsOf(helperLast)]).toEqual(
-        helperShown,
-      );
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'levels are stored per user and per conversation, read from a second session, and a conversation level change sends summary',
-    async () => {
-      const login = `e2e-${randomUUID()}`;
-      const password = 'e2e-level-pass-12';
-      const sessionOne = await user({ login, password });
-      const sessionTwo = await signInWithPassword(harness.app, login, password);
-      const bystander = await user();
-      const one = chatApi(harness.app, sessionOne);
-      const two = chatApi(harness.app, sessionTwo);
-      const secondTab = await stream(sessionTwo);
-
-      const myLevel = async (api: ChatApi) =>
-        (await expectBody(api.raw('get', '/auth/me'), 200, CurrentUserSchema))
-          .notificationLevel;
-
-      /** The conversation's level in the three reads that carry it, as the second session sees them. */
-      const levelsOf = async (threadId: string) => [
-        (await two.getThread(threadId)).notificationLevel,
-        (await two.listThreads()).threads.find(({ id }) => id === threadId)
-          ?.notificationLevel,
-        (await two.history(threadId)).thread.notificationLevel,
-      ];
-
-      const threadId = await answered(
-        one,
-        secondTab,
-        'LF-INT-4: a conversation',
-      );
-
-      // A write of the test's own, so the summary of the generated title is behind
-      await untilLine(secondTab, threadId, 'change summary');
-
-      const setThreadLevel = (level: string | null) =>
-        one.raw('put', `/threads/${threadId}/notification-level`, { level });
-
-      // Row A "defaults"
-      expect(await myLevel(two)).toBe('all');
-      expect(await levelsOf(threadId)).toEqual([null, null, null]);
-
-      // Row B "conversation level": written in one session, read in the other, with a summary for its tab
-      expect((await setThreadLevel('decisions_and_failures')).status).toBe(204);
-      await untilLine(secondTab, threadId, 'change summary', 2);
-
-      expect(await levelsOf(threadId)).toEqual([
-        'decisions_and_failures',
-        'decisions_and_failures',
-        'decisions_and_failures',
-      ]);
-
-      // Row C "user level": the user's own row only
-      expect(
-        (await one.raw('put', '/auth/me/notification-level', { level: 'off' }))
-          .status,
-      ).toBe(204);
-
-      expect(await myLevel(two)).toBe('off');
-      expect(await myLevel(chatApi(harness.app, bystander))).toBe('all');
-
-      expect((await two.getThread(threadId)).notificationLevel).toBe(
-        'decisions_and_failures',
-      );
-
-      // Row D "invalid": refused on both routes, the stored values stay
-      for (const refused of [
-        setThreadLevel('sometimes'),
-        one.raw('put', '/auth/me/notification-level', { level: 'sometimes' }),
-        one.raw('put', '/auth/me/notification-level', { level: null }),
-      ]) {
-        expect((await expectError(refused, 400)).errorCode).toBe(
-          'VALIDATION_FAILED',
-        );
-      }
-
-      expect(await myLevel(two)).toBe('off');
-
-      expect((await two.getThread(threadId)).notificationLevel).toBe(
-        'decisions_and_failures',
-      );
-
-      // Row B, the reset: `null` is "as the default"
-      expect((await setThreadLevel(null)).status).toBe(204);
-      expect(await levelsOf(threadId)).toEqual([null, null, null]);
     },
     TEST_TIMEOUT_MS,
   );

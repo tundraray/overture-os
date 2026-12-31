@@ -38,6 +38,7 @@ import {
   SavingSwitch,
   settingsHeading,
   StateBadge,
+  useRecordDialog,
   type DataTableColumn,
   type DataTableResult,
   type DataTableRow,
@@ -52,7 +53,6 @@ import { logger } from '@/lib/logger';
 
 import { ModelProviderDialog } from './model-provider-dialog';
 import { ProviderModelsDialog } from './provider-models-dialog';
-import { useRecordDialog } from './use-record-dialog';
 
 const CHECK_EVENT = 'admin: model provider check';
 

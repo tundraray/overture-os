@@ -1,7 +1,5 @@
 {
   "sidebar": {
-    "show": "Show sidebar",
-    "hide": "Hide sidebar",
     "newChat": "New chat",
     "newChatTooltip": "New chat · {shortcut}",
     "panel": "Admin panel",
@@ -373,8 +371,6 @@
       "documents": "Documents",
       "files": "Files",
       "document": "Document",
-      "plan": "Plan",
-      "offer": "Similar agent",
       "memory": "Memory",
       "activity": "Activity"
     },
@@ -438,7 +434,6 @@
     "restore": "Restore",
     "restoreName": "Restore “{title}” from archive",
     "actions": "Actions for conversation “{title}”",
-    "delete": "Delete",
     "rowName": "{title}, archived on {date}",
     "foundRowName": "{title}, archived on {date}, {where}: {snippet}",
     "empty": "The archive is empty",

@@ -28,8 +28,6 @@ const TEST_TIMEOUT_MS = 300_000;
 
 const DESCRIPTION = 'Where the payment logs are';
 const GOOD = 'Payment logs are in billing-api';
-const SECRET = 'API_KEY=sk-test0123456789abcdefghijklmn';
-const SECRET_DESCRIPTION = 'Key sk-test0123456789abcdefghij';
 const DONE: ScriptedReply = { text: 'Done.' };
 
 let world: MemoryWorld | undefined;
@@ -111,7 +109,7 @@ async function userOf(
   return user;
 }
 
-describe('a memory record keeps its versions, refuses what looks like a secret or an order, and answers to the one who may see it', () => {
+describe('a memory record keeps its versions, refuses a stale number, and answers to the one who may see it', () => {
   beforeAll(async () => {
     world = await openMemoryWorld(runModel('haiku-memory-hygiene'));
   }, TEST_TIMEOUT_MS);
@@ -121,7 +119,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
   }, TEST_TIMEOUT_MS);
 
   it(
-    'a run creates, edits by number, is refused a secret in the text and in the description, a taken description and a stale number, forgets and re-creates a record; the history shows five versions by the agent and every refusal changed nothing',
+    'a run creates, edits by number, is refused a taken description and a stale number, forgets and re-creates a record; the history shows five versions by the agent and every refusal changed nothing',
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
@@ -144,14 +142,6 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
           { calls: [remember('first text')] },
           { calls: [remember('second text', 1)] },
           { calls: [remember('third text', 2)] },
-          { calls: [remember(SECRET, 3)] },
-          {
-            calls: [
-              memoryCall('remember', 'agent', SECRET_DESCRIPTION, {
-                text: 'harmless text',
-              }),
-            ],
-          },
           { calls: [remember('taken description')] },
           { calls: [forget(2)] },
           { calls: [forget(3)] },
@@ -169,8 +159,6 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
         ['success', null],
         ['success', null],
         ['success', null],
-        ['refused', 'looks_like_secret'],
-        ['refused', 'looks_like_secret'],
         ['refused', 'memory_changed'],
         ['refused', 'memory_changed'],
         ['success', null],
@@ -179,21 +167,14 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       ]);
 
       // each `memory_changed` carries the current number and text: the refusals before it changed nothing
-      for (const refusal of [results[5], results[6]]) {
+      for (const refusal of [results[3], results[4]]) {
         expect(refusal?.text).toContain('version 3');
         expect(refusal?.text).toContain('third text');
       }
 
       // the step after `forget` does not list the record; the step after re-creating it does again
-      expect(run.latestState[8]).not.toContain(DESCRIPTION);
-      expect(run.latestState[10]).toContain(DESCRIPTION);
-
-      // the refused secret description made no record of its own
-      expect(
-        (await agentMemory(w, anya, record.id)).records.map(
-          ({ description }) => description,
-        ),
-      ).toEqual([DESCRIPTION]);
+      expect(run.latestState[6]).not.toContain(DESCRIPTION);
+      expect(run.latestState[8]).toContain(DESCRIPTION);
 
       const memoryId = await recordIdOf(w, anya, record);
 
@@ -453,7 +434,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
   );
 
   it(
-    'a revert by a stale number is 409, the same revert after re-reading adds «reverted» and the next run reads the good text; reverting the current, a deleted or an unknown version is 400; erase leaves no record and no version rows',
+    'a revert by a stale number is 409, the same revert after re-reading adds «reverted» and the next run reads the good text; a revert brings a deleted record back; erase leaves no record and no version rows',
     async () => {
       const w = theWorld();
       const anya = await memoryUser(w);
@@ -478,9 +459,6 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
 
       const memoryId = await recordIdOf(w, anya, record);
       const path = `/library/${record.id}/memory/${memoryId}`;
-
-      const versionCount = async () =>
-        (await history(w, anya, path)).versions.length;
 
       // the author opened the history at version 2; the agent changes the record after that
       expect((await history(w, anya, path)).versions[0]?.version).toBe(2);
@@ -549,18 +527,6 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
         expect.objectContaining({ outcome: 'success' }),
       ]);
 
-      // the current version (deleted), an unknown number: 400 and no new version
-      for (const body of [
-        { version: 5, expectedVersion: 5 },
-        { version: 99, expectedVersion: 5 },
-      ]) {
-        expect(await errorCodeOf(revert(w, anya, path, body), 400)).toBe(
-          'VALIDATION_FAILED',
-        );
-      }
-
-      expect(await versionCount()).toBe(5);
-
       // a revert brings the deleted record back live
       await expectBody(
         revert(w, anya, path, { version: 1, expectedVersion: 5 }),
@@ -573,18 +539,6 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       expect(listed.map(({ id, deleted }) => [id, deleted])).toEqual([
         [memoryId, false],
       ]);
-
-      // a deleted version that is not current, the live current one: 400
-      for (const body of [
-        { version: 5, expectedVersion: 6 },
-        { version: 6, expectedVersion: 6 },
-      ]) {
-        expect(await errorCodeOf(revert(w, anya, path, body), 400)).toBe(
-          'VALIDATION_FAILED',
-        );
-      }
-
-      expect(await versionCount()).toBe(6);
 
       // erase: the record and every version row leave the database, and the next run's index
       await apiRequest(w.harness.app, anya, 'delete', path).expect(204);

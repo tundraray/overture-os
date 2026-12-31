@@ -24,17 +24,6 @@ export interface ModelCallRecord {
   purpose: ModelCallPurpose;
 }
 
-export interface RecordedCall {
-  readonly callId: string;
-  readonly costUsd: number;
-}
-
-/** Spend of an owner over one calendar month (UTC). */
-export interface MonthSpend {
-  readonly costUsd: number;
-  readonly calls: number;
-}
-
 /**
  * The token ledger (Invariant 8): one row per finished model call, priced
  * at the price the call carries (the runtime keeps no price table). It only records —
@@ -54,8 +43,8 @@ export class TokenLedger {
     this.logger = logger.child({ service: 'ledger' });
   }
 
-  /** Records a finished call at the price of its record. */
-  async record(call: ModelCallRecord): Promise<RecordedCall> {
+  /** Records a finished call at the price of its record; returns the call's id. */
+  async record(call: ModelCallRecord): Promise<string> {
     const costUsd = callCostUsd(call.price, call.usage);
     const callId = randomUUID();
 
@@ -83,16 +72,15 @@ export class TokenLedger {
       costUsd,
     });
 
-    return { callId, costUsd };
+    return callId;
   }
 
   /**
-   * Spend of the owner over the month `YYYY-MM`: calls with `called_at` in
-   * `[start of the month UTC, start of the next)`. An empty month gives zeros.
+   * Spend of the owner in USD over the month `YYYY-MM`: calls with `called_at` in
+   * `[start of the month UTC, start of the next)`. An empty month gives zero.
    */
-  async monthSpend(ownerId: string, month: string): Promise<MonthSpend> {
-    const row = await this.rows.sumOwned(ownerId, monthWindowUtc(month));
-    return { costUsd: Number(row?.costUsd ?? 0), calls: row?.calls ?? 0 };
+  async monthSpend(ownerId: string, month: string): Promise<number> {
+    return Number(await this.rows.sumOwned(ownerId, monthWindowUtc(month)));
   }
 
   /**

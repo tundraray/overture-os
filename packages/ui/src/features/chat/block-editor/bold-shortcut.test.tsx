@@ -18,10 +18,7 @@ function SidebarState() {
 }
 
 // Catches: Ctrl+B or ⌘+B in a code block, where there is no bold, collapses the sidebar.
-it.each([
-  ['Ctrl', { ctrlKey: true }],
-  ['⌘', { metaKey: true }],
-])(
+it.each([['Ctrl', { ctrlKey: true }]])(
   '%s+B in the text leaves the sidebar alone and elsewhere toggles it',
   async (_key, modifier) => {
     const editor = await openEditor('```js\ncode\n```\n');

@@ -147,7 +147,7 @@ export class McpConnectionsController {
               server,
               target: 'user',
               redirectUrl: mcpCallbackUrl(publicUrl, server),
-              ...(decision === undefined ? {} : { decision }),
+              decision,
             }),
           );
 

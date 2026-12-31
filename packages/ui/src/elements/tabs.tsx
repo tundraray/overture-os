@@ -7,13 +7,11 @@ import { cn } from '../lib';
 
 function Tabs({
   className,
-  orientation = 'horizontal',
   ...props
-}: TabsPrimitive.Root.Props) {
+}: Omit<TabsPrimitive.Root.Props, 'orientation'>) {
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
-      orientation={orientation}
       className={cn(
         'group/tabs flex gap-2 data-[orientation=horizontal]:flex-col',
         className,
@@ -29,7 +27,7 @@ function Tabs({
  * scroll clips outside the pills, so their focus ring stands inside.
  */
 const tabsListVariants = cva(
-  'group/tabs-list inline-flex w-fit items-center text-muted-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col',
+  'group/tabs-list inline-flex w-fit items-center text-muted-foreground',
   {
     variants: {
       variant: {
@@ -65,7 +63,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex items-center justify-center gap-1.5 rounded-md whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex items-center justify-center gap-1.5 rounded-md whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'group-data-[variant=default]/tabs-list:h-full group-data-[variant=default]/tabs-list:flex-1 group-data-[variant=default]/tabs-list:px-3 group-data-[variant=default]/tabs-list:text-ui group-data-[variant=default]/tabs-list:font-medium group-data-[variant=default]/tabs-list:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-background group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-xs',
         'group-data-[variant=line]/tabs-list:h-full group-data-[variant=line]/tabs-list:flex-1 group-data-[variant=line]/tabs-list:px-3 group-data-[variant=line]/tabs-list:text-ui group-data-[variant=line]/tabs-list:font-medium group-data-[variant=line]/tabs-list:hover:text-foreground group-data-[variant=line]/tabs-list:data-active:text-foreground',
         'after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:-bottom-[5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100',

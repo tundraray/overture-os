@@ -114,16 +114,6 @@ describe('what the model declined to answer is not sent again', () => {
       [LEFT_OUT_TEXT, 'calls', 'found', 'next'],
     ],
     [
-      'a message left without an answer by another failure goes too',
-      [
-        said(1, 'unanswered'),
-        failed(2, 'provider_unavailable'),
-        said(3, 'declined'),
-        failed(4, 'model_refused'),
-      ],
-      [LEFT_OUT_TEXT, LEFT_OUT_TEXT],
-    ],
-    [
       'a message whose answer was cut off goes too',
       [
         said(1, 'cut off'),
@@ -133,22 +123,6 @@ describe('what the model declined to answer is not sent again', () => {
         failed(5, 'model_refused'),
       ],
       [LEFT_OUT_TEXT, 'partial', LEFT_OUT_TEXT],
-    ],
-    [
-      'a message whose answer the model was asked to go on from goes too',
-      [
-        said(1, 'declined halfway'),
-        answer(2, 'partial'),
-        {
-          seq: 3,
-          kind: 'notice',
-          createdAt,
-          content: { text: 'go on', goesOn: true },
-        },
-        failed(4, 'model_refused'),
-        said(5, 'next'),
-      ],
-      [LEFT_OUT_TEXT, 'partial', 'notice', 'next'],
     ],
     [
       'any other failure leaves the messages',

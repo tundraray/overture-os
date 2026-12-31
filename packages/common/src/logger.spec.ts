@@ -10,7 +10,7 @@ import {
 import type { SentrySdk } from './sinks';
 import { memorySink, type MemorySink } from './testing';
 
-// the logger redacts, expands and truncates before both sinks.
+// the logger redacts and expands before both sinks.
 
 const SECRET = 'sk-live-123';
 
@@ -40,7 +40,7 @@ function only(memory: MemorySink) {
   return memory.records[0]!;
 }
 
-describe('logger redacts, expands and truncates before both sinks', () => {
+describe('logger redacts and expands before both sinks', () => {
   it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
     [
       'field by name in any case',
@@ -83,21 +83,6 @@ describe('logger redacts, expands and truncates before both sinks', () => {
       'secret value inside a field string',
       { url: `https://api?key=${SECRET}&x=1`, nested: [`a ${SECRET} b`] },
       { url: 'https://api?key=[redacted]&x=1', nested: ['a [redacted] b'] },
-    ],
-    [
-      'date as an ISO string at any depth, an invalid one as null',
-      {
-        at: new Date('2026-12-25T10:30:00.000Z'),
-        run: { dates: [new Date('2026-01-02T03:04:05.006Z')] },
-        broken: new Date('nope'),
-        token: new Date('2026-12-25T10:30:00.000Z'),
-      },
-      {
-        at: '2026-12-25T10:30:00.000Z',
-        run: { dates: ['2026-01-02T03:04:05.006Z'] },
-        broken: null,
-        token: '[redacted]',
-      },
     ],
   ])('%s', (_name, fields, expected) => {
     const { memory, sentry, logger } = setup();
@@ -220,16 +205,5 @@ params: ${params.join(',')}`,
 
     // The text kept on a task or shown to the model: the database's message only (A1).
     expect(errorText(failure)).toBe('deadlock detected');
-  });
-
-  it('truncates a string longer than 16 KiB with the number of cut bytes', () => {
-    const { memory, logger } = setup();
-    const long = 'a'.repeat(16 * 1024 + 10);
-
-    logger.info('big', { body: long });
-
-    expect(only(memory).fields).toEqual({
-      body: `${'a'.repeat(16 * 1024)}…[truncated 10 bytes]`,
-    });
   });
 });

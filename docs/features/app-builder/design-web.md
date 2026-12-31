@@ -762,13 +762,13 @@ sequenceDiagram
     Host->>Api: GET /api/library/appId
     Api-->>Host: версия с программой
     Host->>Api: GET /api/apps/appId/consent
-    Api-->>Host: version и consented false
+    Api-->>Host: consented false
     Host->>View: запись с consented false
     Note over View: экран согласия вместо блоков, вызовов данных нет
     alt «Подтвердить»
         View->>Api: POST /api/apps/appId/consent с version
         alt согласие сохранено
-            Api-->>View: version и consented true
+            Api-->>View: consented true
             Note over View: блоки встают в «Загрузка»
         else отказ или сбой
             Api-->>View: 409 RECORD_VERSION_CONFLICT или ошибка
@@ -1088,3 +1088,4 @@ sequenceDiagram
 | 1.9 | 2026-12-26 | По коду: «Мои приложения» — карточки `AppRecordCard` в общей сетке карточек библиотеки |
 | 1.10 | 2026-12-26 | По коду: приложения стоят карточками в разделе Space, своего списка и адреса `/apps` нет (Snapshot, KD-2, Building-block Inventory, FR-11, Design, Contract Definitions) |
 | 1.11 | 2026-12-30 | По коду: у каждого вида решения своя карточка |
+| 1.12 | 2026-12-31 | По коду: ответ маршрутов согласия |

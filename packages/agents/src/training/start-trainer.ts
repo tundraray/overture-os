@@ -37,7 +37,6 @@ import {
 } from '../start';
 import {
   CHILD_FILES_ARG,
-  refused,
   refuseMissingFile,
   refuseStart,
   startChild,
@@ -152,28 +151,23 @@ export class StartTrainer {
           startedAt: prepared.startedAt,
         };
 
-        const logRefusal = (refusal: string) =>
-          logger.info(
-            'agents start refused',
-            startLogFields({ ...entry, agentId: null, refusal }),
-          );
-
         const last = await history.lastMessage(caller.agentId);
         if (
           last === undefined ||
           !(await awaitsTrainer(messageRows, caller.agentId, last))
         ) {
-          logRefusal('not_awaited');
-          return refused(
-            'The user did not choose the trainer for this message, or it was already started for it.',
-            'not_allowed',
-          );
+          return refuseStart(logger, entry, {
+            reason: 'not_allowed',
+            text: 'The user did not choose the trainer for this message, or it was already started for it.',
+          });
         }
 
         const running = await trainingRows.runningTestRun(caller.ownerId);
         if (running !== undefined) {
-          logRefusal('test_run_running');
-          return refused(testRunRunningText(running.title), 'not_allowed');
+          return refuseStart(logger, entry, {
+            reason: 'not_allowed',
+            text: testRunRunningText(running.title),
+          });
         }
         if (prepared.files === undefined) {
           return refuseMissingFile(logger, entry);

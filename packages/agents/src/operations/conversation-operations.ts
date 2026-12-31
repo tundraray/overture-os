@@ -153,7 +153,7 @@ export class ConversationOperations {
 
     const entries = await this.shownMessages.entries(
       ownerId,
-      await this.history.after(rootId, 0),
+      await this.history.all(rootId),
     );
 
     const toolResults = await this.resultRows.ofSession(rootId);

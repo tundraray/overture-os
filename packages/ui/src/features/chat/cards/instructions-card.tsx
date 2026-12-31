@@ -109,7 +109,6 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
             </p>
           </div>
           <InstructionCardField
-            limit={INSTRUCTIONS_MAX_LENGTH}
             text={text}
             draft={editing ? draft : null}
             onDraftChange={(next) => {
@@ -120,8 +119,6 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
             tooLong={tooLong}
             busy={busy}
             labelledBy={titleId}
-            emptyText={t('empty')}
-            placeholder={t('placeholder')}
           />
           {failed && <ErrorLine>{tAgents('decision.sendFailed')}</ErrorLine>}
         </>
@@ -196,8 +193,6 @@ export function InstructionOverflowError({
 }
 
 type CardFieldProps = {
-  /** The longest text, in characters. */
-  limit: number;
   /** The text the card shows while it waits or once decided. */
   text: string;
   /** The text while editing; null outside it, and the field is then the text itself. */
@@ -209,9 +204,6 @@ type CardFieldProps = {
   busy: boolean;
   /** The card's heading: the field's name. */
   labelledBy: string;
-  /** The line in place of an empty text. */
-  emptyText: string;
-  placeholder: string;
 };
 
 /**
@@ -219,7 +211,6 @@ type CardFieldProps = {
  * buttons and the outcome; this draws the text or the field and the counter.
  */
 function InstructionCardField({
-  limit,
   text,
   draft,
   onDraftChange,
@@ -227,10 +218,9 @@ function InstructionCardField({
   tooLong,
   busy,
   labelledBy,
-  emptyText,
-  placeholder,
 }: CardFieldProps) {
   const t = useTranslations('common.instructionField');
+  const tCard = useTranslations('agents.instructions');
   const id = useId();
   const counterId = `${id}-counter`;
   const errorId = `${id}-error`;
@@ -238,13 +228,13 @@ function InstructionCardField({
     return (
       <div className="flex min-w-0 flex-col gap-1">
         {text === '' ? (
-          <p className="text-muted-foreground text-body">{emptyText}</p>
+          <p className="text-muted-foreground text-body">{tCard('empty')}</p>
         ) : (
           <p className="text-foreground text-ui break-words whitespace-pre-wrap">
             {text}
           </p>
         )}
-        <Counter id={counterId} left={limit - text.length} />
+        <Counter id={counterId} left={INSTRUCTIONS_MAX_LENGTH - text.length} />
       </div>
     );
   }
@@ -255,17 +245,17 @@ function InstructionCardField({
         ref={fieldRef}
         value={draft}
         disabled={busy}
-        placeholder={placeholder}
+        placeholder={tCard('placeholder')}
         aria-labelledby={labelledBy}
         aria-invalid={tooLong || undefined}
         aria-describedby={tooLong ? `${counterId} ${errorId}` : counterId}
         onChange={(event) => onDraftChange(event.target.value)}
         className="min-h-0 text-ui"
       />
-      <Counter id={counterId} left={limit - draft.length} />
+      <Counter id={counterId} left={INSTRUCTIONS_MAX_LENGTH - draft.length} />
       {tooLong && (
         <InstructionOverflowError id={errorId}>
-          {t('cut', { count: textOverflow(draft, limit) })}
+          {t('cut', { count: textOverflow(draft, INSTRUCTIONS_MAX_LENGTH) })}
         </InstructionOverflowError>
       )}
     </div>

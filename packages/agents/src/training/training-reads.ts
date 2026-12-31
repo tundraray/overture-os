@@ -112,7 +112,7 @@ export interface RoundTasks {
  */
 export async function roundTasks(
   deps: PastTaskDeps & {
-    readonly history: Pick<History, 'after'>;
+    readonly history: Pick<History, 'all'>;
     readonly modelCallRows: Pick<RuntimeModelCallsRepository, 'sumRuns'>;
   },
   ownerId: string,
@@ -208,11 +208,11 @@ export async function trainingBase(
  * or the next report. The message the next run started on is that run's task, not a re-ask of this one.
  */
 export async function reAsksOf(
-  history: Pick<History, 'after'>,
+  history: Pick<History, 'all'>,
   parentId: string,
   runId: string,
 ): Promise<string[]> {
-  const entries = await history.after(parentId, 0);
+  const entries = await history.all(parentId);
 
   const reportAt = entries.findIndex(
     (entry) => entry.kind === 'child_report' && entry.content.agentId === runId,

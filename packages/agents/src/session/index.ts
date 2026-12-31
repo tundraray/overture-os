@@ -49,9 +49,9 @@ export {
 } from './history';
 export { MessageMarksSchema } from './message-marks';
 export {
-  messagePayload,
   type ResumeMark,
   ResumeMarkSchema,
+  resumeOf,
   stopEvent,
   stoppedTogether,
 } from './resume';

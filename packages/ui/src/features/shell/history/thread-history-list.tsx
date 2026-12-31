@@ -78,15 +78,13 @@ type ThreadHistoryListState =
   | { kind: 'error'; onRetry: () => void }
   | { kind: 'ready'; groups: readonly ThreadGroup[] };
 
-/** What started a next-page load: only a keyboard start moves focus to the first new thread. */
-type LoadMoreSource = 'keyboard' | 'pointer' | 'viewport';
-
 /** The runtime's `hasMore`/`isLoadingMore`, ShellStatus `loadMoreFailed` and `threads.loadMore()`. */
 type ThreadListPagination = {
   hasMore: boolean;
   isLoadingMore: boolean;
   loadMoreFailed: boolean;
-  onLoadMore: (source: LoadMoreSource) => void;
+  /** Only a load started from the keyboard moves focus to the first new thread. */
+  onLoadMore: (fromKeyboard: boolean) => void;
 };
 
 /**
@@ -145,8 +143,8 @@ const MORE_SKELETON_ROW_WIDTHS = ['68%', '52%', '80%'] as const;
 const SIDEBAR_SCROLL_SELECTOR = '[data-sidebar="content"]';
 
 /** A click with `detail === 0` came from Enter/Space, not a pointer. */
-const clickSource = (event: MouseEvent<HTMLElement>): LoadMoreSource =>
-  event.detail === 0 ? 'keyboard' : 'pointer';
+const isKeyboardClick = (event: MouseEvent<HTMLElement>): boolean =>
+  event.detail === 0;
 
 const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
   new Set(
@@ -237,11 +235,9 @@ function ThreadHistoryListView({
     target?.focus();
   }, [isLoadingMore, loadMoreFailed]);
 
-  const loadMore = (source: LoadMoreSource): void => {
-    idsBeforeKeyboardLoad.current =
-      source === 'keyboard' ? entryIdsOf(state) : null;
-
-    pagination.onLoadMore(source);
+  const loadMore = (fromKeyboard: boolean): void => {
+    idsBeforeKeyboardLoad.current = fromKeyboard ? entryIdsOf(state) : null;
+    pagination.onLoadMore(fromKeyboard);
   };
 
   const requestDelete = (entry: ThreadListEntry): void => {
@@ -389,7 +385,7 @@ function NextPage({
           data-load-more-retry=""
           variant="outline"
           size="sm"
-          onClick={(event) => onLoadMore(clickSource(event))}
+          onClick={(event) => onLoadMore(isKeyboardClick(event))}
         >
           <RotateCwIcon aria-hidden />
           {t('retry')}
@@ -408,7 +404,7 @@ function ShowMoreButton({
   const t = useTranslations('shell.list');
 
   const buttonRef = useLoadOnView<HTMLButtonElement>(
-    () => onLoadMore('viewport'),
+    () => onLoadMore(false),
     SIDEBAR_SCROLL_SELECTOR,
   );
 
@@ -419,7 +415,7 @@ function ShowMoreButton({
         variant="ghost"
         size="sm"
         className="w-full"
-        onClick={(event) => onLoadMore(clickSource(event))}
+        onClick={(event) => onLoadMore(isKeyboardClick(event))}
       >
         {t.rich('showMore', {
           hidden: (chunks) => <span className="sr-only">{chunks}</span>,

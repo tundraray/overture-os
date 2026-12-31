@@ -150,20 +150,8 @@ export const newModelValues = (provider: string | null): ModelValues => ({
   ...NEW_CHAT_FIELDS,
 });
 
-/** A number the field rule already accepted; a `null` here is a defect of the rule, not of the input. */
-function numberOf(text: string): number {
-  const value = parseDecimal(text);
-  if (value === null) {
-    throw new Error(
-      `model form: «${text}» passed the field rule but is not a number`,
-    );
-  }
-
-  return value;
-}
-
 const ratesOf = (prices: PriceTexts): PriceRates =>
-  priceRecord((field) => numberOf(prices[field]));
+  priceRecord((field) => parseDecimal(prices[field]));
 
 /** Tokens the field rule accepted, digits optionally grouped by three. */
 function tokensOf(text: string): number {
@@ -183,7 +171,7 @@ const tokenLimitOf = (text: string): number | null =>
 
 /** A stored embedding model's only price. */
 export const embeddingPriceOf = (values: ModelValues): number =>
-  numberOf(values.prices.inputUsdPerMTok);
+  parseDecimal(values.prices.inputUsdPerMTok);
 
 /**
  * A chat model's fields as the catalogue stores them, in the contract's key order: the prices (`longContext: null`
@@ -227,7 +215,7 @@ export function createBodyOf(values: ModelValues): CreateCatalogModelBody {
       name,
       purpose: 'embedding',
       inputUsdPerMTok: embeddingPriceOf(values),
-      dimensions: numberOf(values.dimensions),
+      dimensions: parseDecimal(values.dimensions),
     };
   }
 

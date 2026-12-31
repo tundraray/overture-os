@@ -26,7 +26,7 @@ import {
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
 import { USER_LEVEL_TABLE } from '../levels/level-table';
-import { NoServers } from '../levels/no-servers';
+import { NoServers, serversLink } from '../levels/no-servers';
 import { coverageTool, rolePickStart } from '../levels/role-coverage';
 import { ServerLevelTable } from '../levels/server-level-table';
 import {
@@ -35,6 +35,7 @@ import {
   type ToolAccess,
 } from '../levels/tool-picker';
 import {
+  sentMarks,
   useLevelDraft,
   type DraftRow,
   type LevelDraft,
@@ -112,11 +113,10 @@ export function useUserLevels(userId: string): UserLevelsState {
       ),
     save: (changed) =>
       adminApi.users.saveLevels(userId, {
-        // Marks of a level left behind stay in the draft's memory; only `pick` sends them.
         servers: changed.map(({ key, value }) => ({
           server: key,
           level: value.level,
-          marks: value.level === 'pick' ? [...value.marks] : [],
+          marks: sentMarks(value),
         })),
       }),
     logEvent: 'admin: user levels',
@@ -192,8 +192,7 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
     return (
       <NoServers
         title={t('noServers')}
-        before={t('noServersBefore')}
-        link={t('noServersLink')}
+        hint={t.rich('noServersHint', { link: serversLink })}
       />
     );
   }

@@ -8,7 +8,7 @@
 
 Карточка показывает Ане всё, что уйдёт. Администратор видит журнал внешних действий. Правка документа, открытого коллегам, ждёт согласия.
 
-- **Не меняется**: таблиц и второго журнала не прибавляется; правила карточек, разрешение «в этой беседе» и полный доступ расписания прежние.
+- **Не меняется**: таблиц и второго журнала не прибавляется; правила карточек, разрешение «в этой беседе» и полный доступ задачи прежние.
 - **Меняется для всех бесед**: почти всё; по каждому правилу — таблица в [Part](#part).
 - **Остаётся реализации**: точный английский текст промпта, разбиение по файлам.
 - **Главный риск**: модель повторит отправку, не проверив прежнюю ([Risks](#risks-and-mitigation)).
@@ -80,7 +80,7 @@
 
 - **Внешнее изменение** — вызов инструмента MCP-сервера, который не помечен «только чтение».
 - **Короткое значение** — число или строка без пробелов не длиннее 200 знаков: адрес, номер заказа, ссылка, дата. По нему видно, над чем действие.
-- **Основание** — почему вызов ушёл: согласие на карточке, разрешение беседы или полный доступ расписания.
+- **Основание** — почему вызов ушёл: согласие на карточке, разрешение беседы или полный доступ задачи.
 
 ## Part
 
@@ -286,13 +286,11 @@ sequenceDiagram
 ```diff
 +export const ADMIN_ACTION_PAGE_SIZE = 50;
 +
-+export const ActionGroundSchema = z.discriminatedUnion('kind', [
-+  z.object({ kind: z.literal('card') }),
-+  z.object({ kind: z.literal('conversation') }),
-+  z.object({ kind: z.literal('schedule'), scheduleId: IdSchema }),
-+]);
++export const ActionGroundSchema = z.object({
++  kind: z.enum(['card', 'conversation', 'tracker_task']),
++});
 +
-+const ActionCallShape = {
++const ActionCallSchema = z.object({
 +  tool: z.string(),
 +  server: z.string().nullable(),
 +  /** What the call was about: path and short value. */
@@ -302,10 +300,9 @@ sequenceDiagram
 +  /** `null` while the call runs. */
 +  outcome: ToolOutcomeSchema.nullable(),
 +  refusalReason: ToolRefusalReasonSchema.nullable(),
-+};
++});
 +
-+export const AdminActionSchema = z.object({
-+  ...ActionCallShape,
++export const AdminActionSchema = ActionCallSchema.extend({
 +  id: z.string(),
 +  at: z.iso.datetime(),
 +  user: z.object({ id: IdSchema, name: z.string(), email: z.string() }),
@@ -314,7 +311,7 @@ sequenceDiagram
 +  agent: z.string(),
 +  ground: ActionGroundSchema,
 +  /** The external calls of a script's run, in call order; empty for a direct call. */
-+  calls: z.array(z.object(ActionCallShape)),
++  calls: z.array(ActionCallSchema),
 +});
 +
 +export const AdminActionListQuerySchema = z.object({
@@ -337,7 +334,7 @@ sequenceDiagram
 | Место | Текст |
 |---|---|
 | Раздел админки | «Внешние действия»; колонки «Время», «Сотрудник», «Беседа», «Инструмент», «Над чем», «Основание», «Исход»; «Показать ещё» |
-| Основания | «согласие на карточке», «разрешение беседы», «полный доступ расписания» |
+| Основания | «согласие на карточке», «разрешение чата», «полный доступ задачи» |
 
 Id беседы в журнале — текст, а не ссылка.
 
@@ -390,3 +387,4 @@ Integration после сборки: DC-10 и DC-11 на маршруте. Кр�
 | 1.3 | 2026-12-30 | Убраны запрет изменений в коде, отказ форме с полем секрета и повторные проверки прежней попытки после согласия и после входа; «ничего не меняй» держит промпт (KD-3, KD-10, KD-11) |
 | 1.4 | 2026-12-30 | Что делать с неизвестным исходом, решает модель (KD-1, KD-11): KD-2 – KD-4 убраны вместе с отказом `outcome_unknown`, прежними попытками на карточке и открытым вопросом; журнал без отборов и пределов (KD-7), перечень скрипта без предела и сортировки (KD-9); правило секретного поля — одной фразой в KD-7 вместо KD-10 |
 | 1.5 | 2026-12-30 | Вызов отправляется один раз: убрана оговорка о повторной отправке после входа |
+| 1.6 | 2026-12-31 | По коду: основания журнала (`ActionGroundSchema`, тексты) |

@@ -73,8 +73,6 @@ export interface AgentView {
    * itself and not as a run of a record (its session row does carry the builtin record `chat`).
    */
   readonly origin: RunOrigin | null;
-  /** The owner had no earlier session with this record. */
-  readonly firstRun: boolean;
   readonly description: string;
   readonly model: string;
   readonly status: AgentStatus;
@@ -117,7 +115,6 @@ export function toAgentView(
     depth: task.depth,
     name: session.name,
     origin: task.parentId === null ? null : session.origin,
-    firstRun: session.firstRun,
     description: session.description,
     model: session.model,
     status,

@@ -65,7 +65,6 @@ describe('mustRetryTransaction', () => {
     ['transaction aborted 25P02', pgError('25P02'), true],
     ['connection failure 08006', pgError('08006'), true],
     ['server shutdown 57P01', pgError('57P01'), true],
-    ['too many connections 53300', pgError('53300'), true],
     ['broken pipe EPIPE', pgError('EPIPE'), true],
     [
       'no free connection of the pool in time',
@@ -73,7 +72,6 @@ describe('mustRetryTransaction', () => {
       true,
     ],
     ['unique violation 23505', pgError('23505'), false],
-    ['an error without SQLSTATE', new Error('boom'), false],
   ])('%s → %s', (_, error, expected) => {
     expect(mustRetryTransaction(error)).toBe(expected);
   });

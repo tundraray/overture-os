@@ -86,7 +86,6 @@ export type NewConversationRow = Pick<
   | 'reasoning'
   | 'agentVersionId'
   | 'subagent'
-  | 'firstRun'
   | 'forkedThroughSeq'
   | 'projectId'
   | 'cli'
@@ -420,30 +419,6 @@ const UNFINISHED = sql`(${sql.join(
  */
 export class ConversationsRepository {
   constructor(private readonly db: Db) {}
-
-  /** Whether the owner has a conversation on a version of the agent other than `taskId`. */
-  async ranBefore(
-    ownerId: string,
-    agentId: string,
-    taskId: string,
-  ): Promise<boolean> {
-    const [row] = await this.db.client
-      .select({ sessions: count() })
-      .from(conversations)
-      .innerJoin(
-        agentVersions,
-        eq(agentVersions.id, conversations.agentVersionId),
-      )
-      .where(
-        and(
-          eq(conversations.ownerId, ownerId),
-          eq(agentVersions.agentId, agentId),
-          ne(conversations.id, taskId),
-        ),
-      );
-
-    return (row?.sessions ?? 0) > 0;
-  }
 
   /**
    * Inserts the session and its `task` entry with `seq` 1 unless the session exists: both the

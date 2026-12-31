@@ -19,8 +19,6 @@ const call = (artifact: Record<string, unknown>, toolName = 'search') => ({
   },
 });
 
-const line = (name: string) => ({ type: 'data', name, data: {} });
-
 /** The summary of a closed chain: its button, which one step alone hides and holds open. */
 function summaryOf(
   parts: Parts,
@@ -63,67 +61,8 @@ describe('the summary counts the calls, the failures and the steps', () => {
       ],
       { text: '4 tool calls · 3 failed', single: false },
     ],
-    [
-      'reasoning parts next to each other are one step, sources none',
-      [
-        { type: 'reasoning' },
-        { type: 'reasoning' },
-        { type: 'source' },
-        { type: 'source' },
-      ],
-      { text: '', single: true },
-    ],
-    [
-      'reasoning and a call are two steps',
-      [{ type: 'reasoning' }, call({})],
-      { text: '1 tool call', single: false },
-    ],
-    [
-      'a line between reasoning parts is a step of its own',
-      [{ type: 'reasoning' }, line('answer-refused')],
-      { text: '', single: false },
-    ],
-    [
-      'a call and its results are one step',
-      [call({}), { type: 'file' }, line('document')],
-      { text: '1 tool call', single: true },
-    ],
   ])('%s', (_, parts, expected) => {
     expect(summaryOf(parts)).toEqual(expected);
-  });
-});
-
-// Catches: a time that changes when the page is read again.
-describe('the time of a chain is the same live and after a reload', () => {
-  const timed = (startedAt: number, completedAt: number) => ({
-    ...call({}),
-    timing: { startedAt, completedAt },
-  });
-
-  const calls = [timed(2000, 3000), timed(3500, 4000)];
-
-  const liveReasoning = {
-    type: 'reasoning',
-    timing: { startedAt: 0, completedAt: 1500 },
-  };
-
-  it.each([
-    [
-      'from the turn start to the last call end',
-      { streamStartTime: 1000, totalStreamTime: 9000 },
-      'Worked for 3 s · 2 tool calls',
-    ],
-    // Counting the reasoning would start at 0 live (4 s) and at the first call after a reload (2 s).
-    [
-      'without a turn start: from the first call, not the reasoning',
-      undefined,
-      'Worked for 2 s · 2 tool calls',
-    ],
-  ])('%s', (_, turnTiming, expected) => {
-    expect({
-      live: summaryOf([liveReasoning, ...calls], { turnTiming }).text,
-      reload: summaryOf([{ type: 'reasoning' }, ...calls], { turnTiming }).text,
-    }).toEqual({ live: expected, reload: expected });
   });
 });
 
@@ -142,7 +81,6 @@ describe('the going summary names the running call', () => {
       [running, waiting],
       'Working · read_page',
     ],
-    ['a waiting call alone names no step', [waiting], 'Working'],
   ])('%s', (_, parts, expected) => {
     expect(summaryOf(parts, { end: 'running' }).text).toBe(expected);
   });

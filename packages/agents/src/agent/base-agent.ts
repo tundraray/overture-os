@@ -56,7 +56,6 @@ import {
   type ModelVerdict,
 } from '../shared';
 import {
-  CHAT_LISTING_BUDGET,
   chatListing,
   runDefinition,
   type CatalogueLines,
@@ -863,7 +862,7 @@ export abstract class BaseAgent {
 
   /**
    * The records of the owner's list (`listed`, his `listVisible`) the model is told it may start or read: the list's
-   * skills through `chatListing` in `CHAT_LISTING_BUDGET`. Overridden by `Agent` and `ChatAgent`.
+   * skills through `chatListing`. Overridden by `Agent` and `ChatAgent`.
    */
   async catalogueLines(
     ctx: StepContext,
@@ -874,7 +873,6 @@ export abstract class BaseAgent {
     const listing = chatListing({
       headers: skills,
       sessionCounts: new Map(),
-      budget: CHAT_LISTING_BUDGET,
     });
 
     ctx.logger.info('skill catalogue built', {

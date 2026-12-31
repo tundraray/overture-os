@@ -11,7 +11,6 @@ import {
   modelError,
   scriptedSummary,
   SUMMARY_HEADING,
-  type ScriptedReply,
 } from '@overture-os/agents/testing';
 import { parseSettingsValue } from '@overture-os/contracts';
 import { conversations, settings as settingsTable } from '@overture-os/db';
@@ -45,8 +44,8 @@ const CONTEXT_LIMITS = {
   maxOutputTokens: 1000,
 } as const;
 
-const RECOVER_AGENT = 'int-3 a';
-const OTHER_AGENT = 'int-3 c';
+const RECOVER_AGENT = 'recovering agent';
+const FAILING_AGENT = 'failing agent';
 
 /** A recorded OpenAI overflow body (the harness provider is `openai_compatible`): code `context_length_exceeded`. */
 const OVERFLOW_BODY = JSON.stringify({
@@ -56,16 +55,6 @@ const OVERFLOW_BODY = JSON.stringify({
     type: 'invalid_request_error',
     param: 'messages',
     code: 'context_length_exceeded',
-  },
-});
-
-/** Another 400 of the same provider: not an overflow. */
-const OTHER_400_BODY = JSON.stringify({
-  error: {
-    message: 'Unrecognized request argument supplied: foo',
-    type: 'invalid_request_error',
-    param: null,
-    code: null,
   },
 });
 
@@ -89,56 +78,30 @@ function resultTexts(history: readonly AgentHistoryEntry[]): string[] {
   );
 }
 
-describe('runtime-fixes / steps - an interrupted answer stays in the history, and an overflowing history is compacted once', () => {
+describe('an interrupted answer stays in the history, and an overflowing history is compacted once', () => {
   it(
-    'interrupt and stop write the text the model had already written as one model_answer before the interrupted or stop mark; no text writes nothing; a half-written tool call is not kept',
+    'interrupt and stop write the text the model had already written as one model_answer before the interrupted or stop mark; a half-written tool call is not kept',
     async () => {
       const ownerId = await newUser();
-      const question = 'INT-1: second question';
+      const question = 'Second question';
       const questionLine = `user_message: ${question}`;
 
-      // Rows A - Given: three agents, each answered its task and waits; the answer to the question is held
-      // after its text (A1), before any part (A2), after its text with a tool call never finished (A3)
+      // Given: an agent that answered its task and waits; the answer to the question is held after its text with a tool
+      // call never finished
       const interruptModel = createScriptedModel();
-      const textHeld = createLatch();
-      const silentHeld = createLatch();
-      const callHeld = createLatch();
+      const held = createLatch();
+      const task = 'Interrupted with a started tool call';
+      const partial = 'model_answer: Looking it up []';
 
-      const rows = [
+      const script = interruptModel.script({ task }, [
+        { text: 'First answer.' },
         {
-          task: 'INT-1 A1: interrupted with text',
-          held: textHeld,
-          cut: {
-            text: ['Beginning of ', 'the answer'],
-            latchAfterText: textHeld,
-          },
-          partial: ['model_answer: Beginning of the answer []'],
+          text: ['Looking ', 'it up'],
+          calls: [{ tool: 'list_agents', args: {} }],
+          latchAfterText: held,
         },
-        {
-          task: 'INT-1 A2: interrupted before any text',
-          held: silentHeld,
-          cut: { text: 'never streamed', latch: silentHeld },
-          partial: [],
-        },
-        {
-          task: 'INT-1 A3: interrupted with a started tool call',
-          held: callHeld,
-          cut: {
-            text: ['Looking ', 'it up'],
-            calls: [{ tool: 'list_agents', args: {} }],
-            latchAfterText: callHeld,
-          },
-          partial: ['model_answer: Looking it up []'],
-        },
-      ];
-
-      const scripts = rows.map((row) =>
-        interruptModel.script({ task: row.task }, [
-          { text: 'First answer.' },
-          row.cut,
-          { text: 'Answer after the interrupt.' },
-        ]),
-      );
+        { text: 'Answer after the interrupt.' },
+      ]);
 
       const interrupting = await createAgentsHarness({
         model: interruptModel,
@@ -148,112 +111,102 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       });
 
       try {
-        for (const [index, row] of rows.entries()) {
-          const script = scripts[index];
+        const { agentId } = await interrupting.sessions.start({
+          ownerId,
+          prompt: task,
+          description: 'interrupted agent',
+        });
 
-          const { agentId } = await interrupting.sessions.start({
-            ownerId,
-            prompt: row.task,
-            description: `interrupted agent ${index + 1}`,
-          });
+        await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
 
-          await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
+        await interrupting.sessions.send({
+          agentId,
+          ownerId,
+          text: question,
+        });
 
-          await interrupting.sessions.send({
-            agentId,
-            ownerId,
-            text: question,
-          });
+        await held.reached();
 
-          await row.held.reached();
+        // When: the user interrupts the held answer
+        expect(
+          await interrupting.sessions.interrupt({ agentId, ownerId }),
+        ).toBe('interrupted');
 
-          // When: the user interrupts the held answer
-          expect(
-            await interrupting.sessions.interrupt({ agentId, ownerId }),
-          ).toBe('interrupted');
+        // Then: at once after the command the question and the partial answer are in the history, before the mark
+        const before = [
+          `task: ${task}`,
+          'model_answer: First answer. []',
+          questionLine,
+          partial,
+        ];
 
-          // Then: at once after the command the question and the partial answer are in the history, before the mark
-          const before = [
-            `task: ${row.task}`,
-            'model_answer: First answer. []',
-            questionLine,
-            ...row.partial,
-          ];
+        const atOnce = historyLines(
+          await historyOf(interrupting, agentId, ownerId),
+        );
 
-          const atOnce = historyLines(
-            await historyOf(interrupting, agentId, ownerId),
-          );
+        expect(atOnce.slice(0, before.length)).toEqual(before);
+        expect(atOnce.slice(before.length)).toEqual([]);
 
-          expect(atOnce.slice(0, before.length)).toEqual(before);
-          expect(atOnce.slice(before.length)).toEqual([]);
+        // Then: the step that took the interrupt writes the mark after it and calls no model
+        await waitFor(
+          () => historyOf(interrupting, agentId, ownerId),
+          (entries) => historyLines(entries).at(-1) === 'event: interrupted',
+          'the interrupted event',
+        );
 
-          // Then: the step that took the interrupt writes the mark after it and calls no model
-          await waitFor(
-            () => historyOf(interrupting, agentId, ownerId),
-            (entries) => historyLines(entries).at(-1) === 'event: interrupted',
-            `the interrupted event of row ${index + 1}`,
-          );
+        await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
 
-          await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
+        expect(
+          historyLines(await historyOf(interrupting, agentId, ownerId)),
+        ).toEqual([...before, 'event: interrupted']);
 
-          expect(
-            historyLines(await historyOf(interrupting, agentId, ownerId)),
-          ).toEqual([...before, 'event: interrupted']);
+        expect(script.calls).toHaveLength(2);
+        // Then: the tool call the model never finished is neither in the history nor in the audit
+        expect(await toolCallRowsOf(interrupting.db, agentId)).toEqual([]);
 
-          expect(script.calls).toHaveLength(2);
-          // Then: the tool call the model never finished is neither in the history nor in the audit
-          expect(await toolCallRowsOf(interrupting.db, agentId)).toEqual([]);
+        // When: the user writes again
+        held.open();
+        await interrupting.sessions.send({ agentId, ownerId, text: 'go on' });
+        await script.called(3);
+        await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
 
-          // When: the user writes again
-          row.held.open();
-          await interrupting.sessions.send({ agentId, ownerId, text: 'go on' });
-          await script.called(3);
-          await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
+        // Then: the model reads the question, its partial answer, the mark and the message, in that order
+        const partialInput = partial.replace('model_answer: ', 'assistant: ');
 
-          // Then: the model reads the question, its partial answer, the mark and the message, in that order
-          const partialInput = row.partial.map((line) =>
-            line.replace('model_answer: ', 'assistant: '),
-          );
+        expect(inputLines(script.calls[2]?.messages ?? []).slice(-4)).toEqual([
+          `user: ${question}`,
+          partialInput,
+          'user: [event] interrupted',
+          'user: go on',
+        ]);
 
-          expect(
-            inputLines(script.calls[2]?.messages ?? []).slice(
-              -(3 + partialInput.length),
-            ),
-          ).toEqual([
-            `user: ${question}`,
-            ...partialInput,
-            'user: [event] interrupted',
-            'user: go on',
-          ]);
+        expect(
+          historyLines(await historyOf(interrupting, agentId, ownerId)),
+        ).toEqual([
+          ...before,
+          'event: interrupted',
+          'user_message: go on',
+          'model_answer: Answer after the interrupt. []',
+        ]);
 
-          expect(
-            historyLines(await historyOf(interrupting, agentId, ownerId)),
-          ).toEqual([
-            ...before,
-            'event: interrupted',
-            'user_message: go on',
-            'model_answer: Answer after the interrupt. []',
-          ]);
-
-          // Then: the aborted call is one ledger row, as before: three calls, three rows
-          expect(
-            await ledgerRowsOf(interrupting.db, ownerId, agentId),
-          ).toHaveLength(3);
-        }
+        // Then: the aborted call is one ledger row, as before: three calls, three rows
+        expect(
+          await ledgerRowsOf(interrupting.db, ownerId, agentId),
+        ).toHaveLength(3);
       } finally {
-        for (const row of rows) row.held.open();
+        held.open();
         await interrupting.close();
       }
 
-      // Row B - Given: root R started child C, answered and waits; C is held mid-answer on its task, and R mid-answer
+      // Given: root R started child C, answered and waits; C is held mid-answer on its task, and R mid-answer
       // on the user's question
       const library = createLibraryDouble();
       const childRecord = library.add(testRecord('int1-child'));
       const rootHeld = createLatch();
       const childHeld = createLatch();
       const stopModel = createScriptedModel();
-      const rootTask = 'INT-1 B: root of the stopped tree';
-      const childTask = 'INT-1 B: child of the stopped tree';
+      const rootTask = 'Root of the stopped tree';
+      const childTask = 'Child of the stopped tree';
 
       const rootScript = stopModel.script({ task: rootTask }, [
         {
@@ -382,12 +335,12 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
     'a step cut off by a restart or by the step time limit is repeated and the history keeps one answer, with no copy of the cut text',
     async () => {
       const ownerId = await newUser();
-      const question = 'INT-2: second question';
+      const question = 'Second question';
       const questionLine = `user_message: ${question}`;
 
       // Row A - Given: on the zombie the agent answered its task and waits; the question's model step is held
       // after its text parts
-      const restartTask = 'INT-2 A: answer, then lose the step';
+      const restartTask = 'Answer, then lose the step';
       const restartHeld = createLatch();
       const restartModel = createScriptedModel();
 
@@ -480,7 +433,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
 
       // Row B - Given: a step limit of 5 s; the agent answered its task and waits; the question's model step is
       // held after its text parts past the limit
-      const limitTask = 'INT-2 B: answer, then run past the step limit';
+      const limitTask = 'Answer, then run past the step limit';
       const limitHeld = createLatch();
       const limitModel = createScriptedModel();
 
@@ -542,7 +495,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
   );
 
   it(
-    'a provider overflow compacts the history once with previews of long tool results and the agent goes on; a second overflow fails it with context_overflow; another 400 does not compact',
+    'a provider overflow compacts the history once with previews of long tool results and the agent goes on; an overflow right after the compaction fails it with context_overflow',
     async () => {
       const ownerId = await newUser();
       const overflow = () => modelError(400, undefined, OVERFLOW_BODY);
@@ -557,59 +510,25 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
 
       const compactionHeld = createLatch();
       const model = createScriptedModel();
-      const recoverTask = 'INT-3 A: overflow, then recover';
-      // After a compaction the model no longer sees the task, so every row is its own agent and its script is keyed by that name.
+      const recoverTask = 'Overflow, then recover';
+      // After a compaction the model no longer sees the task, so each script is keyed by its agent's name.
       // The summaries are under the six headings: the step stores them as they are.
       const summaryA = scriptedSummary('A');
-      const summaryA2 = scriptedSummary('A2');
 
       const recovering = model.script({ agent: RECOVER_AGENT }, [
         reads,
         overflow(),
         { text: summaryA, latch: compactionHeld },
         { text: 'answer after the overflow' },
-        overflow(),
-        { text: summaryA2 },
-        { text: 'answer after the second overflow' },
       ]);
 
-      const rowB: readonly {
-        readonly agent: string;
-        readonly task: string;
-        readonly replies: readonly ScriptedReply[];
-        readonly calls: number;
-        readonly compactions: number;
-      }[] = [
-        {
-          agent: 'int-3 b1',
-          task: 'INT-3 B1: the call after the compaction overflows',
-          replies: [
-            reads,
-            overflow(),
-            { text: scriptedSummary('B1') },
-            overflow(),
-          ],
-          calls: 4,
-          compactions: 1,
-        },
-        {
-          agent: 'int-3 b2',
-          task: 'INT-3 B2: the compaction with the mark overflows',
-          replies: [reads, overflow(), overflow()],
-          calls: 3,
-          compactions: 0,
-        },
-      ];
+      const failingTask = 'The call after the compaction overflows';
 
-      const failingScripts = rowB.map((row) =>
-        model.script({ agent: row.agent }, row.replies),
-      );
-
-      const otherTask = 'INT-3 C: another 400';
-
-      const other = model.script({ agent: OTHER_AGENT }, [
+      const failing = model.script({ agent: FAILING_AGENT }, [
         reads,
-        modelError(400, undefined, OTHER_400_BODY),
+        overflow(),
+        { text: scriptedSummary('B1') },
+        overflow(),
       ]);
 
       const harness = await createAgentsHarness({
@@ -725,77 +644,27 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
 
         expect((await markOf(recoverId))?.overflowed).toBe(false);
 
-        // When: a later call overflows again; Then: it is a first overflow again, compacted, not a failure
-        await harness.sessions.send({
-          agentId: recoverId,
-          ownerId,
-          text: 'one more question',
-        });
+        // When: the overflow comes back after the compaction
+        const agentId = await start(FAILING_AGENT, failingTask);
 
-        await recovering.called(7);
-        await waitForTaskStatus(harness, recoverId, ownerId, 'waiting');
-
-        expect(
-          historyLines(await historyOf(harness, recoverId, ownerId)).slice(-4),
-        ).toEqual([
-          'user_message: one more question',
-          `compaction: ${summaryA2}`,
-          'event: compacted',
-          'model_answer: answer after the second overflow []',
-        ]);
-
-        expect((await markOf(recoverId))?.overflowed).toBe(false);
-
-        // Row B - When: the overflow comes back after the compaction, or the compaction itself overflows
-        for (const [index, row] of rowB.entries()) {
-          const agentId = await start(row.agent, row.task);
-
-          const failed = await waitForTaskStatus(
-            harness,
-            agentId,
-            ownerId,
-            'failed',
-          );
-
-          // Then: the agent fails with context_overflow after at most one compaction, with no call after the last overflow
-          expect(failed.failure?.reason).toBe('context_overflow');
-          expect(failingScripts[index]?.calls).toHaveLength(row.calls);
-
-          const lines = historyLines(
-            await historyOf(harness, agentId, ownerId),
-          );
-
-          expect(
-            lines.filter((line) => line.startsWith('compaction: ')),
-          ).toHaveLength(row.compactions);
-
-          expect(lines.at(-1)).toBe('event: failed context_overflow');
-        }
-
-        // Row C - When: another 400 answers the call after the reads
-        const otherId = await start(OTHER_AGENT, otherTask);
-
-        const ended = await waitForTaskStatus(
+        const failed = await waitForTaskStatus(
           harness,
-          otherId,
+          agentId,
           ownerId,
           'failed',
         );
 
-        // Then: the agent fails as today: no compaction call, no mark
-        expect(ended.failure?.reason).toBe('model_error');
-        expect(other.calls).toHaveLength(2);
+        // Then: the agent fails with context_overflow after one compaction, with no call after the last overflow
+        expect(failed.failure?.reason).toBe('context_overflow');
+        expect(failing.calls).toHaveLength(4);
 
-        const otherLines = historyLines(
-          await historyOf(harness, otherId, ownerId),
-        );
+        const lines = historyLines(await historyOf(harness, agentId, ownerId));
 
         expect(
-          otherLines.filter((line) => line.startsWith('compaction: ')),
-        ).toEqual([]);
+          lines.filter((line) => line.startsWith('compaction: ')),
+        ).toHaveLength(1);
 
-        expect(otherLines.at(-1)).toBe('event: failed model_error');
-        expect((await markOf(otherId))?.overflowed).toBe(false);
+        expect(lines.at(-1)).toBe('event: failed context_overflow');
       } finally {
         compactionHeld.open();
         await harness.close();

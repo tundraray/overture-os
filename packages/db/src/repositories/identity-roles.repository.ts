@@ -118,15 +118,9 @@ export class IdentityRolesRepository {
   }
 
   /** The users of the role by name, then id. */
-  async members(
-    roleId: string,
-  ): Promise<{ id: string; name: string; email: string }[]> {
+  async members(roleId: string): Promise<{ id: string; name: string }[]> {
     return this.db.client
-      .select({
-        id: identityUsers.id,
-        name: identityUsers.name,
-        email: identityUsers.email,
-      })
+      .select({ id: identityUsers.id, name: identityUsers.name })
       .from(identityRoleMembers)
       .innerJoin(
         identityUsers,

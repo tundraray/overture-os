@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
+import { ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
@@ -19,6 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   PageContainer,
+  ReadError,
 } from '../../elements';
 import { AppLink, builtinName, cn, useAppPlatform } from '../../lib';
 import { useFocusPageTitle, useShellServices } from '../../lib/shell';
@@ -112,9 +113,8 @@ export function LibraryScreen() {
     }
 
     return status === 'error' ? (
-      <ListLoadError
+      <ReadError
         text={t('screen.failed')}
-        retry={t('retry')}
         onRetry={() => void libraryIndex.refresh()}
       />
     ) : (
@@ -240,27 +240,6 @@ function Cards({
         <LibraryCard key={record.id} record={record} showSource={showSource} />
       ))}
     </CardGrid>
-  );
-}
-
-/** A list that could not be read: the reason and "Retry" in the middle of the area. */
-function ListLoadError({
-  text,
-  retry,
-  onRetry,
-}: {
-  text: string;
-  retry: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-ui">
-      <p role="alert">{text}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RotateCwIcon aria-hidden />
-        {retry}
-      </Button>
-    </div>
   );
 }
 

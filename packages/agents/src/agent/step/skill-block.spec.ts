@@ -76,8 +76,6 @@ function skill(
 }
 
 const PRELOADED = skill(1, 'Preloaded');
-/** The same record at version 2: the list's row names it, the pair still names version 1. */
-const PRELOADED_V2 = skill(1, 'Preloaded', 2);
 const READ = skill(2, 'Read');
 const READ_V2 = skill(2, 'Read', 2);
 /** In the library, never in the owner's list: a colleague's private skill. */
@@ -89,15 +87,7 @@ const OTHER_DRAFT = skill(5, 'Other draft', 1, {
   draft: true,
 });
 
-const ALL = [
-  PRELOADED,
-  PRELOADED_V2,
-  READ,
-  READ_V2,
-  FOREIGN,
-  OWN_DRAFT,
-  OTHER_DRAFT,
-];
+const ALL = [PRELOADED, READ, READ_V2, FOREIGN, OWN_DRAFT, OTHER_DRAFT];
 
 function pin(entry: { version: SkillVersion }): RecordPin {
   return { recordId: entry.version.recordId, versionId: entry.version.id };
@@ -150,29 +140,11 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
     skipped: readonly string[] | null;
   }>([
     {
-      case: 'nothing read yet: no script tool of a skill the model has not read',
-      preloaded: [],
-      history: [],
-      listed: [PRELOADED.header, READ.header],
-      scripts: [],
-      sections: [],
-      skipped: null,
-    },
-    {
       case: 'a read skill saved anew since: its scripts stay at the version the model read',
       preloaded: [],
       history: [readResult(READ, 'success')],
       listed: [READ_V2.header],
       scripts: ['Runs Read v1'],
-      sections: [],
-      skipped: null,
-    },
-    {
-      case: 'a refused read offers no script',
-      preloaded: [],
-      history: [readResult(READ, 'refused')],
-      listed: [READ.header],
-      scripts: [],
       sections: [],
       skipped: null,
     },
@@ -186,30 +158,12 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
       skipped: null,
     },
     {
-      case: 'a pinned skill whose list row names a newer version: the pinned version loads',
-      preloaded: [pin(PRELOADED)],
-      history: [],
-      listed: [PRELOADED_V2.header],
-      scripts: ['Runs Preloaded v1'],
-      sections: [PRELOADED],
-      skipped: [],
-    },
-    {
       case: "a preloaded skill outside the owner's list: skipped with a log line, the listed one still loads",
       preloaded: [pin(FOREIGN), pin(PRELOADED)],
       history: [],
       listed: [PRELOADED.header],
       scripts: ['Runs Preloaded v1'],
       sections: [PRELOADED],
-      skipped: [FOREIGN.header.id],
-    },
-    {
-      case: 'only an unlisted preloaded skill: no section',
-      preloaded: [pin(FOREIGN)],
-      history: [],
-      listed: [READ.header],
-      scripts: [],
-      sections: [],
       skipped: [FOREIGN.header.id],
     },
     {

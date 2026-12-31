@@ -89,12 +89,7 @@ export function backgroundScriptsOf(
 
       return task.finishedAt === null
         ? { ...script, state: 'running' }
-        : {
-            ...script,
-            state: 'finished',
-            finishedAt: task.finishedAt.toISOString(),
-            ...scriptEndingOf(task),
-          };
+        : { ...script, state: 'finished', ...scriptEndingOf(task) };
     })
     .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
 }

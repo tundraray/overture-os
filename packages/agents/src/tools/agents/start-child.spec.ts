@@ -59,7 +59,6 @@ describe('the task of a child names the fields of its answer', () => {
         '- score: A string from "0" to "4"\n' +
         '- reason: Why this score',
     ],
-    ['no fields leave the prompt as it is', undefined, 'Assess the run.'],
   ])('%s', async (_, answerFields, expected) => {
     expect(await taskOf(answerFields)).toBe(expected);
   });

@@ -6,11 +6,11 @@ import type { RunCodeArgs } from '@overture-os/contracts';
 import { TestChild } from '@overture-os/runtime/testing';
 
 /**
- * Child-process harness of code-execution E2E-1: a child (`codeRunChildMain.ts`, plain Node running it and
+ * Child-process harness of the kill test of a code run: a child (`codeRunChildMain.ts`, plain Node running it and
  * the packages from source through the `tsx` loader) plays the API process with the real code executor. The test never talks to the
  * agents inside a child: it starts one, kills it from outside while a call of the script is held on
  * the MCP fixture, starts a fresh one over the same database and fixture files, and reads the rows and
- * the child's log. One scenario serves every row: one agent record, a read run and a write run, over the
+ * the child's log. The scenario is one agent record and its write run, over the
  * run's servers that the test registered at its own fixture process before the first child starts (a
  * child registers nothing: the registry rows are in the database). The module is loaded by the
  * child, so it takes the run's server names as values and imports no vitest helper.
@@ -49,8 +49,6 @@ export function codeRunRecord(servers: ScenarioServers): {
   };
 }
 
-/** The trace the read script reads (`get_trace` of the `logs` server). */
-export const TRACE = { traceId: 'a'.repeat(32) };
 /** The two notes the write script creates, in order (`create_incident_note` of the `backoffice` server). */
 export const FIRST_NOTE = {
   orderId: 'ORD-1001',
@@ -65,24 +63,6 @@ export interface ScenarioRun {
   readonly description: string;
   readonly args: RunCodeArgs;
   readonly report: string;
-}
-
-/** A `read` run: one call of `get_trace`, then the literal result `trace read`. */
-export function readRun(servers: ScenarioServers): ScenarioRun {
-  const getTrace = `mcp__${servers.logs}__get_trace`;
-  return {
-    task: 'Read the trace in code',
-    description: 'code reader',
-    args: {
-      description: 'Read one trace',
-      class: 'read',
-      script: [
-        `await callTool("${getTrace}", ${JSON.stringify(TRACE)});`,
-        'return "trace read";',
-      ].join('\n'),
-    },
-    report: 'report of the read run',
-  };
 }
 
 /** A `write` run: two notes, one after the other, then the literal result `notes created`. */

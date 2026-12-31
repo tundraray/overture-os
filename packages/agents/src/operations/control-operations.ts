@@ -41,7 +41,7 @@ import {
   History,
   isQuestion,
   isScript,
-  messagePayload,
+  resumeOf,
   revivedInputOf,
   signalChange,
 } from '../session';
@@ -227,7 +227,8 @@ export class ControlOperations {
         ownerId,
         kind: userMessage,
         payload: {
-          ...messagePayload(text, target, parent),
+          text,
+          ...resumeOf(target, parent),
           tools,
           ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
           ...(fromAssistant === undefined ? {} : { fromAssistant }),
@@ -327,7 +328,7 @@ export class ControlOperations {
           }
 
           // A root has no parent: the mark says only that the root was stopped.
-          const { resume } = messagePayload('', root);
+          const { resume } = resumeOf(root);
 
           const { held, woken } = await this.inbox.insertMessage({
             recipientId: agentId,

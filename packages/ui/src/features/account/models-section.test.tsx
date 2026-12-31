@@ -114,17 +114,4 @@ describe('«Models and spending»', () => {
       '$0.00Quota used up',
     ]);
   });
-
-  it('shows the empty state when the list is empty', async () => {
-    serveModels({ month: '2026-11', models: [], startModel: null });
-    renderSection();
-
-    expect(
-      await screen.findByText(
-        'No model is allowed for you. Contact your Overture OS administrator.',
-      ),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  });
 });

@@ -6,7 +6,6 @@ import { createLibraryDouble, type LibraryDouble } from '../testing';
 import { ServerTasks } from './server-tasks';
 
 const OWNER = '00000000-0000-4000-8000-0000000000a1';
-const COLLEAGUE = '00000000-0000-4000-8000-0000000000b2';
 
 function agentContent(servers: string[]): AgentContent {
   return {
@@ -50,7 +49,7 @@ function deepContent(subagentServers: string[]): DeepAgentContent {
 /** A record that runs a kind of conversations, on these servers. */
 function addBuiltin(
   library: LibraryDouble,
-  builtinKey: 'chat' | 'assistant',
+  builtinKey: 'chat',
   servers: string[],
 ): void {
   library.add({
@@ -63,15 +62,11 @@ function addBuiltin(
   });
 }
 
-function addAgent(
-  library: LibraryDouble,
-  servers: string[],
-  ownerId = OWNER,
-): string {
+function addAgent(library: LibraryDouble, servers: string[]): string {
   return library.add({
     kind: 'agent',
     name: 'triage',
-    ownerId,
+    ownerId: OWNER,
     content: agentContent(servers),
   });
 }
@@ -103,21 +98,6 @@ describe('the tasks with a run ahead that may use a server', () => {
       titles: ['digest'],
     },
     {
-      label: 'its agent has all servers',
-      tasks: (library) => [taskRow('digest', addAgent(library, ['*']))],
-      titles: ['digest'],
-    },
-    {
-      label: 'no agent: the main chat runs it',
-      tasks: () => [taskRow('digest', null)],
-      titles: ['digest'],
-    },
-    {
-      label: 'an activity of the assistant, which has no such server',
-      tasks: () => [{ ...taskRow('digest', null), ledBy: 'assistant' }],
-      titles: [],
-    },
-    {
       label:
         'several, in the order of the list, without the agent of another server',
       tasks: (library) => [
@@ -127,17 +107,9 @@ describe('the tasks with a run ahead that may use a server', () => {
       ],
       titles: ['morning', 'evening'],
     },
-    {
-      label: 'its agent is no longer available to the user',
-      tasks: (library) => [
-        taskRow('digest', addAgent(library, ['logs'], COLLEAGUE)),
-      ],
-      titles: [],
-    },
   ])('$label', async ({ tasks, titles }) => {
     const library = createLibraryDouble();
     addBuiltin(library, 'chat', ['*']);
-    addBuiltin(library, 'assistant', ['wiki']);
     const rows = tasks(library);
 
     const serverTasks = new ServerTasks(

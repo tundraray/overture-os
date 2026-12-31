@@ -29,7 +29,6 @@ const document = (overrides: Partial<OwnDocument> = {}): OwnDocument => ({
   access: 'owner',
   owner: { id: '00000000-0000-4000-8000-000000000001', name: 'Anna' },
   threadId: THREAD_ID,
-  agentId: THREAD_ID,
   title: 'Plan',
   description: 'The plan of the migration',
   report: false,

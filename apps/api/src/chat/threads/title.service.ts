@@ -303,11 +303,14 @@ export class TitleService {
     rootId: string,
     ownerId: string,
   ): Promise<TitleSource | undefined> {
-    const [first] = await this.views.history({
+    const { entries } = await this.views.window({
       agentId: rootId,
       ownerId,
+      afterSeq: 0,
       limit: 1,
     });
+
+    const [first] = entries;
 
     return first?.kind === 'task' ? sourceOf(first) : undefined;
   }

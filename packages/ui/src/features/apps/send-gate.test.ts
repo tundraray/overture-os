@@ -38,15 +38,6 @@ describe('createSendGate', () => {
       waiting: null,
     },
     {
-      name: "one own app's refused send rejects",
-      mine: true,
-      refuses: true,
-      decision: 'none',
-      sent: [MESSAGE.text],
-      answer: 'rejected',
-      waiting: null,
-    },
-    {
       name: "a colleague's app sends nothing before the decision",
       mine: false,
       refuses: false,

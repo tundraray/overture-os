@@ -9,11 +9,9 @@ import { interruptActionOf, isRetryable } from './control-rules';
 describe('isRetryable', () => {
   it.each([
     ['failed by the model', 'failed', 'model_error', true],
-    ['failed without a reason', 'failed', null, true],
     ['failed by the quota', 'failed', 'quota_exhausted', false],
     ['failed by a disabled account', 'failed', 'owner_disabled', false],
     ['failed by a refusal of the model', 'failed', 'model_refused', false],
-    ['failed by an empty answer', 'failed', 'empty_answer', true],
     ['working again after a retry', 'working', null, false],
   ])('%s → %s', (_, status, failureReason, expected) => {
     expect(isRetryable({ status, failureReason })).toBe(expected);

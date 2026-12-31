@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'use-intl';
 
-import { threadRefusal } from '@overture-os/client';
+import { isApiRequestError, type ApiRequestError } from '@overture-os/client';
 import {
   ForkRefusalReasonSchema,
   ThreadsErrorCodeSchema,
@@ -14,10 +14,13 @@ export function useThreadTransferErrors() {
   const t = useTranslations('shell');
   const errors = useTranslations('errors');
 
-  function importRefusal(error: unknown): string | null {
-    const refusal = threadRefusal(error);
-    if (!refusal) return null;
-
+  /** The text of the server's refusal or of the check of the file's size before sending; `null` — of any other. */
+  function importRefusal(
+    refusal: Pick<
+      ApiRequestError,
+      'code' | 'reason' | 'model' | 'limitMb' | 'fileName'
+    >,
+  ): string | null {
     const { code, limitMb, fileName } = refusal;
     if (code === ThreadsErrorCodeSchema.enum.START_REFUSED) {
       return firstMessageRefusal(errors, refusal) ?? t('import.startRefused');
@@ -38,17 +41,20 @@ export function useThreadTransferErrors() {
   }
 
   function exportFailure(error: unknown) {
-    const refusal = threadRefusal(error);
-    return refusal?.code === 'EXPORT_TOO_LARGE' && refusal.limitMb !== undefined
-      ? t('export.tooLarge', { limit: refusal.limitMb })
+    return isApiRequestError(error) &&
+      error.code === 'EXPORT_TOO_LARGE' &&
+      error.limitMb !== undefined
+      ? t('export.tooLarge', { limit: error.limitMb })
       : t('export.failed');
   }
 
   function forkFailure(error: unknown) {
-    const refusal = threadRefusal(error);
-    if (refusal?.code === ThreadsErrorCodeSchema.enum.FORK_REFUSED) {
+    if (
+      isApiRequestError(error) &&
+      error.code === ThreadsErrorCodeSchema.enum.FORK_REFUSED
+    ) {
       const reason = ForkRefusalReasonSchema.exclude(['not_a_chat']).safeParse(
-        refusal.reason,
+        error.reason,
       );
 
       if (reason.success) {

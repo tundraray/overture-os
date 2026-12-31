@@ -8,11 +8,9 @@ import { CursorSchema } from './identity';
 export const ADMIN_ACTION_PAGE_SIZE = 50;
 
 /** Whose consent sent the call: a card, the permission of the conversation or the full access of a task. */
-export const ActionGroundSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('card') }),
-  z.object({ kind: z.literal('conversation') }),
-  z.object({ kind: z.literal('tracker_task'), taskId: z.uuid() }),
-]);
+export const ActionGroundSchema = z.object({
+  kind: z.enum(['card', 'conversation', 'tracker_task']),
+});
 
 const ActionCallSchema = z.object({
   tool: z.string(),

@@ -9,13 +9,9 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 /** A full catalog key («announce.copied», «account.language.announced»). */
 export type AnnouncementKey = MessageKeys<Messages, NestedKeyOf<Messages>>;
 
-/**
- * A built-in tool's name as a value: `Announcer` shows its title from the `tools` catalogue; `title` — what a plugin's
- * action reads by when the catalogue lacks it.
- */
+/** A built-in tool's name as a value: `Announcer` shows its title from the `tools` catalogue. */
 export type BuiltinToolValue = {
   builtinTool: string;
-  title?: string | undefined;
 };
 
 /** Another catalogue phrase as a value: `Announcer` translates it first (a waiting card's title). */

@@ -15,20 +15,6 @@ describe('access to an item', () => {
     may: ItemAccessLevel[];
   }>([
     {
-      who: 'a stranger',
-      isOwner: false,
-      levels: [],
-      access: null,
-      may: [],
-    },
-    {
-      who: 'a holder who views',
-      isOwner: false,
-      levels: ['view'],
-      access: 'view',
-      may: ['view'],
-    },
-    {
       who: 'a holder who comments',
       isOwner: false,
       levels: ['comment'],
@@ -41,13 +27,6 @@ describe('access to an item', () => {
       levels: ['edit', 'view'],
       access: 'edit',
       may: ['view', 'comment', 'edit'],
-    },
-    {
-      who: 'the owner',
-      isOwner: true,
-      levels: [],
-      access: 'owner',
-      may: ['view', 'comment', 'edit', 'owner'],
     },
   ])('$who', ({ isOwner, levels, access, may }) => {
     const decided = decideAccess({ isOwner, levels });

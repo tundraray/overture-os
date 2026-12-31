@@ -51,7 +51,7 @@ export class MemoryRecords {
     owner: MemoryOwner,
     description: string,
   ): Promise<CurrentMemoryRow | undefined> {
-    const record = await this.rows.current(owner, description);
+    const record = await this.rows.current(owner, { description });
     return record === undefined || isDeleted(record) ? undefined : record;
   }
 
@@ -74,7 +74,7 @@ export class MemoryRecords {
       return { kind: 'written', version: 1 };
     }
 
-    const record = await this.rows.current(owner, description);
+    const record = await this.rows.current(owner, { description });
     if (record === undefined) {
       throw new Error('memory record of a taken description is missing');
     }
@@ -90,7 +90,7 @@ export class MemoryRecords {
     text: string,
     expectedVersion: number,
   ): Promise<MemoryChange> {
-    const record = await this.rows.current(owner, description);
+    const record = await this.rows.current(owner, { description });
     if (record === undefined) return MISSING;
     if (isDeleted(record)) return { kind: 'changed', current: record };
 
@@ -106,7 +106,7 @@ export class MemoryRecords {
     description: string,
     expectedVersion: number,
   ): Promise<MemoryChange> {
-    const record = await this.rows.current(owner, description);
+    const record = await this.rows.current(owner, { description });
     if (record === undefined || isDeleted(record)) return MISSING;
 
     return this.advance(owner, record, expectedVersion, {
@@ -122,7 +122,7 @@ export class MemoryRecords {
     body: RevertMemoryBody,
     authorId: string,
   ): Promise<MemoryRevert> {
-    const record = await this.rows.currentById(owner, memoryId);
+    const record = await this.rows.current(owner, { id: memoryId });
     if (record === undefined) return MISSING;
     if (record.version !== body.expectedVersion) {
       return { kind: 'changed', current: record };
@@ -168,7 +168,7 @@ export class MemoryRecords {
     });
 
     if (!inserted) {
-      const current = await this.rows.currentById(owner, record.id);
+      const current = await this.rows.current(owner, { id: record.id });
       return current === undefined ? MISSING : { kind: 'changed', current };
     }
 

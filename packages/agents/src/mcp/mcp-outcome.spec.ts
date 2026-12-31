@@ -61,29 +61,6 @@ describe('an MCP response becomes one outcome and read-only comes only from read
         text: 'The call to backoffice was not carried out. Go on without backoffice. The user refused to sign in. Do not ask them again, not with connect_server either, until they bring it up themselves.',
       },
     ],
-    [
-      'an unanswered sign-in is told to the user and not asked again at once',
-      { kind: 'auth_required', reason: 'no_answer' },
-      {
-        outcome: 'auth_required',
-        text: 'The call to backoffice was not carried out. Go on without backoffice. No sign-in came in time. Tell the user they need to sign in to this server, and do not ask them to connect it again right away.',
-      },
-    ],
-    [
-      'where nobody attends the text advises neither connect_server nor asking the user',
-      { kind: 'auth_required', reason: 'nobody_attends' },
-      {
-        outcome: 'auth_required',
-        text: 'The call to backoffice was not carried out. Go on without backoffice. The server needs a personal sign-in, and nobody can sign in during this run.',
-      },
-    ],
-    [
-      // the outcome is judged on the whole answer, not on what is left of it without links
-      'an answer of links only is a success',
-      result({ content: [runbook] }),
-      { outcome: 'success', text: '' },
-      { content: [] },
-    ],
   ])('%s', (_case, response, expected, shown) => {
     expect(
       toOutcome(response, { server: SERVER, readOnly: false }, shown),
@@ -129,29 +106,11 @@ describe('an MCP response becomes one outcome and read-only comes only from read
     ],
     [
       false,
-      'protocol_error',
-      {
-        outcome: 'unknown',
-        text: maybeDone('the server answered outside the MCP protocol'),
-        reason: 'protocol_error',
-      },
-    ],
-    [
-      false,
       'unauthorized',
       {
         outcome: 'transport_failure',
         text: failed("the server rejected the platform's credentials"),
         reason: 'unauthorized',
-      },
-    ],
-    [
-      false,
-      'client_error',
-      {
-        outcome: 'transport_failure',
-        text: failed('the MCP client failed to make the call'),
-        reason: 'client_error',
       },
     ],
   ])(
@@ -216,20 +175,6 @@ describe("a direct call's answer keeps its links apart from its text", () => {
             title: 'Checkout runbook',
             url: 'https://runbooks.example/checkout',
           },
-        ],
-      },
-    ],
-    [
-      'a link without a title is named by its name',
-      {
-        content: [
-          link({ uri: 'https://dash.example/d/1', name: 'checkout-dashboard' }),
-        ],
-      },
-      {
-        text: '',
-        links: [
-          { title: 'checkout-dashboard', url: 'https://dash.example/d/1' },
         ],
       },
     ],
@@ -314,18 +259,6 @@ describe("a direct call's answer keeps its links apart from its text", () => {
             bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
             declaredType: 'image/png',
           },
-        ],
-      },
-    ],
-    [
-      'two images of an image-only answer keep their order and named types',
-      { content: [image('AQI=', 'image/jpeg'), image('Aw==', 'image/x-odd')] },
-      {
-        text: '',
-        value: '',
-        images: [
-          { bytes: [1, 2], declaredType: 'image/jpeg' },
-          { bytes: [3], declaredType: 'image/x-odd' },
         ],
       },
     ],

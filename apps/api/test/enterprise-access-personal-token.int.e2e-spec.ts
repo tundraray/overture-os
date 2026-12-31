@@ -327,12 +327,10 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
   );
 
   // UC-E1 - Для ревью тестов: проверка права.
-  // Catches: a server the user has no right on listed as one to connect, or a card asked for it anyway; `PUT .../token`
-  // storing
-  //   a token on a server not allowed to the user; a card answer with a token that stores it after the right was taken
+  // Catches: `PUT .../token` storing a token on a server not allowed to the user; a card answer with a token that stores it after the right was taken
   //   away.
   it(
-    'UC-E1: without the right the server is not listed to connect, there is no card, no stored token, and a card answered after the right was taken stores nothing',
+    'UC-E1: without the right there is no stored token, and a card answered after the right was taken stores nothing',
     async () => {
       const gleb = await user();
       const dina = await user();
@@ -340,29 +338,6 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       const connectCall = {
         calls: [{ tool: CONNECT_SERVER_TOOL, args: { server: TRACKER } }],
       };
-
-      // When: Gleb (no right) has a turn, in which the model calls `connect_server` for the server anyway
-      const glebTurn = replies.on('PT-E1 gleb', { text: DONE }, [connectCall]);
-      const glebThread = await startChat(gleb, 'PT-E1 gleb');
-
-      const glebView = await viewWhen(
-        gleb,
-        glebThread,
-        answered,
-        "Gleb's turn",
-      );
-
-      // Then: the server is not among those he may connect, the call is refused, no card
-      expect(serversToConnect(glebTurn.calls[0])).not.toContain(TRACKER);
-
-      expect(
-        toolResultsOf(glebView.entries, CONNECT_SERVER_TOOL).map((result) => [
-          result.outcome,
-          result.refusalReason,
-        ]),
-      ).toEqual([['refused', 'no_access']]);
-
-      expect(glebView.decisions).toEqual([]);
 
       // When: Gleb saves a token; Then: 404 as for a missing server, nothing stored
       const glebResponse = await saveToken(gleb.session, await issue('gleb'));

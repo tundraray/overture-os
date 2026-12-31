@@ -3,7 +3,6 @@ import type { HistoryEntry } from '../../session/history-entries';
 import {
   endOfTurn,
   goesOnFromCut,
-  noticeContent,
   sourcesOfTurn,
   type EndOfTurn,
   type EndOfTurnInput,
@@ -77,15 +76,6 @@ describe('a cut-off answer is not a report', () => {
           'Write the report again, shorter, so that it fits in one answer.',
       },
     ],
-    [
-      "a deep agent ends with its answer subagent's completed report",
-      {
-        ...CUT,
-        finalSubagent: 'answer',
-        finalSubagentReport: { status: 'completed', text: 'final report' },
-      },
-      { kind: 'complete', report: 'final report', document: null },
-    ],
   ])('%s', (_, input, outcome) => {
     expect(endOfTurn(input)).toStrictEqual(outcome);
   });
@@ -98,47 +88,12 @@ describe('an empty answer of the model', () => {
   it.each<[string, EndOfTurnInput, EndOfTurn['kind']]>([
     ['fails a run whose result it would be', EMPTY, 'empty_answer'],
     [
-      'fails a run asked for answer fields',
-      { ...EMPTY, answerFields: ['finding'] },
-      'empty_answer',
-    ],
-    [
       'fails a run whose final subagent has no report yet',
       { ...EMPTY, finalSubagent: 'answer' },
       'empty_answer',
     ],
-    ['waits while a child works', { ...EMPTY, unfinishedChildren: 1 }, 'wait'],
-    [
-      "completes a run whose result is its final subagent's report",
-      {
-        ...EMPTY,
-        finalSubagent: 'answer',
-        finalSubagentReport: { status: 'completed', text: 'final report' },
-      },
-      'complete',
-    ],
   ])('%s', (_, input, kind) => {
     expect(endOfTurn(input).kind).toBe(kind);
-  });
-});
-
-// the history entry carries what the feed line names.
-it('the notice entry names the final subagent without a completed report', () => {
-  const outcome = endOfTurn({
-    ...CHILD,
-    finalSubagent: 'answer',
-    finalSubagentReport: { status: 'failed', text: null },
-  });
-
-  if (outcome.kind !== 'notice') {
-    throw new Error(`expected a notice, got ${outcome.kind}`);
-  }
-
-  expect(outcome.text).toContain('"answer"');
-
-  expect(noticeContent(outcome)).toStrictEqual({
-    text: outcome.text,
-    missingReport: 'answer',
   });
 });
 
@@ -171,11 +126,6 @@ describe('a subagent asked for answer fields', () => {
         kind: 'notice',
         text: `${RULE} Missing or empty: sources. Not asked for: comment.`,
       },
-    ],
-    [
-      'gets a notice for an empty field',
-      { ...FIELDS, text: '{"finding":"error growth","sources":" "}' },
-      { kind: 'notice', text: `${RULE} Missing or empty: sources.` },
     ],
     [
       'gets a notice for free text',
@@ -300,10 +250,8 @@ describe('the answer goes on from a cut-off one', () => {
   };
 
   it.each<[string, HistoryEntry[], boolean]>([
-    ['right after the request', [goOn], true],
     ['after a compaction', [goOn, summary, compacted], true],
     ['not once the user wrote', [goOn, summary, compacted, question], false],
-    ['not after a compaction alone', [summary, compacted], false],
   ])('%s', (_, entries, expected) => {
     expect(goesOnFromCut(entries)).toBe(expected);
   });

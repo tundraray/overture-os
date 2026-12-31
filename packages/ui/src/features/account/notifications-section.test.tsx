@@ -37,7 +37,7 @@ function renderSection({
   render(
     <TestAppPlatform overrides={overrides}>
       <ShellServicesContext.Provider value={services}>
-        <NotificationsSection currentUser={services.currentUser} />
+        <NotificationsSection />
         <Toaster />
       </ShellServicesContext.Provider>
     </TestAppPlatform>,
@@ -58,19 +58,8 @@ describe('NotificationsSection', () => {
     button: boolean;
   }>([
     {
-      permission: 'default',
-      line: /doesn't show Overture OS notifications yet/,
-      button: true,
-    },
-    { permission: 'denied', line: /blocked notifications/, button: false },
-    {
       permission: 'insecure',
       line: /only on a secure \(https\) address/,
-      button: false,
-    },
-    {
-      permission: 'unsupported',
-      line: /This browser doesn't show notifications/,
       button: false,
     },
   ])(
@@ -112,12 +101,6 @@ describe('NotificationsSection', () => {
 
   // Catches: a refused test shown as sent; a section about the browser in an app that shows its notifications itself.
   it.each([
-    {
-      name: 'the app shows it',
-      show: () => Promise.resolve(),
-      role: 'status',
-      text: /^Sent to Windows\./,
-    },
     {
       name: 'the app refuses it',
       show: () => Promise.reject(new Error('refused')),
@@ -161,13 +144,6 @@ describe('NotificationsSection', () => {
   // Catches: CurrentUser not updated after 204 (the hook keeps using the old default until a reload); a level shown as chosen
   //   while the PUT failed; a PUT with the wrong body (the server would reject it with 400).
   it.each([
-    {
-      name: 'the server saves the level',
-      status: 204,
-      checked: /Decisions and failures/,
-      level: 'decisions_and_failures',
-      alert: false,
-    },
     {
       name: 'the server refuses the level',
       status: 500,

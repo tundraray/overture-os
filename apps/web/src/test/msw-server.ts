@@ -3,7 +3,6 @@ import { setupServer } from 'msw/node';
 import { toast } from 'sonner';
 
 import {
-  type ConversationView,
   type HistoryEntry,
   type NightlyReviewStarted,
   type ThreadListResponse,
@@ -110,29 +109,6 @@ export function threadListHandler(
 export function resetRow(): void {
   toast.dismiss();
   server.resetHandlers();
-}
-
-/** The reads of one conversation: the list, its row and its history after `afterSeq`, as `view` answers at that moment. */
-export function conversationHandlers(
-  thread: ThreadSummary,
-  view: () => ConversationView,
-) {
-  return [
-    threadListHandler(() => HttpResponse.json(threadList([thread]))),
-    http.get(`/api/threads/${thread.id}`, () => HttpResponse.json(thread)),
-    http.get(`/api/threads/${thread.id}/history`, ({ request }) => {
-      const afterSeq = Number(
-        new URL(request.url).searchParams.get('afterSeq'),
-      );
-
-      const held = view();
-
-      return HttpResponse.json({
-        ...held,
-        entries: held.entries.filter((entry) => entry.seq > afterSeq),
-      });
-    }),
-  ];
 }
 
 /**

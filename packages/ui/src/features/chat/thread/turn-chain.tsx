@@ -16,7 +16,6 @@ import {
   ActivitySummary,
   awaits,
   eventOf,
-  RunActivitySteps,
   STEP_LINES,
   turnEndOf,
 } from '../../../elements';
@@ -192,11 +191,6 @@ export const TurnChain: FC<{
     </ActivitySummary>
   );
 };
-
-/** The steps the collapsed chain hides (group-steps). */
-export const ChainSteps: FC<{ children: ReactNode }> = ({ children }) => (
-  <RunActivitySteps>{children}</RunActivitySteps>
-);
 
 /** A launch call of the group as the block reads it; any other part of the group — a step's document — is none. */
 function launchCallOf(part: PartState): LaunchCall | null {

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { ChevronRight, LoaderCircle } from 'lucide-react';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
@@ -20,7 +20,12 @@ import { useLogger, useResource } from '../lib';
 import { useShellServices } from '../lib/shell';
 
 import { isAccessLost, isReadOnly } from './document-access';
-import { useReloadDocument, useRetryRead } from './document-parts';
+import {
+  BackButton,
+  focusOnAttach,
+  useReloadDocument,
+  useRetryRead,
+} from './document-parts';
 import { diffTextLines } from './line-diff';
 import { TextDiff } from './text-diff';
 import {
@@ -39,11 +44,6 @@ export type HistoryView =
 
 /** The switch «Changes · Text» of the view «Version». */
 export type VersionMode = 'changes' | 'text';
-
-/** A view takes focus on its heading or on the row it was left from once that element is drawn. */
-const focusOnAttach = (element: HTMLElement | null): void => {
-  element?.focus();
-};
 
 /** Names who made a document's version: the agent or the person, and both for an accepted suggestion. */
 export function useVersionAuthor(): (
@@ -196,23 +196,6 @@ export function DocumentHistory({
           />
         ))}
     </section>
-  );
-}
-
-function BackButton({
-  label,
-  onClick,
-}: {
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <div>
-      <Button variant="ghost" size="sm" onClick={onClick}>
-        <ArrowLeft aria-hidden className="size-3.5" />
-        {label}
-      </Button>
-    </div>
   );
 }
 

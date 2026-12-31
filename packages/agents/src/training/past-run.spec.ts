@@ -56,7 +56,7 @@ const ENTRIES: HistoryEntry[] = [
 ];
 
 const history = {
-  after: async () => ENTRIES,
+  all: async () => ENTRIES,
   taskText: async () => '',
 };
 

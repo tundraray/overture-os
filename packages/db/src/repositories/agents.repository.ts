@@ -428,8 +428,9 @@ export class AgentsRepository {
    * A version by its id with its agent's kind, whatever the agent's visibility or deletion mark: a
    * conversation reads the version it started on.
    */
-  findVersion(id: string): Promise<AgentVersionRow | undefined> {
-    return this.versionWhere(eq(agentVersions.id, id));
+  async findVersion(id: string): Promise<AgentVersionRow | undefined> {
+    const [row] = await this.versionsWhere(eq(agentVersions.id, id));
+    return row;
   }
 
   /**
@@ -453,13 +454,6 @@ export class AgentsRepository {
         sql`${agents.kind} <> 'skill'`,
       ) ?? sql`false`,
     );
-  }
-
-  private async versionWhere(
-    condition: SQL,
-  ): Promise<AgentVersionRow | undefined> {
-    const [row] = await this.versionsWhere(condition);
-    return row;
   }
 
   private versionsWhere(condition: SQL): Promise<AgentVersionRow[]> {

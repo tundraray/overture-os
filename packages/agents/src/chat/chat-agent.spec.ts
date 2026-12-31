@@ -38,12 +38,6 @@ describe('the end of a turn of the chat', () => {
       kind: 'notice',
     },
     {
-      row: 'an empty cut-off answer fails',
-      text: '',
-      cutOff: true,
-      kind: 'empty_answer',
-    },
-    {
       row: 'nothing to add to a cut-off answer ends the reply',
       text: '',
       goesOnFromCut: true,

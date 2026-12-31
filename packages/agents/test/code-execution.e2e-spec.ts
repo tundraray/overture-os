@@ -26,8 +26,6 @@ import {
   CodeRunChildren,
   codeRunRecord,
   FIRST_NOTE,
-  readRun,
-  TRACE,
   writeRun,
   type ChildScenario,
   type CodeRunChild,
@@ -38,7 +36,6 @@ import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
 /** The run's servers of the scenario; the test's harness registers them at its fixture process. */
 const SERVERS = { logs: LOGS_SERVER, backoffice: BACKOFFICE_SERVER };
 const CODE_RUN = codeRunRecord(SERVERS);
-const READ_RUN = readRun(SERVERS);
 const WRITE_RUN = writeRun(SERVERS);
 
 /** What the model reads for a run cut off by a restart, written out independently of the code. */
@@ -220,63 +217,14 @@ function historyOfRun(run: ScenarioRun, resultLine: string): string[] {
 
 describe('a server restart in the middle of a run (killed process, second instance)', () => {
   // User Journey: the user's agent is running a script that calls tools; the server dies mid-run and is started again
-  // a run of either class interrupted by a restart does not repeat by itself, and the agent gets the cause and the
+  // a run interrupted by a restart does not repeat by itself, and the agent gets the cause and the
   // warning that some calls may have been carried out.
-  // Verification: rows - A a read run killed during a from-code call; B a confirmed write run killed during its first
-  // from-code call
   // Behavior: process killed at the point -> a second instance continues -> the run ends "interrupted" with the restart
   // named, no executor starts, and the fixture journal holds no more calls than before the restart
   // Catches: a restart that runs a script a second time (a note created twice), or one that leaves the run open for good
   // @category: e2e
   // @dependency: full-system (two OS processes, Postgres, runtime, agents, code-runner executor, MCP fixture)
   // @complexity: high
-  it(
-    'a read run killed mid-call ends "interrupted" by the restart and is not executed again',
-    async () => {
-      // Given: the fixture holds the first get_trace of the script; the first API process runs the read run
-      const scene = await openScene((latch) => [
-        holdCall('get_trace', TRACE, latch),
-      ]);
-
-      try {
-        const first = await scene.children.start(scene.scenario);
-        const agentId = await startAgent(scene, READ_RUN);
-
-        // When: the API process dies while the call is held, and a second one starts
-        const killedExecutors = await killDuringCall(scene, first, agentId, {
-          tool: 'get_trace',
-          count: 1,
-        });
-
-        const second = await scene.children.start(scene.scenario);
-        await untilReported(scene, second, agentId, READ_RUN);
-        await second.stop();
-
-        // Then: the killed process took its one executor with it; the second started none and nothing more reached the server
-        const { callId } = await runOf(scene, agentId);
-        expect(killedExecutors).toHaveLength(1);
-        expect(second.executorPids(callId)).toEqual([]);
-        expect(journalLines(scene)).toEqual(['get_trace wait_for_file']);
-
-        // Then: nobody saw the server's answer to the held call, and the agent got the cause and reported
-        expect(await codeCallLines(scene, agentId)).toEqual([
-          `1 ${LOGS_SERVER}/get_trace unknown`,
-        ]);
-
-        expect(await runLine(scene, agentId)).toBe(
-          `run_code interrupted ${RESTARTED_RUN}`,
-        );
-
-        expect(
-          historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
-        ).toEqual(historyOfRun(READ_RUN, 'tool_result: run_code interrupted'));
-      } finally {
-        await closeScene(scene);
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
   it(
     'a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
     async () => {

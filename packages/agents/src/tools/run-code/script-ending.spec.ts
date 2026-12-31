@@ -55,11 +55,6 @@ describe('the ending of a background script', () => {
       failed('restarted', 'the run was interrupted'),
       { outcome: 'interrupted', interruption: 'restarted' },
     ],
-    [
-      "a reason of the runtime's own",
-      failed('step_timeout', 'the step took too long'),
-      { outcome: 'interrupted', interruption: 'restarted' },
-    ],
   ])('%s', (_name, task, expected) => {
     expect(scriptEndingOf(task)).toMatchObject(expected);
   });
@@ -109,7 +104,6 @@ it("an agent's scripts are its own, by start time, a finished one with its outco
       script: null,
       startedAt: '2026-12-23T10:00:00.000Z',
       state: 'finished',
-      finishedAt: '2026-12-23T10:04:00.000Z',
       outcome: 'success',
       text: '42',
       output: 'printed',

@@ -2,42 +2,24 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  AdminUserDetailSchema,
   DEEP_AGENT_TASK_TYPE,
   ThreadListResponseSchema,
-  ThreadSummarySchema,
   type ThreadListResponse,
-  type ThreadSummary,
 } from '@overture-os/contracts';
 import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
 
 import { removeRunRows } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import { chatApi, expectBody, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   conversationsSetup,
   startConversation,
   type ConversationsSetup,
 } from './support/library';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  signInWithPassword,
-  type Session,
-} from './support/session';
+import { seedSuperAdmin, type Session } from './support/session';
 
-/** Creating 120 conversations one by one plus a page walk exceeds the default 5 s. */
-const BULK_TEST_TIMEOUT_MS = 60_000;
-
-const NOT_FOUND_BODY = {
-  statusCode: 404,
-  message: 'Thread not found',
-  error: 'Not Found',
-  errorCode: 'THREAD_NOT_FOUND',
-};
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Bound of the hooks and of the test; they settle far sooner. */
+const TEST_TIMEOUT_MS = 60_000;
 
 let harness: TestApp;
 /** The file's administrator: creates the users. */
@@ -51,7 +33,7 @@ beforeAll(async () => {
   harness.model.completeText({ text: 'Title' });
   admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
   setup = await conversationsSetup(harness.app, admin);
-}, BULK_TEST_TIMEOUT_MS);
+}, TEST_TIMEOUT_MS);
 
 afterAll(async () => {
   if (harness === undefined) return;
@@ -71,27 +53,13 @@ afterAll(async () => {
   } finally {
     await harness.close();
   }
-}, BULK_TEST_TIMEOUT_MS);
+}, TEST_TIMEOUT_MS);
 
 /** The API as a fresh user who may start a conversation. */
 async function asNewUser(): Promise<ChatApi> {
   if (setup === undefined) throw new Error('the suite has no setup');
 
   return setup.newUser();
-}
-
-/** Creates `count` conversations, each by its first message, one after another. */
-async function createConversations(
-  api: ChatApi,
-  count: number,
-): Promise<ThreadSummary[]> {
-  const created: ThreadSummary[] = [];
-
-  for (let index = 0; index < count; index += 1) {
-    created.push(await startConversation(api));
-  }
-
-  return created;
 }
 
 /**
@@ -160,192 +128,7 @@ async function openSubagentCard(
   );
 }
 
-/**
- * The ids in the list order of the contract — `updatedAt` descending, then `id` descending — computed from
- * the summaries the creates returned, independently of the list route.
- */
-function listOrder(summaries: readonly ThreadSummary[]): string[] {
-  return summaries
-    .toSorted((a, b) => {
-      if (a.updatedAt === b.updatedAt) return a.id < b.id ? 1 : -1;
-
-      return a.updatedAt < b.updatedAt ? 1 : -1;
-    })
-    .map((summary) => summary.id);
-}
-
-type Page = { ids: string[]; nextCursor: string | null };
-
-function pageOf(response: ThreadListResponse): Page {
-  return {
-    ids: response.threads.map((thread) => thread.id),
-    nextCursor: response.nextCursor,
-  };
-}
-
-/** Follows `nextCursor` from `cursor` until null; bounded, so a cursor loop fails instead of hanging. */
-async function walkFrom(
-  api: ChatApi,
-  cursor: string | null,
-  pages: Page[],
-): Promise<Page[]> {
-  let next = cursor;
-
-  while (next !== null && pages.length < 10) {
-    const page = pageOf(await api.listThreads(next));
-    pages.push(page);
-    next = page.nextCursor;
-  }
-
-  return pages;
-}
-
 describe('agent-platform / chat - the former conversation routes over the root sessions (real AppModule + real Postgres)', () => {
-  // ---------------------------------------------------------------------------------------------------------------
-  // GET /threads - pages, cursor, owner header
-  // ---------------------------------------------------------------------------------------------------------------
-  describe('GET /threads', () => {
-    it(
-      'continues after the cursor when a page-1 conversation is deleted and a page-5 one is renamed to the top between pages 2 and 3',
-      async () => {
-        const api = await asNewUser();
-        const expected = listOrder(await createConversations(api, 120));
-        const deletedId = expected[4];
-        const raisedId = expected[84];
-        if (deletedId === undefined || raisedId === undefined) {
-          throw new Error('fewer than 120 conversations');
-        }
-
-        const pages = [pageOf(await api.listThreads())];
-
-        pages.push(
-          pageOf(await api.listThreads(pages[0]?.nextCursor ?? undefined)),
-        );
-
-        await api.deleteThread(deletedId);
-        await api.renameThread(raisedId, 'Raised');
-        await walkFrom(api, pages[1]?.nextCursor ?? null, pages);
-
-        expect(pages).toHaveLength(6);
-        expect(pages[0]?.ids).toContain(deletedId);
-        const later = pages.slice(2).flatMap((page) => page.ids);
-
-        expect(later).toEqual(
-          expected.slice(40).filter((id) => id !== raisedId),
-        );
-
-        expect(later).toHaveLength(79);
-        const union = pages.flatMap((page) => page.ids);
-        expect(union).toHaveLength(119);
-        expect(new Set(union).size).toBe(119);
-        expect(union).not.toContain(raisedId);
-        expect(pages[5]?.ids).toHaveLength(19);
-        expect(pages[5]?.nextCursor).toBeNull();
-
-        expect((await api.listThreads()).threads[0]).toMatchObject({
-          id: raisedId,
-          title: 'Raised',
-        });
-      },
-      BULK_TEST_TIMEOUT_MS,
-    );
-
-    // the page's facts reach `state`, a mark from another session of
-    // the same user clears it, and another user can neither mark nor see the mark. The order of the states and
-    // a read failure are rows of the `conversationState` table test (chat-status.spec.ts).
-    // Catches: facts read for the wrong conversation or not read at all, a subagent's card shown as plain work, a mark
-    //   that does not clear `state`, goes down or past the last entry, a mark accepted on another user's conversation.
-    it('lists new_answer, waiting_for_you and working; a mark from a second session clears the state; Boris gets 404', async () => {
-      if (setup === undefined) throw new Error('the suite has no setup');
-
-      const login = `e2e-${randomUUID()}`;
-      const password = 'e2e-password-12';
-
-      const anna = await createUser(harness.app, admin, {
-        login,
-        password,
-      });
-
-      await expectBody(
-        apiRequest(
-          harness.app,
-          admin,
-          'put',
-          `/admin/users/${anna.id}/roles/${setup.roleId}`,
-        ),
-        200,
-        AdminUserDetailSchema,
-      );
-
-      const annaApi = chatApi(harness.app, anna);
-      const answered = await startConversation(annaApi);
-      const carded = await startConversation(annaApi);
-      const working = await startConversation(annaApi);
-      await answerAndWait(answered.id);
-      await openSubagentCard(carded.id, anna.id);
-
-      const stateOf = async (api: ChatApi) =>
-        Object.fromEntries(
-          (await api.listThreads()).threads.map((thread) => [
-            thread.id,
-            thread.state,
-          ]),
-        );
-
-      expect(await stateOf(annaApi)).toEqual({
-        [answered.id]: 'new_answer',
-        [carded.id]: 'waiting_for_you',
-        [working.id]: 'working',
-      });
-
-      expect((await annaApi.history(answered.id)).seenThroughSeq).toBe(0);
-
-      const secondSession = chatApi(
-        harness.app,
-        await signInWithPassword(harness.app, login, password),
-      );
-
-      const marked = await secondSession.raw(
-        'put',
-        `/threads/${answered.id}/seen`,
-        { throughSeq: 99 },
-      );
-
-      expect(marked.status).toBe(204);
-
-      expect(
-        (
-          await secondSession.raw('put', `/threads/${answered.id}/seen`, {
-            throughSeq: 0,
-          })
-        ).status,
-      ).toBe(204);
-
-      expect((await stateOf(annaApi))[answered.id]).toBeNull();
-      expect((await annaApi.history(answered.id)).seenThroughSeq).toBe(2);
-
-      const boris = await asNewUser();
-
-      expect(
-        await expectError(
-          boris.raw('put', `/threads/${working.id}/seen`, { throughSeq: 1 }),
-          404,
-        ),
-      ).toEqual(NOT_FOUND_BODY);
-
-      expect(await boris.listThreads()).toEqual({
-        threads: [],
-        pinned: [],
-        sections: [],
-        nextCursor: null,
-        counts: null,
-        assistant: null,
-      });
-
-      expect((await annaApi.history(working.id)).seenThroughSeq).toBe(0);
-    });
-  });
-
   // ---------------------------------------------------------------------------------------------------------------
   // GET /threads?filter=attention and PUT /threads/seen - the notification centre
   // ---------------------------------------------------------------------------------------------------------------
@@ -430,89 +213,5 @@ describe('agent-platform / chat - the former conversation routes over the root s
     expect(
       (await anna.listThreads()).pinned?.map(({ id, state }) => [id, state]),
     ).toEqual([[pinned.id, null]]);
-  });
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // POST /threads
-  // ---------------------------------------------------------------------------------------------------------------
-  // Contract Definitions: POST /threads -> 201, title: null, a server UUID; nothing is written — the conversation
-  // appears, first in the list, with its first message.
-  // Catches: a client-provided id honoured, a default title instead of null, an empty conversation that is listed or
-  //   readable before its first message, the conversation not first in the list after it.
-  it('hands out a server UUID with title null, lists and reads nothing until the first message, then lists the conversation first', async () => {
-    const api = await asNewUser();
-    const older = await startConversation(api);
-
-    const body = await expectBody(
-      api.raw('post', '/threads', { id: 'client-id' }),
-      201,
-      ThreadSummarySchema,
-    );
-
-    expect(body.title).toBeNull();
-    expect(body.id).toMatch(UUID);
-    expect(body.id).not.toBe('client-id');
-    expect(body.createdAt).toBe(body.updatedAt);
-
-    expect(
-      (await api.listThreads()).threads.map((thread) => thread.id),
-    ).toEqual([older.id]);
-
-    expect(
-      await expectError(api.raw('get', `/threads/${body.id}`), 404),
-    ).toEqual(NOT_FOUND_BODY);
-
-    await api.send(body.id, 'First message');
-
-    expect(
-      (await api.listThreads()).threads.map((thread) => thread.id),
-    ).toEqual([body.id, older.id]);
-  });
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // PATCH /threads/:id
-  // ---------------------------------------------------------------------------------------------------------------
-  // Catches: an untrimmed title persisted, a response that differs from the list, the 200-character boundary refused, a
-  //   whitespace-only title accepted, or the conversation changed despite the 400.
-  it('PATCH /threads/:id saves the trimmed title, returns it in the response and the list, accepts 200 characters, and refuses a whitespace-only one with 400 VALIDATION_FAILED', async () => {
-    const api = await asNewUser();
-    const { id } = await startConversation(api);
-    const longest = 'a'.repeat(200);
-
-    const renamed = await api.renameThread(id, '  Q3 report  ');
-
-    expect(renamed).toMatchObject({ id, title: 'Q3 report' });
-
-    expect(
-      (await api.listThreads()).threads.find((thread) => thread.id === id)
-        ?.title,
-    ).toBe('Q3 report');
-
-    expect((await api.renameThread(id, longest)).title).toBe(longest);
-
-    const refused = await expectError(
-      api.raw('patch', `/threads/${id}`, { title: '   ' }),
-      400,
-    );
-
-    expect(refused.errorCode).toBe('VALIDATION_FAILED');
-    expect(refused.message).toEqual([expect.stringContaining('title')]);
-    expect((await api.getThread(id)).title).toBe(longest);
-  });
-
-  // Catches: U+0000 of a body or a path reaching Postgres, which refuses it with an error (500).
-  it('refuses U+0000 in a body and in a path with 400 VALIDATION_FAILED', async () => {
-    const api = await asNewUser();
-    const { id } = await startConversation(api);
-
-    for (const refused of [
-      await expectError(
-        api.raw('patch', `/threads/${id}`, { title: 'Q3\u0000' }),
-        400,
-      ),
-      await expectError(api.raw('get', '/threads/a%00'), 400),
-    ]) {
-      expect(refused.errorCode).toBe('VALIDATION_FAILED');
-    }
   });
 });

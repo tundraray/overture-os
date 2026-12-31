@@ -31,37 +31,34 @@ type RecordView =
       previous: AgentCardDefinition;
     };
 
-function definitionOf(
-  card: LibraryRecordCard,
-  side: 'next' | 'previous',
-): AgentCardDefinition | null {
-  if (card.kind === 'agent') {
-    const text = card[side];
-    return text === null
-      ? null
-      : {
-          name: text.name,
-          description: text.description,
-          kind: 'agent',
-          content: {
-            ...text.content,
-            skills: pinnedRecordIds(text.content.skills),
-          },
-        };
-  }
-
-  const text = card[side];
+/** One side of an agent's card as a definition: the pinned skills by their record ids. */
+function toDefinition<
+  Kind extends AgentCardDefinition['kind'],
+  Content extends { skills: Parameters<typeof pinnedRecordIds>[0] },
+>(
+  kind: Kind,
+  text: { name: string; description: string; content: Content } | null,
+) {
   return text === null
     ? null
     : {
         name: text.name,
         description: text.description,
-        kind: 'deep_agent',
+        kind,
         content: {
           ...text.content,
           skills: pinnedRecordIds(text.content.skills),
         },
       };
+}
+
+function definitionOf(
+  card: LibraryRecordCard,
+  side: 'next' | 'previous',
+): AgentCardDefinition | null {
+  return card.kind === 'agent'
+    ? toDefinition('agent', card[side])
+    : toDefinition('deep_agent', card[side]);
 }
 
 /** The definition shown for this record change. */

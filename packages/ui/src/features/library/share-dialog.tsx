@@ -47,6 +47,7 @@ import {
   builtinName,
   builtinRoleName,
   cn,
+  foldForMatch,
   useDebouncedValue,
   USER_SEARCH_DELAY_MS,
   useResource,
@@ -515,7 +516,7 @@ function HolderSearch({
   const searched = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
 
   const users = useResource(
-    () => audienceApi.shareUsers({ query: searched, cursor: null }),
+    () => audienceApi.shareUsers(searched),
     searched,
     'library',
   );
@@ -523,7 +524,7 @@ function HolderSearch({
   const lead = roles === null;
 
   const candidates = useMemo((): Holder[] => {
-    const needle = query.trim().toLocaleLowerCase(locale);
+    const needle = foldForMatch(query.trim());
 
     const matchingRoles = (roles ?? [])
       .map((role): Holder =>
@@ -535,7 +536,7 @@ function HolderSearch({
               name: builtinRoleName(role.name, locale),
             },
       )
-      .filter((role) => role.name.toLocaleLowerCase(locale).includes(needle))
+      .filter((role) => foldForMatch(role.name).includes(needle))
       .sort(byName(locale));
 
     const found = (users.data?.users ?? []).map((user): Holder => ({

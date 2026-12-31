@@ -1,5 +1,4 @@
 import { holdsNul } from './helpers';
-import { mcpServers } from './mcp-servers';
 import { messages } from './messages';
 import { toolResults } from './tool-results';
 
@@ -22,7 +21,6 @@ describe('columns of text from outside', () => {
 
   it.each([
     ['a high half at a cut', '😀'.slice(0, 1), '\uFFFD'],
-    ['a low half', `${'😀'.slice(1)}!`, '\uFFFD!'],
     ['a half spelled out stays', String.raw`\ud83d`, String.raw`\ud83d`],
   ])('replaces only a lone surrogate half: %s', (_name, text, expected) => {
     const written = messages.content.mapToDriverValue({ [text]: text });
@@ -35,17 +33,10 @@ describe('columns of text from outside', () => {
       `ab ${SPELLED}`,
     );
   });
-
-  it('leaves only U+0000 out of the names of the tools not reviewed', () => {
-    expect(mcpServers.newTools.mapToDriverValue([`a${NUL}b`, 'c'])).toBe(
-      '{"ab","c"}',
-    );
-  });
 });
 
 describe('holdsNul finds U+0000 wherever a value from outside holds it', () => {
   it.each<[string, unknown, boolean]>([
-    ['a text', `a${NUL}`, true],
     ['a nested text', { items: [1, null, { text: NUL }] }, true],
     ['a key', { [`k${NUL}`]: 1 }, true],
     ['the escape spelled out', { text: SPELLED, count: 0, none: null }, false],

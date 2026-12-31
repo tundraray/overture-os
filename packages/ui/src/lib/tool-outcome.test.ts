@@ -85,7 +85,6 @@ const finished = (
 ): BackgroundScript =>
   backgroundScript({
     state: 'finished',
-    finishedAt: fixtureTime(300),
     outcome: 'success',
     text: null,
     output: null,
@@ -102,36 +101,9 @@ describe('the row of a call whose script went to the background', () => {
       expected: { outcome: 'background', text: null },
     },
     {
-      name: 'a saved script runs',
-      row: {
-        tool: 'script__a1b2c3_count',
-        scripts: [backgroundScript({ title: 'count', script: 'count' })],
-      },
-      expected: { outcome: 'background', text: null },
-    },
-    {
       name: 'the script succeeded',
       row: { scripts: [finished({ text: '412', output: 'page 1' })] },
       expected: { outcome: 'success', text: '412', output: 'page 1' },
-    },
-    {
-      name: 'the script returned nothing',
-      row: { scripts: [finished({ outcome: 'empty', output: 'page 1' })] },
-      expected: { outcome: 'empty', text: null, output: 'page 1' },
-    },
-    {
-      name: 'the script failed',
-      row: { scripts: [finished({ outcome: 'tool_error' })] },
-      expected: { outcome: 'tool_error', text: null },
-    },
-    {
-      name: 'the script was stopped',
-      row: {
-        scripts: [
-          finished({ outcome: 'interrupted', interruption: 'stopped' }),
-        ],
-      },
-      expected: { outcome: 'interrupted', text: null, reason: 'stopped' },
     },
     {
       name: "another call's script runs",

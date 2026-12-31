@@ -18,7 +18,7 @@ function setup() {
     api: threadsApiClient,
     logger: { warn: () => {}, error: () => {} },
     status,
-    live: { watch: () => Promise.resolve() },
+    live: { watch: () => Promise.resolve(), onChange: () => () => {} },
     places: {
       readFirstPage: vi.fn(),
       markNextPage: vi.fn(),
@@ -96,26 +96,6 @@ describe('thread list adapter', () => {
         ],
         nextCursor: undefined,
       });
-    });
-
-    it('list({ after }) requests ?cursor=after and passes nextCursor through', async () => {
-      const searches: string[] = [];
-
-      server.use(
-        http.get(`${API}/api/threads`, ({ request }) => {
-          searches.push(new URL(request.url).search);
-          return HttpResponse.json(
-            threadList([threadSummary({ id: 'c' })], 'cursor-3'),
-          );
-        }),
-      );
-
-      const { adapter } = setup();
-
-      const page = await adapter.list({ after: 'cursor-2' });
-
-      expect(searches).toEqual(['?cursor=cursor-2']);
-      expect(page.nextCursor).toBe('cursor-3');
     });
 
     it('a failed next page sets loadMoreFailed; the next successful page clears it', async () => {

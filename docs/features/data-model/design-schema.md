@@ -471,7 +471,7 @@ flowchart LR
 | `start_call_id` | id вызова, без FK | вызов, который запустил беседу (R3) |
 | `forked_through_seq` | номер записи истории | задана — беседа ответвлена от родителя до этой записи истории |
 | `title`, `updated_at` | заголовок и время изменения | только у корня, это проверяет CHECK |
-| `turns`, `interrupted`, `closed`, `first_run`, `last_input_tokens`, `last_task_number` | состояние беседы | не копии задачи |
+| `turns`, `interrupted`, `closed`, `last_input_tokens`, `last_task_number` | состояние беседы | не копии задачи |
 | `agent_version_id`, `name`, `description`, `subagent`, `model` | версия агента и имя запуска | [design-agents.md](design-agents.md) |
 | `created_at` | время создания | — |
 
@@ -622,3 +622,4 @@ erDiagram
 | 1.6 | 2026-12-24 | Сверка с кодом: чтение ключа настроек возвращает значение и время, автора не отдаёт ни один ответ |
 | 1.7 | 2026-12-30 | Изменение схемы добавляет миграцию, существующая база сохраняет строки (KD-7, R11, Constraints, Contract Definitions) |
 | 1.8 | 2026-12-30 | KD-5: причины ссылки без ключа — ссылкой на ADR-0024; среди колонок без ключа — `identity_users.assistant_thread_id` |
+| 1.9 | 2026-12-31 | По коду: колонки состояния беседы |

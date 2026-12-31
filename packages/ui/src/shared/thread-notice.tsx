@@ -41,9 +41,8 @@ export type ThreadNoticeProps =
       onNewChat: () => void;
     }
   | {
-      variant: 'load-error' | 'deleted';
-      /** "Retry"; shown for `load-error` only. */
-      onRetry?: () => void;
+      variant: 'load-error';
+      onRetry: () => void;
       onNewChat: () => void;
     }
   /** A panel address opened without the administrator right. */
@@ -72,13 +71,10 @@ export type ThreadNoticeProps =
   /** The page of a document or a file could not be read. */
   | { variant: 'item-load-error'; onRetry: () => void };
 
-type ScreenVariant = Exclude<ThreadNoticeProps['variant'], 'deleted'>;
-
 /** The `shell.notice` entry of each variant: its title and description. */
 const COPY = {
   'not-found': 'notFound',
   'load-error': 'loadError',
-  deleted: 'deleted',
   'no-access': 'noAccess',
   'record-not-found': 'recordNotFound',
   'library-not-found': 'libraryNotFound',
@@ -95,14 +91,12 @@ const COPY = {
 /**
  * The missing or deleted chat screen replaces the feed: the same screen for a foreign, missing or deleted thread, with
  * focus on its h1. The panel, a library record page and a tracker task show the same screen with their
- * own texts. `deleted` is the inline notice the feed shows in place of the failed reply block.
+ * own texts.
  */
 export function ThreadNotice(props: ThreadNoticeProps) {
   const t = useTranslations('shell');
 
   switch (props.variant) {
-    case 'deleted':
-      return <DeletedInlineNotice onNewChat={props.onNewChat} />;
     case 'no-access':
       return (
         <NoticeScreen variant={props.variant} Icon={ShieldOffIcon}>
@@ -187,8 +181,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
       );
     case 'not-found':
     case 'load-error': {
-      const canRetry =
-        props.variant === 'load-error' && props.onRetry !== undefined;
+      const canRetry = props.variant === 'load-error';
 
       return (
         <NoticeScreen variant={props.variant}>
@@ -235,7 +228,7 @@ export function CopyTyped({ target }: { target: SeedTarget }) {
 }
 
 type NoticeScreenProps = {
-  variant: ScreenVariant;
+  variant: ThreadNoticeProps['variant'];
   /** 24 px above the heading (the panel's screens). */
   Icon?: LucideIcon;
   /**
@@ -289,11 +282,12 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
 }
 
 /**
- * The deleted notice: h2 (the header keeps the page h1), the reason in an alert announced once, "New chat" described by
- * it. The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New
- * chat".
+ * Slot `ThreadComponents.DeletedNotice`, the notice of a chat deleted elsewhere: h2 (the header keeps the page h1), the
+ * reason in an alert announced once, the shell's "New chat" described by it. The composer is hidden while this shows;
+ * when focus was in it, focus falls back to <body> and moves to "New chat".
  */
-function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
+export function DeletedNotice() {
+  const { newChat } = useShellActions();
   const headingId = useId();
   const reasonId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -320,17 +314,11 @@ function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
         size="sm"
         className="mt-2"
         aria-describedby={reasonId}
-        onClick={onNewChat}
+        onClick={newChat}
       >
         <SquarePenIcon aria-hidden />
         {t('sidebar.newChat')}
       </Button>
     </section>
   );
-}
-
-/** Slot `ThreadComponents.DeletedNotice`: the deleted-chat notice wired to the shell's "New chat". */
-export function DeletedNotice() {
-  const { newChat } = useShellActions();
-  return <ThreadNotice variant="deleted" onNewChat={newChat} />;
 }

@@ -9,6 +9,7 @@ import {
   builtinRoleName,
   Button,
   DataTable,
+  foldForMatch,
   PageHeader,
   resourceTableState,
   StateBadge,
@@ -66,12 +67,10 @@ function visibleRows(
   roles: Roles,
   { query, locale, t }: { query: string; locale: Locale; t: RolesTranslator },
 ): DataTableRow[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
   return builtinFirst(roles).flatMap((role) => {
     const name = builtinRoleName(role.name, locale);
-    return name.toLocaleLowerCase().includes(needle)
-      ? [toRow(role, name, t)]
-      : [];
+    return foldForMatch(name).includes(needle) ? [toRow(role, name, t)] : [];
   });
 }
 

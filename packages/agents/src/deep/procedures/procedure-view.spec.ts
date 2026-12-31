@@ -40,7 +40,6 @@ const parent: CallState = {
   callId: 'parent',
   origin: { kind: 'model' },
   answerSeq: 2,
-  position: 0,
   tool: 'procedure__investigate',
   server: null,
   args: {},

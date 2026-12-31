@@ -29,7 +29,6 @@ function useValueText(): ValueText {
       return toolCallLabels(tools, {
         tool: value.builtinTool,
         server: null,
-        actionTitle: value.title,
       }).title;
     }
 

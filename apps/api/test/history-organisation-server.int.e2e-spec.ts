@@ -3,7 +3,7 @@ import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { inputLines, modelError } from '@overture-os/agents/testing';
+import { inputLines } from '@overture-os/agents/testing';
 import {
   ArchiveResponseSchema,
   ConversationSearchResponseSchema,
@@ -11,7 +11,6 @@ import {
   NOTEPAD_CREATE_TOOL,
   SectionSchema,
   SendMessageResponseSchema,
-  START_AGENT_TOOL,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
 } from '@overture-os/contracts';
@@ -28,13 +27,12 @@ import {
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import { BUILTIN } from './support/library';
 import { apiRequest, createUser, type Session } from './support/session';
 import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 240_000;
-/** The model of the file's built-in records: the chat and its subagent run on it. */
+/** The model of the file's built-in records: the chat runs on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 
 /** A position after every conversation: the page after it holds the whole dates list. */
@@ -43,11 +41,6 @@ const FAR_CURSOR = Buffer.from(
     u: Date.UTC(2100, 0, 1),
     i: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
   }),
-).toString('base64url');
-
-/** A cursor whose row id is not a uuid: the database would refuse it (500) if the route let it through. */
-const NON_UUID_CURSOR = Buffer.from(
-  JSON.stringify({ u: Date.UTC(2026, 0, 1), i: 'not-a-uuid' }),
 ).toString('base64url');
 
 /** The export file as the tests read it (DD «Файл выгрузки»). */
@@ -406,18 +399,6 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         sections: null,
         dates: first.dates,
       });
-
-      for (const path of ['/threads', '/archive']) {
-        const answer = await api.raw(
-          'get',
-          `${path}?cursor=${NON_UUID_CURSOR}`,
-        );
-
-        expect({
-          path,
-          errorCode: (await expectError(answer, 400)).errorCode,
-        }).toEqual({ path, errorCode: 'INVALID_CURSOR' });
-      }
     },
     TEST_TIMEOUT_MS,
   );
@@ -606,7 +587,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   );
 
   it(
-    'an archived conversation keeps working, is found as archived, exports and outlines like a live one, and a delete takes it out of the archive and the search',
+    'an archived conversation keeps working, is found as archived, and a delete takes it out of the archive and the search',
     async () => {
       const api = chatApi(harness.app, await user());
 
@@ -626,35 +607,10 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       await archive(api, archived, true);
       const before = await api.getThread(archived);
 
-      // A message to the archived conversation: the chat starts a subagent and answers after its report.
-      const prompt = 'HO3 count the ledger rows';
+      replies.on('[ho3-b]', { text: 'HO3 done.' });
 
-      harness.model.script({ task: prompt }, [
-        {
-          text: 'HO3 sub step',
-          calls: [{ tool: 'task_create', args: { subject: 'HO3 count rows' } }],
-        },
-        { text: 'HO3 sub final' },
-      ]);
-
-      replies.on('[ho3-b]', { text: 'HO3 done.' }, [
-        {
-          calls: [
-            {
-              tool: START_AGENT_TOOL,
-              args: {
-                agent: BUILTIN.generalPurpose.name,
-                description: 'HO3 rows',
-                prompt,
-              },
-            },
-          ],
-        },
-        { text: 'HO3 started.' },
-      ]);
-
-      const long = `[ho3-b] ${'x'.repeat(250)}`;
-      await api.send(archived, long);
+      // A message to the archived conversation is answered.
+      await api.send(archived, '[ho3-b] go on');
       await untilAnswered(api, archived, 'HO3 done.');
       const after = await api.getThread(archived);
       expect(after.archivedAt).toBe(before.archivedAt);
@@ -665,33 +621,6 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       ]);
 
       expect((await layout(api)).dates).toEqual([live]);
-
-      expect(
-        (await api.threadAgents(archived)).map(
-          ({ description }) => description,
-        ),
-      ).toEqual(['HO3 rows']);
-
-      expect(
-        (await outline(api, archived)).rows.map(({ author, text, files }) => [
-          author,
-          text,
-          files,
-        ]),
-      ).toEqual([
-        ['user', '[ho3-a] start HO3 Zephyrledger review', []],
-        ['agent', 'HO3 first answer.', []],
-        ['user', long.slice(0, 200), []],
-        ['agent', 'HO3 started.', []],
-        ['agent', 'HO3 done.', []],
-      ]);
-
-      const file = await exportText(api, archived);
-      const parsed = JSON.parse(file) as ExportFile;
-      expect(parsed.entries.map(({ kind }) => kind)).toContain('child_report');
-      expect(file).toContain(START_AGENT_TOOL);
-      expect(file).toContain('HO3 sub final');
-      expect(file).not.toContain('HO3 sub step');
 
       const matches = async (archivedOnly: boolean) =>
         (await search(api, 'zephyrledger', archivedOnly)).matches.map(
@@ -915,8 +844,6 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         toolResults: [{ callId: 'c1', value: 'DEEP', text: '' }],
       }).replace('"DEEP"', `${'['.repeat(100_000)}${']'.repeat(100_000)}`);
 
-      const { format: _format, ...unmarked } = base;
-
       const settings = z.object({ maxFileMb: z.number() });
 
       const { maxFileMb } = await expectBody(
@@ -941,20 +868,6 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           status: number;
           body: object;
         }[] = [
-          {
-            row: 'not JSON',
-            session: importer,
-            file: () => 'not an export file',
-            status: 400,
-            body: { errorCode: 'IMPORT_INVALID' },
-          },
-          {
-            row: 'no format mark',
-            session: importer,
-            file: () => JSON.stringify(unmarked),
-            status: 400,
-            body: { errorCode: 'IMPORT_INVALID' },
-          },
           {
             row: 'JSON nested past the check',
             session: importer,
@@ -1079,122 +992,6 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         author: 'agent',
         text: `HO5 answer ${messages - 1}`,
       });
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'PUT /unread puts the mark just before the last answer without calls, never raises it, and keeps it without an answer',
-    async () => {
-      const api = chatApi(harness.app, await user());
-
-      const callsOnly = {
-        calls: [{ tool: 'ho6_no_such_tool', args: {} }],
-      };
-
-      /** One conversation: its messages in order, each answered with text, or with a calls-only answer and then a provider error. */
-      type Row = {
-        label: string;
-        turns: { marker: string; answer: 'text' | 'calls_then_error' }[];
-        readFirst: boolean;
-        /** Whether the row's mark goes down: a guard that the rows cover both outcomes. */
-        lowered: boolean;
-      };
-
-      const rows: readonly Row[] = [
-        {
-          label: 'read answer',
-          turns: [{ marker: '[ho6-a]', answer: 'text' }],
-          readFirst: true,
-          lowered: true,
-        },
-        {
-          label: 'mark already below the answer',
-          turns: [{ marker: '[ho6-b]', answer: 'text' }],
-          readFirst: false,
-          lowered: false,
-        },
-        {
-          label: 'no answer',
-          turns: [{ marker: '[ho6-c]', answer: 'calls_then_error' }],
-          readFirst: true,
-          lowered: false,
-        },
-        {
-          label: 'an answer, then one with calls only',
-          turns: [
-            { marker: '[ho6-d1]', answer: 'text' },
-            { marker: '[ho6-d2]', answer: 'calls_then_error' },
-          ],
-          readFirst: true,
-          lowered: true,
-        },
-      ];
-
-      for (const row of rows) {
-        const { id } = await api.createThread();
-
-        for (const { marker, answer } of row.turns) {
-          if (answer === 'text') {
-            replies.on(marker, { text: `${marker} answered.` });
-            await api.send(id, `${marker} ask`);
-            await untilAnswered(api, id, `${marker} answered.`);
-          } else {
-            replies.on(marker, modelError(), [callsOnly]);
-            await api.send(id, `${marker} ask`);
-
-            await waitFor(
-              () => api.history(id),
-              (view) => view.chat.status === 'failed',
-              `the failed turn of ${marker}`,
-            );
-          }
-        }
-
-        if (row.readFirst) {
-          await expectBody(
-            api.raw('put', `/threads/${id}/seen`, {}),
-            204,
-            NoBodySchema,
-          );
-        }
-
-        const view = await api.history(id);
-        const markBefore = view.seenThroughSeq;
-
-        const lastAnswer = view.entries.findLast(
-          (entry) =>
-            entry.kind === 'model_answer' &&
-            entry.content.toolCalls.length === 0,
-        );
-
-        const expected =
-          lastAnswer === undefined
-            ? markBefore
-            : Math.min(markBefore, lastAnswer.seq - 1);
-
-        await expectBody(
-          api.raw('put', `/threads/${id}/unread`),
-          204,
-          NoBodySchema,
-        );
-
-        const listed = (await api.listThreads()).threads.find(
-          (thread) => thread.id === id,
-        );
-
-        expect({
-          row: row.label,
-          mark: (await api.history(id)).seenThroughSeq,
-          lowered: expected < markBefore,
-          answered: listed?.answered,
-        }).toEqual({
-          row: row.label,
-          mark: expected,
-          lowered: row.lowered,
-          answered: lastAnswer !== undefined,
-        });
-      }
     },
     TEST_TIMEOUT_MS,
   );

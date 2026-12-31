@@ -33,14 +33,13 @@ import { httpError, isUuid, type AuthUser } from '../common';
 import { LibraryService } from '../library';
 
 import { contentOf, sum, versionTexts, viewNumbers } from './run-numbers';
-import { fixSkipped, requestedRound, runPhase } from './test-run-rules';
+import { fixSkipped, runPhase } from './test-run-rules';
 import { TrainingService, type TrainingActor } from './training.service';
 
 /** A test run its starter reads. */
 interface FoundTestRun {
   readonly row: TrainingRow;
   readonly task: RuntimeTaskRow;
-  readonly description: string;
 }
 
 /** The number of the pool's task «create the agent», which `create_agent` completes. */
@@ -121,12 +120,12 @@ export class TestRunService {
   /** The run's view and its versions in order, version 1 first, read once for both callers. */
   private async viewOf(
     actor: Pick<TrainingActor, 'id' | 'trainOwn'>,
-    { row, task, description }: FoundTestRun,
+    { row, task }: FoundTestRun,
   ): Promise<{ view: TestRunView; versions: AgentVersionRow[] }> {
     const taskStatus = TaskStatusSchema.parse(task.status);
     const tree = await this.tasks.listTree(task.rootId, actor.id);
 
-    const [pool, spent, agent, base, proposed, taken] = await Promise.all([
+    const [pool, spent, agent, base, proposed] = await Promise.all([
       this.sessionTasks.list(row.id),
       this.modelCalls.sumTasks(runTasks(tree, row.id)),
       row.agentId === null ? undefined : this.agents.findAny(row.agentId),
@@ -134,9 +133,6 @@ export class TestRunService {
         ? undefined
         : this.agents.findVersion(row.baseVersionId),
       this.agents.trainingVersions(row.id),
-      row.takenAgentId === null
-        ? undefined
-        : this.agents.findAny(row.takenAgentId),
     ]);
 
     const trainer = tree.find((member) => member.taskId === row.id);
@@ -194,7 +190,6 @@ export class TestRunService {
 
     const view: TestRunView = {
       id: row.id,
-      description,
       startedAt: trainer.createdAt.toISOString(),
       status,
       failureReason:
@@ -209,8 +204,6 @@ export class TestRunService {
         skipped: number === FIX_TASK && skipped === 'not_needed',
       })),
       phase,
-      plan: row.plan,
-      taken: taken === undefined ? null : { id: taken.id, name: taken.name },
       agent:
         agent === undefined || base === undefined
           ? null
@@ -248,7 +241,6 @@ export class TestRunService {
             skillRows,
             reader,
           ),
-          requested: index > 0 && requestedRound(pool, index + 1),
           // Offered over a version made outside the run too: `activate` refuses then and says why.
           canActivate:
             index > 0 &&
@@ -341,9 +333,9 @@ export class TestRunService {
       version,
       expectedNumber: active.number,
       // The run's latest activation, at every one.
-      mark: (at) =>
+      mark: () =>
         this.trainings.update(row.id, {
-          activatedAt: at,
+          activatedAt: new Date(),
           activatedBy: actor.id,
         }),
     });
@@ -440,6 +432,6 @@ export class TestRunService {
       throw httpError('TRAINING_NOT_FOUND');
     }
 
-    return { row, task, description: row.description };
+    return { row, task };
   }
 }

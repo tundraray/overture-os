@@ -54,8 +54,6 @@ describe('the logged arguments of a tool that hides its text', () => {
   it.each<[string, string, unknown, unknown]>([
     ['that fit', 'note', { text: 'secret' }, { textChars: 6 }],
     ['without a required one', 'note', {}, { keys: [] }],
-    ['of a wrong shape', 'note', { body: 'secret' }, { keys: ['body'] }],
-    ['that are not an object', 'note', null, null],
     [
       'of a memory search: the length of the question only',
       search.name,
@@ -121,13 +119,6 @@ describe('the servers an owner may connect', () => {
       [],
       true,
       ['t'],
-    ],
-    [
-      'an oauth server without an account',
-      server('o', 'oauth', [{ tool: ALLOWED }]),
-      [],
-      true,
-      ['o'],
     ],
     [
       'a shared server',

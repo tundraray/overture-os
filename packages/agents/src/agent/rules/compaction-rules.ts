@@ -210,15 +210,13 @@ export type SummaryRequest = 'ordinary' | 'separate';
  * the window has no room for; a model without a window has no such limit.
  */
 export function summaryRequestOf(input: {
-  /** The estimate of the step's request, the answer room included. */
+  /** The estimate of the ordinary request, the answer room and the request for a summary included. */
   readonly estimate: number;
-  /** The tokens of the request for a summary. */
-  readonly askTokens: number;
   readonly window: number | null;
   readonly overflowed: boolean;
 }): SummaryRequest {
-  const { estimate, askTokens, window, overflowed } = input;
-  const fits = window === null || estimate + askTokens <= window;
+  const { estimate, window, overflowed } = input;
+  const fits = window === null || estimate <= window;
   return !overflowed && fits ? 'ordinary' : 'separate';
 }
 

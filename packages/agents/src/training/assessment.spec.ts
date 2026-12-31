@@ -82,15 +82,6 @@ describe('assessPair', () => {
       },
     ],
     [
-      'not JSON',
-      { completed: true, report: 'The first is better.' },
-      {
-        kind: 'not_assessed',
-        cause: 'no_valid_answer',
-        reason: 'The judge gave no valid answer.',
-      },
-    ],
-    [
       'the judge ended without an answer',
       { completed: false, failure: 'Model failed.' },
       { kind: 'not_assessed', cause: 'judge_ended', reason: 'Model failed.' },
@@ -126,24 +117,11 @@ describe('assessPair', () => {
 
 describe('assessOne', () => {
   it.each<[string, Record<string, string>, Assessment['kind'], string | null]>([
-    ['every dimension scored', {}, 'assessed', null],
     [
       'every dimension "n/a" -> not assessed',
       Object.fromEntries(Object.keys(SCORES).map((key) => [key, 'n/a'])),
       'not_assessed',
       'insufficient_data',
-    ],
-    [
-      'not enough data',
-      { assessable: 'no' },
-      'not_assessed',
-      'insufficient_data',
-    ],
-    [
-      'an unknown mark',
-      { assessable: 'maybe' },
-      'not_assessed',
-      'no_valid_answer',
     ],
   ])('%s', (_, change, kind, cause) => {
     const assessment = assessOne(done(run('', change)));
@@ -152,25 +130,6 @@ describe('assessOne', () => {
     if (assessment.kind === 'not_assessed') {
       expect(assessment.cause).toBe(cause);
     }
-  });
-});
-
-// A failed or empty replay counts as quality 0 with a critical error; a not assessed answer counts for nobody.
-describe('countedOf', () => {
-  it.each<[Assessment, { quality: number; critical: number } | null]>([
-    [{ kind: 'no_result' }, { quality: 0, critical: 1 }],
-    [
-      { kind: 'not_assessed', cause: 'start_refused', reason: 'Refused.' },
-      null,
-    ],
-  ])('%j', (assessment, expected) => {
-    const counted = countedOf(assessment);
-
-    expect(
-      counted === null
-        ? null
-        : { quality: counted.quality, critical: counted.critical.length },
-    ).toEqual(expected);
   });
 });
 

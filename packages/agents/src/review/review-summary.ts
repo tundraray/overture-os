@@ -60,7 +60,7 @@ function reviewCounts(entries: readonly HistoryEntry[]): ReviewCounts {
 export async function logReviewSummary(
   deps: {
     readonly tasks: Pick<TaskControl, 'get'>;
-    readonly history: Pick<History, 'after'>;
+    readonly history: Pick<History, 'all'>;
     readonly sessionRows: Pick<ConversationsRepository, 'find'>;
     readonly modelCalls: Pick<RuntimeModelCallsRepository, 'sumTree'>;
     readonly logger: Logger;
@@ -74,7 +74,7 @@ export async function logReviewSummary(
   const [task, session, entries, costUsd] = await Promise.all([
     deps.tasks.get(end.taskId, end.ownerId),
     deps.sessionRows.find(end.taskId),
-    deps.history.after(end.taskId, 0),
+    deps.history.all(end.taskId),
     deps.modelCalls.sumTree(end.rootId),
   ]);
 
