@@ -204,44 +204,42 @@ export class RequestCards {
       throw new Error(`Request ${request.requestId} is about no open call`);
     }
 
-    const { agent, ctx, cli, description } = this;
     const { kind, content } = cardOf(request);
-    const ownerId = agentOwner(ctx);
-    const card = { ...call, description, content };
-    return askTellingParent(agent, ctx, {
+    const ownerId = agentOwner(this.ctx);
+    const card = { ...call, description: this.description, content };
+    return askTellingParent(this.agent, this.ctx, {
       kind,
       ask: () =>
-        agent.questions.ask(
+        this.agent.questions.ask(
           {
             ...card,
-            agentId: ctx.taskId,
+            agentId: this.ctx.taskId,
             ownerId,
-            rootId: ctx.rootId,
-            logger: ctx.logger,
+            rootId: this.ctx.rootId,
+            logger: this.ctx.logger,
           },
           kind,
           {
             ...card,
             requestId: request.requestId,
-            installationId: cli.installationId,
+            installationId: this.cli.installationId,
           },
         ),
-      enqueue: (message) => agent.inbox.enqueue({ ...message, ownerId }),
+      enqueue: (message) => this.agent.inbox.enqueue({ ...message, ownerId }),
     });
   }
 
   /** The decision goes into the history, then to the CLI. */
   private async answer(request: CardRequest, question: Task): Promise<boolean> {
-    const { agent, ctx } = this;
     const { requestId, callId } = request;
     if (this.answered.has(requestId)) return true;
 
     const resolution = ConfirmationResolutionSchema.parse(question.result);
     const answer = answerOf(request, resolution);
 
-    const recorded = await ctx.guard(() =>
-      agent.callRecords.recordDecision(
-        { taskId: ctx.taskId, callId },
+    const recorded = await this.ctx.guard(() =>
+      this.agent.callRecords.recordDecision(
+        { taskId: this.ctx.taskId, callId },
         {
           approved: answer.kind !== 'deny',
           ...(answer.kind === 'allow_session' ? { forSession: true } : {}),
@@ -262,12 +260,13 @@ export class RequestCards {
   ): Promise<void> {
     if (this.answered.has(requestId)) return;
 
-    const { agent, ctx, cli } = this;
-
-    const given = await agent.turns.answer(
-      { ownerId: agentOwner(ctx), installationId: cli.installationId },
-      { turnId: cli.turn.id, requestId, answer },
-      ctx.signal,
+    const given = await this.agent.turns.answer(
+      {
+        ownerId: agentOwner(this.ctx),
+        installationId: this.cli.installationId,
+      },
+      { turnId: this.cli.turn.id, requestId, answer },
+      this.ctx.signal,
     );
 
     if (given !== 'undelivered') this.answered.add(requestId);

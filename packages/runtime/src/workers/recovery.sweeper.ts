@@ -108,11 +108,15 @@ export class RecoverySweeper {
     taskId: string;
     attempt: number;
   }): Promise<void> {
-    const { db, logger, crashPoints, config } = this;
     const startedAt = Date.now();
 
     const recovery = await withTxRetry(
-      { db, logger, operation: 'sweeper.recover', taskId: lost.taskId },
+      {
+        db: this.db,
+        logger: this.logger,
+        operation: 'sweeper.recover',
+        taskId: lost.taskId,
+      },
       () => this.recoverIn(lost),
     );
 
@@ -124,14 +128,14 @@ export class RecoverySweeper {
 
     switch (recovery.kind) {
       case 'skipped':
-        logger.debug('lost step not recovered: it was written meanwhile', {
+        this.logger.debug('lost step not recovered: it was written meanwhile', {
           ...fields,
           outcome: 'skipped',
         });
 
         return;
       case 'requeued':
-        logger.warn(
+        this.logger.warn(
           'lost step requeued: no step of this process runs the task',
           {
             ...fields,
@@ -145,20 +149,20 @@ export class RecoverySweeper {
           },
         );
 
-        crashPoints.hit('sweeper.after-requeue');
+        this.crashPoints.hit('sweeper.after-requeue');
         return;
       case 'exhausted':
         this.ender.cutOff(recovery.ended.stopped, 'stopped');
 
         for (const record of recovery.ended.ends.map(taskEndLog)) {
-          logger[record.level]('task ended', record.fields);
+          this.logger[record.level]('task ended', record.fields);
         }
 
-        logger.error('task failed: its step was lost too many times', {
+        this.logger.error('task failed: its step was lost too many times', {
           ...fields,
           ...taskLogFields(recovery.ended.row),
           lostAttempt: lost.attempt,
-          maxRecoveries: config.maxRecoveries,
+          maxRecoveries: this.config.maxRecoveries,
           reason: RuntimeFailureReasonSchema.enum.recovery_exhausted,
           outcome: 'failed',
           stoppedIds: recovery.ended.stopped.map((task) => task.taskId),
@@ -172,9 +176,7 @@ export class RecoverySweeper {
     taskId: string;
     attempt: number;
   }): Promise<Recovery> {
-    const { tasks, inbox, config } = this;
-
-    const task = await tasks.hold({
+    const task = await this.tasks.hold({
       taskId: lost.taskId,
       from: [running],
       attempt: lost.attempt,
@@ -182,10 +184,10 @@ export class RecoverySweeper {
 
     if (!task) return { kind: 'skipped' };
 
-    if (task.recoveries >= config.maxRecoveries) {
+    if (task.recoveries >= this.config.maxRecoveries) {
       // Which messages the last lost step was handed is not known here: every pending one goes with
       // the failure, and only a message written after this end revives the task.
-      const pending = await inbox.loadPending(task.taskId);
+      const pending = await this.inbox.loadPending(task.taskId);
 
       const ended = await this.ender.end(task, {
         status: failed,
@@ -202,7 +204,7 @@ export class RecoverySweeper {
       return { kind: 'exhausted', ended };
     }
 
-    const row = await writeHeld(tasks, task, {
+    const row = await writeHeld(this.tasks, task, {
       kind: 'set',
       status: queued,
       fields: { recoveries: task.recoveries + 1 },

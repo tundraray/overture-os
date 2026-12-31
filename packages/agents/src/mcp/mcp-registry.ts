@@ -822,13 +822,11 @@ export class McpRegistry {
     url: string,
     auth: McpAuth,
   ): Promise<ListedMcpTool[]> {
-    const { client, callTimeoutMs } = this;
-
     try {
-      const listed = await client.listTools({
+      const listed = await this.client.listTools({
         url,
         auth,
-        timeoutMs: callTimeoutMs,
+        timeoutMs: this.callTimeoutMs,
       });
 
       const tools = listed

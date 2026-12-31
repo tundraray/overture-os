@@ -66,6 +66,8 @@
     "unicorn/throw-new-error": "error",
     "typescript/array-type": "error",
     "typescript/no-inferrable-types": "error",
+    // A field reads as `this.field` where it is used.
+    "typescript/no-this-alias": ["error", { "allowDestructuring": false }],
     "typescript/no-unnecessary-boolean-literal-compare": "error",
     "typescript/no-unnecessary-template-expression": "error",
     "typescript/no-unnecessary-type-arguments": "error",

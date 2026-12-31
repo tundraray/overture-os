@@ -164,10 +164,9 @@ export class ActionCalls {
    */
   async end(stopped: boolean): Promise<void> {
     this.over.abort();
-    const { agent } = this;
 
-    await agent.callRecords.closeActions(
-      agent.caller,
+    await this.agent.callRecords.closeActions(
+      this.agent.caller,
       stopped ? 'stopped' : 'failed',
     );
   }
@@ -209,7 +208,6 @@ export class ActionCalls {
     request: ActionRequest,
     known: CliActionCall | undefined,
   ): Promise<CallResult | undefined> {
-    const { agent, ctx } = this;
     const { callId } = request;
     const tools = await this.tools();
     const tool = tools.find(({ name }) => name === request.action) ?? null;
@@ -217,13 +215,13 @@ export class ActionCalls {
     if (call === undefined) return undefined;
 
     const caller = {
-      ...agent.caller,
-      ...(await turnWorkOf(agent, ctx, [])),
+      ...this.agent.caller,
+      ...(await turnWorkOf(this.agent, this.ctx, [])),
     };
 
     const verdict = checkAction({
       tool,
-      projectOpen: await projectOpenTo(agent, ctx),
+      projectOpen: await projectOpenTo(this.agent, this.ctx),
       args: request.args,
       source: { kind: 'cli', readOnlyRun: isReadOnlyRun(caller) },
     });
@@ -240,7 +238,10 @@ export class ActionCalls {
       caller,
     };
 
-    if (Date.now() + termMs(verdict.tool) > ctx.deadline - STEP_RESERVE_MS) {
+    if (
+      Date.now() + termMs(verdict.tool) >
+      this.ctx.deadline - STEP_RESERVE_MS
+    ) {
       this.leaves = true;
       return undefined;
     }
@@ -318,20 +319,19 @@ export class ActionCalls {
   }
 
   private contextOf({ tool }: ResolvedCall): ConfirmContext {
-    const { agent, ctx, cli, description } = this;
     return {
-      taskId: ctx.taskId,
-      signal: AbortSignal.any([ctx.signal, this.over.signal]),
-      logger: ctx.logger,
-      deadline: ctx.deadline,
-      description,
-      guard: (work) => ctx.guard(work),
-      yieldSlot: () => ctx.yieldSlot(),
+      taskId: this.ctx.taskId,
+      signal: AbortSignal.any([this.ctx.signal, this.over.signal]),
+      logger: this.ctx.logger,
+      deadline: this.ctx.deadline,
+      description: this.description,
+      guard: (work) => this.ctx.guard(work),
+      yieldSlot: () => this.ctx.yieldSlot(),
       authRequiredServers: new Set(),
-      signInHolds: agent.cardHolds,
+      signInHolds: this.agent.cardHolds,
       toEnd: false,
       ...(isLocalAction(tool)
-        ? { installationId: cli.installationId, placeId: cli.placeId }
+        ? { installationId: this.cli.installationId, placeId: this.cli.placeId }
         : {}),
     };
   }
@@ -342,13 +342,21 @@ export class ActionCalls {
     ending: CallEnding,
     stored?: StoredToolResult,
   ): Promise<CallResult | undefined> {
-    const { agent, ctx } = this;
     const { callId } = call;
 
     const result = await this.write(async () => {
-      const closed = await agent.callRecords.close(agent.caller, call, ending);
+      const closed = await this.agent.callRecords.close(
+        this.agent.caller,
+        call,
+        ending,
+      );
+
       if (closed !== undefined && stored !== undefined) {
-        await agent.callRecords.storeResult(ctx.taskId, callId, stored);
+        await this.agent.callRecords.storeResult(
+          this.ctx.taskId,
+          callId,
+          stored,
+        );
       }
 
       return closed?.content;
@@ -361,8 +369,8 @@ export class ActionCalls {
 
     this.calls.set(callId, { ...call, result });
 
-    ctx.logger.info('action of a cli closed', {
-      agentId: ctx.taskId,
+    this.ctx.logger.info('action of a cli closed', {
+      agentId: this.ctx.taskId,
       turnId: this.cli.turn.id,
       callId,
       tool: call.tool,
@@ -378,21 +386,20 @@ export class ActionCalls {
     { requestId, callId }: ActionRequest,
     result: CallResult,
   ): Promise<void> {
-    const { agent, ctx, cli } = this;
     if (!this.requested.has(callId)) return;
 
-    const ownerId = agentOwner(ctx);
+    const ownerId = agentOwner(this.ctx);
 
-    const stored = await agent.resultRows.findForRun({
+    const stored = await this.agent.resultRows.findForRun({
       callId,
-      taskId: ctx.taskId,
+      taskId: this.ctx.taskId,
       ownerId,
     });
 
-    const given = await agent.turns.answer(
-      { ownerId, installationId: cli.installationId },
+    const given = await this.agent.turns.answer(
+      { ownerId, installationId: this.cli.installationId },
       {
-        turnId: cli.turn.id,
+        turnId: this.cli.turn.id,
         requestId,
         answer: {
           kind: 'action',
@@ -403,7 +410,7 @@ export class ActionCalls {
           ),
         },
       },
-      ctx.signal,
+      this.ctx.signal,
     );
 
     if (given !== 'undelivered') this.answered.add(callId);
@@ -411,22 +418,19 @@ export class ActionCalls {
 
   /** The actions of the plugins that are on now. */
   private async tools(): Promise<ActionTool[]> {
-    const { agent, ctx } = this;
     return actionToolsOf(
-      agent,
-      await agent.library.listVisible(agentOwner(ctx)),
+      this.agent,
+      await this.agent.library.listVisible(agentOwner(this.ctx)),
     );
   }
 
   /** Writes what the readers see at once; `undefined` — the turn is over or the step is no longer current. */
   private async write<T>(work: () => Promise<T>): Promise<T | undefined> {
-    const { agent, ctx } = this;
-
-    const written = await ctx.guard(async () => {
+    const written = await this.ctx.guard(async () => {
       if (this.over.signal.aborted) return undefined;
 
       const value = await work();
-      await tellEntries(agent, ctx);
+      await tellEntries(this.agent, this.ctx);
       return value;
     });
 

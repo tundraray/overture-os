@@ -170,11 +170,12 @@ export class AttachedTurn {
   private async followRequests(): Promise<boolean> {
     if (this.isClosed || this.role.stops !== undefined) return true;
 
-    const { cards, actions, requests } = this;
+    // Cards and actions settle by the same batch: the next one may replace the field meanwhile.
+    const requests = this.requests;
     if (requests !== undefined) {
-      if (!(await cards.settle(requests, this.open))) return false;
+      if (!(await this.cards.settle(requests, this.open))) return false;
 
-      actions.settle(requests);
+      this.actions.settle(requests);
     }
 
     await this.releaseForNext();
@@ -183,12 +184,15 @@ export class AttachedTurn {
 
   /** Lets the turn go when the next step is to bring a message or to run an action. */
   private async releaseForNext(): Promise<void> {
-    const { agent, ctx, cards, actions } = this;
-    if (actions.busy) return;
-    if (actions.leaving) return this.released.abort();
-    if (cards.waiting || this.compacts) return;
+    if (this.actions.busy) return;
+    if (this.actions.leaving) return this.released.abort();
+    if (this.cards.waiting || this.compacts) return;
 
-    const queued = await agent.inbox.listPending(ctx.taskId, agentOwner(ctx));
+    const queued = await this.agent.inbox.listPending(
+      this.ctx.taskId,
+      agentOwner(this.ctx),
+    );
+
     if (queued.length > 0) this.released.abort();
   }
 
@@ -205,7 +209,6 @@ export class AttachedTurn {
   /** The entries of the events and their last number in one transaction; `false` — the step is no longer current. */
   private async write(events: readonly CliEvent[]): Promise<boolean> {
     const startedAt = Date.now();
-    const { cli, ctx } = this;
 
     const { entries, open } = cliEntries(events, this.open, {
       executor: this.agent.run.model,
@@ -218,7 +221,7 @@ export class AttachedTurn {
     const stored =
       end === undefined
         ? await this.store(entries, {
-            cli: { turn: { ...cli.turn, accepted } },
+            cli: { turn: { ...this.cli.turn, accepted } },
           })
         : await this.end(
             entries,
@@ -232,7 +235,7 @@ export class AttachedTurn {
             this.lateFrom(end.messageIds),
           );
 
-    ctx.logger.info('cli events taken', {
+    this.ctx.logger.info('cli events taken', {
       ...this.logFields(),
       events: events.length,
       kinds: events.map(({ kind }) => kind),
@@ -293,26 +296,25 @@ export class AttachedTurn {
     attention: AttentionEvent | null,
     lateFrom: number | null = null,
   ): Promise<boolean> {
-    const { agent, ctx, cards, actions, role } = this;
-    const { stops } = role;
+    const { stops } = this.role;
 
     const close = async (): Promise<void> => {
-      await cards.withdraw();
-      await actions.end(stops !== undefined);
+      await this.cards.withdraw();
+      await this.actions.end(stops !== undefined);
       await stops?.();
       await this.append(entries, patch);
 
       if (lateFrom !== null) {
-        this.following = await markTurn(agent, ctx.taskId, lateFrom);
+        this.following = await markTurn(this.agent, this.ctx.taskId, lateFrom);
       }
-      if (attention !== null && ctx.parentId === null) {
-        await agent.attention(ctx, attention);
+      if (attention !== null && this.ctx.parentId === null) {
+        await this.agent.attention(this.ctx, attention);
       }
     };
 
     const { outcome } = await (stops === undefined
-      ? ctx.guard(close)
-      : ctx.guardWithDelivery(close));
+      ? this.ctx.guard(close)
+      : this.ctx.guardWithDelivery(close));
 
     return outcome === 'committed';
   }
@@ -321,10 +323,9 @@ export class AttachedTurn {
     entries: readonly NewHistoryEntry[],
     patch: SessionPatch,
   ): Promise<void> {
-    const { agent, ctx } = this;
-    await agent.history.append(ctx.taskId, entries);
-    await agent.conversationRows.update(ctx.taskId, patch);
-    await tellEntries(agent, ctx);
+    await this.agent.history.append(this.ctx.taskId, entries);
+    await this.agent.conversationRows.update(this.ctx.taskId, patch);
+    await tellEntries(this.agent, this.ctx);
   }
 
   /** Sends on the part of the live text the readers have not got yet. */
@@ -333,8 +334,6 @@ export class AttachedTurn {
     offset,
     text,
   }: NonNullable<CliTurnEvents['live']>): void {
-    const { ctx } = this;
-
     const seen =
       this.live.generationId === generationId
         ? Math.max(0, this.live.end - offset)
@@ -345,9 +344,9 @@ export class AttachedTurn {
     this.live = { generationId, end: offset + text.length };
 
     this.agent.onTextDelta({
-      ownerId: agentOwner(ctx),
-      rootId: ctx.rootId,
-      agentId: ctx.taskId,
+      ownerId: agentOwner(this.ctx),
+      rootId: this.ctx.rootId,
+      agentId: this.ctx.taskId,
       generationId,
       kind: 'text',
       offset: offset + seen,

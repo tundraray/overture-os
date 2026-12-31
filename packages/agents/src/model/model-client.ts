@@ -1182,7 +1182,6 @@ export class ModelClient {
       return { onText: () => {}, onReasoning: () => {}, onToolArgs: () => {} };
     }
 
-    const { onTextDelta } = this;
     const { ownerId, rootId, taskId: agentId, logger } = request;
 
     const receiver = (kind: 'text' | 'reasoning') => {
@@ -1190,7 +1189,7 @@ export class ModelClient {
 
       return (text: string) => {
         deliver(
-          onTextDelta,
+          this.onTextDelta,
           { ownerId, rootId, agentId, generationId, kind, offset, text },
           logger,
         );
@@ -1208,7 +1207,7 @@ export class ModelClient {
         argsOffsets.set(callId, offset + text.length);
 
         deliver(
-          onTextDelta,
+          this.onTextDelta,
           {
             ownerId,
             rootId,

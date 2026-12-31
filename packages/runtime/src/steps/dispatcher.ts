@@ -170,8 +170,7 @@ export class Dispatcher {
   }
 
   private async tick(): Promise<void> {
-    const { config, logger } = this;
-    let delay = config.pollMs;
+    let delay = this.config.pollMs;
 
     try {
       await this.listen();
@@ -179,8 +178,8 @@ export class Dispatcher {
       this.loopFailures = 0;
     } catch (error) {
       this.loopFailures += 1;
-      delay = backoffDelay(config.pollMs, this.loopFailures);
-      logger.error('dispatcher tick failed', { error, retryInMs: delay });
+      delay = backoffDelay(this.config.pollMs, this.loopFailures);
+      this.logger.error('dispatcher tick failed', { error, retryInMs: delay });
     }
 
     if (!this.started) return;
@@ -241,55 +240,45 @@ export class Dispatcher {
    * commits, so the recovery sweeper never takes a step of this process for a lost one.
    */
   private async claimNext(): Promise<ClaimedTask | undefined> {
-    const {
-      db,
-      handlers,
-      tasks,
-      taskRows,
-      inbox,
-      running,
-      crashPoints,
-      settingsRows,
-      logger,
-    } = this;
-
-    const types = handlers.types();
+    const types = this.handlers.types();
     if (types.length === 0) return undefined;
 
     const entered: { handle?: RunningStepHandle } = {};
 
     try {
       const claimed = await withTxRetry(
-        { db, logger, operation: 'step.claim' },
+        { db: this.db, logger: this.logger, operation: 'step.claim' },
         async () => {
           // A repeat after a deadlock: the rolled-back claim runs no step.
           entered.handle?.release();
           entered.handle = undefined;
-          const perOwner = await readRunningLimit(settingsRows);
-          const taskId = await taskRows.findReady(types, perOwner);
+          const perOwner = await readRunningLimit(this.settingsRows);
+          const taskId = await this.taskRows.findReady(types, perOwner);
           if (!taskId) {
             // Nothing ready, or every queued task's owner fills the limit.
-            if (perOwner > 0) logger.debug('claim found no task', { perOwner });
+            if (perOwner > 0) {
+              this.logger.debug('claim found no task', { perOwner });
+            }
 
             return undefined;
           }
 
           // The guard re-checks `queued`.
-          const task = await tasks.transition(
+          const task = await this.tasks.transition(
             { taskId, from: [queued] },
             { kind: 'claim' },
           );
 
           if (!task) return undefined;
 
-          const handle = running.register(task);
+          const handle = this.running.register(task);
           entered.handle = handle;
-          const messages = await inbox.loadPending(taskId);
+          const messages = await this.inbox.loadPending(taskId);
           return { task, messages, handle };
         },
       );
 
-      if (claimed) crashPoints.hit('step.after-claim');
+      if (claimed) this.crashPoints.hit('step.after-claim');
 
       return claimed;
     } catch (error) {
@@ -357,11 +346,9 @@ export class Dispatcher {
     step: TaskStepContext,
     handle: RunningStepHandle,
   ): Promise<Execution> {
-    const { handlers, clock, config } = this;
-
     const run: Promise<HandlerEnd> = Promise.resolve()
       .then(() => {
-        const handler = handlers.get(step.type);
+        const handler = this.handlers.get(step.type);
         if (!handler) {
           throw new Error(
             `No handler is registered for task type "${step.type}"`,
@@ -378,7 +365,7 @@ export class Dispatcher {
     let cancelLimit: CancelTimer | undefined;
 
     const timedOut = new Promise<Execution>((resolve) => {
-      cancelLimit = clock.setTimer(config.stepMs, () => {
+      cancelLimit = this.clock.setTimer(this.config.stepMs, () => {
         handle.abort('step_timeout');
         resolve({ kind: 'timed_out' });
       });
@@ -468,17 +455,15 @@ export class Dispatcher {
     step: TaskStepContext,
     startedAt: number,
   ): Promise<void> {
-    const { db, tasks } = this;
-
     const row = await withTxRetry(
       {
-        db,
+        db: this.db,
         logger: step.logger,
         operation: 'step.requeue',
         taskId: step.taskId,
       },
       () =>
-        tasks.transition(
+        this.tasks.transition(
           { taskId: step.taskId, from: [running], attempt: step.attempt },
           {
             kind: 'set',
@@ -520,12 +505,11 @@ export class Dispatcher {
    * logs: the poll goes on.
    */
   private async listen(): Promise<void> {
-    const { connection, logger } = this;
     if (this.releaseListener || !this.started) return;
 
     try {
       this.releaseListener = await listenChannel(
-        connection.pool,
+        this.connection.pool,
         [RUNTIME_TREE_CHANNEL],
         {
           onPayload: (payload) => {
@@ -535,14 +519,17 @@ export class Dispatcher {
           onLost: (error) => {
             this.releaseListener = undefined;
 
-            logger.warn('listen connection lost, polling until it is back', {
-              error,
-            });
+            this.logger.warn(
+              'listen connection lost, polling until it is back',
+              {
+                error,
+              },
+            );
           },
         },
       );
     } catch (error) {
-      logger.warn('listen failed, polling only', { error });
+      this.logger.warn('listen failed, polling only', { error });
     }
   }
 }

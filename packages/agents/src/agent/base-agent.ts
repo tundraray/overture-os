@@ -437,18 +437,17 @@ export abstract class BaseAgent {
   }
 
   private launchOf(run: RunStart, trainingId: string | null): Launch {
-    const { task } = this;
     const definition = this.definitionOf(run);
     return {
       run,
       definition,
       caller: {
-        agentId: task.taskId,
-        ownerId: agentOwner(task),
-        rootId: task.rootId,
-        parentId: task.parentId,
+        agentId: this.task.taskId,
+        ownerId: agentOwner(this.task),
+        rootId: this.task.rootId,
+        parentId: this.task.parentId,
         root: this.root,
-        depth: task.depth,
+        depth: this.task.depth,
         run,
         servers: definition.servers,
         trainingId,
