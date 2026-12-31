@@ -54,7 +54,7 @@ const ALLOWED_TARGETS: Record<TaskStatus, readonly TaskStatus[]> = {
 /** Plain column values a change may set besides its status and counters. */
 export type TaskValues = Pick<
   RuntimeTaskWrite,
-  'stepNo' | 'recoveries' | 'result' | 'failure'
+  'stepNo' | 'recoveries' | 'result' | 'failure' | 'input'
 >;
 
 export type TaskChange =

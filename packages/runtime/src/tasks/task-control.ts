@@ -91,7 +91,7 @@ export interface Task {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly finishedAt: Date | null;
-  /** The input the task was created with, as its handler parsed it. */
+  /** The input the task was created with, as its handler parsed it, or the one the message that revived it brought. */
   readonly input: unknown;
 }
 

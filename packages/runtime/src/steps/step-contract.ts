@@ -38,7 +38,7 @@ export interface StepContext {
   /** 0 for a root task. */
   readonly depth: number;
   readonly type: string;
-  /** Checked by the handler's `inputSchema` when the task was created. */
+  /** Checked by the handler's `inputSchema` when the task was created; a message that revives the task may replace it. */
   readonly input: unknown;
   /** How many steps of the task are committed already. */
   readonly stepNo: number;
@@ -97,6 +97,8 @@ export interface EnqueueMessage {
   readonly payload: unknown;
   /** Queue a finished recipient again. */
   readonly revive?: boolean;
+  /** Replaces the input of a finished recipient `revive` queues again; the caller has built it for the recipient's type. */
+  readonly revivedInput?: unknown;
   /**
    * Also wake a recipient waiting for its children, unless one of its awaited children is a question: then it
    * waits for a human and the message waits for its next step.

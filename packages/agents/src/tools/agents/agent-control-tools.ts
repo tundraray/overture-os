@@ -10,7 +10,7 @@ import type { TaskControl } from '@overture-os/runtime';
 import { CLI_REFUSAL_TEXT, type CliAccess } from '../../cli/cli-access';
 import { agentStatus } from '../../session/agent-view';
 import { messagePayload } from '../../session/resume';
-import type { Sessions } from '../../session/sessions';
+import { revivedInputOf, type Sessions } from '../../session/sessions';
 import {
   descendantOf,
   descendantsOf,
@@ -28,6 +28,7 @@ import {
 import { trainingIdOf } from '../../training/training-tree';
 import {
   done,
+  inheritedWork,
   refused,
   type InCommitAgentTool,
   type OutsideAgentTool,
@@ -137,7 +138,7 @@ type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 /**
  * `message_agent` in the commit transaction: the target is only a
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
- * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
+ * descendant continues, for the tasks of the caller's turn (`revivedInputOf`). A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
  * a test run its chat started: the chat passes it the user's requests. A finished one is revived for the next round
  * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it
@@ -199,6 +200,7 @@ export function createMessageAgentTool(deps: {
           fromAgentId: caller.agentId,
         },
         revive: true,
+        revivedInput: revivedInputOf(target.input, inheritedWork(caller)),
       });
       return done(`Message delivered to agent ${target.taskId}.`);
     },

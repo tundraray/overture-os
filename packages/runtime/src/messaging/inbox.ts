@@ -86,6 +86,8 @@ export interface NewMessage {
   payload: unknown;
   /** Queue a finished recipient again; a `child_finished` notice never has it. */
   revive?: boolean;
+  /** The new input of a finished recipient queued again ({@link EnqueueMessage}). */
+  revivedInput?: unknown;
   /** Also wake a recipient waiting for its children, unless it waits for a human ({@link EnqueueMessage}). */
   wakesAwaiting?: boolean;
   /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads. */
@@ -117,7 +119,7 @@ export interface InsertedMessage {
  * after the recipient's row was written, so two children that end at once count one after the
  * other; waiting for its children by a message with `wakesAwaiting`, unless an unfinished awaited child is
  * a question (the recipient waits for a human); finished with `revive` → `queued` with its
- * outcome cleared; otherwise (queued, running, finished without `revive`, any other message to a task waiting
+ * outcome cleared and `revivedInput`, if any, as its input; otherwise (queued, running, finished without `revive`, any other message to a task waiting
  * for its children) nothing changes and the message waits. A question task gets no message at all ({@link
  * Inbox.insertMessage}).
  */
@@ -126,6 +128,7 @@ async function wakeChange(
   recipient: RuntimeTaskRow,
   message: {
     revive: boolean;
+    revivedInput?: unknown;
     wakesAwaiting: boolean;
     finishedChild?: FinishedChild;
   },
@@ -160,7 +163,7 @@ async function wakeChange(
     return {
       kind: 'set',
       status: queued,
-      fields: { result: null, failure: null },
+      fields: { result: null, failure: null, input: message.revivedInput },
     };
   }
   return undefined;
@@ -290,6 +293,7 @@ export class Inbox {
 
     const wake = await wakeChange(this.taskRows, recipient, {
       revive,
+      revivedInput: message.revivedInput,
       wakesAwaiting: message.wakesAwaiting ?? false,
       finishedChild: message.finishedChild,
     });

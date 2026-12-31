@@ -52,6 +52,7 @@ export interface RuntimeTaskWrite {
   recoveries?: number;
   result?: unknown;
   failure?: unknown;
+  input?: unknown;
 }
 
 function writeColumns(

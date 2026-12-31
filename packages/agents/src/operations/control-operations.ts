@@ -44,6 +44,7 @@ import { signalChange } from '../session/conversation-signal';
 import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
 import { STOPPED_BY_USER } from '../session/script-ending';
+import { revivedInputOf } from '../session/sessions';
 import { isQuestion, isScript } from '../session/task-tree';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
 import { connectMismatch } from '../tools/connect-server';
@@ -216,6 +217,8 @@ export class ControlOperations {
           installationId,
         },
         revive: true,
+        // The user's own words: a finished subagent keeps no task's permission.
+        revivedInput: revivedInputOf(target.input, {}),
       }),
     );
     return { messageId };

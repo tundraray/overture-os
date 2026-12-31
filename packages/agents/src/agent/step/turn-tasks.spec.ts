@@ -1,4 +1,6 @@
 import type { NewHistoryEntry } from '../../session/history';
+import { revivedInputOf } from '../../session/sessions';
+import type { TrackerWork } from '../../session/task-tree';
 import { inheritedWork } from '../../tools/tool';
 import { PromptBlocks } from '../prompt-blocks';
 
@@ -63,6 +65,8 @@ interface Case {
   readonly startedBy?: readonly string[];
   /** Every tracker task that input names. */
   readonly worksFor?: readonly string[];
+  /** What the turn that woke the subagent, finished by then, gives it. */
+  readonly wokenBy?: TrackerWork;
   readonly expected: object;
 }
 
@@ -104,16 +108,19 @@ async function workOf(given: Case) {
     taskId = ROOT,
     startedBy,
     worksFor,
+    wokenBy,
   } = given;
   const entries = history.map((entry, index) => ({
     ...entry,
     seq: index + 1,
     createdAt: AT,
   }));
-  const input = {
+  const started = {
     ...(startedBy === undefined ? {} : { grantingTaskIds: startedBy }),
     ...(worksFor === undefined ? {} : { trackerTaskIds: worksFor }),
   };
+  const input =
+    wokenBy === undefined ? started : revivedInputOf(started, wokenBy);
   const agent = {
     caller: {
       attendance: { kind: 'user' },
@@ -181,6 +188,28 @@ describe("a task's permission", () => {
       name: 'only reads when tasks mix in one turn',
       history: [message('night'), answer(1), message('hourly')],
       expected: MIXED,
+    },
+    {
+      name: "ends in a finished subagent the user's turn wakes",
+      taskId: SUBAGENT,
+      startedBy: ['night'],
+      wokenBy: {},
+      expected: USER,
+    },
+    {
+      name: "is not in the turn the report of a subagent the user's turn woke starts",
+      history: [message('night'), END],
+      delivered: [report],
+      startedBy: ['night'],
+      wokenBy: {},
+      expected: USER,
+    },
+    {
+      name: 'gives way to that of the task whose run wakes the finished subagent',
+      taskId: SUBAGENT,
+      startedBy: ['hourly'],
+      wokenBy: { grantingTaskIds: ['night'] },
+      expected: NIGHT,
     },
     {
       name: 'only reads in a subagent of a turn of two tasks',
@@ -292,6 +321,17 @@ describe('what an agent started in the turn carries', () => {
       history: [message(null), END, report, answer(1)],
       worksFor: ['night', 'hourly'],
       expected: { trackerTaskIds: ['night', 'hourly'] },
+    },
+    {
+      name: 'its own tasks and those of the turn that woke the agent, when it starts one itself',
+      taskId: SUBAGENT,
+      startedBy: ['night'],
+      worksFor: ['night'],
+      wokenBy: { grantingTaskIds: ['hourly'], trackerTaskIds: ['hourly'] },
+      expected: {
+        grantingTaskIds: ['hourly'],
+        trackerTaskIds: ['night', 'hourly'],
+      },
     },
     {
       name: "nothing in the turn the user's message opens after a task's",

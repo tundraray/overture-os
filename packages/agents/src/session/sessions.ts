@@ -31,7 +31,7 @@ import type { AccessGate } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
 import type { RunStart } from '../start/run-definition';
 
-import { TrackerWorkSchema } from './task-tree';
+import { TrackerWorkSchema, type TrackerWork } from './task-tree';
 
 /** A field of the answer a `task` call asks its subagent for. */
 export const AnswerFieldSchema = z.strictObject({
@@ -79,6 +79,24 @@ export type AgentTaskInput = z.infer<typeof AgentTaskInputSchema>;
 /** The input of an agent task, parsed. */
 export function agentTaskInputOf(input: unknown): AgentTaskInput {
   return AgentTaskInputSchema.parse(input);
+}
+
+/**
+ * The input of a finished agent a message wakes in a turn that gives `work`: only the tasks whose run that turn is stay
+ * granting, and the agent works for the turn's tasks besides its own.
+ */
+export function revivedInputOf(
+  input: unknown,
+  { grantingTaskIds, trackerTaskIds = [] }: TrackerWork,
+): AgentTaskInput {
+  const saved = agentTaskInputOf(input);
+  return {
+    ...saved,
+    grantingTaskIds,
+    trackerTaskIds: [
+      ...new Set([...(saved.trackerTaskIds ?? []), ...trackerTaskIds]),
+    ],
+  };
 }
 
 /** The longest description made of a text, in characters. */
