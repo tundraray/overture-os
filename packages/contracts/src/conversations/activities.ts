@@ -1,15 +1,16 @@
 import { z } from 'zod';
 
 import { heldToCall } from './action-call';
-import { TrackerTitleSchema } from './tracker';
+import { ChatTextSchema } from './threads';
+import { TrackerTitleSchema, TrackerWhenSchema } from './tracker';
 
 /**
  * The assistant's activities: the goals of a user it works on, each with its progress entries. The model writes them
  * with `manage_activity`; the routes only read. Every time field is an ISO string.
  */
 
-/** Max length of an activity's goal and of a progress entry. */
-export const ACTIVITY_TEXT_MAX_LENGTH = 1000;
+/** Max length of a progress entry. */
+const ACTIVITY_ENTRY_MAX_LENGTH = 1000;
 
 export const ActivityStatusSchema = z.enum([
   'in_progress',
@@ -92,39 +93,50 @@ export type ActivityErrorCode = z.infer<typeof ActivityErrorCodeSchema>;
 /** The assistant's tool that starts, updates and deletes its activities. */
 export const MANAGE_ACTIVITY_TOOL = 'manage_activity';
 
-const TextSchema = z.string().trim().min(1).max(ACTIVITY_TEXT_MAX_LENGTH);
+const EntrySchema = z.string().trim().min(1).max(ACTIVITY_ENTRY_MAX_LENGTH);
 const LinksSchema = z.array(z.string()).optional();
+
+/** When the platform sends the goal into the conversation by itself. */
+const timeFields = {
+  rule: TrackerWhenSchema.shape.rule
+    .nullable()
+    .optional()
+    .describe(
+      'When the goal comes into this conversation by itself as a message; null removes the time',
+    ),
+  endDate: TrackerWhenSchema.shape.endDate
+    .optional()
+    .describe('The last day of the runs; null: no end'),
+  timeZone: TrackerWhenSchema.shape.timeZone
+    .optional()
+    .describe('IANA time zone; only when the user named one'),
+};
 
 /** One call of `manage_activity`, by its action. */
 export const ActivityCallSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('start'),
     title: TrackerTitleSchema,
-    goal: TextSchema,
-    entry: TextSchema,
+    goal: ChatTextSchema,
+    entry: EntrySchema,
     status: ActivityStatusSchema.optional(),
     links: LinksSchema,
+    ...timeFields,
   }),
   z.object({
     action: z.literal('update'),
     activity: z.string(),
-    entry: TextSchema,
+    entry: EntrySchema,
     title: TrackerTitleSchema.optional(),
-    goal: TextSchema.optional(),
+    goal: ChatTextSchema.optional(),
     status: ActivityStatusSchema.optional(),
     links: LinksSchema,
+    ...timeFields,
+    paused: z.boolean().optional(),
   }),
   z.object({ action: z.literal('delete'), activity: z.string() }),
 ]);
 export type ActivityCall = z.infer<typeof ActivityCallSchema>;
-
-/** `content` of the confirmation card of an activity's deletion. */
-export const ActivityDeletionContentSchema = z.object({
-  title: z.string().min(1),
-});
-export type ActivityDeletionContent = z.infer<
-  typeof ActivityDeletionContentSchema
->;
 
 /** Arguments of `manage_activity` as the model reads them: one flat object, held to the call of its action. */
 export const ActivityToolArgsSchema = z
@@ -137,10 +149,10 @@ export const ActivityToolArgsSchema = z
         'update and delete: the address of the activity, /chat/{id}?activity={id}',
       ),
     title: TrackerTitleSchema.optional().describe('Required for start'),
-    goal: TextSchema.optional().describe(
-      'Required for start: what the user wants to have in the end',
+    goal: ChatTextSchema.optional().describe(
+      'Required for start: what the user wants to have in the end; with a rule, what to do each time',
     ),
-    entry: TextSchema.optional().describe(
+    entry: EntrySchema.optional().describe(
       'Required for start and update: what happened, for the user to read',
     ),
     status: ActivityStatusSchema.optional().describe(
@@ -149,6 +161,11 @@ export const ActivityToolArgsSchema = z
     links: LinksSchema.describe(
       'What the entry is about: the address or the id of a conversation, an agent or a task, the address or the number of a document',
     ),
+    ...timeFields,
+    paused: z
+      .boolean()
+      .optional()
+      .describe('update: true stops the runs of its time, false resumes them'),
   })
   .superRefine(heldToCall(ActivityCallSchema));
 export type ActivityToolArgs = z.infer<typeof ActivityToolArgsSchema>;

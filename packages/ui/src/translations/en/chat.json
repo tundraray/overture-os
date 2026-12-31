@@ -33,7 +33,7 @@
     },
     "conversationNote": "Conversation · {time}",
     "documentNote": "Document · {conversation}",
-    "taskNote": "Task",
+    "taskNote": "Task · {state}",
     "searching": "Searching…",
     "nothingFound": "Nothing found",
     "loadFailed": "Couldn't load conversations, documents and tasks",

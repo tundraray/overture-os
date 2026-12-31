@@ -51,6 +51,7 @@
     "no": "нет"
   },
   "deleteActivity": "Удалить дело",
+  "deleteTask": "Удалить задачу, её чаты останутся",
   "valueRows": {
     "showJson": "Показать как JSON",
     "hideJson": "Скрыть JSON"

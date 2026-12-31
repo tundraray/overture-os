@@ -14,7 +14,6 @@ export {
   type ToolAccess,
 } from './access-gate';
 export { reportOf } from './agent/step/deliver';
-export { turnZoneOf } from './agent/step/turn-context';
 export type { UserMessageEntry } from './session/history';
 export { attachedFiles } from './session/history-entries';
 export { ShownMessages } from './session/shown-messages';

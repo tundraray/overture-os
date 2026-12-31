@@ -14,14 +14,11 @@ import {
 } from 'drizzle-orm';
 import { union } from 'drizzle-orm/pg-core';
 
-import type { TrackerTaskStatus } from '@overture-os/contracts';
-
 import type { Db } from '../db';
 import {
   agents,
   conversations,
   runtimeTasks,
-  trackerTaskConversations,
   trackerTaskRuns,
   trackerTasks,
 } from '../schema';
@@ -175,27 +172,6 @@ export class TrackerTasksRepository {
     return row;
   }
 
-  /** The owner's tasks in one of `statuses`, recently changed first. */
-  withStatus(
-    ownerId: string,
-    statuses: readonly TrackerTaskStatus[],
-  ): Promise<TrackerTaskRow[]> {
-    return this.db.client
-      .select()
-      .from(trackerTasks)
-      .where(and(ownedBy(ownerId), inArray(trackerTasks.status, [...statuses])))
-      .orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id));
-  }
-
-  /** The subtasks of the owner's task, every status, oldest first. */
-  subtasks(parentId: string, ownerId: string): Promise<TrackerTaskRow[]> {
-    return this.db.client
-      .select()
-      .from(trackerTasks)
-      .where(and(ownedBy(ownerId), eq(trackerTasks.parentId, parentId)))
-      .orderBy(asc(trackerTasks.createdAt), asc(trackerTasks.id));
-  }
-
   /**
    * The owner's tasks, recently changed first, at most `limit`; with `titleFragment`, only those whose
    * title contains it, case aside.
@@ -204,18 +180,15 @@ export class TrackerTasksRepository {
     readonly ownerId: string;
     readonly titleFragment?: string;
     readonly limit: number;
-  }): Promise<TrackerTaskRow[]> {
-    return this.db.client
-      .select()
-      .from(trackerTasks)
-      .where(
-        and(
-          ownedBy(query.ownerId),
-          query.titleFragment === undefined
-            ? undefined
-            : ilike(trackerTasks.title, containsPattern(query.titleFragment)),
-        ),
-      )
+  }): Promise<TrackerTaskListRow[]> {
+    return this.listRows(
+      and(
+        ownedBy(query.ownerId),
+        query.titleFragment === undefined
+          ? undefined
+          : ilike(trackerTasks.title, containsPattern(query.titleFragment)),
+      ),
+    )
       .orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id))
       .limit(query.limit);
   }
@@ -340,30 +313,29 @@ export class TrackerTasksRepository {
       .orderBy(asc(trackerTasks.createdAt), asc(trackerTasks.id));
   }
 
-  /** The owner's tasks these conversations were delegated by, whatever their status; a conversation of no task is absent. */
-  tasksOfConversations(
+  /** Those of the conversations that runs of the owner's tasks opened, each with its task. */
+  async openedBy(
     conversationIds: readonly string[],
     ownerId: string,
   ): Promise<{ conversationId: string; taskId: string }[]> {
-    if (conversationIds.length === 0) return Promise.resolve([]);
-    return this.db.client
+    if (conversationIds.length === 0) return [];
+    const rows = await this.db.client
       .select({
-        conversationId: trackerTaskConversations.conversationId,
-        taskId: trackerTasks.id,
+        conversationId: trackerTaskRuns.conversationId,
+        taskId: trackerTaskRuns.taskId,
       })
-      .from(trackerTaskConversations)
-      .innerJoin(
-        trackerTasks,
-        eq(trackerTasks.id, trackerTaskConversations.taskId),
-      )
+      .from(trackerTaskRuns)
+      .innerJoin(trackerTasks, eq(trackerTasks.id, trackerTaskRuns.taskId))
       .where(
         and(
-          inArray(trackerTaskConversations.conversationId, [
-            ...conversationIds,
-          ]),
+          inArray(trackerTaskRuns.conversationId, [...conversationIds]),
+          eq(trackerTaskRuns.opened, true),
           ownedBy(ownerId),
         ),
       );
+    return rows.flatMap(({ conversationId, taskId }) =>
+      conversationId === null ? [] : [{ conversationId, taskId }],
+    );
   }
 
   private listRows(where: SQL | undefined) {

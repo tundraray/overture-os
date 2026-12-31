@@ -7,7 +7,6 @@ import {
   ASSISTANT_TASK_TYPE,
   parsePath,
   trackerTaskPath,
-  TrackerTaskStatusSchema,
   type ActivityLink,
   type ActivityStatus,
   type PathTarget,
@@ -24,10 +23,13 @@ import {
   type ActivityEntryRow,
   type RootConversationRow,
   type SessionTask,
+  type TrackerTaskRow,
   type TreeTaskRow,
 } from '@overture-os/db';
 
 import { AccessService, type OverspentModel } from '../access/access.service';
+import { timeLines } from '../tracker/time-in-words';
+import { whenOf } from '../tracker/tracker-view';
 
 import { ActivityLinksService } from './activity-links.service';
 import { targetsOf } from './activity-state';
@@ -58,7 +60,7 @@ export type WorkRest = 'read' | 'stopped' | 'done' | 'failed' | 'cancelled';
 
 /** Where the answer of the work comes. */
 export type WorkDestination =
-  | { readonly kind: 'assistant' | 'none' }
+  | { readonly kind: 'assistant' | 'new_conversation' | 'none' }
   | { readonly kind: 'conversation'; readonly place: WorkPlace };
 
 export type SpendByShare = Readonly<Record<SpendShare, Spend>>;
@@ -90,11 +92,12 @@ interface FoundItem {
   readonly rest: { readonly kind: WorkRest; readonly at: Date };
   readonly scope: WorkScope;
   readonly destination: WorkDestination;
-  /** The goal of an activity, or the session that holds the question. */
+  /** The goal of an activity or the instruction of a task, or the session that holds the question. */
   readonly question:
     | { readonly kind: 'text'; readonly text: string }
-    | { readonly kind: 'assignment' | 'last_message'; readonly taskId: string }
-    | null;
+    | { readonly kind: 'assignment' | 'last_message'; readonly taskId: string };
+  /** When it runs by itself, a line each; empty — it does not. */
+  readonly time: readonly string[];
   /** `null` — the item is not an activity. */
   readonly activity: ActivityProgress | null;
 }
@@ -104,7 +107,10 @@ export interface WorkDetails
   extends
     ReadMoment,
     WorkProgress,
-    Pick<FoundItem, 'kind' | 'place' | 'rest' | 'destination' | 'activity'> {
+    Pick<
+      FoundItem,
+      'kind' | 'place' | 'rest' | 'destination' | 'time' | 'activity'
+    > {
   /** The item as an overview tells it; `undefined` — nothing goes on in it. */
   readonly item: WorkItem | undefined;
   readonly question: string | null;
@@ -171,7 +177,7 @@ export class WorkDetailsService {
 
     const found = await this.find(link, ownerId, roots);
     if (found === null) return null;
-    const { scope, kind, place, rest, destination, activity } = found;
+    const { scope, kind, place, rest, destination, time, activity } = found;
     const directions = [
       ...(kind === 'activity' ? agentsAmong(scope.leads) : []),
       ...directionsOf(scope),
@@ -194,8 +200,9 @@ export class WorkDetailsService {
         place,
         rest,
         destination,
+        time,
         activity,
-        item: itemAt(records, found.link, place.path, timeZone),
+        item: itemAt(records, found.link, place.path),
         question,
         ...progressOf(scope, directions, records),
         ...details,
@@ -259,6 +266,7 @@ export class WorkDetailsService {
       scope,
       destination: { kind: 'assistant' },
       question: { kind: 'assignment', taskId: run.taskId },
+      time: [],
       activity: null,
     };
   }
@@ -270,35 +278,17 @@ export class WorkDetailsService {
   ): Promise<FoundItem | null> {
     const task = await this.trackerTasks.findOwned(id, ownerId);
     if (task === undefined) return null;
-    const subtasks = await this.trackerTasks.subtasks(id, ownerId);
-    const linked = new Set(
-      await this.trackerTasks.conversationIds([
-        id,
-        ...subtasks.map((subtask) => subtask.id),
-      ]),
-    );
-    const conversations = roots.filter(({ rootId }) => linked.has(rootId));
-    const [latest] = conversations;
+    const written = new Set(await this.trackerTasks.conversationIds([id]));
+    const conversations = roots.filter(({ rootId }) => written.has(rootId));
     return {
       link: { kind: 'task', id },
       kind: 'task',
       place: { name: task.title, path: trackerTaskPath(id) },
-      rest: {
-        kind:
-          task.status === TrackerTaskStatusSchema.enum.cancelled
-            ? 'cancelled'
-            : 'done',
-        at: task.updatedAt,
-      },
+      rest: { kind: 'done', at: task.updatedAt },
       scope: await this.conversationsScope(conversations, ownerId),
-      destination:
-        latest === undefined
-          ? { kind: 'none' }
-          : { kind: 'conversation', place: conversationPlace(latest) },
-      question:
-        latest === undefined
-          ? null
-          : { kind: 'last_message', taskId: latest.rootId },
+      destination: destinationOf(task, roots),
+      question: { kind: 'text', text: task.instruction },
+      time: timeOf(task),
       activity: null,
     };
   }
@@ -311,7 +301,8 @@ export class WorkDetailsService {
   ): Promise<FoundItem | null> {
     const row = await this.activities.findOwned(id, ownerId);
     if (row === undefined) return null;
-    const [entries, shown, linked] = await Promise.all([
+    const [work, entries, shown, linked] = await Promise.all([
+      this.trackerTasks.findWork(id, ownerId),
       this.activities.entries(id, ownerId),
       this.activityLinks.shown(row.links, ownerId),
       Promise.all(
@@ -333,6 +324,7 @@ export class WorkDetailsService {
       scope: unitedScope(linked.flatMap((item) => item?.scope ?? [])),
       destination: { kind: 'assistant' },
       question: { kind: 'text', text: row.goal },
+      time: work === undefined ? [] : timeOf(work),
       activity: {
         status: row.status,
         entries: entries.map(({ text, status, createdAt, links }) => ({
@@ -360,7 +352,6 @@ export class WorkDetailsService {
   private async questionOf(
     question: FoundItem['question'],
   ): Promise<string | null> {
-    if (question === null) return null;
     switch (question.kind) {
       case 'text':
         return question.text;
@@ -456,6 +447,25 @@ export class WorkDetailsService {
   }
 }
 
+/** The time of a task or an activity in its own zone. */
+function timeOf(work: TrackerTaskRow): readonly string[] {
+  const when = whenOf(work);
+  return when === null ? [] : timeLines(when, work);
+}
+
+/** Where the next answer of a task comes: a new conversation until the first run opens its own one. */
+function destinationOf(
+  { conversationId, newChatPerRun }: TrackerTaskRow,
+  roots: Roots,
+): WorkDestination {
+  if (newChatPerRun || conversationId === null)
+    return { kind: 'new_conversation' };
+  const root = roots.find(({ rootId }) => rootId === conversationId);
+  return root === undefined
+    ? { kind: 'none' }
+    : { kind: 'conversation', place: conversationPlace(root) };
+}
+
 function placeOf(task: TreeTaskRow, roots: Roots): WorkPlace {
   const root = roots.find(({ rootId }) => rootId === task.taskId);
   return root === undefined ? directionPlace(task) : conversationPlace(root);
@@ -475,6 +485,7 @@ function chatItem(
     scope: conversationScope(tree),
     destination: { kind: 'conversation', place },
     question: { kind: 'last_message', taskId: rootId },
+    time: [],
     activity: null,
   };
 }

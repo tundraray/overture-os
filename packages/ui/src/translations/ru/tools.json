@@ -199,7 +199,29 @@
       "goal": "Цель",
       "entry": "Запись",
       "status": "Статус",
-      "links": "Ссылки"
+      "links": "Ссылки",
+      "rule": "Когда",
+      "endDate": "До",
+      "timeZone": "Часовой пояс",
+      "paused": "На паузе"
+    }
+  },
+  "list_tasks": {
+    "title": "Список задач",
+    "args": { "state": "Состояние", "q": "Поиск" }
+  },
+  "manage_task": {
+    "title": "Задача",
+    "args": {
+      "action": "Действие",
+      "taskId": "Задача",
+      "title": "Название",
+      "instruction": "Инструкция",
+      "agentId": "Агент",
+      "rule": "Когда",
+      "endDate": "До",
+      "timeZone": "Часовой пояс",
+      "chat": "Чат"
     }
   },
   "read_file": {

@@ -123,7 +123,7 @@ export class TrackerController {
     body: TrackerTaskPatchBody,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
-    return this.tracker.update(id, req.user.id, body);
+    return this.tracker.update(id, req.user.id, body, 'form');
   }
 
   @Delete(':taskId')

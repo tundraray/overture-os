@@ -17,8 +17,8 @@ import {
   type WaitingCardProps,
 } from '../../../../card-parts';
 import {
-  activityDeletionRowsOf,
   CanCallList,
+  deletionRowsOf,
   runCodeContentOf,
 } from '../../../../decision-call';
 import { runCodeView } from '../../../../run-code';
@@ -57,7 +57,7 @@ export function ActionCard({
     { tool, server, args, scriptCode: runContent?.script?.code },
     tools,
   );
-  const deletionRows = activityDeletionRowsOf(confirmation, argLabels ?? {});
+  const deletionRows = deletionRowsOf(confirmation, argLabels ?? {});
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}

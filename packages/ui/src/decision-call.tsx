@@ -4,17 +4,18 @@ import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import {
-  ActivityDeletionContentSchema,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   isCodeRunCall,
   MANAGE_ACTIVITY_TOOL,
+  MANAGE_TASK_TOOL,
   ProposeStepsArgsSchema,
   RunCodeConfirmationContentSchema,
+  TrackerDeletionContentSchema,
   type Confirmation,
   type RunCodeConfirmationContent,
 } from '@overture-os/contracts';
 
-import { type ValueRow } from './value-row-format';
+import { type RowValueKey, type ValueRow } from './value-row-format';
 
 type CanCall = RunCodeConfirmationContent['canCall'];
 
@@ -36,30 +37,36 @@ export function runCodeContentOf(
   return content.data;
 }
 
+/** The tools that delete a task or an activity: the words of the action and the argument that names the record. */
+const DELETIONS: Readonly<
+  Record<string, { action: RowValueKey; record: string }>
+> = {
+  [MANAGE_ACTIVITY_TOOL]: { action: 'deleteActivity', record: 'activity' },
+  [MANAGE_TASK_TOOL]: { action: 'deleteTask', record: 'taskId' },
+};
+
 /**
- * The deletion of an activity as rows: the action and the activity, from the content its `review` gave. Null for any
- * other request and for content outside the contract: the card then shows the raw arguments.
+ * The deletion of a task or an activity as rows: the action and the title, from the content its `review` gave. Null for
+ * any other request and for content outside the contract: the card then shows the raw arguments.
  */
-export function activityDeletionRowsOf(
+export function deletionRowsOf(
   confirmation: Confirmation,
   labels: Readonly<Record<string, string>>,
 ): ValueRow[] | null {
-  if (
-    confirmation.tool !== MANAGE_ACTIVITY_TOOL ||
-    confirmation.server !== null
-  )
-    return null;
-  const content = ActivityDeletionContentSchema.safeParse(confirmation.content);
+  const deletion =
+    confirmation.server === null ? DELETIONS[confirmation.tool] : undefined;
+  if (deletion === undefined) return null;
+  const content = TrackerDeletionContentSchema.safeParse(confirmation.content);
   if (!content.success) return null;
   return [
     {
       key: 'action',
       label: labels.action ?? 'action',
-      value: { kind: 'message', key: 'deleteActivity' },
+      value: { kind: 'message', key: deletion.action },
     },
     {
-      key: 'activity',
-      label: labels.activity ?? 'activity',
+      key: deletion.record,
+      label: labels[deletion.record] ?? deletion.record,
       value: { kind: 'text', text: content.data.title },
     },
   ];

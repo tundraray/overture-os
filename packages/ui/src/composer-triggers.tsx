@@ -272,6 +272,7 @@ function useMentionOptions(
 /** The rows of the three mention groups with their notes; none before the first answer. */
 function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
   const t = useTranslations('chat.mention');
+  const tState = useTranslations('tracker.state');
   const conversationName = useConversationName();
   const format = useFormatter();
   if (data === null) return [];
@@ -328,7 +329,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
       row(
         'tasks',
         { ref: { kind: 'task', id: task.id }, title: task.title },
-        t('taskNote'),
+        t('taskNote', { state: tState(task.state) }),
       ),
     ),
   ];

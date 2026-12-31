@@ -2,10 +2,10 @@ import { isQuestion } from '@overture-os/agents';
 import {
   subAgentPath,
   threadPath,
-  trackerTaskPath,
   type PathTarget,
 } from '@overture-os/contracts';
-import type { TrackerTaskRow } from '@overture-os/db';
+
+import type { TaskReading } from '../tracker/tracker-view';
 
 import type {
   ActivityWork,
@@ -20,22 +20,21 @@ import {
   runWorkState,
   strengthOf,
   strongest,
-  trackerTaskState,
+  taskWorkState,
   type WorkCard,
   type WorkPlace,
   type WorkState,
 } from './work-state';
 
-/** The nearest term of an item: the day a task is due, the next run of a task or the send of a delayed message. */
-export type WorkTerm =
-  | { readonly kind: 'due'; readonly date: string }
-  | { readonly kind: 'next_run' | 'delayed_message'; readonly at: Date };
+/** The nearest term of an item: the next run of a task or an activity, or the send of a delayed message. */
+export interface WorkTerm {
+  readonly kind: 'next_run' | 'delayed_message';
+  readonly at: Date;
+}
 
 /** One line of an overview: a record of the top level with everything that works for it. */
 export interface WorkItem extends WorkPlace {
   readonly kind: 'activity' | 'task' | 'agent' | 'chat';
-  /** The open subtasks inside a task; 0 for any other item. */
-  readonly openSubtasks: number;
   readonly term: WorkTerm | null;
   /** The last entry of an activity; `null` for any other item. */
   readonly lastEntry: { readonly text: string; readonly at: Date } | null;
@@ -62,68 +61,34 @@ function groupBy<Row>(
   return groups;
 }
 
-/** Where a conversation is counted: inside a task, or as an item of its own. */
-type Owner =
-  | { readonly kind: 'task'; readonly id: string }
-  | { readonly kind: 'self'; readonly quiet: boolean };
-
 /**
- * The one item each conversation belongs to: itself when an activity links to it, its open task, else the
- * conversation itself. That one is quiet when its task is closed.
+ * The state of a record others work for: the strongest inside, unless its own is stronger; its own idle one counts only
+ * when nothing inside has a state.
  */
-function ownersOf(
-  records: WorkRecords,
-  topOfTask: ReadonlyMap<string, string>,
-  linked: ReadonlySet<string>,
-): (conversationId: string) => Owner {
-  const tasks = new Map(
-    records.taskLinks.map((link) => [link.conversationId, link.taskId]),
-  );
-  return (conversationId) => {
-    const isLinked = linked.has(threadPath(conversationId));
-    const taskId = tasks.get(conversationId);
-    const top = taskId === undefined ? undefined : topOfTask.get(taskId);
-    if (top !== undefined)
-      return isLinked
-        ? { kind: 'self', quiet: false }
-        : { kind: 'task', id: top };
-    return { kind: 'self', quiet: taskId !== undefined };
-  };
+function stateWith(inside: readonly WorkState[], own: WorkState): WorkState {
+  const [first, ...rest] = inside;
+  if (first === undefined) return own;
+  const best = strongest([first, ...rest]);
+  return own.cause.kind !== 'idle' && strengthOf(own) < strengthOf(best)
+    ? own
+    : best;
 }
 
-/**
- * The state of a record others work for: the strongest of the states inside and of its own ones that need a decision;
- * its other own ones count only when nothing inside has a state.
- */
-function stateWith(
-  inside: readonly WorkState[],
-  own: readonly [WorkState, ...WorkState[]],
-): WorkState {
-  const [first, ...rest] = [
-    ...inside,
-    ...own.filter(({ cause }) => cause.kind === 'needs_decision'),
-  ];
-  return strongest(first === undefined ? own : [first, ...rest]);
-}
+const nextRun = (at: Date | null): WorkTerm | null =>
+  at === null ? null : { kind: 'next_run', at };
 
-/** A task with its open subtasks and the conversations inside. */
+/** A task with the conversations its runs opened. */
 function taskItem(
-  task: TrackerTaskRow,
-  subtasks: readonly TrackerTaskRow[],
+  reading: TaskReading,
   inside: readonly WorkState[],
 ): WorkItem {
-  const own = trackerTaskState(task);
-  const [due] = [task, ...subtasks]
-    .flatMap(({ dueDate }) => dueDate ?? [])
-    .toSorted();
-  const subtaskStates = subtasks.map(trackerTaskState);
+  const own = taskWorkState(reading);
   return {
     ...own.place,
     kind: 'task',
-    openSubtasks: subtasks.length,
-    term: due === undefined ? null : { kind: 'due', date: due },
+    term: nextRun(reading.row.task.nextRunAt),
     lastEntry: null,
-    state: stateWith(inside, [own, ...subtaskStates]),
+    state: stateWith(inside, own),
   };
 }
 
@@ -142,7 +107,6 @@ function agentItems(
             name: run.description,
             path: subAgentPath(rootId, run.taskId),
             kind: 'agent',
-            openSubtasks: 0,
             term: null,
             lastEntry: null,
             state,
@@ -153,23 +117,22 @@ function agentItems(
 
 /** An open activity with the items it links to. */
 function activityItem(
-  { row, path }: ActivityWork,
+  activity: ActivityWork,
   inside: readonly WorkItem[],
-  timeZone: string,
 ): WorkItem {
+  const { row, path } = activity;
   const place = { name: row.title, path };
-  const [term] = inside
-    .flatMap((item) => item.term ?? [])
-    .toSorted((a, b) => termEnd(a, timeZone) - termEnd(b, timeZone));
+  const [term] = [nextRun(row.nextRunAt), ...inside.map((item) => item.term)]
+    .flatMap((item) => item ?? [])
+    .toSorted((a, b) => a.at.getTime() - b.at.getTime());
   return {
     ...place,
     kind: 'activity',
-    openSubtasks: 0,
     term: term ?? null,
     lastEntry: { text: row.lastEntry, at: row.updatedAt },
     state: stateWith(
       inside.map(({ state }) => state),
-      [activityWorkState(row, place)],
+      activityWorkState(activity, place),
     ),
   };
 }
@@ -178,7 +141,6 @@ function activityItem(
 function withActivities(
   items: readonly WorkItem[],
   { activities }: WorkRecords,
-  timeZone: string,
 ): WorkItem[] {
   const holderOf = ({ path }: WorkItem) =>
     activities.find(({ itemPaths }) => itemPaths.includes(path));
@@ -187,7 +149,6 @@ function withActivities(
       activityItem(
         activity,
         items.filter((item) => holderOf(item) === activity),
-        timeZone,
       ),
     ),
     ...items.filter((item) => holderOf(item) === undefined),
@@ -195,60 +156,39 @@ function withActivities(
 }
 
 /** Every item of the user's work once, in no order; `namedBefore` — the time of the past overview. */
-function itemsOf(
-  records: WorkRecords,
-  timeZone: string,
-  namedBefore: Date | null,
-): WorkItem[] {
+function itemsOf(records: WorkRecords, namedBefore: Date | null): WorkItem[] {
   const linked = new Set(
     records.activities.flatMap(({ itemPaths }) => itemPaths),
   );
-  const openIds = new Set(records.trackerTasks.map(({ id }) => id));
-  // A subtask is inside its open parent; under a closed one, or linked to an activity, it is an item of its own.
-  const topOfTask = new Map(
-    records.trackerTasks.map((task) => [
-      task.id,
-      task.parentId !== null &&
-      openIds.has(task.parentId) &&
-      !linked.has(trackerTaskPath(task.id))
-        ? task.parentId
-        : task.id,
-    ]),
+  const openTasks = new Set(records.tasks.map(({ row }) => row.task.id));
+  // A conversation a run opened is inside its task, unless the task is done or an activity links to the conversation.
+  const taskOf = new Map(
+    records.taskLinks
+      .filter(
+        ({ conversationId, taskId }) =>
+          openTasks.has(taskId) && !linked.has(threadPath(conversationId)),
+      )
+      .map(({ conversationId, taskId }) => [conversationId, taskId]),
   );
-  const ownerOf = ownersOf(records, topOfTask, linked);
-  const nested: { ownerId: string; state: WorkState }[] = [];
+  const inside: { taskId: string; state: WorkState }[] = [];
   const chats: WorkItem[] = [];
   for (const conversation of records.conversations) {
-    const owner = ownerOf(conversation.root.rootId);
-    const state = conversationWorkState(
-      conversation,
-      records,
-      owner.kind === 'self' && owner.quiet,
-    );
+    const state = conversationWorkState(conversation, records);
     if (state === null) continue;
-    if (owner.kind === 'self') chats.push(chatItem(conversation, state));
-    else nested.push({ ownerId: owner.id, state });
+    const taskId = taskOf.get(conversation.root.rootId);
+    if (taskId === undefined) chats.push(chatItem(conversation, state));
+    else inside.push({ taskId, state });
   }
-  const nestedByOwner = groupBy(nested, ({ ownerId }) => ownerId);
-  const inside = (id: string) =>
-    (nestedByOwner.get(id) ?? []).map(({ state }) => state);
-  const tasksByTop = groupBy(
-    records.trackerTasks,
-    ({ id }) => topOfTask.get(id) ?? id,
+  const insideOf = groupBy(inside, ({ taskId }) => taskId);
+  const tasks = records.tasks.map((reading) =>
+    taskItem(
+      reading,
+      (insideOf.get(reading.row.task.id) ?? []).map(({ state }) => state),
+    ),
   );
-  const tasks = records.trackerTasks
-    .filter(({ id }) => topOfTask.get(id) === id)
-    .map((task) =>
-      taskItem(
-        task,
-        (tasksByTop.get(task.id) ?? []).filter((other) => other !== task),
-        inside(task.id),
-      ),
-    );
   return withActivities(
     [...tasks, ...agentItems(records, namedBefore), ...chats],
     records,
-    timeZone,
   );
 }
 
@@ -259,7 +199,6 @@ function chatItem(
   return {
     ...conversationPlace(root),
     kind: 'chat',
-    openSubtasks: 0,
     term:
       delayedUntil === null
         ? null
@@ -269,24 +208,14 @@ function chatItem(
   };
 }
 
-/** The moment a term is over: a due day ends at midnight in the user's time zone. */
-function termEnd(term: WorkTerm, timeZone: string): number {
-  return term.kind === 'due'
-    ? Temporal.PlainDate.from(term.date)
-        .add({ days: 1 })
-        .toZonedDateTime(timeZone).epochMilliseconds
-    : term.at.getTime();
-}
-
 /**
  * The items of the user's work: by group, inside a group by the nearest term, then those without one, and of equal
  * ones the oldest event first.
  */
-export function workItems(records: WorkRecords, timeZone: string): WorkItem[] {
+export function workItems(records: WorkRecords): WorkItem[] {
   const namedBefore = records.assistant?.lastOverviewAt ?? null;
-  const end = (item: WorkItem) =>
-    item.term === null ? Infinity : termEnd(item.term, timeZone);
-  return itemsOf(records, timeZone, namedBefore).toSorted((a, b) => {
+  const end = (item: WorkItem) => item.term?.at.getTime() ?? Infinity;
+  return itemsOf(records, namedBefore).toSorted((a, b) => {
     const byGroup = strengthOf(a.state) - strengthOf(b.state);
     if (byGroup !== 0) return byGroup;
     const [endA, endB] = [end(a), end(b)];
@@ -296,26 +225,15 @@ export function workItems(records: WorkRecords, timeZone: string): WorkItem[] {
   });
 }
 
-/**
- * The records with the linked one as an item of its own: any out of its activity, a conversation out of its task, a
- * subtask out of its parent.
- */
+/** The records with the linked one as an item of its own: any out of its activity, a conversation out of its task. */
 function apart(all: WorkRecords, link: PathTarget): WorkRecords {
-  const records = {
+  return {
     ...all,
     activities: all.activities.filter(
       ({ row }) => link.kind === 'activity' && row.id === link.id,
     ),
+    taskLinks: link.kind === 'chat' ? [] : all.taskLinks,
   };
-  if (link.kind === 'chat') return { ...records, taskLinks: [] };
-  if (link.kind === 'task')
-    return {
-      ...records,
-      trackerTasks: records.trackerTasks.filter(
-        (task) => task.id === link.id || task.parentId === link.id,
-      ),
-    };
-  return records;
 }
 
 /**
@@ -326,11 +244,8 @@ export const itemAt = (
   records: WorkRecords,
   link: PathTarget,
   path: string,
-  timeZone: string,
 ): WorkItem | undefined =>
-  itemsOf(apart(records, link), timeZone, null).find(
-    (item) => item.path === path,
-  );
+  itemsOf(apart(records, link), null).find((item) => item.path === path);
 
 /** The open cards of the assistant's own calls, oldest first. */
 export function ownCards({ assistant, unfinished }: WorkRecords): OwnCard[] {

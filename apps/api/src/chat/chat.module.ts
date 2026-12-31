@@ -8,6 +8,7 @@ import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { PushModule } from '../push/push.module';
 import { SpaceModule } from '../space/space.module';
+import { TaskReader } from '../tracker/task-reader';
 import { TrainingApiModule } from '../training/training-api.module';
 
 import { AgentControlService } from './agent-control.service';
@@ -56,6 +57,7 @@ import { TitleService } from './threads/title.service';
  * Who may write to a conversation with a CLI is asked of `CliAccessService` of `AgentsPortsModule`.
  * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of
  * `SpaceModule`.
+ * `TaskReader` of the tasks is provided here, for the mentions and for the modules that import this one.
  */
 @Module({
   imports: [
@@ -102,7 +104,8 @@ import { TitleService } from './threads/title.service';
     SectionsService,
     AgentControlService,
     LiveHub,
+    TaskReader,
   ],
-  exports: [ConversationsService, LiveHub, TitleService],
+  exports: [ConversationsService, LiveHub, TaskReader, TitleService],
 })
 export class ChatModule {}

@@ -6,6 +6,7 @@ import {
   StartableKindSchema,
 } from '../agents/library';
 
+import { heldToCall } from './action-call';
 import { SendRefusalSchema } from './notices';
 import {
   ChatTextSchema,
@@ -120,10 +121,15 @@ export const TrackerTaskStateSchema = z.enum([
 ]);
 export type TrackerTaskState = z.infer<typeof TrackerTaskStateSchema>;
 
-/** Query of GET /api/tracker/tasks: only tasks in `state`, only those with `q` in the title or the instruction. */
+/** Query of GET /api/tracker/tasks and arguments of `list_tasks`: only tasks in `state`, only those with `q` in the title or the instruction. */
 export const TrackerTaskListQuerySchema = z.object({
-  state: TrackerTaskStateSchema.optional(),
-  q: z.string().trim().max(THREAD_TITLE_MAX_LENGTH).optional(),
+  state: TrackerTaskStateSchema.optional().describe('Only tasks in this state'),
+  q: z
+    .string()
+    .trim()
+    .max(THREAD_TITLE_MAX_LENGTH)
+    .optional()
+    .describe('Only tasks with this text in the title or the instruction'),
 });
 export type TrackerTaskListQuery = z.infer<typeof TrackerTaskListQuerySchema>;
 
@@ -299,3 +305,100 @@ export const TrackerErrorCodeSchema = z.enum([
   'VALIDATION_FAILED',
 ]);
 export type TrackerErrorCode = z.infer<typeof TrackerErrorCodeSchema>;
+
+// ---------------------------------------------------------------------------------------------------
+// Tasks in words
+
+/** The chat agent's tool that reads the user's tasks. */
+export const LIST_TASKS_TOOL = 'list_tasks';
+/** The chat agent's tool that creates, changes, pauses, resumes or deletes a task of the user. */
+export const MANAGE_TASK_TOOL = 'manage_task';
+
+/** Where the runs of a task made in words write: its own chat, a new one each time or the chat of the call. */
+const TaskChatSchema = z.enum(['own', 'new_each_run', 'this_conversation']);
+export type TaskChat = z.infer<typeof TaskChatSchema>;
+
+const taskToolFields = {
+  title: TrackerTitleSchema.optional().describe(
+    "Required for create: a short name in the user's language",
+  ),
+  instruction: ChatTextSchema.optional().describe(
+    'Required for create: what the agent must do in each run, clear without this chat',
+  ),
+  agentId: IdSchema.nullable()
+    .optional()
+    .describe(
+      'The library agent that does the task; null or left out on create: the chat agent',
+    ),
+  rule: TrackerRuleSchema.optional().describe(
+    'When it runs; left out on create: once, now',
+  ),
+  endDate: LocalDateSchema.nullable()
+    .optional()
+    .describe('The last day of the runs; null: no end'),
+  timeZone: TrackerTimeZoneSchema.optional().describe(
+    'IANA time zone; only when the user named one',
+  ),
+  chat: TaskChatSchema.optional().describe(
+    'Where the runs write: own (default) is one chat of the task, new_each_run a new chat each time, this_conversation this chat',
+  ),
+};
+
+/** One call of `manage_task`, by its action. */
+export const TaskCallSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('create'),
+    ...taskToolFields,
+    title: TrackerTitleSchema,
+    instruction: ChatTextSchema,
+  }),
+  z.strictObject({
+    action: z.literal('change'),
+    taskId: z.string(),
+    ...taskToolFields,
+  }),
+  z.strictObject({
+    action: z.enum(['pause', 'resume', 'delete']),
+    taskId: z.string(),
+  }),
+]);
+export type TaskCall = z.infer<typeof TaskCallSchema>;
+
+/** Arguments of `manage_task` as the model reads them: one flat object, held to the call of its action. */
+export const TaskToolArgsSchema = z
+  .object({
+    action: z.enum(['create', 'change', 'pause', 'resume', 'delete']),
+    taskId: z
+      .string()
+      .optional()
+      .describe('Required for every action but create: the id from list_tasks'),
+    ...taskToolFields,
+  })
+  .superRefine(heldToCall(TaskCallSchema));
+export type TaskToolArgs = z.infer<typeof TaskToolArgsSchema>;
+
+/** The second line of the result of `manage_task`, by the action done. */
+export const TASK_DONE_LINE = {
+  create: 'Created',
+  change: 'Changed',
+  pause: 'Paused',
+  resume: 'Resumed',
+  delete: 'Deleted',
+} as const satisfies Record<TaskCall['action'], string>;
+
+/** The third line of the result of `manage_task` when the change took full access away. */
+export const TASK_ACCESS_DROPPED_LINE = 'Access: full -> read';
+
+/** The first line of the result of `manage_task`. */
+export const taskLine = ({
+  id,
+  title,
+}: Pick<TrackerTaskSummary, 'id' | 'title'>): string => `Task ${id}: ${title}`;
+
+/** `content` of the confirmation card that deletes a task or an activity. */
+export const TrackerDeletionContentSchema = z.object({
+  title: z.string().min(1),
+});
+export type TrackerDeletionContent = z.infer<
+  typeof TrackerDeletionContentSchema
+>;

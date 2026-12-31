@@ -105,8 +105,6 @@ function causeText(
       return `Answered ${at}${where}, the user has not opened it yet.`;
     case 'finished':
       return `Finished ${at}${where}.`;
-    case 'in_review':
-      return `In review${where}. Since ${at}.`;
     case 'waits_for_place':
       return `Waits for a free place${where}: as many agents work as may at once. Started ${at}.`;
     case 'waits_for_agents':
@@ -115,12 +113,12 @@ function causeText(
       return `Works${where}. Started ${at}.`;
     case 'idle':
       return `Nobody works on it. Changed ${at}.`;
+    case 'paused':
+      return `Paused${where}: it does not run. Changed ${at}.`;
     case 'delayed_message':
       return `Waits for ${timeOf(cause.at)}, when a delayed message is sent${where}. Last changed ${at}.`;
     case 'next_run':
-      return cause.ran
-        ? `Waits for its next run${where}. Last run ${at}.`
-        : `Waits for its first run${where}. Created ${at}.`;
+      return `Waits for its next run${where}. Last changed ${at}.`;
   }
 }
 
@@ -131,8 +129,6 @@ function termText(
 ): string {
   if (term === null) return '';
   switch (term.kind) {
-    case 'due':
-      return `, due ${term.date}`;
     case 'next_run':
       return `, next run ${timeOf(term.at)}`;
     case 'delayed_message':
@@ -146,9 +142,6 @@ export function itemLine(item: WorkItem, read: ReadMoment): string {
   const { cause, at, place } = item.state;
   const head = [
     `${linkTo(item)} - ${KINDS[item.kind]}`,
-    item.openSubtasks === 0
-      ? ''
-      : `, ${counted(item.openSubtasks, 'open subtask', 'open subtasks')}`,
     termText(item, timeOf),
   ].join('');
   const entry =

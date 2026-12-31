@@ -58,6 +58,7 @@ import {
 import {
   ConversationTrackerTaskSchema,
   ConversationTrackerTasksSchema,
+  TrackerTaskStateSchema,
 } from './tracker';
 
 /**
@@ -250,7 +251,7 @@ export const MentionOptionsQuerySchema = z.object({
 export type MentionOptionsQuery = z.infer<typeof MentionOptionsQuerySchema>;
 
 /**
- * Response of GET /api/mentions: the user's own live conversations, documents of their trees and tasks of any status,
+ * Response of GET /api/mentions: the user's own live conversations, documents of their trees and tasks in any state,
  * each group recently changed first. A `null` title — not titled yet.
  */
 export const MentionOptionsResponseSchema = z.object({
@@ -279,6 +280,7 @@ export const MentionOptionsResponseSchema = z.object({
       z.object({
         id: IdSchema,
         title: z.string(),
+        state: TrackerTaskStateSchema,
         updatedAt: z.iso.datetime(),
       }),
     )

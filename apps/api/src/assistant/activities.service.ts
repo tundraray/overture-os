@@ -9,12 +9,15 @@ import {
 import {
   AssistantActivitiesRepository,
   RuntimeTasksRepository,
+  TrackerTasksRepository,
   type ActivityListRow,
   type ActivityRow,
 } from '@overture-os/db';
 
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { TaskReader } from '../tracker/task-reader';
+import { stateOf } from '../tracker/tracker-view';
 
 import { ActivityLinksService } from './activity-links.service';
 import { shownStatus, targetsOf, type LinkedWork } from './activity-state';
@@ -49,6 +52,8 @@ export class ActivitiesService {
     private readonly activities: AssistantActivitiesRepository,
     private readonly links: ActivityLinksService,
     private readonly tasks: RuntimeTasksRepository,
+    private readonly trackerTasks: TrackerTasksRepository,
+    private readonly taskReader: TaskReader,
   ) {}
 
   start(
@@ -128,10 +133,32 @@ export class ActivitiesService {
         ),
       ),
     ];
-    const [trees, unfinished] = await Promise.all([
+    const taskIds = new Set(
+      targets.flatMap((target) => (target.kind === 'task' ? [target.id] : [])),
+    );
+    const [trees, unfinished, waitingTaskIds] = await Promise.all([
       this.tasks.listTrees(rootIds, ownerId),
       this.tasks.listUnfinished(rootIds, ownerId),
+      this.waitingAmong([...taskIds], ownerId),
     ]);
-    return { trees, unfinished };
+    return { trees, unfinished, waitingTaskIds };
+  }
+
+  private async waitingAmong(
+    taskIds: readonly string[],
+    ownerId: string,
+  ): Promise<ReadonlySet<string>> {
+    const rows = await Promise.all(
+      taskIds.map((id) => this.trackerTasks.findListed(id, ownerId)),
+    );
+    const readings = await this.taskReader.read(
+      rows.flatMap((row) => row ?? []),
+      ownerId,
+    );
+    return new Set(
+      readings
+        .filter((reading) => stateOf(reading) === 'waiting_for_you')
+        .map(({ row }) => row.task.id),
+    );
   }
 }

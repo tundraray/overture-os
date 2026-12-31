@@ -12,6 +12,7 @@ import type {
   WorkRest,
   WorkSpend,
 } from './work-details.service';
+import type { WorkItem } from './work-items';
 import {
   askedFor,
   dataText,
@@ -40,6 +41,13 @@ const RESTS: Record<WorkRest, string> = {
   done: 'Done.',
   failed: 'Failed: its goal is not reached.',
   cancelled: 'Cancelled.',
+};
+
+const QUESTIONS: Record<WorkItem['kind'], string> = {
+  activity: 'Goal',
+  task: 'Instruction',
+  agent: 'Question',
+  chat: 'Question',
 };
 
 const SHARES: Record<SpendShare, string> = {
@@ -108,6 +116,8 @@ function destinationText(destination: WorkDestination): string {
   switch (destination.kind) {
     case 'assistant':
       return 'your conversation with the user';
+    case 'new_conversation':
+      return 'a new conversation';
     case 'none':
       return 'no conversation the user can open';
     case 'conversation':
@@ -163,9 +173,8 @@ function detailsText(details: WorkDetails): string[] {
       : itemLine(item, details),
     ...(question === null
       ? []
-      : [
-          `${activity === null ? 'Question' : 'Goal'}: "${dataText(question, TEXT_LENGTH)}"`,
-        ]),
+      : [`${QUESTIONS[kind]}: "${dataText(question, TEXT_LENGTH)}"`]),
+    ...part('Time', details.time),
     ...(activity === null ? [] : activityLines(activity, timeOf)),
     ...part(
       'The last answer of the conversation itself',

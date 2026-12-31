@@ -193,7 +193,29 @@
       "goal": "Goal",
       "entry": "Entry",
       "status": "Status",
-      "links": "Links"
+      "links": "Links",
+      "rule": "When",
+      "endDate": "Until",
+      "timeZone": "Time zone",
+      "paused": "Paused"
+    }
+  },
+  "list_tasks": {
+    "title": "Task list",
+    "args": { "state": "State", "q": "Search" }
+  },
+  "manage_task": {
+    "title": "Task",
+    "args": {
+      "action": "Action",
+      "taskId": "Task",
+      "title": "Title",
+      "instruction": "Instruction",
+      "agentId": "Agent",
+      "rule": "When",
+      "endDate": "Until",
+      "timeZone": "Time zone",
+      "chat": "Chat"
     }
   },
   "read_file": {

@@ -7,11 +7,12 @@ import { ChatModule } from '../chat/chat.module';
 import { DUE_PASS_PERIOD_MS } from '../chat/due-pass';
 
 import { TaskRunsService } from './task-runs.service';
+import { TaskTools } from './task-tools';
 import { TrackerController } from './tracker.controller';
 import { TrackerService } from './tracker.service';
 
 /**
- * The tasks of users: the routes over `TrackerService`, which names a task with the chat's `TitleService`, and the runs
+ * The tasks of users: the routes and the chat's tools over `TrackerService`, which names a task with the chat's `TitleService`, and the runs
  * at their time of `TaskRunsService`, whose pass registers in the runtime's background passes. Both send a run through
  * the chat's `ConversationsService` (`ChatModule`). `ChatModule` does not import this module: the view of a
  * conversation reads its tasks through `TrackerTasksRepository` itself.
@@ -19,7 +20,8 @@ import { TrackerService } from './tracker.service';
 @Module({
   imports: [AgentsModule, ChatModule],
   controllers: [TrackerController],
-  providers: [TrackerService, TaskRunsService],
+  providers: [TrackerService, TaskRunsService, TaskTools],
+  exports: [TrackerService],
 })
 export class TrackerModule implements OnModuleInit {
   constructor(

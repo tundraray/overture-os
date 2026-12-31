@@ -19,7 +19,7 @@ const WEEKDAYS = [
 ] as const;
 
 /** The zone of a turn: the task's in a task's run at its time, else the user's, else the server's. */
-export function turnZoneOf(input: {
+function turnZoneOf(input: {
   readonly taskZone: string | null;
   readonly userZone: string | null;
   readonly systemZone: string;

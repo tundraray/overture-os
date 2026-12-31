@@ -107,6 +107,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
             {
               id: TASK,
               title: 'Billing task',
+              state: 'done',
               updatedAt: fixtureTime(10),
             },
           ],

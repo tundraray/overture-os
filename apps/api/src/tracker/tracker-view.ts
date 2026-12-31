@@ -83,7 +83,8 @@ export function toRun(
   };
 }
 
-function stateOf({
+/** The state of a task as it is shown. */
+export function stateOf({
   row: { task },
   lastRun,
   facts,

@@ -20,6 +20,8 @@ export interface LinkedWork {
   readonly trees: readonly TreeTaskRow[];
   /** The unfinished tasks of those trees. */
   readonly unfinished: readonly UnfinishedTaskRow[];
+  /** The linked tasks of the user that wait for him. */
+  readonly waitingTaskIds: ReadonlySet<string>;
 }
 
 export const targetsOf = (links: readonly string[]): PathTarget[] =>
@@ -39,20 +41,29 @@ function tasksAt(
 
 const { in_progress, needs_decision } = ActivityStatusSchema.enum;
 
-/** The status the user sees: an open card in the linked work of an activity in progress makes it wait for the user. */
+/** Whether the assistant still works on an activity of this status. */
+export const isOpen = (status: ActivityStatus): boolean =>
+  status === in_progress || status === needs_decision;
+
+/** The status the user sees: an open card or a waiting task in the linked work of an activity in progress makes it wait for the user. */
 export function shownStatus(
   { status, links }: Pick<ActivityListRow, 'status' | 'links'>,
-  { trees, unfinished }: LinkedWork,
+  { trees, unfinished, waitingTaskIds }: LinkedWork,
 ): ActivityStatus {
   if (status !== in_progress) return status;
+  const targets = targetsOf(links);
   const inside = new Set(
-    targetsOf(links).flatMap((target) =>
+    targets.flatMap((target) =>
       tasksAt(target, trees).map(({ taskId }) => taskId),
     ),
   );
-  const asks = unfinished.some(
-    (task) =>
-      inside.has(task.taskId) && !isRootAtRest(task) && isQuestion(task),
-  );
+  const asks =
+    targets.some(
+      (target) => target.kind === 'task' && waitingTaskIds.has(target.id),
+    ) ||
+    unfinished.some(
+      (task) =>
+        inside.has(task.taskId) && !isRootAtRest(task) && isQuestion(task),
+    );
   return asks ? needs_decision : status;
 }

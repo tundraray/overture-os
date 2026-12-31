@@ -31,6 +31,8 @@ import {
 
 import { documentNumber } from '../../common/document-number';
 import { ASSISTANT_NAMES } from '../../i18n/texts';
+import { TaskReader } from '../../tracker/task-reader';
+import { stateOf } from '../../tracker/tracker-view';
 
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';
@@ -67,6 +69,7 @@ export class MentionsService {
     private readonly documents: DocumentsRepository,
     @Inject(TrackerTasksRepository)
     private readonly trackerTasks: TrackerTasksRepository,
+    private readonly taskReader: TaskReader,
     private readonly users: IdentityUsersRepository,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(LOGGER) logger: Logger,
@@ -171,10 +174,11 @@ export class MentionsService {
         threadTitle: row.rootTitle || null,
         updatedAt: row.updatedAt.toISOString(),
       })),
-      tasks: tasks.map((row) => ({
-        id: row.id,
-        title: row.title,
-        updatedAt: row.updatedAt.toISOString(),
+      tasks: (await this.taskReader.read(tasks, ownerId)).map((reading) => ({
+        id: reading.row.task.id,
+        title: reading.row.task.title,
+        state: stateOf(reading),
+        updatedAt: reading.row.task.updatedAt.toISOString(),
       })),
     };
   }
@@ -285,11 +289,14 @@ export class MentionsService {
     ownerId: string,
     taskId: string,
   ): Promise<Mentioned | undefined> {
-    const row = await this.trackerTasks.findOwned(taskId, ownerId);
+    const row = await this.trackerTasks.findListed(taskId, ownerId);
     if (row === undefined) return undefined;
+    const [reading] = await this.taskReader.read([row], ownerId);
+    if (reading === undefined) throw new Error(`Task ${taskId} was not read`);
+    const { title, instruction } = row.task;
     return {
-      title: row.title,
-      text: `Title: ${row.title}\nInstruction:\n${row.instruction}`,
+      title,
+      text: `Title: ${title}\nState: ${stateOf(reading)}\nInstruction:\n${instruction}`,
     };
   }
 }

@@ -51,6 +51,7 @@
     "no": "no"
   },
   "deleteActivity": "Delete the activity",
+  "deleteTask": "Delete the task, its chats stay",
   "valueRows": {
     "showJson": "Show as JSON",
     "hideJson": "Hide JSON"

@@ -103,7 +103,7 @@ export type DataTableRow = {
   error?: ReactNode;
   /**
    * The line under the row: what an action ended with, such as a connection check, or a failure the record itself
-   * carries, such as a schedule's last trigger that was not sent.
+   * carries, such as a task's last run that was refused.
    */
   result?: DataTableResult;
 };
