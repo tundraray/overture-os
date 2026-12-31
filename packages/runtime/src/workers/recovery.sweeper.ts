@@ -12,7 +12,6 @@ import {
 } from '@overture-os/db';
 
 import type { Clock } from '../clock';
-import { CrashPoints } from '../crash-points';
 import { Inbox, toStepMessage } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
@@ -64,7 +63,6 @@ export class RecoverySweeper {
     private readonly taskRows: RuntimeTasksRepository,
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(TaskEnder) private readonly ender: TaskEnder,
-    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
     @Inject(RunningTaskRegistry) private readonly running: RunningTaskRegistry,
   ) {
@@ -149,7 +147,6 @@ export class RecoverySweeper {
           },
         );
 
-        this.crashPoints.hit('sweeper.after-requeue');
         return;
       case 'exhausted':
         this.ender.cutOff(recovery.ended.stopped, 'stopped');

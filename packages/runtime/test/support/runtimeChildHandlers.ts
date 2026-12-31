@@ -16,20 +16,28 @@ import {
 } from './testHandlers';
 
 /**
- * Handlers of the E2E-1 tree and of the on-demand measurements, shared by the child process (which
- * runs them) and the test process (which registers them, workers off, only to create tasks of their
- * types). Every row they write goes to {@link HANDLER_ROWS_TABLE}, told apart by `note`:
+ * Handlers of the task tree of the kill tests and of the on-demand measurements, shared by the
+ * child process (which runs them) and the test process (which registers them, workers off, only to
+ * create tasks of their types). Every row they write goes to {@link HANDLER_ROWS_TABLE}, told apart by `note`:
  *
  * - `step:<outcome>` — the step's own row, written in its commit: it exists exactly when the commit
  *   did. `<outcome>` is `done` or `unknown` (the redone step found its intent and skipped the action).
  * - `intent` — written through `guard` before the external action.
  * - `external` — written by the external-action double, in its own autocommit statement: the action
  *   happened, whatever became of the step.
+ * - `holding` — written by a step of C1 that reached the place where it holds until its process is
+ *   killed ({@link WriterHold}), in its own autocommit statement.
  * - `children:<n>` — the parent's step row: `n` child notices in that step.
  */
 
 /** Variable of the child's environment naming the task types it registers (JSON of {@link ChildTypes}). */
 export const CHILD_TYPES_ENV = 'E2E_CHILD_TYPES';
+
+/** Where C1 holds until its process is killed: at `stepNo`, right after the row `after`. */
+export interface WriterHold {
+  stepNo: number;
+  after: typeof INTENT_NOTE | typeof EXTERNAL_NOTE;
+}
 
 /** Task types a process registers, by role; an absent role is not registered. */
 export interface ChildTypes {
@@ -37,6 +45,8 @@ export interface ChildTypes {
   parent?: string;
   /** C1: `input.steps` steps, each a guarded intent, the external action and a committed row. */
   writer?: string;
+  /** The place where C1 holds; absent, it runs through. */
+  writerHold?: WriterHold;
   /** C2: two steps, a committed row each. */
   reader?: string;
   /** A step that holds until its signal aborts (measurements). */
@@ -47,6 +57,7 @@ export const STEP_DONE = 'step:done';
 export const STEP_UNKNOWN = 'step:unknown';
 export const INTENT_NOTE = 'intent';
 export const EXTERNAL_NOTE = 'external';
+export const HOLDING_NOTE = 'holding';
 const CHILDREN_NOTE_PREFIX = 'children:';
 
 /** The external action of the guard row: one autocommit row per call, apart from the step. */
@@ -89,6 +100,12 @@ function parentHandler(type: string, db: Db): TaskHandler {
   };
 }
 
+/** Tells the test through a `holding` row that the step is here, then never goes on. */
+async function holdUntilKilled(ctx: StepContext): Promise<void> {
+  await writeHandlerRow(ctx, HOLDING_NOTE)();
+  await new Promise<never>(() => undefined);
+}
+
 const WriterInputSchema = z.object({ steps: z.number().int().min(1) });
 
 /**
@@ -96,12 +113,17 @@ const WriterInputSchema = z.object({ steps: z.number().int().min(1) });
  * its row. A step that finds its own intent — the previous attempt got that far and was lost — does
  * not call the action again and commits the outcome `unknown`.
  */
-function writerHandler(type: string, db: Db): TaskHandler {
+function writerHandler(
+  type: string,
+  db: Db,
+  hold: WriterHold | undefined,
+): TaskHandler {
   return {
     type,
     inputSchema: WriterInputSchema,
     async step(ctx): Promise<StepResult> {
       const { steps } = WriterInputSchema.parse(ctx.input);
+      const holdAfter = hold?.stepNo === ctx.stepNo ? hold.after : undefined;
 
       const guarded = await ctx.guard(async () => {
         const { rows } = await db.client.execute(sql`
@@ -119,7 +141,9 @@ function writerHandler(type: string, db: Db): TaskHandler {
           `Step ${ctx.stepNo} of ${ctx.taskId} was fenced at its intent`,
         );
       }
+      if (holdAfter === INTENT_NOTE) await holdUntilKilled(ctx);
       if (guarded.value === 'written') await callExternalAction(db, ctx);
+      if (holdAfter === EXTERNAL_NOTE) await holdUntilKilled(ctx);
 
       const commit = writeHandlerRow(
         ctx,
@@ -173,7 +197,9 @@ function holdHandler(type: string): TaskHandler {
 export function handlersFor(types: ChildTypes, db: Db): TaskHandler[] {
   const handlers: TaskHandler[] = [];
   if (types.parent) handlers.push(parentHandler(types.parent, db));
-  if (types.writer) handlers.push(writerHandler(types.writer, db));
+  if (types.writer) {
+    handlers.push(writerHandler(types.writer, db, types.writerHold));
+  }
   if (types.reader) handlers.push(readerHandler(types.reader));
   if (types.hold) handlers.push(holdHandler(types.hold));
 

@@ -27,7 +27,7 @@ import { boundToDb, ensureHandlerRowsTable } from './testHandlers';
 /**
  * Test assembly of the runtime: a Nest context of the package's
  * own `RuntimeModule` over `DbModule` with its own pool, without `apps/api`. The package is imported
- * by name, as the child of E2E-1 imports it.
+ * by name, as the child process of the kill tests imports it.
  */
 
 /*

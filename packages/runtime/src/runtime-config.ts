@@ -23,10 +23,6 @@ const RuntimeEnvSchema = z.object({
   RUNTIME_SHUTDOWN_GRACE_MS: integer(5000, 0),
   DB_POOL_MAX: integer(10, 1),
   INBOX_PAYLOAD_MAX_BYTES: integer(1_048_576, 1),
-  // Passed through unparsed: its only parser is crash-points.ts.
-  RUNTIME_CRASH_AT: z.preprocess(unsetWhenEmpty, z.string().optional()),
-  // Crash points never fire under `production`; the package itself reads no environment.
-  NODE_ENV: z.preprocess(unsetWhenEmpty, z.string().optional()),
 });
 
 export interface RuntimeConfig {
@@ -45,10 +41,6 @@ export interface RuntimeConfig {
   dbPoolMax: number;
   /** `INBOX_PAYLOAD_MAX_BYTES`: max UTF-8 size of a message payload. */
   inboxPayloadMaxBytes: number;
-  /** Raw `<point>[:n]`, unset by default. */
-  crashAt: string | undefined;
-  /** `NODE_ENV` of the process: `production` disables `crashAt`. */
-  nodeEnv: string | undefined;
 }
 
 /**
@@ -79,7 +71,5 @@ export function parseRuntimeConfig(
     shutdownGraceMs: s.RUNTIME_SHUTDOWN_GRACE_MS,
     dbPoolMax: s.DB_POOL_MAX,
     inboxPayloadMaxBytes: s.INBOX_PAYLOAD_MAX_BYTES,
-    crashAt: s.RUNTIME_CRASH_AT,
-    nodeEnv: s.NODE_ENV,
   };
 }

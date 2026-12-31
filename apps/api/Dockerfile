@@ -22,8 +22,7 @@ FROM node:26-bookworm-slim
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends tini \
   && rm -rf /var/lib/apt/lists/*
-# The API reads NODE_ENV in two places only, and `production` turns both off: the test hook
-# RUNTIME_CRASH_AT (packages/runtime) and `http` MCP server addresses (packages/agents). Sign-in does not read it.
+# `production` turns off `http` addresses of MCP servers (packages/agents). Sign-in does not read NODE_ENV.
 ENV NODE_ENV=production
 COPY --from=build /app /app
 WORKDIR /app/apps/api

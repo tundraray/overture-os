@@ -18,7 +18,6 @@ import {
 } from '@overture-os/db';
 
 import type { CancelTimer, Clock } from '../clock';
-import { CrashPoints } from '../crash-points';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
@@ -110,7 +109,6 @@ export class Dispatcher {
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(RunningTaskRegistry) private readonly running: RunningTaskRegistry,
     @Inject(StepCommitter) private readonly committer: StepCommitter,
-    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
     @Inject(SettingsRepository)
     private readonly settingsRows: SettingsRepository,
   ) {
@@ -246,7 +244,7 @@ export class Dispatcher {
     const entered: { handle?: RunningStepHandle } = {};
 
     try {
-      const claimed = await withTxRetry(
+      return await withTxRetry(
         { db: this.db, logger: this.logger, operation: 'step.claim' },
         async () => {
           // A repeat after a deadlock: the rolled-back claim runs no step.
@@ -277,10 +275,6 @@ export class Dispatcher {
           return { task, messages, handle };
         },
       );
-
-      if (claimed) this.crashPoints.hit('step.after-claim');
-
-      return claimed;
     } catch (error) {
       // The claim rolled back: no step runs.
       entered.handle?.release();
@@ -304,7 +298,6 @@ export class Dispatcher {
         db: this.db,
         tasks: this.tasks,
         inbox: this.inbox,
-        crashPoints: this.crashPoints,
         logger: this.logger,
       },
       {

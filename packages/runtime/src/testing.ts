@@ -77,10 +77,10 @@ export function serveHarness(
 }
 
 /**
- * Runtime settings of the kill matrix: a short sweeper period so a lost step comes back within
- * seconds, fast polling.
+ * Runtime settings of a child: a short sweeper period so a lost step comes back within seconds,
+ * fast polling.
  */
-const KILL_MATRIX_SETTINGS: Readonly<Record<string, string>> = {
+const CHILD_SETTINGS: Readonly<Record<string, string>> = {
   RUNTIME_CONCURRENCY: '4',
   RUNTIME_POLL_MS: '50',
   RUNTIME_REAPER_MS: '200',
@@ -102,7 +102,7 @@ export interface TestChildOptions {
   readonly cwd: string;
   /** Node options of the child: the `tsx` loader of the calling package, and its own flags. */
   readonly execArgv: readonly string[];
-  /** Variables over the process environment and {@link KILL_MATRIX_SETTINGS}. */
+  /** Variables over the process environment and {@link CHILD_SETTINGS}. */
   readonly env: Readonly<Record<string, string>>;
 }
 
@@ -128,13 +128,11 @@ export class TestChild {
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: {
         ...process.env,
-        ...KILL_MATRIX_SETTINGS,
+        ...CHILD_SETTINGS,
         DATABASE_URL: databaseUrl(),
         NODE_ENV: 'test',
         // Whatever the environment says: the child is a worker.
         RUNTIME_WORKERS: 'on',
-        // Empty means unset, also over a value inherited from the environment.
-        RUNTIME_CRASH_AT: '',
         ...options.env,
       },
     });
@@ -209,29 +207,6 @@ export class TestChild {
     }
   }
 
-  /**
-   * Polls until `condition` holds or the child exits, whichever comes first; fails after
-   * `timeoutMs`. For the rows where either end is expected.
-   */
-  async untilOrExit(
-    condition: () => Promise<boolean>,
-    options: { what: string; timeoutMs: number },
-  ): Promise<'condition' | 'exited'> {
-    const startedAt = Date.now();
-
-    for (;;) {
-      if (await condition()) return 'condition';
-      if (!this.running) return 'exited';
-      if (Date.now() - startedAt > options.timeoutMs) {
-        throw this.failure(
-          `did not reach ${options.what} within ${options.timeoutMs} ms`,
-        );
-      }
-
-      await delay(POLL_MS);
-    }
-  }
-
   /** Stops the child over IPC (steps in flight get `shutdown`) and waits for exit 0. */
   async stop(): Promise<void> {
     if (!this.running) return;
@@ -263,7 +238,7 @@ export class TestChild {
 }
 
 /** `promise`, or the error of `onTimeout` after `ms`. */
-export async function within<T>(
+async function within<T>(
   promise: Promise<T>,
   ms: number,
   onTimeout: () => Error,

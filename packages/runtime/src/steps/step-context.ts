@@ -2,7 +2,6 @@ import type { Logger } from '@overture-os/common';
 import { TaskStatusSchema } from '@overture-os/contracts';
 import type { Db, RuntimeInboxRow, RuntimeTaskRow } from '@overture-os/db';
 
-import type { CrashPoints } from '../crash-points';
 import { toStepMessage, type Inbox } from '../messaging/inbox';
 import type { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
@@ -16,7 +15,6 @@ export interface StepContextDeps {
   db: Db;
   tasks: Tasks;
   inbox: Inbox;
-  crashPoints: CrashPoints;
   /** The runtime's logger; the step's logger is its child. */
   logger: Logger;
 }
@@ -182,7 +180,6 @@ export class TaskStepContext implements StepContext {
         durationMs,
       });
 
-      this.deps.crashPoints.hit('step.after-guard');
       return result;
     } catch (error) {
       this.logger.warn('guard rolled back', {

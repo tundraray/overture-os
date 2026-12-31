@@ -13,7 +13,7 @@ import type {
 
 /**
  * Test handlers of the runtime: plain objects, so the in-process tests and the child process of
- * E2E-1 run the same code. A scripted step writes one row to the handler's own table through its
+ * the kill tests run the same code. A scripted step writes one row to the handler's own table through its
  * `commit`, so a row exists exactly when the step's commit transaction did.
  */
 

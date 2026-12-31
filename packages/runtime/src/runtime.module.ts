@@ -11,7 +11,6 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 
 import { systemClock } from './clock';
-import { CrashPoints } from './crash-points';
 import { TokenLedger } from './ledger/token-ledger';
 import { Inbox } from './messaging/inbox';
 import type { RuntimeConfig } from './runtime-config';
@@ -79,12 +78,6 @@ export class RuntimeModule {
           inject: [LOGGER],
           useFactory: (logger: Logger): Logger =>
             logger.child({ component: 'runtime' }),
-        },
-        {
-          provide: CrashPoints,
-          inject: [RUNTIME_CONFIG],
-          useFactory: (config: RuntimeConfig): CrashPoints =>
-            CrashPoints.fromConfig(config),
         },
         RunningTaskRegistry,
         Tasks,

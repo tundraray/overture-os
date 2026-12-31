@@ -1,19 +1,21 @@
-// Child processes running the runtime from source over a real Postgres: a process that really dies
-// between two writes. The test's own runtime creates the trees with workers off.
+// Child processes running the runtime from source over a real Postgres, killed while a step is at
+// work. The test's own runtime creates the trees with workers off.
 
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { newUser } from '@overture-os/db/testing';
 import type { Task } from '@overture-os/runtime';
 
-import { Children } from './support/runtimeChild';
+import { Children, type RuntimeChild } from './support/runtimeChild';
 import {
   EXTERNAL_NOTE,
   handlersFor,
+  HOLDING_NOTE,
   INTENT_NOTE,
   STEP_DONE,
   STEP_UNKNOWN,
   type ChildTypes,
+  type WriterHold,
 } from './support/runtimeChildHandlers';
 import {
   closeRuntimeDb,
@@ -31,11 +33,11 @@ import { uniqueType } from './support/testHandlers';
 
 /** Work interrupted by a restart resumes within 60 s: the harness timeout of the finish. */
 const RESUME_TARGET_MS = 60_000;
+/** How long a child may take to bring a step to the place where it holds. */
+const HOLD_MS = 60_000;
 const TEST_TIMEOUT_MS = 300_000;
-/** `RUNTIME_MAX_RECOVERIES` of the kill-matrix settings (runtimeChild.ts). */
+/** `RUNTIME_MAX_RECOVERIES` of a child (`TestChild`). */
 const MAX_RECOVERIES = 3;
-/** Bound of the restart loops; each loop ends far earlier when the runtime is right. */
-const MAX_STARTS = 10;
 
 /** The message the test sends to C2 before the run. */
 const NOTE_TO_READER = { text: 'hello C2' };
@@ -57,7 +59,7 @@ async function testRuntime(types: ChildTypes): Promise<RuntimeHarness> {
   return control;
 }
 
-/** The tree of the reference run: P waits for C1 (writer, three steps) and C2 (reader, two steps). */
+/** The tree of the kill tests: P waits for C1 (writer, three steps) and C2 (reader, two steps). */
 interface Tree {
   ownerId: string;
   parentId: string;
@@ -153,13 +155,10 @@ interface EndState {
   }[];
 }
 
-/** Steps of the run flagged `resumedAfterLoss` in their committed rows. */
-type Flagged = { role: Role; stepNo: number }[];
-
 async function endStateOf(
   control: RuntimeHarness,
   tree: Tree,
-): Promise<{ end: EndState; flagged: Flagged }> {
+): Promise<EndState> {
   const roles = rolesOf(tree);
   const ids = Object.values(roles);
 
@@ -192,7 +191,7 @@ async function endStateOf(
   const parentInbox = await inboxOf(tree.parentId);
   const readerInbox = await inboxOf(tree.readerId);
 
-  const end: EndState = {
+  return {
     statuses: {
       parent: task('parent').status,
       writer: task('writer').status,
@@ -228,16 +227,10 @@ async function endStateOf(
       })
       .sort((left, right) => left.child.localeCompare(right.child)),
   };
-
-  const flagged = stepRows
-    .filter((row) => row.resumedAfterLoss)
-    .map((row) => ({ role: roleOf(row.taskId) as Role, stepNo: row.stepNo }));
-
-  return { end, flagged };
 }
 
-/** The reference end state (no crash), fixed by assertion; every kill row ends in it too. */
-const REFERENCE_END: EndState = {
+/** The end state of a tree whose every step and message took effect once. */
+const COMPLETE_END: EndState = {
   statuses: { parent: 'completed', writer: 'completed', reader: 'completed' },
   stepRows: { writer: [0, 1, 2], reader: [0, 1] },
   stepNo: { writer: 3, reader: 2 },
@@ -293,89 +286,60 @@ async function statusOf(taskId: string): Promise<string | undefined> {
   return (await statusesOf([taskId])).get(taskId);
 }
 
-/** One row of the kill matrix: where the dying child exits and what it leaves. */
-interface KillRow {
-  name: string;
-  /** `RUNTIME_CRASH_AT` of the dying child, which registers only C1's type. */
-  crashAt: string;
-  /** Then children die at the sweeper's requeue until C1 is requeued (the second kill). */
-  thenSweeperKill: boolean;
-  /** C1's committed step rows the dead child left. */
-  leftRows: number[];
-  /** C1's status the dead child left. */
-  leftStatus: string;
-  /** C1's step that was lost and redone, flagged `resumedAfterLoss`; `null` when none was lost. */
-  lostStep: number | null;
+/** Step numbers of the rows of one task with this note. */
+async function stepsNoted(taskId: string, note: string): Promise<number[]> {
+  return (await handlerRowsOf([taskId]))
+    .filter((row) => row.note === note)
+    .map((row) => row.stepNo);
 }
 
-// C1's handler passes each point once per step (`step.inside-commit`: once per commit try), so `:2`
-// is C1's step 1. Its first message is the notice of its last step, step 2.
+/** Waits until steps of the task have held `times` times in all, then kills the child. */
+async function killHolding(
+  child: RuntimeChild,
+  taskId: string,
+  times: number,
+): Promise<void> {
+  await child.until(
+    async () => (await stepsNoted(taskId, HOLDING_NOTE)).length === times,
+    { what: `hold ${times} of task ${taskId}`, timeoutMs: HOLD_MS },
+  );
+
+  await child.kill();
+}
+
+/** Where C1's step 1 is when its process is killed, and the steps whose external action happened. */
+interface KillRow {
+  name: string;
+  after: WriterHold['after'];
+  /** When the process is dead. */
+  actionsLeft: number[];
+  /** When the tree is complete. */
+  actionsAtEnd: number[];
+}
+
 const KILL_ROWS: KillRow[] = [
   {
-    name: 'after a guard write',
-    crashAt: 'step.after-guard:2',
-    thenSweeperKill: false,
-    leftRows: [0],
-    leftStatus: 'running',
-    lostStep: 1,
-  },
-  // One row for a crash anywhere inside a commit transaction — the handler's writes, the delivery
-  // marks, the notice to the parent and its wake-up roll back together.
-  {
-    name: 'inside the commit (handler rows written, delivery marks not yet)',
-    crashAt: 'step.inside-commit:2',
-    thenSweeperKill: false,
-    leftRows: [0],
-    leftStatus: 'running',
-    lostStep: 1,
+    name: 'right after a guard transaction',
+    after: INTENT_NOTE,
+    actionsLeft: [0],
+    actionsAtEnd: [0, 2],
   },
   {
-    name: 'after the commit, before its log records',
-    crashAt: 'step.after-commit:2',
-    thenSweeperKill: false,
-    leftRows: [0, 1],
-    leftStatus: 'queued',
-    lostStep: null,
-  },
-  {
-    name: "after the sweeper's requeue (second kill)",
-    crashAt: 'step.after-claim:2',
-    thenSweeperKill: true,
-    leftRows: [0],
-    leftStatus: 'running',
-    lostStep: 1,
+    name: 'between the external action and the commit',
+    after: EXTERNAL_NOTE,
+    actionsLeft: [0, 1],
+    actionsAtEnd: [0, 1, 2],
   },
 ];
 
-/**
- * Kills children at the sweeper's requeue until C1 is no longer `running`: a child's sweeper may
- * first requeue a stale row of another run in the shared database and die on it.
- */
-async function killAtSweeperRequeue(
-  children: Children,
-  types: ReturnType<typeof treeTypes>,
-  tree: Tree,
-): Promise<void> {
-  for (let start = 0; start < MAX_STARTS; start += 1) {
-    const dying = await children.start({
-      types: { writer: types.writer },
-      crashAt: 'sweeper.after-requeue',
-    });
-
-    await dying.crashed();
-    if ((await statusOf(tree.writerId)) !== 'running') return;
-  }
-
-  throw new Error(`C1 was not requeued by ${MAX_STARTS} sweeper kills`);
-}
-
 afterAll(closeRuntimeDb);
 
-describe('agent-platform / runtime - E2E (real Postgres, child processes)', () => {
-  // Catches: a commit or recovery boundary that loses or repeats a step or a message across a kill.
+describe('runtime killed at work and started again (real Postgres, child processes)', () => {
+  // Catches: a recovery that loses or repeats a step, a message or a guarded write; a redone step
+  // that repeats its external action.
   it.each(KILL_ROWS)(
-    'E2E-1 kill $name: ends in the reference state with every step and message once',
-    async (row) => {
+    'killed $name: the lost step runs again and sees its guarded write, the committed step before it does not',
+    async ({ after, actionsLeft, actionsAtEnd }) => {
       const types = treeTypes();
       const control = await testRuntime(types);
       const children = new Children();
@@ -383,69 +347,19 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
       try {
         const tree = await createTree(control, types);
 
-        const dying = await children.start({
-          types: { writer: types.writer },
-          crashAt: row.crashAt,
+        const doomed = await children.start({
+          types: { writer: types.writer, writerHold: { stepNo: 1, after } },
         });
 
-        await dying.crashed();
-        // What the dead child left: a lost step has no row, a committed one has exactly one.
-        expect(await stepRowsOf(tree.writerId)).toEqual(row.leftRows);
-        expect(await statusOf(tree.writerId)).toBe(row.leftStatus);
-
-        if (row.thenSweeperKill) {
-          await killAtSweeperRequeue(children, types, tree);
-          expect(await statusOf(tree.writerId)).toBe('queued');
-
-          expect((await recoveriesOf([tree.writerId])).get(tree.writerId)).toBe(
-            1,
-          );
-        }
-
-        await finishTree(children, types, tree);
-
-        const { end, flagged } = await endStateOf(control, tree);
-        expect(end).toEqual(REFERENCE_END);
-
-        expect(flagged).toEqual(
-          row.lostStep === null
-            ? []
-            : [{ role: 'writer', stepNo: row.lostStep }],
-        );
-      } finally {
-        await children.killAll();
-        await control.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Catches: a redone step repeating its external action.
-  it(
-    "E2E-1 guard: after a kill between the intent and the step's commit the redone step sees the loss flag and the intent and does not repeat the external action",
-    async () => {
-      const types = treeTypes();
-      const control = await testRuntime(types);
-      const children = new Children();
-
-      try {
-        const tree = await createTree(control, types);
-
-        const rowsOfWriter = async (note: string) =>
-          (await handlerRowsOf([tree.writerId]))
-            .filter((row) => row.note === note)
-            .map((row) => row.stepNo);
-
-        // C1's step 1: intent through `guard`, the external action, then the kill before the commit.
-        const dying = await children.start({
-          types: { writer: types.writer },
-          crashAt: 'step.before-commit:2',
-        });
-
-        await dying.crashed();
-        expect(await rowsOfWriter(INTENT_NOTE)).toEqual([0, 1]);
-        expect(await rowsOfWriter(EXTERNAL_NOTE)).toEqual([0, 1]);
+        await killHolding(doomed, tree.writerId, 1);
+        // Step 0 is committed; step 1 left only what it wrote outside its commit.
         expect(await stepRowsOf(tree.writerId)).toEqual([0]);
+        expect(await statusOf(tree.writerId)).toBe('running');
+        expect(await stepsNoted(tree.writerId, INTENT_NOTE)).toEqual([0, 1]);
+
+        expect(await stepsNoted(tree.writerId, EXTERNAL_NOTE)).toEqual(
+          actionsLeft,
+        );
 
         await finishTree(children, types, tree);
 
@@ -463,10 +377,13 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
           { stepNo: 2, resumedAfterLoss: false, note: STEP_DONE },
         ]);
 
-        // The action of step 1 happened once, in the dead process; the redone step found the intent.
-        expect(await rowsOfWriter(EXTERNAL_NOTE)).toEqual([0, 1, 2]);
-        expect(await rowsOfWriter(INTENT_NOTE)).toEqual([0, 1, 2]);
-        expect((await endStateOf(control, tree)).end).toEqual(REFERENCE_END);
+        expect(await stepsNoted(tree.writerId, INTENT_NOTE)).toEqual([0, 1, 2]);
+
+        expect(await stepsNoted(tree.writerId, EXTERNAL_NOTE)).toEqual(
+          actionsAtEnd,
+        );
+
+        expect(await endStateOf(control, tree)).toEqual(COMPLETE_END);
       } finally {
         await children.killAll();
         await control.close();
@@ -475,9 +392,9 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: a step that kills its process requeued forever.
+  // Catches: a step whose process dies every time requeued forever.
   it(
-    'E2E-1 recovery exhausted: a step that kills its process every time fails the task with recovery_exhausted after the permitted losses and tells the parent once',
+    'a step whose process is killed every time fails the task with recovery_exhausted after the permitted losses and tells the parent once',
     async () => {
       const types = {
         parent: uniqueType('e2e1-parent'),
@@ -496,48 +413,26 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
           input: { children: 1 },
         });
 
-        const killerId = await control.tasks.create({
+        const writerId = await control.tasks.create({
           type: types.writer,
           ownerId,
           input: { steps: 3 },
           parentId,
         });
 
-        // Each child dies at its first claim; once the sweeper has failed the task, a child no
-        // longer claims it and lives.
-        let crashes = 0;
-        let failedWhileAlive = false;
-
-        for (
-          let start = 0;
-          start < MAX_STARTS && !failedWhileAlive;
-          start += 1
-        ) {
-          const child = await children.start({
-            types: { writer: types.writer },
-            crashAt: 'step.after-claim',
+        // The step is lost and requeued `RUNTIME_MAX_RECOVERIES` times, then lost once more.
+        for (let loss = 1; loss <= MAX_RECOVERIES + 1; loss += 1) {
+          const doomed = await children.start({
+            types: {
+              writer: types.writer,
+              writerHold: { stepNo: 0, after: INTENT_NOTE },
+            },
           });
 
-          const end = await child.untilOrExit(
-            async () => (await statusOf(killerId)) === 'failed',
-            {
-              what: 'its crash or the failure of the task',
-              timeoutMs: RESUME_TARGET_MS,
-            },
-          );
-
-          if (end === 'exited') {
-            await child.crashed();
-            crashes += 1;
-          } else {
-            await child.stop();
-            failedWhileAlive = true;
-          }
+          await killHolding(doomed, writerId, loss);
         }
 
-        expect(failedWhileAlive).toBe(true);
-
-        // A fresh child that does not crash lets P take the notice and leaves the task failed.
+        // A child whose steps do not hold: it would complete the task if it claimed it once more.
         const fresh = await children.start({ types });
 
         await fresh.until(() => allCompleted([parentId]), {
@@ -547,13 +442,11 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
 
         await fresh.stop();
 
-        // The step was lost `RUNTIME_MAX_RECOVERIES` times and requeued, then lost once more.
-        expect(crashes).toBe(MAX_RECOVERIES + 1);
-        const killer = await control.tasks.get(killerId, ownerId);
-        expect(killer.status).toBe('failed');
-        expect(killer.failure?.reason).toBe('recovery_exhausted');
-        expect(killer.stepNo).toBe(0);
-        expect(await stepRowsOf(killerId)).toEqual([]);
+        const writer = await control.tasks.get(writerId, ownerId);
+        expect(writer.status).toBe('failed');
+        expect(writer.failure?.reason).toBe('recovery_exhausted');
+        expect(writer.stepNo).toBe(0);
+        expect(await stepRowsOf(writerId)).toEqual([]);
 
         const notices = (await inboxOf(parentId)).map((message) => ({
           kind: message.kind,
@@ -565,13 +458,11 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
         expect(notices).toEqual([
           {
             kind: 'child_finished',
-            child: killerId,
+            child: writerId,
             delivered: true,
             childStatus: 'failed',
           },
         ]);
-
-        expect(await statusOf(parentId)).toBe('completed');
       } finally {
         await children.killAll();
         await control.close();

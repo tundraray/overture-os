@@ -9,7 +9,6 @@ import {
 } from '@overture-os/contracts';
 import { Db, type RuntimeTaskRow } from '@overture-os/db';
 
-import { CrashPoints } from '../crash-points';
 import { RuntimeError } from '../errors';
 import {
   Inbox,
@@ -153,7 +152,6 @@ export class StepCommitter {
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(TaskEnder) private readonly ender: TaskEnder,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
-    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
     @Inject(RUNTIME_CONFIG) config: RuntimeConfig,
   ) {
     this.inboxPayloadMaxBytes = config.inboxPayloadMaxBytes;
@@ -165,7 +163,6 @@ export class StepCommitter {
    */
   async commit(step: TaskStepContext, result: StepResult): Promise<void> {
     const { logger } = step;
-    this.crashPoints.hit('step.before-commit');
 
     for (let attempt = 0; attempt <= COMMIT_RETRIES; attempt += 1) {
       const startedAt = Date.now();
@@ -182,7 +179,6 @@ export class StepCommitter {
           return;
         }
 
-        this.crashPoints.hit('step.after-commit');
         this.ender.cutOff(outcome.stopped, 'stopped');
 
         // After the commit: one record for the children created, the question asked, the step, one per task ended.
@@ -282,7 +278,6 @@ export class StepCommitter {
         ends: [],
       };
 
-      this.crashPoints.hit('step.inside-commit');
       await this.inbox.markDelivered(task, step.messages);
 
       const stepFields: TaskValues = {
