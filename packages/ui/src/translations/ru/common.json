@@ -22,9 +22,6 @@
     "loadFailed": "Не удалось загрузить",
     "retry": "Повторить"
   },
-  "agentField": {
-    "chatAgent": "Агент чата"
-  },
   "builtinNames": {
     "chat": "Главный чат",
     "assistant": "Ассистент",

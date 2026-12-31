@@ -177,7 +177,7 @@
       "failure": "Failed: the agent stopped with an error"
     },
     "notice": {
-      "task_refused": "The task didn't run: {reason}",
+      "task_refused": "The task didn't start: {reason}",
       "mcp_connection": {
         "ended": {
           "title": "{server}: connection ended",
@@ -327,7 +327,6 @@
       "waiting": "Waiting for you",
       "agents": "Agents",
       "delayed": "Scheduled",
-      "task": "Task",
       "forks": "Branches",
       "planCount": "{done} of {total}",
       "running": "running {count}",

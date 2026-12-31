@@ -21,7 +21,7 @@ export const en = {
     },
     /** The body of the notice of a task or an activity: the lead and the reason. */
     taskRefused: {
-      lead: "The task didn't run:",
+      lead: "The task didn't start:",
       reasons: {
         agent_unavailable: 'the chosen agent is not available to you',
         conversation_closed: "the chat was deleted or doesn't accept messages",

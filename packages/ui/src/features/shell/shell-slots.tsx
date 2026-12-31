@@ -8,6 +8,7 @@ import {
   planCardOf,
   PROCEDURE_TOOL,
   procedureOf,
+  taskCardOf,
   type DocumentPartData,
   type NewDocumentData,
   type PanelTab,
@@ -28,6 +29,7 @@ import {
   FormSchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
+  MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
   START_AGENT_TOOL,
@@ -73,6 +75,7 @@ import {
 import { presentationSpec } from '../chat/presentation/presentation-spec';
 import { PresentationView } from '../chat/presentation/presentation-view';
 import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
+import { TaskCard } from '../tracker/task-card';
 import { OfferCard } from '../training/offer-card';
 import { TrainerPlanCard } from '../training/plan-card';
 import { SelfLearningField } from '../training/self-learning-field';
@@ -196,6 +199,12 @@ const FEED_WIDGETS = {
       dataOf: documentCardOf,
       Compact: DocumentCompact,
       tab: documentTab,
+    },
+    [MANAGE_TASK_TOOL]: {
+      class: 'card',
+      dataOf: taskCardOf,
+      Compact: TaskCard,
+      tab: ({ taskId }, name) => ({ kind: 'task', taskId, name }),
     },
     [PRESENT_TOOL]: {
       class: 'answer',

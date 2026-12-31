@@ -65,8 +65,10 @@ export type CompactCardProps = {
   name: string;
   /** The line about the item; null while it is not known yet. */
   line: string | null;
+  /** The line shows whole on several rows instead of being cut. */
+  wrapLine?: boolean;
   state?: CompactCardState;
-  /** Rows under the line: a plan card's task rows, an app card's preview. */
+  /** Rows under the line: a plan card's task rows, an app card's preview, a task card's time. */
   children?: ReactNode;
 } & CardAction;
 
@@ -79,6 +81,7 @@ export function CompactCard({
   Icon,
   name,
   line,
+  wrapLine = false,
   state = 'default',
   onOpen,
   openLabel,
@@ -182,7 +185,11 @@ export function CompactCard({
           <Skeleton className="h-3 w-2/3" />
         ) : (
           <span
-            className={cn('min-w-0 truncate', state === 'working' && 'shimmer')}
+            className={cn(
+              'min-w-0',
+              wrapLine ? 'wrap-break-word' : 'truncate',
+              state === 'working' && 'shimmer',
+            )}
           >
             {line}
           </span>

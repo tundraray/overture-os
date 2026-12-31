@@ -10,6 +10,13 @@
   },
   "caption": "По задаче «{title}»",
   "captionText": "По задаче «<name>{title}</name>»",
+  "card": {
+    "create": "Создана",
+    "change": "Изменена",
+    "pause": "На паузе",
+    "resume": "Пауза снята",
+    "readOnly": "Изменена · теперь «Только чтение» — вернуть полный доступ можно в форме"
+  },
   "list": {
     "title": "Задачи",
     "task": "Задача",
@@ -128,6 +135,7 @@
     "zoneSearch": "Найти пояс…",
     "zoneNotFound": "Пояс не найден",
     "workdays": "По будням",
+    "atTime": "{repeats} в {time}",
     "everyHours": "{hours, plural, =1 {Каждый час} one {Каждые # час} few {Каждые # часа} many {Каждые # часов} other {Каждые # часа}}"
   },
   "timeErrors": {

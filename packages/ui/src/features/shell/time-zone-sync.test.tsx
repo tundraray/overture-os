@@ -10,7 +10,7 @@ import { silentLogger } from '../../testing/app-platform';
 
 import { TimeZoneSync } from './time-zone-sync';
 
-// Catches: after the computer's zone changes under an open window, the agent and new schedules keep the old one.
+// Catches: after the computer's zone changes under an open window, the agent and new tasks keep the old one.
 // A save lost with the connection would leave the old zone until the window is opened again.
 it('a zone that changed after the user was read reaches the server, each zone once, a failed save again on reconnection', async () => {
   const sent: unknown[] = [];

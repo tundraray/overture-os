@@ -35,3 +35,12 @@ export function repeatsText(
     }
   }
 }
+
+/** How a task repeats with the time of day: “On weekdays at 09:00”; the day of “Once” stands beside it as the next run. */
+export function ruleText(t: TrackerTranslator, when: TrackerWhen): string {
+  const { rule } = when;
+  const repeats = repeatsText(t, when);
+  return rule.kind === 'daily' || rule.kind === 'weekdays'
+    ? t('rule.atTime', { repeats, time: rule.time })
+    : repeats;
+}

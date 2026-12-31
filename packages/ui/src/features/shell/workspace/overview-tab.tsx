@@ -47,7 +47,7 @@ import {
   useOpenTab,
 } from '../../chat/feed/feed-context';
 import { useThreadFiles } from '../../chat/files-tab';
-import { TaskWidget } from '../../tracker/task-widget';
+import { TaskWidget, userTasksOf } from '../../tracker/task-widget';
 import { useThreadForks } from '../chat-header';
 
 import { GrantedToolsWidget } from './granted-tools-widget';
@@ -121,10 +121,8 @@ function ThreadOverview({
   const documents = itemsOfResource(data.documents, (list) => list.documents);
   const files = itemsOfResource(useThreadFiles(threadId), (list) => list.files);
   const delayed = fromView((thread) => thread.delayed);
-  // The task's title and the forks' count come with the view; their widgets read the rest while they stand.
-  const task = fromView((thread) =>
-    thread.trackerTask === null ? [] : [thread.trackerTask],
-  );
+  // The view names the tasks and counts the forks; their widgets read the rest while they stand.
+  const trackerTasks = fromView(userTasksOf);
   const forkCount = fromView(({ thread }) =>
     thread.forkCount === 0 ? [] : [thread.forkCount],
   );
@@ -137,7 +135,7 @@ function ThreadOverview({
     documents,
     files,
     delayed,
-    task,
+    trackerTasks,
     forkCount,
     granted,
   ].every(widgetHidden);
@@ -172,7 +170,7 @@ function ThreadOverview({
         )}
       />
       <DelayedWidget widget={delayed} />
-      <TaskWidget widget={task} />
+      <TaskWidget widget={trackerTasks} openerId={view?.trackerTask?.id} />
       <ForksWidget widget={forkCount} threadId={threadId} />
       <GrantedToolsWidget key={threadId} widget={granted} />
       {empty && <OverviewEmpty />}

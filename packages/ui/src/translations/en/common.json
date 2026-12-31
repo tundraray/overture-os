@@ -22,9 +22,6 @@
     "loadFailed": "Couldn’t load",
     "retry": "Retry"
   },
-  "agentField": {
-    "chatAgent": "Chat agent"
-  },
   "builtinNames": {
     "chat": "Main chat",
     "assistant": "Assistant",

@@ -46,6 +46,7 @@ export { startTimer } from './timer';
 export * from './waiting-title';
 export * from './cli-view';
 export * from './to-feed';
+export * from './task-card';
 export * from './feed-store';
 export * from './feed-target-store';
 export * from './read-entry';

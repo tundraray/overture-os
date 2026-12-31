@@ -9,7 +9,7 @@
     "fromAgentUnnamed": "From agent",
     "report": "Report",
     "brief": "Brief",
-    "task": "By the task “{title}”"
+    "task": "From task “<link>{title}</link>”"
   },
   "copy": "Copy",
   "aside": {

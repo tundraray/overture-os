@@ -8,8 +8,15 @@
     "not_scheduled": "Not scheduled",
     "done": "Done"
   },
-  "caption": "For the task “{title}”",
-  "captionText": "For the task “<name>{title}</name>”",
+  "caption": "From task “{title}”",
+  "captionText": "From task “<name>{title}</name>”",
+  "card": {
+    "create": "Created",
+    "change": "Changed",
+    "pause": "Paused",
+    "resume": "Resumed",
+    "readOnly": "Changed · now read only — you can give full access back in the form"
+  },
   "list": {
     "title": "Tasks",
     "task": "Task",
@@ -128,6 +135,7 @@
     "zoneSearch": "Find a time zone…",
     "zoneNotFound": "Time zone not found",
     "workdays": "On weekdays",
+    "atTime": "{repeats} at {time}",
     "everyHours": "{hours, plural, =1 {Every hour} other {Every # hours}}"
   },
   "timeErrors": {

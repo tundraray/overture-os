@@ -12,6 +12,7 @@ import { feedThreadIdOf, recordPath } from '@overture-os/client';
 import {
   choosesTrainer,
   chosenRecords,
+  trackerTaskPath,
   type FileSummary,
 } from '@overture-os/contracts';
 
@@ -47,16 +48,16 @@ import { AssistantSource, useSourceCaption } from './source-caption';
 import { feedKindOf, ThreadComponentsContext } from './thread-context';
 
 /**
- * The title of the tracker task that sent the message at its time; `null` for any other message, for a deleted task and
+ * The task or the assistant's activity that sent the message at its time; `null` for any other message, for a deleted task and
  * in the chat the task opened, which its header already names.
  */
-function useSenderTaskTitle(): string | null {
+function useSenderTask() {
   const sentBy = useAuiState(
     (s): unknown => s.message.metadata.custom['trackerTaskId'],
   );
   return useFeedSelector(({ view }) => {
     if (view?.kind !== 'thread' || view.trackerTask?.id === sentBy) return null;
-    return view.trackerTasks.find(({ id }) => id === sentBy)?.title ?? null;
+    return view.trackerTasks.find(({ id }) => id === sentBy) ?? null;
   }, null);
 }
 
@@ -75,7 +76,7 @@ export const UserMessage: FC = () => {
   const tools = useMessageTools();
   // The chips of the records the message was sent with.
   const records = chosenRecords(tools);
-  const senderTask = useSenderTaskTitle();
+  const senderTask = useSenderTask();
   const fromAssistant = useAuiState(
     (s) => s.message.metadata.custom['fromAssistant'] === true,
   );
@@ -102,7 +103,14 @@ export const UserMessage: FC = () => {
     <MessagePrimitive.Root asChild {...markProps}>
       <UserMessageRoot className={UPPER_THIRD_CLASS}>
         {senderTask !== null && Brief === undefined ? (
-          <TaskCaption title={senderTask} />
+          <TaskCaption
+            title={senderTask.title}
+            href={
+              senderTask.ledBy === 'user'
+                ? trackerTaskPath(senderTask.id)
+                : null
+            }
+          />
         ) : (
           caption !== null && <SourceCaption text={caption} />
         )}

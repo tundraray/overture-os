@@ -81,8 +81,8 @@ describe('DataTable', () => {
   it('a standing failure shows its text and is read with the row, not announced', () => {
     render(
       <DataTable
-        caption="Schedules"
-        columns={[{ header: 'Schedule' }]}
+        caption="Tasks"
+        columns={[{ header: 'Task' }]}
         state={{
           status: 'ready',
           rows: [
@@ -93,7 +93,7 @@ describe('DataTable', () => {
               result: {
                 state: 'standing_failure',
                 text: 'Not sent: no agent',
-                announcement: 'Schedule “Payments summary” didn’t run',
+                announcement: 'Task “Payments summary” didn’t run',
               },
             },
           ],
@@ -104,7 +104,7 @@ describe('DataTable', () => {
     expect(screen.getByText('Not sent: no agent')).toBeVisible();
     expect(
       screen.getByRole('row', {
-        name: 'Schedule “Payments summary” didn’t run',
+        name: 'Task “Payments summary” didn’t run',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();

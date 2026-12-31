@@ -470,7 +470,7 @@ function ProjectButton() {
 }
 
 /**
- * "For the task “{title}”", the link to the task that opened the conversation, first in the actions row. The
+ * "From task “{title}”", the link to the task that opened the conversation, first in the actions row. The
  * view names the task with its current title; a fork and a conversation whose task was deleted read `null`. Below 640 px the icon alone, the text its name
  * and hint; the title is cut after 200 px, from 1024 px after 320 px, the whole one in the hint.
  */

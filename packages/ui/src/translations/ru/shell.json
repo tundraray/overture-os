@@ -327,7 +327,6 @@
       "waiting": "Ждёт вас",
       "agents": "Агенты",
       "delayed": "Отложено",
-      "task": "Задача",
       "forks": "Ветки",
       "planCount": "{done} из {total}",
       "running": "{count, plural, one {работает #} other {работают #}}",

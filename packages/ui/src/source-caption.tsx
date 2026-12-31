@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 import type { Language } from '@overture-os/contracts';
 
 import { agentDescription } from './builtin-name';
+import { ShellLink } from './shell-link';
 import { cn } from './utils';
 
 /**
@@ -43,6 +44,10 @@ export function sourceCaption(
   }
 }
 
+/** A link in the words of a caption. */
+export const CAPTION_LINK =
+  'hover:text-foreground underline underline-offset-2';
+
 export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   text,
   className,
@@ -55,8 +60,11 @@ export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   </p>
 );
 
-/** "By the task “{title}”" with the clock, above a message the task sent at its time. */
-export const TaskCaption: FC<{ title: string }> = ({ title }) => {
+/** "From task “{title}”" with the clock, above a message the task sent at its time; `href` — the task's address. */
+export const TaskCaption: FC<{ title: string; href: string | null }> = ({
+  title,
+  href,
+}) => {
   const t = useTranslations('chat');
   return (
     <p
@@ -64,7 +72,19 @@ export const TaskCaption: FC<{ title: string }> = ({ title }) => {
       className="text-muted-foreground flex items-center gap-1 text-caption font-medium"
     >
       <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-      <span>{t('caption.task', { title })}</span>
+      <span className="min-w-0 wrap-break-word">
+        {t.rich('caption.task', {
+          title,
+          link: (chunks) =>
+            href === null ? (
+              chunks
+            ) : (
+              <ShellLink href={href} className={CAPTION_LINK}>
+                {chunks}
+              </ShellLink>
+            ),
+        })}
+      </span>
     </p>
   );
 };

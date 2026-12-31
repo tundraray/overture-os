@@ -52,7 +52,7 @@ describe('task-tracker web', () => {
     const view = renderWithRuntime({ pathname: `/chat/${THREAD_ID}` });
 
     const caption = await screen.findByRole('link', {
-      name: 'For the task “Fix the payment”',
+      name: 'From task “Fix the payment”',
     });
     expect(caption).toHaveAttribute('href', `/tasks/${TASK_ID}`);
     const forks = await screen.findByRole('button', {
@@ -72,7 +72,7 @@ describe('task-tracker web', () => {
     view.live.emit('change', { threadId: THREAD_ID, kind: 'summary' });
     expect(
       await screen.findByRole('link', {
-        name: 'For the task “Fix the refunds”',
+        name: 'From task “Fix the refunds”',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Fix the payment/ })).toBeNull();
@@ -81,7 +81,7 @@ describe('task-tracker web', () => {
     trackerTask = null;
     view.live.emit('change', { threadId: THREAD_ID, kind: 'summary' });
     await waitFor(() =>
-      expect(screen.queryByRole('link', { name: /^For the task/ })).toBeNull(),
+      expect(screen.queryByRole('link', { name: /^From task/ })).toBeNull(),
     );
     expect(forks).toBeInTheDocument();
   });
