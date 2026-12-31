@@ -77,14 +77,14 @@ temporary: true
 
 #### Contracts
 - DD KD-1, KD-2, KD-4 (`limitMb`), §C3 «файл встаёт в поле ввода», §State Transitions (диаграмма плитки), Invariants 3–4, §Contract Definitions «Компонент файла беседы», «Error handling» (`FILE_TOO_LARGE` от загрузки, другой сбой загрузки), §AC FR-08 (DC-4, DC-5, DC-7), §Building-block «`formats.fileSize` и форматер размера» — implements
-- `uxrd.md` CF-02…CF-05, Screen 1 (таблица состояний поля), Accessibility (порядок Tab, фокус после выбора, отпускания и крестика, объявления, зона скрыта от скринридера), Responsive Behavior (крестик 32 px ниже 768, плитка не шире 160 px ниже 480), MC-1…MC-4; `docs/design-system/components/conversation-file.md` (вариант «В поле ввода», States, Content Rules), `drop-zone.md` — reproduce exactly
+- `uxrd.md` CF-02…CF-05, Screen 1 (таблица состояний поля), Accessibility (порядок Tab, фокус после выбора, отпускания и крестика, объявления, зона скрыта от скринридера), Responsive Behavior (крестик 32 px ниже 768, плитка не шире 160 px ниже 480), MC-1…MC-4; `apps/storybook/src/conversation/conversation-file.stories.tsx` (вариант «В поле ввода», States, Content Rules), `drop-zone.stories.tsx` — reproduce exactly
 
 #### Work Items
 - [x] 1. Форматер размера выходит из модуля содержимого файла в общий модуль форматов; размеры по Content Rules файла беседы — байты и килобайты целыми, мегабайты с одним знаком — в `en` и `ru` — covers DD §Building-block «`formats.fileSize`»
 - [x] 2. Действие «приложить» — одно для меню, вставки и переноса: сверяет каждый файл с `maxFileMb`; файлы больше предела не встают и названы строкой отказа MC-4 одним предложением, остальные встают плитками и грузятся; пока пользователь не прочитан, встают все, и 413 убирает плитку, а строка отказа называет `limitMb` из ответа. Строка отказа — под полем на месте «Сообщение не отправилось», роль `alert`, уходит при следующем «приложить» или отправке — covers AC-08.5, DC-4, DC-5, CF-05
 - [x] 3. Ряд плиток над текстом и под чипом, вариант «В поле ввода», слева направо в порядке приложения, прокрутка вбок: картинка — превью из адреса объекта, который плитка освобождает при уходе; процент при загрузке; крестик отменяет загрузку и убирает плитку; сбой загрузки — плитка ошибки и строка MC-4 «не загрузился»; пока такая плитка есть, «Отправить» недоступна с подсказкой MC-4 — covers AC-08.1, AC-08.4, Invariant 3, CF-04, DD §State Transitions
 - [x] 4. Вставка прикладывает файлы буфера, только если в нём нет текста; встроенная вставка вложений библиотеки остаётся выключенной — covers AC-08.2, CF-02
-- [x] 5. Зона перетаскивания по drop-zone.md с MC-2 закрывает колонку беседы — ленту и поле ввода, не правую панель, — появляется только при переносе файлов, скрыта от скринридера; отпущенные файлы встают плитками, фокус — в поле — covers AC-08.3, CF-03
+- [x] 5. Зона перетаскивания по drop-zone.stories.tsx с MC-2 закрывает колонку беседы — ленту и поле ввода, не правую панель, — появляется только при переносе файлов, скрыта от скринридера; отпущенные файлы встают плитками, фокус — в поле — covers AC-08.3, CF-03
 - [x] 6. Файлы, вставшие за один выбор, объявляются `polite` один раз (MC-3), процент не объявляется; фокус после крестика — на следующий крестик или в поле; порядок Tab по UXRD — covers `uxrd.md` Accessibility
 - [x] 7. Файлы принимает только поле ввода с меню «+» без чипа «Создать и проверить агента»: в полях страницы агента, бокового чата и пробного прогона вставка и перенос ничего не добавляют; при чипе пункт, вставка и перенос ничего не добавляют, а плитки, приложенные раньше, остаются до следующего сообщения — covers DC-7, Invariant 4, KD-2
 - [x] 8. Прежний ряд вложений библиотеки в поле ввода и неиспользуемая кнопка добавления вложения удалены — covers KD-1
@@ -95,7 +95,7 @@ temporary: true
 - AC-08.1…AC-08.4, DC-4, DC-7 — `integration`, шаг тестов (Notes).
 
 #### Operational Verification
-- Проверка в браузере на трёх ширинах и в обеих темах, без платных вызовов. Медленная сеть (`emulate`): «Приложить файлы» → PNG и CSV — превью и плитка с процентом, объявление одно; крестик во время загрузки — плитка ушла, запрос отменён. Вставка (`evaluate_script` с `ClipboardEvent` и `DataTransfer`): только картинка — плитка; текст и картинка — только текст. Перенос (`DragEvent` над колонкой): зона по drop-zone.md, над панелью зоны нет. Файл 21 МБ — строка отказа с 20. Предел 5 запросом `PUT /api/admin/files` без перезагрузки, файл 6 МБ — плитка ушла, строка с 5; вернуть 20. Режим `Offline` во время загрузки — плитка ошибки, MC-4, «Отправить» недоступна с подсказкой. Страница агента и «В стороне» — перенос и вставка ничего не добавляют. 360 px: крестик 32 px, плитка ≤160 px.
+- Проверка в браузере на трёх ширинах и в обеих темах, без платных вызовов. Медленная сеть (`emulate`): «Приложить файлы» → PNG и CSV — превью и плитка с процентом, объявление одно; крестик во время загрузки — плитка ушла, запрос отменён. Вставка (`evaluate_script` с `ClipboardEvent` и `DataTransfer`): только картинка — плитка; текст и картинка — только текст. Перенос (`DragEvent` над колонкой): зона по drop-zone.stories.tsx, над панелью зоны нет. Файл 21 МБ — строка отказа с 20. Предел 5 запросом `PUT /api/admin/files` без перезагрузки, файл 6 МБ — плитка ушла, строка с 5; вернуть 20. Режим `Offline` во время загрузки — плитка ошибки, MC-4, «Отправить» недоступна с подсказкой. Страница агента и «В стороне» — перенос и вставка ничего не добавляют. 360 px: крестик 32 px, плитка ≤160 px.
 
 #### Investigation Notes
 - **Решения.** Форматер — `formatFileSize` в `i18n/formats.ts` (килобайты целыми, ключ `formats.fileSize.kilobytes` без дроби). «Приложить» — `attachFiles({composerSeed, target, files, maxFileMb})` в `features/chat/composer-files.ts`: отказ по пределу (мегабайт 1 048 576) — одна запись `refusals` в `composerSeed`, 413 убирает плитку (`removeFile` отменяет загрузку) и дописывает имя в строку с `limitMb` ответа; строка уходит при следующем «приложить» и в `takeFiles`. React-сторона — `useAttachFiles(target)` в `thread/composer-file-row.tsx` (`null` без цели или при чипе пробного прогона; объявление MC-3 одно на выбор), там же `ComposerFileRow` (затухание 24 px у обрезанного края, фокус после крестика) и `ComposerFileLines`. Плитка — `features/chat/conversation-file.tsx` (`ComposerFileTile`; вид по расширению, имя режется в середине, превью — object URL, при ошибке картинки — плитка «Без превью»). Зона — `thread/file-drop-zone.tsx` вокруг `ThreadPrimitive.Root` главной беседы; не в удалённой беседе и не в обучении.
@@ -115,7 +115,7 @@ temporary: true
 #### Contracts
 - DD KD-1 (возврат плиток), KD-3, Flow 1, §C3 «сообщение с файлами уходит» (пункты 3–5), Invariants 1, 2, 5, §Contract Definitions «Error handling» (отказ отправки), §AC FR-08 (DC-1…DC-3, DC-6), FR-09 (DC-10) — implements
 - `design-server.md` §Contract Definitions `GET /api/threads/:threadId/history` (`files` ждущего сообщения) — consumes
-- `uxrd.md` CF-04 («Отправка», «Ошибка загрузки», «Перезагрузка», «После отправки»), CF-06 («Лоток очереди»), MC-6; `docs/design-system/components/message-queue.md` — reproduce exactly
+- `uxrd.md` CF-04 («Отправка», «Ошибка загрузки», «Перезагрузка», «После отправки»), CF-06 («Лоток очереди»), MC-6; `apps/storybook/src/feed/message-queue.stories.tsx` — reproduce exactly
 
 #### Work Items
 - [x] 1. Запрет отправки при грузящейся плитке (фаза 1) снят: отправка забирает плитки в любом состоянии, кроме ошибки, поле пустеет, в лотке встаёт запись `OptimisticEntry` «ждёт файлы» с текстом и числом файлов; перечитывание вида её не снимает; после загрузки последнего файла запись уходит, и сообщение отправляется тем же путём, что без ожидания, с чипом и полями хода, которые взяла отправка — covers AC-08.6, DC-1, KD-3, Flow 1, Invariant 1
@@ -152,7 +152,7 @@ temporary: true
 #### Contracts
 - DD KD-1 (удаление прежних вложений), KD-4 (скачивание, превью), §C3 «лента, вид «Файлы» и скачивание» (пункты 1, 4, 5, 7), §Contract Definitions «Клиент API: скачивание», «Компонент файла беседы», «Error handling» (скачивание), §AC FR-09 (DC-8, DC-9), §Security — implements
 - `design-server.md` §Contract Definitions `GET /api/threads/:threadId/files/:fileId`, `GET .../history` (`files` записей `task` и `user_message`), `POST /api/threads/:threadId/fork` (`edit` без `files`, пустой `edit.text`) — consumes; reproduce exactly: путь, поля, коды
-- `uxrd.md` CF-06, CF-11, Screen 2 (таблица состояний ленты), Responsive Behavior (превью не шире 200 px ниже 480), MC-5; `docs/design-system/components/conversation-file.md` (вариант «В сообщении», состояние «Без превью»), уведомление shadcn `sonner` — reproduce exactly
+- `uxrd.md` CF-06, CF-11, Screen 2 (таблица состояний ленты), Responsive Behavior (превью не шире 200 px ниже 480), MC-5; `apps/storybook/src/conversation/conversation-file.stories.tsx` (вариант «В сообщении», состояние «Без превью»), уведомление shadcn `sonner` — reproduce exactly
 
 #### Work Items
 - [x] 1. Скачивание по KD-4: байты в `Blob`, браузер сохраняет файл под именем из сводки; ошибки — `ApiRequestError` с общими обработчиками 401 и 403; лог — id, имя, вид и размер — covers KD-4, DD §Contract Definitions «Клиент API: скачивание»
@@ -189,7 +189,7 @@ temporary: true
 #### Contracts
 - DD KD-5, KD-6, Flow 2, §C3 «лента, вид «Файлы» и скачивание» (пункты 3, 6), §Contract Definitions «`CompactCard`», «Записи реестров», «Error handling» (чтение списка), §AC FR-09 (AC-09.2, AC-09.3), FR-10 (DC-11, DC-12) — implements
 - `design-server.md` §Contract Definitions `GET /api/threads/:threadId/files` («Строка списка файлов», `addedBy`), `GET .../history` (`file` записи `tool_result`), «Инструменты модели» (`read_file`, `save_file` — имена аргументов) — consumes; reproduce exactly
-- `uxrd.md` CF-07, CF-08, Screen 2, Screen 3 (таблица состояний), Accessibility (вид «Файлы»), Responsive Behavior (панель на весь экран, строки 56 px ниже 768), MC-5, MC-7, MC-8, MC-9; `docs/design-system/components/compact-card.md` (вид «Файл»), `conversation-file.md` (вариант «Строка списка»), `tab-pill.md`, `tool-call.md` — reproduce exactly
+- `uxrd.md` CF-07, CF-08, Screen 2, Screen 3 (таблица состояний), Accessibility (вид «Файлы»), Responsive Behavior (панель на весь экран, строки 56 px ниже 768), MC-5, MC-7, MC-8, MC-9; `apps/storybook/src/cards/compact-card.stories.tsx` (вид «Файл»), `conversation-file.stories.tsx` (вариант «Строка списка»), `tab-pill.stories.tsx`, `tool-call.stories.tsx` — reproduce exactly
 
 #### Work Items
 - [x] 1. Часть ленты `file` класса `card` по KD-5: `tab` всегда `null`; `CompactCard` принимает действие «Скачать» со сводкой и адресом беседы — у карточки одно действие из двух; строка MC-7; карточка — отдельным сообщением сразу после ответа модели с вызовом `save_file`, по полю `file` его результата, под последней строкой вызова этого ответа; во вложенной ленте сабагента и в унаследованной части ветки — так же; нажатие скачивает, сбой — MC-5 — covers AC-09.2, AC-09.3, KD-5
@@ -224,7 +224,7 @@ temporary: true
 #### Contracts
 - DD KD-7, §C3 «панель администратора», §Contract Definitions «Error handling» (`VALIDATION_FAILED` от предела), §AC FR-11 (DC-13, DC-14), §Security (`AdminGate`) — implements
 - `design-server.md` §Contract Definitions `GET|POST|PATCH /api/admin/models` (`vision`), `GET|PUT /api/admin/files`, «Runtime settings» — consumes; reproduce exactly: имена полей, коды ответа
-- `uxrd.md` CF-09, CF-10, Screen 4 (таблица состояний), MC-10, MC-11; `docs/design-system/components/settings-form.md` (вариант «Сохранение на месте»), shadcn `checkbox` — reproduce exactly
+- `uxrd.md` CF-09, CF-10, Screen 4 (таблица состояний), MC-10, MC-11; `apps/storybook/src/controls/settings-form.stories.tsx` (вариант «Сохранение на месте»), shadcn `checkbox` — reproduce exactly
 
 #### Work Items
 - [x] 1. Диалог модели показывает отметку «Видит картинки» с подсказкой MC-10 сразу после «Умеет рассуждать», только у назначения «Чат»; она уходит в телах создания и правки; у новой модели снята; смена назначения на «Эмбеддинги» сбрасывает её и убирает из тела — covers AC-11.1, DC-13, CF-09

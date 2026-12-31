@@ -1,0 +1,73 @@
+import { Canvas } from '@storybook/addon-docs/blocks';
+
+import * as Button from '../controls/button.stories';
+
+import { Shortcuts, Specimen, Swatches } from './specimens';
+
+# Keyboard and announcements
+
+The keys and announcements of one component are on its Docs page. These are the rules all of them share.
+
+## Focus ring
+
+An opaque 2 px line of `--ring`, 1 px outside, in every theme and mode, shown only for keyboard focus
+(`:focus-visible`). In rows of a scrolling list (sidebar, menu, table, bottom sheet) it sits 2 px inside, so the
+container does not cut it (`focus-inset`). It keeps 3:1 on every surface it stands on. Use this ring, not your own.
+Tab to the button below to see it.
+
+<Canvas of={Button.Outline} />
+
+<Specimen themes="all">
+  <Swatches tokens={['--ring']} />
+</Specimen>
+
+## Where focus goes
+
+- After a move in the shell, focus goes to the thing the person came for: a conversation's message field, a settings
+  group's heading, otherwise the page's `h1`. After “New chat”: the field with a precise pointer, the header title
+  otherwise. On Desktop, a screen that opens leaves focus on its window tab.
+- Closing a layer returns focus to what opened it. A confirmation whose opener is gone sends focus to the page title.
+- After a card waiting for an answer is answered in place, focus goes to the next card's head, or into the message field
+  when none is left. An answer given elsewhere leaves focus where the person is.
+- Something that arrives on its own takes no focus and opens no panel.
+
+## Esc, Enter and arrows
+
+- **Esc** closes the layer on top; clears a search field that has text; cancels renaming, editing a message or a drag.
+  In a waiting card it folds the card and returns focus to the message field.
+- **Arrows** move along menus and lists (history, archive, search results, prompts), and Enter opens the item. Tabs and
+  question steps use left and right.
+- **Enter** sends a comment only with a precise pointer; with a finger it makes a new line.
+- A button with a shortcut declares it in `aria-keyshortcuts`.
+
+## Shortcuts of the shell
+
+These are the only combinations the shell takes from the browser. They match the physical key, so they work in any
+keyboard layout; on macOS Ctrl is ⌘ and Alt is ⌥. They are off while a dialog or menu is open and in fields that need
+every key; in edited text, Ctrl+B stays bold.
+
+<Shortcuts />
+
+## One live region for events
+
+The shell has one polite live region. Announce an event through the announcer, not with a new region. Phrases announced
+together are read in turn, a later one replaces them, and a repeated phrase is read again. The phrase is translated to
+the interface language. A conversation beside the main one, and an agent's chat in the panel, speak only while focus is
+in the panel.
+
+**Announced:**
+
+- a card newly waiting for an answer: “Waiting for your answer: …”;
+- an agent queued, an agent finished, a report arrived, a finished list delegation;
+- a result of the person's action: copied, saved, sent, attached, restored, moved, permission revoked;
+- found counts of a search, a chosen tab, a lost and restored connection, a stopped or offline command line;
+- the agent's thought line, at most once in 10 seconds.
+
+**Not announced:** the answer text while it streams, “Writing” beside a document, what was already there when a screen
+opened.
+
+A component's own state stands where it is instead: an error that needs reading is `role="alert"`; a loading or empty
+state is `role="status"`; a limit counter speaks only when the limit is crossed.
+
+A card that joins the waiting stack is announced; see
+[the waiting stack](?path=/docs/decisions-waiting-stack--docs).

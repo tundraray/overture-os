@@ -239,8 +239,7 @@ export const MarkdownText = memo(MarkdownTextImpl);
 
 /**
  * The header of a code block in the reply, a 36 px row: language in Caption and "Copy"; the visualization block reuses
- * it. With the `pre` under it, it draws one recessed box with a 1 px border and radius lg (foundations, code, formulas
- * and diagrams in an answer).
+ * it. With the `pre` under it, it draws one recessed box with a 1 px border and radius lg.
  */
 export function CodeBlockHeader({
   language,

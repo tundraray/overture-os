@@ -43,7 +43,7 @@ export function useQuality(): (value: number | null) => string {
 }
 
 /**
- * data-table.md, the two-line variant at every width: the panel is 360–480 px, so the run tab has one layout. Each
+ * The two-line variant at every width: the panel is 360–480 px, so the run tab has one layout. Each
  * row is its name, then its other cells through « · »; every cell names what its number belongs to.
  */
 export function TwoLines({
@@ -127,7 +127,7 @@ const listChanges = (
 ];
 
 /**
- * "What version {version} changes" (training-attempt.md, part 8): only what the version changes against the base —
+ * "What version {version} changes": only what the version changes against the base —
  * instructions "Before" over "After", models, sub-agents, servers, procedures, skills, then scripts.
  */
 export function VersionChanges({

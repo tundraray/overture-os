@@ -58,7 +58,7 @@ import { useFeedSelector } from '../feed/feed-context';
 
 import { OriginLabel } from './origin-label';
 
-/** On a narrow screen a form with a step of this many fields or more opens in the bottom sheet (question-card.md). */
+/** On a narrow screen a form with a step of this many fields or more opens in the bottom sheet. */
 const SHEET_FIELDS = 3;
 
 /** Where a digit is typed, not taken as an option's number. */
@@ -95,7 +95,7 @@ function firstFocusable(root: HTMLElement | null): HTMLElement | null {
 /**
  * Enter presses the step's main button outside a text field, in a one-line field and in «Other» (Shift+Enter breaks
  * the line there); in a multiline field it breaks the line, and on another button, a link, a chip or a list it is that
- * control's own. Ctrl/⌘+Enter presses it from anywhere in the card (question-card.md, Keyboard).
+ * control's own. Ctrl/⌘+Enter presses it from anywhere in the card.
  */
 function pressesMain(
   event: KeyboardEvent<HTMLElement>,
@@ -115,7 +115,7 @@ function pressesMain(
 }
 
 /**
- * The card of an `agents.question` decision in the waiting stack (question-card.md): the agent's
+ * The card of an `agents.question` decision in the waiting stack: the agent's
  * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with
  * every
  * answer. All the answers leave in one decision; «Skip» is `approve: true` without `answers`, and the card never sends
@@ -164,7 +164,7 @@ export function QuestionCard({
 }
 
 /**
- * The card of an `agents.elicitation` decision (question-card.md, variant «Запрос сервера»): an MCP
+ * The card of an `agents.elicitation` decision: an MCP
  * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names
  * the
  * called tool); above it the server's name and address and its whole message, under it who gets the answer. «Send» is
@@ -209,7 +209,7 @@ export function ElicitationCard({ confirmation, onDecide }: WaitingCardProps) {
 const URL_TAIL = 16;
 
 /**
- * Part 4: «{name} · {address}» on one line, Mono, the address cut in the middle so its end shows; the whole address in
+ * «{name} · {address}» on one line, Mono, the address cut in the middle so its end shows; the whole address in
  * the tooltip.
  */
 function ServerLine({ server, url }: { server: string; url: string }) {
@@ -233,14 +233,14 @@ function ServerLine({ server, url }: { server: string; url: string }) {
   );
 }
 
-/** What an agent's question and a server's request differ in (question-card.md, Variants & Sizes). */
+/** What an agent's question and a server's request differ in. */
 type FormVariant = {
   /**
-   * A question shows the title of a step of fields (part 7), and its «Answer» waits for one answer at least («Нет
+   * A question shows the title of a step of fields, and its «Answer» waits for one answer at least («Нет
    * ответов»); a server's request sends what the fields hold.
    */
   kind: FormKind;
-  /** The card's group name (Accessibility, «Роль»). */
+  /** The card's group name. */
   label: string;
   /** The body's first line that does not scroll with it: the server's address. */
   pinned: ReactNode;
@@ -315,7 +315,7 @@ function FormCard({
   const steps = useFormSteps(form, violations);
   const { current, isReview, step, sends, place, refused, shown } = steps;
 
-  /** The step's first option or field, and on «Review» the main button (question-card.md, Focus). */
+  /** The step's first option or field, and on «Review» the main button. */
   const focusStep = (): void => {
     if (isReview) mainRef.current?.focus();
     else firstFocusable(bodyRef.current)?.focus();
@@ -433,7 +433,7 @@ function FormCard({
     if (isOther) root.querySelector<HTMLElement>('[data-other-field]')?.focus();
   };
 
-  /** question-card.md, Keyboard: the keys the card and its sheet share. */
+  /** The keys the card and its sheet share. */
   const onFormKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     const target = ownTarget(event);
     if (target === null) return;
@@ -500,7 +500,7 @@ function FormCard({
   const errorCount = Object.keys(stepErrors).length;
 
   const primaryLabel = sends ? variant.sendLabel : t('next');
-  /** The sheet's title is the head's title (question-card.md, «Узкий экран»). */
+  /** The sheet's title is the head's title. */
   const sheetTitle = heading;
   const mainUnavailable = sends && (elsewhere || answerUnavailable);
 

@@ -20,7 +20,7 @@ const AUTO_ADVANCE_MS = 180;
 type Refusal = 'fields' | 'other' | null;
 
 /**
- * Which step of a form card shows and how the card got there (question-card.md, «Смена шага»): the shown and the
+ * Which step of a form card shows and how the card got there: the shown and the
  * farthest reached step, the side the step came in from, which fields show their errors, what the server refused, the
  * card's polite phrase and where the focus goes after the next render.
  */

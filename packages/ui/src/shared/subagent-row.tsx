@@ -1,7 +1,7 @@
 'use client';
 
 // Copied from the assistant-ui registry item `elements-subagent-list` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
-// roles of agent-run-card.md: the registry's `paper` surface and `mono` caption are our `--card` item and Mono text.
+// theme roles: the registry's `paper` surface and `mono` caption are our `--card` item and Mono text.
 // Changed: the done/spinner pair is the item's `AgentStatus` icon; an agent's name opens its chat over the item's
 // whole height and its model stands beside it — in a row narrower than 448 px in the status hint and for the screen
 // reader alone; the progress bar stays only on a list delegation's item, which shows its count in the model's place;
@@ -90,7 +90,7 @@ export function SubagentRow({
             type="button"
             title={item.name}
             onClick={(event) => onOpen(item, event.currentTarget)}
-            // The tree's and the Overview's row says its status, time and note with the name (overview-widget.md, Accessibility).
+            // The tree's and the Overview's row says its status, time and note with the name.
             aria-label={
               aside?.kind === 'time'
                 ? [item.name, t(item.status), aside.time, note]

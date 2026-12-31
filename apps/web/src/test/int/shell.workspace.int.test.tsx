@@ -12,12 +12,9 @@ import {
   threadSummary,
 } from '@overture-os/contracts/testing';
 
-import {
-  serveForkableThread,
-  server,
-  threadListHandler,
-} from '@/test/msw-server';
+import { serveForkableThread, server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 

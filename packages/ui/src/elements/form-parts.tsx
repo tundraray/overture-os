@@ -21,7 +21,7 @@ export const textOverflow = (text: string, limit: number): number =>
   Math.max(0, text.length - limit);
 
 /**
- * Part 4: the characters left, or how far over the limit in `--destructive` when `left` is below zero. It describes
+ * The characters left, or how far over the limit in `--destructive` when `left` is below zero. It describes
  * the field; only a crossing of the limit, either way, is announced.
  */
 export function Counter({ id, left }: { id?: string; left: number }) {

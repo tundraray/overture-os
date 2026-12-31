@@ -43,7 +43,7 @@ export function typedHref(typed: string): string | undefined {
 /** A web page's link and the address shown for it, both from one parse of the URL. */
 export type WebPage = {
   href: string;
-  /** Host and path, with no scheme, credentials, query or fragment: what the reader can trust (source-link.md, part 3). */
+  /** Host and path, with no scheme, credentials, query or fragment: what the reader can trust. */
   address: string;
 };
 

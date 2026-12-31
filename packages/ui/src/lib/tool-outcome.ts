@@ -148,7 +148,7 @@ export function textField(artifact: unknown, key: string): string | null {
 }
 
 /**
- * How a call is named (tool-call.md, part 4): its procedure, its saved script, its plugin's action or its catalogue
+ * How a call is named: its procedure, its saved script, its plugin's action or its catalogue
  * title, with the labels of its arguments. `name` is the row's text when the block has no title of its own.
  */
 export function toolCallNaming(

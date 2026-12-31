@@ -10,7 +10,7 @@ import { cn } from '../lib';
 import { BackButton, focusOnAttach } from './document-parts';
 import type { DiffLine, LineDiff } from './line-diff';
 
-/** The decision the proposal variant «Предложение» carries. */
+/** The decision on a proposal: its state and its buttons. */
 type TextDiffDecision = {
   /** The decision on its way; null — none. */
   deciding: 'accept' | 'reject' | null;
@@ -24,24 +24,24 @@ type TextDiffDecision = {
   onKeepCurrent: () => void;
 };
 
-/** The marks «Keep» of the variant «Предложение»: the kept places and a mark's change. */
+/** The marks «Keep» of a proposal: the kept places and a mark's change. */
 type TextDiffSelection = {
   kept: ReadonlySet<number>;
   onToggle: (place: number) => void;
 };
 
-/** The line above the lines: «Обновилось» is polite, «Предложение дополнено» an alert. */
+/** The note above the lines, announced as an alert or politely. */
 type TextDiffUpdate = { text: string; alert: boolean };
 
 type TextDiffProps = {
   /** The comparison of the saved text with the one that would replace it (`diffTextLines`); undefined — too large. */
   diff: LineDiff | undefined;
   title: string;
-  /** The return to the view the comparison opened from; without it — the variant «Версия». */
+  /** The return to the view the comparison opened from; without it no return is shown. */
   back?: { label: string; onBack: () => void };
   /** The line above the lines; null — none. */
   update?: TextDiffUpdate | null;
-  /** The variant «Предложение»; without it — «Ваша правка» or «Версия», whose decisions live elsewhere. */
+  /** The decision row under the lines; without it the lines stand alone. */
   decision?: TextDiffDecision;
   /** The marks «Keep»: only with two changed places or more. */
   selection?: TextDiffSelection;
@@ -291,9 +291,8 @@ export function FileEdit({
 
 /**
  * The comparison of two texts by lines: one column of the source text with «+» and «−», unchanged runs folded and
- * opened in place. The variant «Предложение» adds the decision row stuck to the bottom of the tab body, the choice, the
- * decision's error and, with two places or more, the marks «Keep»; the variant «Версия» has neither the return nor the
- * decision. Texts too large to compare show a line in their place, the decision row stays.
+ * opened in place. `decision` adds the decision row stuck to the bottom of the tab body, the choice and the decision's
+ * error; `selection` adds the marks «Keep». Texts too large to compare show a line in their place, the decision row stays.
  */
 export function TextDiff({
   diff,

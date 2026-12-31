@@ -27,7 +27,7 @@ import {
   type NewsEntry,
 } from './whats-new-entries';
 
-/** Hover shows the name after 300 ms, as on every rail button (design system, rail-button). */
+/** Hover shows the name after 300 ms, as on every rail button. */
 const TOOLTIP_DELAY_MS = 300;
 
 /** The entries the user has not seen; none until the user is read. */
@@ -44,7 +44,7 @@ export function useHasNews(): boolean {
   return useUnseenEntries().length > 0;
 }
 
-/** The dot of rail-button «Точка: есть новое»: 8 px `--primary`, cut out of the button by a ring of the frame tone. */
+/** The dot that marks something new: 8 px `--primary`, cut out of the button by a ring of the frame tone. */
 export function NewsDot() {
   return (
     <span

@@ -1,7 +1,7 @@
 'use client';
 
 // Copied from the assistant-ui registry item `elements-run-activity` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
-// roles of run-activity.md. The registry's own collapsible root is the shared `@/components/collapsible-root`.
+// theme roles. The registry's own collapsible root is the shared `@/components/collapsible-root`.
 // Changed: a turn's chain keeps its results in view while collapsed, so the disclosure is split into
 // step segments (`RunActivitySteps`) that share the summary's open state, in place of one list of entries; the latest
 // activity line, the attention slot and the final-answer slot are removed — the message draws those under the chain;
@@ -60,7 +60,7 @@ export function RunActivity({
         aria-label={ariaLabel}
         className={cn(
           'group/trigger focus-inset text-muted-foreground hover:text-foreground focus-visible:text-foreground data-panel-open:text-foreground flex min-h-5 w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-start text-ui transition-colors duration-(--duration-fast) outline-none hover:duration-0 focus-visible:ring-2 focus-visible:ring-ring touch:min-h-9',
-          // The open summary sticks to the top of the feed while its steps are on screen (run-activity.md, part 1).
+          // The open summary sticks to the top of the feed while its steps are on screen.
           'data-panel-open:bg-background data-panel-open:border-border-seam data-panel-open:sticky data-panel-open:top-0 data-panel-open:z-10 data-panel-open:border-b max-md:data-panel-open:top-(--page-top,0px)',
           summaryHidden && 'hidden',
         )}
@@ -78,7 +78,7 @@ export function RunActivity({
         />
       </CollapsibleTrigger>
       <RunActivityOpen value={open}>
-        {/* A focused row scrolls clear of the stuck summary (run-activity.md, Accessibility). */}
+        {/* A focused row scrolls clear of the stuck summary. */}
         <div
           className={cn(
             'flex min-w-0 flex-col text-ui wrap-anywhere [&_a]:scroll-mt-10 [&_button]:scroll-mt-10',

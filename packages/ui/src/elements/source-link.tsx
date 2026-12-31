@@ -27,7 +27,7 @@ export const AnswerSourcesContext = createContext<readonly ToolSource[] | null>(
   null,
 );
 
-/** The pill under the mark and the chip: hover and focus as source-link.md «States». */
+/** The pill under the mark and the chip: hover and focus. */
 const TRIGGER_CLASS =
   'bg-surface-recessed text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-hover data-popup-open:text-foreground rounded-sm text-caption tabular-nums transition-colors duration-(--duration-fast) hover:duration-0';
 
@@ -38,7 +38,7 @@ type SourceLinkProps = {
 };
 
 /**
- * One source in either form (source-link.md): a new-tab link when its address is a web page, else a button;
+ * One source in either form: a new-tab link when its address is a web page, else a button;
  * hover, focus and a first touch show the card with its title and address, drawn as text. A web page's card shows the
  * host and path of the parsed address, so the text cannot claim another site than the link opens.
  */
@@ -65,7 +65,7 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
       open={open}
       onOpenChange={setOpen}
       nativeButton={page === null}
-      // Base UI names a non-button trigger a button; a source with a web address stays a link (source-link.md).
+      // Base UI names a non-button trigger a button; a source with a web address stays a link.
       role={page === null ? undefined : 'link'}
       trigger={
         page === null ? (
@@ -122,7 +122,7 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
 
 /**
  * `[n]` of an answer's text: a mark of the turn's source with that number, or the text as written when the
- * text has no sources or none with the number (source-link.md, «Номер без источника»).
+ * text has no sources or none with the number.
  */
 export const SourceMark: FC<{ number: number; children: ReactNode }> = ({
   number,
@@ -144,7 +144,7 @@ export const SourceMark: FC<{ number: number; children: ReactNode }> = ({
 };
 
 /**
- * The block «Sources» of a tool call's details (tool-call.md, part 10): its first block, the chips of the call's
+ * The block «Sources» of a tool call's details: its first block, the chips of the call's
  * sources in number order, a 1 px line between it and the arguments; nothing without sources.
  */
 export const SourceChips: FC<{ sources: readonly ToolSource[] }> = ({

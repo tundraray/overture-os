@@ -1,6 +1,6 @@
 # apps/web (`web`)
 
-The web interface on Next.js: the shared shell with the chat and the user's sections from `@overture-os/ui`, and what only Web has, the admin panel and sign-in. Of our packages it depends on `@overture-os/ui`, `@overture-os/client`, `@overture-os/contracts` and `@overture-os/common`; nothing depends on it.
+The web interface on Next.js: the shared shell with the chat and the user's sections from `@overture-os/ui`, and what only Web has, the admin panel and sign-in. Of our packages it depends on `@overture-os/ui`, `@overture-os/client`, `@overture-os/contracts` and `@overture-os/common`; only `apps/storybook` imports from it, to show the admin panel, sign-in and what only Web has.
 
 ## Rules here
 
@@ -14,8 +14,8 @@ The web interface on Next.js: the shared shell with the chat and the user's sect
 - Of the areas under `src/features/`, `shell` imports the others, and `admin` imports `account` (the return from an MCP sign-in). No area imports `shell`. What an area takes from the shell — the `ShellServices` and `ShellActions` types, contexts and hooks — comes from `@overture-os/ui` (`packages/ui/src/lib/shell/`); the chat's and the shell's stores without React come from `@overture-os/client`; shared UI lives in `src/components/`. `src/lib/`, `src/components/` and `src/hooks/` import an area only as `import type`. Lint (`no-restricted-imports` in `eslint.config.mjs`) enforces it; cross-area imports use the `@/` alias. The folders of `packages/ui/src/` have their own order: `packages/ui/CLAUDE.md`.
 - Inside the shell the conversations API client is taken from `useShellServices().apiClient`; the `threadsApiClient` singleton is imported by `createShellServices` of `@overture-os/ui` and by code outside the shell.
 - The browser reads the data. The Next server does not call the API for data, it only forwards `/api` requests.
-- Follow the design system in `docs/design-system/` (foundations and component specs); use its tokens, no ad-hoc colours or sizes.
-- One density: control, row and text sizes come from the design system's foundations, with no local overrides; bounded contrast, no pure white and no pure black, in both themes.
+- Follow the catalogue in `apps/storybook` (the rule pages in `src/pages/`, a component's rules in its story); use the theme tokens of `packages/ui/src/styles.css`, no ad-hoc colours or sizes.
+- One density: control, row and text sizes come from those tokens, with no local overrides; bounded contrast, no pure white and no pure black, in both themes.
 - Log through `src/lib/logger.ts`.
 - A UI piece or hook logic seen a second time (load error with retry, paged list, reload on a live event, form submit, pending button, confirm dialog) becomes one shared component or hook; a library primitive used in more than one place gets one wrapper in `src/components/ui/`.
 - `src/components/`, `src/lib/` and `src/hooks/` know no feature: a feature's variant, error parsing or form rule lives in its feature.
@@ -35,4 +35,4 @@ The web interface on Next.js: the shared shell with the chat and the user's sect
 ## More
 
 - [Code system](../../docs/code-system/README.md): [shell-route.md](../../docs/code-system/patterns/shell-route.md), [interface-text.md](../../docs/code-system/patterns/interface-text.md)
-- [docs/design-system/README.md](../../docs/design-system/README.md)
+- [apps/storybook/CLAUDE.md](../storybook/CLAUDE.md): the catalogue and how to write a story

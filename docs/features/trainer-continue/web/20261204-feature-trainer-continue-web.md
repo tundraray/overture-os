@@ -39,7 +39,7 @@ temporary: true
 - DD §Contract Definitions, «Как ошибки доходят до сотрудника» — reproduce exactly: какой код в каком месте даёт какую причину, когда вид перечитывается, что остаётся за MC-7
 - design-server.md §Contract Definitions — consumes: `training.closedReason`, `training.agentName`, правило `chat.retryable`, сводка прогона без `canSend` и `closedReason`, `TRAINER_NOT_ACCEPTING` (причина в поле `reason`), `TEST_RUN_RUNNING` с `testRunId` и `testRunTitle`
 - `uxrd.md` TN-01, TN-02, TN-05 («Где стоит»), TN-07 (таблица состояний), Accessibility, Responsive Behavior (строка «Тренер работает» и строка закрытия), MC-1, MC-2, MC-3, MC-4 (объявление) — reproduce exactly; create-and-test UXRD MC-4 (строка «Тренер работает», подсказки прогона, строка «Вы выбрали агента…»); turn-context UXRD TC-04 и MC-7 (блок «Повторить»)
-- `docs/design-system/components/model-picker.md` — кнопка в поле и в строке; chat-shell UXRD TH-04 (поле), TH-08 (блок ошибки)
+- `apps/storybook/src/conversation/model-picker.stories.tsx` — кнопка в поле и в строке; chat-shell UXRD TH-04 (поле), TH-08 (блок ошибки)
 
 #### Work Items
 - [x] 1. Беседа, вид которой — корень дерева обучения (обучение или прогон), получает внизу один компонент `TrainerFooter`. Пустая причина — поле, `working` — строка «Тренер работает» с кнопкой модели слева от «Стопа», `taken` — прежняя строка о выбранном агенте со ссылкой, `agent_deleted` — строка MC-2 без кнопок. Зона приёма файлов работает, только пока причина пуста. Фокус при смене вида, порядок Tab, роль `status` у строки закрытия и строка ошибки «Стопа» — по UXRD. Конец прогона объявляется прежним текстом, конец обучения — MC-4 «Обучение закончено: {статус}», статус берётся из чтения `TrainingView` — covers KD-1, Invariant 1, DC-1, DC-2, AC-01.3 – AC-01.5, AC-08.2, AC-08.3
@@ -79,7 +79,7 @@ Files changed: `apps/web/src/features/chat/thread/trainer-footer.tsx` (был `t
 - DD KD-4; C3 «web — низ беседы тренера отправляет», последний пункт; Invariant 3 — implements
 - turn-context design-web.md KD-1 — consumes: прежняя команда стора ленты сохраняет выбор, путь сохранения не меняется
 - `uxrd.md` KD-4, KD-6, TN-05, TN-06, TN-07, Responsive Behavior (поле уже 480 px), MC-5 — reproduce exactly
-- `docs/design-system/components/model-picker.md` — вариант «Беседа тренера», компактный вид — reproduce exactly
+- `apps/storybook/src/conversation/model-picker.stories.tsx` — вариант «Беседа тренера», компактный вид — reproduce exactly
 
 #### Work Items
 - [x] 1. `ModelPicker` сам ставит в меню подсказку MC-5, когда вид беседы — корень дерева обучения. Нового свойства у компонента нет — covers KD-4, второй абзац, AC-07.3 (видимая часть), TN-05
@@ -115,7 +115,7 @@ Files changed: `apps/web/src/features/chat/model-choice.ts`, `apps/web/src/featu
 - DD KD-5, KD-6; C3 «web — лента и вкладка беседы обучения: карточки и итог»; Invariant 4 — implements
 - design-server.md §Contract Definitions — consumes: «Раунд обучения в истории тренера» (где начинается и кончается раунд, успешный результат `retrain`), «Запись `notice`: новое поле» (`trainingRound`), `training.agentName`, `training.round`, `TrainingView` (`round`, `startedAt`, `spentUsd`, `capUsd`)
 - `uxrd.md` TN-03, TN-04, MC-4 (карточка и строка вкладки), Screen 1, Screen 4; self-learning UXRD MC-10, MC-11 (подсказка «Чтобы продолжить…») — reproduce exactly
-- `docs/design-system/components/compact-card.md` (вид «Проверка, обучение»), `agent-status.md` (статусы обучения) — reproduce exactly
+- `apps/storybook/src/cards/compact-card.stories.tsx` (вид «Проверка, обучение»), `agent-status.stories.tsx` (статусы обучения) — reproduce exactly
 
 #### Work Items
 - [x] 1. Лента беседы обучения ставит первую карточку `trainingCard` в начало, когда окно истории дошло до начала беседы. Каждую следующую она ставит у успешного результата `retrain`: отказ `retrain` карточки не даёт. Запись `notice` с `trainingRound` лента показывает лёгкой строкой итога без раскрытия, и та же запись даёт итог карточке своего обучения. Заголовок карточки берёт имя из `training.agentName`. Номер считается назад от последней карточки: у последней — `training.round`, у каждой более ранней — на единицу меньше. Со второго обучения заголовок — MC-4 — covers KD-5, DC-3, AC-03.2, AC-03.5, AC-08.4, Invariant 4

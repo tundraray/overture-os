@@ -18,7 +18,7 @@ export function focusChecked(container: HTMLElement | null): void {
 }
 
 /**
- * A radio choice saved at once (settings-form, saving in place), with its hint or failure line under it. A refusal
+ * A radio choice saved at once, with its hint or failure line under it. A refusal
  * checks the saved option again and keeps the focus on it. While saving the group is marked unavailable but not
  * `disabled`, which would drop the focus.
  */

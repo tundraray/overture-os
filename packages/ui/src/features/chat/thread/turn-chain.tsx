@@ -151,7 +151,7 @@ const useGroupParts = (group: ThreadGroupPart): readonly PartState[] =>
   );
 
 /**
- * The turn's chain (run-activity.md): the summary, then along the guide line the step segments, which only
+ * The turn's chain: the summary, then along the guide line the step segments, which only
  * the open chain shows, and the results, which stay in view. A chain of one step is that step's own row:
  * the summary hides and the step shows, in the same tree, so open rows survive a second step. A search target among its
  * steps opens it. `thought` — what the agent thinks about now: the going turn's summary while no call runs.

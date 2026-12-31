@@ -143,7 +143,8 @@ type FixtureEntryKind =
   | 'child_report'
   | 'model_answer'
   | 'tool_result'
-  | 'event';
+  | 'event'
+  | 'notice';
 
 type EntryContent<K extends FixtureEntryKind> = Extract<
   HistoryEntry,
@@ -198,6 +199,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     sources: [],
   },
   event: { event: 'interrupted', reason: null, model: null },
+  notice: { text: 'Notice' },
 };
 
 /** A history entry of `kind` at `seq`, stamped `seq` seconds after FIXTURE_TIME; `content` overrides the defaults. */

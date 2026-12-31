@@ -15,7 +15,7 @@ import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
 
 import { cn } from '../lib';
 
-/** Part 9: the line after a failed send of the decision. */
+/** The line after a failed send of the decision. */
 export function ErrorLine({ children }: { children: ReactNode }) {
   return (
     <p
@@ -56,7 +56,7 @@ export type WaitingCardProps = {
 };
 
 /**
- * A card in the stack "Waiting for your answer" (message-queue.md, parts 4–7): the stack's head, then the card's body,
+ * A card in the stack "Waiting for your answer": the stack's head, then the card's body,
  * which scrolls, and its row of actions pinned under it. A folded card keeps its body mounted and hidden, so a draft
  * or marked answers survive folding.
  */
@@ -68,14 +68,14 @@ export function WaitingCard({
   narrow,
   onKeyDown,
 }: {
-  /** The card's group name (decision-card.md, Accessibility). */
+  /** The card's group name. */
   label: string;
   state: 'open' | 'editing';
   body: ReactNode;
   actions: ReactNode;
   /**
-   * Below 480 px: the buttons stand in a full-width column (decision-card.md, Sizes), stay a wrapping row, or — a form
-   * step (question-card.md, «Ширина < 480 px») — stay one row 12 px under the body.
+   * Below 480 px: the buttons stand in a full-width column, stay a wrapping row, or — a form
+   * step — stay one row 12 px under the body.
    */
   narrow: 'column' | 'row' | 'form';
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
@@ -133,8 +133,7 @@ export function WaitingCard({
 
 /**
  * Sending a card's decision: the pressed button while sending and the failure for the error line. The caller gives the
- * decision's type. An answered card leaves the stack with the re-read; the stack moves the focus (message-queue.md,
- * «Фокус в стопке»).
+ * decision's type. An answered card leaves the stack with the re-read; the stack moves the focus.
  */
 export function useDecisionSend<Which extends string, Decision>(
   onDecide: (decision: Decision) => Promise<void>,

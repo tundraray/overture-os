@@ -92,7 +92,7 @@ export function useProjectOfMatch(match: ConversationMatch | null): {
 }
 
 /**
- * What a match row says (search-result.md): the title, the date — «Archived · » before it for an archived
+ * What a match row says: the title, the date — «Archived · » before it for an archived
  * conversation — the project, the where-found line and the accessible name. The sidebar's row and the palette's read it.
  */
 export function useMatchText(match: ConversationMatch, now: Date) {

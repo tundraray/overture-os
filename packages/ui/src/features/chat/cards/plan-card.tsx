@@ -16,11 +16,11 @@ import { useFeedSelector } from '../feed/feed-context';
 
 import { CompactCard } from './compact-card';
 
-/** compact-card.md, part 5: five tasks show, the rest fold under «N more». */
+/** Five tasks show, the rest fold under «N more». */
 const PLAN_CARD_VISIBLE_TASKS = 5;
 
 /**
- * The plan card on the place of the turn's first task-list call (compact-card.md, «План»):
+ * The plan card on the place of the turn's first task-list call:
  * the conversation's current list from the feed owner's context, so every plan card of the conversation shows the same
  * list and changes with it; «Открыть» selects the tab «Plan», also when the list did not read, wherever the tab is.
  */

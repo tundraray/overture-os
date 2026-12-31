@@ -48,7 +48,7 @@
 
 #### KD-5: Одно окно решения — карточка в стопке ожидания
 
-Блок инструмента `ToolFallback` (`tool-fallback.aui.tsx`) рисуется по [tool-call.md](../../design-system/components/tool-call.md): исход, сервер, время, строка причины отказа. Вызов инструмента со своим видом рисует запись реестра видов ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1), а вызов, который ждёт решения, — снова `ToolFallback`. Своего подтверждения нет ни у одного вида вызова: изменяющие действия и брифы решают только карточки решения в стопке ожидания, иначе для одного вызова было бы две кнопки «Подтвердить».
+Блок инструмента `ToolFallback` (`tool-fallback.aui.tsx`) рисуется по [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx): исход, сервер, время, строка причины отказа. Вызов инструмента со своим видом рисует запись реестра видов ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1), а вызов, который ждёт решения, — снова `ToolFallback`. Своего подтверждения нет ни у одного вида вызова: изменяющие действия и брифы решают только карточки решения в стопке ожидания, иначе для одного вызова было бы две кнопки «Подтвердить».
 
 #### KD-6: Тексты, которых нет в UXRD
 
@@ -87,7 +87,7 @@
 
 **Constraints**
 
-- Всё внутри оболочки chat-shell; спецификации дизайн-системы и UXRD реализуются как написаны, `foundations.md` задаёт движение: смена статуса не мигает и не меняет высоту.
+- Всё внутри оболочки chat-shell; спецификации дизайн-системы и UXRD реализуются как написаны, `apps/storybook/src/pages/motion.mdx` задаёт движение: смена статуса не мигает и не меняет высоту.
 - Логи — только через `logger` из `src/lib/logger.ts`, который пишет в консоль и `@sentry/nextjs`. Тела ответов и тексты сообщений не логируются.
 - Тесты — немного, только главный путь каждой поверхности с MSW ([Test Strategy](#test-strategy)).
 
@@ -103,7 +103,7 @@ Follows the [code system](../../code-system/README.md). Новых паттер�
 | `FeedStore`, `settledFeed`, `liveTail`, `useFeedRuntime` | — | new — KD-1, KD-3 | одно хранилище для беседы и агента |
 | `ChatRuntimeProvider`, `MainView`, `ChatHeader`, `ChatShell` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | строка связи |
 | `Thread`, `Composer`, `AssistantMessage`, `UserMessage` | — | extended | «Прервать», лоток, части `data-*`, подписи источника |
-| `ToolFallback` | — | extended — KD-5 | по tool-call.md, без подтверждения |
+| `ToolFallback` | — | extended — KD-5 | по tool-call.stories.tsx, без подтверждения |
 | `UserMenu`, `DeleteThreadDialog` | — | extended | SP-01, MC-26 |
 | `AgentStatus`, `ActionCard`, `BriefCard`, `QueueTray`, `ConversationAgents` с `AgentRow`, `ConnectionBar`, `Announcer`, `AgentTab` с `AgentTabHeader` и `AgentChat`, `InheritedHistory` | — | new | спецификации дизайн-системы и UXRD; `AgentTab` — вид `agent` вкладок панели ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-6) |
 | `TurnChain`, `SubagentBlock` с копиями `SubagentList` и `AgentHandoff` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | reused | цепочка хода, агенты шага и их отчёты ([chat-aui-model design-timeline.md](../chat-aui-model/design-timeline.md)) |
@@ -230,14 +230,14 @@ flowchart TB
 | Ответ модели с вызовами | `AssistantMessage`, `ToolFallback` | `model_answer` и `tool_result` по `callId`; исход, сервер, время и причина — в `artifact` части `tool-call` |
 | Ответ, который пишется | `AssistantMessage` со статусом `running` | черновик ответа из `delta` |
 | Агенты беседы | `ConversationAgents` над композером | узлы дерева из `children`: сначала ждущие решения, затем работающие и в очереди, затем остальные, новые выше |
-| Агенты шага (CV-01) | `SubagentBlock` под цепочкой хода: список `SubagentList` ([agent-run-card.md](../../design-system/components/agent-run-card.md)) | вызовы запуска шага с их `agentIds` и узлы дерева из `children`; вызов с несколькими агентами — один пункт делегирования |
+| Агенты шага (CV-01) | `SubagentBlock` под цепочкой хода: список `SubagentList` ([agent-run-card.stories.tsx](../../../apps/storybook/src/cards/agent-run-card.stories.tsx)) | вызовы запуска шага с их `agentIds` и узлы дерева из `children`; вызов с несколькими агентами — один пункт делегирования |
 | Карточка решения (CV-03) | `ActionCard` или `BriefCard` в стопке ожидания над композером | открытый `Confirmation` из `decisions`; бриф — вид `agents.brief` |
 | Отчёт (CV-02) | пункт `AgentHandoff` в блоке агентов на месте законченного агента; документы, названные отчётом, — карточками под списком | последний `child_report` агента, который лента кладёт в `artifact` вызова запуска |
 | Отчёт агента в его вкладке (AV-04) | `AssistantMessage` с подписью «Отчёт» | ответ модели без вызовов, которым агент закончил ход |
 | Строка события (MC-14) | `AgentStatus`, вариант «Строка события» | `event`; сбой модели корня беседы — блок TH-08 |
 | Лоток (CV-04) | `QueueTray` | `pending` и оптимистичные записи |
 
-Запись `compaction` — для модели, в ленте её нет; отметку сжатия показывает `event` `compacted`. Из записей `notice` в ленту попадают отказ закончить ответ — без отчёта финального сабагента или, у тренера, при незакрытых задачах его модели ([deep-agents/design-task-list.md](../deep-agents/design-task-list.md), Список тренера) — и итог раунда обучения. Строка события и документы доходят до assistant-ui частями `data-*`. Ход рисует `AssistantMessage` через `MessagePrimitive.GroupedParts`: рассуждения и общие строки вызовов собраны в одну свёрнутую цепочку вверху хода (`TurnChain`, [run-activity.md](../../design-system/components/run-activity.md)), вызовы запуска одного шага и документы их агентов — в блок агентов этого шага (`SubagentBlock`), а тексты, вызовы с видом класса `card` или `answer` и ждущий решения вызов стоят под цепочкой в порядке хода ([chat-aui-model design-timeline.md](../chat-aui-model/design-timeline.md), KD-2, KD-3).
+Запись `compaction` — для модели, в ленте её нет; отметку сжатия показывает `event` `compacted`. Из записей `notice` в ленту попадают отказ закончить ответ — без отчёта финального сабагента или, у тренера, при незакрытых задачах его модели ([deep-agents/design-task-list.md](../deep-agents/design-task-list.md), Список тренера) — и итог раунда обучения. Строка события и документы доходят до assistant-ui частями `data-*`. Ход рисует `AssistantMessage` через `MessagePrimitive.GroupedParts`: рассуждения и общие строки вызовов собраны в одну свёрнутую цепочку вверху хода (`TurnChain`, [run-activity.stories.tsx](../../../apps/storybook/src/feed/run-activity.stories.tsx)), вызовы запуска одного шага и документы их агентов — в блок агентов этого шага (`SubagentBlock`), а тексты, вызовы с видом класса `card` или `answer` и ждущий решения вызов стоят под цепочкой в порядке хода ([chat-aui-model design-timeline.md](../chat-aui-model/design-timeline.md), KD-2, KD-3).
 
 ### Runtime Flows
 
@@ -501,9 +501,9 @@ sequenceDiagram
 
 **Компоненты дизайн-системы** — свойства соответствуют частям спецификаций, без своего состояния данных:
 
-- `AgentStatus` — статус и вариант; все вращающиеся иконки получают отрицательную задержку анимации от общего времени страницы, поэтому вращаются в одной фазе ([agent-status.md](../../design-system/components/agent-status.md)).
-- `SubagentBlock` — вызовы запуска одного шага (`agentIds`, отчёты, аргументы); узлы `AgentNode` он берёт из `children` вида своей ленты. Вызов, агента которого в дереве ещё нет, стоит крутящимся пунктом с именем из аргументов ([agent-run-card.md](../../design-system/components/agent-run-card.md)).
-- `ActionCard`, `BriefCard` — `Confirmation` и обработчик решения; исход отправки — локальное состояние карточки, правка брифа и её проверка — локальное состояние `BriefCard` ([decision-card.md](../../design-system/components/decision-card.md)).
+- `AgentStatus` — статус и вариант; все вращающиеся иконки получают отрицательную задержку анимации от общего времени страницы, поэтому вращаются в одной фазе ([agent-status.stories.tsx](../../../apps/storybook/src/layout/agent-status.stories.tsx)).
+- `SubagentBlock` — вызовы запуска одного шага (`agentIds`, отчёты, аргументы); узлы `AgentNode` он берёт из `children` вида своей ленты. Вызов, агента которого в дереве ещё нет, стоит крутящимся пунктом с именем из аргументов ([agent-run-card.stories.tsx](../../../apps/storybook/src/cards/agent-run-card.stories.tsx)).
+- `ActionCard`, `BriefCard` — `Confirmation` и обработчик решения; исход отправки — локальное состояние карточки, правка брифа и её проверка — локальное состояние `BriefCard` ([decision-card.stories.tsx](../../../apps/storybook/src/decisions/decision-card.stories.tsx)).
 - `QueueTray` — записи лотка, признак «Заблокирован решением» и id карточки для «К запросу».
 - `ConversationAgents` — узлы `AgentNode` из `children` вида своей ленты и идущие скрипты; свёрнутый заголовок «Агенты · N» с числом ждущих и работающих, раскрытый список вложенный и прокручивается. Строку `AgentRow`, правило статуса и порядок дерево делит с виджетом «Агенты» «Обзора».
 - `ConnectionBar` — состояние связи `LiveStore`; высота 32 px, пока связь `lost`.

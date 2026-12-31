@@ -13,10 +13,10 @@ import { Button } from './button';
 import { HoverCard } from './popover';
 import { Skeleton } from './skeleton';
 
-/** From this share of the compaction threshold the ring and the bar turn to warning (conversation-meter.md). */
+/** From this share of the compaction threshold the ring and the bar turn to warning. */
 const SOON_SHARE = 0.8;
 
-/** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, 6 px between ring and cost (part 1). */
+/** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, 6 px between ring and cost. */
 const BUTTON =
   'h-8 gap-1.5 rounded-md px-2 text-caption font-normal tabular-nums text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-hover touch:h-10';
 
@@ -41,7 +41,7 @@ function fillOf(chat: Chat): Fill {
   };
 }
 
-/** The conversation's cost: «Money», and «< 0,01 $» under a cent (part 3). */
+/** The conversation's cost: «Money», and «< 0,01 $» under a cent. */
 function costText(format: Formatter, usd: number): string {
   return usd > 0 && usd < 0.01
     ? `< ${format.number(0.01, 'usd')}`
@@ -180,7 +180,7 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
 };
 
 /**
- * The variant «Строка в «Обзоре»» (conversation-meter.md): the model, the ring with the context's fill and the cost in
+ * The line of the «Overview» tab: the model, the ring with the context's fill and the cost in
  * one Caption line, not a button and without the card; from 80 % the note on near compaction under it. A screen reader
  * hears one phrase. `chat` is null while the conversation is unread: the line's skeleton.
  */
@@ -234,7 +234,7 @@ export const ConversationMeterLine: FC<{ chat: Chat | null }> = ({ chat }) => {
   );
 };
 
-/** A line of the card: UI label on the left, the value in tabular figures on the right (part 5). */
+/** A line of the card: UI label on the left, the value in tabular figures on the right. */
 const Row: FC<{ label: string; value: string }> = ({ label, value }) => (
   <p className="flex items-baseline justify-between gap-3 text-foreground">
     <span>{label}</span>
@@ -242,7 +242,7 @@ const Row: FC<{ label: string; value: string }> = ({ label, value }) => (
   </p>
 );
 
-/** The ring: 16 px, 2 px line, the `--border` track and an arc clockwise from the top as long as the share (part 2). */
+/** The ring: 16 px, 2 px line, the `--border` track and an arc clockwise from the top as long as the share. */
 const Ring: FC<{ share: number; tone: string }> = ({ share, tone }) => (
   <svg
     aria-hidden

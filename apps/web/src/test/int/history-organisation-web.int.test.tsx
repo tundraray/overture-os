@@ -21,8 +21,9 @@ import {
 } from '@overture-os/contracts/testing';
 
 import { conversationWithTurns } from '@/test/fixtures';
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };

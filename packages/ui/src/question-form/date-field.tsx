@@ -36,7 +36,7 @@ function dayOf(value: string | undefined): Date | undefined {
 }
 
 /**
- * A date field (question-card.md, «Виды полей», «Дата»): a button 200 px wide (240 px with time) with the date by the
+ * A date field: a button 200 px wide (240 px with time) with the date by the
  * language's rules and the calendar icon; click, Enter, Space or Alt+↓ open the month's calendar in a popover. Days
  * outside the field's bounds are unavailable. With time, an «hh:mm» field stands under the calendar and picking a day
  * keeps the popover open; an optional field has «Clear» at the bottom.

@@ -73,7 +73,7 @@ export const STEP_LINES: ReadonlySet<unknown> = new Set([
 type ChainCounts = {
   /** Tool calls; a launch call stands in the subagent block, outside the chain. */
   calls: number;
-  /** Calls that ended in a tool error, a lost server or an unknown outcome (run-activity.md, «С ошибками»). */
+  /** Calls that ended in a tool error, a lost server or an unknown outcome. */
   failed: number;
   /**
    * Steps as the chain shows them: reasoning, text, calls and lines; reasoning parts next to each other are one row.

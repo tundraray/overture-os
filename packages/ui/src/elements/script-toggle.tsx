@@ -6,7 +6,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '../lib';
 
-/** Mono 12 / 18: up to 320 px in the tool-call block, whole in the decision card (tool-call.md). */
+/** Mono 12 / 18: up to 320 px in the tool-call block, whole in the decision card. */
 const CODE = {
   data: { block: 'max-h-80 overflow-auto text-mono', line: 'min-h-[18px]' },
   ui: { block: 'text-mono', line: 'min-h-[18px]' },
@@ -17,7 +17,7 @@ export type CodeDensity = keyof typeof CODE;
 /** The JavaScript line terminators: the card's lines are the lines the engine executes. */
 const LINE_TERMINATOR = /\r\n|[\n\r\u2028\u2029]/;
 
-/** The chevron disclosure of a code block, collapsed by default (tool-call.md). */
+/** The chevron disclosure of a code block, collapsed by default. */
 export function DisclosureButton({
   open,
   controls,
@@ -54,7 +54,7 @@ export function DisclosureButton({
   );
 }
 
-/** A code block with numbered lines, shown as it is (tool-call.md, argument rows). */
+/** A code block with numbered lines, shown as it is. */
 export function CodeLines({
   text,
   label,
@@ -106,7 +106,7 @@ export type ScriptToggleProps = {
 };
 
 /**
- * The value of the "Script" row (tool-call.md, argument rows): a disclosure, collapsed by default, that opens the
+ * The value of the "Script" row: a disclosure, collapsed by default, that opens the
  * whole script as a code block on its own line under the row. Renders the row's
  * `dd` parts, so it stands in a `dl` right after the row's `dt`.
  */

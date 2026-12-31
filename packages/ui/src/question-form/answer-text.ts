@@ -13,7 +13,7 @@ import {
 import type { Formatter } from '../lib';
 
 /**
- * A form date by the language's rules, the month a word (foundations.md, Language & Formats): «15 дек. 2026 г.», with
+ * A form date by the language's rules, the month a word: «15 дек. 2026 г.», with
  * time «15 дек. 2026 г., 14:30». The value names a wall-clock day, so it is read and printed in UTC.
  */
 export function formatFormDate(
@@ -50,9 +50,9 @@ function answerParts(form: Form): AnswerPart[] {
 }
 
 /**
- * The answer of a step with options or of a field as the review and the receipt show it (question-card.md, «Квитанция
- * в ленте», «Ответы»): chosen labels joined by commas, «Own answer: {text}», a number with its unit, a date by the
- * language's rules, a checkbox «yes» or «no»; null — no answer.
+ * The answer of a step with options or of a field as the review and the receipt show it: chosen labels joined by
+ * commas, «Own answer: {text}», a number with its unit, a date by the language's rules, a checkbox «yes» or «no»; null
+ * — no answer.
  */
 function useAnswerText(): (
   part: ChoiceStep | FormField,

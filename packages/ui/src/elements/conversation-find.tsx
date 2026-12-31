@@ -283,7 +283,7 @@ function FindBar({
 
 /**
  * The counter: the opened match's number of all loaded ones, «+» while more can come; the search's word while it runs,
- * «No matches», or the failure in `--destructive`. A polite status, so each step is heard (Accessibility).
+ * «No matches», or the failure in `--destructive`. A polite status, so each step is heard.
  */
 function Counter({
   find,

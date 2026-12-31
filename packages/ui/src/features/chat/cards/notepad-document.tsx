@@ -64,7 +64,7 @@ export function useThreadDocuments(
 }
 
 /**
- * A notepad document in the feed (artifact-card.md): its title and "Document · v{version} · {time}", "Writing… · {N}
+ * A notepad document in the feed: its title and "Document · v{version} · {time}", "Writing… · {N}
  * characters" while the run writes it, the proposal's line while one waits; the whole card opens the document's tab.
  * While the chat agent writes a part of the document, whichever turn the card stands in, the part's text arrives under
  * the line. A document without a number yet, a deleted one and an inherited one — which stays in the source conversation

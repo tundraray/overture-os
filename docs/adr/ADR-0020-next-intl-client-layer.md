@@ -20,7 +20,7 @@ Accepted (2026-11-22).
 - форматирование дат и чисел через `Intl` на языке страницы;
 - проверка ключей компилятором.
 
-Ограничения задают соседние решения. Язык не входит в адрес страницы, а сервер Next выбирает его сам по cookie `aos_locale` и заголовку `Accept-Language` ([design-web.md](../features/i18n/design-web.md), KD-2). Весь текст сегодня живёт в клиентских компонентах; серверных файлов с текстом два — корневой макет и страница входа, — и их текст переезжает в клиентские компоненты. Приложение работает на `next` 16.4.6 и `react` 19.3.1, собирается Turbopack и включает `cacheComponents: true`. Даты показываются в часовом поясе браузера, а не сервера ([foundations.md](../design-system/foundations.md), «Часовой пояс — браузера»).
+Ограничения задают соседние решения. Язык не входит в адрес страницы, а сервер Next выбирает его сам по cookie `aos_locale` и заголовку `Accept-Language` ([design-web.md](../features/i18n/design-web.md), KD-2). Весь текст сегодня живёт в клиентских компонентах; серверных файлов с текстом два — корневой макет и страница входа, — и их текст переезжает в клиентские компоненты. Приложение работает на `next` 16.4.6 и `react` 19.3.1, собирается Turbopack и включает `cacheComponents: true`. Даты показываются в часовом поясе браузера, а не сервера ([formats.mdx](../../apps/storybook/src/pages/formats.mdx), «Часовой пояс — браузера»).
 
 **Почему это архитектурное решение.**
 
@@ -94,6 +94,6 @@ next-intl даёт все три вещи: `useTranslations`, `useFormatter` и 
 - [design-web.md](../features/i18n/design-web.md) — KD-1, KD-2, KD-5, Part (Constraints), «Порядок работы по областям», L1-сценарии
 - [prd.md](../features/i18n/prd.md) — FR-01, FR-02, FR-04
 - [interface-text.md](../code-system/patterns/interface-text.md)
-- [foundations.md](../design-system/foundations.md) — «Часовой пояс — браузера»
+- [formats.mdx](../../apps/storybook/src/pages/formats.mdx) — «Часовой пояс — браузера»
 - [next-intl, Configuration](https://next-intl.dev/docs/usage/configuration)
 - [i18next, JSON format](https://www.i18next.com/misc/json-format)

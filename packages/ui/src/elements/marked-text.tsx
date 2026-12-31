@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { MarkedText } from '@overture-os/contracts';
 
 /**
- * The text with each found range in `mark` (search-result.md, Accessibility): weight and colour, no fill.
+ * The text with each found range in `mark`: weight and colour, no fill.
  * Ranges come from the API as data, so the text is never parsed as HTML. «Мои промпты» draws its found words with it.
  */
 export function MarkedTextView({ text, marks }: MarkedText): ReactNode {

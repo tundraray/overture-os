@@ -1,5 +1,5 @@
 /**
- * How each block of a Markdown text looks (foundations, answer text). The reading view and the block editor both take
+ * How each block of a Markdown text looks. The reading view and the block editor both take
  * these, so a text looks the same while it is read and while it is edited.
  */
 

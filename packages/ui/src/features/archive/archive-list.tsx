@@ -87,7 +87,7 @@ export function ArchiveList({
   );
 }
 
-/** The archive search's matches, variant «Найдено», with its states. */
+/** The archive search's matches with its states. */
 export function FoundRows({
   store,
   state,

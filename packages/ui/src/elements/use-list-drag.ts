@@ -14,7 +14,7 @@ import { SECTION_HEADER_ATTRIBUTE } from './section-header';
 /** Holds the section id on a section's group: the drop target of a drag. */
 export const SECTION_GROUP_ATTRIBUTE = 'data-section-group';
 
-/** history-group.md: a press becomes a drag after this move. */
+/** A press becomes a drag after this move. */
 const DRAG_THRESHOLD_PX = 4;
 
 /**

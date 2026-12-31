@@ -6,8 +6,8 @@ const MARK_END = '\u0002';
 const ELLIPSIS = '…';
 
 /**
- * The longest fragment, without its «…»: two lines of the result row at the widest sidebar, with room to spare
- * (search-result.md: at most two lines). One huge token of a result is cut to it.
+ * The longest fragment, without its «…»: two lines of the result row at the widest sidebar, with room to spare. One
+ * huge token of a result is cut to it.
  */
 const SNIPPET_MAX_LENGTH = 160;
 /**

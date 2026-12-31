@@ -1,7 +1,7 @@
 /*
  * The question flow of the assistant-ui catalogue (registry item `elements-question-flow`), adapted from its Tool UI original
- * (`question-flow`, https://github.com/assistant-ui/tool-ui) to question-card.md. The form owns the answers, so the element's
- * self-committing selection and its receipt are not used: the outcome stands on the call's row in the feed.
+ * (`question-flow`, https://github.com/assistant-ui/tool-ui) to the question card. The form owns the answers, so the
+ * element's self-committing selection and its receipt are not used: the outcome stands on the call's row in the feed.
  *
  * MIT License
  *
@@ -54,11 +54,11 @@ const CHIP: Record<FlowStepState, string> = {
 };
 
 /**
- * The progress of a form of several steps (question-card.md, part 6): a 2 px line along the top edge filled up to the
+ * The progress of a form of several steps: a 2 px line along the top edge filled up to the
  * current step, then the step chips in a row — a `tablist`, one Tab stop, ←/→ move between the chips that open — and
  * «{N} / {M}» on the right. It stays pinned to the top while the body scrolls. Below 480 px only the line stays, at the
  * body's top edge, over the body's 8 px top padding (sticky keeps inside the padding, so `top` moves up with the
- * margin): the step's heading carries the counter (question-card.md, «Ширина < 480 px»).
+ * margin): the step's heading carries the counter.
  */
 export function QuestionFlow({
   steps,

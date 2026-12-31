@@ -28,7 +28,7 @@ type SelectProps = FieldInputProps<readonly string[]> & {
   field: SelectFormField;
 };
 
-/** Up to four short options read at a glance as segments (question-card.md, «Виды полей»). */
+/** Up to four short options read at a glance as segments. */
 const SEGMENTS_MAX = 4;
 const SEGMENT_LABEL_MAX = 16;
 /** Past twelve options the list opens with a search. */
@@ -62,7 +62,7 @@ function SegmentsSelect({
 }
 
 /**
- * Segments while they fit one row, else the list (question-card.md, «Виды полей»): an inert copy of the row, out of
+ * Segments while they fit one row, else the list: an inert copy of the row, out of
  * the flow, gives the width the segments need, measured against the field's column as it resizes.
  */
 function FittingSegments(props: SelectProps) {
@@ -327,7 +327,7 @@ function SearchSelect({
 }
 
 /**
- * A list field by its size (question-card.md, «Виды полей»): segments for up to four short options of one answer, a
+ * A list field by its size: segments for up to four short options of one answer, a
  * list of the component set for up to twelve and for segments that do not fit one row, checkbox chips for up to twelve with several answers, and a list with a
  * search past twelve.
  */

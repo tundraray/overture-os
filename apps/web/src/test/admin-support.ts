@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/react';
-import { HttpResponse } from 'msw';
 import type { SetupServer } from 'msw/node';
 import { afterEach, expect, onTestFinished } from 'vitest';
 
 import type { LogFields, Logger, LogLevel } from '@overture-os/common';
+
+import { apiError } from './api-error';
 
 // Test support of the admin panel's integration tests. This module must not import
 // `@/lib/logger`: the logger mock below loads it from inside `vi.mock('@/lib/logger', ...)`.
@@ -209,18 +210,6 @@ export function expectNowhere(
 
 // ---------------------------------------------------------------------------------------------------
 // The fake backend and what the page sent to it
-
-/** A refusal as the API answers it; `extra` holds the fields a refusal adds to the common three. */
-export const apiError = (
-  status: number,
-  errorCode: string,
-  message: string,
-  extra: Record<string, unknown> = {},
-): Response =>
-  HttpResponse.json(
-    { statusCode: status, message, errorCode, ...extra },
-    { status },
-  );
 
 /** A contract schema, as far as the fake backend uses it. */
 type BodySchema<Body> = {

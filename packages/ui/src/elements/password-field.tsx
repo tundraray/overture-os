@@ -76,7 +76,7 @@ export type PasswordFieldProps = {
   panel?: boolean;
 };
 
-/** A hidden-input password field with its show button and field error (settings-form, field error). */
+/** A hidden-input password field with its show button and field error. */
 export function PasswordField({
   id,
   label,

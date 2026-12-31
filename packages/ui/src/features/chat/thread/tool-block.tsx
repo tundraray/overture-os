@@ -293,7 +293,7 @@ export function ToolBlock({
       ? notepadTitle(toolName, args, result)
       : null;
 
-  /** The technical part of a titled MCP tool, or the bare server of an untitled one (tool-call.md, part 4). */
+  /** The technical part of a titled MCP tool, or the bare server of an untitled one. */
   const technicalName = technicalNameOf(
     server,
     toolName,

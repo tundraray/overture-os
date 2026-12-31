@@ -10,7 +10,7 @@ import { ScriptToggle } from './script-toggle';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
 
-/** Value text: Data in the tool-call block, UI in the decision card (tool-call.md, argument rows). */
+/** Value text: Data in the tool-call block, UI in the decision card. */
 const VALUE_TEXT = {
   data: 'text-caption',
   ui: 'text-ui',
@@ -121,7 +121,7 @@ export type ValueRowsProps = {
 };
 
 /**
- * The arguments or the result of a tool call for the user (tool-call.md, argument rows):
+ * The arguments or the result of a tool call for the user:
  * rows «label — value» as a description list and, for the arguments, a collapsed disclosure that opens
  * the exact JSON under the rows. Shared by the tool-call block and the decision card.
  */

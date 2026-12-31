@@ -14,7 +14,7 @@ import {
 
 /**
  * What the user marked on a `choice` step: the chosen labels, whether "Other" is chosen, and the text of its field —
- * kept while "Other" is not chosen, but then not sent (question-card.md, «"Другое" не выбрано»).
+ * kept while "Other" is not chosen, but then not sent.
  */
 export type ChoiceDraft = {
   readonly selected: readonly string[];
@@ -40,7 +40,7 @@ export const EMPTY_CHOICE: ChoiceDraft = {
   otherText: '',
 };
 
-/** A field's draft before the user touches it: its default as a value, not a placeholder (question-card.md, part 12). */
+/** A field's draft before the user touches it: its default as a value, not a placeholder. */
 function initialField(field: FormField): FieldDraft {
   switch (field.kind) {
     case 'text':
@@ -56,7 +56,7 @@ function initialField(field: FormField): FieldDraft {
   }
 }
 
-/** The first draft of a form: only the defaults are marked (question-card.md, States «Ждёт»). */
+/** The first draft of a form: only the defaults are marked. */
 export function initialDraft(form: Form): FormDraft {
   return {
     choices: {},

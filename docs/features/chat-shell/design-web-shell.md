@@ -67,7 +67,7 @@
 - Единственный источник правды о списке бесед — рантайм assistant-ui, о ленте — её хранилище; `ShellStatus` хранит только то, чего нет у них (KD-1, KD-2).
 - Next 16 с `cacheComponents`: страницы группы `(chat)` возвращают `null` и не читают `params` (KD-3).
 - `@assistant-ui/react` 0.15.40, `@assistant-ui/react-markdown` 0.14.27 и `@assistant-ui/tap` 0.9.28 закреплены точно: веб опирается на поведение списка бесед и внешнего хранилища, проверенное на этих версиях.
-- Тексты интерфейса — из каталогов next-intl на двух языках ([i18n design-web.md](../i18n/design-web.md)); в компонентах только семантические токены ([foundations.md](../../design-system/foundations.md)); уровень доступности — WCAG 2.1 AA.
+- Тексты интерфейса — из каталогов next-intl на двух языках ([i18n design-web.md](../i18n/design-web.md)); в компонентах только семантические токены ([introduction.mdx](../../../apps/storybook/src/pages/introduction.mdx)); уровень доступности — WCAG 2.1 AA.
 - Ошибка списка, истории или операции не ломает композер и «Новый чат».
 - Презентационные компоненты списка и шапки не знают о рантайме и тестируются по props.
 
@@ -722,7 +722,7 @@ stateDiagram-v2
 - **Мобильный первый кадр и шторка.** Десктопный сайдбар — `hidden md:block`; кнопки шапки различаются брейкпоинтами CSS. Шторка — base-ui `Drawer` со `swipeDirection="left"`: модальность, Esc, затемнение и закрытие свайпом.
 - **Вьюпорт.** `viewportFit: 'cover'`, `interactiveWidget: 'resizes-content'`; корень оболочки — `h-dvh`, подвал композера учитывает `safe-area-inset-bottom`.
 - **Шрифт.** Geist и Geist Mono с подмножествами `latin` и `cyrillic`.
-- **Токены.** Цвета, кольцо фокуса, `--destructive-foreground` и движение — [foundations.md](../../design-system/foundations.md); размеры оболочки в `globals.css`: `--thread-max-width: 48rem`, `--header-height: 3.5rem`.
+- **Токены.** Цвета, кольцо фокуса, `--destructive-foreground` и движение — [introduction.mdx](../../../apps/storybook/src/pages/introduction.mdx); размеры оболочки в `globals.css`: `--thread-max-width: 48rem`, `--header-height: 3.5rem`.
 
 ### Доступность
 

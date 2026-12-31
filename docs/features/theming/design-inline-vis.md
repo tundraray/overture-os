@@ -44,7 +44,7 @@
 
 #### KD-5: Цвета — значения токенов в документе при сборке и сообщение рамке при смене темы или режима
 
-Компонент читает токены у `<html>` и следит за сменой темы, режима и контраста по контракту движка ([design-engine.md](./design-engine.md#contract-definitions), «Тема на странице»). Список токенов — спецификация блока ([inline-visualization.md](../../design-system/components/inline-visualization.md), «Что страница получает от темы»); к ним добавляется `color-scheme` страницы.
+Компонент читает токены у `<html>` и следит за сменой темы, режима и контраста по контракту движка ([design-engine.md](./design-engine.md#contract-definitions), «Тема на странице»). Список токенов — спецификация блока ([inline-visualization.stories.tsx](../../../apps/storybook/src/cards/inline-visualization.stories.tsx), «Что страница получает от темы»); к ним добавляется `color-scheme` страницы.
 
 - Значения вписаны в документ при сборке, потому что скрипт модели читает цвета сразу при запуске, раньше любого сообщения.
 - При смене компонент присылает новые значения сообщением, а встроенный скрипт рамки ставит их на её `<html>`. Пересобрать `srcdoc` проще, но браузер тогда перезапускает страницу, и она теряет состояние, которое AC-12.2 требует сохранить. Те же значения уходят по событию `load` рамки, иначе смена между сборкой и запуском слушателя потерялась бы.
@@ -154,7 +154,7 @@ Follows the [code system](../../code-system/README.md) и [web.md](../../code-sy
 | блок визуализации со сборкой документа, хешами скриптов и встроенным скриптом рамки | — | new | готового компонента рамки или фрагмента в вебе нет |
 | `MarkdownText` в ленте, отчёте и документе блокнота | — | extended | передают набор языков с `inline-vis`; заголовок кода ответа доступен блоку |
 | `linkPolicy` | — | reused | решает, какой адрес из рамки идёт на подтверждение |
-| `ConfirmDialog` (`apps/web/src/components/admin/confirm-dialog.tsx`) | [inline-visualization.md](../../design-system/components/inline-visualization.md), «Подтверждение адреса» | extended | подтверждение адреса из рамки: необязательные `address`, `confirmVariant`, `returnFocus` (KD-9) |
+| `ConfirmDialog` (`apps/web/src/components/admin/confirm-dialog.tsx`) | [inline-visualization.stories.tsx](../../../apps/storybook/src/cards/inline-visualization.stories.tsx), «Подтверждение адреса» | extended | подтверждение адреса из рамки: необязательные `address`, `confirmVariant`, `returnFocus` (KD-9) |
 | заголовки страницы в `next.config.ts` | — | extended | `frame-src` только с оболочкой MCP App |
 | инструкция агента чата | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | одна строка (KD-7) |
 | каталоги текста | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | MC-9 … MC-13 |

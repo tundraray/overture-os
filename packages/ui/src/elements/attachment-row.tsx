@@ -7,7 +7,7 @@ import type { ComposerAttachment, FileRefusal } from '@overture-os/client';
 
 import { ComposerFileTile } from './conversation-file';
 
-/** The 24 px fade at a cut edge of the row (conversation-file.md, «In the composer»). */
+/** The 24 px fade at a cut edge of the row. */
 const FADE = '24px';
 
 /** Which edges of a sideways-scrolling row cut its content; measured again when the number of tiles changes. */

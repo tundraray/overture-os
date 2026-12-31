@@ -79,7 +79,7 @@ function recordViewOf(card: LibraryRecordCard): RecordView | null {
 }
 
 /**
- * The body of "Record" (decision-card.md, Variants): the name and the definition in its card variant on a create; the
+ * The body of "Record": the name and the definition in its card variant on a create; the
  * definition in its edit variant with what the edit changes on an edit — a new name stands above it, marked, since the
  * definition has no name row; the record label, its description and the phrase on a delete.
  */

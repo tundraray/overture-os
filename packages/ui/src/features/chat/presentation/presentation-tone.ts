@@ -1,4 +1,4 @@
-/** The text colour of a report status: the design system's status tokens. */
+/** The text colour of a report status: the theme's status tokens. */
 export const STATUS_TONE = {
   neutral: 'text-foreground',
   pending: 'text-muted-foreground',

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 
 import { cn } from '../lib';
 
-/** One turn of a working icon (foundations, Motion: one turn per second). */
+/** One turn of a working icon. */
 const SPIN_PERIOD_MS = 1000;
 
 /**
@@ -50,7 +50,7 @@ export function StatusGlyph({
 export const toneTransition = 'transition-colors duration-(--duration-fast)';
 
 /**
- * Cross-fades the slot content when the key changes after mount (150 ms, foundations: status change);
+ * Cross-fades the slot content when the key changes after mount (150 ms, a status change);
  * the first render does not fade, and reduced motion swaps at once.
  */
 export function FadeSlot({

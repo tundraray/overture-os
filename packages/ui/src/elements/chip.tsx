@@ -6,8 +6,8 @@ import { useTranslations } from 'use-intl';
 import { cn } from '../lib';
 
 /**
- * The chip variant, and the action chip with the action's icon and name and no hint; sent — without "✕" (record-label.md).
- * A mention's pill in the field is the same chip with its own names and a narrower name (mention.md, «В поле»).
+ * The chip variant, and the action chip with the action's icon and name and no hint; sent — without "✕".
+ * A mention's pill in the field is the same chip with its own names and a narrower name.
  */
 export function Chip({
   icon: Icon,
@@ -21,7 +21,7 @@ export function Chip({
 }: {
   icon: LucideIcon;
   name: string;
-  /** What follows the name and is never cut: a record's plugin (record-label.md, the chip variant), a document's version. */
+  /** What follows the name and is never cut: a record's plugin, a document's version. */
   detail?: string;
   title?: string;
   /** The group's accessible name; the name by default. */

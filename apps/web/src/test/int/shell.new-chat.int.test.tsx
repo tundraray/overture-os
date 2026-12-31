@@ -13,8 +13,9 @@ import {
 import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import { conversationWithTurns } from '@/test/fixtures';
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 

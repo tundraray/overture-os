@@ -39,9 +39,10 @@ import {
   deferred,
   type Deferred,
 } from '@/test/fixtures';
-import { server, threadListHandler } from '@/test/msw-server';
-import { saveAgentTab } from '@/test/panel';
+import { server } from '@/test/msw-server';
+import { savePanelTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 const THREAD = threadSummary({ id: 'a', title: 'Export' });
@@ -1150,7 +1151,12 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
     ];
 
     serveConversation(THREAD, conversationView({ thread: THREAD }));
-    saveAgentTab('a', { agentId: 'c1', name: 'Error search' });
+
+    savePanelTab('a', {
+      kind: 'agent',
+      agentId: 'c1',
+      name: 'Error search',
+    });
 
     const agents = serveAgents({
       c1: agentPageView({

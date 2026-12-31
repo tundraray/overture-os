@@ -1,0 +1,51 @@
+import { Markdown } from '@storybook/addon-docs/blocks';
+
+import { FormatExamples } from './specimens';
+
+# Language and formats
+
+The interface speaks English and Russian; the person chooses. These rules are for text the platform writes. Names and
+content from people, a model or an outside server are shown as they come.
+
+## Dates, numbers, money
+
+Use the shared formatters of `packages/ui/src/lib/formats.ts`. The examples below are those functions running.
+
+<FormatExamples />
+
+- **A date is never digits only:** the month is a word, so day and month cannot be confused.
+- **A 24-hour clock** in both languages: colleagues compare times of runs and logs, and the column keeps its width.
+- **The browser's time zone.** The language changes the look of a date, not the zone. Two exceptions print in UTC: the
+  month of spend and quotas, which the API counts in UTC, and a calendar day without a time.
+- **Money is always the dollar**, its sign where the language puts it. Spend has cents, a whole quota none, a catalogue
+  price every significant digit.
+- Numbers in lists and tables use tabular figures and align right.
+
+## Counted words
+
+A label with a number is one whole phrase with all the forms of the language (ICU `plural`): three in Russian, two in
+English. Never build it from pieces: word order differs, so the number, the word and the text around are translated
+together.
+
+## Long text
+
+The same meaning has a different length in each language, so no width is fitted to one language.
+
+<Markdown>{`
+| Element | A long label |
+|---|---|
+| Button, menu item, tab | The platform's label is not truncated or wrapped inside. A row of buttons wraps by whole buttons; a menu widens to its longest item |
+| A person's name inside a button label | Truncates at the end; the platform's words stay whole |
+| State badge, agent status | Not truncated; a long source wraps to a second line |
+| Data table header | Not truncated or wrapped; a table that does not fit scrolls inside its block |
+| Field label, hint, heading, message text | Wraps |
+| Sidebar item, conversation group label | Truncates at the end, full text in a tooltip |
+| Name of a record, server or model | Truncates by its component's rule, full text in a tooltip |
+| Tool name in a call block | Truncates at the end, full text in a tooltip |`}</Markdown>
+
+- A column, slot or button with a platform label takes the width of the longest label of the current language. Only an
+  icon slot has a fixed width.
+- No hyphenation. A word breaks only when it does not fit a line at all.
+
+See [state badge](?path=/docs/layout-state-badge--docs), [agent status](?path=/docs/layout-agent-status--docs) and
+[data table](?path=/docs/layout-data-table--docs).

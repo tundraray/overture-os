@@ -70,7 +70,7 @@ export function AssistantSection() {
       <h2 id={headingId} className="text-heading font-semibold">
         {t('heading')}
       </h2>
-      {/* settings-form: the fields stand at the column's left edge, no wider than 600 px. */}
+      {/* The fields stand at the column's left edge, no wider than 600 px. */}
       <form
         noValidate
         onSubmit={handleSubmit}

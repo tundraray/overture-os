@@ -25,14 +25,14 @@
 
 ## Design System
 
-Фича следует [дизайн-системе](../../design-system/README.md): новых цветов, движений и компонентов нет, лента и сайдбар — комфортная плотность.
+Фича следует [дизайн-системе](../../../apps/storybook/src/pages/introduction.mdx): новых цветов, движений и компонентов нет, лента и сайдбар — комфортная плотность.
 
 ### Component Inventory
 
 | Компонент | Спецификация | Статус | Примечание |
 |---|---|---|---|
-| Разделитель ленты | [feed-divider.md](../../design-system/components/feed-divider.md), вариант «Новое» | reused | Точка открытия беседы (LF-02) |
-| Форма настроек | [settings-form.md](../../design-system/components/settings-form.md), вариант «Сохранение на месте» | reused | Радиогруппа уровня в секции LF-04 |
+| Разделитель ленты | [feed-divider.stories.tsx](../../../apps/storybook/src/conversation/feed-divider.stories.tsx), вариант «Новое» | reused | Точка открытия беседы (LF-02) |
+| Форма настроек | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx), вариант «Сохранение на месте» | reused | Радиогруппа уровня в секции LF-04 |
 | Лента | chat-shell UXRD, TH-01, TH-05 | extended | Включена кнопка MC-41 сверху (LF-01) и строка ошибки на её месте; точка открытия (LF-02) |
 | Строка и меню «⋯» списка бесед | chat-shell UXRD, SB-06, SB-07 | extended | Подменю «Уведомления» (LF-05), метка «без уведомлений» (LF-06) |
 | Страница «Мой доступ» | enterprise-access UXRD, Screen 3 | extended | Секция «Уведомления» (LF-04) |
@@ -239,7 +239,7 @@ stateDiagram-v2
 **Раскладка**:
 
 - Заголовок — Heading, как у соседних секций. Строка о браузере — Body; кнопка `outline` `sm` под ней есть только в состоянии «Ещё не спрашивал», при условиях под Flow 1.
-- Радиогруппа — [форма настроек](../../design-system/components/settings-form.md), «Сохранение на месте»: сохраняет при выборе. Пояснение уровня — Caption `--muted-foreground` справа от названия, а ниже 640 px — под ним.
+- Радиогруппа — [форма настроек](../../../apps/storybook/src/controls/settings-form.stories.tsx), «Сохранение на месте»: сохраняет при выборе. Пояснение уровня — Caption `--muted-foreground` справа от названия, а ниже 640 px — под ним.
 - Радиогруппа доступна в любом состоянии браузера: уровень хранится за сотрудником и действует на других устройствах.
 
 **Screen states**:

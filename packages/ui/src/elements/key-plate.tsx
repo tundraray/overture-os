@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib';
 
 /**
- * One key as a plaque (shortcut-keys.md, «Плашка»): not interactive and hidden from a screen reader — the caller says
+ * One key as a plaque: not interactive and hidden from a screen reader — the caller says
  * the shortcut in words or in `aria-keyshortcuts`.
  */
 export function KeyPlate({

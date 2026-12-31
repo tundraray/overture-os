@@ -11,7 +11,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* A narrow window under a finger: the only place where sizes grow (design system, Spacing & Density). */
+/* A narrow window under a finger: the only place where sizes grow. */
 @custom-variant touch (@media (width < 48rem) and (pointer: coarse));
 
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
@@ -70,13 +70,13 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* The radius scale; no other radii exist (design system, Shape & Elevation). */
+  /* The radius scale; no other radii exist. */
   --radius-*: initial;
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.5);
-  /* The conversation's two steps: the user's bubble and the composer (foundations, Conversation). */
+  /* The conversation's two steps: the user's bubble and the composer. */
   --radius-2xl: 1.375rem;
   --radius-3xl: 1.625rem;
   /* Shadow values change with the mode, so utilities read the mode block's variables. */
@@ -132,7 +132,7 @@
 
 /*
  * Not inline: the touch rule below overrides the sizes on :root, and utilities read them through var(). The ten text
- * roles of the design system (foundations, Typography) are the only sizes: Tailwind's own steps are cleared.
+ * roles below are the only sizes: Tailwind's own steps are cleared.
  */
 @theme {
   --text-*: initial;
@@ -169,7 +169,7 @@
   --duration-fast: 150ms;
   --duration-normal: 200ms;
   --duration-panel: 220ms;
-  /* One shimmer sweep every 2 s (design system, Motion). */
+  /* One shimmer sweep every 2 s. */
   --shimmer-duration: 1600;
   --shimmer-repeat-delay: 400;
 
@@ -181,7 +181,7 @@
   --sidebar-row: 2rem;
   /* A message's action row with the 4 px above it. */
   --message-actions-row: 2rem;
-  /* The narrow column: 768 px of text between 20 px gutters (page-container, Variants & Sizes). */
+  /* The narrow column: 768 px of text between 20 px gutters. */
   --column-narrow: 50.5rem;
   --column-wide: 64rem;
   --column-gutter: 1.25rem;
@@ -260,7 +260,7 @@
   --ring: var(--primary);
 }
 
-/* Mode block: mix percentages, one per mode in every theme, and the shadows (design system, Shadows). */
+/* Mode block: mix percentages, one per mode in every theme, and the shadows. */
 :root,
 [data-theme] {
   --mix-state-hover: 5%;
@@ -304,7 +304,7 @@
 }
 
 /*
- * Colour themes (design system, Themes), chosen by data-theme. The selectors are not tied to <html>,
+ * Colour themes, chosen by data-theme. The selectors are not tied to <html>,
  * so a theme sample can draw another theme. «Graphite» also sits on :root: a page without the
  * attribute, or with an unknown value, is in the default theme. A dark block carries the attribute
  * and the dark class, so it outweighs the light block of every theme.
@@ -579,7 +579,7 @@
   }
 }
 
-/* A narrow window under a finger: text steps, shell sizes and 16 px fields (design system, Typography). */
+/* A narrow window under a finger: text steps, shell sizes and 16 px fields. */
 @media (width < 48rem) and (pointer: coarse) {
   :root {
     --text-micro: 0.75rem;
@@ -609,7 +609,7 @@
   * {
     @apply border-border;
   }
-  /* One focus ring everywhere: opaque, 2 px, 1 px outside (design system, Focus). */
+  /* One focus ring everywhere: opaque, 2 px, 1 px outside. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 1px;
@@ -627,7 +627,7 @@
   .app-content[hidden] {
     display: block !important;
   }
-  /* Lucide's 2 px line looks bolder than 13 px text (design system, Iconography). */
+  /* Lucide's 2 px line looks bolder than 13 px text. */
   .lucide {
     stroke-width: 1.75;
   }
@@ -711,7 +711,7 @@
 }
 
 /*
- * The conversation's rhythm (foundations, Conversation): rows of the feed 8 px apart; 48 px from a user's bubble to the first
+ * The conversation's rhythm: rows of the feed 8 px apart; 48 px from a user's bubble to the first
  * line of the agent's turn — the bubble's action row (`--message-actions-row`) stands between them; 56 px from an answer
  * with its action row to the next bubble. A search target's band reaches 4 px above the message, so its margin is 4 px less.
  */
@@ -731,8 +731,8 @@
 }
 
 /*
- * An agent's turn (foundations, Conversation): its rows 8 px apart, and 16 px from a chain, call or reasoning row to the text, and between two pieces of the answer
- * under it. The steps of an open chain stand together inside the chain's own row.
+ * An agent's turn: its rows 8 px apart, and 16 px from a chain, call or reasoning row to the text, and between two
+ * pieces of the answer under it. The steps of an open chain stand together inside the chain's own row.
  */
 @utility turn {
   display: flex;
@@ -764,7 +764,7 @@
   margin: 0.375rem 0.5rem 0 -1.375rem;
 }
 
-/* A highlighted code token (foundations, code in an answer): one Shiki theme per mode, so a mode switch recolours it. */
+/* A highlighted code token: one Shiki theme per mode, so a mode switch recolours it. */
 @utility code-token {
   color: var(--shiki-light);
   &:is(.dark *) {
@@ -773,7 +773,7 @@
 }
 
 /*
- * Formulas in an answer (foundations, code, formulas and diagrams): KaTeX in --foreground at the size of the text around
+ * Formulas in an answer: KaTeX in --foreground at the size of the text around
  * it, a display formula centred with 16 px above and below and scrolling inside its own line. Unlayered and scoped to the
  * answer, so it outranks KaTeX's own stylesheet.
  */
@@ -832,7 +832,7 @@
   }
 }
 
-/* question-card.md, States: under reduced motion a new step of the question card still fades in, without the shift. */
+/* Under reduced motion a new step of the question card still fades in, without the shift. */
 @media (prefers-reduced-motion: reduce) {
   .animate-step-in {
     --step-from: 0px !important;

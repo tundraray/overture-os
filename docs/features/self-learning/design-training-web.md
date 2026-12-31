@@ -77,16 +77,16 @@ Follows the [code system](../../code-system/README.md). Перед `new` иск�
 | Вкладка «Обучение» (`run-tab.tsx`) | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | перечитывание по `useReloadOnThreadChange` (KD-2) |
 | Клиент обучения | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | функции в `libraryApi`; права и потолок — в `adminApi` |
 | Блок «Самообучение» на трёх хостах | — | new | обёртывает существующий `SelfLearningField` |
-| Скрипты на карточке и форма скрипта | [agent-script.md](../../design-system/components/agent-script.md) | new | код — `ScriptToggle`; поле кода — `Textarea` |
+| Скрипты на карточке и форма скрипта | [agent-script.stories.tsx](../../../apps/storybook/src/library/agent-script.stories.tsx) | new | код — `ScriptToggle`; поле кода — `Textarea` |
 | Окно включения | `ConfirmDialog` | reused | текст и содержимое под ним — trainer-optimizer training-web, KD-6 |
-| Блок вызова: «Скрипт агента», «Пробный запуск скрипта», исход `recorded` | [tool-call.md](../../design-system/components/tool-call.md) | extended | KD-4 |
-| Карточка решения | [decision-card.md](../../design-system/components/decision-card.md) | extended | признак запуска кода — функция контракта |
+| Блок вызова: «Скрипт агента», «Пробный запуск скрипта», исход `recorded` | [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx) | extended | KD-4 |
+| Карточка решения | [decision-card.stories.tsx](../../../apps/storybook/src/decisions/decision-card.stories.tsx) | extended | признак запуска кода — функция контракта |
 | Шапка, панель и композер беседы обучения | — | extended | `ChatHeader`, панель беседы, `thread.aui.tsx` (KD-3) |
-| Ход обучения | [run-task-list.md](../../design-system/components/run-task-list.md) | extended | строки `SessionTaskList`; состояние «Работа кончилась» |
-| Статусы обучения, состояние «Хуже» | [agent-status.md](../../design-system/components/agent-status.md), [state-badge.md](../../design-system/components/state-badge.md) | extended | новая таблица вида у `AgentStatus`, новое состояние у `StateBadge` |
-| Таблица в варианте «Две строки» | [data-table.md](../../design-system/components/data-table.md) | extended | эта часть добавляет вариант: таблицы итогов и задач на экране результата уже 768 px |
-| Права на странице роли | [settings-form.md](../../design-system/components/settings-form.md) | extended | подсказка `SavingSwitch` (KD-6) |
-| Поле потолка в форме AS-01 | [settings-form.md](../../design-system/components/settings-form.md) | extended | сумма от 0,1 до 100 $ |
+| Ход обучения | [run-task-list.stories.tsx](../../../apps/storybook/src/conversation/run-task-list.stories.tsx) | extended | строки `SessionTaskList`; состояние «Работа кончилась» |
+| Статусы обучения, состояние «Хуже» | [agent-status.stories.tsx](../../../apps/storybook/src/layout/agent-status.stories.tsx), [state-badge.stories.tsx](../../../apps/storybook/src/layout/state-badge.stories.tsx) | extended | новая таблица вида у `AgentStatus`, новое состояние у `StateBadge` |
+| Таблица в варианте «Две строки» | [data-table.stories.tsx](../../../apps/storybook/src/layout/data-table.stories.tsx) | extended | эта часть добавляет вариант: таблицы итогов и задач на экране результата уже 768 px |
+| Права на странице роли | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | extended | подсказка `SavingSwitch` (KD-6) |
+| Поле потолка в форме AS-01 | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | extended | сумма от 0,1 до 100 $ |
 
 ## Acceptance Criteria
 

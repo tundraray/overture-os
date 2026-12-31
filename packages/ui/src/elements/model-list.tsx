@@ -60,7 +60,7 @@ export const GROUP_LABEL =
 
 /**
  * A radio row of a menu on the menu primitives: the check (or the saving spinner) on the left, the name, a description
- * under it and what stands on the right (model-picker.md, items 6, 7 and 14; model-list.md, item 3). The menu stays
+ * under it and what stands on the right. The menu stays
  * open after a choice.
  */
 export function MenuCheckItem({
@@ -120,7 +120,7 @@ export function MenuCheckItem({
   );
 }
 
-/** Where the place's list stands: the rows, their read, or its failure with «Retry» (model-list.md, States). */
+/** Where the place's list stands: the rows, their read, or its failure with «Retry». */
 export type ModelListState = 'loading' | 'error' | 'ready';
 
 type MenuListProps = {
@@ -129,7 +129,7 @@ type MenuListProps = {
   onSelect: (model: string) => void;
   state: ModelListState;
   onRetry: () => void;
-  /** The model being saved: its row spins (model-picker.md, «Сохраняем»). */
+  /** The model being saved: its row spins. */
   pending: string | null;
   /** A save is under way: no row can be chosen. */
   busy: boolean;
@@ -141,7 +141,7 @@ type FieldListProps = {
   rows: readonly ModelListRow[];
   /** `null` — the pinned row, or nothing when there is none. */
   selected: string | null;
-  /** The row above the models (model-list.md, item 5): choosing it gives `null`. */
+  /** The row above the models: choosing it gives `null`. */
   pinned: ModelListPinned | null;
   onSelect: (model: string | null) => void;
   state: ModelListState;
@@ -209,7 +209,7 @@ export function ModelMenuList(props: MenuListProps) {
 
 type ListTranslator = ReturnType<typeof useTranslations<'common.modelList'>>;
 
-/** «{model}, {provider}» and, when the row cannot be chosen, «, {reason}» (model-list.md, Accessibility). */
+/** «{model}, {provider}» and, when the row cannot be chosen, «, {reason}». */
 const rowName = (t: ListTranslator, row: ModelListRow): string =>
   t('row', {
     name: row.name,
@@ -239,7 +239,7 @@ function RowAside({ row, provider }: { row: ModelListRow; provider: boolean }) {
 
 /**
  * The long list: the search field stays on top and holds the focus, the rows filter after each typed character and
- * are grouped by provider (model-list.md, «Больше восьми моделей»). The menu around it would take the field's keys for
+ * are grouped by provider. The menu around it would take the field's keys for
  * its own item navigation and typeahead, so only Esc leaves the block: it closes the submenu and returns the focus to
  * its item (model-catalogue DD, Risks).
  */
@@ -325,7 +325,7 @@ export const ModelSearchAnnouncer = createContext<
   ((count: number) => void) | null
 >(null);
 
-/** One polite announcement per query once typing pauses (model-list.md, Accessibility). */
+/** One polite announcement per query once typing pauses. */
 export function useFoundAnnouncement(query: string, count: number): void {
   const announce = useContext(ModelSearchAnnouncer);
   const settled = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
@@ -368,7 +368,7 @@ function SearchItem({
   );
 }
 
-/** The selected unavailable model first, then the groups by provider (model-list.md, «Порядок»). */
+/** The selected unavailable model first, then the groups by provider. */
 function SearchRows({
   view,
   item,
@@ -403,7 +403,7 @@ function NothingFound({ view }: { view: SearchView }) {
 /** A model id always holds «/», so this value of the pinned row never collides with one. */
 const PINNED = 'pinned';
 
-/** The closed field (model-list.md, «В поле формы»): «{name} · {provider}», and the badge of an unavailable model. */
+/** The closed field: «{name} · {provider}», and the badge of an unavailable model. */
 function ClosedValue({
   rows,
   selected,

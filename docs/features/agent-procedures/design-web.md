@@ -109,7 +109,7 @@ type ProcedureCallView = {
 | VersionChanges / TrainingView | extended | Сравнение процедур вместе с версией |
 | ProcedureCallView | new | У текущего flat tool-call нет данных о вложенной последовательности; проекция нужна для наблюдаемого прогресса |
 
-При реализации расширить спецификации [tool-call](../../design-system/components/tool-call.md) и [definition-view](../../design-system/components/definition-view.md) только в части новых вариантов. EN/RU сообщения в существующих каталогах. API маршруты, shell, правая панель и текущая система подписок остаются прежними.
+При реализации расширить спецификации [tool-call](../../../apps/storybook/src/feed/tool-call.stories.tsx) и [definition-view](../../../apps/storybook/src/library/definition-view.stories.tsx) только в части новых вариантов. EN/RU сообщения в существующих каталогах. API маршруты, shell, правая панель и текущая система подписок остаются прежними.
 
 ## Verification
 

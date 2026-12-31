@@ -1,0 +1,67 @@
+import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+
+import * as Thread from '../feed/thread.stories';
+
+# The interface of Overture OS
+
+This catalogue shows every component, card and screen of Web and Desktop on made-up data. The rules for using a
+component stand on its Docs page, beside the example. The rules of the whole interface are on the pages below.
+
+## Character
+
+A calm, dense tool in a frame, for working with agents for hours without tiring. The sidebar and the page are cards on
+a tinted frame with a narrow rail of icons on the left; lists are dense; conversation text is large and roomy; colour
+appears only where it says something. It should feel clear, controlled and focused to the end of the day.
+
+<Canvas of={Thread.Answered} />
+
+Every choice follows from these:
+
+- **Comfort of a long session comes first.** Nothing dazzles or jerks: contrast is limited from above and below, there
+  is no pure white and no near black, saturated colour covers small areas only, the conversation column does not grow
+  past its width, and only real work moves. Every theme is checked the same way in light and dark. The mode follows the
+  operating system by default.
+- **One density.** There are no roomy and compact screens. Elements grow only on a narrow screen under a finger.
+- **One style of components** in a framed shell: a small radius scale (larger for the user's bubble and the composer),
+  soft shadows, feed rows without borders, and on a phone the sidebar as a shelf under the page.
+- **Colour means state.** Grey is the base; the accent is the person's action; status colours are the state of an
+  agent's work; chart colours are data series. There is no decorative colour.
+- **Selection is a fill, focus is a ring.** No side stripe and no weight change. A link in text is underlined.
+- **A theme changes colour only.** Layout, sizes, radii, shadow shape and fonts are the same in every theme.
+- **Quiet by default.** Motion is short, without springs; hover answers at once; nothing flashes.
+
+## Accessibility
+
+The level is WCAG 2.1 AA: 4.5:1 for text, 3:1 for large text, icons, control borders and the focus ring.
+
+## Where to look
+
+<Markdown>{`
+| Question | Page |
+|---|---|
+| Text sizes, fonts, long values, answer markup, code | [Typography](?path=/docs/pages-typography--docs) |
+| Colour roles, contrast, selection, statuses, charts, scrollbars | [Colour](?path=/docs/pages-color--docs) |
+| Focus, shortcuts, Esc, arrows, what is announced | [Keyboard and announcements](?path=/docs/pages-keyboard--docs) |
+| Spacing, control sizes, the conversation, narrow screens | [Density](?path=/docs/pages-density--docs) |
+| Radii, borders, shadows, the frame, levels | [Shape](?path=/docs/pages-shape--docs) |
+| Durations, curves, reduced motion | [Motion](?path=/docs/pages-motion--docs) |
+| Icons | [Icons](?path=/docs/pages-icons--docs) |
+| Dates, numbers, money, plurals, long labels | [Language and formats](?path=/docs/pages-formats--docs) |
+| Graphite, Petrol, Nord and their contrast results | [Themes](?path=/docs/pages-themes--docs) |`}</Markdown>
+
+## What it is built on
+
+There is no brand book: what these sources do not decide is decided here.
+
+<Markdown>{`
+| Source | What it decides |
+|---|---|
+| [shadcn/ui](https://ui.shadcn.com/docs/theming), style \`base-nova\`, base colour \`neutral\` | Anatomy and behaviour of base components, names of the neutral colour tokens |
+| [assistant-ui](https://www.assistant-ui.com) (MIT) | Primitives of the feed, messages, composer, tool calls and approvals. Chat elements live in \`@overture-os/ui\`, shared by Web and Desktop |
+| [Lucide](https://lucide.dev) | The icon set |
+| [Inter](https://rsms.me/inter) (OFL) and [Geist Mono](https://vercel.com/font) (OFL) | Fonts for text and for code |
+| [Shiki](https://shiki.style), [KaTeX](https://katex.org), [Mermaid](https://mermaid.js.org) (MIT) | Code highlighting, formulas and diagrams in an answer |
+| [Nord](https://www.nordtheme.com) (MIT) | The palette of the Nord theme |`}</Markdown>
+
+Tokens, fonts, conversation styles and column sizes are in `packages/ui/src/styles.css`. A component takes a token, not
+its own colour, size, font or duration.

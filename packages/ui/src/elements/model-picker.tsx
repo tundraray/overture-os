@@ -50,17 +50,17 @@ import {
   TooltipTrigger,
 } from './tooltip';
 
-/** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, UI text 13 px (model-picker.md, item 1). */
+/** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, UI text 13 px. */
 export const MODEL_BUTTON =
   'h-8 min-w-0 shrink gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
 
-/** The part of the menu a choice was made in: the menu itself or one of its submenus (model-picker.md, item 11). */
+/** The part of the menu a choice was made in: the menu itself or one of its submenus. */
 type MenuPart = 'menu' | 'depth' | 'others';
 
-/** A row being saved: which group and which value (model-picker.md, «Сохраняем»). */
+/** A row being saved: which group and which value. */
 type Pending = { group: 'model' | 'level'; value: string } | null;
 
-/** A refusal and the part of the menu whose bottom shows it (model-picker.md, item 11). */
+/** A refusal and the part of the menu whose bottom shows it. */
 type Failure = { part: MenuPart; text: string } | null;
 
 export const MODEL_PICKER_SKELETON = <Skeleton className="h-4 w-20" />;
@@ -186,7 +186,7 @@ export function ChatModelMenu({
   const menu = modelMenu(known, current?.model ?? null);
   const listOnTop = menu.main.length === 0;
 
-  // The conversation's model the list no longer holds stays first, checked and unavailable (model-picker.md, item 7).
+  // The conversation's model the list no longer holds stays first, checked and unavailable.
   const missing =
     current !== null && models !== undefined && row === undefined
       ? current.model
@@ -515,7 +515,7 @@ export function DepthSubmenu({
   );
 }
 
-/** A main model (model-picker.md, items 6 and 7): name and description; unavailable with its reason. */
+/** A main model: name and description; unavailable with its reason. */
 function MainModelItem({
   entry,
   reason,
@@ -547,8 +547,8 @@ function MainModelItem({
 }
 
 /**
- * The first row of a submenu's sheet below 768 px: back to the menu, with the item's name (model-picker.md, Variants &
- * Sizes). Wider, the submenu stands beside its item and the row is gone.
+ * The first row of a submenu's sheet below 768 px: back to the menu, with the item's name. Wider, the submenu stands
+ * beside its item and the row is gone.
  */
 function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
   const t = useTranslations('chat.composer.model');
@@ -568,7 +568,7 @@ function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /**
- * The «Depth» submenu opens with the focus on its checked level (model-picker.md, «Подменю открыто»); the frame lets
+ * The «Depth» submenu opens with the focus on its checked level; the frame lets
  * the menu finish its own opening focus first.
  */
 function focusCheckedLevel(popup: HTMLDivElement | null): void {

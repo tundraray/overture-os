@@ -39,7 +39,6 @@ import {
 } from '@overture-os/contracts/testing';
 
 import {
-  apiError,
   changesSince,
   expectNowhere,
   isAdminRequest,
@@ -48,6 +47,7 @@ import {
   type Sent,
   type TrackedRequests,
 } from '@/test/admin-support';
+import { apiError } from '@/test/api-error';
 import {
   adminUserDetail,
   adminUserPage,
@@ -61,8 +61,9 @@ import {
   roleSummary,
   signInSettings,
 } from '@/test/fixtures';
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 vi.mock(
   '@/lib/logger',

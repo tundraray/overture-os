@@ -1,5 +1,5 @@
 /**
- * The classes of a level table (access-level-editor, parts 3–5). The table is laid out as columns only from the
+ * The classes of a level table. The table is laid out as columns only from the
  * width of the editor at which its columns fit — a container query on the editor, not the viewport, because the
  * sidebar and the panel's navigation take a varying share of the screen. Below it every element of the table is a
  * block and each row a wrapped flex block: the name on its own line, the level choice on its own (at most 384 px), then the

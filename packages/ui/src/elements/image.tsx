@@ -1,7 +1,7 @@
 'use client';
 
-// Copied from the assistant-ui registry item `image` (MIT; THIRD_PARTY_NOTICES.md) and styled with the roles of
-// conversation-file.md, «Картинка в ленте». Kept: the frame, the preview with its loading and error states, the name.
+// Copied from the assistant-ui registry item `image` (MIT; THIRD_PARTY_NOTICES.md) and styled with the theme roles.
+// Kept: the frame, the preview with its loading and error states, the name.
 // Removed: the variants and sizes, the source line, the actions, the generating and content-filter states and the
 // part component bound to the `image` part; the enlarged picture is the feed's one dialog, not this element's zoom.
 import { ImageIcon } from 'lucide-react';

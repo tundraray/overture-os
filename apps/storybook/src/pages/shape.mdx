@@ -1,0 +1,78 @@
+import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+
+import * as Dialog from '../controls/dialog.stories';
+
+import { TokenTable } from './specimens';
+
+# Shape and elevation
+
+## Radii
+
+These are the only radii, besides a full circle for avatar, dot, counter, sheet handle and scrollbar thumb.
+
+<TokenTable
+  preview="radius"
+  tokens={['--radius-sm', '--radius-md', '--radius-lg', '--radius-xl']}
+/>
+
+`rounded-2xl` (22 px) is the user's bubble and `rounded-3xl` (26 px) the composer; nothing else uses them.
+
+<Markdown>{`
+| Element | Radius | Edge | Shadow |
+|---|---|---|---|
+| Checkbox, state badge, key plate, menu item, inline code | sm | checkbox \`--control-edge\`, a source badge \`--border\`, a state badge none | checkbox, radio, switch and active tab \`xs\` |
+| Button, field, select, list and sidebar row, rail button, pill, mono block, tooltip, toast | md | fields \`--control-edge\`; outline buttons and selects \`--input\` | tooltip \`md\`, toast \`sm\` |
+| Open menu, popover, select list | md | \`--border\` | \`md\` |
+| Command palette, tour card, suggestions above the composer | lg | \`--border\` | \`lg\` |
+| Shell cards and cards in pages, code block, dialog | lg | \`--border\` | dialog \`sm\`, confirmation \`lg\`; cards and code none |
+| Top corners of a bottom sheet, drop zone | xl | \`--border\`; drop zone \`--primary\`, dashed | |
+| User's bubble | 2xl | \`--border-seam\` | |
+| Composer | 3xl | \`--border\` | \`lift\` |`}</Markdown>
+
+## Shadows
+
+Soft: a blurred layer shifted down, two layers from `sm` up, each step deeper. One set for all themes; dark mode uses
+black and is denser. A shadow means “on top of”, not “important”.
+
+<TokenTable
+  preview="shadow"
+  tokens={[
+    '--shadow-2xs',
+    '--shadow-xs',
+    '--shadow-sm',
+    '--shadow',
+    '--shadow-md',
+    '--shadow-lg',
+    '--shadow-lift',
+  ]}
+/>
+
+`2xs` and the plain `shadow` are steps of the scale that components do not need. `lift` points up: the composer's shadow
+falls on the feed above it.
+
+## Frame and cards
+
+From 768 px the window is a frame with two cards. In a browser this is a look, not a window title bar.
+
+- **Frame:** `--sidebar` under `--surface-recessed`: a 48 px header row on top, a 48 px rail on the left, 8 px on the
+  right and bottom.
+- **Sidebar card** (`--sidebar`) and **content card** (`--background`): radius lg, 1 px border, no shadow. Where they
+  meet they share one line and the corners are square; with the sidebar folded the content card is rounded all round.
+- **Right panel** is inside the content card, on `--sidebar` with a left border; below 1024 px it is a shelf.
+- Below 768 px there is no frame and no cards.
+
+See [the whole shell](?path=/story/shell-web-chat-shell--conversation-with-panel).
+
+## Levels
+
+<Markdown>{`
+| Level | What | How |
+|---|---|---|
+| 0 | Frame: background, header row, rail | |
+| 1 | Cards | 1 px border, no shadow |
+| 2 | Menu, popover, select, tooltip, toast | \`--popover\`, border, \`md\` or \`sm\` shadow |
+| 3 | Dialog, bottom sheet | \`--background\`, border, a 40% black backdrop; a dialog also has a shadow |`}</Markdown>
+
+A shelf of a narrow screen is not a level: it lies under the page, which slides away; no backdrop, no shadow.
+
+<Canvas of={Dialog.Closed} />

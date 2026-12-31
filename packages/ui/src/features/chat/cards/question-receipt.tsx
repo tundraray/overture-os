@@ -28,7 +28,7 @@ import { useCallTime } from '../thread/tool-call-outcome';
 import { ToolFallback } from '../thread/tool-fallback.aui';
 
 /**
- * The row of an `ask_user` call once its question closed (question-card.md, «Квитанция в ленте»; chat-forms C3 web):
+ * The row of an `ask_user` call once its question closed:
  * the answers from the closed decision with the same `callId`, never from the result's text. An answered
  * question shows its answers in one line and, expanded, the pairs «question or field label — answer»; a skipped one
  * and one a stop ended say so. A question still open, or one no decision stands behind, is the general call row.

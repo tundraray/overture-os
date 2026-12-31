@@ -620,7 +620,7 @@ type PickTableProps = {
   onTicked: (ticked: ReadonlySet<string>) => void;
 };
 
-/** data-table, "Selection row": the states of the list and the ticks. */
+/** The states of the list and the ticks. */
 function PickTable({
   provider,
   list,
@@ -835,7 +835,7 @@ type ReviewTableProps = {
 const REVIEW_GRID =
   'grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-start gap-2 md:grid-cols-[1.75rem_minmax(10rem,1fr)_8rem_repeat(4,5.5rem)_1.75rem]';
 
-/** data-table, "Edit row": one row per ticked model, the rest of its fields under it. */
+/** One row per ticked model, the rest of its fields under it. */
 function ReviewTable({
   rows,
   provider,
@@ -1096,7 +1096,7 @@ function ReviewRow({
 type CellInputProps = {
   form: AdminFormApi<ModelValues>;
   field: 'name' | 'dimensions' | PriceField;
-  /** "{column}: {model}" — the column header names the field (data-table, "Edit row"). */
+  /** "{column}: {model}" — the column header names the field. */
   label: string;
   inputMode?: 'decimal' | 'numeric';
   placeholder?: string;

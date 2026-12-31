@@ -20,7 +20,7 @@ import type { PendingSend } from './send-gate';
 const NARROW_BUTTON = 'max-md:h-10';
 
 /**
- * The send card of a colleague's app (decision-card.md, «Отправка из приложения»): the app asks to send a message to
+ * The send card of a colleague's app: the app asks to send a message to
  * the conversation, and the viewer reads the whole message and the context it adds before anything goes. It takes the
  * focus and is announced by its group name when it appears; its body scrolls and its row of answers stays in view.
  */

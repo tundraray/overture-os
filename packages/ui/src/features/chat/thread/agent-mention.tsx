@@ -120,7 +120,7 @@ const NO_ITEMS: readonly TriggerItem[] = [];
 const itemId = (row: ComposerOption): string => `${row.group}:${row.key}`;
 
 /**
- * mention.md, «Список над полем»: the groups are flat, so the list is the adapter's search alone — no category to step
+ * The groups are flat, so the list is the adapter's search alone — no category to step
  * into. A group the server matched stays as it is; the others narrow by name.
  */
 function listAdapter(items: readonly TriggerItem[]): TriggerAdapter {
@@ -171,7 +171,7 @@ function useStableItems(
 }
 
 /**
- * One list over the field — the `@` or the `/` one (mention.md, «Список над полем»): its rows in `groups`, the line of
+ * One list over the field — the `@` or the `/` one: its rows in `groups`, the line of
  * `lineOf` — searching, the error or nothing found — under the first group.
  */
 function TriggerList({

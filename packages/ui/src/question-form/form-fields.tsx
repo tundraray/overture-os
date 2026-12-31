@@ -29,7 +29,7 @@ function stepped(text: string, by: number): string {
   return String((typedNumber(text) ?? 0) + by);
 }
 
-/** The input of a field by its kind (question-card.md, «Виды полей»); a checkbox has its own row. */
+/** The input of a field by its kind; a checkbox has its own row. */
 function FieldInput({
   field,
   ...input
@@ -119,7 +119,7 @@ function FieldInput({
   }
 }
 
-/** The lines under an input: «optional», the hint, the error (part 12). */
+/** The lines under an input: «optional», the hint, the error. */
 function FieldNotes({
   ids,
   optional,
@@ -161,7 +161,7 @@ function FieldNotes({
 }
 
 /**
- * A field's row (part 12): from a 560 px body the label stands in a 136 px column on the left, in line with the
+ * A field's row: from a 560 px body the label stands in a 136 px column on the left, in line with the
  * input's first line; narrower, and always for a multiline field, it stands above the input.
  */
 export function FieldRow({
@@ -257,7 +257,7 @@ export function FieldRow({
   );
 }
 
-/** A section's heading: its title and a line to the right edge (part 11). */
+/** A section's heading: its title and a line to the right edge. */
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
@@ -269,7 +269,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/** The body of a `fields` step: its sections, 16 px apart, and their fields, 12 px apart (parts 11 and 12). */
+/** The body of a `fields` step: its sections, 16 px apart, and their fields, 12 px apart. */
 export function FieldsStepBody({
   step,
   draft,
@@ -286,7 +286,7 @@ export function FieldsStepBody({
   disabled: boolean;
   onChange: (id: string, value: FieldDraft) => void;
   onBlur: (id: string) => void;
-  /** The bottom sheet takes the size container away, so its labels always stand above (question-card.md, «Узкий экран»). */
+  /** The bottom sheet takes the size container away, so its labels always stand above. */
   className?: string;
 }) {
   return (

@@ -1,6 +1,6 @@
 # Space — comments
 
-**Date:** 2026-12-26 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd-item.md](./uxrd-item.md), [комментарии к документу](../../design-system/components/document-comments.md) · **Depends on:** `sharing` ([design-sharing.md](./design-sharing.md)), `screen`
+**Date:** 2026-12-26 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd-item.md](./uxrd-item.md), [комментарии к документу](../../../apps/storybook/src/documents/document-comments.stories.tsx) · **Depends on:** `sharing` ([design-sharing.md](./design-sharing.md)), `screen`
 
 ## Snapshot
 
@@ -70,8 +70,8 @@ Follows the [code system](../../code-system/README.md).
 | `ConversationsService.sendWithoutKey` | code-system, `apps/api` | reused | сообщение агенту (KD-5) |
 | `TEXTS` | code-system, `apps/api` | extended | текст сообщения MC-9 |
 | Место комментария | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | поиска фразы по окружению в вебе нет; `line-diff.ts` сравнивает строки |
-| Редактор блоков | [block-editor.md](../../design-system/components/block-editor.md) | extended | отметки, режим без набора, кнопка «Комментировать» в панели выделения и в нижней ленте |
-| Список комментариев | [document-comments.md](../../design-system/components/document-comments.md) | new | один компонент для страницы и вкладки |
+| Редактор блоков | [block-editor.stories.tsx](../../../apps/storybook/src/documents/block-editor.stories.tsx) | extended | отметки, режим без набора, кнопка «Комментировать» в панели выделения и в нижней ленте |
+| Список комментариев | [document-comments.stories.tsx](../../../apps/storybook/src/documents/document-comments.stories.tsx) | new | один компонент для страницы и вкладки |
 
 ## Acceptance Criteria
 

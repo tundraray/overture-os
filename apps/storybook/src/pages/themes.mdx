@@ -1,0 +1,148 @@
+import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+
+import * as Picker from '../controls/theme-picker.stories';
+
+import { HighContrast, TokenTable } from './specimens';
+
+export const COLOURS = [
+  '--background',
+  '--card',
+  '--popover',
+  '--sidebar',
+  '--muted',
+  '--foreground',
+  '--muted-foreground',
+  '--border',
+  '--primary',
+  '--primary-foreground',
+  '--destructive-foreground',
+];
+
+export const STATUSES = [
+  '--info',
+  '--info-subtle',
+  '--info-border',
+  '--success',
+  '--success-subtle',
+  '--warning',
+  '--warning-subtle',
+  '--warning-border',
+  '--destructive',
+  '--destructive-subtle',
+  '--destructive-border',
+  '--approval',
+  '--approval-subtle',
+  '--approval-border',
+];
+
+export const CHARTS = [
+  '--chart-1',
+  '--chart-2',
+  '--chart-3',
+  '--chart-4',
+  '--chart-5',
+];
+
+# Themes
+
+A theme is the values of every colour role in light and dark. The roles and thresholds are on
+[Colour](?path=/docs/pages-color--docs). A theme is chosen by `data-theme`, so a sample can draw any theme. The values
+below are read from the stylesheet; the Theme switch of the toolbar applies one to any story.
+
+<Markdown>{`
+| Theme | Character | Source | Licence |
+|---|---|---|---|
+| Graphite (default) | Achromatic grey, graphite accent, cards lighter than the page | Defined here | |
+| Petrol | Warm grey, teal accent | Defined here | |
+| Nord | Cold blue grey, ice accent | The Nord palette | MIT, notice in \`THIRD_PARTY_NOTICES.md\` |`}</Markdown>
+
+<Canvas of={Picker.Own} />
+
+## Graphite
+
+A pure grey ramp, a near-black accent, cards a little lighter than the page. The accent equals the text colour, so links
+are told by their underline and a selection by its fill. Statuses and charts are those of Petrol. Secondary text in dark
+is L 0.82: at least Lc 67.3 on every neutral surface.
+
+<TokenTable preview="colour" theme="graphite" tokens={COLOURS} />
+<TokenTable preview="colour" theme="graphite" tokens={STATUSES} />
+<TokenTable preview="colour" theme="graphite" tokens={CHARTS} />
+<HighContrast theme="graphite" />
+
+## Petrol
+
+Neutrals are slightly warm (hue 85, chroma 0.004 light, 0.003 dark): grey loses the blue shine of white and the chill of
+black. Teal (hue 200) is the one cold signal and matches no status. In dark the accent chroma drops to 0.08. Status hues
+stay far apart: error 27, warning 65, success 150, running 255, approval 300.
+
+<TokenTable preview="colour" theme="petrol" tokens={COLOURS} />
+<TokenTable preview="colour" theme="petrol" tokens={STATUSES} />
+<TokenTable preview="colour" theme="petrol" tokens={CHARTS} />
+<HighContrast theme="petrol" />
+
+## Nord
+
+“Snow Storm” surfaces in light, “Polar Night” in dark, “Frost” accent, “Aurora” statuses and charts. Where a Nord value
+left the comfort band it was corrected, so the theme is darker or stronger than the original.
+
+<Markdown>{`
+| Nord value | What it broke | Correction |
+|---|---|---|
+| nord0 text on the nord5 sidebar, 10.26:1 | under 12:1 | nord0 deepened to L 0.21: 14.56:1 on sidebar, 15.38:1 on page |
+| nord3 secondary text, 5.50:1 on the darkest neutral | under 7:1 | nord3 hue at L 0.39: at least 7.17:1 |
+| Dark nord0 background: even nord6 gives 10.84:1 | under 12:1 | background at L 0.24, nord1 as border; text is nord5 dimmed to L 0.925: 13.19:1, Lc 90 |
+| nord10 accent with nord6 on it, 3.50:1 | under 4.5:1 | same hue at L 0.48: 5.67:1 |
+| Aurora as light status text, 1.35–3.55:1 | under 4.5:1 | Aurora hue and chroma at L 0.485–0.5: at least 4.57:1 |
+| nord11 as dark error fill, 4.02:1 for text | under 4.5:1 | L 0.71: 6.05:1, 5.15:1 on 90% |
+| nord15 as dark approval text on nord0, 4.41:1 | under 4.5:1 | L 0.705: every status base at least 4.81:1 |
+| Aurora as light chart series, 1.35–2.47:1 | under 3:1 | L 0.59–0.64, more chroma for nord12, nord13, nord15: at least 3.07:1 and 0.10 apart; nord10 unchanged |
+| Dark nord12 and nord15 series 0.09 apart | under 0.1 | more chroma at the same lightness: 0.10 |`}</Markdown>
+
+<TokenTable preview="colour" theme="nord" tokens={COLOURS} />
+<TokenTable preview="colour" theme="nord" tokens={STATUSES} />
+<TokenTable preview="colour" theme="nord" tokens={CHARTS} />
+<HighContrast theme="nord" />
+
+## Contrast results
+
+Every pair passes its threshold in all three themes and both modes. Ratios are x:1. Highlights are hover and active over
+sidebar, page, menu and frame; a 90% fill is composited on the page; in a cell
+with several values, dashes separate the pairs named in the row.
+
+<Markdown>{`
+| Pair | Graphite light | Graphite dark | Petrol light | Petrol dark | Nord light | Nord dark |
+|---|---|---|---|---|---|---|
+| Text on page | 15.97 | 13.41, Lc 87 | 15.71 | 13.56, Lc 87 | 15.38 | 13.19, Lc 90 |
+| Text on card, popover, sidebar | 16.58 – 16.82 – 15.19 | 12.76 – 12.07 – 12.76 | 16.41 – 16.41 – 15.13 | 12.76 – 12.07 – 12.76 | 15.97 – 16.30 – 14.56 | 12.76 – 12.31 – 12.76 |
+| Text on muted | 14.30 | 11.17 | 14.47 | 11.35 | 13.82 | 10.94 |
+| Text on status tint, min | 14.89 | 11.02 | 14.52 | 11.02 | 14.22 | 10.26 |
+| Text on frame | 13.78 | 11.32, Lc 85 | 13.74 | 11.32, Lc 85 | 13.21 | 11.23, Lc 87 |
+| Text on recessed and raised, min | 14.48 | 11.98 | 14.26 | 12.14 | 13.94 | 11.65 |
+| Text on highlight, min | 11.34 | 7.73 | 11.32 | 7.73 | 10.86 | 7.59 |
+| Muted text on neutrals and frame | 7.33–8.95 | 8.36–10.03, Lc 67.3+ | 7.49–8.95 | 8.47–10.15, Lc 67.5+ | 7.17–8.85 | 7.82–9.43, Lc 66.3+ |
+| Muted text on hover, min | 7.33 | 7.35 | 7.49 | 7.35 | 7.17 | 7.10 |
+| Subtle icon on highlight, min | 6.63 | 6.19 | 6.78 | 6.19 | 6.48 | 5.95 |
+| Link text, min | 13.78 | 10.17 | 5.34 | 7.11 | 4.86 | 5.07 |
+| Focus ring, min (on a picked row) | 10.98 | 6.68 | 4.27 | 4.61 | 3.87 | 3.34 |
+| Text on accent, on 90% | 16.34 – 12.38 | 12.61 – 10.41 | 6.29 – 5.13 | 9.52 – 7.95 | 5.67 – 4.58 | 6.11 – 5.22 |
+| Text on selected row | 12.46 | 8.80 | 12.43 | 8.80 | 11.94 | 8.66 |
+| Selected row to sidebar, to hovered row | 1.22 – 1.11 | 1.45 – 1.19 | 1.22 – 1.11 | 1.45 – 1.19 | 1.22 – 1.11 | 1.47 – 1.19 |
+| Text on picked row | 10.98 | 7.34 | 10.96 | 7.34 | 10.52 | 7.20 |
+| Picked row to sidebar, to selected row | 1.38 – 1.13 | 1.74 – 1.20 | 1.38 – 1.13 | 1.74 – 1.20 | 1.38 – 1.13 | 1.77 – 1.20 |
+| Row icons and status base on picked row, min | 3.68 | 3.64 | 3.77 | 3.64 | 3.66 | 3.30 |
+| Frame to sidebar, to page | 1.10 – 1.16 | 1.13 – 1.18 | 1.10 – 1.14 | 1.13 – 1.20 | 1.10 – 1.16 | 1.14 – 1.17 |
+| Hover on frame to frame | 1.10 | 1.23 | 1.10 | 1.23 | 1.10 | 1.24 |
+| Input edge, border on page | 1.97 – 1.30 | 2.10 – 1.49 | 1.95 – 1.25 | 2.09 – 1.33 | 1.97 – 1.31 | 2.17 – 1.64 |
+| Control edge on page, min on neutrals | 3.48 – 3.12 | 3.69 – 3.08 | 3.42 – 3.15 | 3.70 – 3.09 | 3.49 – 3.13 | 3.77 – 3.13 |
+| Text on destructive, on 90% | 5.61 – 4.97 | 7.51 – 6.34 | 5.61 – 4.96 | 7.51 – 6.33 | 5.65 – 4.67 | 6.05 – 5.15 |
+| Status base as text, min | 4.62 | 5.53 | 4.72 | 5.61 | 4.60 | 4.81 |
+| Status border on page | 1.50–1.54 | 2.08–2.33 | 1.52–1.55 | 2.10–2.36 | 1.44–1.49 | 2.15–2.25 |
+| Chart series on page and card, min | 3.08 | 5.41 | 3.11 | 5.41 | 3.07 | 3.95 |
+| Between chart series, min OKLab distance | 0.13 | 0.15 | 0.13 | 0.15 | 0.10 | 0.10 |
+| High contrast: text on page | 17.34 | 16.06 | 17.50 | 16.24 | 16.33 | 15.32 |
+| High contrast: text on frame, on highlight min | 14.91 – 12.16 | 13.38 – 8.75 | 15.21 – 12.40 | 13.38 – 8.75 | 13.97 – 11.41 | 12.89 – 8.40 |
+| High contrast: text on picked row, row to sidebar | 11.75 – 1.40 | 8.26 – 1.85 | 11.99 – 1.40 | 8.26 – 1.85 | 11.04 – 1.40 | 7.94 – 1.87 |
+| High contrast: muted text on neutrals, min | 9.32 | 9.85 | 9.51 | 9.85 | 9.09 | 9.21 |
+| High contrast: muted text on hover, min | 9.32 | 8.46 | 9.51 | 8.46 | 9.09 | 8.21 |
+| High contrast: border on page | 3.36 | 3.76 | 3.39 | 3.23 | 3.10 | 3.12 |
+| High contrast: input and control edge on page, min | 4.02 – 3.60 | 4.30 – 3.59 | 4.03 – 3.71 | 4.31 – 3.61 | 3.94 – 3.54 | 4.30 – 3.56 |`}</Markdown>

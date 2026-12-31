@@ -1,7 +1,7 @@
 'use client';
 
-// Copied from the assistant-ui registry item `file` (MIT; THIRD_PARTY_NOTICES.md) and styled with the roles of
-// conversation-file.md. Kept: the name. Removed: the root and the kind icon slot (the compact card draws its own), the
+// Copied from the assistant-ui registry item `file` (MIT; THIRD_PARTY_NOTICES.md) and styled with the theme roles.
+// Kept: the name. Removed: the root and the kind icon slot (the compact card draws its own), the
 // variants and sizes, the audio and video player, the size, the download link and the part component bound to the
 // `file` part: a conversation file comes by its address on the API with a known size, and the feed formats and
 // downloads it.

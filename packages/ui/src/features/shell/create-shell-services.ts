@@ -148,7 +148,7 @@ type ThreadFeedsDeps = {
 };
 
 /**
- * A feed store's announcer (Accessibility «Объявления»): the beside conversation speaks only while
+ * A feed store's announcer: the beside conversation speaks only while
  * focus is in the panel, so two feeds are never read aloud at once; any other conversation speaks as before.
  */
 function feedAnnouncer(

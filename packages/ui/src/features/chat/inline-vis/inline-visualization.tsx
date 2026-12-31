@@ -48,7 +48,7 @@ import { useFenceInText } from '../content/use-fence-in-text';
 import { MermaidFence } from '../presentation/mermaid-fence';
 import { ReportFence } from '../presentation/report-fence';
 
-/** The frame's height limits in px (inline-visualization.md); 70 % of the window is the CSS limit. */
+/** The frame's height limits in px; 70 % of the window is the CSS limit. */
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 640;
 
@@ -94,7 +94,7 @@ export type OpenVisualization = (
 ) => void;
 
 /**
- * Where the block stands (inline-visualization.md): in an answer of the feed, which may offer "Open in panel",
+ * Where the block stands: in an answer of the feed, which may offer "Open in panel",
  * in the visualization tab, on the whole body, or in other text — a report or a document.
  */
 type VisualizationPlace =

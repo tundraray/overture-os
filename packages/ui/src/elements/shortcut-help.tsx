@@ -26,7 +26,7 @@ const SPOKEN_KEYS = {
 const isModifier = (key: string): key is keyof typeof SPOKEN_KEYS =>
   key in SPOKEN_KEYS;
 
-/** The shortcut said in words, «Ctrl Shift O» or «Command Shift O» (shortcut-keys.md, Accessibility). */
+/** The shortcut said in words, «Ctrl Shift O» or «Command Shift O». */
 export function useSpokenShortcut(): (shortcut: Shortcut) => string {
   const t = useTranslations('shell.shortcuts.keys');
   const apple = useApplePlatform();
@@ -37,7 +37,7 @@ export function useSpokenShortcut(): (shortcut: Shortcut) => string {
 }
 
 /**
- * The plaques of a shortcut (shortcut-keys.md, «В строке»): one `kbd` per key, ⌘ ⌥ ⇧ on macOS. They are not
+ * The plaques of a shortcut: one `kbd` per key, ⌘ ⌥ ⇧ on macOS. They are not
  * interactive; the caller puts the spoken shortcut into its own name.
  */
 export function ShortcutKeys({
@@ -58,7 +58,7 @@ export function ShortcutKeys({
 }
 
 /**
- * the "Keyboard shortcuts" window (shortcut-keys.md, «Окно»), its rows built from the shortcut table in the
+ * the "Keyboard shortcuts" window, its rows built from the shortcut table in the
  * groups «Everywhere» and «In a conversation». Below 768 px the dialog is a bottom sheet; focus starts on «✕», its one
  * tabbable element, and goes back where it was when the window closes.
  */

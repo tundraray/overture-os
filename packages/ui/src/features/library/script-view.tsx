@@ -68,7 +68,7 @@ export const asScript = (script: SkillScript): Script => ({
   owner: null,
 });
 
-/** "Scripts" on a skill's page (skill-record.md): the on-a-card variant without actions. */
+/** "Scripts" on a skill's page: the on-a-card variant without actions. */
 export function SkillScriptsView({
   scripts,
 }: {

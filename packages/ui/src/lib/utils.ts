@@ -1,7 +1,7 @@
 import { createCn } from 'cn/config';
 
 /**
- * The class merger, told the text roles of the design system (foundations, Typography): without them `text-caption`
+ * The class merger, told the theme's text roles: without them `text-caption`
  * reads as a colour and one of `text-caption text-muted-foreground` is dropped.
  */
 export const cn = createCn({

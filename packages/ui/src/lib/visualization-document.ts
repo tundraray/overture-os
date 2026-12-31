@@ -63,7 +63,7 @@ const FRAME_SCRIPT = `
   });
 })();`;
 
-/** The theme tokens the page receives (inline-visualization.md). */
+/** The theme tokens the page receives. */
 const THEME_TOKENS = [
   '--background',
   '--foreground',

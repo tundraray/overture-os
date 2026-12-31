@@ -10,7 +10,7 @@ import { useFeedSelector } from '../feed/feed-context';
 import { FileCompact } from '../file-compact';
 
 /**
- * A file a call gave (conversation-file.md): a picture through the Image element at the conversation file's address, at
+ * A file a call gave: a picture through the Image element at the conversation file's address, at
  * the given size; any other file the compact card «Файл».
  */
 export const CallFile: FC<{

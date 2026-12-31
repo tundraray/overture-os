@@ -57,7 +57,7 @@ import {
   useMcpAppHostContext,
 } from './mcp-app-host';
 
-/** The body's height limit in the feed (mcp-app-frame.md, Anatomy 2); the lower limit is the body's `min-h-30`. */
+/** The body's height limit in the feed; the lower limit is the body's `min-h-30`. */
 const BODY_MAX_HEIGHT = 480;
 
 /** The text a widget's `ui/message` offers: its text blocks, one per line (MCP Apps, `ui/message`). */
@@ -158,7 +158,7 @@ function FailedBody({
   );
 }
 
-/** Gives the frame `SafeContentFrame` builds the card's accessible name (mcp-app-frame.md, Accessibility). */
+/** Gives the frame `SafeContentFrame` builds the card's accessible name. */
 function useFrameTitle(
   body: RefObject<HTMLDivElement | null>,
   title: string,
@@ -184,7 +184,7 @@ function useFrameTitle(
 type FrameFit = { maxHeight?: number; className: string };
 
 /**
- * One copy of a call's MCP App widget (mcp-app-frame.md): the server's page in the isolated frame of
+ * One copy of a call's MCP App widget: the server's page in the isolated frame of
  * `McpAppRenderer`, the refusal line and the address dialog. The page's requests go through `McpAppsRemoteHost` to the
  * `mcp-apps` route of the feed's agent; the bridge's link, message and error handlers are ours, and a display mode or
  * model context request is not offered. Each copy loads the page itself and keeps its own state.
@@ -362,8 +362,8 @@ function useMcpAppWidget({
 }
 
 /**
- * The body in the feed (Anatomy 2): filled with the card's colour until the page paints, and the page fades in
- * over it; the height the page asks for changes over 150 ms within 120–480 px (mcp-app-frame.md, States).
+ * The body in the feed: filled with the card's colour until the page paints, and the page fades in
+ * over it; the height the page asks for changes over 150 ms within 120–480 px.
  */
 const CARD_FIT: FrameFit = {
   maxHeight: BODY_MAX_HEIGHT,
@@ -371,14 +371,14 @@ const CARD_FIT: FrameFit = {
     'min-h-30 overflow-hidden transition-[height] duration-(--duration-fast) ease-(--ease-out) [&_iframe]:block [&_iframe]:animate-in [&_iframe]:fade-in [&_iframe]:duration-(--duration-fast) [&_iframe]:ease-(--ease-out)',
 };
 
-/** The body in the panel tab (mcp-app-frame.md, «Во вкладке панели»): the tab body's whole height, whatever the page asks. */
+/** The body in the panel tab: the tab body's whole height, whatever the page asks. */
 const TAB_FIT: FrameFit = {
   className:
     'min-h-0 flex-1 h-auto! overflow-hidden [&_iframe]:block [&_iframe]:size-full [&_iframe]:animate-in [&_iframe]:fade-in [&_iframe]:duration-(--duration-fast) [&_iframe]:ease-(--ease-out)',
 };
 
 /**
- * The widget of one call in the feed (mcp-app-frame.md, «В ленте»): the card with its header — the widget's name, its
+ * The widget of one call in the feed: the card with its header — the widget's name, its
  * server and ⤢ «Открыть в панели» where the feed can open a tab — the body and the refusal line under the card.
  */
 function McpAppCard({
@@ -444,7 +444,7 @@ function McpAppCard({
 }
 
 /**
- * The tab's copy of the widget (mcp-app-frame.md, «Во вкладке панели»): no card and no header — the pill names it —
+ * The tab's copy of the widget: no card and no header — the pill names it —
  * and the page on the tab body's whole height. A widget's text goes into the field of the conversation on screen.
  */
 export function McpAppTabBody({

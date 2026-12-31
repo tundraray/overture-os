@@ -13,7 +13,7 @@ import { FieldsStepBody } from './form-fields';
 import { ChoiceStepBody, ReviewStepBody, StepHeading } from './form-steps';
 import type { FormSteps } from './use-form-steps';
 
-/** An agent's question, or a server's request in the middle of its tool's call (question-card.md, Variants & Sizes). */
+/** An agent's question, or a server's request in the middle of its tool's call. */
 export type FormKind = 'question' | 'elicitation';
 
 const yesOrNo = (value: boolean) => (value ? 'yes' : 'no');
@@ -91,7 +91,7 @@ export function FormBody({
   busy: boolean;
   /** The last send failed. */
   failed: boolean;
-  /** The line that stays as the body scrolls (part 4): the server's address. */
+  /** The line that stays as the body scrolls: the server's address. */
   pinned: ReactNode;
   intro: ReactNode;
   outro: ReactNode;

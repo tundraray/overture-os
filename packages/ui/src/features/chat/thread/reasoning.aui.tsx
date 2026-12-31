@@ -25,7 +25,7 @@ import {
 import { cn, useIsomorphicLayoutEffect, useSecondsSince } from '../../../lib';
 import { MarkdownText } from '../content/markdown-text';
 
-/** The row disclosure (foundations, Motion: 200 ms). */
+/** The row disclosure. */
 const ANIMATION_DURATION = 200;
 
 const ReasoningPreviewContext = createContext(false);

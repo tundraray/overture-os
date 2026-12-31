@@ -41,7 +41,7 @@ const CARD = 'border-border bg-card flex flex-col gap-1 rounded-md border p-4';
 export type OpenedAttempts = Readonly<Record<string, boolean>>;
 
 /**
- * "Attempts" of the training tab (training-attempt.md): a block per attempt of the latest round by number, then the
+ * "Attempts" of the training tab: a block per attempt of the latest round by number, then the
  * attempt still waiting for its version. The tab holds the employee's open/closed choice, so a re-read keeps it;
  * until the employee chooses, a running attempt is open and, once the round ended, the main button's attempt.
  */

@@ -43,14 +43,14 @@
 
 #### KD-5: Формы — управляемое состояние, проверка чистой функцией формы и поля shadcn `field` поверх `@base-ui/react`; таблицы — один `DataTable` поверх shadcn `table`; без react-hook-form и TanStack Table
 
-Форм в вебе нет, а панели нужны: учётная запись (AD-16), сброс пароля, роль, право (GR-01), провайдер с полями своего типа, настройки входа, регистрация сервера, общий токен, модель. Каждая проверяется при нажатии, ставит фокус на первое поле с ошибкой, блокирует себя на время сохранения и показывает ошибку сервера блоком над действиями ([settings-form](../../design-system/components/settings-form.md)). Это поведение собрано один раз в `AdminForm`; связь подписи, подсказки и ошибки с полем дают примитивы `Field` из `@base-ui/react` 1.9.0, которые уже стоят в приложении. Правила полей — чистая функция у каждой формы. Таблица одна — `DataTable` по [data-table](../../design-system/components/data-table.md); сортировки и отбора на клиенте нет, порядок задаёт сервер.
+Форм в вебе нет, а панели нужны: учётная запись (AD-16), сброс пароля, роль, право (GR-01), провайдер с полями своего типа, настройки входа, регистрация сервера, общий токен, модель. Каждая проверяется при нажатии, ставит фокус на первое поле с ошибкой, блокирует себя на время сохранения и показывает ошибку сервера блоком над действиями ([settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx)). Это поведение собрано один раз в `AdminForm`; связь подписи, подсказки и ошибки с полем дают примитивы `Field` из `@base-ui/react` 1.9.0, которые уже стоят в приложении. Правила полей — чистая функция у каждой формы. Таблица одна — `DataTable` по [data-table](../../../apps/storybook/src/layout/data-table.stories.tsx); сортировки и отбора на клиенте нет, порядок задаёт сервер.
 
 - **react-hook-form** — не взят: новая зависимость для маленьких форм, а связь полей с подсказкой и ошибкой уже дают примитивы `Field`.
 - **TanStack Table** — не взят: его сила — сортировка, отбор и виртуализация на клиенте, а здесь их нет.
 
 #### KD-6: Компактная плотность панели — существующий размер кнопок `sm` и новые роли текста Data и Mono 13 / 20 как токены `globals.css`; механизма плотности нет
 
-В панели контрол 28 px, строка 32 px, отступ ячейки 12 px, текст Data 13 / 18 ([foundations → Spacing & Density](../../design-system/foundations.md#spacing--density)). Кнопки панели берут существующий размер `sm` (28 px); поля, выпадающие списки и строки таблицы получают 28 и 32 px в `AdminForm` и `DataTable`. Роли текста Data и Mono 13 / 20 становятся токенами в `@theme` файла `globals.css`, потому что жёсткий размер в компоненте — дефект дизайн-системы. При грубом указателе цели растут до 44 px тем же вариантом `pointer-coarse:`, что в оболочке.
+В панели контрол 28 px, строка 32 px, отступ ячейки 12 px, текст Data 13 / 18 ([foundations → Spacing & Density](../../../apps/storybook/src/pages/density.mdx)). Кнопки панели берут существующий размер `sm` (28 px); поля, выпадающие списки и строки таблицы получают 28 и 32 px в `AdminForm` и `DataTable`. Роли текста Data и Mono 13 / 20 становятся токенами в `@theme` файла `globals.css`, потому что жёсткий размер в компоненте — дефект дизайн-системы. При грубом указателе цели растут до 44 px тем же вариантом `pointer-coarse:`, что в оболочке.
 
 - **Контекст или атрибут плотности для всех контролов** — не взят: других компактных экранов пока нет, а смена размеров по умолчанию задела бы чат.
 
@@ -89,7 +89,7 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Поиск перед «new» шёл по `docs/code-system/`, `docs/design-system/components/` и `apps/web/src` (`components/ui`, `components/shell`, `components/agents`, `lib`, `hooks`; слова `admin`, `table`, `form`, `field`, `secret`, `badge`, `copy`): упоминаний `admin` в коде, таблиц, форм и поля секрета нет.
+Follows the [code system](../../code-system/README.md). Поиск перед «new» шёл по `docs/code-system/`, `apps/storybook/src/` и `apps/web/src` (`components/ui`, `components/shell`, `components/agents`, `lib`, `hooks`; слова `admin`, `table`, `form`, `field`, `secret`, `badge`, `copy`): упоминаний `admin` в коде, таблиц, форм и поля секрета нет.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
@@ -104,13 +104,13 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | `adminApi` в `lib/admin` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | Операции администратора трёх частей |
 | Схемы ответов в `@overture-os/contracts` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | Объявлены частями, которые отдают операции; у строки каталога своей схемы нет, её разбирает `CreateCatalogModelBodySchema` |
 | `useResource`, `usePagedResource`, `useDebouncedValue` | [read-on-open.md](../../code-system/patterns/read-on-open.md) (KD-4) | new | Чтение при открытии; поиск сотрудников через 300 мс |
-| `DataTable`, `resourceTableState`, `ActionsMenu`, `RecordPlaceholder` | [data-table](../../design-system/components/data-table.md) | new | KD-5 |
-| `AdminForm`, `AdminTextField`, `AdminRadioField`, `CopyValue` | [settings-form](../../design-system/components/settings-form.md) | new | KD-5 |
-| `ConfirmDialog`, `SavingSwitch` | [settings-form](../../design-system/components/settings-form.md) | new | Подтверждение одним запросом; «Сохранение на месте» |
-| `SecretField` | [secret-field](../../design-system/components/secret-field.md) | new | Секрет провайдера и общий токен сервера |
-| `PasswordField`, `RevealInput` | [secret-field](../../design-system/components/secret-field.md) | extended | `PasswordField` из `identity`; поле с «Показать» вынесено в `RevealInput`, общий для `SecretField` и `PasswordField` |
+| `DataTable`, `resourceTableState`, `ActionsMenu`, `RecordPlaceholder` | [data-table](../../../apps/storybook/src/layout/data-table.stories.tsx) | new | KD-5 |
+| `AdminForm`, `AdminTextField`, `AdminRadioField`, `CopyValue` | [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx) | new | KD-5 |
+| `ConfirmDialog`, `SavingSwitch` | [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx) | new | Подтверждение одним запросом; «Сохранение на месте» |
+| `SecretField` | [secret-field](../../../apps/storybook/src/controls/secret-field.stories.tsx) | new | Секрет провайдера и общий токен сервера |
+| `PasswordField`, `RevealInput` | [secret-field](../../../apps/storybook/src/controls/secret-field.stories.tsx) | extended | `PasswordField` из `identity`; поле с «Показать» вынесено в `RevealInput`, общий для `SecretField` и `PasswordField` |
 | `describeAdminError`, `isNotFound`, `rereadOnNotFound`, `isListChanged` в `lib/admin-errors.ts`; тексты в каталоге `admin` (`i18n/translations/<язык>/admin.json`) | — | new | Отказ сервера → текст у поля или формы; 404 → новое чтение |
-| `StateBadge` | [state-badge](../../design-system/components/state-badge.md) | reused | Построен `mcp-connect` |
+| `StateBadge` | [state-badge](../../../apps/storybook/src/layout/state-badge.stories.tsx) | reused | Построен `mcp-connect` |
 | Формат `usdPrice` в `i18n/formats` | — | extended | Цена за миллион токенов и квота — `format.number(…, 'usdPrice')` |
 | `formatTime`, `useCopyToClipboard`, `focusShellTarget`, `Announcer`, `toast` | — | reused | Время таблиц, копирование, фокус `h1`, объявления, уведомления |
 | Токены Data и Mono 13 / 20 в `globals.css` | — | extended | KD-6 |
@@ -289,7 +289,7 @@ flowchart TB
 
 **web — изменение и новое чтение.** Каждое изменение идёт одним путём: форма или кнопка → функция `adminApi` → обработка ошибки → `reload()` затронутых ресурсов → уведомление и фокус по `uxrd.md`, Accessibility.
 
-- Ошибки переводит в текст одна функция `describeAdminError(error, context?)`: код и `reason` → поле или форма и текст из каталога `admin` (MC-20, MC-22, MC-23, MC-25–MC-27, MC-29, MC-30, MC-33); `ADMIN_REQUIRED` даёт `null`: экран сменяет «Нет доступа» по общему обработчику 403, а форма ничего не показывает. Свои тексты есть и у двух отказов без текста в UXRD: `PUBLIC_URL_REQUIRED` — «Сначала сохраните публичный адрес Overture OS в настройках входа.», `VALIDATION_FAILED` с `invalid_cursor` — «Список изменился. Откройте раздел заново.». Отказ без сети — «Не удалось сохранить: нет связи с сервером»; прочий код или причина — «Не удалось сохранить: {текст сервера}», как требует [settings-form](../../design-system/components/settings-form.md), Content Rules. `context` несёт то, чего в ошибке нет: вид права для `GRANT_EXISTS` («Такое право уже есть» или «Такой запрет уже есть») и рамку `checkFailed` вокруг причины `MCP_SERVER_CHECK_FAILED` — «Не удалось зарегистрировать: …» у регистрации, «Не удалось сохранить: …» у сохранения токена.
+- Ошибки переводит в текст одна функция `describeAdminError(error, context?)`: код и `reason` → поле или форма и текст из каталога `admin` (MC-20, MC-22, MC-23, MC-25–MC-27, MC-29, MC-30, MC-33); `ADMIN_REQUIRED` даёт `null`: экран сменяет «Нет доступа» по общему обработчику 403, а форма ничего не показывает. Свои тексты есть и у двух отказов без текста в UXRD: `PUBLIC_URL_REQUIRED` — «Сначала сохраните публичный адрес Overture OS в настройках входа.», `VALIDATION_FAILED` с `invalid_cursor` — «Список изменился. Откройте раздел заново.». Отказ без сети — «Не удалось сохранить: нет связи с сервером»; прочий код или причина — «Не удалось сохранить: {текст сервера}», как требует [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx), Content Rules. `context` несёт то, чего в ошибке нет: вид права для `GRANT_EXISTS` («Такое право уже есть» или «Такой запрет уже есть») и рамку `checkFailed` вокруг причины `MCP_SERVER_CHECK_FAILED` — «Не удалось зарегистрировать: …» у регистрации, «Не удалось сохранить: …» у сохранения токена.
 - Уведомления — `toast` из `sonner`, как в оболочке (chat-shell UXRD, TST-01). Уведомление получают: заведение учётной записи (называет логин), сброс пароля, блокировка и разблокировка, удаление роли, добавление, правка и удаление модели, обновление списка инструментов и удаление сервера, сохранение формы-страницы («Сохранено»: провайдер, токен сервера, настройки входа). Переключатели, диалоги роли, права и квоты, назначение роли и личное право уведомления не дают: результат виден по новому чтению. Объявления — единственная вежливая live-область оболочки.
 - Ушедшую строку `DataTable` схлопывает и переводит фокус на следующую строку, без неё — на предыдущую, без строк — на `h1`.
 

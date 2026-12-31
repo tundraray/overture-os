@@ -38,7 +38,7 @@ export function useWarnUnknownToolValue(): WarnUnknownToolValue {
   );
 }
 
-/** A call row's time (tool-call.md, part 6): its start, else its end, else its message's; `at` is the ISO moment. */
+/** A call row's time: its start, else its end, else its message's; `at` is the ISO moment. */
 export function useCallTime(artifact: unknown): { at: string; time: string } {
   const messageCreatedAt = useAuiState((s) => s.message.createdAt);
   const format = useFormatter();

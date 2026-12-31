@@ -42,6 +42,10 @@ describe('LiveStore — closed stream probes the session', () => {
       setUnauthorizedHandler(unauthorized);
       const source = createTestLiveSource();
 
+      vi.stubGlobal('EventSource', function (url: string) {
+        return source.open(url);
+      });
+
       const live = createLiveStore({
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
